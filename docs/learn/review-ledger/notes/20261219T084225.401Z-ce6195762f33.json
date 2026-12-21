@@ -1,0 +1,7 @@
+{
+  "revision": "b6e214e148a6b9a0db44bce5ed44e9e8eef1b3f7",
+
+  "notes": [
+    {"path":"docs/reference/config.md","note":"chatServerLogApproval row: added that hosted Stations leave it out of Settings and that personal Stations list a graduated chat-server-log-approval catalog entry with its value and no writable switch; checked against feature-previews.ts, runtime-routes.ts and PermissionsSettings.tsx.","inputs":["docs/reference/config.md"]}
+  ]
+}

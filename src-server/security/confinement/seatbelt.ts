@@ -148,24 +148,45 @@ export async function discoverSeatbeltGitLayout(
 
 /**
  * The operator's secret stores and Station's own data, unreadable from the
- * profile: credentials Station's own guards treat as secrets
+ * profile at the path as named and at its resolved target: credentials Station's own guards treat as secrets
  * (`git-guards.ts`), the engines' global credential files, the login
  * Keychain (a confined engine never reads the operator's Keychain login),
  * Station's root and runtime home, and the short per-user session temp
  * roots, which hold other sessions' temp directories (the session's own
  * directory there is re-opened by its write grant). `readable` re-opens
- * Station's installed binaries inside the root.
+ * Station's installed binaries inside the root, and `readableLinks` lets a
+ * path through a Station root that is a link resolve to them.
  */
 export function seatbeltHiddenPaths(
   options: { home?: string; stationRoot?: string; stationHome?: string } = {},
-): { hidden: string[]; readable: string[] } {
+): { hidden: string[]; readable: string[]; readableLinks: string[] } {
   const stationRoot = options.stationRoot ?? resolveStationRoot();
+  // #4807: each path both as named (its directory resolved, its own name
+  // not) and resolved. A rule on a link's resolved target does not cover the
+  // link's own path once the host replaces the link (by rename) with a real
+  // file: the path then resolves to that file, which no rule names.
+  const asNamed = (path: string) =>
+    join(canonicalPath(dirname(path)), basename(path));
+  const installs = canonicalPath(join(stationRoot, 'installs'));
+  // The installer names its install root through the Station root as named
+  // (`STATION_INSTALL_ROOT`), so when that root is a link, its installs
+  // stay readable through the link too: the link itself may be read (only
+  // its metadata, which resolving it needs) and the installs tree under the
+  // named root is re-opened. Everything else under the root stays hidden.
+  const namedRoot = asNamed(stationRoot);
+  const rootIsLink = namedRoot !== canonicalPath(stationRoot);
   return {
     hidden: [
-      ...hiddenSecretPaths(options).map(canonicalPath),
+      ...new Set(
+        hiddenSecretPaths(options).flatMap((path) => [
+          asNamed(path),
+          canonicalPath(path),
+        ]),
+      ),
       ...shortSessionTmpRoots(),
     ],
-    readable: [canonicalPath(join(stationRoot, 'installs'))],
+    readable: rootIsLink ? [installs, join(namedRoot, 'installs')] : [installs],
+    readableLinks: rootIsLink ? [namedRoot] : [],
   };
 }
 
@@ -224,6 +245,8 @@ export interface SeatbeltGrantInput {
   git?: SeatbeltGitLayout;
   hidden: readonly string[];
   readable: readonly string[];
+  /** Links on the way to a readable tree whose own metadata stays readable. */
+  readableLinks?: readonly string[];
 }
 
 /**
@@ -313,6 +336,9 @@ export function seatbeltGrants(
     writeDeniedNames: [...SEATBELT_ENGINE_CONFIG_NAMES],
     hidden: [...input.hidden],
     readable: [...input.readable],
+    ...(input.readableLinks?.length
+      ? { readableLinks: [...input.readableLinks] }
+      : {}),
   };
 }
 
@@ -476,6 +502,7 @@ export function seatbeltProfile(
     '(allow file-write-data (literal "/dev/null") (literal "/dev/dtracehelper"))',
     ...rule('deny', 'file-read*', 'subpath', grants.hidden),
     ...rule('allow', 'file-read*', 'subpath', grants.readable),
+    ...rule('allow', 'file-read-metadata', 'literal', grants.readableLinks),
     ...rule('allow', 'file-read* file-write*', 'subpath', grants.writable),
     ...rule('allow', 'file-read* file-write*', 'literal', grants.writableFiles),
     ...rule('deny', 'file-write*', 'subpath', grants.writeDenied),
@@ -833,7 +860,7 @@ export function probeSeatbelt(sandboxExec: string = SANDBOX_EXEC): {
     const workspace = join(root, 'workspace');
     const common = join(root, 'repository.git');
     mkdirSync(workspace);
-    const { hidden, readable } = seatbeltHiddenPaths();
+    const { hidden, readable, readableLinks } = seatbeltHiddenPaths();
     const spec = confineWithSeatbelt(
       {
         command: '/usr/bin/true',
@@ -851,6 +878,7 @@ export function probeSeatbelt(sandboxExec: string = SANDBOX_EXEC): {
           },
           hidden,
           readable,
+          readableLinks,
         }),
         network: 'full',
       },

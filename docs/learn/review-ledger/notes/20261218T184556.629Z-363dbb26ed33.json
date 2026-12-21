@@ -1,0 +1,7 @@
+{
+  "revision": "88d7bff47b30b581bc1f64cb55a2d43409bceb61",
+
+  "notes": [
+    {"path":"packages/sdk/AGENTS.md","note":"Checked after sdk.md documented sharedAnswerReviewQueryKey. The SDK scope rules (stable exports, export map audit, consumer tests) still apply; the export map itself is unchanged by this key.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

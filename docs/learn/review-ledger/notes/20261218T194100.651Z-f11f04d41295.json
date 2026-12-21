@@ -1,0 +1,13 @@
+{
+  "revision": "246194303ef00f90f3302fb07fccdec5b92c01ad",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reworded the pinned-local-host row to say the listener accepts connections from this computer only, without a literal address. Checked the row again against the listener, host enrollment, the Devices list entry, the 90-day idle limit and the same-user limit in the trust design.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"One row was added to the Feature previews table: pinned-local-host. No existing row or setting description changed.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"One row was added to the Feature previews table: pinned-local-host. No existing row or setting description changed.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"One row was added to the Feature previews table: pinned-local-host. No existing row or setting description changed.","inputs":["docs/user/settings.md"]}
+  ]
+}

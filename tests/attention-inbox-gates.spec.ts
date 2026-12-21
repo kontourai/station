@@ -23,16 +23,19 @@ function routeAttention(
 function routeEmptyOrdinaryNotifications(
   page: import('@playwright/test').Page,
 ) {
-  return page.route('**/notifications', (route) => {
-    if (route.request().resourceType() === 'document') {
-      return route.fallback();
-    }
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ success: true, data: [] }),
-    });
-  });
+  return page.route(
+    (url) => url.pathname === '/notifications',
+    (route) => {
+      if (route.request().resourceType() === 'document') {
+        return route.fallback();
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: [] }),
+      });
+    },
+  );
 }
 
 test.describe('Attention inbox — gate items (station#612)', () => {
@@ -95,7 +98,7 @@ test.describe('Attention inbox — gate items (station#612)', () => {
     ];
     await routeAttention(page, items);
 
-    await page.goto('/notifications');
+    await page.goto('/inbox');
 
     await expect(page.getByText('Route back: build')).toBeVisible({
       timeout: 10000,
@@ -107,22 +110,24 @@ test.describe('Attention inbox — gate items (station#612)', () => {
     // none of it uses "approval" — a gate verdict evaluates evidence, it
     // does not allow an action (root CONTEXT.md ~624).
     await expect(
-      page.locator('.attention-item__type').filter({ hasText: /^Route back$/ }),
+      page
+        .locator('.attention-item__type, .notification-history__eyebrow')
+        .filter({ hasText: /^Route back$/ }),
     ).toBeVisible();
     await expect(
       page
-        .locator('.attention-item__type')
+        .locator('.attention-item__type, .notification-history__eyebrow')
         .filter({ hasText: /^Gate blocked$/ }),
     ).toBeVisible();
     await expect(
       page
-        .locator('.attention-item__type')
+        .locator('.attention-item__type, .notification-history__eyebrow')
         .filter({ hasText: /^Exception pending$/ }),
     ).toBeVisible();
     const bodyText = await page
-      .locator('.notifications-page__list')
-      .innerText();
-    expect(bodyText.toLowerCase()).not.toContain('approval');
+      .getByRole('tabpanel', { name: 'All', exact: true })
+      .textContent();
+    expect(bodyText?.toLowerCase()).not.toContain('approval');
 
     // Route-back and blocked share the same re-evaluate affordance.
     const reEvaluateButtons = page.getByRole('button', {
@@ -174,7 +179,7 @@ test.describe('Attention inbox — gate items (station#612)', () => {
       },
     );
 
-    await page.goto('/notifications');
+    await page.goto('/inbox');
 
     await expect(page.getByText('Blocked: test')).toBeVisible({
       timeout: 10000,
@@ -222,7 +227,7 @@ test.describe('Attention inbox — gate items (station#612)', () => {
       },
     );
 
-    await page.goto('/notifications');
+    await page.goto('/inbox');
 
     await expect(page.getByText('Exception pending: verify')).toBeVisible({
       timeout: 10000,
@@ -342,7 +347,7 @@ test.describe('Attention inbox — gate items (station#612)', () => {
       }),
     );
 
-    await page.goto('/notifications');
+    await page.goto('/inbox');
 
     await expect(page.getByText('Blocked: test')).toBeVisible({
       timeout: 10000,
@@ -353,7 +358,11 @@ test.describe('Attention inbox — gate items (station#612)', () => {
         new URL(response.url()).pathname ===
           '/api/projects/dev/flow/runs/run-2/console',
     );
-    await page.getByRole('link', { name: 'Open flow console' }).click();
+    const row = page
+      .locator('.notification-history__row')
+      .filter({ hasText: 'Blocked: test' });
+    await row.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Open flow console' }).click();
     expect((await exactConsole).ok()).toBe(true);
 
     await page.waitForURL(

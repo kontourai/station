@@ -1,0 +1,15 @@
+{
+  "revision": "a86700fe86213a6ecced6b79217c3514be3d71f8",
+
+  "notes": [
+    {"path":"docs/guides/commands.md","note":"#6095: an engine default with no authored Agent whose engine the managed policy disallows now carries the policy sentence as unavailableReason (fix kind policy, unchanged); other unavailable reasons and fixes are unchanged. Checked connections.md Not allowed state and api.md Agent catalog fields; still accurate.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#6095: an engine default with no authored Agent whose engine the managed policy disallows now carries the policy sentence as unavailableReason (fix kind policy, unchanged); other unavailable reasons and fixes are unchanged. Checked connections.md Not allowed state and api.md Agent catalog fields; still accurate.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"#6095: an engine default with no authored Agent whose engine the managed policy disallows now carries the policy sentence as unavailableReason (fix kind policy, unchanged); other unavailable reasons and fixes are unchanged. Checked connections.md Not allowed state and api.md Agent catalog fields; still accurate.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6095: an engine default with no authored Agent whose engine the managed policy disallows now carries the policy sentence as unavailableReason (fix kind policy, unchanged); other unavailable reasons and fixes are unchanged. Checked connections.md Not allowed state and api.md Agent catalog fields; still accurate.","inputs":["src-server/routes/agents/enriched-agents.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"#6095: an engine default with no authored Agent whose engine the managed policy disallows now carries the policy sentence as unavailableReason (fix kind policy, unchanged); other unavailable reasons and fixes are unchanged. Checked connections.md Not allowed state and api.md Agent catalog fields; still accurate.","inputs":["src-server/routes/agents/enriched-agents.ts"]}
+  ]
+}

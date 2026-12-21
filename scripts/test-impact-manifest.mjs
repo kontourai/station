@@ -675,6 +675,13 @@ export const UNMODELLED_INPUT_EDGES = Object.freeze([
     reason:
       'the Inbox browser fixture loads refresh styles and bundles the component outside the import graph',
   })),
+  {
+    pattern: 'src-ui/src/hooks/useChatDockVerticalDrag.ts',
+    supplemental: true,
+    tests: ['src-ui/src/__tests__/phone-bar-tap-once.browser.test.tsx'],
+    reason:
+      'the phone bar browser fixture bundles the gesture hook from a string outside the import graph',
+  },
   ...[
     'src-server/adapters/node-pty-adapter.ts',
     'src-server/services/infra/workload-resources.ts',
@@ -960,6 +967,9 @@ const COMPOSITION_EDGES = Object.freeze([
  * cannot see.
  */
 export const REPO_SCAN_SUITES = Object.freeze([
+  // Walks src-ui/src, packages/connect/src/react and packages/sdk/src/components
+  // for hardcoded current-device nouns in UI copy (#6687).
+  'scripts/__tests__/current-device-noun-copy.test.ts',
   // Runs the server build's transform over src-server so a character the build
   // refuses fails here, not in `build:server`.
   'scripts/__tests__/server-source-ascii.test.ts',
@@ -1052,6 +1062,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   // import edge to this suite.
   'src-ui/src/__tests__/dialog-eyebrow-ratchet.test.ts',
   'src-ui/src/__tests__/dock-bottom-clearance.test.ts',
+  // Walks src-ui/src and packages/ for every stylesheet's :has() subjects; a
+  // new stylesheet has no import edge to this suite.
+  'src-ui/src/__tests__/has-invalidation-scope.test.ts',
   'src-ui/src/__tests__/home-surface-single-mounter.test.ts',
   'src-ui/src/__tests__/keepPreviousDataConsumers.test.ts',
   // Walks src-ui/src for every dialog `panelClassName` and checks its computed
@@ -1072,6 +1085,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'src-ui/src/__tests__/undefined-css-custom-properties.test.ts',
   'src-ui/src/app-shell/__tests__/RoutePendingSkeleton.test.tsx',
   'src-ui/src/components/__tests__/PageCallout.test.tsx',
+  // #5899: walks src-ui/src for raw <kbd> elements and keycap height overrides;
+  // a new keyboard hint has no import edge to this suite.
+  'src-ui/src/components/__tests__/Keycap.test.tsx',
 ]);
 
 export const SPAWNED_SCRIPT_EDGES = Object.freeze([

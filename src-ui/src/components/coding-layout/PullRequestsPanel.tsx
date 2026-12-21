@@ -2,6 +2,7 @@ import type {
   ConversationPullRequestLinkObservation,
   PullRequestLinkIdentity,
 } from '@kontourai/station-contracts/conversation-pull-request-links';
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { PullRequest } from '@kontourai/station-contracts/pull-request-provider';
 import {
   useCheckoutPullRequestPages,
@@ -344,7 +345,9 @@ export function PullRequestsPanel({
       <>
         {layer.reason ?? `Stack · ${position + 1} of ${layer.layers.length}`}
         {parent && (
-          <Button onClick={() => open(parent)}>Based on #{parent.ref}</Button>
+          <Button onClick={() => open(parent)}>
+            Based on {pullRequestWording(parent).reference}
+          </Button>
         )}
       </>
     ) : undefined;
@@ -454,7 +457,7 @@ export function PullRequestsPanel({
       (!query ||
         [
           pullRequest.title,
-          `#${pullRequest.ref}`,
+          pullRequestWording(pullRequest).reference,
           pullRequest.author.login,
           pullRequest.sourceBranch,
           pullRequest.targetBranch,
@@ -509,7 +512,8 @@ export function PullRequestsPanel({
     const status = link.status;
     // A link elsewhere names its host: two hosts may hold the
     // same owner/name/number, and they are two pull requests.
-    const reference = `${link.host}/${link.repository.owner}/${link.repository.name} #${link.ref}`;
+    const number = pullRequestWording(link).reference;
+    const reference = `${link.host}/${link.repository.owner}/${link.repository.name} ${number}`;
     const title = status.state === 'current' ? status.title : reference;
     if (
       query &&
@@ -551,7 +555,7 @@ export function PullRequestsPanel({
             overflow={unlinkAction(
               link.source === 'explicit' ? link : undefined,
             )}
-            overflowLabel={`More actions for #${link.ref}`}
+            overflowLabel={`More actions for ${number}`}
           />
         ),
       },
@@ -570,6 +574,7 @@ export function PullRequestsPanel({
       : links.find((link) => linkKey(link) === key)?.source;
     const { additions, deletions, changedFiles, updatedAt } =
       pullRequest.snapshot ?? {};
+    const number = pullRequestWording(pullRequest).reference;
     const stats =
       additions !== undefined &&
       deletions !== undefined &&
@@ -582,7 +587,7 @@ export function PullRequestsPanel({
         <PullRequestRow
           key={pullRequest.ref}
           title={pullRequest.title}
-          reference={`#${pullRequest.ref}`}
+          reference={number}
           compactState={compact ? displayedState(pullRequest) : undefined}
           chips={rowChips(pullRequest, compact).slice(compact ? 1 : 0)}
           meta={
@@ -624,7 +629,7 @@ export function PullRequestsPanel({
             },
             ...unlinkAction(explicitByKey.get(key)),
           ]}
-          overflowLabel={`More actions for #${pullRequest.ref}`}
+          overflowLabel={`More actions for ${number}`}
         />
       ),
     };
@@ -960,15 +965,16 @@ export function CurrentBranchPullRequestLine({
         )
       : undefined;
   if (!pullRequest) return null;
+  const wording = pullRequestWording(pullRequest);
   return (
     <button
       type="button"
       className="pull-requests-panel__branch-line"
-      aria-label={`Open pull request #${pullRequest.ref}: ${pullRequest.title}`}
+      aria-label={`Open ${wording.noun} ${wording.reference}: ${pullRequest.title}`}
       onClick={() => onOpen(pullRequest)}
     >
       <span className="pull-requests-panel__branch-line-reference">
-        PR #{pullRequest.ref}
+        {wording.abbreviation} {wording.reference}
       </span>
       <span className="pull-requests-panel__branch-line-title">
         {pullRequest.title}

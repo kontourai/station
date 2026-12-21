@@ -6,7 +6,12 @@ import { useId, useState } from 'react';
 import { useNavigationOptional } from '../../contexts/NavigationContext';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
-import { FolderGlyph, LockGlyph } from '../icons/Glyph';
+import {
+  ArrowDownGlyph,
+  ArrowRightGlyph,
+  FolderGlyph,
+  LockGlyph,
+} from '../icons/Glyph';
 import './ContextInjectionDisclosure.css';
 
 interface ContextBlock {
@@ -200,7 +205,7 @@ export function ContextInjectionDisclosure({
           </span>
         )}
         <span aria-hidden="true" className="context-injection__chevron">
-          {open ? '⌄' : '›'}
+          {open ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
         </span>
       </button>
 

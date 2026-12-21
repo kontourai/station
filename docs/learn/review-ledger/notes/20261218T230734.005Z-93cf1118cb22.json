@@ -1,0 +1,69 @@
+{
+  "revision": "b30930ae88cad166f6a0c10f68cd0b9eb3bc6668",
+
+  "notes": [
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/mobile-credential-authority.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/ssh-launched-environments.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/connections.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/reference/api.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"src-server/services/connections/pion-peer/README.md","note":"Since the last review lib.rs also refuses a host-enrolled credential in local self-provision before its plain loopback probe, and the consent broker keeps its 20-second timeout on a pinned agent. No other behaviour changed; searched this page for self-provision, consent and broker claims and none is contradicted.","inputs":["src-desktop/src/lib.rs"]}
+  ]
+}

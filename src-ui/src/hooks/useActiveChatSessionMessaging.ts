@@ -5,6 +5,7 @@ import {
   type ExpectedCredentialSelection,
   type ResolvedExecutionEngine,
 } from '@kontourai/station-contracts/execution-target';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE,
   type InterruptTurnResult,
@@ -2245,7 +2246,22 @@ export function useSendMessage(
         }
 
         const foreground = queueModule?.readForeground(err);
-        const foregroundIndeterminate = !!foreground;
+        const providerAmbiguityRefused =
+          queueModule?.isVerifiedProviderAmbiguityRefusal(err) === true;
+        const foregroundIndeterminate =
+          !!foreground ||
+          (err.code === MODEL_PROVIDER_AMBIGUOUS_CODE &&
+            !providerAmbiguityRefused);
+        if (foregroundIndeterminate && !options?.dispatch && !live) {
+          updateChat(
+            sessionId,
+            withDeliveryCheck(
+              activeChatsStore.getSnapshot()[sessionId],
+              resolvedTurnId,
+              'indeterminate',
+            ),
+          );
+        }
         const observedSessionId = foreground?.sessionId;
         const rollbackComposer = foregroundIndeterminate
           ? {}
@@ -2283,7 +2299,7 @@ export function useSendMessage(
             err.code === TURN_START_BUSY_CODE ||
             err.code === CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE);
         const dispatchClaim = options?.dispatch;
-        if (dispatchClaim) {
+        if (dispatchClaim && !providerAmbiguityRefused) {
           // Once the foreground call has begun, neither an abort, a network
           // error, nor an HTTP/receipt error proves the provider did nothing.
           // Latch durable evidence before any observer or return path can
@@ -2312,10 +2328,15 @@ export function useSendMessage(
           // refusal itself is carried by the ephemeral notice below, which
           // already suppresses Retry for exactly this case.
           status:
-            foregroundIndeterminate || terminalSession || turnStartBlocked
+            foregroundIndeterminate ||
+            terminalSession ||
+            turnStartBlocked ||
+            providerAmbiguityRefused
               ? 'idle'
               : 'error',
-          error: userFacingErrorMessage(err),
+          error: providerAmbiguityRefused
+            ? translated.body
+            : userFacingErrorMessage(err),
           abortController: undefined,
           ...(foregroundIndeterminate
             ? {
@@ -2360,14 +2381,22 @@ export function useSendMessage(
           sendFailure: true,
           ...(!foregroundIndeterminate &&
           !terminalSession &&
+          !(providerAmbiguityRefused && dispatchClaim) &&
           stationAnswered(err) &&
-          (translated.title === 'Not sent' ||
+          (providerAmbiguityRefused ||
+            translated.title === 'Not sent' ||
             translated.title === 'Request failed')
             ? {
                 deliveryNotice: {
                   clientTurnId: resolvedTurnId,
                   text: content,
                   description: translated.body,
+                  ...(providerAmbiguityRefused
+                    ? {
+                        code: MODEL_PROVIDER_AMBIGUOUS_CODE,
+                        environmentId: station.environmentId,
+                      }
+                    : {}),
                   diagnostic: [err.code, err.message]
                     .filter(Boolean)
                     .join(': '),
@@ -2427,7 +2456,8 @@ export function useSendMessage(
                   err.code === EXECUTION_CREDENTIAL_CHANGED_CODE ||
                   // Refused for the same model every time; the user has to
                   // choose another, so a blind Retry only repeats the refusal.
-                  err.code === MODEL_NOT_ADVERTISED_CODE
+                  err.code === MODEL_NOT_ADVERTISED_CODE ||
+                  providerAmbiguityRefused
                 ? undefined
                 : {
                     label: 'Retry',
@@ -2480,7 +2510,7 @@ export function useSendMessage(
               },
             ],
           });
-        } else {
+        } else if (!(providerAmbiguityRefused && dispatchClaim)) {
           addEphemeralMessage(sessionId, failureMessage);
         }
         // The engine just answered the image question for itself; the
@@ -2518,7 +2548,18 @@ export function useSendMessage(
           onActiveSessionChange?.(sessionId);
         }
         clearStreamingMessage(sessionId);
-        if (foregroundIndeterminate || dispatchClaim) throw err;
+        if (
+          foregroundIndeterminate ||
+          (dispatchClaim && !providerAmbiguityRefused)
+        )
+          throw err;
+        if (options?.dispatch && providerAmbiguityRefused) {
+          return {
+            kind: 'refused',
+            reason: translated.body,
+            code: MODEL_PROVIDER_AMBIGUOUS_CODE,
+          } satisfies OutboundDispatchTransportResult;
+        }
         if (options?.dispatch) {
           return {
             kind: 'not-invoked',
@@ -2532,7 +2573,8 @@ export function useSendMessage(
           err.status >= 400
         )
           options.onStationRefusal(err);
-        if (isProvablyNotSent(err)) options?.onAdmission?.('not-invoked', err);
+        if (providerAmbiguityRefused || isProvablyNotSent(err))
+          options?.onAdmission?.('not-invoked', err);
         else options?.onAdmission?.('indeterminate');
         return false;
       }

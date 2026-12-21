@@ -1292,6 +1292,29 @@ describe.skipIf(process.platform === 'win32')(
         expect(existsSync(join(h.cwd, 'opencode.json'))).toBe(false);
       });
 
+      test("#6076 Ask: the session's edit grant never answers an edit that offers only OpenCode's 'always'", async () => {
+        h = harness('opencode');
+        await start(h, 'ask-grant-always-only', 'ask');
+        const first = await turn(h, 'ask-grant-always-only', 'edit: a.ts', {
+          answer: 'acceptForSession',
+        });
+        expect(first.asked).toBeDefined();
+        expect(existsSync(join(h.cwd, 'a.ts'))).toBe(true);
+        // The engine offers Always allow and Reject alone: the grant cannot
+        // answer it with a one-call allow, so a person is asked.
+        const later = await turn(
+          h,
+          'ask-grant-always-only',
+          'edit [always-only]: b.ts',
+          { answer: 'decline' },
+        );
+        expect(later.asked).toMatchObject({
+          payload: { approvalOnceUnavailable: true },
+        });
+        expect(engineAlways(h)).toEqual([]);
+        expect(existsSync(join(h.cwd, 'b.ts'))).toBe(false);
+      });
+
       test('Ask: allowing everything for the session answers a later shell ask, never a configuration edit', async () => {
         h = harness('opencode');
         await start(h, 'ask-grant-all', 'ask');

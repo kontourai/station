@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import './ProviderSettingsView.css';
 import { isLlmModelConnection } from '@kontourai/station-contracts/model-inventory';
 import {
@@ -777,7 +778,7 @@ export function ProviderSettingsView({
       <ConfirmModal
         isOpen={showDeleteModal}
         title="Delete provider"
-        message={`Are you sure you want to delete "${form?.name || selectedProviderId}"? Its saved credentials are removed from this computer. This cannot be undone.`}
+        message={`Are you sure you want to delete "${form?.name || selectedProviderId}"? Its saved credentials are removed from ${currentDeviceNoun().stationComputer}. This cannot be undone.`}
         confirmLabel="Delete"
         variant="danger"
         role="alertdialog"

@@ -218,3 +218,26 @@ export function focusRenderedApprovalCard(
 
 /** Ask the app-wide approval queue to open, listing every request. */
 export const OPEN_APPROVAL_QUEUE_EVENT = 'station:open-approval-queue';
+
+/**
+ * The person asked to go to the chat that wants this approval (the queue
+ * card's body, its Review action). A chat dock showing that chat under a
+ * cover (the phone's Chats list) uncovers it; the request's card is then
+ * brought into view. A plain reveal (the queue trigger's own jump) does not
+ * uncover anything: with the chat covered it opens the queue instead.
+ */
+export const OPEN_APPROVAL_CHAT_EVENT = 'station:open-approval-chat';
+
+/** Uncover the chat that wants `detail`'s request, then reveal its card. */
+export function openApprovalChat(
+  detail: RevealApprovalDetail,
+): Promise<boolean | undefined> {
+  // No document, no chat to uncover (a toast built outside a browser).
+  if (typeof window === 'undefined') return Promise.resolve(undefined);
+  window.dispatchEvent(
+    new CustomEvent<RevealApprovalDetail>(OPEN_APPROVAL_CHAT_EVENT, {
+      detail,
+    }),
+  );
+  return revealApprovalCard(detail);
+}

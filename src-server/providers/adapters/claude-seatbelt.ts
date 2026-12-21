@@ -369,20 +369,23 @@ export async function prepareConfinedClaudeLaunch(input: {
   const configDir = canonicalPath(input.configDir);
   const home = canonicalPath(input.home ?? homedir());
   const git = await discoverSeatbeltGitLayout(input.workspace);
-  const { hidden, readable } = (
-    bubblewrap ? bubblewrapHiddenPaths : seatbeltHiddenPaths
-  )({
+  const hiddenPathOptions = {
     home,
     stationHome: input.stationHome,
     ...(input.stationRoot ? { stationRoot: input.stationRoot } : {}),
-  });
+  };
+  // Only Seatbelt re-opens a link on the way to a readable tree (#4807).
+  const hiddenPaths = bubblewrap
+    ? { ...bubblewrapHiddenPaths(hiddenPathOptions), readableLinks: [] }
+    : seatbeltHiddenPaths(hiddenPathOptions);
   const grants = (bubblewrap ? bubblewrapGrants : seatbeltGrants)({
     workspace: input.workspace,
     stationTempDir: tmpDir,
     stationConfigDir: configDir,
     ...(git ? { git } : {}),
-    hidden,
-    readable,
+    hidden: hiddenPaths.hidden,
+    readable: hiddenPaths.readable,
+    readableLinks: hiddenPaths.readableLinks,
   });
   const bounds: SeatbeltBounds = {
     workspace: input.workspace,

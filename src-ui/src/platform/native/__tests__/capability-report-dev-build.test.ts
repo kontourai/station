@@ -25,6 +25,7 @@ const CAPABILITY_STATES: Record<NativeCapabilityId, NativeCapabilityState> = {
   'desktop-tray': 'disabled',
   haptics: 'unsupported',
   'host-event-bridge': 'enabled',
+  'audio-input-activity': 'unsupported',
   'local-browser-preview': 'disabled',
   'workspace-pane-pop-out': 'enabled',
   'pairing-deep-link': 'enabled',

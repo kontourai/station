@@ -1,0 +1,7 @@
+{
+  "revision": "e809ae5a84dd84c8a61d06120fa5c792d80e57a8",
+
+  "notes": [
+    {"path":"docs/decisions/revision-evidence-freeze-policy.md","note":"Checked after merging main with shared answer review. task-review-module.ts still calls freezePlan before creating a plan anchor; this branch only extracts the text-quote check into checkReviewQuote and adds shared answer comments and decisions, leaving freeze, receipt and retention behavior unchanged.","inputs":["docs/decisions/revision-evidence-freeze-policy.md","src-server/services/projects/__tests__/task-review-module.test.ts","src-server/services/projects/task-review-module.ts"]}
+  ]
+}

@@ -134,14 +134,7 @@ import { describeWorkspacePaneOpenRefusal } from './workspacePaneHostOpenOutcome
 
 export {
   isCanonicalBuiltinBrowserPreviewDescriptor,
-  isCanonicalBuiltinCodingDiffDescriptor,
-  isCanonicalBuiltinCodingFileBrowserDescriptor,
   isCanonicalBuiltinCodingOccurrence,
-  isCanonicalBuiltinCodingTerminalDescriptor,
-  isCanonicalBuiltinFilePreviewDescriptor,
-  isCanonicalBuiltinPlanDescriptor,
-  isCanonicalBuiltinReadinessDescriptor,
-  isCanonicalBuiltinTrustDescriptor,
 } from './builtinWorkspacePaneCanonical';
 
 import type { ChatSession } from '../types';

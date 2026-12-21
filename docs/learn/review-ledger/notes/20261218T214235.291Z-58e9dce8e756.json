@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/design/ended-task-resume.md","note":"Checked after runtime-routes.ts added shared Task model dependencies to the Agent routes. Task status and resume routes, scopes and resume authority wiring are unchanged.","inputs":["docs/design/ended-task-resume.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

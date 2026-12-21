@@ -1,5 +1,10 @@
+import type {
+  ConversationOpenResolution,
+  OrchestrationSessionDetail,
+} from '@kontourai/station-contracts/orchestration';
+import { orchestrationLifecycleLabel } from '@kontourai/station-contracts/session-attention';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
-import { Hono, type MiddlewareHandler } from 'hono';
+import { type Context, Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod/v3';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
@@ -7,6 +12,10 @@ import {
   type IsOwnerDevice,
 } from '../../services/orchestration/conversation-acknowledgement-store.js';
 import type { ConversationWorkStateStore } from '../../services/orchestration/conversation-work-state-store.js';
+import {
+  stationControlOutOfScopeRefusal,
+  stationControlRefusalBody,
+} from '../../tools/station-control-policy.js';
 
 const change = z.union([
   z.object({ settled: z.boolean() }).strict(),
@@ -26,10 +35,70 @@ const change = z.union([
     .strict(),
 ]);
 const hiding = z.object({ hidden: z.boolean() }).strict();
+
+/** The refusal code for a settle of a conversation that waits on the person. */
+const CONVERSATION_NEEDS_YOU_CODE = 'conversation_needs_you';
+
+/**
+ * #6677: the two questions a settle asks of the orchestration service, kept
+ * beside the route that asks them so runtime composition cannot answer one
+ * with a different read.
+ *
+ * `canRead` is the conversation read rule, not the open resolution alone. A
+ * settle writes the person's own inbox record and reads nothing back, so it
+ * needs to know only that this person may read the conversation. Opening
+ * needs more (a current child bound to an Agent, a transcript that projects),
+ * and a conversation the inbox lists can lack that: a Session that recorded
+ * no Agent is listed (under Station) but does not open, so it answered
+ * "Conversation not found" here and could never be settled. The open
+ * resolution still admits what the read rule alone refuses (a ready fork with
+ * no Session yet, a reserved child that has not started).
+ *
+ * `awaitsPerson` is the inbox's own rule that a conversation waiting on the
+ * person is not done: the status ladder's "Needs you" word for the
+ * conversation's current Session, read from the one shared derivation. A
+ * request nothing here can answer is not that word, so it never blocks.
+ */
+export function conversationSettleAdmission(sessions: {
+  resolveConversationOpen(
+    conversationId: string,
+    authority: SessionReadAuthority,
+  ): Promise<ConversationOpenResolution | null>;
+  canUserReadConversation(
+    conversationId: string,
+    authority: SessionReadAuthority,
+  ): boolean;
+  readCurrentConversationSession(
+    conversationId: string,
+    authority: SessionReadAuthority,
+  ): Promise<OrchestrationSessionDetail | null>;
+}) {
+  return {
+    canRead: async (id: string, authority: SessionReadAuthority) =>
+      Boolean(await sessions.resolveConversationOpen(id, authority)) ||
+      sessions.canUserReadConversation(id, authority),
+    awaitsPerson: async (id: string, authority: SessionReadAuthority) => {
+      const current = await sessions.readCurrentConversationSession(
+        id,
+        authority,
+      );
+      return (
+        current !== null &&
+        orchestrationLifecycleLabel(current.session) === 'Needs attention'
+      );
+    },
+  };
+}
 /**
  * Preview-only personal inbox resolution; every write rechecks conversation
  * admission. A third-party Session is not settled but hidden, by its thread
  * id, behind the same person key and Session read check.
+ *
+ * #6677: a settle of a conversation that waits on the person (an open
+ * approval or question this Station can still answer, or a block) is refused
+ * with 409 `conversation_needs_you` and records nothing, so a settled
+ * conversation never carries a request the person still owes. Nothing is
+ * answered, resolved or cancelled here. Reopening is never refused.
  *
  * One optional addition behind its own preview: `autoSettled` (#5105),
  * absent unless `deps.autoSettled` is given and says so at the moment of the
@@ -56,6 +125,28 @@ export function createConversationWorkStateRoutes(deps: {
     authority: SessionReadAuthority,
   ): Promise<boolean>;
   canReadSession(sessionId: string, authority: SessionReadAuthority): boolean;
+  /**
+   * #6677: whether the conversation waits on the person right now. Absent,
+   * no settle is refused on that account.
+   */
+  awaitsPerson?(
+    conversationId: string,
+    authority: SessionReadAuthority,
+  ): Promise<boolean>;
+  /**
+   * #6067: the calling chat, when the request is a call by a chat's default
+   * Station tools. Such a call settles or reopens only that chat and the
+   * tasks it delegated ({@link delegatedBy}); every other caller keeps the
+   * admission above. Absent, nothing is limited here.
+   */
+  defaultToolsCaller?(
+    request: Request,
+  ): { sessionId: string; conversationId?: string } | undefined;
+  /** #6067: whether `conversationId` is a task that chat delegated. */
+  delegatedBy?(
+    conversationId: string,
+    caller: { sessionId: string; conversationId?: string },
+  ): boolean;
   current(request: Request): boolean;
   /**
    * #5105: whether the read names the chats settled because their pull
@@ -64,24 +155,26 @@ export function createConversationWorkStateRoutes(deps: {
   autoSettled?(): boolean;
 }) {
   const app = new Hono();
-  const guard: MiddlewareHandler = async (c, next) => {
-    const enabled = deps.preview.select({
+  const enabled = () =>
+    deps.preview.select({
       enabled: () => true,
       disabled: () => false,
     });
-    if (!enabled)
-      return c.json(
-        {
-          success: false,
-          code: 'feature_preview_disabled',
-          previewId: 'conversation-resolution',
-          settingsPath:
-            '/settings?view=feature-previews&highlight=feature-previews',
-          error:
-            'Enable Open and Settled inbox in Settings → Advanced → Feature previews.',
-        },
-        404,
-      );
+  const disabled = (c: Context) =>
+    c.json(
+      {
+        success: false,
+        code: 'feature_preview_disabled',
+        previewId: 'conversation-resolution',
+        settingsPath:
+          '/settings?view=feature-previews&highlight=feature-previews',
+        error:
+          'Enable Open and Settled inbox in Settings → Advanced → Feature previews.',
+      },
+      404,
+    );
+  const guard: MiddlewareHandler = async (c, next) => {
+    if (!enabled()) return disabled(c);
     if (!deps.current(c.req.raw))
       return c.json(
         { success: false, error: 'Request authority expired' },
@@ -139,6 +232,35 @@ export function createConversationWorkStateRoutes(deps: {
       );
     if (!(await deps.canRead(id, deps.authorityFor(c.req.raw))))
       return c.json({ success: false, error: 'Conversation not found' }, 404);
+    const defaultTools = deps.defaultToolsCaller?.(c.req.raw);
+    if (
+      defaultTools &&
+      id !== defaultTools.conversationId &&
+      id !== defaultTools.sessionId &&
+      deps.delegatedBy?.(id, defaultTools) !== true
+    )
+      return c.json(
+        stationControlRefusalBody(
+          stationControlOutOfScopeRefusal('default-tools-conversation'),
+        ),
+        403,
+      );
+    if (
+      'settled' in parsed.data &&
+      parsed.data.settled &&
+      (await deps.awaitsPerson?.(id, deps.authorityFor(c.req.raw)))
+    )
+      return c.json(
+        {
+          success: false,
+          code: CONVERSATION_NEEDS_YOU_CODE,
+          error:
+            'This conversation is waiting on you. Answer or decline its open request, or stop it, then mark it done.',
+        },
+        409,
+      );
+    // The preview may have been turned off while the body and access read.
+    if (!enabled()) return disabled(c);
     if (!deps.current(c.req.raw) || c.req.raw.signal.aborted)
       return c.json(
         { success: false, error: 'Request authority expired' },
@@ -177,6 +299,7 @@ export function createConversationWorkStateRoutes(deps: {
       return c.json({ success: false, error: 'hidden must be a boolean' }, 400);
     if (!deps.canReadSession(id, deps.authorityFor(c.req.raw)))
       return c.json({ success: false, error: 'Session not found' }, 404);
+    if (!enabled()) return disabled(c);
     if (!deps.current(c.req.raw) || c.req.raw.signal.aborted)
       return c.json(
         { success: false, error: 'Request authority expired' },

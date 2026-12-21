@@ -264,9 +264,8 @@ describe('ACPConnectionSetupPanel', () => {
         "Station can't install Kiro CLI from here. Install it yourself, then choose Check again.",
       ),
     ).toBeTruthy();
-    expect(
-      screen.getByText('Installed it another way? Choose Check again.'),
-    ).toBeTruthy();
+    // That line already says to choose Check again: it is not repeated.
+    expect(screen.queryByText(/Installed it another way\?/)).toBeNull();
     const check = screen.getByRole('button', { name: 'Check again' });
     expect(check.className).toContain('button--secondary');
     fireEvent.click(check);

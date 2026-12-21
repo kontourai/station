@@ -183,7 +183,7 @@ export interface ThreadInboxPayload {
   /** Files sent with the message, read back from the blob store at placement. */
   readonly attachments?: readonly ThreadInboxAttachment[];
   readonly expectedHead?: string;
-  /** The Session whose implicitly selected managed folder admitted this follow-up. */
+  /** The Session that admitted a managed-folder follow-up or restart continuation. */
   readonly expectedInboxSessionId?: string;
   /** Server-captured turn for an admitted steer. Older rows lack this field. */
   readonly steerTarget?: InboxSteerTarget;

@@ -3,10 +3,8 @@
  */
 
 import { StationHttpError } from '@kontourai/station-sdk/client';
-import { onlineManager, QueryClient, useMutation } from '@tanstack/react-query';
+import { QueryClient, useMutation } from '@tanstack/react-query';
 import {
-  act,
-  cleanup,
   fireEvent,
   render,
   screen,
@@ -177,7 +175,8 @@ const summary = (threadId: string, overrides: Record<string, unknown>) => ({
   ...overrides,
 });
 
-vi.mock('../contexts/NavigationContext', () => ({
+vi.mock('../contexts/NavigationContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/NavigationContext')>()),
   useNavigation: () => ({
     navigate: (pathname: string, params?: Record<string, string | null>) => {
       if (params === undefined) navigate(pathname);
@@ -202,6 +201,14 @@ vi.mock('../contexts/useOpenInRegion', () => ({
   useOpenPullRequestInRegion: () => openPullRequest,
 }));
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
+vi.mock('../contexts/ApiBaseContext', async (original) => ({
+  ...(await original<object>()),
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'owner',
+    isCurrent: () => true,
+  }),
+}));
 
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
@@ -426,9 +433,6 @@ describe('ProjectTasksSection', () => {
   test('does not query workspace-only sidecars for a project without a local workspace', () => {
     render(<ProjectTasksSection slug="project-alpha" />);
 
-    expect(useWorkflowTasksQuery).toHaveBeenCalledWith('project-alpha', {
-      enabled: false,
-    });
     expect(useWorkItemsQuery).toHaveBeenCalledWith('project-alpha', {
       enabled: false,
     });
@@ -438,10 +442,9 @@ describe('ProjectTasksSection', () => {
     tasks[0] = { ...tasks[0], id: 'task/one ?' };
     render(<ProjectTasksSection slug="project-alpha" />);
     const entry = screen.getByRole('link', {
-      name: /Existing task.*Open Task/,
+      name: 'Open Task: Existing task',
     });
     expect(entry.getAttribute('href')).toBe('/tasks/task%2Fone%20%3F');
-    expect(entry.textContent).toContain('Agent: agent-one');
     expect(screen.queryByRole('button', { name: 'Dispatch' })).toBeNull();
     fireEvent.click(entry, { metaKey: true });
     expect(navigate).not.toHaveBeenCalled();
@@ -449,195 +452,6 @@ describe('ProjectTasksSection', () => {
     expect(navigate).toHaveBeenCalledExactlyOnceWith('/tasks/task%2Fone%20%3F');
     expect(dispatchTask).not.toHaveBeenCalled();
     expect(createTask).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Details for Existing task' }),
-    );
-    expect(screen.getByRole('button', { name: 'Dispatch' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Close details' }));
-    expect(screen.queryByRole('button', { name: 'Dispatch' })).toBeNull();
-  });
-
-  test("names the dispatched Session's agent-reported plan progress in the list link", () => {
-    tasks = [
-      { ...tasks[0], status: 'in_progress', sessionId: 'session-a' },
-      {
-        ...tasks[0],
-        id: 'task-2',
-        title: 'Unplanned task',
-        status: 'in_progress',
-        sessionId: 'session-b',
-      },
-    ];
-    useOrchestrationSessionActivityQuery.mockImplementation(
-      (threadId: string) =>
-        threadId === 'session-a'
-          ? {
-              data: {
-                session: { threadId, lifecycleState: 'running' },
-                events: [
-                  {
-                    sequence: 1,
-                    event: { method: 'turn.started', turnId: 'turn-1' },
-                  },
-                  {
-                    sequence: 2,
-                    event: {
-                      method: 'plan.updated',
-                      turnId: 'turn-1',
-                      entries: [
-                        { content: 'Read', status: 'completed' },
-                        { content: 'Edit', status: 'in_progress' },
-                      ],
-                    },
-                  },
-                ],
-              },
-            }
-          : { data: undefined },
-    );
-    render(<ProjectTasksSection slug="project-alpha" />);
-    const entry = screen.getByRole('link', {
-      name: /Existing task.*Agent-reported plan: 1 of 2 steps done.*Open Task/,
-    });
-    expect(entry.textContent).toContain('Agent plan 1/2');
-    // A Session without a plan shows nothing rather than an empty bar.
-    const unplanned = screen.getByRole('link', { name: /Unplanned task/ });
-    expect(unplanned.textContent).not.toContain('Agent plan');
-    expect(unplanned.querySelector('.task-plan-progress')).toBeNull();
-  });
-
-  test('heads the section like other Project sections, with New Task beside Refresh', () => {
-    const listener = vi.fn();
-    window.addEventListener('station:shape-task', listener);
-    render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
-
-    const heading = screen.getByRole('heading', { level: 2, name: 'Tasks' });
-    const header = heading.closest('.page-section__header') as HTMLElement;
-    expect(header).toBeTruthy();
-    fireEvent.click(within(header).getByRole('button', { name: 'New Task' }));
-    expect(listener).toHaveBeenCalledTimes(1);
-    expect(
-      within(header).getByRole('button', { name: 'Refresh Tasks' }),
-    ).toBeTruthy();
-    window.removeEventListener('station:shape-task', listener);
-  });
-
-  describe('rows held from an earlier answer (the shared held note)', () => {
-    const heldFor = (error: unknown) =>
-      useTasksQuery.mockImplementation(() => ({
-        data: tasks,
-        error,
-        dataUpdatedAt: Date.now() - 5 * 60_000,
-        isFetching: false,
-        refetch: refetchTasks,
-        isSuccess: !error,
-      }));
-    afterEach(() => onlineManager.setOnline(true));
-
-    test('a failed refresh keeps the rows and says From {time} with Refresh, not "last known results"', () => {
-      heldFor(new Error('tasks read failed'));
-      render(<ProjectTasksSection slug="project-alpha" />);
-      expect(screen.getAllByText('Existing task').length).toBeGreaterThan(0);
-      expect(screen.getByRole('status', { name: '' }).textContent).toMatch(
-        /^From .+·Refresh$/,
-      );
-      expect(screen.queryByText(/last known/i)).toBeNull();
-      expect(screen.queryByText("Couldn't load tasks")).toBeNull();
-      // One failure statement in the section, and none in its header.
-      expect(screen.getAllByText(/couldn.t refresh|^From /i)).toHaveLength(1);
-      const header = screen
-        .getByRole('heading', { level: 2, name: 'Tasks' })
-        .closest('.page-section__header') as HTMLElement;
-      expect(header.textContent).not.toMatch(/couldn.t refresh|from /i);
-    });
-
-    test('offline it reads Offline · from {time}, with no Refresh and no Retry', async () => {
-      heldFor(new Error('tasks read failed'));
-      await act(async () => onlineManager.setOnline(false));
-      render(<ProjectTasksSection slug="project-alpha" />);
-      expect(screen.getAllByText('Existing task').length).toBeGreaterThan(0);
-      expect(screen.getByRole('status', { name: '' }).textContent).toMatch(
-        /^Offline · from /,
-      );
-      expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
-      expect(screen.getAllByText(/^Offline · from /)).toHaveLength(1);
-      expect(screen.queryByText(/waiting for connection/i)).toBeNull();
-      const header = screen
-        .getByRole('heading', { level: 2, name: 'Tasks' })
-        .closest('.page-section__header') as HTMLElement;
-      expect(header.textContent).not.toMatch(/offline|waiting/i);
-    });
-
-    test('a healthy read carries no note', () => {
-      heldFor(undefined);
-      render(<ProjectTasksSection slug="project-alpha" />);
-      expect(screen.getAllByText('Existing task').length).toBeGreaterThan(0);
-      expect(screen.queryByText(/^From /)).toBeNull();
-    });
-  });
-
-  test('an empty board shows the shared empty title beside the list', () => {
-    tasks = [];
-    render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
-
-    expect(screen.getByText('Start a Task')).toBeTruthy();
-    // The board has no side pane: a card opens its Task.
-    expect(
-      screen.getByText('Nothing selected').closest('[hidden]'),
-    ).not.toBeNull();
-  });
-
-  test('a board card opens its Task, and Refresh re-reads the canonical records without dispatching', () => {
-    render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
-    fireEvent.click(screen.getByRole('link', { name: 'Existing task' }));
-    expect(navigate).toHaveBeenCalledWith('/tasks/task-1');
-    expect(dispatchTask).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh Tasks' }));
-    expect(refetchTasks).toHaveBeenCalledOnce();
-  });
-
-  test('the Task list refreshes its sources while keeping the selected row visible', async () => {
-    const refetchSessions = vi.fn();
-    const refetchProviderItems = vi.fn();
-    useOrchestrationSessionsQuery.mockReturnValue({
-      data: [],
-      refetch: refetchSessions,
-    });
-    useWorkItemsQuery.mockReturnValue({
-      data: workItemsData,
-      refetch: refetchProviderItems,
-    });
-    refetchTasks.mockRejectedValueOnce(new Error('Station busy'));
-    render(
-      <ProjectTasksSection
-        slug="project-alpha"
-        projectWorkingDirectory="/project"
-      />,
-    );
-    const row = screen.getByRole('link', { name: /^Existing task/ });
-    fireEvent.click(screen.getByRole('button', { name: 'Task list actions' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Refresh tasks' }));
-    await waitFor(() => {
-      expect(refetchTasks).toHaveBeenCalledOnce();
-      expect(refetchSessions).toHaveBeenCalledOnce();
-      expect(refetchProviderItems).toHaveBeenCalledOnce();
-    });
-    // The header's status never says a failure: the list's held note does,
-    // from the read's own error (the refetch here is a double).
-    // Wait until the refresh has finished (and failed), not merely started: a
-    // pill that read "Couldn’t refresh" would appear here.
-    await waitFor(() =>
-      expect(
-        document.querySelector('.list-refresh__pill')?.textContent ?? '',
-      ).not.toBe('Refreshing tasks…'),
-    );
-    expect(document.querySelector('.list-refresh__pill')).toBeNull();
-    expect(
-      screen.queryByText(/couldn.t refresh|waiting for connection/i),
-    ).toBeNull();
-    expect(screen.getByRole('link', { name: /^Existing task/ })).toBe(row);
-    expect(dispatchTask).not.toHaveBeenCalled();
   });
 
   test('Start is shown blocked when the one decision refuses the selected Task, and offered when it does not', () => {
@@ -675,7 +489,7 @@ describe('ProjectTasksSection', () => {
         projectWorkingDirectory="/tmp/project-alpha"
       />,
     );
-    const idle = screen.getByRole('region', { name: /^Idle/ });
+    const idle = screen.getByRole('region', { name: 'To do' });
     expect(within(idle).getByText('Not started')).toBeTruthy();
     fireEvent.click(
       within(idle).getByRole('button', { name: 'Start Existing task' }),
@@ -702,13 +516,13 @@ describe('ProjectTasksSection', () => {
     await waitFor(() => expect(showToast).toHaveBeenCalledOnce());
     expect(showToast.mock.calls[0]?.[0]).toBe('Couldn’t start the Task.');
     expect(
-      within(screen.getByRole('region', { name: /^Idle/ })).getByText(
+      within(screen.getByRole('region', { name: 'To do' })).getByText(
         'Existing task',
       ),
     ).toBeTruthy();
   });
 
-  test('Mark done on a merged card moves the Task to done', async () => {
+  test('Mark done on a merged card confirms a scoped write and refreshes Tasks', async () => {
     tasks[0] = { ...tasks[0], status: 'in_progress', sessionId: 'run-1' };
     sessions = [summary('run-1', { lifecycleState: 'completed' })];
     pullRequestFacts = {
@@ -729,36 +543,75 @@ describe('ProjectTasksSection', () => {
     };
     updateTaskStatus.mockResolvedValue({ ...tasks[0], status: 'done' });
     render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
-    const needsYou = screen.getByRole('region', { name: /^Needs you/ });
-    expect(within(needsYou).getByText('PR merged')).toBeTruthy();
+    const needsYou = screen.getByRole('region', { name: 'In progress' });
+    expect(within(needsYou).getByText('PR #12 · Merged')).toBeTruthy();
     fireEvent.click(
       within(needsYou).getByRole('button', { name: 'Mark done Existing task' }),
     );
+    expect(updateTaskStatus).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
     await waitFor(() =>
       expect(updateTaskStatus).toHaveBeenCalledExactlyOnceWith({
         taskId: 'task-1',
         status: 'done',
+        requestScope: expect.objectContaining({ authorityKey: 'operator' }),
       }),
     );
     expect(invalidateQueries).toHaveBeenCalledWith({
-      queryKey: ['tasks', 'project-alpha'],
+      queryKey: ['tasks'],
+    });
+    expect(invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ['task-graph', 'task-1'],
     });
   });
 
-  test('only the board reads pull request facts even with the preview enabled', () => {
-    showPullRequestRollup = true;
-    const { unmount } = render(<ProjectTasksSection slug="project-alpha" />);
-    expect(
-      useTaskPullRequestFactsQuery.mock.calls.every(
-        ([, config]) => config?.enabled === false,
-      ),
-    ).toBe(true);
-    unmount();
-    useTaskPullRequestFactsQuery.mockClear();
-    render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
-    expect(useTaskPullRequestFactsQuery).toHaveBeenCalledWith('project-alpha', {
-      enabled: true,
+  test('Board and List share the Needs you filter and no standing Refresh action', () => {
+    tasks[0] = { ...tasks[0], status: 'in_progress', sessionId: 'run-1' };
+    tasks.push({
+      ...tasks[0],
+      id: 'task-2',
+      title: 'Quiet Task',
+      status: 'todo',
+      sessionId: undefined,
     });
+    sessions = [
+      summary('run-1', {
+        lifecycleState: 'review_pending',
+        pendingReview: true,
+      }),
+    ];
+    function Addressed() {
+      const [view, setView] = useState<'board' | 'list'>('board');
+      const [filter, setFilter] = useState(false);
+      return (
+        <ProjectTasksSection
+          slug="project-alpha"
+          presentation={view}
+          search={filter ? '?filter=needs-you' : ''}
+          onFilterChange={setFilter}
+          onPresentationChange={setView}
+        />
+      );
+    }
+    render(<Addressed />);
+    expect(screen.getByRole('link', { name: 'Quiet Task' })).toBeTruthy();
+    const needsYou = screen.getByRole('button', {
+      name: 'Needs you · 1',
+      description: 'Show only Tasks waiting on you',
+    });
+    fireEvent.click(needsYou);
+    expect(screen.queryByRole('link', { name: 'Quiet Task' })).toBeNull();
+    expect(
+      within(screen.getByRole('region', { name: 'In progress' })).getByText(
+        'Waiting on you',
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
+    expect(
+      screen.getByRole('link', { name: 'Open Task: Existing task' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Quiet Task')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Refresh Tasks/i })).toBeNull();
   });
 
   test('a list row wears the same derived word as its board card', () => {
@@ -767,62 +620,169 @@ describe('ProjectTasksSection', () => {
       summary('run-1', { lifecycleState: 'running', hasActiveTurn: true }),
     ];
     const { unmount } = render(<ProjectTasksSection slug="project-alpha" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Backlog · 1' }));
-    const row = screen.getByRole('link', { name: /Existing task/ });
-    // Stored "To do"; its run is moving, so it reads Running.
-    expect(row.textContent).toContain('Working');
-    expect(row.textContent).not.toContain('To do');
+    const row = screen
+      .getByRole('link', { name: 'Open Task: Existing task' })
+      .closest('article')!;
+    expect(within(row).getByText('Working')).toBeTruthy();
+    expect(within(row).queryByText('To do')).toBeNull();
     unmount();
     render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
-    const running = screen.getByRole('region', { name: /^Running/ });
-    expect(within(running).getByText('Existing task')).toBeTruthy();
+    const lane = screen.getByRole('region', { name: 'To do' });
+    const card = within(lane).getByRole('article');
+    expect(within(card).getByText('Existing task')).toBeTruthy();
+    expect(within(card).getByText('Working')).toBeTruthy();
   });
 
-  test.each([
-    ['uncommitted', 'it has uncommitted changes'],
-    ['branch-recreated', 'its branch was recreated during cleanup'],
-  ] as const)(
-    'Details shows where the Task runs and why cleanup kept it (%s)',
-    (reason, text) => {
-      tasks[0] = {
-        ...tasks[0],
-        workspaceBinding: {
-          workingDirectory: '/repo',
-          repoRoot: '/repo',
-          worktreePath: '/repo',
-          branch: 'main',
-        },
-        taskWorktree: {
-          path: '/repo-worktrees/task-1',
-          branch: 'station/task/task-1',
-          kept: { reason, at: '2026-05-03T00:00:00.000Z' },
-        },
-      };
-      const { rerender } = render(<ProjectTasksSection slug="project-alpha" />);
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Details for Existing task' }),
-      );
-      const row = (term: string) =>
-        screen.getByText(term, { selector: 'dt' }).nextElementSibling
-          ?.textContent;
-      expect(row('Branch')).toBe('station/task/task-1');
-      expect(row('Working directory')).toBe('/repo-worktrees/task-1');
-      expect(row('Project Git top-level')).toBe('/repo');
-      expect(row('Worktree')).toBe('/repo-worktrees/task-1');
-      expect(row('Kept')).toBe(text);
-
-      tasks = [
-        { ...tasks[0], taskWorktree: undefined, taskWorktreeUnknown: true },
+  test('phone keyboard order follows Needs you, Board, List and New task', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    try {
+      tasks[0] = { ...tasks[0], status: 'in_progress', sessionId: 'run-1' };
+      sessions = [
+        summary('run-1', {
+          lifecycleState: 'review_pending',
+          pendingReview: true,
+        }),
       ];
-      rerender(<ProjectTasksSection slug="project-alpha" />);
-      expect(row('Working directory')).toBe('Unavailable');
-      expect(row('Worktree')).toBe('Unknown (worktree record unreadable)');
+      render(
+        <ProjectTasksSection
+          slug="project-alpha"
+          presentation="board"
+          onFilterChange={() => {}}
+          onPresentationChange={() => {}}
+        />,
+      );
+      const user = userEvent.setup();
+      for (const name of ['Needs you · 1', 'Board', 'List', 'New task']) {
+        await user.tab();
+        expect(document.activeElement).toBe(
+          screen.getByRole('button', { name }),
+        );
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
-      tasks = [{ ...tasks[0], taskWorktreeUnknown: undefined }];
-      rerender(<ProjectTasksSection slug="project-alpha" />);
-      expect(row('Working directory')).toBe('/repo');
-    },
-  );
+  test('the phone ignores an unknown lane and filter from the address', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    try {
+      render(
+        <ProjectTasksSection
+          slug="project-alpha"
+          presentation="board"
+          search="?lane=%3Cimg%3E&filter=%3Cimg%3E"
+        />,
+      );
+      const lane = within(screen.getByRole('group', { name: 'Task lanes' }));
+      expect(
+        lane
+          .getByRole('button', { name: 'To do · 1' })
+          .getAttribute('aria-pressed'),
+      ).toBe('true');
+      expect(screen.getByRole('link', { name: 'Existing task' })).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test('board Mark done asks before writing and shows the fixed refusal inline', async () => {
+    tasks[0] = { ...tasks[0], status: 'in_progress' };
+    pullRequestFacts = {
+      'task-1': [
+        {
+          provider: 'github',
+          host: 'github.com',
+          repository: { owner: 'fixture', name: 'release' },
+          ref: '12',
+          url: 'https://example.test/pull/12',
+          observedAt: '2026-05-03T00:10:00.000Z',
+          status: {
+            state: 'current',
+            pullRequestState: 'MERGED',
+            mergeability: 'mergeable',
+          },
+        },
+      ],
+    };
+    updateTaskStatus.mockRejectedValueOnce(
+      new StationHttpError(409, "This Task can't move from Blocked to Done.", {
+        code: 'task_status_transition_refused',
+        persisted: false,
+        details: { from: 'blocked', to: 'done' },
+      }),
+    );
+    render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
+    const card = screen.getByRole('article');
+    const markDone = within(card).getByRole('button', {
+      name: 'Mark done Existing task',
+    });
+    fireEvent.click(markDone);
+    expect(
+      screen.getByRole('dialog', { name: 'Mark this Task done?' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(updateTaskStatus).not.toHaveBeenCalled();
+    fireEvent.click(markDone);
+    fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+    expect(await within(card).findByText('Not saved')).toBeTruthy();
+    expect(
+      within(card).getByText(/This Task can't move from Blocked to Done/),
+    ).toBeTruthy();
+    expect(updateTaskStatus).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ taskId: 'task-1', status: 'done' }),
+    );
+    expect(showToast).not.toHaveBeenCalled();
+  });
+
+  test('a non-HTTPS PR cannot open an external window', () => {
+    const external = vi.spyOn(window, 'open').mockImplementation(() => null);
+    try {
+      openPullRequest.mockReturnValue({ ok: false });
+      pullRequestFacts = {
+        'task-1': [
+          {
+            provider: 'github',
+            host: 'github.com',
+            repository: { owner: 'acme', name: 'app' },
+            ref: '12',
+            url: 'http://example.test/pull/12',
+            observedAt: '2026-05-03T00:10:00.000Z',
+            status: {
+              state: 'current',
+              pullRequestState: 'OPEN',
+              mergeability: 'mergeable',
+              readiness: 'clean',
+            },
+          },
+        ],
+      };
+      render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'PR #12 · Ready to merge' }),
+      );
+      expect(openPullRequest).toHaveBeenCalledOnce();
+      expect(external).not.toHaveBeenCalled();
+      expect(showToast).toHaveBeenCalledWith(
+        'This pull request can’t be opened here.',
+      );
+    } finally {
+      external.mockRestore();
+    }
+  });
 
   test('separates an indeterminate starter dispatch from correlation repair', async () => {
     window.history.pushState(
@@ -902,7 +862,7 @@ describe('ProjectTasksSection', () => {
     window.localStorage.setItem('station-starter-work-operations-v1', '{bad');
     render(<ProjectTasksSection slug="project-alpha" />);
     // The starter form stands in for New Task until the record proves bad.
-    expect(screen.queryByRole('button', { name: 'New Task' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New task' })).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Task title'), {
       target: { value: 'Starter task' },
@@ -916,7 +876,7 @@ describe('ProjectTasksSection', () => {
     ).toBeTruthy();
     expect(launchStarterTask).not.toHaveBeenCalled();
     // The way forward the message names is actually on screen.
-    expect(screen.getByRole('button', { name: 'New Task' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'New task' })).toBeTruthy();
     window.history.pushState({}, '', '/');
   });
 
@@ -1001,44 +961,11 @@ describe('ProjectTasksSection', () => {
     window.history.pushState({}, '', '/');
   });
 
-  test('keeps backlog and completed work out of Now and opens the selected outcome', () => {
-    tasks = [
-      {
-        ...tasks[0],
-        id: 'active',
-        title: 'Active outcome',
-        status: 'in_progress',
-      },
-      { ...tasks[0], id: 'planned', title: 'Planned outcome', status: 'todo' },
-      {
-        ...tasks[0],
-        id: 'finished',
-        title: 'Finished outcome',
-        status: 'done',
-      },
-    ];
-    render(<ProjectTasksSection slug="project-alpha" />);
-    expect(screen.getByRole('link', { name: /Active outcome/ })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /Planned outcome/ })).toBeNull();
-    expect(screen.queryByRole('link', { name: /Finished outcome/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Backlog · 1' }));
-    expect(screen.getByRole('link', { name: /Planned outcome/ })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /Active outcome/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'History · 1' }));
-    fireEvent.click(screen.getByRole('link', { name: /Finished outcome/ }));
-    expect(navigate).toHaveBeenCalledWith('/tasks/finished');
-    expect(tasks.map((task) => task.status)).toEqual([
-      'in_progress',
-      'todo',
-      'done',
-    ]);
-  });
-
   test('New Task offers shaping in the exact project without creating a Task', () => {
     const listener = vi.fn();
     window.addEventListener('station:shape-task', listener);
     render(<ProjectTasksSection slug="project-alpha" agents={['agent-one']} />);
-    fireEvent.click(screen.getByRole('button', { name: 'New Task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New task' }));
     expect(listener).toHaveBeenCalledTimes(1);
     expect(listener.mock.calls[0][0].detail).toEqual({
       projectSlug: 'project-alpha',
@@ -1049,291 +976,16 @@ describe('ProjectTasksSection', () => {
   });
 
   test.each([undefined, '  '])(
-    'disables Dispatch with a reason when the Task has no agent (%s)',
+    'a Task with no agent opens its page without offering Start (%s)',
     (agentId) => {
       tasks[0] = { ...tasks[0], agentId };
-      render(<ProjectTasksSection slug="project-alpha" />);
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Details for Existing task' }),
-      );
-
-      const button = screen.getByRole<HTMLButtonElement>('button', {
-        name: 'Dispatch',
-      });
-      expect(button.disabled).toBe(true);
-      // A short chip and one action, not a sentence.
-      const reason = screen.getByRole('status');
-      expect(reason.textContent).toContain('Needs an agent');
-      expect(button.getAttribute('aria-describedby')).toBe(reason.id);
-      fireEvent.click(button);
-      expect(dispatchTask).not.toHaveBeenCalled();
-      expect(tasks[0].status).toBe('ready');
-      fireEvent.click(screen.getByRole('button', { name: 'Choose agent' }));
-      expect(navigate).toHaveBeenCalledWith('/projects/project-alpha/edit', {
-        section: 'agents',
-      });
+      render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
+      expect(screen.getByRole('link', { name: 'Existing task' })).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Start Existing task' }),
+      ).toBeNull();
     },
   );
-
-  test('keeps the linked Session identity inside Details', () => {
-    tasks[0] = { ...tasks[0], sessionId: 'session:fixture-linked-run' };
-    render(<ProjectTasksSection slug="project-alpha" />);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Details for Existing task' }),
-    );
-    expect(screen.queryByText('Session session:fixture-linked-run')).toBeNull();
-    const identity = screen.getByText('session:fixture-linked-run', {
-      exact: true,
-    });
-    const toggle = screen.getByRole('button', { name: 'Details' });
-    const region = identity.closest('[hidden], .task-detail__fold-body');
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(region?.hasAttribute('hidden')).toBe(true);
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(region?.hasAttribute('hidden')).toBe(false);
-    expect(region?.contains(identity)).toBe(true);
-  });
-
-  test('opens an existing Task and preserves dispatch behavior', async () => {
-    dispatchTask.mockResolvedValue({
-      task: {
-        ...tasks[0],
-        status: 'ready',
-        sessionId: 'task-task-1-1',
-      },
-    });
-
-    render(
-      <ProjectTasksSection
-        slug="project-alpha"
-        projectWorkingDirectory="/tmp/project-alpha"
-        gitStatus={{
-          isRepo: true,
-          branch: 'feature/task-workspace',
-          changes: [],
-          staged: 0,
-          unstaged: 0,
-          untracked: 0,
-          lastCommit: null,
-          ahead: 0,
-          behind: 0,
-          repoRoot: '/tmp/project-alpha-worktree',
-        }}
-        agents={['agent-one']}
-      />,
-    );
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Details for Existing task' }),
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Open Task' }));
-    expect(navigate).toHaveBeenCalledWith('/tasks/task-1');
-
-    await screen.findByRole('button', { name: 'Dispatch' });
-    fireEvent.click(screen.getByRole('button', { name: 'Dispatch' }));
-
-    await waitFor(() =>
-      expect(dispatchTask).toHaveBeenCalledWith({
-        taskId: 'task-1',
-        dispatch: {
-          agentId: 'agent-one',
-          skillName: undefined,
-          runtimeConfig: { cwd: '/tmp/project-alpha' },
-          sourceSurface: 'project-page',
-        },
-      }),
-    );
-    expect(screen.getByText(/spawned session/)).toBeTruthy();
-  });
-
-  test.each([
-    [
-      'task-worktree-locked',
-      'Git has the previous Task worktree locked. Reconnect its drive or unlock it with git worktree unlock, then dispatch again.',
-    ],
-    [
-      'task-worktree-has-submodules',
-      'Git still holds submodule data for the previous Task worktree. Save it, then remove this worktree with Git before retrying.',
-    ],
-    [
-      'task-worktree-create-unfinished',
-      "Git did not finish creating this Task's worktree. Remove it with git worktree remove --force --force, then dispatch again.",
-    ],
-    [
-      'task-worktree-parent-unavailable',
-      'If this folder is on a drive or network share, reconnect it. Create it again only if you deleted it, since Station will then forget the previous Task worktree.',
-    ],
-  ])(
-    'shows the previous worktree path under a refused Task dispatch (%s)',
-    async (code, message) => {
-      const path = '/workspace/disconnected-drive/task-a';
-      const parentPath = '/workspace/disconnected-drive';
-      dispatchTask.mockRejectedValueOnce(
-        new StationHttpError(409, message, {
-          code,
-          details: {
-            worktreePath: path,
-            ...(code === 'task-worktree-parent-unavailable'
-              ? { worktreeParentPath: parentPath }
-              : {}),
-          },
-        }),
-      );
-      render(
-        <ProjectTasksSection
-          slug="project-alpha"
-          projectId="project-alpha"
-          agents={['agent-one']}
-        />,
-      );
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Details for Existing task' }),
-      );
-      fireEvent.click(screen.getByRole('button', { name: 'Dispatch' }));
-      const alert = await screen.findByRole('alert');
-      expect(within(alert).getByText(message)).toBeTruthy();
-      expect(within(alert).getByText(path, { selector: 'code' })).toBeTruthy();
-      if (code === 'task-worktree-parent-unavailable')
-        expect(
-          within(alert).getByText(parentPath, { selector: 'code' }),
-        ).toBeTruthy();
-      expect(showToast).not.toHaveBeenCalled();
-    },
-  );
-
-  test('shows changed Project files in Task Details after a refused dispatch', async () => {
-    const message =
-      'The Project folder has uncommitted changes. Commit or discard them in Git, then dispatch again.';
-    const changedPaths = ['a.txt', 'b.txt', '<draft>.txt'];
-    dispatchTask.mockRejectedValueOnce(
-      new StationHttpError(409, message, {
-        code: 'task-worktree-project-dirty',
-        details: { changedPaths, remainingChangedPathCount: 2 },
-      }),
-    );
-    render(
-      <ProjectTasksSection
-        slug="project-alpha"
-        projectId="project-alpha"
-        agents={['agent-one']}
-      />,
-    );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Details for Existing task' }),
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Dispatch' }));
-    const alert = within(await screen.findByRole('alert'));
-    expect(alert.getByText(message)).toBeTruthy();
-    for (const path of changedPaths)
-      expect(alert.getByText(path, { selector: 'code' })).toBeTruthy();
-    expect(alert.getByText('2 more')).toBeTruthy();
-    expect(showToast).not.toHaveBeenCalled();
-  });
-
-  test('shows a compact workflow line, tagged "matched by title", on a title-heuristic match', async () => {
-    workflowTasks = [
-      {
-        taskSlug: 'existing-task',
-        status: 'blocked',
-        phase: 'verification',
-        updatedAt: '2026-05-03T00:00:00.000Z',
-        nextAction: { status: 'blocked', summary: 'Waiting on review' },
-        hasHandoff: false,
-        path: '.kontourai/flow-agents/existing-task',
-      },
-    ];
-
-    render(<ProjectTasksSection slug="project-alpha" />);
-
-    const workflowLine = await screen.findByTestId('workflow-status-line');
-    expect(workflowLine.textContent).toContain('blocked');
-    expect(workflowLine.textContent).toContain('verification');
-    expect(
-      screen.getByTestId('workflow-status-line-hint').textContent,
-    ).toContain('matched by title');
-  });
-
-  test('prefers a durable workItemRef match and does NOT tag it as heuristic', async () => {
-    tasks[0] = { ...tasks[0], workItemRef: 'existing-task' };
-    workflowTasks = [
-      {
-        taskSlug: 'existing-task',
-        status: 'in_progress',
-        phase: 'execution',
-        updatedAt: '2026-05-03T00:00:00.000Z',
-        nextAction: { status: 'continue', summary: 'Working' },
-        hasHandoff: false,
-        path: '.kontourai/flow-agents/existing-task',
-        flowRun: {
-          current_step: 'execute',
-          open_gate_ids: ['execute-gate'],
-        },
-      },
-    ];
-
-    render(<ProjectTasksSection slug="project-alpha" />);
-
-    const workflowLine = await screen.findByTestId('workflow-status-line');
-    expect(workflowLine.textContent).toContain('in_progress');
-    expect(workflowLine.textContent).toContain('step: execute');
-    expect(workflowLine.textContent).toContain('gate: execute-gate');
-    expect(screen.queryByTestId('workflow-status-line-hint')).toBeNull();
-  });
-
-  test('renders no workflow line when there is no exact task_slug match', () => {
-    workflowTasks = [
-      {
-        taskSlug: 'unrelated-task',
-        status: 'new',
-        phase: 'pickup',
-        updatedAt: '2026-05-03T00:00:00.000Z',
-        nextAction: { status: 'continue', summary: 'Picked up' },
-        hasHandoff: false,
-        path: '.kontourai/flow-agents/unrelated-task',
-      },
-    ];
-
-    render(<ProjectTasksSection slug="project-alpha" />);
-
-    expect(screen.queryByTestId('workflow-status-line')).toBeNull();
-  });
-
-  test('suppresses the join when two project tasks normalize to the same slug (collision)', () => {
-    tasks = [
-      {
-        ...tasks[0],
-        id: 'task-1',
-        title: 'Existing Task!!',
-      },
-      {
-        ...tasks[0],
-        id: 'task-2',
-        title: 'existing_task', // normalizes to the same slug as task-1
-      },
-    ];
-    workflowTasks = [
-      {
-        taskSlug: 'existing-task',
-        status: 'blocked',
-        phase: 'verification',
-        updatedAt: '2026-05-03T00:00:00.000Z',
-        nextAction: { status: 'blocked', summary: 'Waiting on review' },
-        hasHandoff: false,
-        path: '.kontourai/flow-agents/existing-task',
-      },
-    ];
-
-    render(<ProjectTasksSection slug="project-alpha" />);
-
-    // task-1 is selected by default — no workflow line renders because the
-    // slug is ambiguous across the project's tasks.
-    expect(screen.queryByTestId('workflow-status-line')).toBeNull();
-
-    // Selecting the other colliding task also renders nothing.
-    fireEvent.click(screen.getByText('existing_task'));
-    expect(screen.queryByTestId('workflow-status-line')).toBeNull();
-  });
 
   test('renders provider-backed work items alongside local tasks, tagged with a source chip', async () => {
     workItemsData = {
@@ -1989,20 +1641,19 @@ describe('ProjectTasksSection', () => {
       enabledPreviews.ids = [];
     });
 
-    test('Dispatch is disabled with the reason and starts nothing', () => {
+    test('List explains why dispatch is unavailable and opens the existing Task', () => {
       enabledPreviews.ids = ['github-automation-new-items'];
       render(<ProjectTasksSection slug="project-alpha" />);
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Details for Existing task' }),
-      );
-      const button = screen.getByRole<HTMLButtonElement>('button', {
-        name: 'Dispatch',
+      const link = screen.getByRole('link', {
+        name: 'Open Task: Existing task',
       });
-      expect(button.disabled).toBe(true);
-      const reason = screen.getByRole('status');
-      expect(reason.textContent).toBe(REASON);
-      expect(button.getAttribute('aria-describedby')).toBe(reason.id);
-      fireEvent.click(button);
+      const row = link.closest('article')!;
+      expect(within(row).getByText(`Not started · ${REASON}`)).toBeTruthy();
+      expect(
+        within(row).queryByRole('button', { name: /Start|Dispatch/ }),
+      ).toBeNull();
+      fireEvent.click(link);
+      expect(navigate).toHaveBeenCalledExactlyOnceWith('/tasks/task-1');
       expect(dispatchTask).not.toHaveBeenCalled();
     });
 
@@ -2012,158 +1663,31 @@ describe('ProjectTasksSection', () => {
       expect(
         screen.queryByRole('button', { name: 'Start Existing task' }),
       ).toBeNull();
-      const idle = screen.getByRole('region', { name: /^Idle/ });
-      fireEvent.click(within(idle).getByRole('button', { name: /^Open Task/ }));
+      const idle = screen.getByRole('region', { name: 'To do' });
+      fireEvent.click(
+        within(idle).getByRole('link', { name: 'Existing task' }),
+      );
       expect(navigate).toHaveBeenCalledExactlyOnceWith('/tasks/task-1');
       expect(dispatchTask).not.toHaveBeenCalled();
     });
 
-    test('with the preview off, Dispatch and Start are as before', () => {
+    test('with the preview off, Start dispatches the Task', async () => {
+      dispatchTask.mockResolvedValue({ task: tasks[0] });
       render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
-      expect(
-        screen.getByRole('button', { name: 'Start Existing task' }),
-      ).toBeTruthy();
-      cleanup();
-      render(<ProjectTasksSection slug="project-alpha" />);
+      expect(screen.queryByText(`Not started · ${REASON}`)).toBeNull();
       fireEvent.click(
-        screen.getByRole('button', { name: 'Details for Existing task' }),
+        screen.getByRole('button', { name: 'Start Existing task' }),
       );
-      expect(
-        screen.getByRole<HTMLButtonElement>('button', { name: 'Dispatch' })
-          .disabled,
-      ).toBe(false);
-      expect(screen.queryByText(REASON)).toBeNull();
+      await waitFor(() =>
+        expect(dispatchTask).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ taskId: tasks[0].id }),
+        ),
+      );
     });
   });
 
   // Roadmap archive#584, part of epic archive#580, S4: dispatch-as-claim UI.
   describe('AssignmentProvider claim state', () => {
-    test('a claimed-by-other task guards the Dispatch button with the actor surfaced', () => {
-      tasks[0] = { ...tasks[0], workItemRef: 'github:kontourai/station#584' };
-      taskClaim = {
-        state: 'claimed-by-other',
-        actor: {
-          runtime: 'flow-agents-cli',
-          sessionId: 'cli-session-9',
-          host: 'other-host',
-          human: null,
-        },
-      };
-
-      render(<ProjectTasksSection slug="project-alpha" />);
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Details for Existing task' }),
-      );
-
-      // Words, never the ids the claim is stored under: with no name, the
-      // wording is the one an actor-less claim gets.
-      expect(screen.getByTestId('task-claim-badge').textContent).toBe(
-        'Claimed elsewhere',
-      );
-      // Neither id appears anywhere on the page.
-      expect(document.body.textContent).not.toContain('cli-session-9');
-      expect(document.body.textContent).not.toContain('flow-agents-cli');
-      // Dispatch keeps its name; the claim beside it is the reason.
-      const dispatchButton = screen.getByRole('button', {
-        name: 'Dispatch',
-      }) as HTMLButtonElement;
-      expect(dispatchButton.disabled).toBe(true);
-      expect(dispatchButton.getAttribute('aria-describedby')).toBe(
-        screen.getByTestId('task-claim-badge').id,
-      );
-      fireEvent.click(dispatchButton);
-      expect(dispatchTask).not.toHaveBeenCalled();
-    });
-
-    test('a claim by a named person reads Claimed by that person', () => {
-      tasks[0] = { ...tasks[0], workItemRef: 'github:kontourai/station#584' };
-      taskClaim = {
-        state: 'claimed-by-other',
-        actor: {
-          runtime: 'flow-agents-cli',
-          sessionId: 'cli-session-9',
-          host: 'other-host',
-          human: 'Sam',
-        },
-      };
-      render(<ProjectTasksSection slug="project-alpha" />);
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Details for Existing task' }),
-      );
-      expect(screen.getByTestId('task-claim-badge').textContent).toContain(
-        'Claimed by Sam',
-      );
-    });
-
-    test('a claim with no actor details reads Claimed elsewhere and still describes the disabled button', () => {
-      tasks[0] = { ...tasks[0], workItemRef: 'github:kontourai/station#584' };
-      taskClaim = { state: 'claimed-by-other' };
-      render(<ProjectTasksSection slug="project-alpha" />);
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Details for Existing task' }),
-      );
-      const badge = screen.getByTestId('task-claim-badge');
-      expect(badge.textContent).toContain('Claimed elsewhere');
-      const button = screen.getByRole('button', { name: 'Dispatch' });
-      expect(button.getAttribute('aria-describedby')).toBe(badge.id);
-      expect(badge.id).not.toBe('');
-    });
-
-    test('no agent and a claim by another: one element carries the reason id', () => {
-      tasks[0] = {
-        ...tasks[0],
-        agentId: undefined,
-        workItemRef: 'github:kontourai/station#584',
-      };
-      taskClaim = { state: 'claimed-by-other' };
-      render(<ProjectTasksSection slug="project-alpha" />);
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Details for Existing task' }),
-      );
-      const button = screen.getByRole('button', { name: 'Dispatch' });
-      const describedBy = button.getAttribute('aria-describedby')!;
-      const carriers = document.querySelectorAll(`[id="${describedBy}"]`);
-      expect(carriers).toHaveLength(1);
-      expect(carriers[0].textContent).toContain('Needs an agent');
-    });
-
-    test('a claimed-by-me task shows a badge and leaves Dispatch enabled', () => {
-      tasks[0] = { ...tasks[0], workItemRef: 'github:kontourai/station#584' };
-      taskClaim = { state: 'claimed-by-me' };
-
-      render(<ProjectTasksSection slug="project-alpha" />);
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Details for Existing task' }),
-      );
-
-      expect(screen.getByTestId('task-claim-badge').textContent).toBe(
-        'Claimed by you',
-      );
-      expect(
-        (screen.getByRole('button', { name: 'Dispatch' }) as HTMLButtonElement)
-          .disabled,
-      ).toBe(false);
-    });
-
-    test('a free provider-backed task shows no claim badge and dispatch is unguarded', () => {
-      tasks[0] = { ...tasks[0], workItemRef: 'github:kontourai/station#584' };
-      taskClaim = {
-        state: 'free',
-        subjectId: 'github:kontourai/station#584',
-      } as any;
-
-      render(<ProjectTasksSection slug="project-alpha" />);
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Details for Existing task' }),
-      );
-
-      expect(screen.queryByTestId('task-claim-badge')).toBeNull();
-      expect(
-        (screen.getByRole('button', { name: 'Dispatch' }) as HTMLButtonElement)
-          .disabled,
-      ).toBe(false);
-    });
-
     test('a claimed provider item detail pane shows a read-only claim badge', async () => {
       workItemsData = {
         providers: [readyFlowProvider()],
@@ -2223,22 +1747,9 @@ describe('ProjectTasksSection error state (Review H1)', () => {
     render(<ProjectTasksSection slug="project-alpha" />);
 
     expect(screen.getByRole('alert')).toBeTruthy();
-    expect(screen.getByText("Couldn't load tasks")).toBeTruthy();
+    expect(screen.getByText("Couldn't load Tasks")).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(screen.queryByText('No tasks yet.')).toBeNull();
-  });
-
-  test('a settled-empty read offers creating a Task without an error state', () => {
-    useTasksQuery.mockImplementation(() => ({
-      data: [],
-      error: undefined,
-      refetch: refetchTasks,
-    }));
-
-    render(<ProjectTasksSection slug="project-alpha" />);
-
-    expect(screen.getByText('Start a Task')).toBeTruthy();
-    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   test('clicking Retry calls the tasks query refetch', () => {

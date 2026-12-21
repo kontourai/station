@@ -66,11 +66,18 @@ to the access you grant. Station never stores the other device's private
 key material. Revocation prevents future credential use; it does not undo
 already-completed effects or prove an active remote job was cancelled.
 
-To send work, open **Manage Station → Other Stations → Connect for tasks**.
-The **Station Fleet** preview offers the same action under **Stations (Execution
-hosts)**. The dialog selects sending work from the current Station and leaves
-device access unchecked. Confirm the destination and ask its owner to approve.
-Choose **Open another Station** to see **Stations you can open** and switch from this device.
+With **Station Fleet** enabled in **Settings → Advanced → Feature previews**,
+choose **Manage fleet** in the Station menu or the **Runs on** list.
+Under **Add Station**, follow the arrow from the device or Station you want to use.
+
+- **Open another Station** lets you switch from this device to a saved Station.
+- **Connect for tasks** lets the current Station send work. If your sign-in
+  can request access, confirm the destination and ask its operator to
+  approve. Device access starts unchecked. A desktop or launcher sign-in
+  on a personal Station needs **Local task connections** enabled on the sender.
+
+You can also request task access from **Manage Station → Other Stations →
+Connect for tasks** without the Fleet preview.
 
 On the sender, **Task access saved** means the Station has a credential.
 On the receiver, **Task access granted** means that incoming grant is active.
@@ -95,7 +102,7 @@ different drives. Only the owner sees this reading. A missing reading appears
 as **Not reported**. Task permissions alone do not share another Station’s
 storage or change where tasks run.
 
-In **Stations (Execution hosts)**, choose **Graph**. The first link shows
+In **Fleet**, choose **Graph**. The first link shows
 how this device reaches the Station you have open. Below it are the hosts
 that Station can reach through a saved connection or SSH. Select a Station
 to focus its card without switching Stations or changing your draft.
@@ -129,7 +136,7 @@ The receiver must still be reachable and allow
 the sender to read the task. To send work back, set up and approve a
 connection in the other direction.
 
-On the receiving Station, open **Stations (Execution hosts)** and choose
+On the receiving Station, open **Fleet** and choose
 **Manage capacity**. Enter a whole number in **Simultaneous tasks** or
 clear the field for no limit. To pause new work, choose **Pause incoming
 work**. Choose **Save capacity** to apply the change. Existing turns can
@@ -220,7 +227,7 @@ credits. Replies, Stop and request answers go to that receiver. The bridge uses
 its saved credential server-side and refuses agent-originated onward hops.
 
 The dock uses the ordinary conversation body and live receiver events. Its header
-says **Via <Station>**. New chats prefer a separately paired direct route.
+shows a monitor icon and the Station name. New chats prefer a separately paired direct route.
 **Continue elsewhere** uses the connection between Stations to list Projects,
 import history and send replies, even if this device also has a direct
 sign-in. Existing relay chats keep their identity and pending delivery keys.
@@ -444,6 +451,14 @@ documents. Current membership and publication are rechecked through response
 delivery. A collaborator does not need to contribute a computer, checkout, or
 provider credentials to read that shared work. A Commenter can also reply when
 their browser has the **Participate in shared Projects** grant.
+
+The optional [Shared Task presence preview](deployment-authentication.md#let-a-guest-show-who-is-here)
+lets a signed-in guest see who chose to appear in one publication. Showing
+their own label requires a participating browser. A Viewer can do this
+without gaining permission to post a message. One person on two approved
+browsers appears once while either visit is visible. Each visit starts with
+**Show when I’m typing** off. Only guests who can reply can turn it on.
+Hiding one tab leaves the other tab’s visibility and typing choice intact.
 
 The guest entry also mounts Project access controls. Administration requires
 the appropriate current membership plus a separately approved Device

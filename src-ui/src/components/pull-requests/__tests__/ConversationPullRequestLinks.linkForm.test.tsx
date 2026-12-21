@@ -154,3 +154,30 @@ test('a refused link shows its reason, not its field key', async () => {
     'Use a pull request number.',
   );
 });
+
+// #4834: a GitLab link is a merge request, numbered `!n`, in text and names.
+test('a linked GitLab merge request reads as !n', async () => {
+  vi.mocked(getConversationPullRequestLinks).mockResolvedValueOnce({
+    conversationId: 'c1',
+    observedAt: '2026-09-29T00:00:00Z',
+    links: [
+      {
+        provider: 'gitlab',
+        host: 'gitlab.com',
+        repository: { owner: 'team', name: 'repo' },
+        ref: '42',
+        source: 'explicit',
+        observedAt: '2026-09-29T00:00:00Z',
+        status: { state: 'unavailable', reason: 'Not readable' },
+      },
+    ],
+  });
+  renderLinks();
+  expect(await screen.findByText('gitlab.com/team/repo !42')).toBeTruthy();
+  expect(
+    screen.getByRole('button', {
+      name: 'More actions for gitlab.com/team/repo !42',
+    }),
+  ).toBeTruthy();
+  expect(screen.queryByText(/#42/)).toBeNull();
+});

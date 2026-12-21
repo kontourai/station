@@ -372,8 +372,6 @@
 
     "src-server/runtime/conversation/native-foreground-invocation.ts",
 
-    "src-server/runtime/frameworks/voltagent-hono-runtime.ts",
-
     "src-server/runtime/mcp/mcp-apps-metadata.ts",
 
     "src-server/runtime/mcp/mcp-ui-frame-server.ts",
@@ -956,6 +954,24 @@
 
     "packages/sdk/src/__tests__/resourcePosture.test.ts",
 
+    "packages/sdk/src/__tests__/task-room-work-recovery.test.ts",
+
+    "packages/sdk/src/client/shared-task-presence.ts",
+
+    "packages/sdk/src/__tests__/shared-task-presence.test.ts",
+
+    "packages/contracts/src/project-shared-task.ts",
+
+    "src-ui/src/views/account/guest-task-presence.ts",
+
+    "packages/sdk/src/client/shared-answer-review.ts",
+
+    "packages/sdk/src/__tests__/shared-answer-review.test.ts",
+
+    "packages/contracts/src/task-review.ts",
+
+    "src-ui/src/views/account/GuestAnswerReview.tsx",
+
     "packages/sdk/src/query-domains/fleetPlacement.ts",
 
     "packages/sdk/src/query-domains/projectTaskConnections.ts",
@@ -968,7 +984,13 @@
 
     "packages/sdk/src/__tests__/taskWriteBack.test.ts",
 
-    "packages/sdk/src/__tests__/task-room-work-recovery.test.ts"
+    "packages/sdk/src/__tests__/knowledge.test.ts",
+
+    "src-server/runtime/bootstrap/station-http-server.ts",
+
+    "packages/sdk/src/audioActivity.ts",
+
+    "src-ui/src/platform/native/tauriPluginActivation.ts"
   ],
 
   "checks": [

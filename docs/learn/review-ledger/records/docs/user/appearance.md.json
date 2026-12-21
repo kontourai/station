@@ -82,7 +82,9 @@
 
     "src-server/tools/station-control-appearance-tools.ts",
 
-    "src-ui/src/components/__tests__/StationLandscape.browser.test.tsx"
+    "src-ui/src/components/__tests__/StationLandscape.browser.test.tsx",
+
+    "src-ui/src/__tests__/appearance-page-keyboard.test.ts"
   ],
 
   "checks": [

@@ -1,30 +1,30 @@
+import { LazyBoundary } from '../LazyBoundary';
+import { StatusSpinner } from '../StatusChip';
+import './NotificationStationOpener.css';
+
 import { useConnections } from '@kontourai/station-connect';
-import { Spinner } from '@kontourai/ui/react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
-import { useNavigationActions } from '../../contexts/NavigationContext';
+import {
+  navigationStore,
+  useNavigationActions,
+} from '../../contexts/NavigationContext';
 import { toastStore } from '../../contexts/ToastContext';
-import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import {
   getNotificationOpenNotice,
   installNotificationOpener,
-  type NotificationOpenNotice,
   notificationLinkRequest,
-  openNotificationTarget,
   requestNotificationOpen,
   setNotificationOpenNotice,
   subscribeToNotificationOpenNotice,
 } from '../../lib/notificationStationOpen';
-import { ActionRow } from '../ActionRow';
-import { Button } from '../Button';
-import { ErrorState } from '../state';
-import './NotificationStationOpener.css';
 
 /**
  * How long a tap waits for the active Station's verified id before it is
  * opened without it (on the active Station, as an older Station's would be).
  */
 const IDENTITY_WAIT_MS = 8_000;
+const loadNotificationOpenFailure = () => import('./NotificationOpenFailure');
 
 /** The message `sw.js` posts to an open tab for a notification tap. */
 export const SERVICE_WORKER_OPEN_MESSAGE = 'station-notification-open';
@@ -102,28 +102,43 @@ export function NotificationStationOpener() {
     status === 'unavailable' ||
     waitedForIdentity;
 
-  useEffect(
-    () =>
-      identitySettled
-        ? installNotificationOpener((request) => {
-            void openNotificationTarget(request, {
-              connections: () => latest.current.connections,
-              active: () => latest.current.activeConnection,
-              activeEnvironmentId: () => latest.current.activeEnvironmentId,
-              setActiveConnection: (id) =>
-                latest.current.setActiveConnection(id),
-              // The provider's one live read of the active connection: a
-              // render's `activeConnection` can lag a selection that has
-              // just committed (or been overtaken).
-              committedActiveId: () =>
-                latest.current.captureCredentialEvidence()?.connectionId ??
-                null,
-              navigate: (pathname, params) => navigate(pathname, params),
+  useEffect(() => {
+    if (!identitySettled) return;
+    let generation = 0;
+    const stop = installNotificationOpener((request) => {
+      const opening = ++generation;
+      const position = navigationStore.getHistoryIndex();
+      const isCurrent = () =>
+        opening === generation &&
+        navigationStore.getHistoryIndex() === position;
+      void import('../../lib/notification-open-runtime').then(
+        ({ openNotificationTarget }) => {
+          if (!isCurrent()) return;
+          return openNotificationTarget(request, {
+            connections: () => latest.current.connections,
+            active: () => latest.current.activeConnection,
+            activeEnvironmentId: () => latest.current.activeEnvironmentId,
+            setActiveConnection: (id) => latest.current.setActiveConnection(id),
+            committedActiveId: () =>
+              latest.current.captureCredentialEvidence()?.connectionId ?? null,
+            navigate,
+          });
+        },
+        () => {
+          if (isCurrent()) {
+            toastStore.upsert({
+              message: "Couldn't open the notification",
+              tone: 'error',
             });
-          })
-        : undefined,
-    [identitySettled, navigate],
-  );
+          }
+        },
+      );
+    });
+    return () => {
+      generation += 1;
+      stop();
+    };
+  }, [identitySettled, navigate]);
 
   useEffect(() => {
     const worker =
@@ -156,107 +171,24 @@ export function NotificationStationOpener() {
     toastStore.show('Conversation not found');
   }, [notice]);
 
-  return notice && notice.kind !== 'not-found' ? (
-    <NotificationOpenNoticeView notice={notice} />
-  ) : null;
-}
-
-function NotificationOpenNoticeView({
-  notice,
-}: {
-  notice: Exclude<NotificationOpenNotice, { kind: 'not-found' }>;
-}) {
-  const dismiss = () => setNotificationOpenNotice(null);
-  const manage = () => {
-    dismiss();
-    openConnectionsModal({ mode: 'list' });
-  };
-  if (notice.kind === 'switching')
+  if (!notice || notice.kind === 'not-found') return null;
+  if (notice.kind !== 'switching') {
     return (
-      // The spinner is the one live status; the line repeats it visibly.
-      <div className="notification-station-notice notification-station-notice--pending">
-        <Spinner
-          size={16}
-          label={`Opening conversation on ${notice.stationName}`}
-        />
-        <p className="notification-station-notice__line" aria-hidden="true">
-          Opening conversation on <strong>{notice.stationName}</strong>
-        </p>
-      </div>
-    );
-  const copy = noticeCopy(notice);
-  const retry =
-    notice.kind === 'switch-failed' ||
-    notice.kind === 'unreachable' ||
-    notice.kind === 'unconfirmed'
-      ? () => {
-          dismiss();
-          notice.retry();
-        }
-      : undefined;
-  return (
-    <div className="notification-station-notice">
-      <ErrorState
-        variant="default"
-        title={copy.title}
-        description={copy.description}
-        action={
-          <ActionRow
-            label="Notification actions"
-            overflowLabel="More notification actions"
-            primary={
-              retry ? (
-                <Button variant="primary" size="sm" onClick={retry}>
-                  Retry
-                </Button>
-              ) : (
-                <Button variant="primary" size="sm" onClick={manage}>
-                  Manage Stations
-                </Button>
-              )
-            }
-            secondary={
-              <Button size="sm" onClick={retry ? manage : dismiss}>
-                {retry ? 'Manage Stations' : 'Dismiss'}
-              </Button>
-            }
-          />
-        }
+      <LazyBoundary
+        load={loadNotificationOpenFailure}
+        shareAcrossMounts
+        pending={null}
+        componentProps={{ notice }}
       />
+    );
+  }
+  return (
+    // The spinner is the one live status; the line repeats it visibly.
+    <div className="notification-station-notice notification-station-notice--pending">
+      <StatusSpinner label={`Opening conversation on ${notice.stationName}`} />
+      <p className="notification-station-notice__line" aria-hidden="true">
+        Opening conversation on <strong>{notice.stationName}</strong>
+      </p>
     </div>
   );
-}
-
-function noticeCopy(
-  notice: Exclude<NotificationOpenNotice, { kind: 'switching' | 'not-found' }>,
-): { title: string; description: string } {
-  switch (notice.kind) {
-    case 'not-saved':
-      return {
-        title: 'Station not on this device',
-        description:
-          "The notification came from a Station that isn't saved here.",
-      };
-    case 'unconfirmed':
-      return {
-        title: "Couldn't confirm the Station",
-        description:
-          "This Station's identity isn't known yet, so the conversation was not opened.",
-      };
-    case 'switch-failed':
-      return {
-        title: `Couldn't switch to ${notice.stationName}`,
-        description: 'The conversation was not opened.',
-      };
-    case 'forbidden':
-      return {
-        title: 'No access to this conversation',
-        description: 'This device is not allowed to read it.',
-      };
-    case 'unreachable':
-      return {
-        title: "Couldn't open the conversation",
-        description: 'The Station did not answer.',
-      };
-  }
 }

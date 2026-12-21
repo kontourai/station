@@ -1,0 +1,7 @@
+{
+  "revision": "229d1313a5413f80b2d2cbf61b294727fee5e428",
+
+  "notes": [
+    {"path":"docs/learn/walkthroughs.md","note":"Edited the fresh-snapshot step: it now points to the example's export section, then import into a separate Station, with about 4,600 paced writes (~20 minutes) for this repository and resume by repeating the command. Matches ingest.mjs's write budget (one create per record plus one link request per linked record at the default pace) and its deadline message. Capture counts above it are unchanged and still labelled as that capture's.","inputs":["docs/learn/walkthroughs.md"]}
+  ]
+}

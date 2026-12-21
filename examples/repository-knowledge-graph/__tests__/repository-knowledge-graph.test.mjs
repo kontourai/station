@@ -10,6 +10,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
 import {
   createKnowledgeRoot,
@@ -28,8 +29,10 @@ import { FileStorageAdapter } from '../../../src-server/domain/file-storage-adap
 import { KnowledgeStoreProvider } from '../../../src-server/knowledge-store/knowledge-store-provider.ts';
 import { createKnowledgeRecordRoutes } from '../../../src-server/routes/knowledge/knowledge-record-routes.ts';
 import { createKnowledgeStoreRoutes } from '../../../src-server/routes/knowledge/knowledge-store-routes.ts';
+import { main as exportMain } from '../export.mjs';
 import {
   exportRepositoryKnowledge,
+  GRAPH_LIMITS,
   validateKnowledgeSnapshot,
 } from '../graph.mjs';
 import {
@@ -146,6 +149,7 @@ function repository() {
 async function service({
   failAfterSecondCreate = false,
   rateLimitFirstCreate = false,
+  stallCreateNumber,
 } = {}) {
   const home = join(directory, 'home');
   mkdirSync(home, { recursive: true });
@@ -155,9 +159,23 @@ async function service({
   let fail = failAfterSecondCreate;
   let limitedAt;
   let admittedAfterLimit;
+  let createAttempts = 0;
   app.use('*', async (c, next) => {
     if (c.req.header('authorization') !== `Bearer ${token}`)
       return c.json({ success: false }, 401);
+    if (
+      c.req.method === 'POST' &&
+      /\/records$/.test(c.req.path) &&
+      ++createAttempts === stallCreateNumber
+    ) {
+      // Hold the create without writing until the client gives up.
+      const { signal } = c.req.raw;
+      if (!signal.aborted)
+        await new Promise((resolve) =>
+          signal.addEventListener('abort', resolve, { once: true }),
+        );
+      return c.json({ success: false }, 503);
+    }
     if (
       c.req.method === 'POST' &&
       /\/records$/.test(c.req.path) &&
@@ -536,4 +554,92 @@ test('honors HTTP Retry-After and reconciles the exact record before retrying a 
   });
   expect(host.limitWait()).toBeGreaterThanOrEqual(1000);
   expect(host.creates()).toBe(snapshot.records.length);
+}, 30_000);
+
+test('exports this repository through the documented command and plans an import whose deadline covers every paced write', async () => {
+  const repository = fileURLToPath(new URL('../../../', import.meta.url));
+  const output = join(directory, 'station-knowledge-graph.json');
+  const stdout = vi
+    .spyOn(process.stdout, 'write')
+    .mockImplementation(() => true);
+  try {
+    exportMain([`--repo=${repository}`, `--output=${output}`]);
+  } finally {
+    stdout.mockRestore();
+  }
+  const snapshot = validateKnowledgeSnapshot(
+    JSON.parse(readFileSync(output, 'utf8')),
+  );
+  // At 4,344 records this repository outgrew the former 2,500-record limit.
+  expect(snapshot.counts.records).toBeGreaterThan(2500);
+  expect(snapshot.counts.records).toBeLessThanOrEqual(GRAPH_LIMITS.records);
+  const host = await service();
+  const root = await createKnowledgeRoot(
+    host.apiBase,
+    {
+      scope: { kind: 'project', projectSlug: 'repository-graph' },
+      adapterId: 'kit-default-store',
+      displayName: 'Station repository graph dogfood',
+    },
+    host.options,
+  );
+  const plan = await ingestKnowledgeSnapshot({
+    snapshot,
+    apiBase: host.apiBase,
+    rootId: root.id,
+    credential: token,
+  });
+  expect(plan).toMatchObject({
+    outcome: 'dry-run',
+    wouldCreate: snapshot.records.length,
+    plannedWrites:
+      snapshot.records.length +
+      snapshot.records.filter((record) => record.links.length).length,
+  });
+  // At four writes per second, pacing alone must not exhaust the run, and 15
+  // minutes remain for listing, rate-limit waits and verification.
+  expect(plan.deadlineMinutes * 60_000).toBeGreaterThanOrEqual(
+    plan.plannedWrites * 250 + 15 * 60_000,
+  );
+  expect(host.creates()).toBe(0);
+}, 60_000);
+
+test('a run stopped at its deadline keeps confirmed records, says how to resume, and the identical rerun completes', async () => {
+  const { root: repo } = repository();
+  const snapshot = exportRepositoryKnowledge({ root: repo });
+  const host = await service({ stallCreateNumber: 3 });
+  const root = await createKnowledgeRoot(
+    host.apiBase,
+    {
+      scope: { kind: 'project', projectSlug: 'repository-graph' },
+      adapterId: 'kit-default-store',
+      displayName: 'Station repository graph dogfood',
+    },
+    host.options,
+  );
+  const input = {
+    snapshot,
+    apiBase: host.apiBase,
+    rootId: root.id,
+    credential: token,
+    apply: true,
+  };
+  const linkRequests = snapshot.records.filter(
+    (record) => record.links.length,
+  ).length;
+  await expect(
+    ingestKnowledgeSnapshot({ ...input, deadlineMilliseconds: 3_000 }),
+  ).rejects.toThrow(
+    `Ingestion stopped at its 3-second deadline while creating records: 2 of ${snapshot.records.length} record creates and 0 of ${linkRequests} link updates confirmed. Confirmed writes are kept. Run the same command again to resume;`,
+  );
+  expect(
+    (await getKnowledgeGraph(host.apiBase, root.id, host.options)).nodes,
+  ).toHaveLength(2);
+  expect(await ingestKnowledgeSnapshot(input)).toMatchObject({
+    outcome: 'verified',
+    existing: 2,
+    created: snapshot.records.length - 2,
+    recordsVerified: snapshot.records.length,
+    edgesVerified: snapshot.counts.edges,
+  });
 }, 30_000);

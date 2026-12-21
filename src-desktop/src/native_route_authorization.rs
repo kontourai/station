@@ -350,6 +350,8 @@ fn refresh(
         profile_revision: context.profile_revision,
         completed: false,
     };
+    // Route discovery is not pinned; a host-enrolled Station has one route.
+    crate::refuse_unpinned_credential(&context.reference).map_err(|_| route_error())?;
     let credential = zeroize::Zeroizing::new(
         credential_entry(&context.reference)?
             .get_password()

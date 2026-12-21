@@ -1,0 +1,7 @@
+{
+  "revision": "7996359632c7b270baafec108d68824bd50455f1",
+
+  "notes": [
+    {"path":"docs/testing/browser-smoke.md","note":"Checked after the fast-checks shard count gained a process-heavy term (#6693) and testing.md described it: this page states no shard counts or files-per-shard figures, and its references to fast-checks and the testing guide still hold.","inputs":["docs/testing/browser-smoke.md","scripts/fast-checks-shard.mjs","scripts/lib/fast-checks-shards.mjs"]}
+  ]
+}

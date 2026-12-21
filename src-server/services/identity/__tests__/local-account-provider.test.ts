@@ -25,20 +25,27 @@ import { serializeSignedCookie } from 'better-call';
 import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import * as models from '../../../runtime/frameworks/framework-model-factory.js';
 import { createTaskMemberAdmission } from '../../../runtime/routes/task-member-admission.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import { createLogger } from '../../../utils/logger.js';
+import { agentDefinitionFingerprint } from '../../agents/agent-definition-fingerprint.js';
 import { AgentService } from '../../agents/agent-service.js';
+import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import { ProjectTaskRoomRuntime } from '../../orchestration/project-task-room-runtime.js';
+import { hasPendingProjectTaskRoomExecution } from '../../orchestration/project-task-room-source-seal.js';
 import { sharedRoomAnswerIdentity } from '../../orchestration/shared-room-answer-identity.js';
 import { ProjectMembershipStore } from '../../projects/project-membership-store.js';
 import { ProjectSharedTaskStore } from '../../projects/project-shared-task-store.js';
+import { TaskReviewModule } from '../../projects/task-review-module.js';
 import { createTaskRoomContext } from '../../projects/task-room-context.js';
 import {
   recoverSharedAgentApproval,
   reserveSharedTaskAgent,
   validSharedAgentBinding,
 } from '../../projects/task-room-shared-admission.js';
+import { createSharedTaskHost } from '../../projects/task-room-shared-host.js';
 import { createSharedTaskInbox } from '../../projects/task-room-shared-inbox.js';
 import { runSharedTaskInference } from '../../projects/task-room-shared-inference.js';
 import { sharedPublicationReader } from '../../projects/task-room-shared-publication.js';
@@ -85,13 +92,13 @@ async function harness(
   testHooks?: {
     beforePendingSessionCreate?: (enrollmentId: string) => Promise<void>;
   },
+  secret = randomBytes(32).toString('hex'),
 ) {
   const stateDirectory =
     existingStateDirectory ??
     (await mkdtemp(join(tmpdir(), 'station-local-account-')));
   if (!existingStateDirectory) roots.push(stateDirectory);
   const mail: LocalAccountEmail[] = [];
-  const secret = randomBytes(32).toString('hex');
   const provider = await createLocalAccountProvider(
     {
       stationId: 'local-account-test',
@@ -907,6 +914,17 @@ async function sharedTaskFixture() {
   return participatingBrowser(h, pairing, 'markeruser');
 }
 
+function stampBrowser(request: Request, credential: string, deviceId: string) {
+  setRuntimeAuthenticatedRequestPrincipal(request, {
+    kind: 'credential',
+    authority: 'device-credential',
+    source: 'bearer',
+    credential,
+    deviceId,
+    deviceKind: 'device',
+  });
+}
+
 async function participatingBrowser(
   h: Awaited<ReturnType<typeof usernameHarness>>,
   pairing: DevicePairingService,
@@ -958,14 +976,7 @@ async function participatingBrowser(
   };
   const paired = pair();
   const stamp = (credential = paired.credential, deviceId = paired.device.id) =>
-    setRuntimeAuthenticatedRequestPrincipal(request, {
-      kind: 'credential',
-      authority: 'device-credential',
-      source: 'bearer',
-      credential,
-      deviceId,
-      deviceKind: 'device',
-    });
+    stampBrowser(request, credential, deviceId);
   const owners = { accounts: h.service, pairing };
   const capture = () => captureSharedTaskStanding(owners, request);
   expect(capture()).toBeUndefined();
@@ -1141,15 +1152,11 @@ test('rejects an alias, personal token, mismatched principal, group cap or missi
   ).toBe(false);
 });
 
-async function memberAgentFixture() {
-  const { h, owners, paired, pairing, request } = await sharedTaskFixture();
-  const guest = h.service.resolvePrincipal(request);
-  if (!guest) throw new Error('Expected a signed-in member.');
+function openMemberStores(
+  h: Awaited<ReturnType<typeof harness>>,
+  project: { id: string; slug: string; name: string },
+) {
   const home = h.stateDirectory;
-  const project = { id: randomUUID(), slug: 'support', name: 'Support' };
-  const directory = join(home, 'projects', project.slug);
-  await mkdir(directory, { recursive: true });
-  await writeFile(join(directory, 'project.json'), JSON.stringify(project));
   const events = new EventStore(join(home, 'orchestration.sqlite'));
   const generations = events.sharedComputeGenerations();
   const loader = new ConfigLoader({
@@ -1157,11 +1164,15 @@ async function memberAgentFixture() {
     sharedComputePublication: generations,
   });
   const db = new DatabaseSync(join(home, 'membership.sqlite'));
-  onTestFinished(async () => {
+  let closed = false;
+  const close = async () => {
+    if (closed) return;
+    closed = true;
     db.close();
     await loader.dispose();
-    events.close();
-  });
+    expect(events.close()).toEqual({ kind: 'closed' });
+  };
+  onTestFinished(close);
   const providers = new FileStorageAdapter(home, undefined, generations);
   const agents = new AgentService(
     loader,
@@ -1171,6 +1182,67 @@ async function memberAgentFixture() {
     new Map(),
     {},
   );
+  const scope = {
+    stationId: 'local-account-test',
+    localProjectId: project.id,
+    localProjectSlug: project.slug,
+    portableProjectId: 'prj_support',
+  };
+  const members = new ProjectMembershipStore(db, scope.stationId);
+  const shares = new ProjectSharedTaskStore(db);
+  const task = {
+    projectId: project.id,
+    taskId: 'checklist',
+    taskCreatedAt: '2026-12-12T15:30:00.000Z',
+  };
+  const access = createTaskMemberAdmission({
+    task: (id) =>
+      id === task.taskId
+        ? { projectId: project.id, createdAt: task.taskCreatedAt }
+        : null,
+    share: (id) => shares.admission(id),
+    projects: () => [project],
+    portableId: (slug) =>
+      slug === project.slug ? scope.portableProjectId : undefined,
+    admissions: (id) => members.readableProjectAdmissionsForPrincipalId(id),
+    principalId: (raw) => h.service.resolvePrincipal(raw)?.id,
+  });
+  return {
+    events,
+    generations,
+    loader,
+    providers,
+    agents,
+    scope,
+    members,
+    shares,
+    task,
+    access,
+    close,
+  };
+}
+
+async function memberAgentFixture() {
+  const { h, owners, paired, pairing, request } = await sharedTaskFixture();
+  const guest = h.service.resolvePrincipal(request);
+  if (!guest) throw new Error('Expected a signed-in member.');
+  const home = h.stateDirectory;
+  const project = { id: randomUUID(), slug: 'support', name: 'Support' };
+  const directory = join(home, 'projects', project.slug);
+  await mkdir(directory, { recursive: true });
+  await writeFile(join(directory, 'project.json'), JSON.stringify(project));
+  const stores = openMemberStores(h, project);
+  const {
+    generations,
+    loader,
+    providers,
+    agents,
+    scope,
+    members,
+    shares,
+    task,
+    access,
+  } = stores;
   const provider: ProviderConnectionConfig = {
     id: 'local-writer',
     name: 'Office model',
@@ -1200,14 +1272,7 @@ async function memberAgentFixture() {
     },
   };
   const { slug: agentId } = await loader.createAgent(spec);
-  const scope = {
-    stationId: 'local-account-test',
-    localProjectId: project.id,
-    localProjectSlug: project.slug,
-    portableProjectId: 'prj_support',
-  };
   const admin = humanPrincipal('deployment', 'owner', 'Owner');
-  const members = new ProjectMembershipStore(db, scope.stationId);
   members.enable(scope, admin);
   const invitation = members.invite(scope, admin, {
     email: null,
@@ -1215,29 +1280,11 @@ async function memberAgentFixture() {
     expiresAt: new Date(Date.now() + 60_000).toISOString(),
   });
   members.accept(invitation.token, guest, []);
-  const shares = new ProjectSharedTaskStore(db);
-  const task = {
-    projectId: project.id,
-    taskId: 'checklist',
-    taskCreatedAt: '2026-12-12T15:30:00.000Z',
-  };
   const { shareId } = shares.share({
     taskId: task.taskId,
     taskCreatedAt: task.taskCreatedAt,
     scope,
     sharedBy: admin.id,
-  });
-  const access = createTaskMemberAdmission({
-    task: (id) =>
-      id === task.taskId
-        ? { projectId: project.id, createdAt: task.taskCreatedAt }
-        : null,
-    share: (id) => shares.admission(id),
-    projects: () => [project],
-    portableId: (slug) =>
-      slug === project.slug ? scope.portableProjectId : undefined,
-    admissions: (id) => members.readableProjectAdmissionsForPrincipalId(id),
-    principalId: (raw) => h.service.resolvePrincipal(raw)?.id,
   });
   const brief = createTaskRoomContext(task, {
     title: 'Support checklist',
@@ -1281,6 +1328,10 @@ async function memberAgentFixture() {
         expectedActorId: guest.id,
         agentId,
         modelId,
+        expectedDefinitionFingerprint: agentDefinitionFingerprint(
+          spec,
+          agentId,
+        ),
         operationId,
         taskCreatedAt: task.taskCreatedAt,
         target: { kind: 'thread', thread: target },
@@ -1301,15 +1352,8 @@ async function memberAgentFixture() {
     owners,
     paired,
     pairing,
-    access,
-    providers,
-    agents,
-    generations,
-    loader,
-    events,
+    ...stores,
     project,
-    task,
-    scope,
     guest,
     spec,
     admin,
@@ -1321,8 +1365,6 @@ async function memberAgentFixture() {
     readBrief,
     thread,
     brief,
-    members,
-    shares,
     provider,
   };
 }
@@ -1428,7 +1470,7 @@ test('a member can replay a shared reservation only with the original Device gra
 
   expect(await reserve('incompatible')).toEqual({
     kind: 'refused',
-    reason: 'conflict',
+    reason: 'thread',
   });
   const freshThread = (id: string) => ({
     ...task,
@@ -1444,6 +1486,10 @@ test('a member can replay a shared reservation only with the original Device gra
     ordinal: 3,
   });
   await loader.updateAgent(agentId, { prompt: 'Different instructions' });
+  expect(await reserve('stale-choice', thirdThread)).toEqual({
+    kind: 'refused',
+    reason: 'definition',
+  });
   await loader.saveAgent(agentId, spec);
   expect(await reserve('new-grant', secondThread)).toEqual({
     kind: 'unconfirmed',
@@ -1746,6 +1792,16 @@ test('an earlier identical answer cannot settle another turn or cause a retry', 
   });
 });
 
+test('a transport failure after sending never confirms that a request was withheld', async () => {
+  const { accept, run, send, publish } = await receiverFixture();
+  const request = await accept('lost-response');
+  send.mockRejectedValueOnce(new Error('Connection closed'));
+  expect(await run(request)).toEqual({ kind: 'unconfirmed' });
+  expect(await run(request)).toEqual({ kind: 'unconfirmed' });
+  expect(send).toHaveBeenCalledOnce();
+  expect(publish).not.toHaveBeenCalled();
+});
+
 test('a Device downgrade during the model request prevents delivery and a replacement grant cannot retry', async () => {
   const { accept, run, send, publish, paired, pairing } =
     await receiverFixture();
@@ -1957,6 +2013,10 @@ test('the requester can reopen a lost acknowledgement and withdraw only the exac
     taskCreatedAt: f.task.taskCreatedAt,
     agentId: f.agentId,
     modelId: f.modelId,
+    expectedDefinitionFingerprint: agentDefinitionFingerprint(
+      f.spec,
+      f.agentId,
+    ),
     expectedActorId: f.guest.id,
     target: { kind: 'new-thread' },
     context: {
@@ -2047,9 +2107,9 @@ test('the requester can reopen a lost acknowledgement and withdraw only the exac
   expect(open()).toBeUndefined();
 });
 
-test('two approved accounts refine a published answer without adopting the other request or its Device', async () => {
+async function twoWriters() {
   const f = await memberAgentFixture();
-  const { events, task, project, shareId, guest, h, members, scope } = f;
+  const { guest, h, members, scope } = f;
   const signup = await h.post(
     '/sign-up/username',
     { username: 'secondwriter', name: 'Second Writer', password },
@@ -2070,6 +2130,21 @@ test('two approved accounts refine a published answer without adopting the other
     other,
     [],
   );
+  return { f, other, second };
+}
+
+type AgentFixture = Awaited<ReturnType<typeof memberAgentFixture>>;
+
+type AnswerRoomOwners = ReturnType<typeof openMemberStores> &
+  Pick<AgentFixture, 'project' | 'admin' | 'brief'>;
+
+function openAnswerRoom({
+  task,
+  events,
+  project,
+  admin,
+  brief,
+}: AnswerRoomOwners) {
   const room = new ProjectTaskRoomRuntime({
     taskGraph: {
       readTaskView: (id) =>
@@ -2077,8 +2152,8 @@ test('two approved accounts refine a published answer without adopting the other
           ? {
               id,
               projectId: project.slug,
-              createdBy: f.admin.id,
-              title: f.brief.title,
+              createdBy: admin.id,
+              title: brief.title,
               description: '',
               priority: 'normal',
               status: 'ready',
@@ -2096,13 +2171,32 @@ test('two approved accounts refine a published answer without adopting the other
     readSharedTaskRoomTurn: events.readSharedTaskRoomTurn.bind(events),
     requestAuthority: { resolve: async () => ({ kind: 'revoked' }) },
   });
-  onTestFinished(async () => {
-    await room.close();
+  let closing: ReturnType<typeof room.close> | undefined;
+  const closeRoom = async () => {
+    closing ??= room.close();
+    await closing;
+  };
+  onTestFinished(closeRoom);
+  const unexpected = (): never => {
+    throw Error('Unexpected private review source');
+  };
+  const reviews = new TaskReviewModule({
+    store: events.taskReviewStore(),
+    logger: { warn: unexpected },
+    memory: { readSummary: unexpected },
+    outputs: { list: unexpected, read: unexpected, readContent: unexpected },
+    readPlan: unexpected,
+    freezePlan: unexpected,
+    readAnswers: unexpected,
   });
+  return { room, reviews, closeRoom };
+}
+
+function stubWriter(modelId: string) {
   let invocation = 0;
   const send = vi.fn<typeof fetch>(async () =>
     Response.json({
-      model: f.modelId,
+      model: modelId,
       choices: [
         {
           index: 0,
@@ -2115,11 +2209,53 @@ test('two approved accounts refine a published answer without adopting the other
       ],
     }),
   );
-  vi.stubGlobal('fetch', send);
+  vi.stubGlobal('fetch', (url: string, options?: RequestInit) =>
+    url.endsWith('/api/tags')
+      ? Promise.resolve(
+          Response.json({
+            models: [{ name: modelId, model: modelId, size: 1 }],
+          }),
+        )
+      : send(url, options),
+  );
   onTestFinished(() => {
     vi.unstubAllGlobals();
   });
+  return send;
+}
+
+function initialRequest(f: AgentFixture) {
+  return {
+    version: TASK_ROOM_SHARED_WORK_VERSION,
+    taskCreatedAt: f.task.taskCreatedAt,
+    operationId: 'same-key',
+    agentId: f.agentId,
+    modelId: f.modelId,
+    expectedDefinitionFingerprint: agentDefinitionFingerprint(
+      f.spec,
+      f.agentId,
+    ),
+    expectedActorId: f.guest.id,
+    target: { kind: 'new-thread' },
+    context: {
+      version: TASK_ROOM_SHARED_CONTEXT_VERSION,
+      results: [],
+      brief: {
+        documentRevision: f.brief.documentRevision,
+        digest: f.brief.digest,
+      },
+    },
+    prompt: 'First private request',
+  } as const;
+}
+
+test('two approved accounts refine a published answer without adopting the other request or its Device', async () => {
+  const { f, other, second } = await twoWriters();
+  const { events, task, project, shareId, guest, h } = f;
+  const { room, reviews } = openAnswerRoom(f);
+  const send = stubWriter(f.modelId);
   const sources = {
+    review: { module: reviews, current: () => true },
     ...f,
     work: new TaskRoomWorkModule(f.file),
     enabled: () => true,
@@ -2129,14 +2265,17 @@ test('two approved accounts refine a published answer without adopting the other
     resultAuthority: sharedPublicationReader(events, room),
   };
   const store = events.threadInboxStore();
-  const inbox = createSharedTaskInbox({
-    ...sources,
-    signal: new AbortController().signal,
-    store,
-    roomProjectId: () => project.slug,
-    publish: room.publishSharedAnswer.bind(room),
-    nudge: vi.fn(),
-  });
+  const restoreInbox = () =>
+    createSharedTaskInbox({
+      ...sources,
+      work: new TaskRoomWorkModule(f.file),
+      signal: new AbortController().signal,
+      store,
+      roomProjectId: () => project.slug,
+      publish: room.publishSharedAnswer.bind(room),
+      nudge: vi.fn(),
+    });
+  const inbox = restoreInbox();
   const open = (request: Request) =>
     sharedTaskRequester(
       { ...sources, bridge: inbox.bridge },
@@ -2151,24 +2290,7 @@ test('two approved accounts refine a published answer without adopting the other
     kind: 'available',
     agents: [{ agentId: f.agentId, modelIds: [f.modelId] }],
   });
-  const input = {
-    version: TASK_ROOM_SHARED_WORK_VERSION,
-    taskCreatedAt: task.taskCreatedAt,
-    operationId: 'same-key',
-    agentId: f.agentId,
-    modelId: f.modelId,
-    expectedActorId: guest.id,
-    target: { kind: 'new-thread' },
-    context: {
-      version: TASK_ROOM_SHARED_CONTEXT_VERSION,
-      results: [],
-      brief: {
-        documentRevision: f.brief.documentRevision,
-        digest: f.brief.digest,
-      },
-    },
-    prompt: 'First private request',
-  } as const;
+  const input = initialRequest(f);
   const first = await a.submit(input);
   if (first?.kind !== 'accepted') throw Error('Missing first request');
   expect(b.list()?.records).toEqual([]);
@@ -2237,6 +2359,174 @@ test('two approved accounts refine a published answer without adopting the other
   expect(await b.result(revised)).toEqual(await a.result(revised));
   expect(a.list()?.records.map((r) => r.requesterId)).toEqual([guest.id]);
   expect(b.list()?.records.map((r) => r.requesterId)).toEqual([other.id]);
+  const access = {
+    actorId: guest.id,
+    shareId,
+    reference: original,
+    current: a.current,
+    read: () => a.result(original),
+  };
+  const body = 'Include Denver time.';
+  const { threadId } = await reviews.createSharedAnswer(access, {
+    operationId: 'zone',
+    anchor: { kind: 'whole' },
+    body,
+  });
+  const ask = (operationId: string) =>
+    ({
+      ...input,
+      operationId,
+      expectedActorId: other.id,
+      prompt: 'Address this comment.',
+      target: { kind: 'thread', thread: first.record.thread },
+      context: { ...input.context, results: [original] },
+      review: [{ threadId, ordinal: 1, body }],
+    }) as const;
+  const waiting = await b.submit(ask('withdraw-feedback'));
+  if (waiting?.kind !== 'accepted')
+    throw Error('Missing selected feedback request');
+  expect(JSON.stringify(store.listOpen())).not.toContain(body);
+  expect(
+    await b.withdraw('withdraw-feedback', {
+      version: input.version,
+      ...task,
+      expectedActorId: other.id,
+      operationId: 'withdraw-feedback',
+      inputDigest: waiting.record.inputDigest,
+    }),
+  ).toMatchObject({ record: { state: 'withdrawn' } });
+  await drive();
+  expect(send).toHaveBeenCalledTimes(2);
+  const stale = await b.submit(ask('resolved-in-queue'));
+  expect(stale).toMatchObject({
+    kind: 'accepted',
+    record: { state: 'waiting' },
+  });
+  await reviews.appendSharedAnswer(access, threadId, {
+    kind: 'resolved',
+    operationId: 'resolve',
+    reason: 'Agreed offline.',
+  });
+  await drive();
+  expect(b.list()?.records.at(-1)?.state).toBe('refused');
+  expect(send).toHaveBeenCalledTimes(2);
+  await reviews.appendSharedAnswer(access, threadId, {
+    kind: 'reopened',
+    operationId: 'reopen',
+  });
+  const db = new DatabaseSync(join(h.stateDirectory, 'orchestration.sqlite'), {
+    readOnly: true,
+  });
+  onTestFinished(() => db.close());
+  const pendingExecution = () =>
+    hasPendingProjectTaskRoomExecution(db, {
+      projectId: project.slug,
+      taskId: task.taskId,
+    });
+  const resolveDuring = async (
+    operationId: string,
+    pause: ReturnType<typeof barrier>,
+  ) => {
+    const requested = ask(operationId);
+    expect(await b.submit(requested)).toMatchObject({
+      kind: 'accepted',
+      replayed: false,
+    });
+    const recovered = restoreInbox();
+    expect(recovered.bridge()).toBe(true);
+    const [queued] = store.listOpen();
+    if (!queued) throw Error('Expected the restored review request');
+    const running = recovered.drive(queued);
+    try {
+      await Promise.race([
+        pause.entered,
+        running.then(() => {
+          throw Error(`Expected to reach ${operationId}`);
+        }),
+      ]);
+      expect(pendingExecution()).toBe(true);
+      await reviews.appendSharedAnswer(access, threadId, {
+        kind: 'resolved',
+        operationId: `resolve-${operationId}`,
+        reason: 'Already handled.',
+      });
+    } finally {
+      pause.release();
+    }
+    expect(await running).toBe('advanced');
+    expect(pendingExecution()).toBe(false);
+    expect(await open(second.request)?.submit(requested)).toMatchObject({
+      kind: 'accepted',
+      replayed: true,
+    });
+    expect(restoreInbox().bridge()).toBe(true);
+    expect(store.listOpen()).toEqual([]);
+  };
+  const generation = barrier();
+  const respond = send.getMockImplementation()!;
+  send.mockImplementationOnce(async (...args) => {
+    generation.enter();
+    await generation.waiting;
+    return respond(...args);
+  });
+  await resolveDuring('during-generation', generation);
+  expect(send).toHaveBeenCalledTimes(3);
+  expect(String(send.mock.calls[2]![1]?.body)).toContain(body);
+  expect(String(send.mock.calls[2]![1]?.body)).not.toContain('Agreed offline.');
+  const history = await reviews.readSharedAnswer(access);
+  expect(history[0]?.state).toBe('resolved');
+  expect(a.reviewedThreads(original, history)?.[0]?.agentReplies).toEqual([
+    {
+      reference: published(),
+      agentId: f.agentId,
+      requesterId: other.id,
+      ordinals: [1],
+    },
+  ]);
+  const addressed = published();
+  await reviews.appendSharedAnswer(access, threadId, {
+    kind: 'reopened',
+    operationId: 'reopen-before-preparation',
+  });
+  const preparation = barrier();
+  const createModel = models.createSharedOllamaModel;
+  const factory = vi
+    .spyOn(models, 'createSharedOllamaModel')
+    .mockImplementationOnce((modelId, guarded) => {
+      const model = createModel(modelId, guarded);
+      Object.defineProperty(model, 'supportedUrls', {
+        get() {
+          preparation.enter();
+          return preparation.waiting.then(() => ({}));
+        },
+      });
+      return model;
+    });
+  try {
+    await resolveDuring('during-preparation', preparation);
+  } finally {
+    factory.mockRestore();
+  }
+  expect(send).toHaveBeenCalledTimes(3);
+  expect(b.list()?.records.at(-1)?.state).toBe('refused');
+  expect(b.publications()).toHaveLength(3);
+  const followUp = await a.submit({
+    ...input,
+    operationId: 'after-resolution',
+    prompt: 'Confirm the schedule.',
+    target: { kind: 'thread', thread: first.record.thread },
+    context: { ...input.context, results: [addressed] },
+  });
+  expect(followUp).toMatchObject({
+    kind: 'accepted',
+    record: { state: 'waiting' },
+  });
+  const [next] = store.listOpen();
+  if (!next) throw Error('Missing follow-up on the same thread');
+  expect(await restoreInbox().drive(next)).toBe('advanced');
+  expect(send).toHaveBeenCalledTimes(4);
+  expect(store.listOpen()).toEqual([]);
+  expect(pendingExecution()).toBe(false);
   const read = room.readSharedAnswer.bind(room);
   const held = barrier();
   publish.mockImplementationOnce(async (...args) => {
@@ -2252,4 +2542,223 @@ test('two approved accounts refine a published answer without adopting the other
   expect(await pending).toBeUndefined();
   expect(b.list()).toBeUndefined();
   expect(await a.result(original)).toMatchObject({ markdown: 'Friday at 10.' });
+  await f.loader.updateAgent(f.agentId, { prompt: 'Ask about the venue.' });
+  const updated = await a.capabilities();
+  if (updated?.kind !== 'available')
+    throw Error('Expected a replacement Agent');
+  const expectedDefinitionFingerprint =
+    updated.agents[0]!.definitionFingerprint;
+  expect(expectedDefinitionFingerprint).not.toBe(
+    input.expectedDefinitionFingerprint,
+  );
+  const followUpAfterEdit = {
+    ...input,
+    expectedDefinitionFingerprint,
+    operationId: 'after-edit',
+    target: { kind: 'thread', thread: first.record.thread },
+    context: { ...input.context, results: [original] },
+  } as const;
+  expect(await a.submit(followUpAfterEdit)).toMatchObject({
+    kind: 'not-sent',
+    reason: 'thread',
+    operationId: 'after-edit',
+  });
+  expect(await a.result(original)).toMatchObject({ markdown: 'Friday at 10.' });
+  expect(send).toHaveBeenCalledTimes(4);
+  expect(store.listOpen()).toEqual([]);
+});
+
+// Leave scheduling under test control so the first host can stop after
+// acceptance and before anyone claims the durable inbox entry.
+function reviewHost(
+  stores: AnswerRoomOwners &
+    Pick<AgentFixture, 'h' | 'pairing' | 'file' | 'shareId'>,
+) {
+  const { h, pairing, file, project, shareId, brief } = stores;
+  const { room, reviews, closeRoom } = openAnswerRoom(stores);
+  const previews = new FeaturePreviewRegistry(
+    h.stateDirectory,
+    createLogger({ name: 'review-restart', level: 'error' }),
+  );
+  const nudge = vi.fn();
+  const { events, agents, providers, access, task } = stores;
+  const host = createSharedTaskHost({
+    events,
+    agents,
+    providers,
+    access,
+    catalog: agents,
+    owners: { accounts: h.service, pairing },
+    room,
+    work: new TaskRoomWorkModule(file),
+    nudge,
+    previews,
+    personalHost: () => true,
+    review: {
+      module: reviews,
+      current: () =>
+        previews.list().some((p) => p.id === 'task-review' && p.enabled),
+    },
+    task: (id) =>
+      id === task.taskId
+        ? { projectId: project.slug, createdAt: task.taskCreatedAt }
+        : null,
+    readBrief: async () => brief,
+  });
+  onTestFinished(host.stop);
+  const open = (request: Request) => {
+    const writer = host.open(request, task.taskId, shareId);
+    if (!writer) throw Error('Expected the original account and browser');
+    return writer;
+  };
+  const store = events.threadInboxStore();
+  const drive = async () => {
+    const entries = store.listOpen();
+    expect(entries).toHaveLength(1);
+    const [head] = entries;
+    if (!head) throw Error('Missing queued request');
+    expect(nudge).toHaveBeenCalledWith(head.inboxId);
+    expect(await host.delivery.drive(head)).toBe('advanced');
+    expect(store.listOpen()).toEqual([]);
+  };
+  return {
+    reviews,
+    previews,
+    store,
+    open,
+    drive,
+    bridge: host.bridge,
+    async close() {
+      host.stop();
+      expect(host.enabled()).toBe(false);
+      await closeRoom();
+      await stores.close();
+      await h.service.close();
+    },
+  };
+}
+
+test('a pending feedback selection survives host shutdown and a lost acknowledgement produces one attributed revision', async () => {
+  const { f, second, other } = await twoWriters();
+  const send = stubWriter(f.modelId);
+  const first = reviewHost(f);
+  await first.previews.setEnabled('task-review', true);
+  await first.previews.setEnabled('shared-task-agents', true);
+  const author = first.open(f.request);
+  const input = initialRequest(f);
+  const accepted = await author.submit(input);
+  if (accepted?.kind !== 'accepted') throw Error('Missing original request');
+  await first.drive();
+  const original = author.publications()?.[0]?.reference;
+  if (!original) throw Error('Missing original answer');
+  const access = {
+    actorId: f.guest.id,
+    shareId: f.shareId,
+    reference: original,
+    current: author.current,
+    read: () => author.result(original),
+  };
+  const body = 'Make the time explicit.';
+  const { threadId } = await first.reviews.createSharedAnswer(access, {
+    operationId: 'time',
+    anchor: { kind: 'whole' },
+    body,
+  });
+  const excluded = 'An unselected suggestion.';
+  await first.reviews.appendSharedAnswer(access, threadId, {
+    operationId: 'another',
+    kind: 'reply',
+    body: excluded,
+  });
+  const command = {
+    ...input,
+    operationId: 'address-time',
+    expectedActorId: other.id,
+    prompt: 'Use the selected comment.',
+    target: { kind: 'thread', thread: accepted.record.thread },
+    context: { ...input.context, results: [original] },
+    review: [{ threadId, ordinal: 1, body }],
+  } as const;
+  // Discard the acknowledgement. Only the client command and existing
+  // browser credentials survive on the requester side.
+  await first.open(second.request).submit(command);
+  const queued = first.store.listOpen();
+  expect(queued).toMatchObject([{ state: 'queued' }]);
+  expect(send).toHaveBeenCalledOnce();
+  await first.close();
+
+  const h = await harness(
+    'username-password',
+    f.h.stateDirectory,
+    undefined,
+    f.h.secret,
+  );
+  const reopened = reviewHost({
+    ...openMemberStores(h, f.project),
+    h,
+    pairing: localPairing(h),
+    project: f.project,
+    admin: f.admin,
+    brief: f.brief,
+    shareId: f.shareId,
+    file: f.file,
+  });
+  expect(reopened.store.listOpen()).toEqual(queued);
+  expect(reopened.bridge()).toBe(true);
+  const request = new Request(second.request.url, {
+    headers: second.request.headers,
+  });
+  expect((await h.service.authenticate(request)).kind).toBe('authenticated');
+  stampBrowser(request, second.paired.credential, second.paired.device.id);
+  const writer = reopened.open(request);
+  const records = writer.list()?.records;
+  expect(records).toMatchObject([
+    { operationId: command.operationId, state: 'waiting' },
+  ]);
+  const pending = records?.[0];
+  if (!pending) throw Error('Missing journal entry');
+  const history = await reopened.reviews.readSharedAnswer({
+    actorId: other.id,
+    shareId: f.shareId,
+    reference: original,
+    current: writer.current,
+    read: () => writer.result(original),
+  });
+  expect(history).toMatchObject([
+    {
+      threadId,
+      events: [{ actorId: f.guest.id, body }, { body: excluded }],
+    },
+  ]);
+  await reopened.drive();
+  const dispatched = String(send.mock.calls[1]?.[1]?.body);
+  expect(dispatched).toContain(body);
+  expect(dispatched).not.toContain(excluded);
+  const placed = { ...pending, state: 'placed' };
+  expect(await writer.submit(command)).toEqual({
+    kind: 'accepted',
+    replayed: true,
+    record: placed,
+  });
+  expect(writer.list()?.records).toEqual([placed]);
+  expect(reopened.bridge()).toBe(true);
+  expect(reopened.store.listOpen()).toEqual([]);
+  expect(send).toHaveBeenCalledTimes(2);
+  const publications = writer.publications();
+  expect(publications).toHaveLength(2);
+  const revision = publications?.[1]?.reference;
+  if (!revision) throw Error('Missing revision');
+  expect(revision.turnId).not.toBe(original.turnId);
+  expect(await writer.result(revision)).toEqual({
+    reference: revision,
+    markdown: 'Friday at 10 am.',
+  });
+  expect(writer.reviewedThreads(original, history)?.[0]?.agentReplies).toEqual([
+    {
+      agentId: f.agentId,
+      requesterId: other.id,
+      ordinals: [1],
+      reference: revision,
+    },
+  ]);
 });

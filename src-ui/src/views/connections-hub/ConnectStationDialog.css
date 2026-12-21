@@ -38,7 +38,24 @@
   border-bottom: 1px solid var(--k-line);
 }
 
+.connect-station-identify {
+  display: grid;
+  gap: var(--k-space-3);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.connect-station-methods .button {
+  flex: 1 0 auto;
+}
+
+.connect-station-methods .button[aria-pressed="true"] {
+  border-color: var(--st-accent);
+  background: color-mix(in srgb, var(--st-accent) 12%, var(--k-panel));
+  color: var(--k-action);
+}
+
 .connect-station-methods {
+  gap: var(--k-space-2);
   margin: 0;
   padding: 0;
   border: 0;

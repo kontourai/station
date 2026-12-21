@@ -20,10 +20,12 @@ import {
   builtinStationKnowledgeServerPath,
 } from '../../runtime/bootstrap/station-control-runtime-env.js';
 import {
+  mintCodexStationMcpHeaderAuth,
   mintStationControlMcpHeaderAuth,
   revokeStationControlMcpToken,
   verifyStationControlMcpToken,
 } from '../../runtime/mcp/station-control-mcp-token.js';
+import { stationChatWorkspaceRoot } from '../../services/infra/managed-engine-workspace.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
 import { prepareNoProjectChatScratch } from '../../services/orchestration/no-project-chat-folder.js';
@@ -5284,6 +5286,102 @@ describe('CodexAdapter', () => {
     ).rejects.toThrow(/codex session not found/i);
   });
 
+  test.each([
+    {
+      door: 'process exit',
+      tearDown: (handle: FakeCodexProcess) => handle.emit('exit', 1, null),
+      // Not asserted: this fixture's reap re-emits `exit` with code 0.
+      reason: undefined,
+    },
+    {
+      door: 'process error',
+      tearDown: (handle: FakeCodexProcess) =>
+        handle.emit('error', new Error('kill EPERM')),
+      reason: 'process-error',
+    },
+    {
+      door: 'stdin error',
+      tearDown: (handle: FakeCodexProcess) =>
+        handle.stdin.emit('error', new Error('write EPIPE')),
+      reason: 'process-error',
+    },
+  ])(
+    'unexpected teardown ($door) settles a pending approval with request.resolved before session.exited (#776)',
+    async ({ tearDown, reason }) => {
+      const handle = new FakeCodexProcess();
+      processHandle = handle;
+      const adapter = new CodexAdapter({
+        processFactory: () => handle,
+      });
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+      const threadId = 'thread-teardown-approval';
+
+      const sessionPromise = adapter.startSession({
+        provider: 'codex',
+        threadId,
+        cwd: '/tmp/project',
+      });
+      await flushIo();
+      writeServerMessage(adapter, threadId, {
+        id: '1',
+        result: {
+          userAgent: 'test',
+          codexHome: '/tmp/.codex',
+          platformFamily: 'unix',
+          platformOs: 'linux',
+        },
+      });
+      await flushIo();
+      writeServerMessage(adapter, threadId, {
+        id: '2',
+        result: { thread: { id: 'codex-thread-teardown-approval' } },
+      });
+      await withTimeout(sessionPromise, 'startSession teardown-approval');
+      await nextEvent(iterator, 'session.started');
+      await nextEvent(iterator, 'session.configured');
+
+      writeServerMessage(adapter, threadId, {
+        id: 'approval-teardown-1',
+        method: 'item/permissions/requestApproval',
+        params: {
+          threadId: 'codex-thread-teardown-approval',
+          turnId: 'turn-1',
+          itemId: 'perm-1',
+          reason: 'Needs network access',
+          permissions: { network: { enabled: true }, fileSystem: null },
+        },
+      });
+      await flushIo();
+      const opened = await nextEvent(iterator, 'request.opened');
+      expect(opened.method).toBe('request.opened');
+
+      tearDown(handle);
+
+      const seen: any[] = [];
+      for (;;) {
+        const event = await nextEvent(iterator, `teardown events (${reason})`);
+        seen.push(event);
+        if (event.method === 'session.exited') break;
+      }
+      const methods = seen.map((event) => event.method);
+      const resolvedIndex = methods.indexOf('request.resolved');
+      expect(resolvedIndex).toBeGreaterThanOrEqual(0);
+      expect(resolvedIndex).toBeLessThan(methods.indexOf('session.exited'));
+      expect(seen[resolvedIndex]).toMatchObject({
+        requestId: opened.requestId,
+        status: 'cancelled',
+      });
+      expect(seen.at(-1)).toMatchObject({
+        sessionId: threadId,
+        ...(reason ? { reason } : {}),
+      });
+      // Exactly one settle for the request.
+      expect(methods.filter((method) => method === 'request.resolved')).toEqual(
+        ['request.resolved'],
+      );
+    },
+  );
+
   test('stopAll rejects pending RPC promises and settles pending approvals across sessions', async () => {
     const processA = new FakeCodexProcess();
     const processB = new FakeCodexProcess();
@@ -5626,22 +5724,230 @@ describe('CodexAdapter', () => {
 
   test('a private workspace preparation failure refuses the session before spawning', async () => {
     const stationHome = makeSessionWorkspace('codex-workspace-failure-');
-    writeFileSync(join(stationHome, 'runtime'), 'not a directory');
-    const spawn = vi.fn(() => new FakeCodexProcess());
-    const adapter = new CodexAdapter({
-      processFactory: spawn,
-      managedWorkspaceHomeDir: stationHome,
-    });
-    await expect(
-      adapter.startSession({
-        provider: 'codex',
-        threadId: 'cannot-prepare',
-        cwd: stationHome,
-        cwdDefaulted: true,
-      }),
-    ).rejects.toThrow();
-    expect(spawn).not.toHaveBeenCalled();
+    // On Windows the chat workspace root lives in the user profile, which
+    // os.homedir() reads from USERPROFILE: point it at a disposable folder
+    // so nothing is written to the real profile. Elsewhere the root is the
+    // Station home and this changes nothing.
+    vi.stubEnv('USERPROFILE', makeSessionWorkspace('codex-workspace-profile-'));
+    try {
+      // Obstruct the runtime folder where production prepares it.
+      const root = stationChatWorkspaceRoot(stationHome);
+      mkdirSync(root, { recursive: true });
+      writeFileSync(join(root, 'runtime'), 'not a directory');
+      const spawn = vi.fn(() => new FakeCodexProcess());
+      const adapter = new CodexAdapter({
+        processFactory: spawn,
+        managedWorkspaceHomeDir: stationHome,
+      });
+      await expect(
+        adapter.startSession({
+          provider: 'codex',
+          threadId: 'cannot-prepare',
+          cwd: stationHome,
+          cwdDefaulted: true,
+        }),
+      ).rejects.toThrow();
+      expect(spawn).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
+
+  test('the default orchestration set is held to its list on the thread without reading Codex configuration', async () => {
+    processHandle = new FakeCodexProcess();
+    const tools = ['read_conversation', 'delegate_task'];
+    // As the runtime's mint does: the credential says which tools it serves.
+    const mint = vi.fn(() => ({
+      url: 'http://127.0.0.1:47999/mcp/station-control',
+      token: 'fixture-default-set',
+      allowedTools: tools,
+    }));
+    const adapter = new CodexAdapter({
+      processFactory: () => processHandle!,
+      mintStationControlMcpAuth: mint,
+    });
+    const started = adapter.startSession({
+      provider: 'codex',
+      threadId: 'default-set',
+      cwd: '/tmp/project',
+      agent: {
+        slug: 'codex',
+        toolServerMode: 'add',
+        toolServers: [
+          {
+            id: 'station-control',
+            transport: 'stdio',
+            command: 'node',
+            args: [builtinStationControlServerPath()],
+            stationDefault: true,
+            allowedTools: tools,
+            toolNames: [...tools, 'create_agent'],
+          },
+        ],
+      },
+    });
+    await flushIo();
+    writeServerMessage(adapter, 'default-set', {
+      id: '1',
+      result: { userAgent: 'test' },
+    });
+    await flushIo();
+    const lines = () => processHandle!.stdin.lines.map(parseLine);
+    // The credential is asked for with the list, so the server Codex
+    // connects to registers only those tools.
+    expect(mint).toHaveBeenCalledWith('default-set', undefined, tools);
+    // Nothing is read from Codex: a Codex that cannot answer still starts.
+    expect(lines().some((line) => line.method === 'config/read')).toBe(false);
+    const request = lines().find((line) => line.method === 'thread/start');
+    expect(request.params.config).toMatchObject({
+      'mcp_servers.station-control.enabled': true,
+      'mcp_servers.station-control.disabled_tools': [],
+      'mcp_servers.station-control.enabled_tools': tools,
+    });
+    writeServerMessage(adapter, 'default-set', {
+      id: '2',
+      result: { thread: { id: 'native-default-set' } },
+    });
+    await withTimeout(started, 'default-set');
+  });
+
+  // The runtime's own mint (`station-runtime.ts` wires exactly this export)
+  // says which tools its credential serves, so the default set is delivered
+  // on it. A stand-in mint cannot show that.
+  test("the runtime's real Codex mint confirms the list, and the default set is delivered on it", async () => {
+    processHandle = new FakeCodexProcess();
+    const tools = ['read_conversation', 'delegate_task'];
+    const revoke = vi.fn();
+    const adapter = new CodexAdapter({
+      processFactory: () => processHandle!,
+      mintStationControlMcpAuth: (
+        threadId,
+        tenantExecutionContext,
+        allowedTools,
+      ) =>
+        mintCodexStationMcpHeaderAuth({
+          port: 47999,
+          sessionId: threadId,
+          conversationId: threadId,
+          serverId: 'station-control',
+          tenantExecutionContext,
+          allowedTools,
+        }),
+      revokeStationControlMcpAuth: revoke,
+    });
+    const started = adapter.startSession({
+      provider: 'codex',
+      threadId: 'default-set-real-mint',
+      cwd: '/tmp/project',
+      agent: {
+        slug: 'codex',
+        toolServerMode: 'add',
+        toolServers: [
+          {
+            id: 'station-control',
+            transport: 'stdio',
+            command: 'node',
+            args: [builtinStationControlServerPath()],
+            stationDefault: true,
+            allowedTools: tools,
+            toolNames: [...tools, 'create_agent'],
+          },
+        ],
+      },
+    });
+    await flushIo();
+    writeServerMessage(adapter, 'default-set-real-mint', {
+      id: '1',
+      result: { userAgent: 'test' },
+    });
+    await flushIo();
+    const request = processHandle.stdin.lines
+      .map(parseLine)
+      .find((line) => line.method === 'thread/start');
+    expect(request.params.config).toMatchObject({
+      'mcp_servers.station-control.enabled': true,
+      'mcp_servers.station-control.enabled_tools': tools,
+    });
+    expect(revoke).not.toHaveBeenCalled();
+    writeServerMessage(adapter, 'default-set-real-mint', {
+      id: '2',
+      result: { thread: { id: 'native-default-set-real-mint' } },
+    });
+    await withTimeout(started, 'default-set-real-mint');
+    revokeStationControlMcpToken('default-set-real-mint');
+  });
+
+  // #6067 (review missing test 13): Codex's own `enabled_tools` filter is the
+  // second bound. A credential that does not say it serves exactly the list
+  // (an older or mis-wired mint) is revoked, and nothing is delivered.
+  test.each([
+    ['says nothing about its tools', undefined],
+    [
+      'serves more than the list',
+      ['read_conversation', 'delegate_task', 'create_agent'],
+    ],
+    ['serves a different list', ['read_conversation', 'create_agent']],
+  ] as const)(
+    'the default orchestration set is not delivered on a credential that %s',
+    async (_label, served) => {
+      processHandle = new FakeCodexProcess();
+      const tools = ['read_conversation', 'delegate_task'];
+      const revoke = vi.fn();
+      const adapter = new CodexAdapter({
+        processFactory: () => processHandle!,
+        mintStationControlMcpAuth: () =>
+          ({
+            url: 'http://127.0.0.1:47999/mcp/station-control',
+            token: 'fixture-unbounded',
+            ...(served ? { allowedTools: served } : {}),
+          }) as never,
+        revokeStationControlMcpAuth: revoke,
+      });
+      const started = adapter.startSession({
+        provider: 'codex',
+        threadId: 'default-set-unconfirmed',
+        cwd: '/tmp/project',
+        agent: {
+          slug: 'codex',
+          toolServerMode: 'add',
+          toolServers: [
+            {
+              id: 'station-control',
+              transport: 'stdio',
+              command: 'node',
+              args: [builtinStationControlServerPath()],
+              stationDefault: true,
+              allowedTools: tools,
+              toolNames: [...tools, 'create_agent'],
+            },
+          ],
+        },
+      });
+      await flushIo();
+      writeServerMessage(adapter, 'default-set-unconfirmed', {
+        id: '1',
+        result: { userAgent: 'test' },
+      });
+      await flushIo();
+      const request = processHandle.stdin.lines
+        .map(parseLine)
+        .find((line) => line.method === 'thread/start');
+      expect(request).toBeDefined();
+      // No station-control server, and so no token, reaches the thread.
+      expect(JSON.stringify(request.params)).not.toContain('fixture-unbounded');
+      expect(
+        Object.keys(request.params.config ?? {}).filter((key) =>
+          key.startsWith('mcp_servers.station-control.'),
+        ),
+      ).toEqual([]);
+      expect(revoke).toHaveBeenCalledWith('default-set-unconfirmed');
+      writeServerMessage(adapter, 'default-set-unconfirmed', {
+        id: '2',
+        result: { thread: { id: 'native-default-set-unconfirmed' } },
+      });
+      await withTimeout(started, 'default-set-unconfirmed');
+    },
+  );
 
   test('replacement MCP selection disables inherited servers on the thread without writing harness configuration', async () => {
     processHandle = new FakeCodexProcess();

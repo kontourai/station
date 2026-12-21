@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked after task-room-shared-service.ts advertises unavailable/agent for readers with published answers and the SDK pending list gained target. The Past answers paragraph and its access checks on reads, discussion links and Reply behavior match the code.","inputs":["docs/design/task-room-agent-requests.md","packages/sdk/src/__tests__/task-room-work.test.ts","packages/sdk/src/client/task-room-work.ts","src-server/services/projects/task-room-shared-service.ts","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts","src-ui/src/views/account/GuestAnswerReview.tsx","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx","src-ui/src/views/account/GuestReviewSelection.tsx"]}
+  ]
+}

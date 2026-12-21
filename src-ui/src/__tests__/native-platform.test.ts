@@ -44,6 +44,10 @@ const CAPABILITY_FIXTURE: Record<
   },
   'desktop-tray': { state: 'enabled', reason: 'Desktop tray is enabled.' },
   'host-event-bridge': { state: 'enabled', reason: 'Host events are enabled.' },
+  'audio-input-activity': {
+    state: 'unsupported',
+    reason: 'Microphone activity requires a supported desktop host.',
+  },
   'local-browser-preview': {
     state: 'disabled',
     reason: 'Desktop browser preview is not configured.',

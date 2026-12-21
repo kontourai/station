@@ -21,6 +21,7 @@ import {
   useShowEstimatedCosts,
 } from '../../lib/cost-formatting';
 import { Button } from '../Button';
+import { pairedStationName } from '../StationRunLabel';
 import { ErrorState, SkeletonBlock } from '../state';
 import { UsageViewChart } from '../usage-stats/UsageViewChart';
 import {
@@ -36,6 +37,8 @@ function flatten(node: ThreadUsageNode): ThreadUsageNode[] {
 
 function who(node: ThreadUsageNode): string {
   if (node.depth === 0) return 'This chat';
+  if (node.location === 'paired-station')
+    return `${pairedStationName(node.stationName)} · ${node.title || 'Delegated task'}`;
   const kind = node.kind === 'engine-subagent' ? 'subagent' : 'delegated task';
   return node.title ? `${node.title} · ${kind}` : (node.kindLabel ?? kind);
 }
@@ -348,7 +351,7 @@ export function ConversationUsage({
                   value !== undefined &&
                   node.relation?.tokens !== 'not-reported'
                     ? `Of this chat ${Math.round((value * 100) / treeTotal)}%`
-                    : relation(node);
+                    : (node.relation?.reason ?? relation(node));
                 const cost = formatCostBuckets(
                   node.own?.reportedCost,
                   node.own?.estimatedCost,
@@ -411,6 +414,7 @@ export function ConversationUsage({
 }
 
 function relation(node: ThreadUsageNode): string {
+  if (node.location === 'paired-station') return 'No';
   if (node.relation?.tokens !== 'not-reported') return 'Yes';
   return node.kind === 'station-delegate' ? 'No, own chat' : 'No';
 }

@@ -349,6 +349,7 @@ export class CodexAdapterTransport {
       if (record.stopped) return;
       this.settleAcknowledgementWatches(record);
       const nowIso = this.now().toISOString();
+      this.settlePendingApprovalsAtTeardown(record, nowIso);
       const interruptedTurnId = this.rejectPendingRpcRequests(
         record,
         () =>
@@ -379,6 +380,7 @@ export class CodexAdapterTransport {
       record.stopped = true;
       this.settleAcknowledgementWatches(record);
       const nowIso = this.now().toISOString();
+      this.settlePendingApprovalsAtTeardown(record, nowIso);
       const interruptedTurnId = this.rejectPendingRpcRequests(
         record,
         () => new Error(`Codex app-server failed to start: ${error.message}`),
@@ -430,6 +432,7 @@ export class CodexAdapterTransport {
       record.stopped = true;
       this.settleAcknowledgementWatches(record);
       const nowIso = this.now().toISOString();
+      this.settlePendingApprovalsAtTeardown(record, nowIso);
       const interruptedTurnId = this.rejectPendingRpcRequests(
         record,
         () =>
@@ -794,7 +797,12 @@ export class CodexAdapterTransport {
      * teardown's in-flight check can compare against `record.activeTurnId`
      * instead of assuming any pending interrupt belongs to the CURRENT turn.
      */
-    options?: { turnId?: string; mapResult?: (result: unknown) => T },
+    options?: {
+      turnId?: string;
+      /** #776: rejecting this request settles the open approvals itself. */
+      settlesApprovals?: boolean;
+      mapResult?: (result: unknown) => T;
+    },
   ): Promise<T> {
     const id = String(++record.rpcRequestCounter);
     const payload =
@@ -815,6 +823,7 @@ export class CodexAdapterTransport {
         reject,
         method,
         turnId: options?.turnId,
+        ...(options?.settlesApprovals ? { settlesApprovals: true } : {}),
       });
     });
     record.process.stdin.write(`${JSON.stringify(payload)}\n`);
@@ -879,6 +888,63 @@ export class CodexAdapterTransport {
     return this.sessions.get(threadId);
   }
 
+  /**
+   * Every `request.opened` gets a matching `request.resolved` even when the
+   * session ends mid-approval (mirrors claude-adapter/acp-adapter,
+   * archive#164/#148). Runs at the deliberate stop, and at the three
+   * unexpected-teardown doors (process exit, process error, stdin error)
+   * through {@link settlePendingApprovalsAtTeardown} (#776): the
+   * app-server's stdio is gone, so no answer can ever be delivered and a
+   * still-open approval would otherwise stay pending forever. Station made
+   * no decision here, so the status is `cancelled` with no acknowledgement.
+   *
+   * A door does NOT run this while an approval-settling `turn/interrupt` is
+   * in flight (or once an earlier door deferred to one): that interrupt's
+   * #2316 cancel reply resolves the approvals instead, as `cancelled` with
+   * `acknowledgement: 'engine'`, followed by an immediate `unacknowledged`
+   * delivery (#2880).
+   */
+  private settlePendingApprovals(
+    record: CodexSessionRecord,
+    nowIso: string,
+  ): void {
+    for (const [requestId, pending] of record.pendingApprovals) {
+      this.publish({
+        eventId: crypto.randomUUID(),
+        provider: 'codex',
+        threadId: record.externalThreadId,
+        createdAt: nowIso,
+        requestId,
+        method: 'request.resolved',
+        status: mapApprovalResolutionStatus('cancel'),
+        ...(pending.blocking === false ? { blocking: false } : {}),
+      });
+    }
+    record.pendingApprovals.clear();
+  }
+
+  /**
+   * #776 at an unexpected-teardown door, called BEFORE the door rejects the
+   * in-flight RPCs: when one of them settles the approvals itself (the
+   * parent `turn/interrupt`; its #2316 `finally` replies `cancel` to each,
+   * which publishes `request.resolved` and, since the door closed the
+   * acknowledgement watches, an `unacknowledged` delivery at once, #2880),
+   * the door leaves them to it, and so does every later door for this
+   * record. Otherwise it settles them here.
+   */
+  private settlePendingApprovalsAtTeardown(
+    record: CodexSessionRecord,
+    nowIso: string,
+  ): void {
+    if (record.approvalsLeftToInterrupt) return;
+    for (const pending of record.pendingRpcRequests.values())
+      if (pending.settlesApprovals) {
+        record.approvalsLeftToInterrupt = true;
+        return;
+      }
+    this.settlePendingApprovals(record, nowIso);
+  }
+
   async stopSession(threadId: string, nowIso: () => string): Promise<void> {
     const record = this.sessions.get(threadId);
     if (!record) {
@@ -890,24 +956,10 @@ export class CodexAdapterTransport {
     this.settleAcknowledgementWatches(record);
 
     // Settle outstanding inbound approval requests before teardown so the
-    // request event contract holds: every request.opened gets a matching
-    // request.resolved even when the session stops mid-approval (mirrors
-    // claude-adapter/acp-adapter, archive#164/#148). We do not attempt to write an
-    // RPC response back to the Codex process here since it is being killed
+    // request event contract holds. We do not attempt to write an RPC
+    // response back to the Codex process here since it is being killed
     // immediately after.
-    for (const [requestId, pending] of record.pendingApprovals) {
-      this.publish({
-        eventId: crypto.randomUUID(),
-        provider: 'codex',
-        threadId,
-        createdAt: nowIso(),
-        requestId,
-        method: 'request.resolved',
-        status: mapApprovalResolutionStatus('cancel'),
-        ...(pending.blocking === false ? { blocking: false } : {}),
-      });
-    }
-    record.pendingApprovals.clear();
+    this.settlePendingApprovals(record, nowIso());
 
     // Reject outstanding outgoing JSON-RPC calls so awaiters (sendTurn,
     // interruptTurn, thread/start, etc.) never hang on a stopped session.

@@ -110,7 +110,11 @@ describe('CLI knowledge reindex/migrate over HTTP', () => {
       if (method === 'POST' && url.pathname === '/api/knowledge/index/search') {
         state.searchCalls.push(body ?? {});
         if (state.searchError !== null) {
-          sendJson(400, { success: false, error: state.searchError });
+          sendJson(400, {
+            success: false,
+            code: 'no_embedding_provider',
+            error: state.searchError,
+          });
           return;
         }
         sendJson(200, {
@@ -453,16 +457,19 @@ describe('CLI knowledge reindex/migrate over HTTP', () => {
     expect(state.searchCalls).toHaveLength(0);
   });
 
-  test('knowledge search surfaces the NO_EMBEDDER server error as a thrown error (exit 1 path)', async () => {
-    state.searchError =
-      'No embedding provider connection is configured — add one under Connections, then reindex.';
+  test('knowledge search surfaces the no_embedding_provider refusal as a thrown error (exit 1 path)', async () => {
+    // #5915: the refusal is identified by its stable code. The sentence is
+    // the server's to reword, so this test does not pin its words.
+    state.searchError = 'No search model is ready.';
     const { runCli } = await import('../cli.js');
 
     await expect(
       runCli(['knowledge', 'search', 'release plan', `--api-base=${apiBase}`]),
-    ).rejects.toThrow(
-      'No embedding provider connection is configured — add one under Connections, then reindex.',
-    );
+    ).rejects.toMatchObject({
+      status: 400,
+      code: 'no_embedding_provider',
+      message: 'No search model is ready.',
+    });
     expect(state.searchCalls).toHaveLength(1);
   });
 

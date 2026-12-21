@@ -362,6 +362,18 @@
 
     "src-ui/src/views/standing-agents/__tests__/orbitChatDraft.test.ts",
 
+    "src-ui/src/views/account/GuestTaskPresence.tsx",
+
+    "src-ui/src/views/account/guest-task-presence.ts",
+
+    "config/feature-previews/shared-task-presence.json",
+
+    "src-ui/src/views/account/GuestAnswerReview.tsx",
+
+    "src-server/routes/orchestration/task-room-shared-http.ts",
+
+    "src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx",
+
     "src-ui/src/views/standing-agents/OrbitDashboard.tsx",
 
     "src-ui/src/views/standing-agents/OrbitDashboardEditor.tsx",

@@ -1814,6 +1814,58 @@ describe('instance registry bridge legacy manifest transaction (archive#4457)', 
       }),
     ]);
   });
+
+  test('verifies a service identity only when the observed birth equals the recorded one', () => {
+    const home = root();
+    const birth = lookupProcessBirthFingerprint(process.pid)!;
+    upsertInstance(
+      'matching',
+      { port: 38141, type: 'service', pid: process.pid, birth },
+      home,
+    );
+    upsertInstance(
+      'unrecorded',
+      { port: 38142, type: 'service', pid: process.pid },
+      home,
+    );
+    expect(
+      Object.fromEntries(
+        readRegistryInstances(home).map((entry) => [
+          entry.id,
+          [entry.pidAlive, entry.identityVerified],
+        ]),
+      ),
+    ).toEqual({
+      matching: [true, true],
+      // Fail-open for the writer fence, fail-closed for trust.
+      unrecorded: [true, false],
+    });
+  });
+
+  test('does not verify a service identity when the probe or the birth lookup is uncertain', () => {
+    const home = root();
+    const birth = lookupProcessBirthFingerprint(process.pid)!;
+    upsertInstance(
+      'service',
+      { port: 38141, type: 'service', pid: process.pid, birth },
+      home,
+    );
+    const verified = (options: Parameters<typeof readRegistryInstances>[1]) =>
+      readRegistryInstances(home, options).map((entry) => [
+        entry.pidAlive,
+        entry.identityVerified,
+      ]);
+    expect(
+      verified({ processProbe: unavailableProcessProbe('EPERM') }),
+    ).toEqual([[true, false]]);
+    expect(verified({ lookupBirth: () => null })).toEqual([[true, false]]);
+    // A reused pid with a different birth is neither live nor verified; the
+    // entry survives here only because reconciliation probes the real birth.
+    expect(verified({ lookupBirth: () => `${birth}-other` })).toEqual([
+      [false, false],
+    ]);
+    expect(verified({})).toEqual([[true, true]]);
+  });
 });
 
 test('desktop startup reports a newer home schema without exposing or changing the home', () => {

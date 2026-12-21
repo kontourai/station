@@ -1,15 +1,20 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
+import { canonicalJson } from '@kontourai/relay';
 import {
   canAppendTaskReviewEvent,
   checkTaskReviewCapacity,
   TASK_REVIEW_LIMITS as LIMITS,
+  parseSharedAnswerReviewAppend,
+  parseSharedAnswerReviewCreate,
   parseTaskCapture,
   parseTaskReviewAnchor,
   parseTaskReviewArtifactRef,
   parseTaskReviewCreateThreadRequest,
   parseTaskReviewEvent,
   parseTaskReviewSendRequest,
+  type SharedAnswerReviewAppend,
+  type SharedAnswerReviewCreate,
   type TaskCapture,
   type TaskReviewArtifactRef,
   type TaskReviewAuthor,
@@ -21,6 +26,7 @@ import {
 } from '@kontourai/station-contracts/task-review';
 import {
   isSharedAnswerAcceptance,
+  isSharedResultRef,
   type SharedAnswerAcceptance,
   type SharedResultRef,
   type SharedTaskIdentity,
@@ -63,6 +69,23 @@ export type TaskReviewStoredThread =
       readonly eventCount: number;
       readonly error: unknown;
     };
+export interface SharedAnswerReviewTarget {
+  readonly shareId: string;
+  readonly reference: SharedResultRef;
+}
+function targetKey({ shareId, reference }: SharedAnswerReviewTarget) {
+  return canonicalJson({ shareId, reference });
+}
+// Clients on different accounts can independently generate the same operation ID.
+function sharedOperation(author: TaskReviewAuthor, operationId: string) {
+  return (
+    'member:' +
+    createHash('sha256')
+      .update(JSON.stringify([authorId(author), operationId]))
+      .digest('hex')
+  );
+}
+
 type SharedReviewScope = SharedTaskIdentity & { shareId: string };
 export interface TaskReviewStore {
   listAcceptedAnswers(scope: SharedReviewScope): SharedAnswerAcceptance[];
@@ -87,6 +110,20 @@ export interface TaskReviewStore {
   readThread(
     input: TaskReviewIncarnation & { threadId: string },
   ): TaskReviewThread | undefined;
+  listSharedAnswerEntries(
+    target: SharedAnswerReviewTarget,
+  ): TaskReviewStoredThread[];
+  createSharedAnswerThread(
+    target: SharedAnswerReviewTarget,
+    write: TaskReviewWriteContext,
+    input: SharedAnswerReviewCreate,
+  ): TaskReviewResponse<TaskReviewThread>;
+  appendSharedAnswerEvent(
+    target: SharedAnswerReviewTarget,
+    write: TaskReviewWriteContext,
+    threadId: string,
+    event: SharedAnswerReviewAppend,
+  ): TaskReviewResponse<TaskReviewThread>;
   recordSend(
     input: TaskReviewWriteContext & {
       threadIds: readonly string[];
@@ -317,27 +354,33 @@ export function createSqliteTaskReviewStore(
         ).map(eventFromRow),
     };
   };
-  const readThread: TaskReviewStore['readThread'] = (input) => {
+  // NULL selects only private rows. Scope before hydrating any history, including failures.
+  const scopeSql = `FROM task_review_threads t
+    LEFT JOIN task_review_shared_answers a ON a.thread_id = t.thread_id
+    WHERE t.task_id = ? AND t.task_created_at = ? AND a.target IS ?`;
+  const readThread = (
+    input: TaskReviewIncarnation & { threadId: string },
+    target: string | null,
+  ) => {
     const row = db
-      .prepare(
-        'SELECT * FROM task_review_threads WHERE task_id = ? AND task_created_at = ? AND thread_id = ?',
-      )
-      .get(input.taskId, input.taskCreatedAt, input.threadId) as
+      .prepare(`SELECT t.* ${scopeSql} AND t.thread_id = ?`)
+      .get(input.taskId, input.taskCreatedAt, target, input.threadId) as
       | ThreadRow
       | undefined;
     return row ? fromRow(row) : undefined;
   };
-  const listThreadEntries: TaskReviewStore['listThreadEntries'] = (input) => {
+  const listThreadEntries = (
+    input: TaskReviewIncarnation,
+    target: string | null,
+  ) => {
     const rows = db
-      .prepare(
-        'SELECT * FROM task_review_threads WHERE task_id = ? AND task_created_at = ? ORDER BY ordinal',
-      )
-      .all(input.taskId, input.taskCreatedAt) as ThreadRow[];
+      .prepare(`SELECT t.* ${scopeSql} ORDER BY t.ordinal`)
+      .all(input.taskId, input.taskCreatedAt, target) as ThreadRow[];
     const events = db
       .prepare(`SELECT e.* FROM task_review_events e
-      JOIN task_review_threads t ON t.thread_id = e.thread_id
-      WHERE t.task_id = ? AND t.task_created_at = ? ORDER BY e.thread_id, e.ordinal`)
-      .all(input.taskId, input.taskCreatedAt) as EventRow[];
+        JOIN (SELECT t.thread_id ${scopeSql}) visible ON visible.thread_id = e.thread_id
+        ORDER BY e.thread_id, e.ordinal`)
+      .all(input.taskId, input.taskCreatedAt, target) as EventRow[];
     const grouped = new Map<string, EventRow[]>();
     for (const row of events) {
       const group = grouped.get(row.thread_id) ?? [];
@@ -400,8 +443,9 @@ export function createSqliteTaskReviewStore(
     input: TaskReviewWriteContext,
     threadId: string,
     event: TaskReviewEventWrite,
+    target: string | null = null,
   ): TaskReviewResponse<TaskReviewThread> => {
-    const thread = readThread({ ...input, threadId });
+    const thread = readThread({ ...input, threadId }, target);
     if (!thread || thread.projectId !== input.projectId)
       return reviewRefusal('not-found', 'Review thread not found.');
     const prior = thread.events.find(
@@ -440,7 +484,7 @@ export function createSqliteTaskReviewStore(
         'This event cannot be appended to the review thread.',
       );
     insertEvent(threadId, thread.events.length + 1, input.author, normalized);
-    return ok(readThread({ ...input, threadId })!);
+    return ok(readThread({ ...input, threadId }, target)!);
   };
   const batch = (
     input: TaskReviewWriteContext & { threadIds: readonly string[] },
@@ -464,6 +508,133 @@ export function createSqliteTaskReviewStore(
     });
   const appendReviewEvent: TaskReviewStore['appendReviewEvent'] = (input) =>
     transact(input, () => append(input, input.threadId, input.event));
+  const createThread = (
+    input: TaskReviewWriteContext & TaskReviewCreateThreadRequest,
+    target: string | null,
+  ) =>
+    transact(input, () => {
+      const parsed = parseTaskReviewCreateThreadRequest({
+        artifact: input.artifact,
+        anchor: input.anchor,
+        body: input.body,
+        operationId: input.operationId,
+        ...(input.quote !== undefined ? { quote: input.quote } : {}),
+      });
+      if (!parsed || input.author.kind !== 'person') return invalid();
+      const { anchor } = parsed;
+      const prior = listThreadEntries(input, target)
+        .flatMap((entry) =>
+          entry.status === 'available' ? [entry.thread] : [],
+        )
+        .find((thread) => thread.operationId === input.operationId);
+      if (
+        !prior &&
+        db
+          .prepare(
+            'SELECT 1 FROM task_review_threads WHERE task_id = ? AND task_created_at = ? AND operation_id = ?',
+          )
+          .get(input.taskId, input.taskCreatedAt, input.operationId)
+      )
+        return reviewRefusal(
+          'unavailable',
+          'The review thread for that operation is unavailable. Nothing was written.',
+        );
+      if (prior)
+        return isDeepStrictEqual(
+          {
+            artifact: prior.artifact,
+            anchor: prior.anchor,
+            body:
+              prior.events[0]?.kind === 'comment'
+                ? prior.events[0].body
+                : undefined,
+            author: prior.author,
+            quote: prior.quote,
+          },
+          {
+            artifact: input.artifact,
+            anchor,
+            body: input.body,
+            author: input.author,
+            quote:
+              anchor.kind === 'text-quote'
+                ? anchor.exact
+                : anchor.kind === 'block'
+                  ? input.quote
+                  : undefined,
+          },
+        )
+          ? ok(prior)
+          : conflict();
+      const count = Number(
+        (
+          db
+            .prepare(
+              'SELECT COUNT(*) AS n FROM task_review_threads WHERE task_id = ? AND task_created_at = ?',
+            )
+            .get(input.taskId, input.taskCreatedAt) as { n: number }
+        ).n,
+      );
+      if (
+        checkTaskReviewCapacity({
+          threads: count + 1,
+          events: 1,
+          captures: 0,
+          captureHomeBytes: 0,
+        })
+      )
+        return reviewRefusal(
+          'thread-limit',
+          'This Task has reached its thread limit.',
+        );
+      const threadId = randomUUID();
+      db.prepare(`INSERT INTO task_review_threads (thread_id, project_id, task_id, task_created_at, ordinal, artifact_kind, artifact_id, artifact_session_id, artifact_revision, artifact_digest, anchor_kind, anchor_json, quote, author_kind, author_id, operation_id, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        threadId,
+        input.projectId,
+        input.taskId,
+        input.taskCreatedAt,
+        count + 1,
+        input.artifact.kind,
+        input.artifact.kind === 'answer'
+          ? input.artifact.turnId
+          : input.artifact.id,
+        input.artifact.kind === 'answer' ? input.artifact.sessionId : null,
+        String(input.artifact.revision),
+        input.artifact.digest,
+        anchor.kind,
+        JSON.stringify(anchor),
+        anchor.kind === 'text-quote'
+          ? anchor.exact
+          : anchor.kind === 'block'
+            ? (input.quote ?? null)
+            : null,
+        input.author.kind,
+        authorId(input.author),
+        input.operationId,
+        new Date().toISOString(),
+      );
+      if (target !== null)
+        db.prepare(
+          'INSERT INTO task_review_shared_answers (thread_id, target) VALUES (?, ?)',
+        ).run(threadId, target);
+      insertEvent(threadId, 1, input.author, {
+        kind: 'comment',
+        body: input.body,
+        operationId: input.operationId,
+      });
+      return ok(readThread({ ...input, threadId }, target)!);
+    });
+  const memberWrite = (
+    target: SharedAnswerReviewTarget,
+    write: TaskReviewWriteContext,
+  ) =>
+    write.author.kind === 'person' &&
+    text(target.shareId, 160) &&
+    isSharedResultRef(target.reference) &&
+    target.reference.taskId === write.taskId &&
+    target.reference.projectId === write.projectId &&
+    target.reference.taskCreatedAt === write.taskCreatedAt;
   const listAcceptedAnswers = (scope: SharedReviewScope) => {
     const rows = db
       .prepare(`SELECT conversation_id, reference_json, approver_id, accepted_at
@@ -540,123 +711,54 @@ export function createSqliteTaskReviewStore(
       }),
     readThreadById: (threadId) => {
       const row = db
-        .prepare('SELECT * FROM task_review_threads WHERE thread_id = ?')
+        .prepare(`SELECT t.* FROM task_review_threads t
+          LEFT JOIN task_review_shared_answers a ON a.thread_id = t.thread_id
+          WHERE t.thread_id = ? AND a.target IS NULL`)
         .get(threadId) as ThreadRow | undefined;
       return row ? fromRow(row) : undefined;
     },
-    readThread,
-    listThreadEntries,
-    listCaptures,
-    createThread: (input) =>
-      transact(input, () => {
-        const parsed = parseTaskReviewCreateThreadRequest({
-          artifact: input.artifact,
-          anchor: input.anchor,
-          body: input.body,
-          operationId: input.operationId,
-          ...(input.quote !== undefined ? { quote: input.quote } : {}),
-        });
-        if (!parsed || input.author.kind !== 'person') return invalid();
-        const { anchor } = parsed;
-        const prior = listThreadEntries(input)
-          .flatMap((entry) =>
-            entry.status === 'available' ? [entry.thread] : [],
-          )
-          .find((thread) => thread.operationId === input.operationId);
-        if (
-          !prior &&
-          db
-            .prepare(
-              'SELECT 1 FROM task_review_threads WHERE task_id = ? AND task_created_at = ? AND operation_id = ?',
-            )
-            .get(input.taskId, input.taskCreatedAt, input.operationId)
-        )
-          return reviewRefusal(
-            'unavailable',
-            'The review thread for that operation is unavailable. Nothing was written.',
-          );
-        if (prior)
-          return isDeepStrictEqual(
-            {
-              artifact: prior.artifact,
-              anchor: prior.anchor,
-              body:
-                prior.events[0]?.kind === 'comment'
-                  ? prior.events[0].body
-                  : undefined,
-              author: prior.author,
-              quote: prior.quote,
-            },
-            {
-              artifact: input.artifact,
-              anchor,
-              body: input.body,
-              author: input.author,
-              quote:
-                anchor.kind === 'text-quote'
-                  ? anchor.exact
-                  : anchor.kind === 'block'
-                    ? input.quote
-                    : undefined,
-            },
-          )
-            ? ok(prior)
-            : conflict();
-        const count = Number(
-          (
-            db
-              .prepare(
-                'SELECT COUNT(*) AS n FROM task_review_threads WHERE task_id = ? AND task_created_at = ?',
-              )
-              .get(input.taskId, input.taskCreatedAt) as { n: number }
-          ).n,
-        );
-        if (
-          checkTaskReviewCapacity({
-            threads: count + 1,
-            events: 1,
-            captures: 0,
-            captureHomeBytes: 0,
-          })
-        )
-          return reviewRefusal(
-            'thread-limit',
-            'This Task has reached its thread limit.',
-          );
-        const threadId = randomUUID();
-        db.prepare(`INSERT INTO task_review_threads (thread_id, project_id, task_id, task_created_at, ordinal, artifact_kind, artifact_id, artifact_session_id, artifact_revision, artifact_digest, anchor_kind, anchor_json, quote, author_kind, author_id, operation_id, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    readThread: (input) => readThread(input, null),
+    listThreadEntries: (input) => listThreadEntries(input, null),
+    listSharedAnswerEntries: (target) =>
+      listThreadEntries(target.reference, targetKey(target)),
+    createSharedAnswerThread: (target, write, input) => {
+      const parsed = parseSharedAnswerReviewCreate(input);
+      if (!parsed || !memberWrite(target, write)) return invalid();
+      const { sessionId, turnId, contentDigest } = target.reference;
+      return createThread(
+        {
+          ...write,
+          ...parsed,
+          artifact: {
+            kind: 'answer',
+            sessionId,
+            turnId,
+            revision: turnId,
+            digest: `sha256:${contentDigest}`,
+          },
+          operationId: sharedOperation(write.author, parsed.operationId),
+        },
+        targetKey(target),
+      );
+    },
+    appendSharedAnswerEvent: (target, write, threadId, event) => {
+      const parsed = parseSharedAnswerReviewAppend(event);
+      if (!parsed || !memberWrite(target, write)) return invalid();
+      const key = targetKey(target);
+      return transact(write, () =>
+        append(
+          write,
           threadId,
-          input.projectId,
-          input.taskId,
-          input.taskCreatedAt,
-          count + 1,
-          input.artifact.kind,
-          input.artifact.kind === 'answer'
-            ? input.artifact.turnId
-            : input.artifact.id,
-          input.artifact.kind === 'answer' ? input.artifact.sessionId : null,
-          String(input.artifact.revision),
-          input.artifact.digest,
-          anchor.kind,
-          JSON.stringify(anchor),
-          anchor.kind === 'text-quote'
-            ? anchor.exact
-            : anchor.kind === 'block'
-              ? (input.quote ?? null)
-              : null,
-          input.author.kind,
-          authorId(input.author),
-          input.operationId,
-          new Date().toISOString(),
-        );
-        insertEvent(threadId, 1, input.author, {
-          kind: 'comment',
-          body: input.body,
-          operationId: input.operationId,
-        });
-        return ok(readThread({ ...input, threadId })!);
-      }),
+          {
+            ...parsed,
+            operationId: sharedOperation(write.author, parsed.operationId),
+          },
+          key,
+        ),
+      );
+    },
+    listCaptures,
+    createThread: (input) => createThread(input, null),
     appendReviewEvent,
     recordSend: (input) =>
       batch(input, {

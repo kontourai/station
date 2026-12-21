@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Checked after contracts.md added the typing presence command and optional canType/typing fields. Glossary entries for Project Room, presence and pending requests do not describe the presence command shape and stay accurate.","inputs":["docs/glossary.md","docs/reference/contracts.md"]}
+  ]
+}

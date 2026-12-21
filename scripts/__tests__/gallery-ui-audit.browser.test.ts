@@ -360,25 +360,31 @@ describe('gallery finding identities', { timeout: 60_000 }, () => {
     ).toBe(true);
   });
 
-  it('does not treat a small glimpse of a below-fold scrolling card as dock occlusion', async () => {
-    await render(
-      `<div style="position:fixed;left:10px;width:200px;top:0;bottom:55px;overflow:auto"><div style="height:900px"></div><button aria-label="Below fold" style="width:100px;height:60px;position:absolute;top:780px" onclick="this.dataset.clicked=1">Below fold</button></div><div class="chat-dock is-collapsed" style="position:fixed;left:0;right:0;bottom:0;height:55px;background:#333"></div>`,
-    );
-    const audit = await auditGalleryScreen(page, 'fixture');
-    expect(
-      audit.findings.some(
-        (finding) =>
-          finding.identity.startsWith('hit-target:occluded-by-dock:') &&
-          finding.identity.includes('Below fold'),
-      ),
-    ).toBe(false);
-    await page.getByRole('button', { name: 'Below fold' }).click();
-    expect(
-      await page
-        .getByRole('button', { name: 'Below fold' })
-        .getAttribute('data-clicked'),
-    ).toBe('1');
-  });
+  it.each([
+    ['narrow', 'left:10px;width:200px;'],
+    ['full-width', 'left:0;right:0;'],
+  ])(
+    'does not treat a clipped row in a %s scrollport as dock occlusion',
+    async (_size, width) => {
+      await render(
+        `<div style="position:fixed;${width}top:0;bottom:55px;overflow:auto"><div style="height:900px"></div><button aria-label="Below fold" style="width:100px;height:60px;position:absolute;top:780px" onclick="this.dataset.clicked=1">Below fold</button></div><div class="chat-dock is-collapsed" style="position:fixed;left:0;right:0;bottom:0;height:55px;background:#333"></div>`,
+      );
+      const audit = await auditGalleryScreen(page, 'fixture');
+      expect(
+        audit.findings.some(
+          (finding) =>
+            finding.identity.startsWith('hit-target:occluded-by-dock:') &&
+            finding.identity.includes('Below fold'),
+        ),
+      ).toBe(false);
+      await page.getByRole('button', { name: 'Below fold' }).click();
+      expect(
+        await page
+          .getByRole('button', { name: 'Below fold' })
+          .getAttribute('data-clicked'),
+      ).toBe('1');
+    },
+  );
 
   it('allows a Settings row that scrolls fully above the dock', async () => {
     await render(
@@ -807,6 +813,33 @@ describe('hit-target and overflow identities', { timeout: 60_000 }, () => {
     expect(
       await keys(`<section><p>intro</p>${wide}</section>`, 'overflow:element:'),
     ).toEqual(alone);
+  });
+
+  it('does not report decorative overflow clipped by a full-width sky', async () => {
+    expect(
+      await keys(
+        `<div aria-hidden="true" style="position:relative;width:390px;height:80px;overflow:hidden;pointer-events:none"><svg class="station-landscape" aria-hidden="true" style="position:absolute;left:-80px;width:550px;height:80px"></svg></div>`,
+        'overflow:element:',
+      ),
+    ).toEqual([]);
+  });
+
+  it('still reports decorative overflow that no clip contains', async () => {
+    expect(
+      await keys(
+        `<svg class="station-landscape" aria-hidden="true" style="display:block;margin-left:-80px;width:550px;height:80px;pointer-events:none"></svg>`,
+        'overflow:element:',
+      ),
+    ).toEqual(['overflow:element:svg.station-landscape']);
+  });
+
+  it('still reports a control cut off at the viewport edge of a full-width clip', async () => {
+    expect(
+      await keys(
+        `<div style="width:390px;overflow:hidden"><button class="cut-off" aria-label="Cut off" style="display:block;margin-left:-20px;width:60px;height:60px">C</button></div>`,
+        'overflow:element:',
+      ),
+    ).toEqual(['overflow:element:button.cut-off[Cut off]']);
   });
 
   const overlaps = (body: string) => keys(body, 'hit-target:overlap:');

@@ -16,7 +16,6 @@ import { describe, expect, test } from 'vitest';
 import {
   EMPTY_NOTIFICATION_HISTORY_FILTERS,
   filterNotificationHistory,
-  hasNotificationHistoryFilters,
 } from '../../pages/notificationHistoryFilters';
 import {
   attentionCountLabel,
@@ -125,7 +124,6 @@ describe('countPendingAttention', () => {
 
     expect(countPendingAttention(items)).toBe(2);
     expect(countPendingAttention(visible.items)).toBe(1);
-    expect(hasNotificationHistoryFilters(filters)).toBe(true);
   });
 
   /**
@@ -149,31 +147,22 @@ describe('countPendingAttention', () => {
     expect(countPendingAttention(visible.items)).toBe(1);
   });
 
-  /**
-   * Every filter dimension the bar offers can produce the divergence, not only
-   * search: category chips and the date range reach the same items.
-   */
-  test.each([
-    ['category', { categories: ['approval'] }, 1],
-    ['from date', { from: '2026-08-12' }, 0],
-    ['to date', { to: '2026-08-10' }, 0],
-    // From after To: `matchesDate` rejects everything, so the page shows an
-    // empty attention list while the badge still reads 2.
-    ['inverted date range', { from: '2026-08-12', to: '2026-08-10' }, 0],
-  ])(
-    '%s scoping drops pending items the badge still counts',
-    (_name, partial, expected) => {
-      const items = [failed('boom'), approval('ask')];
-      const filters = { ...EMPTY_NOTIFICATION_HISTORY_FILTERS, ...partial };
-      expect(hasNotificationHistoryFilters(filters)).toBe(true);
-      expect(countPendingAttention(items)).toBe(2);
-      expect(
-        countPendingAttention(
-          filterNotificationHistory(items, [], filters).items,
-        ),
-      ).toBe(expected);
-    },
-  );
+  test('scoping to a project drops rows the Station total still counts', () => {
+    const items = [
+      failed('boom', { projectSlug: 'build' }),
+      approval('ask', { projectSlug: 'release' }),
+    ];
+    const filters = {
+      ...EMPTY_NOTIFICATION_HISTORY_FILTERS,
+      project: 'release',
+    };
+    expect(countPendingAttention(items)).toBe(2);
+    expect(
+      countPendingAttention(
+        filterNotificationHistory(items, [], filters).items,
+      ),
+    ).toBe(1);
+  });
 });
 
 describe('attentionCountLabel', () => {

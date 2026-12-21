@@ -1,7 +1,13 @@
 import type { OrchestrationQuoteSource } from '@kontourai/station-contracts/orchestration';
+import {
+  newCitationId,
+  parseSavedCitation,
+  type SavedCitation,
+} from './citation-model';
 
+/** Terminal output and patch comments a draft can hold; citations count apart. */
 export const MAX_DRAFT_QUOTES = 3;
-export const MAX_QUOTE_CHARS = 4096;
+const MAX_QUOTE_CHARS = 4096;
 /** Terminal output is longer than an answer excerpt; it is sent as a literal block. */
 export const MAX_TERMINAL_QUOTE_CHARS = 32 * 1024;
 const PREFIX = '#station-quote=';
@@ -42,9 +48,50 @@ export interface SavedPatchCommentQuote {
 export type DraftQuote =
   | SavedAnswerQuote
   | SavedTerminalQuote
-  | SavedPatchCommentQuote;
+  | SavedPatchCommentQuote
+  | SavedCitation;
+
+export function isCitation(quote: DraftQuote): quote is SavedCitation {
+  return 'kind' in quote && quote.kind === 'citation';
+}
+
+/** A draft attachment that is not a citation: terminal output or a patch comment. */
+export function isAttachedQuote(
+  quote: DraftQuote,
+): quote is SavedTerminalQuote | SavedPatchCommentQuote {
+  return 'kind' in quote && quote.kind !== 'citation';
+}
+
+/**
+ * A quote saved before citations (#station-quote, v1) as a citation. It has
+ * no context: it is found again only while its text is unique.
+ */
+function citationFromLegacyQuote(quote: SavedAnswerQuote): SavedCitation {
+  return {
+    version: 2,
+    kind: 'citation',
+    id: newCitationId(),
+    origin: quote.origin,
+    source: 'answer',
+    sessionId: quote.sessionId,
+    turnId: quote.turnId,
+    messageId: quote.messageId,
+    revision: quote.revision,
+    text: quote.excerpt,
+    prefix: '',
+    suffix: '',
+    start: 0,
+  };
+}
 
 export function parseDraftQuote(value: unknown): DraftQuote | null {
+  if (
+    value &&
+    typeof value === 'object' &&
+    'kind' in value &&
+    value.kind === 'citation'
+  )
+    return parseSavedCitation(value);
   if (
     value &&
     typeof value === 'object' &&
@@ -151,47 +198,64 @@ export function quoteMatchesSource(
     quote.revision === source.revision
   );
 }
-/** A fence longer than any backtick run in `text`, so the text stays literal. */
-function literalFence(text: string): string {
-  const longest = Math.max(
-    0,
-    ...[...text.matchAll(/`+/g)].map((match) => match[0].length),
-  );
-  return '`'.repeat(Math.max(3, longest + 1));
+export const CITATION_ANCHOR = /@\[q:([^\]|]{1,400})\|([a-z0-9]{6,32})\]/gu;
+
+/** The citation ids anchored in a draft's text, in order. */
+export function citationAnchorIds(text: string): string[] {
+  return [...text.matchAll(CITATION_ANCHOR)].map((match) => match[2]);
 }
 
-export function composeQuotedReply(
+/** Citations a draft keeps, anchored or not (an undo can bring an anchor back). */
+const MAX_STORED_CITATIONS = 32;
+
+/**
+ * A draft's quotes within their limits: the first three terminal outputs or
+ * patch comments, and up to 32 citations. Citations the draft's text still
+ * anchors are kept first; unanchored ones (removed chips an undo could
+ * bring back) give way oldest first.
+ */
+export function boundDraftQuotes(
+  quotes: readonly DraftQuote[],
+  text?: string,
+): DraftQuote[] {
+  const attached = new Set<DraftQuote>(
+    quotes.filter((quote) => !isCitation(quote)).slice(0, MAX_DRAFT_QUOTES),
+  );
+  const anchored = new Set(text === undefined ? [] : citationAnchorIds(text));
+  const all = quotes.filter(isCitation);
+  const kept = all.filter((citation) => anchored.has(citation.id));
+  const spare = all.filter((citation) => !anchored.has(citation.id));
+  const citations = new Set<DraftQuote>([
+    ...kept,
+    ...spare.slice(
+      Math.max(0, spare.length - (MAX_STORED_CITATIONS - kept.length)),
+    ),
+  ]);
+  return quotes.filter((quote) => attached.has(quote) || citations.has(quote));
+}
+
+/**
+ * A draft saved before citations: each v1 answer quote becomes a citation
+ * whose anchor is appended to the text, so it keeps its place in the reply.
+ */
+export function migrateLegacyDraftQuotes(
   text: string,
   quotes: readonly DraftQuote[],
-): string {
-  if (!quotes.length) return text;
-  // Escape markdown metacharacters: a copied excerpt cannot create a live image,
-  // instruction link or HTML element when the user's reply renders later.
-  const escaped = (value: string) =>
-    value.replace(/[\\`*_{}[\]()<>!#|]/g, '\\$&');
-  return [
-    text,
-    ...quotes.map((quote) => {
-      if ('kind' in quote) {
-        if (quote.kind === 'patch-comment') return quote.excerpt;
-        const fence = literalFence(quote.excerpt);
-        return [
-          quote.cwd
-            ? `Terminal output (working directory: ${JSON.stringify(quote.cwd)}):`
-            : 'Terminal output:',
-          fence,
-          quote.excerpt,
-          fence,
-        ].join('\n');
-      }
-      return `[Quoted answer](${quoteHref(quote)})\n\n${escaped(quote.excerpt)
-        .split('\n')
-        .map((line) => `> ${line}`)
-        .join('\n')}`;
-    }),
-  ]
-    .filter(Boolean)
-    .join('\n\n');
+): { text: string; quotes: DraftQuote[] } {
+  if (!quotes.some((quote) => !('kind' in quote)))
+    return { text, quotes: [...quotes] };
+  let migratedText = text;
+  // Anchors are numbered in reading order; these follow any already there.
+  let number = text.split('@[q:').length - 1;
+  const migrated = quotes.map((quote) => {
+    if ('kind' in quote) return quote;
+    const citation = citationFromLegacyQuote(quote);
+    number += 1;
+    const label = String(number);
+    migratedText = `${migratedText}${migratedText && !/\s$/u.test(migratedText) ? ' ' : ''}@[q:${label}|${citation.id}] `;
+    return citation;
+  });
+  return { text: migratedText, quotes: migrated };
 }
 
 /**

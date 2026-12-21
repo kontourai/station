@@ -57,6 +57,10 @@ import { STATION_CHIP_NAME } from './helpers/station-chrome';
 import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
 import { storeConversation } from './helpers/stored-conversation-fixture';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
+import {
+  recordPaintedRowTops,
+  transcriptRowKey,
+} from './helpers/transcript-frame-sampler';
 import { setVisualViewport } from './helpers/visual-viewport';
 
 const json = (body: unknown) => ({
@@ -433,7 +437,7 @@ for (const [slug, name] of [
   });
 }
 
-test('ChatDock sends scoped file and conversation references while preserving the saved quote across reload', async ({
+test('ChatDock sends scoped file and conversation references while preserving a cited passage across reload', async ({
   page,
 }, testInfo) => {
   test.setTimeout(60_000);
@@ -504,6 +508,10 @@ test('ChatDock sends scoped file and conversation references while preserving th
         },
       }),
     ),
+  );
+  // The `@` menu's Chats group also asks the server's message search.
+  await page.route(/\/api\/conversations\/search\?/, (route) =>
+    route.fulfill(json({ success: true, data: [], instances: [] })),
   );
   // Persisted tabs are reconciled against the owning agent's durable catalog
   // during reload. Keep that catalog consistent with the global inventory.
@@ -644,11 +652,9 @@ test('ChatDock sends scoped file and conversation references while preserving th
   const answer = page.getByText(quote.excerpt, { exact: true });
   await expect(answer).toBeVisible();
   const quoteSource = answer.locator(
-    'xpath=ancestor-or-self::*[@data-quote-source-message]',
+    'xpath=ancestor-or-self::*[@data-citation-message]',
   );
-  quoteMessageId = (await quoteSource.getAttribute(
-    'data-quote-source-message',
-  ))!;
+  quoteMessageId = (await quoteSource.getAttribute('data-citation-message'))!;
   await page.evaluate(() => document.fonts.ready);
   await answer.scrollIntoViewIfNeeded();
   const answerBox = (await answer.boundingBox())!;
@@ -663,37 +669,50 @@ test('ChatDock sends scoped file and conversation references while preserving th
   await expect
     .poll(() => page.evaluate(() => window.getSelection()?.toString()))
     .toBe(quote.excerpt);
-  await page.getByRole('button', { name: 'Quote in reply' }).click();
+  await page.getByRole('button', { name: 'Cite', exact: true }).click();
   const composer = page.locator('textarea[placeholder*="Type a message"]');
   const activeDraftId = await page
     .getByRole('log', { name: 'Conversation transcript' })
     .getAttribute('data-chat-session-id');
   expect(activeDraftId).toBeTruthy();
-  await expect(
-    page.getByRole('region', { name: 'Quoted context' }),
-  ).toContainText(quote.excerpt);
+  const citationChip = page
+    .getByRole('list', { name: 'Composer references' })
+    .getByRole('button', { name: `Quote 1 “${quote.excerpt}”. Open` });
+  await expect(citationChip).toBeVisible();
+  // The draft holds a short marker; only the chip carries the words.
+  await expect(composer).toHaveValue('“1 ');
+  await expect(composer).toBeFocused();
   await closeRunSetup(page);
-  await composer.fill('Review @alpha');
+  // Typed after the citation, which keeps its place in the reply.
+  await composer.click();
+  await composer.press('End');
+  await composer.pressSequentially('Review @alpha');
   await expect(page.getByRole('option', { name: /alpha\.ts/ })).toBeVisible();
   await page.getByRole('option', { name: /alpha\.ts/ }).click();
-  await page.getByRole('button', { name: 'Composer actions' }).click();
-  await page.getByRole('menuitem', { name: 'Reference chat…' }).click();
-  const referenceOption = page.getByRole('option', { name: /Earlier work/ });
+  // #6606: the same `@` menu mentions a chat, in its own group.
+  await expect(composer).toBeFocused();
+  await composer.press('End');
+  await composer.pressSequentially('@earl');
+  const mentionMenu = page.getByRole('listbox', {
+    name: 'Mention a file or chat',
+  });
+  const chatsGroup = mentionMenu.getByRole('group', { name: 'Chats' });
+  const referenceOption = chatsGroup.getByRole('option', {
+    name: /Earlier work/,
+  });
   await expect(referenceOption).toBeVisible();
+  await expect(referenceOption).toContainText('other-project');
+  // The open chat is never offered as a reference to itself.
+  await expect(
+    chatsGroup.getByRole('option', { name: /Reference dispatch/ }),
+  ).toHaveCount(0);
   expect(
     (await referenceOption.boundingBox())?.height ?? 0,
   ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-  expect(
-    await page
-      .locator('.session-reference-picker__list')
-      .evaluate((element) => getComputedStyle(element).position),
-  ).toBe('static');
-  await referenceOption.dragTo(composer);
-  await expect(
-    page.getByRole('dialog', { name: 'Reference a chat' }),
-  ).toBeHidden();
+  await referenceOption.click();
+  await expect(mentionMenu).toBeHidden();
   await expect(composer).toBeFocused();
-  await expect(composer).toHaveValue('Review @alpha.ts @Earlier work ');
+  await expect(composer).toHaveValue('“1 Review @alpha.ts ↗Earlier work ');
   await expect
     .poll(() =>
       page.evaluate((draftId) => {
@@ -707,7 +726,10 @@ test('ChatDock sends scoped file and conversation references while preserving th
           hasConversationReference:
             typeof draft?.text === 'string' && draft.text.includes('@[r:'),
           hasQuote:
-            draft?.quotes?.[0]?.excerpt === 'Quoted context stays separate.',
+            draft?.quotes?.[0]?.kind === 'citation' &&
+            draft.quotes[0].text === 'Quoted context stays separate.' &&
+            typeof draft?.text === 'string' &&
+            draft.text.includes(`|${draft.quotes[0].id}]`),
         };
       }, activeDraftId!),
     )
@@ -742,10 +764,10 @@ test('ChatDock sends scoped file and conversation references while preserving th
   const restoredComposer = page.locator(
     'textarea[placeholder*="Type a message"]',
   );
-  await expect(restoredComposer).toHaveValue('Review @alpha.ts @Earlier work ');
-  await expect(
-    page.getByRole('region', { name: 'Quoted context' }),
-  ).toContainText(quote.excerpt);
+  await expect(restoredComposer).toHaveValue(
+    '“1 Review @alpha.ts ↗Earlier work ',
+  );
+  await expect(citationChip).toBeVisible();
   const evidenceRoot = join(process.cwd(), '.kontourai', 'chat-563');
   await mkdir(evidenceRoot, { recursive: true });
   const transcript = page.getByRole('log', {
@@ -773,7 +795,19 @@ test('ChatDock sends scoped file and conversation references while preserving th
       const chips = page.getByRole('list', { name: 'Composer references' });
       const chipsBox = (await chips.boundingBox())!;
       expect(chipsBox.y + chipsBox.height).toBeLessThanOrEqual(textareaBox.y);
-      for (const chip of await chips.getByRole('button').all()) {
+      // A chat chip opens its chat; its own × removes it. Both are full
+      // touch targets.
+      for (const control of [
+        chips.getByRole('link', { name: 'Open chat Earlier work' }),
+        chips.getByRole('button', { name: 'Remove chat Earlier work' }),
+      ]) {
+        const box = (await control.boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+        expect(box.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+      }
+      for (const chip of await chips
+        .getByRole('button', { name: /^Remove file mention/ })
+        .all()) {
         const chipBox = (await chip.boundingBox())!;
         expect(chipBox.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
         expect(
@@ -826,8 +860,10 @@ test('ChatDock sends scoped file and conversation references while preserving th
     '[Earlier work](/?surface=chat&session=earlier-conversation)',
   );
   expect(input).toContain('Quoted context stays separate.');
+  // The citation keeps its place; its passage rides in the trailing block.
+  expect(input.startsWith('[quote 1](#station-cite=1) Review')).toBe(true);
   expect(input.indexOf('[Earlier work]')).toBeLessThan(
-    input.indexOf('[Quoted answer]'),
+    input.indexOf('<station_citations>'),
   );
 });
 
@@ -1581,8 +1617,11 @@ test.describe('Visual assistance', () => {
     await closeRunSetup(page);
     await page.getByRole('button', { name: 'Composer actions' }).click();
     await expect(
-      page.getByRole('menuitem', { name: 'Reference chat…' }),
+      page.getByRole('menuitem', { name: 'Mention a file or chat' }),
     ).toBeVisible();
+    await expect(
+      page.getByRole('menuitem', { name: /Reference chat/ }),
+    ).toHaveCount(0);
     await expect(
       page.getByRole('menuitem', { name: 'Ask about a screen…' }),
     ).toHaveCount(0);
@@ -4266,7 +4305,8 @@ const chatGeometry = (page: Page) =>
       return element.getBoundingClientRect();
     };
     const leading = box('.chat-dock__mobile-leading');
-    const overflow = box('.chat-dock__mobile-overflow-trigger');
+    // The bar's last control, at its trailing edge (the size control).
+    const actions = box('.chat-dock__mobile-actions');
     const capsule = box('.chat-input__capsule');
     return {
       vw: innerWidth,
@@ -4276,7 +4316,7 @@ const chatGeometry = (page: Page) =>
       headerTop: box('.chat-dock__mobile-header').top,
       headerHeight: box('.chat-dock__mobile-header').height,
       leadingLeft: leading.left,
-      overflowRight: overflow.right,
+      actionsRight: actions.right,
       capsuleLeft: capsule.left,
       capsuleRight: capsule.right,
       capsuleBottom: capsule.bottom,
@@ -4422,7 +4462,7 @@ test.describe('landscape iPhone (touch, so the phone chrome applies)', () => {
     await maximizeChat(page);
     const g = await chatGeometry(page);
     expect(g.leadingLeft, JSON.stringify(g)).toBeGreaterThanOrEqual(59);
-    expect(g.overflowRight).toBeLessThanOrEqual(g.vw - 59);
+    expect(g.actionsRight).toBeLessThanOrEqual(g.vw - 59);
     expect(g.capsuleLeft).toBeGreaterThanOrEqual(59);
     expect(g.capsuleRight).toBeLessThanOrEqual(g.vw - 59);
     expect(Math.round(g.vh - g.capsuleBottom), JSON.stringify(g)).toBe(21);
@@ -6528,6 +6568,12 @@ for (const history of [
         await expect(reading).toBeInViewport();
       }
       const readsBeforeExit = olderReads.length;
+      const readingRowTop = await reading.evaluate(
+        (node) =>
+          node
+            .closest('.chat-message-anchor[data-chat-message-key]')
+            ?.getBoundingClientRect().top,
+      );
       if (exitBehindInbox) {
         await openChatSwitcher();
         await expect(transcript).toBeHidden();
@@ -6543,8 +6589,41 @@ for (const history of [
       });
       await expect(earlier).toHaveCount(0);
       if (exitBehindInbox) {
+        // The Inbox hides the transcript, so the reload is awaited there.
+        const covered = page.getByRole('log', {
+          name: 'Conversation transcript',
+          includeHidden: true,
+        });
+        await expect(
+          covered.getByRole('button', {
+            name: 'Earlier messages',
+            includeHidden: true,
+          }),
+        ).toHaveCount(0);
+        // Every frame that shows the reader again has the reading row where
+        // it was, not only the frame a settled read lands on. The reload
+        // gave it a new row, so its key is read from the reloaded rows.
+        const painted = exitWithoutSavedRow
+          ? undefined
+          : await recordPaintedRowTops(
+              page,
+              await transcriptRowKey(
+                covered.getByText(
+                  new RegExp(`^Running answer ${turnCount - 2}\\.`),
+                ),
+              ),
+            );
         await page.getByRole('button', { name: 'Actions for Chats' }).click();
         await page.getByRole('menuitem', { name: 'Back to chat' }).click();
+        if (painted) {
+          const shown = (await painted.stop()).filter(
+            (top): top is number => top !== null,
+          );
+          expect(
+            Math.max(...shown.map((top) => Math.abs(top - readingRowTop!))),
+            `reading row top per frame: ${shown.join(', ')}; before ${readingRowTop}`,
+          ).toBeLessThanOrEqual(2);
+        }
       }
       await expect(lastAnswer('Running')).toBeAttached();
       expect(olderReads).toHaveLength(readsBeforeExit);

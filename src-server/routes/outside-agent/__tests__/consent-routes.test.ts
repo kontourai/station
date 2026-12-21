@@ -1,12 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { PAIRING_SCOPE_ORCHESTRATION_OPERATE } from '@kontourai/station-contracts/environment-security';
 import { isObjectRecord } from '@kontourai/station-contracts/record-guard';
-import {
-  AgentRegistry,
-  TriggerRegistry,
-  WorkflowRegistry,
-} from '@voltagent/core';
-import { createVoltAgentApp } from '@voltagent/server-hono';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
@@ -907,14 +901,7 @@ test.each(kinds)(
 
 test('real runtime admission hides an outside registration without a passkey ceremony from native consent', async () => {
   const { security, channel } = await fixture();
-  const { app } = await createVoltAgentApp(
-    {
-      agentRegistry: AgentRegistry.getInstance(),
-      workflowRegistry: WorkflowRegistry.getInstance(),
-      triggerRegistry: TriggerRegistry.getInstance(),
-    },
-    { configureFullApp: () => {} },
-  );
+  const app = new Hono();
   configureRuntimeHttp({
     app,
     logger: createLogger({

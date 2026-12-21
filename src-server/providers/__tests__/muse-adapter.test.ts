@@ -9,6 +9,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  deliversAuthoredToolServers,
   ENGINE_CAPABILITY_MATRICES,
   resolveEngineCapabilityMatrix,
   UNKNOWN_EXTERNAL_ENGINE_MATRIX,
@@ -358,7 +359,7 @@ describe('MuseAdapter', () => {
       }
       if (!exited) throw new Error('no session.exited published');
       const capture = new HostImageTurnCapture({
-        preview: undefined,
+        enabled: undefined,
         eventStore: undefined,
         sessionCwd: () => undefined,
         publish: () => {},
@@ -2056,7 +2057,13 @@ describe('Muse registration', () => {
       channel: 'flag',
     });
     expect(matrix.systemPrompt.state).toBe('unsupported');
-    expect(matrix.toolServers.state).toBe('unsupported');
+    // #6067: one delivery only, a chat's default orchestration tools on a
+    // `muse serve` host that grants `sessionMcp`; no authored tool server.
+    expect(matrix.toolServers).toMatchObject({
+      state: 'session',
+      builtinStationControlDelivery: { scope: 'default-tools' },
+    });
+    expect(deliversAuthoredToolServers(matrix)).toBe(false);
     expect(matrix.skills.state).toBe('unsupported');
     expect(matrix.commands.state).toBe('unsupported');
   });

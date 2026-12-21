@@ -311,6 +311,8 @@ import {
 import {
   acpLaunchToolServerIds,
   acpLaunchToolServerResolver,
+  acpStationControlAuthIsBounded,
+  acpStationControlToolSelection,
 } from './acp-launch-tool-servers.js';
 import {
   type AcpToolServerSkip,
@@ -745,7 +747,15 @@ export interface AcpAdapterOptions {
     threadId: string,
     tenantExecutionContext?: TenantExecutionContext,
     coordinatorGeneration?: number,
-  ) => { url: string; token: string } | undefined;
+    /**
+     * #6067: the only tools the credential may serve (the default
+     * orchestration set). The closure answers with the list the credential
+     * is actually held to; the adapter delivers nothing unless they match.
+     */
+    allowedTools?: readonly string[],
+  ) =>
+    | { url: string; token: string; allowedTools?: readonly string[] }
+    | undefined;
   mintStationKnowledgeMcpAuth?: (
     threadId: string,
     tenantExecutionContext?: TenantExecutionContext,
@@ -2202,7 +2212,9 @@ export class AcpAdapter implements ProviderAdapterShape {
       // never got an `initialize` result as an engine that answered no.
       const mcpHttp =
         acpProcess.initResult?.agentCapabilities?.mcpCapabilities?.http;
-      let stationControlAuth: { url: string; token: string } | undefined;
+      let stationControlAuth:
+        | { url: string; token: string; allowedTools?: readonly string[] }
+        | undefined;
       let stationControlUnavailable:
         | { reason: AcpToolServerSkipReason; detail: string }
         | undefined;
@@ -2227,23 +2239,44 @@ export class AcpAdapter implements ProviderAdapterShape {
         throw new Error('Coordinator generation is required.');
       if (requestedToolServerIds?.includes('station-control')) {
         if (mcpHttp === true) {
-          const derived =
-            agentToolServers?.find((server) => server.id === 'station-control')
-              ?.coordinatorDerived === true;
-          stationControlAuth = derived
+          const control = agentToolServers?.find(
+            (server) => server.id === 'station-control',
+          );
+          const derived = control?.coordinatorDerived === true;
+          // #6067: the default orchestration set. This engine cannot filter
+          // one server's tools, so the credential itself is held to the list.
+          const defaultTools = acpStationControlToolSelection(control);
+          stationControlAuth = defaultTools
             ? this.options.mintStationControlMcpAuth?.(
                 input.threadId,
                 input.tenantExecutionContext,
-                agentToolServers?.find(
-                  (server) => server.id === 'station-control',
-                )?.coordinatorGeneration,
+                undefined,
+                defaultTools,
               )
-            : input.tenantExecutionContext
+            : derived
               ? this.options.mintStationControlMcpAuth?.(
                   input.threadId,
                   input.tenantExecutionContext,
+                  agentToolServers?.find(
+                    (server) => server.id === 'station-control',
+                  )?.coordinatorGeneration,
                 )
-              : this.options.mintStationControlMcpAuth?.(input.threadId);
+              : input.tenantExecutionContext
+                ? this.options.mintStationControlMcpAuth?.(
+                    input.threadId,
+                    input.tenantExecutionContext,
+                  )
+                : this.options.mintStationControlMcpAuth?.(input.threadId);
+          if (
+            defaultTools &&
+            stationControlAuth &&
+            !acpStationControlAuthIsBounded(stationControlAuth, defaultTools)
+          ) {
+            // A credential that is not held to the list would serve the
+            // whole server. Never delivered: revoked, and receipted below.
+            this.options.revokeStationControlMcpAuth?.(input.threadId);
+            stationControlAuth = undefined;
+          }
           if (!stationControlAuth) {
             // The engine said yes and Station still produced nothing: a
             // Station-side wiring gap, never a fact about the engine. Saying
@@ -5247,9 +5280,14 @@ export class AcpAdapter implements ProviderAdapterShape {
         if (outcome.outcome !== 'cancelled') return { outcome };
       }
 
+      // #6076: the governed-edit grant lasts for this Station session, so it
+      // answers only with the agent's allow-once option. An edit that offers
+      // allow-always alone goes to the person: choosing it would leave a
+      // native standing rule the engine keeps past Station.
       if (governedEdit && !needsPerson && record.openCodeEditGrant) {
-        const granted = mapAcpDecisionToOutcome('accept', answerOptions);
-        if (granted.outcome !== 'cancelled') return { outcome: granted };
+        const once = answerOptions.find(({ kind }) => kind === 'allow_once');
+        if (once)
+          return { outcome: { outcome: 'selected', optionId: once.optionId } };
       }
 
       // #3290: the chat's approval mode answers what it allows (Auto: a file

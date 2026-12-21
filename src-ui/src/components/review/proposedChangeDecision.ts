@@ -1,7 +1,12 @@
+import { proposedChangeInstance } from '@kontourai/station-contracts/attention-request-instance';
 import {
   useApproveProposedChangeMutation,
   useRejectProposedChangeMutation,
 } from '@kontourai/station-sdk';
+import {
+  publishInboxDecision,
+  useRecordInboxDecision,
+} from '../../hooks/useRecordInboxDecision';
 
 /**
  * #2064 (D4): the one place a proposed-change decision is made from the UI.
@@ -41,6 +46,7 @@ function proposedChangeDecisionReason(
  * did with `approveMutation.isPending || rejectMutation.isPending`).
  */
 export function useProposedChangeDecision(surface: string) {
+  const recordDecision = useRecordInboxDecision();
   const approveMutation = useApproveProposedChangeMutation();
   const rejectMutation = useRejectProposedChangeMutation();
   return {
@@ -48,11 +54,16 @@ export function useProposedChangeDecision(surface: string) {
     error: approveMutation.error ?? rejectMutation.error,
     decide(id: string, decision: ProposedChangeDecision) {
       const reason = proposedChangeDecisionReason(decision, surface);
-      if (decision === 'approve') {
-        approveMutation.mutate({ id, decision: { reason } });
-      } else {
-        rejectMutation.mutate({ id, decision: { reason } });
-      }
+      const mutation =
+        decision === 'approve' ? approveMutation : rejectMutation;
+      const record = recordDecision(
+        proposedChangeInstance(id),
+        decision === 'approve' ? 'Approved.' : 'Rejected.',
+      );
+      publishInboxDecision(
+        mutation.mutateAsync({ id, decision: { reason } }),
+        record,
+      );
     },
   };
 }

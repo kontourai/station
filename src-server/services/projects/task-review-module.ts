@@ -1,12 +1,22 @@
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+import { isWellFormedUnicode } from '@kontourai/station-contracts/task-graph';
 import {
   checkAnchorForArtifact,
   countThreads,
+  deriveThreadState,
   deriveThreadView,
   matchesTaskReviewFilter,
   normalizeTaskReviewText,
+  parseSharedAnswerReviewAppend,
+  parseSharedAnswerReviewCreate,
   parseTaskReviewQuote,
   prepareTaskReviewDocument,
+  type SharedAnswerReviewAnchor,
+  type SharedAnswerReviewAppend,
+  type SharedAnswerReviewCreate,
+  type SharedAnswerReviewEvent,
+  type SharedAnswerReviewThread,
   summarizeThreadView,
   TASK_REVIEW_LIMITS,
   TASK_REVIEW_VERSION,
@@ -25,9 +35,16 @@ import {
   type TaskReviewThreadView,
   type TaskReviewView,
 } from '@kontourai/station-contracts/task-review';
+import {
+  isSharedResultRef,
+  type SharedResultRef,
+  type SharedReviewSelectionItem,
+} from '@kontourai/station-contracts/task-room-work';
+import { z } from 'zod/v3';
 import type { TaskReviewAccess } from '../orchestration/project-task-room-runtime.js';
 import type { TaskMemoryStore } from '../orchestration/task-memory-store.js';
 import type {
+  SharedAnswerReviewTarget,
   TaskReviewEventWrite,
   TaskReviewStore,
   TaskReviewStoredThread,
@@ -46,6 +63,121 @@ export class TaskReviewError extends Error {
     this.response = { success: false, code, error: message };
   }
 }
+/** The shared Task owner rechecks account, Device, membership, publication
+ * and preview synchronously inside the SQLite transaction. */
+export interface SharedAnswerReviewAccess extends SharedAnswerReviewTarget {
+  readonly actorId: string;
+  current(): boolean;
+  read(): Promise<{ reference: SharedResultRef; markdown: string } | undefined>;
+}
+
+function unavailableAnswer(): never {
+  throw new TaskReviewError('not-found', 'Shared answer unavailable.');
+}
+
+function checkReviewQuote(
+  body: string | undefined,
+  anchor: Extract<SharedAnswerReviewAnchor, { kind: 'text-quote' }>,
+) {
+  if (
+    body === undefined ||
+    body.slice(anchor.start, anchor.end) !== anchor.exact ||
+    body.slice(
+      Math.max(0, anchor.start - anchor.prefix.length),
+      anchor.start,
+    ) !== anchor.prefix ||
+    body.slice(anchor.end, anchor.end + anchor.suffix.length) !== anchor.suffix
+  )
+    throw new TaskReviewError(
+      'anchor-mismatch',
+      'The quote does not occur at that position in this revision.',
+    );
+}
+
+async function openSharedAnswer(access: SharedAnswerReviewAccess) {
+  const { actorId, shareId } = access;
+  if (
+    !z.string().uuid().safeParse(shareId).success ||
+    typeof actorId !== 'string' ||
+    !actorId.trim() ||
+    actorId.length > TASK_REVIEW_LIMITS.authorIdChars ||
+    !isSharedResultRef(access.reference)
+  )
+    unavailableAnswer();
+  const reference = structuredClone(access.reference);
+  const stillGranted = access.current.bind(access);
+  const current = () =>
+    stillGranted() === true &&
+    access.actorId === actorId &&
+    access.shareId === shareId &&
+    isDeepStrictEqual(access.reference, reference);
+  if (!current()) unavailableAnswer();
+  const answer = await access.read();
+  if (
+    !current() ||
+    !answer ||
+    !isDeepStrictEqual(answer.reference, reference) ||
+    typeof answer.markdown !== 'string' ||
+    answer.markdown.length > TASK_REVIEW_LIMITS.documentChars ||
+    !isWellFormedUnicode(answer.markdown) ||
+    hash(answer.markdown) !== `sha256:${reference.contentDigest}`
+  )
+    unavailableAnswer();
+  const text = boundedText(answer.markdown);
+  const { projectId, taskId, taskCreatedAt } = reference;
+  const write = {
+    projectId,
+    taskId,
+    taskCreatedAt,
+    author: { kind: 'person', principalId: actorId } as const,
+    beforeCommit: current,
+  };
+  const project = (thread: TaskReviewThread): SharedAnswerReviewThread => {
+    const { artifact, anchor } = thread;
+    if (
+      thread.projectId !== projectId ||
+      thread.taskId !== taskId ||
+      thread.taskCreatedAt !== taskCreatedAt ||
+      artifact.kind !== 'answer' ||
+      artifact.sessionId !== reference.sessionId ||
+      artifact.turnId !== reference.turnId ||
+      artifact.revision !== reference.turnId ||
+      artifact.digest !== `sha256:${reference.contentDigest}` ||
+      (anchor.kind !== 'whole' && anchor.kind !== 'text-quote') ||
+      !thread.events.length
+    )
+      unavailableAnswer();
+    if (anchor.kind === 'text-quote') checkReviewQuote(text, anchor);
+    const state = deriveThreadState(thread.events);
+    if (state !== 'open' && state !== 'resolved') unavailableAnswer();
+    const events = thread.events.map((event): SharedAnswerReviewEvent => {
+      if (event.author.kind !== 'person' || event.threadId !== thread.threadId)
+        unavailableAnswer();
+      const author = {
+        actorId: event.author.principalId,
+        createdAt: event.createdAt,
+      };
+      switch (event.kind) {
+        case 'comment':
+        case 'reply':
+          return { ...author, kind: event.kind, body: event.body };
+        case 'resolved':
+          return { ...author, kind: event.kind, reason: event.reason };
+        case 'reopened':
+          return {
+            ...author,
+            kind: event.kind,
+            ...(event.reason ? { reason: event.reason } : {}),
+          };
+        default:
+          return unavailableAnswer();
+      }
+    });
+    return { threadId: thread.threadId, anchor, state, events };
+  };
+  return { target: { shareId, reference }, write, text, project, current };
+}
+
 interface Dependencies {
   logger: { warn(message: string, meta?: Record<string, unknown>): void };
   store: TaskReviewStore;
@@ -610,6 +742,90 @@ export class TaskReviewModule {
     };
   }
 
+  /** Synchronous check inside the single-use provider dispatch guard. */
+  sharedCommentsStillOpen(
+    target: SharedAnswerReviewTarget,
+    selected: readonly SharedReviewSelectionItem[],
+  ): boolean {
+    const entries = this.deps.store.listSharedAnswerEntries(target);
+    return selected.every(({ threadId, ordinal, body }) => {
+      const row = entries.find(
+        (entry) =>
+          entry.status === 'available' && entry.thread.threadId === threadId,
+      );
+      if (
+        row?.status !== 'available' ||
+        deriveThreadState(row.thread.events) !== 'open'
+      )
+        return false;
+      const event = row.thread.events[ordinal - 1];
+      return (
+        event?.ordinal === ordinal &&
+        (event.kind === 'comment' || event.kind === 'reply') &&
+        event.body === body
+      );
+    });
+  }
+
+  async readSharedAnswer(
+    access: SharedAnswerReviewAccess,
+  ): Promise<readonly SharedAnswerReviewThread[]> {
+    const { target, project, current } = await openSharedAnswer(access);
+    const threads = this.deps.store
+      .listSharedAnswerEntries(target)
+      .map((entry) =>
+        entry.status === 'available'
+          ? project(entry.thread)
+          : unavailableAnswer(),
+      );
+    if (!current()) unavailableAnswer();
+    return threads;
+  }
+
+  async createSharedAnswer(
+    access: SharedAnswerReviewAccess,
+    input: SharedAnswerReviewCreate,
+  ): Promise<SharedAnswerReviewThread> {
+    const parsed = parseSharedAnswerReviewCreate(input);
+    if (!parsed)
+      throw new TaskReviewError('invalid-request', 'Invalid answer comment.');
+    const { target, write, project, text, current } =
+      await openSharedAnswer(access);
+    if (parsed.anchor.kind === 'text-quote')
+      checkReviewQuote(text, parsed.anchor);
+    const result = this.deps.store.createSharedAnswerThread(
+      target,
+      write,
+      parsed,
+    );
+    if (!current()) unavailableAnswer();
+    if (!result.success) throw new TaskReviewError(result.code, result.error);
+    return project(result.data);
+  }
+
+  async appendSharedAnswer(
+    access: SharedAnswerReviewAccess,
+    threadId: string,
+    event: SharedAnswerReviewAppend,
+  ): Promise<SharedAnswerReviewThread> {
+    const parsed = parseSharedAnswerReviewAppend(event);
+    if (!parsed)
+      throw new TaskReviewError(
+        'invalid-request',
+        'Invalid answer review event.',
+      );
+    const { target, write, project, current } = await openSharedAnswer(access);
+    const result = this.deps.store.appendSharedAnswerEvent(
+      target,
+      write,
+      threadId,
+      parsed,
+    );
+    if (!current()) unavailableAnswer();
+    if (!result.success) throw new TaskReviewError(result.code, result.error);
+    return project(result.data);
+  }
+
   async readItem(
     access: TaskReviewAccess,
     request: Request,
@@ -846,20 +1062,7 @@ export class TaskReviewModule {
       const body = item.text;
       const anchor = input.anchor;
       if (anchor.kind === 'text-quote') {
-        if (
-          body === undefined ||
-          body.slice(anchor.start, anchor.end) !== anchor.exact ||
-          body.slice(
-            Math.max(0, anchor.start - anchor.prefix.length),
-            anchor.start,
-          ) !== anchor.prefix ||
-          body.slice(anchor.end, anchor.end + anchor.suffix.length) !==
-            anchor.suffix
-        )
-          throw new TaskReviewError(
-            'anchor-mismatch',
-            'The quote does not occur at that position in this revision.',
-          );
+        checkReviewQuote(body, anchor);
         quote = anchor.exact;
       } else if (anchor.kind === 'block') {
         const lines = body?.split('\n');

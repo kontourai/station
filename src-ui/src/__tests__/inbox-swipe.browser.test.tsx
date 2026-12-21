@@ -989,6 +989,7 @@ const taskFixture = `
   import {MobileInboxPanel} from './src-ui/src/components/chat-dock/MobileInboxPanel';
   import {useInboxNeedsYouCount} from './src-ui/src/components/chat-dock/useInboxGroups';
   import {buildHomeWorkItems} from './src-ui/src/views/home/home-view-model';
+  import {useHomeTaskStatus} from './src-ui/src/views/home/home-task-status-loader';
   import {buildWorkFacts} from './src-ui/src/views/home/work-facts';
   _setApiBase(location.origin);
   const root = createRoot(document.getElementById('root'));
@@ -999,7 +1000,9 @@ const taskFixture = `
     const task = {id:'triage', projectId:'Station', title:'Review the release plan and choose a runner', status:'in_progress', openQuestionCount:count, openQuestionCountUnavailable:count===null, openAutomationWaitIds:['current'], createdAt, updatedAt:createdAt};
     const tasks = [task, {...task,id:'check',title:'Verify the published tag',status:'blocked',openQuestionCount:0,pullRequestWatchHold:{at, pullRequest:'acme/app#7',checks:['Release build']}},
       {...task, id:'review',title:'Inspect the proposed fix',status:'review',openQuestionCount:0}];
-    const items = buildHomeWorkItems({tasks, agents:[],sessions:[],chats:{}});
+    // As the dock does: Tasks show once their wording has loaded.
+    const {status: taskStatus} = useHomeTaskStatus(tasks);
+    const items = buildHomeWorkItems({tasks, taskStatus, agents:[],sessions:[],chats:{}});
     const workFacts = buildWorkFacts({items,tasks});
     const total = useInboxNeedsYouCount(items, now, workFacts);
     const props = { now, workFacts, authority:window.fixtureRequestScope, activeChatSessionId:null, openChatSessionIds:[], onFocusChat:()=>{}, onOpenConversation:()=>{}, onOpenSession:()=>{}, onCloseChat:()=>{} };
@@ -1201,7 +1204,7 @@ test.each([false, true])(
       if (mobile) {
         const cdp = await page.context().newCDPSession(page);
         await swipe(cdp, page, -140, 0, {
-          name: 'Open task Review the release plan and choose a runner',
+          name: /^Open task Review the release plan and choose a runner\b/,
         });
         const tray = page.locator('.inbox-row__swipe-actions');
         await expectBrowser(tray.getByText('Snooze')).toBeVisible();

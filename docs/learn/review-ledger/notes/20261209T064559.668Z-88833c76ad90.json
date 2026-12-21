@@ -1,0 +1,15 @@
+{
+  "revision": "9916237405fcc9811d1b7d26948ed7d70488adc5",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Reviewed direct links to snoozed requests against the launch handoff. The exact Snoozed row receives focus once the app is interactive and still offers Wake now. The current Inbox and archived inspection claims remain accurate.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed direct links to snoozed requests against the launch handoff. The exact Snoozed row receives focus once the app is interactive and still offers Wake now. The current Inbox and archived inspection claims remain accurate.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed direct links to snoozed requests against the launch handoff. The exact Snoozed row receives focus once the app is interactive and still offers Wake now. The current Inbox and archived inspection claims remain accurate.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed direct links to snoozed requests against the launch handoff. The exact Snoozed row receives focus once the app is interactive and still offers Wake now. The current Inbox and archived inspection claims remain accurate.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed direct links to snoozed requests against the launch handoff. The exact Snoozed row receives focus once the app is interactive and still offers Wake now. The current Inbox and archived inspection claims remain accurate.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]}
+  ]
+}

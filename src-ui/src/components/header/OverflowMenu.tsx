@@ -1,6 +1,9 @@
 import { ConnectionStatusDot } from '@kontourai/station-connect';
 import { ACTIVITY_SURFACE_ID } from '@kontourai/station-contracts/surface-deep-link';
-import { useOrchestrationSessionsQuery } from '@kontourai/station-sdk';
+import {
+  type OrchestrationSessionSummary,
+  useOrchestrationSessionsQuery,
+} from '@kontourai/station-sdk';
 import type { ComponentProps } from 'react';
 import { useState } from 'react';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
@@ -24,13 +27,17 @@ type ConnectionStatus = ComponentProps<typeof ConnectionStatusDot>['status'];
  * (`activeLiveWorkSessions`) and opens Activity, where that work is listed.
  * The count is only stated once the inventory has answered.
  */
+function countActiveLiveWork(sessions: OrchestrationSessionSummary[]) {
+  return activeLiveWorkSessions(sessions).length;
+}
+
 function LiveWorkRow({ onClose }: { onClose: () => void }) {
-  const sessions = useOrchestrationSessionsQuery();
+  const sessions = useOrchestrationSessionsQuery({
+    select: countActiveLiveWork,
+  });
   const showSurface = useShowSurface();
   const active =
-    sessions.isError || sessions.data === undefined
-      ? null
-      : activeLiveWorkSessions(sessions.data).length;
+    sessions.isError || sessions.data === undefined ? null : sessions.data;
   const detail =
     active === null
       ? sessions.isError

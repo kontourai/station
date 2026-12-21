@@ -1,0 +1,15 @@
+{
+  "revision": "a99ba5f87c09c87beadc2e8803912cd33ebae002",
+
+  "notes": [
+    {"path":"docs/design/native-capabilities.md","note":"PlatformBootstrap now calls publishCurrentDevicePlatform(profile) once the profile resolves, before children render, so currentDeviceNoun() reads the resolved platform; nothing else changed. Covered by PlatformProfileContext.device-noun.test.tsx under iOS, Android, macOS, Windows and web.","inputs":["src-ui/src/platform/PlatformProfileContext.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"PlatformBootstrap now calls publishCurrentDevicePlatform(profile) once the profile resolves, before children render, so currentDeviceNoun() reads the resolved platform; nothing else changed. Covered by PlatformProfileContext.device-noun.test.tsx under iOS, Android, macOS, Windows and web.","inputs":["src-ui/src/platform/PlatformProfileContext.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"PlatformBootstrap now calls publishCurrentDevicePlatform(profile) once the profile resolves, before children render, so currentDeviceNoun() reads the resolved platform; nothing else changed. Covered by PlatformProfileContext.device-noun.test.tsx under iOS, Android, macOS, Windows and web.","inputs":["src-ui/src/platform/PlatformProfileContext.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"PlatformBootstrap now calls publishCurrentDevicePlatform(profile) once the profile resolves, before children render, so currentDeviceNoun() reads the resolved platform; nothing else changed. Covered by PlatformProfileContext.device-noun.test.tsx under iOS, Android, macOS, Windows and web.","inputs":["src-ui/src/platform/PlatformProfileContext.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"PlatformBootstrap now calls publishCurrentDevicePlatform(profile) once the profile resolves, before children render, so currentDeviceNoun() reads the resolved platform; nothing else changed. Covered by PlatformProfileContext.device-noun.test.tsx under iOS, Android, macOS, Windows and web.","inputs":["src-ui/src/platform/PlatformProfileContext.tsx"]}
+  ]
+}

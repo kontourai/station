@@ -9,6 +9,11 @@ import {
 } from '@kontourai/station-sdk/client';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import type {
+  streamMessage as StreamMessage,
+  StreamMessageError as StreamMessageErrorClass,
+} from '../../../../packages/sdk/src/api-agent-runtime.js';
+import type { _setApiBase as SetApiBase } from '../../../../packages/sdk/src/api-core.js';
 import type { streamConversationTurn as StreamConversationTurn } from '../../../../packages/sdk/src/query-domains/chatRuntimeStream.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
@@ -22,8 +27,16 @@ import { EventStore } from '../../../services/orchestration/event-store.js';
 import { createChatRoutes } from '../chat.js';
 
 // Exercise the public root at runtime; its React types use the SDK's JSX typecheck.
-const { streamConversationTurn } = await vi.importActual<{
+const {
+  streamConversationTurn,
+  streamMessage,
+  StreamMessageError,
+  _setApiBase,
+} = await vi.importActual<{
   streamConversationTurn: typeof StreamConversationTurn;
+  streamMessage: typeof StreamMessage;
+  StreamMessageError: typeof StreamMessageErrorClass;
+  _setApiBase: typeof SetApiBase;
 }>('@kontourai/station-sdk');
 
 const temp = trackTempDirs();
@@ -214,5 +227,77 @@ describe('public SDK direct-chat keys through the production route', () => {
       outcome: 'indeterminate',
     });
     expect(sentTurnKey(retryError)).toBe(key);
+  });
+});
+
+function replying(...texts: string[]): IStreamResult {
+  return {
+    fullStream: (async function* () {
+      for (const text of texts) yield { type: 'text-delta', id: 't1', text };
+      yield { type: 'finish', finishReason: 'stop' };
+    })(),
+    text: Promise.resolve(texts.join('')),
+    finishReason: Promise.resolve('stop'),
+  };
+}
+
+describe('public SDK streamMessage through the production chat route', () => {
+  test('the route runs the turn the SDK sends and the SDK reads its reply', async () => {
+    const streamText = vi.fn<IAgent['streamText']>(async () =>
+      replying('Hel', 'lo'),
+    );
+    const { apiBase } = await fixture(streamText);
+    _setApiBase(apiBase);
+    const chunks: string[] = [];
+
+    const first = await streamMessage('assistant', 'hello', {
+      onChunk: (text) => chunks.push(text),
+    });
+
+    expect(first).toEqual({
+      text: 'Hello',
+      conversationId: expect.any(String),
+      clientTurnId: expect.any(String),
+      finishReason: 'stop',
+    });
+    expect(chunks).toEqual(['Hel', 'lo']);
+    expect(streamText.mock.calls[0]?.[0]).toBe('hello');
+
+    // The returned conversation continues on the next send.
+    const second = await streamMessage('assistant', 'again', {
+      conversationId: first.conversationId,
+    });
+    expect(second.conversationId).toBe(first.conversationId);
+    expect(streamText).toHaveBeenCalledTimes(2);
+    expect(streamText.mock.calls[1]?.[1]).toMatchObject({
+      conversationId: first.conversationId,
+    });
+  });
+
+  test('a turn that fails in the route rejects the SDK call with its error frame', async () => {
+    const streamText = vi.fn<IAgent['streamText']>(async () => {
+      throw new Error('Fixture provider failure');
+    });
+    const { apiBase } = await fixture(streamText);
+    _setApiBase(apiBase);
+    const onError = vi.fn();
+
+    const error: unknown = await streamMessage('assistant', 'hello', {
+      onError,
+    }).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(StreamMessageError);
+    expect(onError).toHaveBeenCalledWith(error);
+  });
+
+  test('the route’s refusal of an unknown Agent rejects the SDK call', async () => {
+    const { apiBase } = await fixture(vi.fn<IAgent['streamText']>());
+    _setApiBase(apiBase);
+
+    await expect(streamMessage('missing', 'hello')).rejects.toMatchObject({
+      name: 'StationHttpError',
+      status: 404,
+      message: 'Agent not found',
+    });
   });
 });

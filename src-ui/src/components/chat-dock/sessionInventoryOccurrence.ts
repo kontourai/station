@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import type { SessionInventoryLaunch } from './SessionInventoryEntryPoint';
 
 type Registration = {
@@ -167,9 +167,19 @@ function subscribeSessionInventoryOccurrence(
     if (!group.size) listeners.delete(hostId);
   };
 }
+// Stable per host: an inline subscribe function makes React unsubscribe and
+// subscribe again on every render.
+function useOccurrenceSubscription(hostId: string) {
+  return useCallback(
+    (listener: () => void) =>
+      subscribeSessionInventoryOccurrence(hostId, listener),
+    [hostId],
+  );
+}
+
 export function useSessionInventoryOccurrence(hostId: string) {
   return useSyncExternalStore(
-    (listener) => subscribeSessionInventoryOccurrence(hostId, listener),
+    useOccurrenceSubscription(hostId),
     () => occurrences.get(hostId) ?? null,
     () => null,
   );
@@ -187,7 +197,7 @@ export function useSessionInventoryOccurrence(hostId: string) {
  */
 export function useSessionInventoryHostRegistered(hostId: string) {
   return useSyncExternalStore(
-    (listener) => subscribeSessionInventoryOccurrence(hostId, listener),
+    useOccurrenceSubscription(hostId),
     () => registrations.has(hostId),
     () => false,
   );

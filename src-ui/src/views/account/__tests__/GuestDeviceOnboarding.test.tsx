@@ -8,6 +8,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { PageFrame } from '../../../components/page-frame';
 import { GuestDeviceOnboarding } from '../GuestDeviceOnboarding';
 
 const apiA = 'https://a.example.test';
@@ -333,14 +334,19 @@ test.each(['Project list', 'member link'])(
     });
     render(
       <QueryClientProvider client={client}>
-        <GuestDeviceOnboarding
-          destination={
-            direct ? { projectId: 'example-id', shareId } : undefined
-          }
-          apiBase={apiA}
-          principalId={principalA}
-          onAccountRequired={vi.fn()}
-        />
+        <PageFrame
+          spec={direct ? { title: 'Projects' } : null}
+          routeIdentity="account-entry"
+        >
+          <GuestDeviceOnboarding
+            destination={
+              direct ? { projectId: 'example-id', shareId } : undefined
+            }
+            apiBase={apiA}
+            principalId={principalA}
+            onAccountRequired={vi.fn()}
+          />
+        </PageFrame>
       </QueryClientProvider>,
     );
     if (!direct) {
@@ -360,7 +366,17 @@ test.each(['Project list', 'member link'])(
     expect(
       await screen.findByText('Shared history is unavailable.'),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    if (direct) {
+      const taskNav = within(
+        screen.getByRole('navigation', { name: 'Shared Task' }),
+      );
+      expect(
+        taskNav.getByRole('button', { name: 'Refresh shared Tasks' }),
+      ).toBeTruthy();
+      const back = taskNav.getByRole('button', { name: 'Shared Tasks' });
+      expect(back.textContent?.trim()).toBe('Tasks');
+      fireEvent.click(back);
+    } else fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() =>
       expect(document.activeElement).toBe(
         screen.getByRole('button', { name: 'Published Task' }),
@@ -371,8 +387,14 @@ test.each(['Project list', 'member link'])(
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'Published Task' }),
     );
+    const projectNav = within(
+      screen.getByRole('navigation', { name: 'Shared Project' }),
+    );
+    expect(
+      projectNav.getByRole('button', { name: 'Refresh Project' }),
+    ).toBeTruthy();
     fireEvent.click(
-      screen.getByRole('button', { name: 'All shared Projects' }),
+      projectNav.getByRole('button', { name: 'All shared Projects' }),
     );
     await waitFor(() =>
       expect(document.activeElement).toBe(

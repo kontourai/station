@@ -4,6 +4,7 @@ import type {
 } from '@kontourai/station-contracts/runtime-events';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
+import type { ApiRequestScope } from '../client/http';
 import { type QueryConfig, useApiQuery } from '../query-core';
 
 // ── Flow runs (project-scoped gate-engine runs) ───────────────────────────
@@ -356,12 +357,14 @@ export interface EvaluateFlowGateInput {
 
 export async function evaluateFlowGate(
   input: EvaluateFlowGateInput,
+  requestScope?: ApiRequestScope,
 ): Promise<{ reopened?: FlowGateReevaluationDetails }> {
-  const apiBase = await _getApiBase();
+  const apiBase = requestScope?.apiBase ?? (await _getApiBase());
   const response = await authenticatedFetch(
     `${apiBase}/api/projects/${encodeURIComponent(input.projectSlug)}/flow/runs/${encodeURIComponent(input.runId)}/evaluate`,
     {
       method: 'POST',
+      ...(requestScope && { requestScope }),
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ gate: input.gate }),
     },

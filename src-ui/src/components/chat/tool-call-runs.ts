@@ -45,6 +45,9 @@ export interface ToolCallLike {
   name?: string;
   toolName?: string;
   toolKind?: string;
+  /** See `MessagePart.toolTitle` and `toolServerTitle`. */
+  toolTitle?: string;
+  toolServerTitle?: string;
   args?: any;
   input?: any;
   result?: any;
@@ -95,6 +98,43 @@ export function isToolCallPart(
 ): boolean {
   if (!part?.type) return false;
   return part.type === 'tool-invocation' || part.type.startsWith('tool-');
+}
+
+/**
+ * An engine's own housekeeping call: Claude Code's ToolSearch loading the
+ * definitions of tools it is about to use. It does nothing the reader asked
+ * for, so it takes no row and no place in a batch summary. One that failed or
+ * waits on a person is still shown.
+ */
+function isHousekeepingToolCall(part: ToolCallLike): boolean {
+  if (!isToolCallPart(part)) return false;
+  // Only a load that ran, or is running, without trouble is hidden: a
+  // failed, denied, cancelled, unresolved or proposed one keeps its row.
+  // (Inline rather than `toolCallPhase`: this module stays out of the
+  // labeler so the eager bundle stays small.)
+  if (part.needsApproval === true || part.cancelled === true) return false;
+  if (part.error || part.errorText) return false;
+  if (
+    part.approvalStatus === 'user-denied' ||
+    part.approvalStatus === 'policy-denied'
+  )
+    return false;
+  if (
+    typeof part.state === 'string' &&
+    !['call', 'running', 'result', 'completed'].includes(part.state)
+  )
+    return false;
+  // By name, not through the phrase contract, which stays out of this eager
+  // module. A ToolSearch of another server is that server's tool.
+  const name = part.toolName ?? part.name;
+  return (
+    typeof name === 'string' &&
+    name
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]/gu, '') === 'toolsearch' &&
+    !part.server
+  );
 }
 
 function buildRun<P extends ToolCallLike>(
@@ -165,6 +205,7 @@ export function splitToolCallRuns<P extends ToolCallLike>(
       }
       return;
     }
+    if (isHousekeepingToolCall(part)) return;
     // #3419: a message sent to another Session is its own row, never one line
     // of a collapsed "used 3 tools" summary; so is a published artifact,
     // whose link is the call's deliverable.

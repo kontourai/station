@@ -1,0 +1,375 @@
+{
+  "revision": "d7dcb389e334a6beec1291a8b038ed5bc387a3f7",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Rewrote Third-party history against src-server/routes/external-session-history.ts, external-session-history-settings.ts and the follow service: settings GET/PUT shape and owner/agent refusals, per-request and per-write admission with provider consent, refusal envelope (code, previewId, reason, provider, settingsPath), ACP env opt-in, graduated catalog entry, one-time carry-over mapping. Tests: external-session-history.lifecycle.test.ts and .routes.test.ts.","inputs":["docs/reference/session-api.md","src-server/routes/external-session-history.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/attached-session-follow-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the settings hooks, client functions, invalidated keys and the graduated-entry gating against packages/sdk external-session-history client and query domain and the UI callers. Refusal code verified in the lifecycle tests.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/external-session-history.ts","packages/sdk/src/query-domains/externalSessionHistory.ts","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the new Third-party history section against ExternalSessionHistorySettings.tsx (labels, engines, ACP hint), the settings store defaults and migration, owner-only and agent refusal in the route, hosted omission in station-runtime.ts, and that background follow does not read the setting. Removed the preview row; the catalog keeps only a read-only graduated entry.","inputs":["docs/user/settings.md","src-server/routes/external-session-history.ts","src-server/routes/system/feature-previews.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the entry steps against the Settings panel labels and the History picker, which offers only consented engines.","inputs":["docs/user/getting-started.md","src-server/routes/external-session-history.ts","src-server/services/orchestration/attached-session-follow-service.ts","src-ui/src/components/chat/ExternalSessionHistory.tsx"]},
+
+    {"path":"docs/design/first-release-settings.md","note":"Recorded the graduation row per the owner decision of 2026-12-18; matches the shipped Host options panel and carry-over.","inputs":["docs/design/first-release-settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"feature-previews.ts now appends a read-only external-session-history entry with graduated: true and enabled mirroring the setting on personal hosts; PUT still refuses an unregistered id with persisted: false. Workload and transitional entries unchanged. This page states only the generic promotion route and stays accurate.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/routes/system/feature-previews.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/rich-skill-experience/README.md","note":"feature-previews.ts now appends a read-only external-session-history entry with graduated: true and enabled mirroring the setting on personal hosts; PUT still refuses an unregistered id with persisted: false. Workload and transitional entries unchanged. This page states only the generic promotion route and stays accurate.","inputs":["examples/rich-skill-experience/README.md","src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Only the Third-party history wiring changed: personal Stations build ExternalSessionHistorySettingsStore and run its one-time preview carry-over before initializeRuntime, replacing the external-session-history preview bind; hosted Stations still get none. No other startup, deployment or route claim depends on it.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"One line: createFeaturePreviewRoutes now receives the history settings store so personal hosts list a read-only graduated external-session-history entry. Mounting, auth and every other route are unchanged; no cited claim depends on it.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"The history route dependency changed from a preview selector to the settings store (externalSessionHistorySettings); routes are still mounted only when it is present. No other initialization behavior changed.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The history route dependency changed from a preview selector to the settings store (externalSessionHistorySettings); routes are still mounted only when it is present. No other initialization behavior changed.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The history route dependency changed from a preview selector to the settings store (externalSessionHistorySettings); routes are still mounted only when it is present. No other initialization behavior changed.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"The history route dependency changed from a preview selector to the settings store (externalSessionHistorySettings); routes are still mounted only when it is present. No other initialization behavior changed.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"The history route dependency changed from a preview selector to the settings store (externalSessionHistorySettings); routes are still mounted only when it is present. No other initialization behavior changed.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"The history route dependency changed from a preview selector to the settings store (externalSessionHistorySettings); routes are still mounted only when it is present. No other initialization behavior changed.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/strands-migration.md","note":"The history route dependency changed from a preview selector to the settings store (externalSessionHistorySettings); routes are still mounted only when it is present. No other initialization behavior changed.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The history route dependency changed from a preview selector to the settings store (externalSessionHistorySettings); routes are still mounted only when it is present. No other initialization behavior changed.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The history route dependency changed from a preview selector to the settings store (externalSessionHistorySettings); routes are still mounted only when it is present. No other initialization behavior changed.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The history route dependency changed from a preview selector to the settings store (externalSessionHistorySettings); routes are still mounted only when it is present. No other initialization behavior changed.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The history route dependency changed from a preview selector to the settings store (externalSessionHistorySettings); routes are still mounted only when it is present. No other initialization behavior changed.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The history route dependency changed from a preview selector to the settings store (externalSessionHistorySettings); routes are still mounted only when it is present. No other initialization behavior changed.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The history route dependency changed from a preview selector to the settings store (externalSessionHistorySettings); routes are still mounted only when it is present. No other initialization behavior changed.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The history route dependency changed from a preview selector to the settings store (externalSessionHistorySettings); routes are still mounted only when it is present. No other initialization behavior changed.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The history route dependency changed from a preview selector to the settings store (externalSessionHistorySettings); routes are still mounted only when it is present. No other initialization behavior changed.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The history route dependency changed from a preview selector to the settings store (externalSessionHistorySettings); routes are still mounted only when it is present. No other initialization behavior changed.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Renamed the history dependency passthrough to externalSessionHistorySettings; nothing else changed.","inputs":["src-server/runtime/bootstrap/runtime-initialize-deps.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Adds GET and PUT /api/orchestration/external-history/settings as inherited leaves of the existing orchestration family beside the other external-history routes; the route also requires owner standing and refuses agent callers on PUT. No other scope changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Adds a person-only exemption for PUT /api/orchestration/external-history/settings (owner consent for reading local provider history). No other entry changed.","inputs":["scripts/cli-mcp-parity.json"]},
+
+    {"path":"docs/reference/api.md","note":"Adds a person-only exemption for PUT /api/orchestration/external-history/settings (owner consent for reading local provider history). No other entry changed.","inputs":["scripts/cli-mcp-parity.json"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Additive: EXTERNAL_SESSION_HISTORY_PROVIDERS, ExternalSessionHistoryProvider, ExternalSessionHistorySettings(Update) and ExternalSessionHistoryRefusalReason, plus a doc comment on the retained EXTERNAL_SESSION_HISTORY_PREVIEW id. Existing exports unchanged.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Additive: EXTERNAL_SESSION_HISTORY_PROVIDERS, ExternalSessionHistoryProvider, ExternalSessionHistorySettings(Update) and ExternalSessionHistoryRefusalReason, plus a doc comment on the retained EXTERNAL_SESSION_HISTORY_PREVIEW id. Existing exports unchanged.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Additive: EXTERNAL_SESSION_HISTORY_PROVIDERS, ExternalSessionHistoryProvider, ExternalSessionHistorySettings(Update) and ExternalSessionHistoryRefusalReason, plus a doc comment on the retained EXTERNAL_SESSION_HISTORY_PREVIEW id. Existing exports unchanged.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Additive: EXTERNAL_SESSION_HISTORY_PROVIDERS, ExternalSessionHistoryProvider, ExternalSessionHistorySettings(Update) and ExternalSessionHistoryRefusalReason, plus a doc comment on the retained EXTERNAL_SESSION_HISTORY_PREVIEW id. Existing exports unchanged.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Additive: EXTERNAL_SESSION_HISTORY_PROVIDERS, ExternalSessionHistoryProvider, ExternalSessionHistorySettings(Update) and ExternalSessionHistoryRefusalReason, plus a doc comment on the retained EXTERNAL_SESSION_HISTORY_PREVIEW id. Existing exports unchanged.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Adds the Third-party history panel to Host options for an owner when the catalog lists external-session-history as graduated. No other Settings section, deep link or telemetry control changed.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Adds the Third-party history panel to Host options for an owner when the catalog lists external-session-history as graduated. No other Settings section, deep link or telemetry control changed.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Adds the Third-party history panel to Host options for an owner when the catalog lists external-session-history as graduated. No other Settings section, deep link or telemetry control changed.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Adds the Third-party history panel to Host options for an owner when the catalog lists external-session-history as graduated. No other Settings section, deep link or telemetry control changed.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Adds the Third-party history panel to Host options for an owner when the catalog lists external-session-history as graduated. No other Settings section, deep link or telemetry control changed.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Adds the Third-party history panel to Host options for an owner when the catalog lists external-session-history as graduated. No other Settings section, deep link or telemetry control changed.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Adds one host-runtime catalog row, external-session-history (Third-party history). Other rows unchanged.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Adds one host-runtime catalog row, external-session-history (Third-party history). Other rows unchanged.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Adds one host-runtime catalog row, external-session-history (Third-party history). Other rows unchanged.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Adds one host-runtime catalog row, external-session-history (Third-party history). Other rows unchanged.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Passes settingServed (catalog entry graduated) to the third-party browser; History otherwise unchanged.","inputs":["src-ui/src/components/chat/ConversationHistory.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The engine picker offers only consented engines on hosts that serve the setting and points to Settings when none is on; older hosts keep every engine. Browsing and import flow unchanged.","inputs":["src-ui/src/components/chat/ExternalSessionHistory.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Test-only: mocks the settings query and lists a graduated external-session-history entry. No documented claim depends on it.","inputs":["src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Only the external-history screens changed: they serve the graduated catalog entry and a settings response with Claude Code consented. Other screens and the testing workflow are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Only the external-history screens changed: they serve the graduated catalog entry and a settings response with Claude Code consented. Other screens and the testing workflow are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Only the external-history screens changed: they serve the graduated catalog entry and a settings response with Claude Code consented. Other screens and the testing workflow are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Only the external-history screens changed: they serve the graduated catalog entry and a settings response with Claude Code consented. Other screens and the testing workflow are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Archive admission now takes the provider and rechecks its consent before and after each provider read and before each import write; listArchive can be limited to consented providers. Background follow of recent conversations and the first-import rollback are unchanged. Lifecycle tests cover it.","inputs":["src-server/services/orchestration/attached-session-follow-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Archive admission now takes the provider and rechecks its consent before and after each provider read and before each import write; listArchive can be limited to consented providers. Background follow of recent conversations and the first-import rollback are unchanged. Lifecycle tests cover it.","inputs":["src-server/services/orchestration/attached-session-follow-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Archive admission now takes the provider and rechecks its consent before and after each provider read and before each import write; listArchive can be limited to consented providers. Background follow of recent conversations and the first-import rollback are unchanged. Lifecycle tests cover it.","inputs":["src-server/services/orchestration/attached-session-follow-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Archive admission now takes the provider and rechecks its consent before and after each provider read and before each import write; listArchive can be limited to consented providers. Background follow of recent conversations and the first-import rollback are unchanged. Lifecycle tests cover it.","inputs":["src-server/services/orchestration/attached-session-follow-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Routes now admit through the setting store (master switch plus provider consent, every request and write) instead of the preview, and add owner-only GET/PUT /settings (PUT refuses agent callers). Refusals keep 404 feature_preview_disabled with previewId, adding reason and provider.","inputs":["src-server/routes/external-session-history.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Routes now admit through the setting store (master switch plus provider consent, every request and write) instead of the preview, and add owner-only GET/PUT /settings (PUT refuses agent callers). Refusals keep 404 feature_preview_disabled with previewId, adding reason and provider.","inputs":["src-server/routes/external-session-history.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Routes now admit through the setting store (master switch plus provider consent, every request and write) instead of the preview, and add owner-only GET/PUT /settings (PUT refuses agent callers). Refusals keep 404 feature_preview_disabled with previewId, adding reason and provider.","inputs":["src-server/routes/external-session-history.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Adds useExternalSessionHistorySettingsQuery and useUpdateExternalSessionHistorySettings; existing hooks unchanged.","inputs":["packages/sdk/src/query-domains/externalSessionHistory.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Adds fetchExternalSessionHistorySettings and updateExternalSessionHistorySettings; existing client functions unchanged.","inputs":["packages/sdk/src/client/external-session-history.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Only the Third-party history section changed (preview replaced by the setting with per-provider consent, settings routes, migration and compatibility entry). No claim in this page depends on that section.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Only the Third-party history section changed (preview replaced by the setting with per-provider consent, settings routes, migration and compatibility entry). No claim in this page depends on that section.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the third-party history SDK paragraph changed (settings hooks and graduated-entry gating). No claim in this page depends on it.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Only the third-party history SDK paragraph changed (settings hooks and graduated-entry gating). No claim in this page depends on it.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Adds a Third-party history section and removes the external-session-history row from offered Feature previews. No claim in this page depends on that row or section.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Adds a Third-party history section and removes the external-session-history row from offered Feature previews. No claim in this page depends on that row or section.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Adds a Third-party history section and removes the external-session-history row from offered Feature previews. No claim in this page depends on that row or section.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/first-release.md","note":"Adds one row recording the Third-party history graduation (2026-12-18, owner decision). No claim in this page depends on it.","inputs":["docs/design/first-release-settings.md"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"Adds one row recording the Third-party history graduation (2026-12-18, owner decision). No claim in this page depends on it.","inputs":["docs/design/first-release-settings.md"]}
+  ]
+}

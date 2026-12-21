@@ -1,0 +1,9 @@
+{
+  "revision": "afd743023bfee7d9f6abc7754c252266a7cd06f1",
+
+  "notes": [
+    {"path":"docs/design/native-capabilities.md","note":"Traced the generated test session UUID through watch, sample and stop. The main window still grants the same temporary access and sends two flags. The fixture change has no effect on capability discovery or consent.","inputs":["docs/design/native-capabilities.md","src-ui/src/platform/native/__tests__/audioActivity.test.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked the shared local notifier, native wrapper and plugin port. A failed post now returns false to callers and leaves in-app delivery intact. The focused test also verified a subsequent successful request. An accepted call cannot prove banner visibility. No server, push or wake-up behavior changed.","inputs":["docs/design/notification-delivery.md","src-ui/src/platform/native/notifier.ts"]}
+  ]
+}

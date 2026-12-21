@@ -27,9 +27,34 @@ export function inboxToggleLabel(
 }
 
 /**
- * The same facts for a trigger with no inbox behind it (the dock's More
- * trigger on a side dock or a collapsed bar), in the words the phone's Chat
- * actions trigger uses. `undefined` when there is nothing to say.
+ * What a phone's Back to Chats arrow says about the chats behind the one on
+ * screen (`ChatsBackMark`): how many of them are working, and the replies not
+ * read yet. `working` counts every working chat, so the one on screen is taken
+ * out when it is among them (`frontWorking`): its own status is in front of
+ * the person already, and a mark that lit for it said nothing about the rest.
+ */
+export function chatsBehind(
+  working: number,
+  frontWorking: boolean,
+  unread: number,
+): { working: number; label: string | undefined } {
+  const behind = Math.max(0, working - (frontWorking ? 1 : 0));
+  const facts = [
+    behind > 0
+      ? `${behind} other ${behind === 1 ? 'chat' : 'chats'} working`
+      : '',
+    unread > 0 ? `${unread} unread` : '',
+  ].filter(Boolean);
+  return {
+    working: behind,
+    label: facts.length > 0 ? facts.join(', ') : undefined,
+  };
+}
+
+/**
+ * The same facts for a control with no inbox toggle beside it: the dock's
+ * More trigger on a side dock or a collapsed bar. `undefined` when there is
+ * nothing to say.
  */
 export function workingChatsLabel(
   working: number,

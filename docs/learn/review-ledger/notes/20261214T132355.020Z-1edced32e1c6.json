@@ -1,0 +1,23 @@
+{
+  "revision": "25bb369d3b655ff04d474cccaf1a3e12987c5923",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Traced the guest header from the publication watch to the presence dialog. Only a confirmed visit publishes the label. The updated accessible description identifies the tab and the audience. Checked the rendered dialog in Chromium at 390 and 1440 pixels in both themes and Compact at 125%. This was a component check.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/views/account/GuestTaskPresence.tsx"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the runtime presence case and its separate membership and browser checks. View admits the roster, participating browsers can show a label, and a revoked person disappears. A presence command grants no reply or execute rights.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Compared the added runtime presence case with the signed member history and exact answer reads. Guest labels and leases are process-local. The history stream carries empty invalidations. No message, agent-answer, storage format or retention rules changed.","inputs":["docs/design/project-task-room-history.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the direct sign-in and matching Device requirements through the guest dialog and POST delivery guard. Guests control a single tab. A departing peer no longer hides a valid response, while a lost Device grant still blocks that response. Browser validation covered the dialog in isolation.","inputs":["docs/guides/deployment-authentication.md","src-server/routes/projects/shared-task-presence.ts","src-ui/src/views/account/GuestTaskPresence.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed both disabled HTTP leaves, ordinary history fallback and release-time checks. The fix changes an admitted command response only. A disabled preview still rejects direct requests and ends existing visits.","inputs":["docs/guides/feature-previews.md","src-server/routes/projects/__tests__/shared-task-presence.test.ts","src-server/routes/projects/shared-task-presence.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified the show, renew and hide contract and delayed delivery tests. A lease remains usable when a peer leaves before delivery. The POST includes only the current roster and still requires the original consent, publication, browser grant and membership.","inputs":["docs/reference/api.md","src-server/routes/projects/__tests__/shared-task-presence.test.ts","src-server/routes/projects/shared-task-presence.ts","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked that the live scenario exercises opt-in, hiding and disabling before the Viewer browser gains participation. The route cases separately cover expiry, a departing peer and withdrawal of participation during delivery. These checks add no new multi-computer or human pilot evidence.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-server/routes/projects/__tests__/shared-task-presence.test.ts","tests/project-guest-shared-task-live.spec.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Traced the direct session, approved browser, membership and publication guards through release. Delayed POST tests cover removal of a departed guest and denial of a lease after a browser loses participation. Drafts and identifiers remain excluded.","inputs":["docs/security/remote-access-threat-model.md","src-server/routes/projects/__tests__/shared-task-presence.test.ts","src-server/routes/projects/shared-task-presence.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the preview entry with the actual dialog and per-tab consent. The hidden and visible badge stays beside the participant label. Read-only guests see the other labels without a publish action. Verified both rendered states in a Chromium component check.","inputs":["docs/user/settings.md","src-ui/src/views/account/GuestTaskPresence.tsx"]}
+  ]
+}

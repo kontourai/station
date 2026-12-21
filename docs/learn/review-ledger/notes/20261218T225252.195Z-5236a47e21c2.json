@@ -1,0 +1,13 @@
+{
+  "revision": "4a0026c75d119cf44e2ce6583a7f89f02abaff90",
+
+  "notes": [
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"The setup dialog can show Use the Station already running on this computer in place of Set up on this computer, and hides local install and its preview toggle when the app has no local setup. The local install path, copy and restart behaviour are unchanged.","inputs":["src-ui/src/components/first-run/DesktopSetup.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The setup dialog can show Use the Station already running on this computer in place of Set up on this computer, and hides local install and its preview toggle when the app has no local setup. The local install path, copy and restart behaviour are unchanged.","inputs":["src-ui/src/components/first-run/DesktopSetup.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The setup dialog can show Use the Station already running on this computer in place of Set up on this computer, and hides local install and its preview toggle when the app has no local setup. The local install path, copy and restart behaviour are unchanged.","inputs":["src-ui/src/components/first-run/DesktopSetup.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The setup dialog can show Use the Station already running on this computer in place of Set up on this computer, and hides local install and its preview toggle when the app has no local setup. The local install path, copy and restart behaviour are unchanged.","inputs":["src-ui/src/components/first-run/DesktopSetup.tsx"]}
+  ]
+}

@@ -30,6 +30,7 @@ import {
   type ContextMenuAction,
   contextMenuAnchor,
 } from '../ContextMenu';
+import { ArrowDownGlyph, ArrowRightGlyph } from '../icons/Glyph';
 import { Empty, ErrorState, SkeletonList } from '../state';
 import { filterTree } from './fileTreeFilter';
 
@@ -107,7 +108,9 @@ const FileTreeNode = memo(function FileTreeNodeView({
           onClick={() => setOpen((v) => !v)}
           {...rowProps}
         >
-          <span className="file-tree-row__chevron">{isOpen ? '▾' : '▸'}</span>
+          <span className="file-tree-row__chevron" aria-hidden="true">
+            {isOpen ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
+          </span>
           <span className="file-tree-row__name" title={entry.name}>
             {entry.name}
           </span>

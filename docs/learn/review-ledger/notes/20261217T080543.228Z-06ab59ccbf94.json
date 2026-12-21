@@ -1,0 +1,9 @@
+{
+  "revision": "b38e520c41feab284d62a80a23d89885499572f5",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Re-checked after #3837: sendTurn now refuses an attachment kind the adapter does not declare with AttachmentInputUnsupportedError (attachment_input_unsupported) before the model is invoked, instead of dropping it. Orchestration already refused such sends first, so user-visible routes are unchanged. Searched this document for Ollama attachment claims; none contradict the change, so no prose change.","inputs":["src-server/providers/adapters/ollama-adapter.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Re-checked after #3837: sendTurn now refuses an attachment kind the adapter does not declare with AttachmentInputUnsupportedError (attachment_input_unsupported) before the model is invoked, instead of dropping it. Orchestration already refused such sends first, so user-visible routes are unchanged. Searched this document for Ollama attachment claims; none contradict the change, so no prose change.","inputs":["src-server/providers/adapters/ollama-adapter.ts"]}
+  ]
+}

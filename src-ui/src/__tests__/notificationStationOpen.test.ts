@@ -4,6 +4,7 @@
  * notices, and the cold-load hold.
  */
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { openNotificationTarget } from '../lib/notification-open-runtime';
 import {
   captureNotificationLink,
   getNotificationOpenNotice,
@@ -12,7 +13,6 @@ import {
   type NotificationOpenRequest,
   type NotificationStationConnection,
   notificationLinkRequest,
-  openNotificationTarget,
   requestNotificationOpen,
   resolveNotificationStation,
   setNotificationOpenNotice,

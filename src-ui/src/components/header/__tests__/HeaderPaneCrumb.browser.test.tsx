@@ -6,10 +6,9 @@
  * by the real view model's `getHeaderBreadcrumb`), and Chromium lays that
  * markup out with `index.css` and the header sheets.
  *
- * Checked: a pane route names its project and pane ("Demo Project › Browser")
- * at desktop and phone width, the pane name is shown whole on a phone, and a
- * project route keeps its crumb a desktop affordance (its own identity header
- * names it on a phone).
+ * Checked: a pane route names its project and pane ("Demo Project / Browser")
+ * at desktop and phone width. A phone also shows the project name in the
+ * toolbar on a Project route. On desktop the Project frame names it.
  */
 
 import { resolve } from 'node:path';
@@ -29,7 +28,15 @@ const css = [
   '../../../platform/native/WindowsCaption.css',
   '../../control-surfaces.css',
   '../Header.css',
-  '../LayoutSwitcher.css',
+]
+  .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
+  .join('\n');
+// The entry sheet after the component sheets.
+const cssEntryLast = [
+  '../../../platform/native/WindowsCaption.css',
+  '../../control-surfaces.css',
+  '../Header.css',
+  '../../../index.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
@@ -55,7 +62,10 @@ vi.mock('../../../contexts/ProjectsContext', () => ({
 vi.mock('../../../contexts/DeviceSettingsContext', () => ({
   useDeviceSettings: () => ({ projectSidebarCollapsed: false }),
 }));
-vi.mock('../../../hooks/useIsMobile', () => ({ useIsMobile: () => false }));
+const mobile = vi.hoisted(() => ({ value: false }));
+vi.mock('../../../hooks/useIsMobile', () => ({
+  useIsMobile: () => mobile.value,
+}));
 vi.mock('../../../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ productName: 'Station' }),
 }));
@@ -188,12 +198,90 @@ for (const theme of ['dark', 'light'] as const) {
   }
 }
 
-test("a project route's crumb stays a desktop affordance", async () => {
+// The breadcrumb's lazy chunk can fail to load; `Header` then shows the
+// location's name and a Reload control in its place. On a phone that control
+// must stay a whole 44px target beside a name that still shows, beside the
+// header actions a phone keeps, and whichever sheet lands last: the entry
+// sheet can arrive after the component sheets.
+for (const theme of ['dark', 'light'] as const) {
+  for (const [route, view] of [
+    ['Project', { type: 'project', slug: 'demo' }],
+    ['pane', PANE],
+  ] as const) {
+    for (const [order, sheet] of [
+      ['entry first', css],
+      ['entry last', cssEntryLast],
+    ] as const) {
+      test(`an unavailable ${route} breadcrumb keeps a 44px Reload and its name on a phone (${theme}, ${order})`, async () => {
+        // The header a phone renders: hamburger, compact search, no history.
+        mobile.value = true;
+        const markup = await headerMarkup(view as NavigationView).finally(
+          () => {
+            mobile.value = false;
+          },
+        );
+        const page = await browser.newPage({
+          viewport: { width: 390, height: 120 },
+        });
+        try {
+          await page.setContent(
+            `<!doctype html><html data-theme="${theme}"><head><style>${sheet}</style></head>` +
+              `<body style="margin:0">${markup}</body></html>`,
+          );
+          // The markup `Header`'s `unavailable` fallback renders, and a
+          // stand-in for the phone's header actions (Station, bell, you).
+          await page.evaluate(() => {
+            const crumb = document.querySelector('.app-toolbar__breadcrumb')!;
+            crumb.innerHTML =
+              '<span class="app-toolbar__breadcrumb-current">Project brief for the long-running billing migration</span>' +
+              '<button type="button" class="app-toolbar__icon-btn" aria-label="Reload to show this location">' +
+              '<svg width="16" height="16" aria-hidden="true"></svg></button>';
+            const actions = document.createElement('div');
+            actions.style.cssText = 'flex:none;inline-size:136px';
+            crumb.parentElement!.append(actions);
+          });
+          const reload = (await page
+            .getByRole('button', { name: 'Reload to show this location' })
+            .boundingBox())!;
+          expect(reload.width).toBeGreaterThanOrEqual(44);
+          expect(reload.height).toBeGreaterThanOrEqual(44);
+          // Nothing clips it: the press at its centre reaches it.
+          expect(
+            await page.evaluate(
+              ([x, y]) =>
+                document
+                  .elementFromPoint(x, y)
+                  ?.closest('[aria-label="Reload to show this location"]') !=
+                null,
+              [reload.x + reload.width / 2, reload.y + reload.height / 2],
+            ),
+          ).toBe(true);
+          const crumbBox = (await page
+            .locator('.app-toolbar__breadcrumb')
+            .boundingBox())!;
+          expect(reload.x + reload.width).toBeLessThanOrEqual(
+            crumbBox.x + crumbBox.width + 0.5,
+          );
+          const name = (await page
+            .locator('.app-toolbar__breadcrumb-current')
+            .boundingBox())!;
+          // Room for the name: it ellipsizes, but never collapses to nothing.
+          expect(name.width).toBeGreaterThanOrEqual(40);
+          expect(name.x + name.width).toBeLessThanOrEqual(reload.x + 0.5);
+        } finally {
+          await page.close();
+        }
+      });
+    }
+  }
+}
+
+test('a Project route names the project in the phone toolbar', async () => {
   const markup = await headerMarkup({ type: 'project', slug: 'demo' });
-  expect((await crumb(markup, 1440, 'dark', 'project-crumb')).text).toBe(
+  expect((await crumb(markup, 390, 'dark', 'project-crumb')).text).toBe(
     'Demo Project',
   );
-  expect((await crumb(markup, 390, 'dark', 'project-crumb')).crumbShown).toBe(
+  expect((await crumb(markup, 1440, 'dark', 'project-crumb')).crumbShown).toBe(
     false,
   );
 });

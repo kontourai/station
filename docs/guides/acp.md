@@ -51,8 +51,9 @@ The tool opens the existing engine-specific pane. Complete the steps there:
    **Use recommended setup** and review them. The connection id, authored Agent
    and history stay in place. A connection with multiple possible variants is
    left for the person to choose, rather than silently selecting another mode.
-4. Choose **Add Station tools** if this Agent should use Station Control,
-   Knowledge and Docs. This is an explicit choice; it preserves the Agent's
+4. Choose **Add knowledge and docs** if this Agent should search your Station
+   knowledge and read Station's docs. The tools for chats and delegated tasks
+   are the Agent's own **Station tools**, on its Tools tab. This is an explicit choice; it preserves the Agent's
    prompt, existing tools and tool restrictions. Selection is not delivery
    proof. Then start its chat, or return to the originating chat for a check.
 
@@ -259,7 +260,7 @@ When Station resolves a new execution for an ACP-bound Agent, the adapter:
    first turn delivered. Orchestration therefore treats the notice as a new
    start of the engine's context: the next turn carries the Agent's authored
    prompt, Station's instructions, any Task brief, the workload budget and
-   the chat-host-images line again, once
+   the Chat images from the host line again, once
    (`turnStartedSinceEngineContextBegan`). The notice says the instructions
    follow only when the start carries any. The note about work a previous
    engine left running keeps its own rule, since it describes a predecessor

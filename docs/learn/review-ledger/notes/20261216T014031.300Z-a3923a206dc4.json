@@ -1,0 +1,7 @@
+{
+  "revision": "e5540eaeb1398ed40f7a1a76184bba3b5004797d",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed the Global find and linked chat preview controls in the merged palette. All 32 palette tests pass including Project scope, preview off and opening a chat from a linked PR. No live provider run.","inputs":["docs/user/settings.md","src-ui/src/components/search/WorkspaceSearchPalette.tsx"]}
+  ]
+}

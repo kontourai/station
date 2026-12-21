@@ -447,7 +447,10 @@ later decision allows it. Usage and cost stay on Station's own path
 Do not build a Station-owned trace store in slice 4. Nothing reads the
 current one, and a local trace viewer would be a new product feature that
 needs its own design. Retire `/observability/*`, its CLI proxy prefix and its
-pairing-scope rows in slice 1, when `@voltagent/server-hono` goes. `ai@7`
+pairing-scope rows in slice 1, when `@voltagent/server-hono` goes. (Done in
+#6654: the routes, the proxy prefix and the rows are gone. The local-only
+VoltAgent observability above stays until VoltAgent is retired, so no span
+leaves the machine under the limit.) `ai@7`
 renames the option to `telemetry` and keeps `experimental_telemetry` as an
 alias (`dist/index-DkhrJIJo.d.ts`, lines 4381 and 4387).
 

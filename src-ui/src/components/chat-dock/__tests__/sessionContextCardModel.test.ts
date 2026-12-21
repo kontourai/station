@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { TRANSCRIPT_MIN_WIDTH } from '../../chat/transcriptMeasure';
 import {
   SESSION_CONTEXT_CARD_WIDTH,
-  SESSION_CONTEXT_EXIT_MS,
+  SESSION_CONTEXT_EXIT,
   sessionContextCardFits,
 } from '../sessionContextCardModel';
 
@@ -46,18 +46,16 @@ describe('sessionContextCardFits', () => {
   });
 });
 
-describe('SESSION_CONTEXT_EXIT_MS', () => {
+describe('SESSION_CONTEXT_EXIT', () => {
   test('matches --motion-base, the token the card and chip exits animate on', () => {
     // The CSS owns the exit's duration and this constant owns when the element
     // leaves the tree; if they drift apart the surface is deleted mid-exit.
     const read = (relative: string) =>
       readFileSync(path.resolve(import.meta.dirname, relative), 'utf8');
-    const declared = read('../../../tokens.css').match(
-      /--motion-base:\s*([0-9.]+)(m?s);/,
+    expect(SESSION_CONTEXT_EXIT).toBe('--motion-base');
+    expect(read('../../../tokens.css')).toMatch(
+      /--motion-base:\s*var\(--k-dur\);/,
     );
-    expect(declared, 'expected --motion-base in tokens.css').not.toBeNull();
-    const ms = Number(declared?.[1]) * (declared?.[2] === 'ms' ? 1 : 1000);
-    expect(SESSION_CONTEXT_EXIT_MS).toBe(ms);
     expect(read('../SessionContextCard.css')).toMatch(
       /\.session-context-card--exiting[^{]*\{[^}]*animation:\s*session-context-card-exit\s+var\(--motion-base\)/,
     );

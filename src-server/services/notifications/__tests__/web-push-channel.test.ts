@@ -136,7 +136,7 @@ describe('WebPushChannel', () => {
       category: 'approval-request',
       notificationId: 'notification-1',
       // The tap's link names the record it opens.
-      url: '/notifications?openedNotification=notification-1',
+      url: '/inbox?openedNotification=notification-1',
     });
     expect(ttl).toBe(24 * 60 * 60); // WAITING_TTL_MS, in seconds
   });

@@ -23,7 +23,12 @@
  *   reader away from the end (`reloadKeepsHeld`, from what the list reported).
  * - `window.__switchSession()` shows another chat (one turn fewer) in the
  *   same list; `window.__switchToQueued(text)` shows one with a turn running
- *   and a follow-up queued at its end.
+ *   and a follow-up queued at its end. `window.__switchBack()` returns to the
+ *   chat `__switchSession()` left, as it was.
+ * - `window.__setLayoutHeight(px)` reports the dock's height to the list, as
+ *   the dock's shell does when a keyboard opens.
+ * - `window.__cover(on)` hides the chat body without unmounting it, as a
+ *   phone's Inbox covers its reader.
  * - `window.__redrawLast()` draws the newest answer again under a new id, its
  *   rows closed, as the settled copy replaces the streaming one.
  * - `window.__beginTurn()`, `__setLive(on)`, `__queueFollowUp(text)`,
@@ -76,8 +81,7 @@ const composerControls: Plugin = {
       'ComposerStopButton',
       'SessionModelPicker',
       'PortableDraftsMenu',
-      'FileMentionAutocomplete',
-      'SessionReferencePicker',
+      'MentionAutocomplete',
       'ComposerAttachmentStrip',
       'FileAttachmentInput',
       'SlashCommandSelector',
@@ -110,6 +114,31 @@ export interface TailFixtureOptions {
   /** `no-preference` for smooth keyboard scrolling and the glide. */
   readonly reducedMotion?: 'reduce' | 'no-preference';
   readonly classicScrollbars?: boolean;
+  /**
+   * A touch device: the page reports a coarse pointer and takes real touch
+   * events, so `page.touchscreen.tap` reaches the transcript as a finger does.
+   */
+  readonly touch?: boolean;
+  /**
+   * Consecutive tool calls in each answer. More than one folds them under a
+   * batch summary ("Ran 4 commands"), the row a reader opens.
+   */
+  readonly toolCalls?: number;
+  /**
+   * Paragraphs of narration each answer opens with, before its tool calls: a
+   * long answer's row starts screens above the batch a reader opens in it.
+   */
+  readonly intro?: number;
+  /**
+   * Gives the list a saved reading position per chat, as the dock does, so
+   * `__switchSession()` then `__switchBack()` leaves a chat and returns to it.
+   */
+  readonly readerPositions?: boolean;
+  /**
+   * The chat workspace, where a phone's draft rests at one line while the
+   * reader is away from the end.
+   */
+  readonly chatWorkspace?: boolean;
 }
 
 export async function tailFixture(
@@ -122,6 +151,11 @@ export async function tailFixture(
     dockHeight,
     reducedMotion = 'reduce',
     classicScrollbars = false,
+    touch = false,
+    toolCalls = 1,
+    intro = 0,
+    readerPositions = false,
+    chatWorkspace = false,
   } = typeof options === 'number' ? { turns: options } : options;
   const fixture = await scrollBrowserFixture(
     `
@@ -133,7 +167,15 @@ export async function tailFixture(
     import {ChatInputArea} from './src-ui/src/components/chat/ChatInputArea';
     import {ConversationOpenRecoveryNotice} from './src-ui/src/components/chat-dock/ConversationOpenRecoveryNotice';
     import {ChatStatusPill} from './src-ui/src/components/status/ChatStatusPill';
-    const output = Array.from({length: 40}, (_, i) => 'file-' + i + '.ts').join('\\n');
+    import {ChatWorkspacePreviewContext, DEFAULT_CHAT_WORKSPACE_PREVIEW} from './src-ui/src/app-shell/chat-workspace-preview';
+    import {ConversationConnectionProvider} from './src-ui/src/components/conversation/ConversationConnectionContext';
+    import {conversationCapabilitiesFromAuthority} from './src-ui/src/connections/station-connection';
+    const workspace = {...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: ${chatWorkspace}};
+    // A verified Station scope: what a saved reading position belongs to.
+    const scope={apiBase:'http://station.test',authorityKey:'tail-reader',isCurrent:()=>true};
+    const connection={apiBase:scope.apiBase,requestScope:scope,station:{requestScope:scope,targetApiBase:scope.apiBase,authorityNamespace:'tail',runtimeKey:'lease',binding:{environmentId:'station-one',affinity:{kind:'host'}},isCurrent:scope.isCurrent,capabilities:conversationCapabilitiesFromAuthority({grant:{kind:'operator'}},{remote:false,mutationAllowed:true})}};
+    const Reader=${readerPositions}?({children})=><ConversationConnectionProvider value={connection}>{children}</ConversationConnectionProvider>:React.Fragment;
+    const output =Array.from({length: 40}, (_, i) => 'file-' + i + '.ts').join('\\n');
     function makeMessages(){
       const messages=[];
       for(let k=0;k<${turns};k++){
@@ -141,7 +183,8 @@ export async function tailFixture(
         messages.push({id:'a-'+k,role:'assistant',turnId:'turn-'+k,timestamp:1001+k*2,
           content:'Reply '+(k+1)+': the change narrows the retry window and keeps the existing owner. Nothing else in this area moved.',
           contentParts:[
-            {type:'tool-invocation',toolCallId:'call-'+k,toolName:'shell_exec',args:{command:'ls'},result:output,state:'completed'},
+            ...(${intro}?[{type:'text',content:Array.from({length:${intro}},(_,i)=>'Step '+(i+1)+': reading the deploy script and its callers before running anything.').join('\\n\\n')}]:[]),
+            ...Array.from({length:${toolCalls}},(_,c)=>({type:'tool-invocation',toolCallId:'call-'+k+(c?'-'+c:''),toolName:'shell_exec',args:{command:c?'ls src-'+c:'ls'},result:output,state:'completed'})),
             {type:'text',content:'Reply '+(k+1)+': the change narrows the retry window and keeps the existing owner. Nothing else in this area moved.'},
           ]});
       }
@@ -181,9 +224,18 @@ export async function tailFixture(
       const [notice,setNotice]=useState(undefined);
       const [request,setRequest]=useState(undefined);
       const [nextTurn,setNextTurn]=useState(false);
-      const [activity,setActivity]=useState(null);
+      const [layoutHeight,setLayoutHeight]=useState(undefined);
+      const [covered,setCovered]=useState(false);
       const textareaRef=useRef(null);
+      // The composer's reservation, which the list asks for as ConversationBody wires it.
+      const reservation=useRef(null);
+      const left=useRef(null);
       useEffect(()=>{
+        // The dock's height as its shell reports it (a keyboard opening).
+        window.__setLayoutHeight=height=>setLayoutHeight(height);
+        window.__cover=on=>setCovered(on);
+        // Back to the chat \`__switchSession()\` left, as it was.
+        window.__switchBack=()=>setSession(current=>left.current??current);
         window.__setStatus=kind=>setStatus(kind?STATUS[kind]:undefined);
         window.__setNotice=kind=>setNotice(kind);
         window.__setRequest=kind=>setRequest(kind);
@@ -195,7 +247,7 @@ export async function tailFixture(
           {id:'u-sent-'+current.messages.length,role:'user',content:text,timestamp:9000+current.messages.length}]}));
         window.__answer=text=>setSession(current=>({...current,messages:[...current.messages,
           {id:'a-sent-'+current.messages.length,role:'assistant',turnId:'turn-sent-'+current.messages.length,content:text,timestamp:9000+current.messages.length}]}));
-        window.__switchSession=()=>setSession(()=>({...base,id:'tail-session-2',messages:makeMessages().slice(2)}));
+        window.__switchSession=()=>setSession(current=>{left.current=current;return {...base,id:'tail-session-2',messages:makeMessages().slice(2)};});
         // A window reload, as the app's bounded window makes one: the newest
         // page replaces what is held, dropping the oldest \`turns\` from the
         // front, unless the window keeps what it holds (the reader away from
@@ -277,26 +329,31 @@ export async function tailFixture(
           return {...current,messages};
         });
       },[]);
-      return <QueryClientProvider client={client}>
-        <div className="chat-dock__body" style={{height:${dockHeight ? `${dockHeight}` : "'100vh'"},flex:'none',display:'flex',flexDirection:'column'}}>
-          <ChatMessageList activeSession={session} fontSize={14} showReasoning={false} showToolDetails scrollControlsTarget={activity} onReaderPlaceChange={place=>{window.__readerPlace=place;}}
-            approvalEvents={request?requestEvents(request):[]} approvalEventsSettled/>
+      return <QueryClientProvider client={client}><ChatWorkspacePreviewContext.Provider value={workspace}>
+        <div className="chat-dock__body" style={{height:${dockHeight ? `${dockHeight}` : "'100vh'"},flex:'none',display:covered?'none':'flex',flexDirection:'column'}}>
+          <Reader><ChatMessageList activeSession={session} fontSize={14} showReasoning={false} composerLayoutReservationRef={reservation} onReaderPlaceChange={place=>{window.__readerPlace=place;}}
+            layoutHeight={layoutHeight} readerPositionKey={${readerPositions}?'reader:'+session.id:undefined} readerHistory={${readerPositions}?'ready':undefined}
+            approvalEvents={request?requestEvents(request):[]} approvalEventsSettled/></Reader>
           <Notice kind={notice}/>
           <ChatInputArea agentSlug="dev-agent" sessionId="tail-session" input="" textareaRef={textareaRef} attachments={[]} disabled={false} turnInFlight={false} modelSupportsAttachments={true} fontSize={14} dockHeight={${dockHeight ?? viewport.height}} apiBase="http://station.test" canModelSelect={true}
             availableModels={[{id:'mini',name:'Mini'}]} agentDefaultModel="mini" modelQuery={null} commandQuery={null} slashCommands={[]}
             agentLabel="Dev Agent" agentIcon={<svg width="24" height="24"/>}
             agentEngineMove={nextTurn?{to:'Codex',nextTurn:true}:undefined}
-            activityRef={setActivity}
+            layoutReservationRef={reservation}
             activity={<ChatStatusPill status={status} onResync={noop}/>}
             onInputChange={noop} onSend={noop} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={noop} onModelReset={noop} onModelClose={noop} onModelOpen={noop} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={noop}/>
         </div>
-      </QueryClientProvider>;
+      </ChatWorkspacePreviewContext.Provider></QueryClientProvider>;
     }
     document.documentElement.dataset.theme=${JSON.stringify(theme)};
     createRoot(document.getElementById('root')).render(<App/>);
   `,
     [shellStubs, composerControls],
-    { viewport, reducedMotion },
+    {
+      viewport,
+      reducedMotion,
+      ...(touch ? { hasTouch: true, isMobile: true } : {}),
+    },
     undefined,
     classicScrollbars ? { ignoreDefaultArgs: ['--hide-scrollbars'] } : {},
   );

@@ -1,5 +1,6 @@
 import type { EngineId } from '@kontourai/station-contracts/agent-identity';
 import { type ReactNode, useState } from 'react';
+import { idleAfterFirstView } from '../../app-shell/after-home-paint';
 import { identiconHue } from '../../utils/identicon';
 import { getInitials } from '../../utils/layout';
 import { LazyBoundary } from '../LazyBoundary';
@@ -138,6 +139,18 @@ const loadBrandMarks = () =>
   import('./BrandMarks').then(({ BrandMark }) => ({ default: BrandMark }));
 
 /**
+ * The same marks, fetched in the first idle period after the person's first
+ * view (`idleAfterFirstView`): in a document that opened on Home's composer,
+ * once it has painted; in any other (a chat or the dock opened over Home),
+ * at once. The tile keeps its size until then, so the mark moves nothing
+ * when it arrives.
+ */
+const loadBrandMarksAfterHomePaint = () =>
+  new Promise<void>((resolve) => {
+    idleAfterFirstView(resolve);
+  }).then(loadBrandMarks);
+
+/**
  * The mark is decorative, so a failed chunk (a stale tab after an upgrade)
  * leaves the tile's box without it instead of reaching an ancestor boundary
  * and replacing the dock or route that contains the icon. Later mounts
@@ -146,7 +159,7 @@ const loadBrandMarks = () =>
  */
 const noMark = () => null;
 
-function Mark({ brand }: { brand: BrandKey }) {
+function Mark({ brand, held }: { brand: BrandKey; held?: boolean }) {
   switch (brand) {
     case 'muse':
     case 'cursor':
@@ -156,7 +169,7 @@ function Mark({ brand }: { brand: BrandKey }) {
     default:
       return (
         <LazyBoundary
-          load={loadBrandMarks}
+          load={held ? loadBrandMarksAfterHomePaint : loadBrandMarks}
           componentProps={{ brand }}
           pending={null}
           unavailable={noMark}
@@ -190,6 +203,13 @@ interface BrandIconProps {
    */
   identiconSeed?: string;
   fallback?: ReactNode;
+  /**
+   * Fetches an inline mark only after Home's start composer has painted
+   * (`loadBrandMarksAfterHomePaint`). For marks that paint beside that
+   * composer on a cold start, the first-run engine cards, so the marks chunk
+   * is not one of the requests Home's first view waits on.
+   */
+  markAfterHomePaint?: boolean;
 }
 
 /**
@@ -209,6 +229,7 @@ export function BrandIcon({
   alt = '',
   identiconSeed,
   fallback: fallbackContent,
+  markAfterHomePaint,
 }: BrandIconProps) {
   const [failedImageSource, setFailedImageSource] = useState<string>();
   const explicitBrandKey = explicitBrand(icon);
@@ -264,7 +285,7 @@ export function BrandIcon({
           {content}
         </span>
       ) : explicitBrandKey ? (
-        <Mark brand={explicitBrandKey} />
+        <Mark brand={explicitBrandKey} held={markAfterHomePaint} />
       ) : hasLocalImage ? (
         <img
           src={imageSource}
@@ -272,7 +293,7 @@ export function BrandIcon({
           onError={() => setFailedImageSource(imageSource)}
         />
       ) : brand ? (
-        <Mark brand={brand} />
+        <Mark brand={brand} held={markAfterHomePaint} />
       ) : (
         (fallbackContent ?? (
           <span className="brand-icon__initials">

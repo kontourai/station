@@ -46,7 +46,7 @@ const ceilings = new Map(
     'src-ui/src/platform/native/stationProfileStorage.ts': 1,
     'src-ui/src/platform/native/types.ts': 1,
     'src-ui/src/platform/native/useNativeConsentBroker.ts': 1,
-    'src-ui/src/views/plugin-management/WorkspaceHomeRoleSection.tsx': 1,
+    'src-ui/src/views/plugin-management/useWorkspaceHomeRoleGrantRequest.ts': 1,
     // Exercise enrollment in isolated homes and update the mutation target.
     'scripts/bench/conversation-continuation-bench.mjs': 4,
     'scripts/bench/server-scenario-seed.mjs': 1,

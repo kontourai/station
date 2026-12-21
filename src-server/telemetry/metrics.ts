@@ -13,19 +13,6 @@ export const unifiedSearchReads = meter.createCounter('station.search.reads', {
 
 export const tracer = trace.getTracer('station');
 
-/**
- * #6642: requests answered by a VoltAgent framework route group. Attributes
- * are the closed group name, the method and the route pattern the group
- * registered; never the request URL or a parameter value.
- */
-export const frameworkRouteHits = meter.createCounter(
-  'station.framework_routes.hits',
-  {
-    description:
-      'Requests answered by a VoltAgent framework route group, by group, method and registered route pattern',
-  },
-);
-
 export const chatRequests = meter.createCounter('station.chat.requests', {
   description: 'Total chat requests',
 });

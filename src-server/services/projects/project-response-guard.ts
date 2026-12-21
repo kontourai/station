@@ -2,6 +2,7 @@
 export async function guardProjectResponse(
   response: Response,
   current: () => Promise<boolean>,
+  atRelease?: (chunk: Uint8Array) => Uint8Array,
 ): Promise<Response> {
   if (!(await current())) {
     void response.body?.cancel().catch(() => {});
@@ -35,7 +36,7 @@ export async function guardProjectResponse(
             throw new Error(
               'Project authorization ended before response delivery.',
             );
-          controller.enqueue(next.value);
+          controller.enqueue(atRelease ? atRelease(next.value) : next.value);
         } catch (error) {
           closed = true;
           void reader.cancel().catch(() => {});

@@ -1,0 +1,7 @@
+{
+  "revision": "c21bc22ed70f70cc0a9b4434c729c94b9a57adba",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Inbox row status glyphs on Home, the dock, the hover card and chat-row corners keep the same marks. Last known rows stay still; a live Working row still turns. No responsive layout claim on this page changes.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/ChatInboxHoverCard.tsx","src-ui/src/components/inbox-row/ChatRowCorners.tsx","src-ui/src/components/inbox-row/InboxRowStatus.tsx"]}
+  ]
+}

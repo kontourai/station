@@ -87,7 +87,11 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'otelTelemetryKeyRef',
   ],
   // What agents may do without asking.
-  permissions: ['defaultApprovalMode', 'approvalGuardian'],
+  permissions: [
+    'defaultApprovalMode',
+    'approvalGuardian',
+    'chatServerLogApproval',
+  ],
   // What a run starts with and what bounds it.
   'agent-runs': [
     'builtinAgentEngineConnectionId',
@@ -100,6 +104,7 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'checkoutStaleAfterDays',
     'usageLimitAutoResume',
     'claudeArtifactsEnabled',
+    'chatHostImages',
     'reviewGuidesEnabled',
     'reviewGuideModel',
     'reviewGuideInstructions',

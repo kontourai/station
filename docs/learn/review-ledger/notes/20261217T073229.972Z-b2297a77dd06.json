@@ -1,0 +1,13 @@
+{
+  "revision": "a86700fe86213a6ecced6b79217c3514be3d71f8",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"#5891: checkBeforeSave passes the caller's signal to the destination policy lookup; the checked fetch it builds now binds connections to approved addresses. Check outcomes, words and deadlines are unchanged; citing claims remain accurate.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"#5891: checkBeforeSave passes the caller's signal to the destination policy lookup; the checked fetch it builds now binds connections to approved addresses. Check outcomes, words and deadlines are unchanged; citing claims remain accurate.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"#5891: checkBeforeSave passes the caller's signal to the destination policy lookup; the checked fetch it builds now binds connections to approved addresses. Check outcomes, words and deadlines are unchanged; citing claims remain accurate.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#5891: checkBeforeSave passes the caller's signal to the destination policy lookup; the checked fetch it builds now binds connections to approved addresses. Check outcomes, words and deadlines are unchanged; citing claims remain accurate.","inputs":["src-server/services/connections/connection-service.ts"]}
+  ]
+}

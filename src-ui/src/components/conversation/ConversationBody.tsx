@@ -1,6 +1,11 @@
 import { useConnections } from '@kontourai/station-connect';
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { ToolPolicyDelivery } from '@kontourai/station-contracts/engine-capability-matrix';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import {
+  MODEL_PROVIDER_AMBIGUOUS_CLAUSE,
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+} from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   ENGINE_MEMORY_EXHAUSTED_CODE,
   ENGINE_SIGN_IN_REQUIRED_CODE,
@@ -40,7 +45,6 @@ import { useAgents } from '../../contexts/AgentsContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { isTurnInFlight } from '../../contexts/active-chats-state';
 import { activeChatsStore } from '../../contexts/active-chats-store';
-import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import { conversationOpenPhase } from '../../contexts/conversation-open-policy';
 import { useMessageContextContext } from '../../contexts/MessageContextContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
@@ -73,20 +77,20 @@ import { requestTroubleshoot } from '../../lib/troubleshootEvents';
 import { isWorkspaceRefusedTurn } from '../../lib/workspaceRefusal';
 import type { ChatMessage, ChatSession, FileAttachment } from '../../types';
 import { advertisedAcpSessionModesFromConnection } from '../../utils/acpSessionMode';
-import type { SavedAnswerQuote } from '../../utils/answer-quotes';
+import { isAttachedQuote } from '../../utils/answer-quotes';
 import {
   acpApprovalFor,
   sessionApprovalOverride,
 } from '../../utils/approvalMode';
 import { ambientContextForSend } from '../../utils/chatAmbientContext';
 import {
-  currentChatError,
   formatChatErrorDisplay,
   MEMORY_EXHAUSTION_CONTINUE_TEXT,
   MEMORY_EXHAUSTION_CONTINUING_DISPLAY,
   SESSION_START_INDETERMINATE_CODE,
   translateChatError,
 } from '../../utils/chatErrorTranslation';
+import type { CitationSource, SavedCitation } from '../../utils/citations';
 import {
   elidedHistoryNoticeText,
   summarizeElidedReasons,
@@ -102,6 +106,7 @@ import {
   sessionAdapterSupportsSteering,
   sessionSteeringPlacement,
 } from '../../utils/execution';
+import { currentChatError } from '../../utils/historyChatError';
 import type {
   ModelProviderOption,
   SelectableModel,
@@ -114,7 +119,10 @@ import {
   transcriptCarriesFailureText,
   transcriptShowsFailureSurface,
 } from '../../utils/sessionFailure';
-import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  describeReadFailureDetail,
+  describeStationFailure,
+} from '../../utils/stationFailure';
 import { steerRefusalMessage } from '../../utils/steerTurn';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
@@ -126,6 +134,12 @@ import {
   HtmlReplyChoiceDraftContext,
   useReplyDraftTarget,
 } from '../chat/ChatInteractionContexts';
+import { CitationPill } from '../chat/CitationPill';
+import type { CiteVia } from '../chat/CitationSelectionToolbar';
+import {
+  citationEditorStore,
+  useOpenCitationEditor,
+} from '../chat/citation-editor-store';
 import { durableMentionAuthority } from '../chat/composer-mention-authority';
 import { EphemeralMessage } from '../chat/EphemeralMessage';
 import type {
@@ -159,6 +173,7 @@ import ProgressSilenceObservation from '../home/ProgressSilenceObservation';
 import { AgentIcon, agentIconEngineId } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import { resolveNewChatAgentEnable } from '../modals/new-chat-agent-enable';
+import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { StatusChip } from '../StatusChip';
 import { SessionFailureAlert } from '../session-failure/SessionFailureAlert';
 import { ErrorState, SkeletonList } from '../state';
@@ -271,6 +286,15 @@ const loadConversationTimeline = () =>
     default: ConversationTimeline,
   }));
 
+const CITATIONS_PREVIEW = 'citations';
+const ANSWER_CITATION_SOURCES: readonly CitationSource[] = ['answer'];
+const ALL_CITATION_SOURCES: readonly CitationSource[] = [
+  'answer',
+  'message',
+  'tool',
+  'html',
+];
+
 const loadSourceQuoteDrafts = () =>
   import('../chat/SourceQuoteDrafts').then((module) => ({
     default: module.SourceQuoteDrafts,
@@ -354,8 +378,6 @@ export interface ConversationBodyProps {
   showStatsPanel?: boolean;
   /** Whether the composer shows this chat's context meter. */
   showContextMeter?: boolean;
-  showReasoning: boolean;
-  showToolDetails: boolean;
   modelSupportsAttachments: boolean;
   fileAttachmentsSupported: boolean;
   modelProviderLabel?: string;
@@ -645,8 +667,6 @@ function LiveConversationBody({
   dockHeight,
   showStatsPanel,
   showContextMeter = false,
-  showReasoning,
-  showToolDetails,
   modelSupportsAttachments,
   fileAttachmentsSupported,
   modelProviderLabel,
@@ -677,8 +697,6 @@ function LiveConversationBody({
   onResendFromMessage,
   setShowStatsPanel,
 }: ConversationBodyProps) {
-  const [scrollControlsTarget, setScrollControlsTarget] =
-    useState<HTMLDivElement | null>(null);
   const composerLayoutReservationRef = useRef<(() => void) | null>(null);
   const hostAgents = useAgents();
   const connection = useConversationConnection();
@@ -741,6 +759,14 @@ function LiveConversationBody({
       ? activeSession.conversationId
       : undefined;
   const settled = useSettledConversation(settledConversationId, turnInFlight);
+  const isSettled = Boolean(settled);
+  const settledFooter = useMemo(
+    () =>
+      isSettled ? (
+        <SettledConversationFooter conversationId={settledConversationId} />
+      ) : undefined,
+    [isSettled, settledConversationId],
+  );
   const worktreeSettlement = useSessionWorktreeFacts(settledConversationId).data
     ?.settlement;
   const unavailableWorktreeNotice =
@@ -877,6 +903,17 @@ function LiveConversationBody({
   // server's own refusal still stands.
   const callerAccess = conversationAccessFor(activeSession, station);
   const callerMayContinue = callerAccess?.continue !== false;
+  // The composer's `#` menu: this host's own chat in a Project, while the
+  // Pull request references preview is on. Absent, `#` stays text.
+  // The composer's `#` menu: this host's own chat, while the Pull request
+  // references preview is on. The composer builds its target.
+  const pullRequestConversationId =
+    visibilityFlags.has('pull-request-references') &&
+    callerMayContinue &&
+    !activeSession.replay &&
+    (!station || station.routeKind === 'host')
+      ? activeSession.conversationId
+      : undefined;
   const [visualTarget, setVisualTarget] = useState<string>();
   const visualScope =
     visibilityFlags.has('visual-assistance') &&
@@ -931,11 +968,15 @@ function LiveConversationBody({
       workObservation?.failed(conversationKey);
     }
   }, [workObservation, unverifiedOpen, conversationKey, activeSession.replay]);
-  const observationUnavailable =
-    unverifiedOpen ||
-    Boolean(
-      transcript.enabled && (transcript.error || transcript.upgradeRequired),
-    );
+  // A failed history read is reported once Station has stopped re-reading it.
+  // Until then the stream's own status (Reconnecting, Catching up) is the one
+  // signal, here and in the status pill.
+  const historyFailed = Boolean(
+    transcript.enabled &&
+      (transcript.error || transcript.upgradeRequired) &&
+      !transcript.recovering,
+  );
+  const observationUnavailable = unverifiedOpen || historyFailed;
   const transcriptReadFailed = Boolean(transcript.enabled && transcript.error);
   const reloadTranscript = transcript.reload;
   const pendingResyncs = useRef(new Set<string>());
@@ -1022,7 +1063,8 @@ function LiveConversationBody({
    * the composer — three contradictory claims about a healthy conversation.
    */
   const transcriptPending =
-    transcript.catchingUp || (transcript.enabled && !transcript.settled);
+    transcript.catchingUp ||
+    (transcript.enabled && (!transcript.settled || transcript.recovering));
   /*
    * station#2530 review 2: `transcript.catchingUp` legitimately blanks
    * `transcript.messages` for BACKGROUND refetches too — a revision bump
@@ -1269,8 +1311,6 @@ function LiveConversationBody({
         transcriptShowsFailureSurface(renderedSession.messages)))
       ? null
       : failureText;
-  const historyFailure =
-    transcript.enabled && (transcript.upgradeRequired || transcript.error);
   /**
    * station#3386. The bounded window read has two per-event budgets, and both
    * used to be silent: a payload over the serialized ceiling comes back as
@@ -1300,32 +1340,57 @@ function LiveConversationBody({
       ),
     [transcript.events],
   );
-  const historyElisionNotice = elidedHistoryText ? (
-    <details
-      className="history-elided chat-dock__history-elided"
-      data-testid="chat-dock-history-elided"
-    >
-      <summary>Some recorded details are omitted</summary>
-      {elidedHistoryText}
-    </details>
-  ) : undefined;
-  const historyFailureNotice = historyFailure ? (
-    <div className="session-history-error" role="alert">
-      <strong>Session history is unavailable.</strong>
-      <span className="session-history-error__detail">
-        {transcript.upgradeRequired
-          ? ' Update Station to use bounded managed-session history.'
-          : ` ${describeStationFailure(transcript.error, station).body}`}
-      </span>
-      <button
-        type="button"
-        className="button button--secondary session-history-error__retry"
-        onClick={() => void transcript.reload()}
-      >
-        Retry
-      </button>
-    </div>
-  ) : undefined;
+  // The notices below reach the memoized transcript as props, so each keeps
+  // its element until what it shows changes; a fresh element per render
+  // would redraw the list on every composer key.
+  const historyElisionNotice = useMemo(
+    () =>
+      elidedHistoryText ? (
+        <details
+          className="history-elided chat-dock__history-elided"
+          data-testid="chat-dock-history-elided"
+        >
+          <summary>Some recorded details are omitted</summary>
+          {elidedHistoryText}
+        </details>
+      ) : undefined,
+    [elidedHistoryText],
+  );
+  const reloadHistory = transcript.reload;
+  const historyUpgradeRequired = transcript.upgradeRequired;
+  const historyError = transcript.error;
+  const historyReloading = transcript.loading;
+  // One notice for a failed history read: a row over the rows still held, or
+  // the empty transcript's own state when there are none.
+  const historyFailureNotice = useMemo(
+    () =>
+      historyFailed ? (
+        <ErrorState
+          variant={transcriptDisplayed ? 'compact' : 'prominent'}
+          title={
+            transcriptDisplayed
+              ? "Couldn't refresh messages"
+              : "Couldn't load messages"
+          }
+          description={
+            historyUpgradeRequired
+              ? 'Update Station to read this chat.'
+              : describeReadFailureDetail(historyError, station)
+          }
+          onRetry={() => void reloadHistory()}
+          retrying={historyReloading}
+        />
+      ) : undefined,
+    [
+      historyFailed,
+      transcriptDisplayed,
+      historyUpgradeRequired,
+      historyError,
+      station,
+      reloadHistory,
+      historyReloading,
+    ],
+  );
   // The empty filler's loading wait (the filler names the wait itself).
   const showLoadingSkeleton = conversationLoading && !historyFailureNotice;
   const loadingLabel = transcript.catchingUp ? 'Catching up' : 'Loading chat';
@@ -1544,11 +1609,19 @@ function LiveConversationBody({
   const [removingMessages, setRemovingMessages] = useState<Set<string>>(
     new Set(),
   );
-  const ephemeralMessages = activeSession.messages.filter((m) => m.ephemeral);
+  // Both feed `renderOverride`, the transcript's memoized prop, so each keeps
+  // its identity until the messages change rather than per composer key.
+  const ephemeralMessages = useMemo(
+    () => activeSession.messages.filter((m) => m.ephemeral),
+    [activeSession.messages],
+  );
   const sendFailureNotice = latestSendFailureLine(
     activeSession.messages.filter((message) => !message.deliveryNotice),
   );
-  const staleSendFailures = staleSendFailureIds(activeSession.messages);
+  const staleSendFailures = useMemo(
+    () => staleSendFailureIds(activeSession.messages),
+    [activeSession.messages],
+  );
   const queuedRetry = latestQueuedRetryNotice(
     activeSession.messages,
     activeSession.status === 'queued',
@@ -1575,20 +1648,52 @@ function LiveConversationBody({
       // session-status error has no renderer here and a global alert would
       // double-render failures that already have their own surfaces
       // (station#2600 review).
+      // The words alone: a notice is drawn as written, so a `[SYSTEM_EVENT]`
+      // tag in front of them was shown to the reader.
       addEphemeralMessage(activeSession.id, {
         role: 'system',
         endsWhen: 'dismissed',
-        content: `[SYSTEM_EVENT] ${describeStationFailure(error).body}`,
+        content: describeStationFailure(error).body,
       });
     },
     [activeSession.id, addEphemeralMessage],
   );
 
-  const quoteMessage = useCallback(
-    (quote: SavedAnswerQuote) => {
-      chatDraftsStore.addQuote(activeSession.id, quote);
+  const citationsPreview = visibilityFlags.has(CITATIONS_PREVIEW);
+  const citationSources = citationsPreview
+    ? ALL_CITATION_SOURCES
+    : ANSWER_CITATION_SOURCES;
+  const insertCitation = chatInput.insertCitation;
+  const openCitationId = useOpenCitationEditor(activeSession.id);
+  const updateCitation = chatInput.updateCitation;
+  const citationEditor = useMemo(
+    () => ({
+      openId: openCitationId,
+      comments: citationsPreview,
+      onOpen: (citationId: string) =>
+        citationEditorStore.open(activeSession.id, citationId),
+      onClose: () => citationEditorStore.close(),
+      onSave: updateCitation,
+    }),
+    [activeSession.id, citationsPreview, openCitationId, updateCitation],
+  );
+  const citeMessage = useCallback(
+    (citation: SavedCitation, via: CiteVia) => {
+      // Every cite leaves the caret after its anchor, so the person types on;
+      // on a phone that raises the keyboard.
+      Promise.resolve(insertCitation(citation, { focus: true }))
+        .then(() => {
+          if (citationsPreview && via === 'pointer')
+            citationEditorStore.open(activeSession.id, citation.id);
+        })
+        .catch(surfaceRecoveryFailure);
     },
-    [activeSession.id],
+    [
+      activeSession.id,
+      citationsPreview,
+      insertCitation,
+      surfaceRecoveryFailure,
+    ],
   );
   const newChatFromMessage = useCallback(
     (text: string) => {
@@ -1892,6 +1997,9 @@ function LiveConversationBody({
   // review) — same pattern as `inputRef` above.
   const sendRef = useRef(chatInput.handleSend);
   sendRef.current = chatInput.handleSend;
+  // Whether there is a draft decides the terminal-session row's New chat; the
+  // text itself is read at the click, so only crossing empty redraws rows.
+  const hasDraft = chatInput.input.trim() !== '';
 
   // Dock-specific message overrides: ephemeral messages and system events
   const renderOverride = useCallback(
@@ -1920,13 +2028,13 @@ function LiveConversationBody({
             isRemoving={removingMessages.has(messageId)}
             onDismiss={() => handleDismissEphemeral(messageId)}
             msg={
-              msg.terminalSession && chatInput.input.trim() && onNewChat
+              msg.terminalSession && hasDraft && onNewChat
                 ? {
                     ...msg,
                     action: {
                       label: 'New chat',
                       handler: () =>
-                        void Promise.resolve(onNewChat(chatInput.input)).catch(
+                        void Promise.resolve(onNewChat(inputRef.current)).catch(
                           surfaceRecoveryFailure,
                         ),
                     },
@@ -1934,11 +2042,10 @@ function LiveConversationBody({
                 : msg
             }
             onAction={
-              (msg.terminalSession && chatInput.input.trim() && onNewChat) ||
-              msg.action
+              (msg.terminalSession && hasDraft && onNewChat) || msg.action
                 ? () => {
                     if (msg.terminalSession && onNewChat) {
-                      void Promise.resolve(onNewChat(chatInput.input))
+                      void Promise.resolve(onNewChat(inputRef.current))
                         .then(() => clearEphemeralMessages(activeSession.id))
                         .catch(surfaceRecoveryFailure);
                     } else {
@@ -2052,6 +2159,15 @@ function LiveConversationBody({
           <SystemEventMessage
             key={`${activeSession.id}-msg-${idx}`}
             messageKey={`${activeSession.id}-msg-${idx}`}
+            // Only a failed turn needs the person; an interruption and a
+            // plain system note state a fact, as transcript markers.
+            event={
+              turnInterruptedMatch
+                ? 'interrupted'
+                : chatErrorMatch
+                  ? 'error'
+                  : 'note'
+            }
             content={displayContent}
             details={translation?.disclosureRaw ? chatErrorText : undefined}
             troubleshoot={
@@ -2150,7 +2266,7 @@ function LiveConversationBody({
       activeSession.agentConnectionId,
       navigate,
       renderedSession.messages,
-      chatInput.input,
+      hasDraft,
       clearEphemeralMessages,
       handleDismissEphemeral,
       onNewChat,
@@ -2289,17 +2405,29 @@ function LiveConversationBody({
           }}
         />
       )}
-      {historyFailure &&
-        displayedTranscriptMessages.length > 0 &&
-        historyFailureNotice}
-      {sessionRecordPending && (
-        <SkeletonList count={1} label="Reading this chat's record" />
-      )}
+      {transcriptDisplayed && historyFailureNotice}
+      {sessionRecordPending &&
+        (transcriptDisplayed || showLoadingSkeleton ? (
+          // With the conversation on screen, or the transcript already
+          // showing that it is loading, the read is said, not drawn: a
+          // placeholder row above them moved the whole transcript up when
+          // the record answered (a phone reopening a chat).
+          <div
+            className="sr-only"
+            role="status"
+            aria-busy="true"
+            aria-label="Reading this chat's record"
+          >
+            Reading this chat's record
+          </div>
+        ) : (
+          <SkeletonList count={1} label="Reading this chat's record" />
+        ))}
       {sessionRecordUnreadable && (
         <ErrorState
           variant="compact"
           title="Could not read this Station's chat records"
-          description="Showing the chat this browser still holds."
+          description={`Showing the chat ${currentDeviceNoun().noun} still holds.`}
           action={
             onRetryOrchestrationSessions ? (
               <button
@@ -2314,20 +2442,22 @@ function LiveConversationBody({
         />
       )}
       {sessionRecordMissing && (
-        <div
-          className="session-history-error"
-          role="alert"
-          data-testid="chat-dock-session-record-missing"
-        >
-          <strong>Session record missing.</strong>
-          <span className="session-history-error__detail">
-            {lastKnownTurn
-              ? ` Last known turn: ${lastKnownTurn.content}`
-              : lastSentInput
-                ? ` Last message you sent: ${lastSentInput}`
-                : ' Station recorded that this session started, but no turn record is available.'}
-          </span>
-        </div>
+        <ErrorState
+          variant="compact"
+          className="chat-dock__session-record-missing"
+          title="Session record missing."
+          description={
+            // Recorded text of any length: it wraps and scrolls in the
+            // notice rather than pushing the composer off a short dock.
+            <span className="session-history-error__detail">
+              {lastKnownTurn
+                ? `Last known turn: ${lastKnownTurn.content}`
+                : lastSentInput
+                  ? `Last message you sent: ${lastSentInput}`
+                  : 'Station recorded that this session started, but no turn record is available.'}
+            </span>
+          }
+        />
       )}
       {displayedTranscriptMessages.length === 0 && (
         /*
@@ -2395,20 +2525,15 @@ function LiveConversationBody({
               suppressStreamingRow: transcript.openTurnProjected,
               fontSize: chatFontSize,
               layoutHeight: dockHeight,
-              scrollControlsTarget,
               composerLayoutReservationRef,
               pendingSteerRef: setPendingSteerTarget,
-              showReasoning,
-              showToolDetails,
               renderOverride,
               renderAfterMessage,
-              emptyState: historyFailureNotice,
+              // The notice already sits over this list; an empty list under
+              // it claims nothing of its own.
+              emptyState: historyFailureNotice ? null : undefined,
               historyNotice: historyElisionNotice,
-              transcriptFooter: settled ? (
-                <SettledConversationFooter
-                  conversationId={settledConversationId}
-                />
-              ) : undefined,
+              transcriptFooter: settledFooter,
               hasOlderMessages: transcript.enabled && transcript.hasMore,
               // #2316: the pending-approvals strip derives from the window's
               // events inside the lazily loaded list.
@@ -2447,7 +2572,9 @@ function LiveConversationBody({
                   observationUnavailable),
               accountableHuman,
               owner,
-              onQuote: quoteMessage,
+              onCite: citeMessage,
+              citationSources,
+              citationPhoneOffers: citationsPreview,
               onForkFromTurn: forkFromTurn,
               onNewChatFromMessage: onNewChat ? newChatFromMessage : undefined,
               onResendFromMessage: resendFromMessage,
@@ -2465,7 +2592,9 @@ function LiveConversationBody({
           data-chat-stream-status={activeSession.id}
           title="Live updates are paused; the remote request may still be running."
         >
-          <span>{streamStatus.label}</span>
+          <span className="chat-stream-status__label">
+            {streamStatus.label}
+          </span>
           {streamStatus.blocked && (
             <button
               type="button"
@@ -2946,6 +3075,14 @@ function LiveConversationBody({
       */}
       <SessionFailureAlert
         failureText={recoveryOpen || resolvingOpen ? null : bannerFailureText}
+        failureCode={
+          recoveryOpen || resolvingOpen
+            ? undefined
+            : activeOrchestrationSession?.terminalAttribution?.code
+        }
+        target={
+          station ? { environmentId: station.environmentId } : 'active-station'
+        }
         className="chat-dock__session-failure"
         testId="chat-dock-session-failure"
         note={
@@ -3071,7 +3208,19 @@ function LiveConversationBody({
               thread would overclaim. `onNewChat()` with no arguments opens the
               new-chat picker, which is where the real Enable affordance lives.
             */}
-            {resolveNewChatAgentEnable(agent) ? (
+            {agent.unavailableFix?.code === MODEL_PROVIDER_AMBIGUOUS_CODE ? (
+              <>
+                <strong>This agent can’t start:</strong>{' '}
+                {MODEL_PROVIDER_AMBIGUOUS_CLAUSE}{' '}
+                <ProviderAmbiguityRecovery
+                  target={
+                    station
+                      ? { environmentId: station.environmentId }
+                      : 'active-station'
+                  }
+                />
+              </>
+            ) : resolveNewChatAgentEnable(agent) ? (
               <>
                 <strong>This agent isn't set up yet.</strong> No Agent has been
                 created for this engine, so this conversation can't continue —
@@ -3369,7 +3518,8 @@ function LiveConversationBody({
               unavailable={() => null}
             />
           ) : null}
-          {chatInput.quotes.length > 0 && (
+          {citationsPreview && <CitationPill />}
+          {chatInput.quotes.some(isAttachedQuote) && (
             <LazyBoundary
               load={loadSourceQuoteDrafts}
               componentProps={{
@@ -3434,12 +3584,12 @@ function LiveConversationBody({
                 conversationId={activeSession.conversationId}
               />
             }
-            activityRef={setScrollControlsTarget}
             layoutReservationRef={composerLayoutReservationRef}
             hasQuotedContext={chatInput.quotes.length > 0}
             queueEditTargetRef={setQueueEditTarget}
             draftText={queueEdit?.text ?? chatInput.quotedDraftText}
             quoteContext={chatInput.quotes}
+            citationEditor={citationEditor}
             sessionId={activeSession.id}
             sendFailureNotice={sendFailureNotice}
             composerNotice={
@@ -3493,6 +3643,7 @@ function LiveConversationBody({
             mentionProjectSlug={activeSession.projectSlug}
             mentionRequestScope={mentionRequestScope}
             mentionAuthority={mentionAuthority}
+            pullRequestConversationId={pullRequestConversationId}
             attachments={queueEditing ? [] : chatInput.attachments}
             textareaRef={chatInput.textareaRef}
             onEnabledChange={onComposerEnabledChange}
@@ -3640,6 +3791,13 @@ function LiveConversationBody({
               stagedSelection?.options ??
               activeSession.requestedProviderOptions ??
               activeSession.providerOptions
+            }
+            // The dock's menu props wait on the same open read, so a
+            // resolving host chat holds the slot the menu almost always takes.
+            secondaryActionsPending={
+              resolvingOpen &&
+              !recoveryOpen &&
+              (!station || station.routeKind === 'host')
             }
             secondaryActions={
               recoveryOpen || resolvingOpen || busyOpen
@@ -3844,12 +4002,10 @@ function LiveConversationBody({
                   componentProps={{
                     agent,
                     busy: isExecutionActive || turnInFlight,
+                    // A draft is not here: spoken words go out beside it
+                    // (`sendSpokenMessage`) and leave it as it is.
                     blocked: Boolean(
-                      chatInput.input ||
-                        chatInput.quotes.length ||
-                        chatInput.attachments.length ||
-                        chatInput.attachmentStages.length ||
-                        queueEditing ||
+                      queueEditing ||
                         stagedAgentChange ||
                         workspaceRefused ||
                         unavailableWorktreeNotice ||
@@ -3870,7 +4026,9 @@ function LiveConversationBody({
                       let accepted:
                         | { sessionId: string; turnId: string }
                         | undefined;
-                      await chatInput.handleSend(words, [], {
+                      const spoken: Parameters<
+                        typeof chatInput.sendSpokenMessage
+                      >[1] = {
                         startSignal: signal,
                         ambientContext: ambientContextForSend(
                           getComposedContext(),
@@ -3888,7 +4046,18 @@ function LiveConversationBody({
                               turnId: receipt.providerTurnId,
                             };
                         },
-                      });
+                      };
+                      // An empty composer keeps the ordinary send, which
+                      // returns refused words to it. One that holds a draft,
+                      // a quote or a file is left out of the send entirely.
+                      if (
+                        chatInput.input ||
+                        chatInput.quotes.length ||
+                        chatInput.attachments.length ||
+                        chatInput.attachmentStages.length
+                      )
+                        await chatInput.sendSpokenMessage(words, spoken);
+                      else await chatInput.handleSend(words, [], spoken);
                       return accepted;
                     },
                   }}

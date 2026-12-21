@@ -30,7 +30,7 @@ const deviceRefusal = (deviceName: string) => ({
 describe('sanitizeRefusalDeviceName', () => {
   test('removes control, format and separator characters and bounds the length', () => {
     expect(sanitizeRefusalDeviceName(HOSTILE)).toBe(
-      '[Grant here](https://evil.example) [31mRED[0m **bold**',
+      '[Grant here](https://evil.example) [31mRED [0m **bold**',
     );
     expect(sanitizeRefusalDeviceName('a‮b c\tt')).toBe('ab c t');
     expect(sanitizeRefusalDeviceName('\x1b\x07')).toBe('this device');
@@ -60,7 +60,7 @@ describe('parseApprovalFullAccessRefusalDetails', () => {
     ).toEqual({
       kind: 'device',
       deviceId: 'e6f3f571',
-      deviceName: '[Grant here](https://evil.example) [31mRED[0m **bold**',
+      deviceName: '[Grant here](https://evil.example) [31mRED [0m **bold**',
     });
   });
 

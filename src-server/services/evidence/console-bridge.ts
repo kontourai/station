@@ -91,6 +91,18 @@ export const CONSOLE_BRIDGED_METHODS: ReadonlySet<string> = new Set([
   'platform.mutation',
 ]);
 
+/**
+ * #776: `session.exited` reasons adapters publish only for an abnormal end.
+ * A process-error teardown (spawn/kill failure, stdin EPIPE) and a
+ * signal-terminated exit carry no exit code, so a code-only test recorded
+ * them as completed.
+ */
+const FAILED_EXIT_REASONS: ReadonlySet<string> = new Set([
+  'process-error',
+  'process-exit',
+  'memory-exhausted',
+]);
+
 /** Session states that mark a process terminal in Console terms. */
 const TERMINAL_SESSION_STATES: ReadonlySet<SessionState> = new Set([
   'completed',
@@ -218,7 +230,8 @@ export function deriveConsoleEventRecords(
       }
       case 'session.exited': {
         const failed =
-          typeof event.exitCode === 'number' && event.exitCode !== 0;
+          (typeof event.exitCode === 'number' && event.exitCode !== 0) ||
+          (event.reason !== undefined && FAILED_EXIT_REASONS.has(event.reason));
         records.push({
           ...base,
           type: 'process.progressed',

@@ -1,0 +1,7 @@
+{
+  "revision": "3c402a01ec60135716551642d5d168ae14871f2b",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"The phone Inbox sentence now says the list ends above the floating New chat button rather than padding beneath it, which matches MobileInboxPanel.css and mobile-inbox-new-chat-clearance.browser.test.tsx on this branch. Nothing else in the guide changed.","inputs":["docs/guides/responsive-ui.md"]}
+  ]
+}

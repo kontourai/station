@@ -127,7 +127,7 @@ phase 3 adds the Ghostty view.
 
 [TerminalGateway](../../src-server/services/terminal/terminal-gateway.ts) mounts
 `/api/terminal/socket` on the main API listener through the
-[Station Hono provider](../../src-server/runtime/frameworks/voltagent-hono-runtime.ts),
+[Station API server](../../src-server/runtime/bootstrap/station-http-server.ts),
 and on the opt-in [Wi-Fi listener](../guides/connections.md#accept-connections-from-this-wi-fi)
 only once it listens; `mount` returns its unmount, which that listener calls
 when it closes, so the gateway keeps nothing for a closed or never-bound one.

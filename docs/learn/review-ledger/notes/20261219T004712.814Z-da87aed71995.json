@@ -1,0 +1,7 @@
+{
+  "revision": "82c34386875f6f0ca150594f717ce782bbef68fc",
+
+  "notes": [
+    {"path":"docs/user/houston.md","note":"Checked the Working picture section after Coordinator.test.tsx changed: Home again shows notes through the coordinator-picture catalog flag, which current hosts list as enabled and graduated. The section's claims (no separate switch, notes kept but hidden after removing Houston, shown again on the next designation, seven-day expiry, 30-note cap) are unchanged and still covered by the card and route tests.","inputs":["docs/user/houston.md","src-ui/src/__tests__/Coordinator.test.tsx","src-ui/src/components/home/HomeCoordinatorCard.tsx"]}
+  ]
+}

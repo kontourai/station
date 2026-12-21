@@ -34,7 +34,7 @@
 }
 
 /* Leaving because the card has room again: it fades where it stands for one
-   motion beat (`SESSION_CONTEXT_EXIT_MS`). It is the last item of the bar's
+   motion beat (`SESSION_CONTEXT_EXIT`). It is the last item of the bar's
    leading cluster, so nothing beside it moves when it finally unmounts. */
 .session-context-chip--exiting {
   pointer-events: none;

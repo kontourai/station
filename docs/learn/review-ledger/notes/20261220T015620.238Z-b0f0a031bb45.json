@@ -1,0 +1,7 @@
+{
+  "revision": "622835bd5bc87b4707370b3f19393373f6641b3d",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Re-checked after merging main: MessageContent combines main's changes with this branch's live-edge caption and optional showReasoning; tool policy delivery, approval card rendering and verb tense on denied/proposed calls are unchanged.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/components/chat/message-bubble/MessageContent.tsx"]}
+  ]
+}

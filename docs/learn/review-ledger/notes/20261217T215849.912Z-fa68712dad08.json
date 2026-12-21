@@ -1,0 +1,7 @@
+{
+  "revision": "8915b3c41882877d52196d9c88870e04907a80e7",
+
+  "notes": [
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked after combining accepted-answer and discussion links in GuestTaskAgent.tsx. The Writer returns row now also covers Copy decision link from another Contributor browser and a changed digest opening no other answer; the Copy a discussion, Stop shared requests and Roles restored rows still describe the merged behavior. A discussion link carrying an accepted digest is refused by account-entry-continuation.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/account/GuestTaskAgent.tsx","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]}
+  ]
+}

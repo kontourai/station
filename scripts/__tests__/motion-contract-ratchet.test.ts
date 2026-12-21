@@ -5,10 +5,13 @@ import {
   collectDeclaredTokens,
   evaluateMotionContract,
   extractDeclaredCustomProperties,
+  extractKeyframeNames,
   findUnresolvedTokenReferences,
+  inspectKeyframes,
   inspectMotionCss,
   isHardCodedLayer,
   motionLayers,
+  referencedKeyframeNames,
 } from '../motion-contract-ratchet.mjs';
 
 // Built with the gate's OWN collector, so the imported Console Kit sheets are
@@ -406,5 +409,74 @@ describe('motion contract ratchet', () => {
         { 'legacy.css': 1, 'bad.css': 1 },
       ).passed,
     ).toBe(false);
+  });
+});
+
+describe('keyframe names', () => {
+  it('reads the played name from each layer, past tokens, keywords and functions', () => {
+    expect(
+      referencedKeyframeNames(`
+        .a { animation: live-status-orbit var(--motion-status-breathe) var(--ease-linear) infinite; }
+        .b { animation: 0.2s cubic-bezier(0.2, 0, 0, 1) 3 alternate both fade-in, rise var(--motion-fast) steps(4, end); }
+        .c { animation-name: settle; }
+        .d { animation: none; }
+        .e { animation: var(--surface-entrance); }
+        .f { animation: pop var(--motion-fast) var(--ease-out) forwards !important; }
+        /* .g { animation: commented-out 1s; } */
+      `),
+    ).toEqual(['live-status-orbit', 'fade-in', 'rise', 'settle', 'pop']);
+    expect(
+      extractKeyframeNames(
+        '@keyframes a { to { opacity: 0 } } /* @keyframes b */ @-webkit-keyframes c {}',
+      ),
+    ).toEqual(['a', 'c']);
+  });
+
+  it('fails an animation whose keyframes nobody declares, and a name declared twice', () => {
+    const sheets: Record<string, string> = {
+      'frame.css':
+        '.frame { animation: page-fade-in var(--motion-slow) var(--ease-out); }',
+      'chat.css': '@keyframes pulse { 50% { opacity: 0.3 } }',
+      'widgets.css':
+        '@keyframes pulse { 50% { opacity: 0.6; transform: scale(0.95) } } .dot { animation: pulse var(--motion-status-breathe) var(--ease-standard) infinite; }',
+    };
+    const findings = inspectKeyframes(
+      Object.keys(sheets),
+      (file: string) => sheets[file],
+    );
+    expect(findings).toEqual([
+      {
+        file: 'frame.css',
+        kind: 'unresolved-keyframe',
+        declaration: 'animation: page-fade-in',
+      },
+      {
+        file: 'chat.css, widgets.css',
+        kind: 'duplicate-keyframe',
+        declaration: '@keyframes pulse',
+      },
+    ]);
+    expect(evaluateMotionContract(findings, 99, {}).passed).toBe(false);
+  });
+
+  it('resolves a name the imported kit declares, and counts a collision with it', () => {
+    const sheets: Record<string, string> = {
+      'app.css':
+        '.a { animation: k-spin var(--motion-fast) var(--ease-linear) infinite; }',
+      'own.css': '@keyframes k-fade { to { opacity: 0 } }',
+      'kit.css':
+        '@keyframes k-spin { to { rotate: 1turn } } @keyframes k-fade { to { opacity: 0 } }',
+    };
+    expect(
+      inspectKeyframes(['app.css', 'own.css'], (file: string) => sheets[file], [
+        'kit.css',
+      ]),
+    ).toEqual([
+      {
+        file: 'own.css, kit.css',
+        kind: 'duplicate-keyframe',
+        declaration: '@keyframes k-fade',
+      },
+    ]);
   });
 });

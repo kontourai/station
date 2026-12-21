@@ -1,0 +1,7 @@
+{
+  "revision": "88523a4915beb1f3dbc673e5966c0d960e4cd1e2",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Home still shows Recent work after first paint; the smoke wait does not change the user journey.","inputs":["docs/user/getting-started.md","tests/cross-runtime-chat-switching.spec.ts"]}
+  ]
+}

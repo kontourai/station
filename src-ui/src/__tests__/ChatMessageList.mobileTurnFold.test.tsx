@@ -202,7 +202,6 @@ function TranscriptHarness({ session }: { session: ChatSession }) {
       suppressStreamingRow={transcript.openTurnProjected}
       fontSize={13}
       showReasoning={false}
-      showToolDetails={false}
     />
   );
 }
@@ -988,7 +987,6 @@ describe('phone transcript: meta time reads the envelope, not the row timestamp'
           })}
           fontSize={13}
           showReasoning={false}
-          showToolDetails={false}
         />
       </ActiveChatsProvider>,
     );

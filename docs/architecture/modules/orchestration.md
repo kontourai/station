@@ -64,8 +64,9 @@ the recorded text and delivery status.
 `controlTools` set the caller passes, which `effectiveStationControlTools`
 derives from the Agent's selection and `stationControlToolListable` at the
 engine's assurance (`stationControlAssuranceFor`: Claude `bound`; Codex `bound`
-when its bound channel carries the catalog, otherwise `delegated-custody`; ACP
-`delegated-custody`; other engines none). A section with no offered tool is
+when its bound channel carries the catalog, otherwise `delegated-custody`; ACP,
+OpenCode, Muse and the Copilot SDK `delegated-custody`; other engines none). A
+section with no offered tool is
 omitted. A delegated session gets child instructions and can start another
 tracked child when its recorded depth and inherited tool policy allow it.
 That request stays on the current Station in the caller's Project or global
@@ -184,6 +185,53 @@ therefore takes a new snapshot even if every projection is cached. The
 service rechecks the selection, inventory revision and event sequences
 before applying the result. It resolves local adapter bindings at delivery.
 Agent run lists skip the extra queries.
+
+Session list calls with the same authority and scope [share one build](../../../src-server/services/orchestration/session-read-coalescer.ts).
+The key covers the deployment mode, principal, tenant authority, home
+possession, selected thread ids and newest limit. The caller's declared
+purpose is not part of the key. A call never joins a build that has already
+started, because that build may predate the caller's own write, a peer's
+write or a permission change. It joins the waiting batch instead. That batch
+starts in a microtask, or when the running build finishes. Each key
+therefore has at most one running build, and every result reflects the state
+after its caller arrived. One caller receives the build itself. Every other
+caller receives a copy made before any of them resumes. Cancelling one call
+rejects only that call. The build stops when every caller has left. A key
+does not admit a new build until the stopped build finishes.
+
+No list result is kept after its build. The per-thread projection cache
+remains the only reuse. It saves the projection of a thread whose latest
+event sequence has not moved, never its permissions. Each build takes a new
+listing snapshot and applies live permissions, receipts, archive state,
+wake-ups and in-memory turn state. These can change without advancing a
+revision. A build therefore refolds only changed threads, and a batch of
+callers runs one build. [Coalescing tests](../../../src-server/services/orchestration/__tests__/session-read-model-coalescing.test.ts)
+cover concurrent and arriving callers, peer writes, ownership changes,
+cancellation and result isolation.
+
+A summary marks a working folder Station made for one chat. To decide, a
+build uses one [per-build classifier](../../../src-server/services/orchestration/no-project-chat-folder.ts).
+The classifier checks the chat workspace root first, then the legacy home
+root. These are separate on Windows and the same path elsewhere. It resolves
+each root at most once, and only when a folder is not already inside an
+earlier root. It resolves each distinct folder once. A root that cannot be
+resolved rejects only folders that no earlier root matched. Its answers are
+discarded with the build, so the next read sees the filesystem as it is
+then. [Classifier tests](../../../src-server/services/orchestration/__tests__/station-chat-folder-classifier.test.ts)
+compare it with the single-folder check, including links and separate roots.
+
+An `/events` subscriber whose live buffer overflows falls back to
+snapshots. The stream first replays durable events from the store in
+sequence order. It then reconciles present state with a read model
+snapshot. Later non-durable notifications only mark the state as changed.
+A stream starts at most one reconcile per second. Changes that arrive
+meanwhile fold into the next one, and durable pages still go first. The
+interval is a minimum spacing, not a latency bound. A reconcile starts after
+the interval and any earlier build, and the client's own reading rate also
+delays delivery. The stream returns to per-frame delivery once a reconcile
+completes with no new change. [Stream tests](../../../src-server/routes/orchestration/__tests__/read-model-coalescing.routes.test.ts)
+induce overflow while a build is held. They check reconcile spacing,
+durable replay order and convergence on a Session created after a snapshot.
 
 [Conversation history](../../../src-server/services/orchestration/conversation-history-read-service.ts)
 uses the same worker. It first [ranks rows](../../../src-server/services/orchestration/conversation-history-query.ts)
@@ -837,16 +885,21 @@ coordinator tools or credentials; designations are kept. `station-runtime.ts`
 binds it and hands it to the routes, the wake, Station Control caller records
 and Project supervision.
 
-The default-off coordinator-picture preview, which also needs
-`coordinator-session`, adds bounded, person-scoped conversation notes. The bound designated caller writes through Station Control;
-the person and coordinator reads recheck each conversation's access. Finished
-notes expire after seven days. Deleting a conversation removes every person's
-note about it (`forgetConversation`). An unreadable note is hidden and kept,
-but a full picture drops the oldest note its person can no longer read to
-admit a new one (the route passes the person's read check, not the narrower
-coordinator scope).
-The preview and normal caller scope both gate the
-operation; the picture is authored context, not an authoritative live status.
+The coordinator also keeps bounded, person-scoped conversation notes (the
+working picture), part of Coordinator chat since the `coordinator-picture`
+preview graduated on 2026-12-18. The bound designated caller writes through
+Station Control; the person and coordinator reads recheck each conversation's
+access. Finished notes expire after seven days. Deleting a conversation
+removes every person's note about it (`forgetConversation`). An unreadable
+note is hidden and kept, but a full picture drops the oldest note its person
+can no longer read to admit a new one (the route passes the person's read
+check, not the narrower coordinator scope). Removing a designation keeps the
+notes; the person's read returns none until the next designation. Every wake
+asks the coordinator to update them. The `coordinator-session` preview and
+normal caller scope gate the operation; the picture is authored context, not an
+authoritative live status. For older clients, the preview catalog lists
+`coordinator-picture` as on and `graduated: true` wherever the notes are kept
+(`createFeaturePreviewRoutes`' `coordinatorNotes`).
 
 For an already-running coordinator, the Claude adapter refreshes its own MCP
 server set before the next turn. Other supported engines use the normal
@@ -859,7 +912,9 @@ Sessions on removal or replacement. A process-local generation fences a late
 provider start; an independently Agent- or Project-authored server retains its
 separate credential. A Claude Session with an earlier coordinator credential
 starts a successor after re-designation.
-An engine that declares tool servers unsupported remains selectable and the
+An engine that cannot carry a coordinator's tool server (it declares tool
+servers unsupported, or takes only a chat's default Station tools:
+`deliversAuthoredToolServers`) remains selectable and the
 card and chat show the limitation; no host-wide Codex reload is used.
 
 **Composition and evidence.** The runtime mounts the routes and the wake in
@@ -1397,8 +1452,15 @@ acts on a Session is [`RestartContinuation`](../../../src-server/services/orches
 `task-dispatch` or `delegation` turn interrupted-turn recovery settled
 (`whenInterruptedTurnsRecovered`), once, through the conversation inbox under
 the chat's Continue key, oldest Task first, skipping restart continuations,
-moved-on Sessions and done/canceled/blocked Tasks. A turn that recovery
-settles only on its once-a-minute retry, after `whenInterruptedTurnsRecovered`
+moved-on Sessions and done/canceled/blocked Tasks. The inbox pins the
+interrupted Session with `expectedInboxSessionId`. Before starting a queued
+continuation, including after another boot, it checks the preview, recorded
+owner and Task again. A Task resume record retires the former lead's
+conversation from automatic recovery. The latest state change must still
+identify the same interruption and follow the newest turn start. A steer
+belongs to its open turn. The check uses `latestOwnTurnStarted` to read
+that turn's origin. A turn that recovery settles only on its once-a-minute
+retry, after `whenInterruptedTurnsRecovered`
 has answered, is not continued. An Automation's run is never continued or
 replayed: the scheduler records a run whose owner died after invocation as
 `indeterminate` (`reconcileDeadClaims` in
@@ -1407,8 +1469,12 @@ while an already queued turn can still reach the conversation inbox at
 the next start. Standing Agent routines also require the original active
 scheduler claim, current home access and matching instructions and notes.
 The inbox refuses a routine whose claim has settled.
-`isStationRestartContinuationTurn` marks a continued Task or delegation
-turn **Continued after restart** in the transcript. Evidence for the continuation:
+`isTurnInterruptedContinuationTurn` marks every turn started under the
+Continue key (`turnInterruptedContinuation`), whoever sent it, and
+`isStationRestartContinuationTurn` the ones Station sent itself
+(`stationRestartContinuation`). The transcript draws both as the marker
+**Continued after restart**, not as the person's message; the second says
+Station continued the work. Evidence for the continuation:
 `restart-continuation.test.ts` (real service, inbox and production start port
 across two restarts) and `MessageBubble.stationRestartContinuation.test.tsx`. Evidence: `turn-dispatch-origin.test.ts` (real service and event
 store, early engine start), `client-origin-propagation.test.ts`,
@@ -1594,6 +1660,20 @@ response, before a completion in the same transport chunk can arrive. Unknown
 or reused native IDs remain unattributed on notifications. Teardown terminals
 use the departing record's attribution even after it has been unregistered. Embedded memory uses local event/fence ordinals and the public pure decisions without a restart claim; unavailable linked custody refuses.
 
+**Lost terminal observation.** If a non-contention terminal append fails,
+[OrchestrationService](../../../src-server/services/orchestration/orchestration-service.ts)
+can append a separate `session.state-changed` receipt. The
+[store](../../../src-server/services/orchestration/event-store.ts)
+checks the durable start and unique accepted boundary again inside the writer
+transaction. A committed terminal takes precedence. A missing identity, a
+warning or a failed receipt write cannot establish this fact. No terminal
+is synthesized. The receipt stops visible activity and stall reporting
+while preserving partial output, the possible-effect fence and turn waits.
+Boot skips interruption recovery and automatic continuation for this exact
+receipt. A later matching terminal still settles the turn.
+[Restart tests](../../../src-server/services/orchestration/__tests__/restart-continuation.test.ts)
+exercise the authorized reads and the no-resend rule across store reopen.
+
 **Held turn starts.** A send whose engine call failed after invocation leaves its row `indeterminate` under this live process, and later starts on that Session are refused, because the turn may be running. Before such a refusal answers, the [execution coordinator](../../../src-server/services/orchestration/session-execution-coordinator.ts) hands this process's own held rows to the service, which settles them through [interrupted-turn recovery](../../../src-server/services/orchestration/interrupted-turn-recovery.ts) once the adapter that dispatched the start reports that its engine has ended. The refusal codes, and what clears each, are in the [Session API](../../reference/session-api.md).
 
 Local begun/accepted identity, early-terminal memory, lifecycle anchors and workspace release follow actual invocation disposition. Acknowledged definitive refusal removes only its local invocation; uncertain settlement retains it. Cold and batched activity seeds preserve the selected invocation, and live tool updates select that identity before changing its tool ledger. Untagged non-provider starts remain observed facts while structured identity and its tools persist. Bounded reads retain the latest structured or genuine provider start before selecting terminal/error companions; a newer provider start prevents reviving an older invocation. A matching partial index on canonical events bounds positive-start seeks, including long raw suffixes and legacy-only histories. Malformed start rows remain decode blockers. Migration builds the index atomically; required-name and definition checks refuse absent or replaced indexes rather than falling back to a history scan. A terminal cannot release workspace custody while a durable effect remains. Untagged terminal acknowledgement and new native/sequence result effects require a read-only host disposition proving inactive, genuinely inputless storage: full current records and retained prepared audits must contain no captured input. This deliberately makes untagged legacy acknowledgement unavailable on a thread with retained capture history, even after its active fence is gone; exact positively scoped current/witness proof remains a separate path. Missing or corrupt proof holds, and local busy state alone grants no authority. Wait and delegated-result consumers carry the proved settled invocation into bounded output reads; keyed native-return status reads the retained prepared association and canonical terminal disposition. Untagged start observations cannot consume an exact invocation reservation or receive invocation or Skill credit. A separate bounded legacy routing slot can stamp the principal, client origin and send key after matching the accepted native turn; that routing key is not invocation or terminal authority. Internal result keys use distinct versioned invocation/native/sequence tuples. Retained older rows deduplicate by semantic identity across states without changing their delivery ids; ambiguous old encodings hold rather than granting effect authority. Earliest native-only result rows retain their format provenance and block a new invocation-key delivery when the native association is ambiguous; their pending effects cannot borrow a later invocation's proof. Stop uses the same retained-start identity decision while preserving deferred-retry targeting. Inputless engine-opened turns retain their separate accepted-row and event co-commit protocol, capacity, provider-trigger provenance and legacy retirement. Task-dispatch, lifecycle and passive settlement audits remain outside ordinary terminal cleanup.
@@ -1634,9 +1714,24 @@ and the delegation/foreground start-port keepers.
 
 A retained explicit prepared settlement makes both `claim` and `inspect` throw `TurnIdempotencySettledError`, with closed code `client_turn_settled` and actual `cancelled | definitively-refused` disposition. Neither returns a provider result or new claim. The service records a rejected, non-retryable command receipt and forwards the code; an ordinary same-key send is refused, so a deliberate new request needs a new key. The delivery GET normalizes only this typed refusal to 409 with its fixed message and disposition, leaving the success DTO unchanged. Conversation read authorization precedes every ledger inspection: an unreadable local conversation retains its 200 not-received answer. Unrelated exceptions, even with matching code fields, retain ordinary error handling. These facade rules consume stored protocol evidence; they do not create a host settlement API.
 
+For a Station-agent relay, only the runtime’s redirect-disabled loopback call
+can confirm a refusal before a model call. It requires the per-agent route’s
+marked HTTP 409 with `failurePhase: 'refused'` and the allowed code
+`model_provider_ambiguous`. The route marks this response only when stored
+configuration refuses provider selection or an inactive persisted Agent is
+diagnosed before preparation or a launch attempt. Orchestration settles the
+key as definitively refused on the durable boundary, or releases it after
+acknowledged retirement on a legacy boundary. The terminal diagnostic is
+published after that decision. An unconfirmed response or settlement retains
+the key. An open event stream establishes transport only. The route
+acknowledges the matching turn after the Agent accepts the model invocation.
+A stream that fails, ends or reaches its admission deadline before that
+acknowledgment leaves delivery unconfirmed. A later stream failure preserves
+the accepted turn’s custody.
+
 **Behavior.** The rules below are grouped by concern.
 
-- **Ownership and reclaim.** The SQLite store admits one current owner across concurrent connections and restart. A contending caller may receive an already-resolved turn ID or wait for one; the wait ends early when the owner releases the claim without a result, and that send is refused with the retryable code `client_turn_in_flight` so the client re-sends with the same key. An unresolved claim can be reclaimed only when its recorded process owner is provably dead or its exact birth identity changed, and only when that owner never called `beginInvocation`; unknown liveness remains contended.
+- **Ownership and reclaim.** The SQLite store admits one current owner across concurrent connections and restart. A contending caller may receive an already-resolved turn ID or wait for one; the wait ends early when the owner releases the claim without a result, and the new attempt can receive `client_turn_in_flight`. Foreground delivery keeps the original key and uses delivery inspection before another send. An unresolved claim can be reclaimed only when its recorded process owner is provably dead or its exact birth identity changed, and only when that owner never called `beginInvocation`; unknown liveness remains contended.
 - **Invocation record.** The owner calls `beginInvocation` durably before it moves the invocation boundary to `invoking` and calls the provider, and a failure there invokes nothing and releases the claim. A dead owner's claim that began invoking, or a thread row whose invocation is unknown, answers `indeterminate`, and the send fails with the same possible-effect error as a live indeterminate start. Invocation is stored inside the row's owner record, so a writer that replaces the owner without recording it (an older peer or a downgraded runtime) leaves it unknown rather than a stale `pending`. That rule lives on the claim row because the invocation boundary cannot answer it: boot recovery deletes a dead owner's boundary row once it has bannered the interrupted turn.
 - **Giving a claim up.** An owner that gives a claim up after a possible effect (the provider call failed after invocation began) calls `retain()`: the row stays unresolved and unreplayable exactly as before, and only this owner's in-memory record (at most 4,096 keys) makes `inspect` answer it `indeterminate` instead of `in-flight` while the process lives, and makes a same-key `claim` in that process answer `indeterminate` instead of `contended`, so a resend is refused at once with the possible-effect error rather than waiting on a claim nothing will resolve; a resend already waiting in `awaitResolution` stops at the next poll and is refused the same way, because after an unresolved wait the service asks `givenUp`, which is true only for a claim this process retained (another process still meets the claim as `contended`). Any other unresolved wait, including one on a live owner's claim older than 15 minutes that `inspect` already calls `indeterminate`, is refused with the retryable `client_turn_in_flight`, because that turn may still be delivered; a read fault in `givenUp` falls through to the same retryable refusal. A fresh claim of the key clears the marker, so a key reused after `deleteThread` reads in flight again; once the owner dies the row answers `indeterminate` durably anyway.
 - **Age bound and delivery lookup.** Any unresolved claim whose owner is not proven dead reads `in-flight` for at most `TURN_CLAIM_UNPROVABLE_IN_FLIGHT_MS` (15 minutes), then `indeterminate`. `inspect` backs the foreground delivery lookup (`GET /api/orchestration/conversations/:conversationId/turn-deliveries/:clientTurnId`, [session API](../../reference/session-api.md)), which peeks every Session of the conversation.
@@ -2085,7 +2180,7 @@ running shell, so concurrent opens of an empty binding share one. The
 report usage per Project and clear ended terminals' history. The
 [design](../../design/terminal.md#journal) owns the rules; Ghostty is separate. The
 [same-origin gateway](../../../src-server/services/terminal/terminal-gateway.ts)
-mounts on the API listener through the Station Hono provider and redeems a
+mounts on the API listener through Station's API server and redeems a
 single-use [ticket](../../../src-server/services/terminal/terminal-tickets.ts)
 before each upgrade, with per-identity fairness, reserved operator slots,
 ping/pong liveness and a maximum lifetime. Its

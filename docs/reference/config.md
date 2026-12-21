@@ -11,15 +11,18 @@ For usage context, see [docs/guides/agent-configuration.md](../guides/agent-conf
 
 ## Project brief and models
 
-With the `project-coordination` Feature Preview on,
-[ProjectConfig](../../packages/contracts/src/project.ts) also carries the
-Project brief and models (#5062, #5068): `goal` (one line, at most 200
-characters), `instructions` (at most 16,000 characters), `coordinatorEffort`
-(`low`, `medium` or `high`, for the Project's own chats; a new Project starts at
-`medium`), and `taskProviderId`, `taskModel` and `taskEffort` for Tasks it
-dispatches. `PUT /api/projects/:slug` drops each on `null` or blank text.
-`instructionsMigratedAt` records the one-time copy of legacy `project-rules.md`
-into `instructions`. See
+[ProjectConfig](../../packages/contracts/src/project.ts) holds `goal` (one line,
+up to 200 characters) and `instructions` (up to 16,000 characters). Every new
+Project Session can receive these fields. The operator saves them in
+**Project settings → General → Instructions for agents**. When the operator
+saves **Copy them here** or **Dismiss**, `legacyRulesResolution` records that
+choice. Older records can also carry `instructionsMigratedAt`. A creation-time
+stamp alone does not end legacy rules delivery.
+
+Saved `coordinatorEffort`, `taskProviderId`, `taskModel` and `taskEffort`
+choices apply with the `project-coordination` preview on. Clear these values in
+**Project settings → Chat defaults**. `PUT /api/projects/:slug` clears these
+fields and the brief fields on `null` or blank text. See
 [Project settings](../user/settings.md#project-brief-memory-and-models).
 
 ## Project tool defaults
@@ -134,6 +137,8 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 | `javaHomePath` | absolute path | — | Java runtime folder (a `JAVA_HOME`) for Android's SDK tools, which Station needs to list Android emulators. Takes precedence over `JAVA_HOME`, a `java` on `PATH`, Android Studio's bundled Java and system JDKs; a folder without `bin/java` reports Java missing. Read on every device operation, so a change applies without a restart. See [devices](browser-and-devices.md). |
 | `knowledgeStores` | boolean | `false` | Whether a personal Station adds past conversations to Knowledge as the read-only `root:conversations` source. Read once at [startup](../../src-server/knowledge-store/conversation-root-bootstrap.ts), so a change applies after a restart. The conversations become searchable after a Knowledge reindex, which needs an embedding connection and the local operator. Turning it off does not remove the root, and the root cannot be deleted. Hosted Stations never register it. Settings → Your knowledge → Past conversations in Knowledge. |
 | `claudeArtifactsEnabled` | boolean | `false` | Turns on Claude Code's Artifact tool, which publishes a local HTML or Markdown file as a page on claude.ai. Read when each Claude session starts, so a running session keeps its value. [`claudeArtifactsSpawnEnv`](../../src-server/providers/adapters/claude-adapter.ts) sets `CLAUDE_CODE_ARTIFACT=1` when on and `CLAUDE_CODE_ARTIFACT=0` when off, overriding Station's own environment and the connection's `env`, so the setting decides. The engine offers the tool only to a claude.ai subscription login; API-key, Bedrock and Vertex sessions do not get it. A publish shows in chat as a link to its claude.ai page, taken from the tool's structured output and shown only for an `https://claude.ai` address. Settings → Agent runs → Claude Code artifacts. |
+| `chatHostImages` | boolean | `true` | Whether Station copies images an agent saves on this Station and names in a finished reply (by absolute path or `file:` URL, PNG, JPEG, GIF or WebP, up to 5 of 512 KiB each, from the chat's working folder, a verified worktree of it, or its own temporary folder) into the chat's attachment storage, and gives engines started while it is on a per-session temporary folder. Read at each engine start and each settled turn by [`ChatHostImagesSetting`](../../src-server/services/orchestration/chat-host-images-setting.ts). While absent, a home's saved choice for the retired `chat-host-images` Feature Preview decides; startup writes a saved off choice here once and removes the saved entry. Only the Station operator can change it (`PUT /config/app` answers others 403). The preview catalog keeps a `graduated` `chat-host-images` entry carrying this value for clients. Settings → Agent runs → Chat images from the host. See [images saved on the host](../user/html-replies.md#images-saved-on-the-host). |
+| `chatServerLogApproval` | boolean | `false` | On a personal Station, lets an agent ask in its active chat to read the server logs; the Owner answers the card. Only the Owner in person can change it. Read at each log request and again when the Owner answers, so turning it off ends every session approval and cancels open cards. Ignored on hosted Stations, which also leave it out of Settings. Personal Stations list a `chat-server-log-approval` entry with `graduated: true` and this value in `GET /api/feature-previews`, and Settings shows the setting only where that entry appears; it has no writable switch. A standing `diagnostics-session` grant is separate and unaffected. See [Reading Station's own logs](#reading-stations-own-logs-station1896). |
 
 ### Delegation grants
 
@@ -476,7 +481,9 @@ Diagnostics chooses its rendering from the request's bound owner authority:
 or [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02),
 not from a caller-supplied query or the socket address alone. That locality is
 minted through local-grant secret possession or a qualifying same-machine
-UI-bootstrap exchange. Pairing codes, access requests, operator credentials,
+UI-bootstrap exchange. With the `pinned-local-host` Feature Preview,
+[host enrollment](api.md#enroll-a-local-client-preview) mints it too; its
+`browser` purpose mints only the UI-bootstrap token. Pairing codes, access requests, operator credentials,
 and remote browser bootstrap do not by themselves earn it. UI-bootstrap keeps
 its distinct mint kind and does not gain the consent broker's local-grant
 approval authority.
@@ -573,17 +580,31 @@ The write side above has a matching self-read path — Station can answer "what 
 - **`read_logs`** MCP tool (station-control) — calls the same HTTP handler. Its caller binding determines redaction; the internal hop alone is insufficient. Its tool schema accepts integer limits 1–1000, while the HTTP route clamps an out-of-range value.
 - **Redaction on egress:** without bound owner authority (home-possession or owner-device standing), the reader applies `redactDeep` to secret-named fields and secret-pattern redaction to string leaves, including message and error text. Both filtering and output use this rendering. With bound owner authority, the reader uses the unredacted stored entry. This differs from stdout, where write-time redaction remains in place.
 
-On a personal Station, enable **Server log approvals in chat** under
-**Settings → Advanced → Feature previews** to approve a log query from its
-active conversation. The approval card shows the severity, time bounds, and
-maximum entries. Station checks the operator's authority when the operator
-answers. Choose **Allow** for one query or **Allow all read_logs calls for this
+On a personal Station, turn on **Log requests in chat** under
+**Settings → Permissions and safety** (`chatServerLogApproval`) to approve a
+log query from its active conversation. Only the Owner in person can change
+the setting. The approval card shows the severity, time bounds, and maximum
+entries. Station checks the operator's authority when the operator answers.
+Choose **Allow** for one query or **Allow all read_logs calls for this
 session** for subsequent active turns in the same session. The card expires
 after one minute. Both choices return redacted results. The session grant is
-held in memory and ends when the session stops, resets, or the server restarts.
+held in memory and ends when the session stops, resets, or the server
+restarts. Turning the setting off ends every session grant and cancels open
+cards, and an answer admits a read only while the setting is still on and
+unchanged since the card opened, so turning it back on asks again. Station
+reads the saved setting at each request and again when the Owner answers.
+
+The setting replaced the `chat-server-log-approval` Feature Preview on
+December 18, 2026, by the owner's decision. At its first start after the
+upgrade, a Station whose saved preview choice was on turns the setting on;
+a saved off or no saved choice leaves it at its default, off. Station marks
+the old preview entry in `<home>/config/feature-previews.json` with
+`migratedTo`, so clearing the setting later does not bring the old choice back.
 
 Agent log reads are denied by default, including calls made with the internal
-token and no verified caller. An operator may grant one verified **bound**
+token and no verified caller. The standing grant below is separate from
+**Log requests in chat**: it keeps working with that setting off and
+survives restarts. An operator may grant one verified **bound**
 session through `POST /api/agents/unattended-grants` as the owner in person (the
 operator credential, a home-possession credential or a device with owner-device
 standing) and `access:manage`. Use `toolName: "station-control:read_logs"` and a

@@ -1,4 +1,5 @@
 import type { ClientOriginSender } from '@kontourai/station-contracts/client-origin';
+import { toolNamePhrase } from '@kontourai/station-contracts/engine-tool-phrases';
 import {
   stationToolOf,
   stationToolPhrase,
@@ -74,8 +75,9 @@ export interface DigestTurn {
   sender?: ClientOriginSender;
   outcome: DigestTurnOutcome;
   /**
-   * Tool calls by name, most used first. Station tools add a bare-form
-   * `label` ("Wait for a Session", #3418); the count spans every outcome.
+   * Tool calls by name, most used first. Station tools, engine built-ins and
+   * other servers' tools add a bare-form `label` ("Wait for a Session",
+   * "Update the plan", "Create issue"; #3418); the count spans every outcome.
    */
   toolCalls: Array<{ tool: string; calls: number; label?: string }>;
   /** Calls of tools beyond the listed names. */
@@ -181,7 +183,9 @@ export function digestTurn(
     outcome: digestTurnOutcome(facts.terminal),
     toolCalls: listedTools.map((entry) => {
       const station = stationToolOf(entry.toolName);
-      const label = station && stationToolPhrase(station.tool, 'pending');
+      const label =
+        (station && stationToolPhrase(station.tool, 'pending')) ||
+        toolNamePhrase(entry.toolName, 'pending');
       return {
         tool: clipSerialized(entry.toolName, TOOL_NAME_MAX_BYTES),
         calls: entry.calls,

@@ -1,0 +1,7 @@
+{
+  "revision": "c60ca5d832769e6ec7d097b9661badf9ee49e1f6",
+
+  "notes": [
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"lib.rs changed by merging main (module order restored for rustfmt, NSIS space proof fix) plus the audio_activity module and station_audio_activity command from this branch. The module doc does not enumerate desktop modules or commands; native-capabilities.md owns the activity contract; no change.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-desktop/src/lib.rs"]}
+  ]
+}

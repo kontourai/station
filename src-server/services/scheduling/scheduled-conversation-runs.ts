@@ -20,8 +20,13 @@
  * inbox's existing entry back, so a run never yields a second turn.
  */
 import type { ConversationAutomation } from '@kontourai/station-contracts/agent-schedule';
-import type { ConversationInboxEntry } from '@kontourai/station-contracts/orchestration';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import type {
+  ConversationInboxEntry,
+  ConversationOwningAutomation,
+} from '@kontourai/station-contracts/orchestration';
 import { isDeferredRetriableTurnError } from '@kontourai/station-contracts/runtime-events';
+import type { SchedulerLogEntry } from '@kontourai/station-contracts/scheduler';
 import {
   AUTOMATION_RUN_POLICY,
   automationRunClientTurnId,
@@ -31,6 +36,7 @@ import {
   type SchedulerJob,
 } from '@kontourai/station-contracts/scheduler';
 import { errorMessage } from '../../utils/error-message.js';
+import { UnavailableAgentProviderAmbiguousError } from '../execution-target/execution-target-resolver.js';
 import {
   type StationFramedTurnSubmit,
   submitStationFramedTurn,
@@ -38,8 +44,17 @@ import {
 
 export type ScheduledConversationRunOutcome =
   | { kind: 'completed'; output: string; conversationId: string }
-  | { kind: 'failed'; error: string; conversationId: string }
-  | { kind: 'definitely-not-invoked'; error: string }
+  | {
+      kind: 'failed';
+      error: string;
+      conversationId: string;
+      failureCode?: SchedulerLogEntry['failureCode'];
+    }
+  | {
+      kind: 'definitely-not-invoked';
+      error: string;
+      failureCode?: SchedulerLogEntry['failureCode'];
+    }
   | { kind: 'indeterminate'; error: string; conversationId?: string };
 
 export interface ScheduledConversationRunInput {
@@ -75,7 +90,11 @@ export interface ScheduledConversationRunner {
 /** How a turn ended, read from its terminal event. */
 export type ScheduledTurnTerminal =
   | { kind: 'completed'; summary?: string }
-  | { kind: 'failed'; reason: string };
+  | {
+      kind: 'failed';
+      reason: string;
+      failureCode?: SchedulerLogEntry['failureCode'];
+    };
 
 export interface ScheduledConversationRunsPorts {
   submit: StationFramedTurnSubmit;
@@ -111,6 +130,16 @@ export interface ScheduledConversationRunsPorts {
     actor: SchedulerAutomationCreator;
   }): Promise<{ conversationId: string; sessionId: string; turnId: string }>;
   isIndeterminateStart(error: unknown): boolean;
+  /**
+   * Rename a conversation to `title`, but only where its title still starts
+   * with one of `onlyWhenTitleStartsWith`; any other title is left as it is.
+   * True when it renamed. Best effort: a throw never fails the run.
+   */
+  retitleConversation?(
+    conversationId: string,
+    title: string,
+    onlyWhenTitleStartsWith: readonly string[],
+  ): boolean;
   /** Re-checks while waiting; tests pass a short one. */
   readonly pollMs?: number;
   readonly deadlineMs?: number;
@@ -137,6 +166,16 @@ export function automationRunMessage(input: {
     : 'No earlier run has succeeded.';
   return `[Station] This is a run of the automation "${input.jobLabel}". This message is from Station, not the person. ${since}\n\n${input.prompt}`;
 }
+
+/**
+ * How a dedicated automation chat started before #5863 gave it the
+ * automation's name: its first message doubled as its title, so the title is
+ * Station's run preamble. Both wordings that shipped.
+ */
+export const LEGACY_AUTOMATION_CHAT_TITLE_PREFIXES: readonly string[] = [
+  '[Station] The automation "',
+  '[Station] This is a run of the automation "',
+];
 
 const DEFAULT_POLL_MS = 1_000;
 
@@ -229,8 +268,31 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
         error: 'The run key names a different queued message.',
         conversationId,
       };
+    this.retitleLegacyDedicatedChat(input, conversationId);
     input.onHandedOff();
     return this.awaitPlacement(input, conversationId, clientTurnId);
+  }
+
+  /**
+   * A dedicated chat started before #5863 is still titled by Station's run
+   * preamble; name it after the automation. A title that is anything else
+   * (the generated one, or one given since) is never touched, and a failure
+   * here is not the run's.
+   */
+  private retitleLegacyDedicatedChat(
+    input: ScheduledConversationRunInput,
+    conversationId: string,
+  ): void {
+    if (input.target.kind !== 'dedicated') return;
+    try {
+      this.ports.retitleConversation?.(
+        conversationId,
+        input.jobLabel,
+        LEGACY_AUTOMATION_CHAT_TITLE_PREFIXES,
+      );
+    } catch {
+      // The run is queued; the old title stays until the next run.
+    }
   }
 
   private async startDedicated(
@@ -280,6 +342,9 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
       return {
         kind: 'definitely-not-invoked',
         error: `Could not start the automation’s conversation: ${errorText(error)}`,
+        ...(error instanceof UnavailableAgentProviderAmbiguousError
+          ? { failureCode: error.code }
+          : {}),
       };
     }
     if (started.conversationId !== conversationId)
@@ -360,7 +425,12 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
       if (terminal?.kind === 'completed')
         return { kind: 'completed', output, conversationId };
       if (terminal?.kind === 'failed')
-        return { kind: 'failed', error: terminal.reason, conversationId };
+        return {
+          kind: 'failed',
+          error: terminal.reason,
+          conversationId,
+          failureCode: terminal.failureCode,
+        };
       const waited = await this.wait(input.signal, deadline);
       if (waited !== 'again')
         return {
@@ -457,6 +527,7 @@ type TurnTerminalEvent = {
   message?: string;
   provider?: string;
   retriable?: boolean;
+  code?: string;
 };
 
 /**
@@ -487,6 +558,9 @@ export function readScheduledTurnTerminal(
       return {
         kind: 'failed',
         reason: `The engine reported an error: ${event.message ?? 'unknown error'}`,
+        ...(event.code === MODEL_PROVIDER_AMBIGUOUS_CODE
+          ? { failureCode: event.code }
+          : {}),
       };
   }
   return undefined;
@@ -517,4 +591,28 @@ export function conversationAutomationsFrom(
         ? {}
         : { consecutiveFailures: job.consecutiveFailures }),
     }));
+}
+
+/**
+ * The automation that owns each of `conversationIds`: the one whose dedicated
+ * target runs in it (`ConversationListItem.automation`). One pass over the
+ * jobs for a whole inventory page. A conversation an automation only targets
+ * (`kind: 'conversation'`) is the person's, so it is not listed.
+ */
+export function dedicatedConversationOwnersFrom(
+  jobs: readonly SchedulerJob[],
+  conversationIds: Iterable<string>,
+): Map<string, ConversationOwningAutomation> {
+  const wanted = new Set(conversationIds);
+  const owners = new Map<string, ConversationOwningAutomation>();
+  for (const job of jobs) {
+    const target = job.target;
+    if (target?.kind !== 'dedicated' || !target.conversationId) continue;
+    if (!wanted.has(target.conversationId)) continue;
+    owners.set(target.conversationId, {
+      name: job.name,
+      label: job.displayName ?? job.name,
+    });
+  }
+  return owners;
 }

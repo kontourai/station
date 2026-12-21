@@ -1,0 +1,7 @@
+{
+  "revision": "e5540eaeb1398ed40f7a1a76184bba3b5004797d",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed GlobalFind matching, conversation deduplication and reopening against the merged palette tests. The preview still preserves the matching link and combines loaded chats with history. No device run.","inputs":["docs/design/chat-composer.md","src-ui/src/components/search/GlobalFind.tsx"]}
+  ]
+}

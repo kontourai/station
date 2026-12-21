@@ -100,6 +100,9 @@ export function useSectionNavigation(
   const [activeSection, setActiveSection] = useState(() =>
     currentSection(allowed, fallbackSection, queryKey, legacyQueryKey, aliases),
   );
+  const [hasSection, setHasSection] = useState(() =>
+    new URLSearchParams(window.location.search).has(queryKey),
+  );
   const cancelFocusRef = useRef<(() => void) | undefined>(undefined);
 
   // The section this page last moved focus to. A history event that lands on
@@ -148,6 +151,9 @@ export function useSectionNavigation(
       }
 
       setActiveSection(next);
+      setHasSection(
+        Boolean(requested && allowed.includes(aliases[requested] ?? requested)),
+      );
       const sameDestination =
         event?.type === 'popstate' && focusedSectionRef.current === next;
       if (sameDestination) return;
@@ -186,7 +192,8 @@ export function useSectionNavigation(
   const hrefForSection = useCallback(
     (section: string) => {
       const url = new URL(window.location.href);
-      url.searchParams.set(queryKey, section);
+      if (section) url.searchParams.set(queryKey, section);
+      else url.searchParams.delete(queryKey);
       if (legacyQueryKey) url.searchParams.delete(legacyQueryKey);
       if (clearHighlightOnNavigate) url.searchParams.delete('highlight');
       return `${url.pathname}${url.search}${url.hash}`;
@@ -196,11 +203,12 @@ export function useSectionNavigation(
 
   const navigateToSection = useCallback(
     (section: string) => {
-      if (!allowed.includes(section)) return;
+      if (section && !allowed.includes(section)) return;
       // A person choosing a section is ordinary navigation: it keeps its focus.
       dropReturnIntent();
       const url = new URL(window.location.href);
-      url.searchParams.set(queryKey, section);
+      if (section) url.searchParams.set(queryKey, section);
+      else url.searchParams.delete(queryKey);
       if (legacyQueryKey) url.searchParams.delete(legacyQueryKey);
       if (clearHighlightOnNavigate) url.searchParams.delete('highlight');
       if (clearHighlightOnNavigate) {
@@ -221,14 +229,18 @@ export function useSectionNavigation(
           ...state
         } = source ?? {};
         pushStationHistoryEntry(source == null ? null : state, url.toString());
-        setActiveSection(section);
+        setActiveSection(section || fallbackSection);
+        setHasSection(Boolean(section));
         cancelFocusRef.current?.();
-        cancelFocusRef.current = focusSection(section, scrollOnNavigate);
+        cancelFocusRef.current = section
+          ? focusSection(section, scrollOnNavigate)
+          : undefined;
         focusedSectionRef.current = section;
       }
     },
     [
       allowed,
+      fallbackSection,
       clearHighlightOnNavigate,
       legacyQueryKey,
       queryKey,
@@ -236,5 +248,5 @@ export function useSectionNavigation(
     ],
   );
 
-  return { activeSection, hrefForSection, navigateToSection };
+  return { activeSection, hasSection, hrefForSection, navigateToSection };
 }

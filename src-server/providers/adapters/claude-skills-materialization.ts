@@ -97,6 +97,7 @@ import {
   normalize,
   relative,
   resolve as resolvePath,
+  sep,
 } from 'node:path';
 import { isSafeToolServerId } from '@kontourai/station-contracts/tool';
 import { errorMessage } from '../../utils/error-message.js';
@@ -546,7 +547,13 @@ function isPathContainedOrEqual(
   const compareParent = caseInsensitive ? parent.toLowerCase() : parent;
   const compareChild = caseInsensitive ? child.toLowerCase() : child;
   const rel = relative(compareParent, compareChild);
-  return rel === '' || (!rel.startsWith('..') && rel !== '..');
+  if (rel === '') return true;
+  // #5045: on Windows a child on another drive has no relative path and
+  // `relative` returns it absolute; that is outside, not contained. And only
+  // a first segment that is exactly `..` leaves the parent: a child directory
+  // named `..foo` is inside it.
+  if (isAbsolute(rel)) return false;
+  return rel.split(sep)[0] !== '..';
 }
 
 /**

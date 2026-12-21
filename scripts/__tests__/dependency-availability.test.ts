@@ -70,7 +70,6 @@ for (const [name, fromCaller] of [
   }
 }
 
-const fromHono = createRequire(require.resolve('@voltagent/server-hono'));
 const fromCli = createRequire(require.resolve('@voltagent/cli'));
 const fromEvals = createRequire(fromCli.resolve('@voltagent/evals'));
 const fromScorers = createRequire(fromEvals.resolve('@voltagent/scorers'));
@@ -120,10 +119,7 @@ for (const [name, fromCore] of voltAgentCallers) {
   });
 }
 
-for (const [name, fromCaller] of [
-  ...voltAgentCallers,
-  ['server core', createRequire(fromHono.resolve('@voltagent/server-core'))],
-] as const) {
+for (const [name, fromCaller] of voltAgentCallers) {
   test(`${name} loads both converter names and enforces bounded array schemas with Zod 4`, () => {
     const { z }: typeof import('zod') = fromCaller('zod');
     expect(z.toJSONSchema).toBeTypeOf('function');
@@ -153,18 +149,6 @@ for (const [name, fromCaller] of [
     }
   });
 }
-
-test('Hono normalizes A2A errors with the patched dependency graph', () => {
-  const dependency = '@voltagent/a2a-server';
-  const fromA2A = createRequire(fromHono.resolve(dependency));
-  const { normalizeError } = fromHono(dependency);
-  expect(normalizeError(5, new SyntaxError('invalid'))).toMatchObject({
-    jsonrpc: '2.0',
-    id: 5,
-    error: { code: -32700 },
-  });
-  expect(gte(fromA2A('zod/package.json').version, '4.6.6')).toBe(true);
-});
 
 test('VoltAgent retains all five local scorers on the Zod 4 compatible autoevals release', async () => {
   const scorers = fromEvals('@voltagent/scorers');

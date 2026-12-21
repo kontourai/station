@@ -1,5 +1,6 @@
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import {
+  deliversAuthoredToolServers,
   resolveEngineCapabilityMatrix,
   UNKNOWN_EXTERNAL_ENGINE_MATRIX,
 } from '@kontourai/station-contracts/engine-capability-matrix';
@@ -34,9 +35,11 @@ export function unsupportedAgentProfileCapabilities(
   )
     unsupported.push('instructions');
   if (matrix.skills.state === 'unsupported') unsupported.push('skills');
-  if (matrix.toolServers.state === 'unsupported')
-    unsupported.push('toolServers');
-  if (matrix.engineId === 'acp' || matrix.toolServers.state === 'unsupported')
+  // #6067: an engine that takes only a chat's default Station tools delivers
+  // none of an Agent's own.
+  const authoredToolServers = deliversAuthoredToolServers(matrix);
+  if (!authoredToolServers) unsupported.push('toolServers');
+  if (matrix.engineId === 'acp' || !authoredToolServers)
     unsupported.push('toolSelection');
   return unsupported;
 }

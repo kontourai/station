@@ -578,6 +578,16 @@ function harness(
           enabled ? { enabled, consent: true } : { enabled },
         ),
       }),
+    /** Device setup's retry for an installed-but-failed tool. */
+    retryAgentDevice: () =>
+      operatorRoutes!.request('/api/mobile-devices/toolchain/update', {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer operator',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ tool: 'agent-device' }),
+      }),
     toolchainStatus: async () =>
       (
         (await readJson(
@@ -2192,6 +2202,20 @@ test('an approval whose agent-device install fails reports the failure, and revo
     });
   });
   expect(toolchain.installedEntry('agent-device')).toBeUndefined();
+  // The chat card and the agent both learn the install failed. The approval
+  // itself stands, and the failure detail (it can name host paths) stays in
+  // Device setup.
+  const failedInstall = {
+    state: 'approved',
+    install: { state: 'failed', reason: 'install-failed', retryable: true },
+  };
+  const byAgent = await request(pending.id);
+  expect(byAgent).toMatchObject({ ok: true, proposal: failedInstall });
+  const byOperator = await readJson(
+    await h.readAccessProposal(pending.id, 'operator'),
+  );
+  expect(byOperator).toMatchObject({ success: true, data: failedInstall });
+  expect(JSON.stringify([byAgent, byOperator])).not.toContain('npm exited');
   // Documented contract (docs/reference/browser-and-devices.md): Agent access
   // is the operator's opt-in for the live device tools, which run through the
   // device hub, not agent-device. The failed install does not withdraw it.
@@ -2213,4 +2237,93 @@ test('an approval whose agent-device install fails reports the failure, and revo
     proposal: { state: 'pending' },
   });
   expect(runInstall).toHaveBeenCalledTimes(1);
+});
+
+test('an approval reports its agent-device install while it runs and once it is installed', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const { h, toolchain, runInstall, request } = await accessApprovalHarness(
+    async (dir) => {
+      await gate;
+      writeFakeInstall(dir, syntheticTool('agent-device'));
+    },
+  );
+  const pending = (await request()).proposal;
+  expect(pending).not.toHaveProperty('install');
+
+  const decided = await h.decideAccess(pending.id, 'operator', 'approve');
+  expect(await readJson(decided)).toMatchObject({
+    success: true,
+    data: { state: 'approved', install: { state: 'installing' } },
+  });
+  await vi.waitFor(() => expect(runInstall).toHaveBeenCalledTimes(1));
+  expect(await request(pending.id)).toMatchObject({
+    proposal: { state: 'approved', install: { state: 'installing' } },
+  });
+
+  release();
+  const installed = {
+    state: 'approved',
+    install: {
+      state: 'installed',
+      version: toolchain.pin('agent-device').version,
+    },
+  };
+  await vi.waitFor(async () =>
+    expect(await request(pending.id)).toMatchObject({ proposal: installed }),
+  );
+  expect(
+    await readJson(await h.readAccessProposal(pending.id, 'operator')),
+  ).toMatchObject({ success: true, data: installed });
+});
+
+test('a retry from Device setup after a failed install shows on the approved proposal, and is refused once access is revoked', async () => {
+  let attempts = 0;
+  const { h, service, toolchain, request } = await accessApprovalHarness(
+    async (dir) => {
+      attempts += 1;
+      if (attempts === 1)
+        throw new DeviceToolInstallError('install-failed', 'npm exited 1');
+      writeFakeInstall(dir, syntheticTool('agent-device'));
+    },
+  );
+  const pending = (await request()).proposal;
+  expect((await h.decideAccess(pending.id, 'operator', 'approve')).status).toBe(
+    200,
+  );
+  await vi.waitFor(async () =>
+    expect(await request(pending.id)).toMatchObject({
+      proposal: { install: { state: 'failed', retryable: true } },
+    }),
+  );
+
+  // The chat card's Retry uses Device setup's update path: it reinstalls
+  // without changing the access choice.
+  expect((await h.retryAgentDevice()).status).toBe(202);
+  await vi.waitFor(async () =>
+    expect(await request(pending.id)).toMatchObject({
+      proposal: {
+        state: 'approved',
+        install: {
+          state: 'installed',
+          version: toolchain.pin('agent-device').version,
+        },
+      },
+    }),
+  );
+  expect(attempts).toBe(2);
+  expect(service.agentAccessEnabled()).toBe(true);
+
+  // After a revocation a stale card's Retry cannot turn access back on.
+  expect((await h.setAgentAccessRoute(false)).status).toBe(200);
+  const refused = await h.retryAgentDevice();
+  expect(refused.status).toBe(409);
+  expect(await readJson(refused)).toEqual({
+    success: false,
+    code: 'not-set-up',
+  });
+  expect(service.agentAccessEnabled()).toBe(false);
+  expect(attempts).toBe(2);
 });

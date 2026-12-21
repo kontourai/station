@@ -1,0 +1,19 @@
+{
+  "revision": "a70587d9ba5cea66b5626ef470d7c12dfd28c910",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed runtime route composition after restoring the shared preview selector type import. The Automation owner still supplies the admission selector and the route support module receives it.","inputs":["docs/architecture/module-map.md","src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Checked the adjusted runtime support source against the Review evidence boundary. The restored import types the Automation preview option. Project evidence continues through the existing project-scoped reads.","inputs":["docs/contexts/evidence-governance/CONTEXT.md","src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the Automation preview handoff in runtime support. The optional selector still gates observation routing, and notification intake and delivery retain their documented owners.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the GitHub new-item preview composition against the restored selector import. Runtime support receives the preview selector for the existing observe-only intake and delivery path.","inputs":["docs/design/automations.md","src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Reviewed the runtime composition import correction and checked the documented Dispatcher handoff. The added type import serves the Automation preview option, and Task dispatch still enters through the existing composition.","inputs":["docs/design/task-dispatcher.md","src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked runtime support and notification wiring against the delivery guide. The type import serves Automation preview admission. Finished-chat and approval alerts still use the documented Station settings.","inputs":["docs/guides/web-push-notifications.md","src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the cited runtime composition and the SDK's documented caller boundaries. Runtime route support still supplies the same registered capabilities, with the Automation preview option typed at its existing handoff.","inputs":["docs/reference/sdk.md","src-server/runtime/routes/runtime-route-support.ts"]}
+  ]
+}

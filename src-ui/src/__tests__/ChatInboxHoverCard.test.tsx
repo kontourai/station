@@ -615,9 +615,11 @@ describe('the git section on Home', () => {
 
   async function openHomeCard(session: OrchestrationSessionSummary) {
     // The server's session list, as the dock and Home both read it.
-    vi.mocked(useOrchestrationSessionsQuery).mockReturnValue({
-      data: [session],
-    } as never);
+    vi.mocked(useOrchestrationSessionsQuery).mockImplementation(((config?: {
+      select?: (rows: OrchestrationSessionSummary[]) => unknown;
+    }) => ({
+      data: config?.select ? config.select([session]) : [session],
+    })) as never);
     render(
       <QueryClientProvider client={queryClient}>
         <HomeRows items={buildOrchestrationItems([session], [])} />

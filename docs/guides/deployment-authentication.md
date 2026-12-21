@@ -45,14 +45,42 @@ with `discuss`, messages. `edit` admits planning, but the account-bound gate
 does not admit document batch settlement or personal agent requests.
 The [Shared Task agents preview](../reference/api.md#shared-task-agent-requests)
 separately requires a direct local sign-in, permission to participate on that
-browser and current execute access on the published Task. With **Task
-review** enabled, accepting a shared answer also requires Project approve
-permission. A membership
+browser and current execute access on the published Task. With **Task review**
+enabled too, eligible Contributors can [review an answer and send selected
+comments](agent-configuration.md#comment-on-a-shared-answer) to its original
+Agent. Posting a note alone keeps it in the discussion. Accepting an answer
+also requires Project approve permission. A membership
 change invalidates the captured room admission and wakes the stream to recheck;
 the idle recheck remains as a fallback. See the
 [Task room API](../reference/api.md#account-bound-task-room-access) for the
 exact leaves and independent Device-scope requirements. The browser invitation
 entry uses room discovery to determine whether to show a reply box.
+
+### Let a guest show who is here
+
+On a personal Station, enable **Settings → Advanced → Feature previews →
+Shared Task presence**. Guests already reading a Task can reopen it to check
+availability. The [presence endpoint](../reference/api.md#shared-task-presence)
+requires direct sign-in and a matching approved browser. The account provider
+must support current session checks and session references. A personal token
+or an application continuation cannot substitute for that sign-in.
+
+| To | What you need | What to do |
+| --- | --- | --- |
+| See other guests | Project **View** and an approved browser, even read-only | Open **Here now** when someone is visible. You can stay hidden. |
+| Show your label | Also **Participate in shared Projects** on this browser | Open **Show me here** or **Here now**. Check the label next to **You** and confirm **Show me here**. |
+| Show when you type | Also permission to reply (Commenter or higher) | Check **Show when I’m typing** before confirming, or open **Visible here** or **Here now** to change it later. |
+
+Typing starts off each visit. Others can see **Participant 123 is typing…**
+while you edit a reply. They never see the draft. Uncheck the box to keep
+your label visible without sharing typing.
+
+**Hide me** ends this visit. Hiding the tab or going offline stops renewals.
+A disconnected visit can remain visible for up to 30 seconds. Reopening
+starts hidden. Turning the preview off clears visits and leaves the Task shared.
+
+This preview is separate from the Task workspace's **Task collaboration**
+display setting. Neither choice changes Project roles or Device grants.
 
 ## Enable local accounts without email
 
@@ -501,7 +529,7 @@ provider session and operator credential after reading the CLI confirmation body
 For the browser transaction, Station rechecks the pending request, candidate,
 provider session and operator session at commit. A browser without an operator
 session must [enroll and sign in with an owner passkey](operator-passkeys.md).
-Notifications hand account-bound requests to pairing management without
+The Inbox hands account-bound requests to pairing management without
 projecting the account identity into the attention item.
 
 An account-bound access request starts with `orchestration:read`, even if the
@@ -551,16 +579,20 @@ after sign-in. Station attaches the verified account candidate and makes this
 intent immutable: approval and exchange cannot issue a personal or Tailnet-bound
 Device for that request. Existing ordinary pairing requests remain available.
 
-The collaborator profile admits account controls, the person's own personal
-access tokens (`GET`/`POST /api/access/tokens`, `DELETE
-/api/access/tokens/:tokenId`), membership-filtered Project
-catalogue/detail reads, and bounded reads of explicitly published shared Tasks:
-the shared-work list, history, document and publication receipt. The separate
-`GET /api/projects/:slug/learning/published/lessons` read admits reviewed
-lessons for an authorized person. Personal access tokens cannot read them. Sending a
-human reply uses the separately authorized Task room message route. The [account-bound Device gate](../../src-server/runtime/bootstrap/account-bound-device-gate.ts)
-admits those specific paths; the
-[shared Task routes](../../src-server/routes/projects/project-shared-tasks.ts)
+The [account-bound Device gate](../../src-server/runtime/bootstrap/account-bound-device-gate.ts)
+allows collaborators to manage their account and their own personal access
+tokens (`GET` and `POST /api/access/tokens`, `DELETE /api/access/tokens/:tokenId`).
+Project lists and details reflect current membership. The shared-work list
+shows only Tasks published to that Project.
+
+| Action | Access required |
+| --- | --- |
+| Read a shared Task, its history, document or publication receipt | Project `view` and the current Task publication. |
+| Use [guest presence](#let-a-guest-show-who-is-here) | Project `view`, direct sign-in and an approved browser for the exact publication. Changing your visibility also requires **Participate in shared Projects**. |
+| Send a human reply | Project `discuss` and browser participation, checked by the Task room message route. |
+| Read reviewed lessons at `GET /api/projects/:slug/learning/published/lessons` | Current Project and source access. Personal access tokens cannot read lessons. |
+
+The [shared Task routes](../../src-server/routes/projects/project-shared-tasks.ts)
 independently require current membership and publication. A member's
 publication read returns the same summary the shared-work list gives for a Task
 currently shared into that Project incarnation. An unshared, stale, unknown or
@@ -813,7 +845,7 @@ a disclosure for manual selection. Send it privately. In **People and access**,
 **Invite another** hides that link and starts a fresh Viewer invitation.
 It leaves the first invitation active. The recipient signs in
 and explicitly accepts, then requests browser access. The Station operator
-uses **Browser requests** to open Notifications and review the request.
+uses **Browser requests** to open the Inbox and review the request.
 Check the account name and select **Use …’s Project access**. Browser
 approval requires an [owner passkey](operator-passkeys.md). Enter the number
 from the guest's screen on the consent page. If the Station has no trusted
@@ -830,10 +862,10 @@ below. Account sign-in and Project membership alone do not approve a Device.
 
 Use **Project members** to change roles or revoke membership, and **Invitations**
 to inspect acceptance or cancel a pending link. Account recovery and session
-revocation remain in **Settings → System**. Guest administrators can manage only
-their permitted Project and Device scope; the operator-only setup and browser
-review shortcuts are not mounted in the guest entry. These controls preserve
-the independent account, Device, membership and compute grants.
+revocation remain in **Settings → System**. A guest Project admin needs
+**Participate in shared Projects** on their browser to change members or
+invitations. Only the Station operator can approve that browser. Account
+access, Device permissions, Project roles and shared compute stay separate.
 
 ## Browser invitation entry
 
@@ -879,8 +911,24 @@ only with the Station owner. Opening the form sends no request. Once
 approved, a Project link opens that Project. A Task link opens its Brief.
 Choose **Chat** to read the discussion. Your own replies are marked **You**.
 When replies are enabled, you can send one from either tab.
+If the [presence preview](#let-a-guest-show-who-is-here) is available, open
+**Here now** to see other guests who chose to appear. You start hidden.
+Sharing your label and showing when you type are separate choices each visit.
 
-Choose **Shared Tasks** to go back to this Project, then **Projects**
+If the last shared model is turned off, Contributors can open **Past answers**
+to read published answers and existing comments. Shared Task agents must
+stay enabled. Comments also need Task review. Switch to **Reply** to keep
+talking with teammates.
+
+To bring another Contributor to an [answer discussion](agent-configuration.md#comment-on-a-shared-answer),
+open **Comments** on a published answer in **Ask agent** or **Past answers**.
+Choose the thread’s link icon. Send the link yourself. It uses the address
+of the Station you opened, so both browsers must be able to reach it.
+The recipient signs in and needs access to that Task, shared answers and
+comments. Station checks the exact publication and focuses the linked thread.
+The link grants no access and opening it sends no message or Agent request.
+
+Choose **Tasks** to go back to this Project, then **Projects**
 to switch Projects. Select a name to open it. The Task always
 opens on Brief, including when you return from the list. When a Task
 becomes unavailable, Station checks access again. Choose **Browse shared
@@ -915,10 +963,10 @@ still cannot open a terminal. Choose **Cancel** to discard an edit or
 reopen **Change access** to confirm the saved choice.
 
 A Commenter waiting on the open Task sees **Can reply** when the room
-confirms the change. Choose **Check reply access** to check immediately.
+confirms the change. Choose **Check access** to check immediately.
 The role comes from **My access**. Only the current Task room can enable replies.
 **Still read-only** means replies remain unavailable. If Station couldn't
-check, choose **Retry reply access**.
+check, choose **Retry access**.
 
 Bookmarking the open Task preserves its destination. Reopening checks the
 current Project and exact publication again. A saved Brief edit appears

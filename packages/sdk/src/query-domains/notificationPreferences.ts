@@ -4,6 +4,7 @@ import {
   type NotificationPreferencesV1,
 } from '@kontourai/station-contracts/notification-preferences';
 import { apiErrorMessage } from '../api-core';
+import type { ApiRequestScope } from '../client/http';
 import { authenticatedFetch } from '../client/http';
 import { rethrowDeadline } from '../client/request-deadline';
 import {
@@ -47,14 +48,19 @@ const lastRevision = new Map<string, string>();
 async function request(
   apiBase: string | undefined,
   init?: RequestInit & { compareAndSwap?: boolean },
+  requestScope?: ApiRequestScope,
 ): Promise<NotificationPreferencesV1> {
-  const base = await resolveApiBase(apiBase);
-  const revision = init?.compareAndSwap ? lastRevision.get(base) : undefined;
+  const base = requestScope?.apiBase ?? (await resolveApiBase(apiBase));
+  const key = requestScope
+    ? JSON.stringify([base, requestScope.authorityKey])
+    : base;
+  const revision = init?.compareAndSwap ? lastRevision.get(key) : undefined;
   const response = await authenticatedFetch(
     `${base}${NOTIFICATION_PREFERENCES_PATH}`,
-    init && {
-      method: init.method,
-      body: init.body,
+    (init || requestScope) && {
+      requestScope,
+      method: init?.method,
+      body: init?.body,
       headers: {
         'Content-Type': 'application/json',
         ...(revision ? { 'If-Match': revision } : {}),
@@ -62,8 +68,8 @@ async function request(
     },
   );
   const etag = response.headers.get('etag');
-  if (etag) lastRevision.set(base, etag);
-  else if (response.status === 412) lastRevision.delete(base);
+  if (etag) lastRevision.set(key, etag);
+  else if (response.status === 412) lastRevision.delete(key);
   // Status first: an older Station answers this path with a plain-text
   // 404, which must surface as a typed error, not a JSON parse failure.
   let result:
@@ -96,8 +102,9 @@ async function request(
 /** How far notifications may interrupt (#2586). */
 export function fetchNotificationPreferences(
   apiBase?: string,
+  requestScope?: ApiRequestScope,
 ): Promise<NotificationPreferencesV1> {
-  return request(apiBase);
+  return request(apiBase, undefined, requestScope);
 }
 
 /**
@@ -122,8 +129,13 @@ export function updateNotificationPreferences(
 export function patchNotificationPreferences(
   patch: NotificationPreferencesPatch,
   apiBase?: string,
+  requestScope?: ApiRequestScope,
 ): Promise<NotificationPreferencesV1> {
-  return request(apiBase, { method: 'PATCH', body: JSON.stringify(patch) });
+  return request(
+    apiBase,
+    { method: 'PATCH', body: JSON.stringify(patch) },
+    requestScope,
+  );
 }
 
 export function useNotificationPreferencesQuery(

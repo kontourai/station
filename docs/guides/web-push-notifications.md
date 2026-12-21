@@ -150,8 +150,8 @@ notification stream and do not trigger push. The authenticated person reads,
 marks read, and dismisses their own entries through the
 [person notification routes](../reference/api.md#person-notifications). The
 first producer is a Project room mention (#4799), shown under **For you** on
-the Notifications page. A per-person notification preference, account-bound
-Device push, other producers and a full inbox view remain future work.
+the Inbox. A per-person notification preference, account-bound Device push,
+other producers and a dedicated private-feed view remain future work.
 
 The router consumes `NOTIFICATION_DELIVERED`. It also handles content changes to
 previously seen, delivered, unread enveloped records on `NOTIFICATION_UPDATED`;
@@ -178,7 +178,12 @@ seconds while there was input in the last two minutes or the document shows a
 chat whose turn is running; the second reason renews at most 60 times (one
 hour) since the last input or window focus, counted per document across all
 of its chats and turns, not per turn. Hiding or unloading a document reports
-`hidden` once, and a document that never reported sends nothing. There are caps of 32 documents per device,
+`hidden` once, and a document that never reported sends nothing. A document
+starts reporting in the first idle period after its first view: one that
+opened on Home's composer waits until that composer paints (at most 30
+seconds), so until then it does not quiet the person's other surfaces
+([`AfterFirstView`](../../src-ui/src/app-shell/AfterFirstView.tsx) in
+`App.tsx`). There are caps of 32 documents per device,
 32 operator tabs, and 256 device streams overall. A document beyond a cap does
 not qualify as live.
 
@@ -187,10 +192,10 @@ and can defer `attention`/`failed`. For an `info`/`done` record that names a
 session, such as a finished turn, a document counts as focused only while it
 shows that session. Its report lists the open chat's ids (`viewingSessionIds`,
 sent as `[]` when no chat is on screen). A document showing another chat
-neither quiets the other surfaces nor skips its own alert. With the
-`project-overview` preview on, a document showing a Project page also counts as
-watching that Project's finished turns (`viewingProjectId`), and each Project's
-notification setting applies to its turn and approval alerts. A client that does
+neither quiets the other surfaces nor skips its own alert. A document showing a
+Project page also counts as
+watching that Project's finished turns (`viewingProjectId`). Project turn and
+approval alerts follow the Station notification settings. A client that does
 not send the field keeps the device-wide rule. A host built before the field
 answers 400, and the client then reports without it
 ([notification delivery](../design/notification-delivery.md#finished-alerts-one-per-completion-episode)). Default escalation is three minutes. It is

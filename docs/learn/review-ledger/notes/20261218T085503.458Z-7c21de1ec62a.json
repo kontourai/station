@@ -1,0 +1,7 @@
+{
+  "revision": "e431dbec2aebb918b872b73cca297e23549fc1a9",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked against the Cold Home first-paint deferral (perf(ui) 170bededa2): Home, the dock inbox and plugin work lanes now load the Tasks board derivation (deriveTaskLane via home-task-status.ts) only when a Tasks read holds a Task, holding Tasks back as a pending read until it loads. Task wording, lanes, lifecycle, ChatDock inbox state and plugin-lane states are unchanged once loaded; no claim on this page describes Task-derivation load timing, so it remains accurate.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

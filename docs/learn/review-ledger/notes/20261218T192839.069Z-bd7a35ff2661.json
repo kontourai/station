@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"packages/monument/README.md","note":"The README's Station-side claims are the Session Control request-key table, delegated-result consumption row and model-runtime composition. This PR's runtime-routes.ts diff only moves security-audit logging into logRuntimeSecurityAudit, which changes none of those.","inputs":["packages/monument/README.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

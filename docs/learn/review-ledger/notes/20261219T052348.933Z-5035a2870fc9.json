@@ -1,0 +1,7 @@
+{
+  "revision": "ce6fce865638765bc1a578f2e566de9e6bc99a42",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked: mobile-chat-composer's reference journey chooses the chat through @ and the Visual assistance off case expects Mention a file or chat; both pass against a fixture UI on this head and the listed rows are unaffected.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

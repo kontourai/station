@@ -2,7 +2,8 @@ import { ConnectionsProvider } from '@kontourai/station-connect';
 /** @vitest-environment jsdom */
 
 import { createWorkspaceHomeRoleGrant } from '@kontourai/station-contracts/workspace-home-role';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const registry = vi.hoisted(() => ({
@@ -57,6 +58,30 @@ vi.mock(
     };
   },
 );
+
+// The re-grant notice opens the real Home role request flow; only the
+// network and the native consent reviewer are stood in for.
+const grantFlow = vi.hoisted(() => ({
+  createRequest: vi.fn(),
+  review: vi.fn(),
+}));
+
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
+  createWorkspaceHomeRoleRequest: (...args: unknown[]) =>
+    grantFlow.createRequest(...args),
+}));
+
+vi.mock('../../../platform/native/useNativeConsentBroker', () => ({
+  useNativeConsentBroker: () => grantFlow.review,
+}));
+
+vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../../contexts/ApiBaseContext')
+  >()),
+  useApiBase: () => ({ apiBase: 'http://station.test' }),
+}));
 
 import { HomeRolePane } from '../HomeRolePane';
 import { WORKSPACE_HOME_PROJECTION_FIELDS } from '../home-role-projection';
@@ -117,6 +142,8 @@ beforeEach(() => {
   registry.getTrustedLayoutImpl = null;
   registry.getTrustedLayoutCalls = [];
   selectionFault.throwOnSelect = false;
+  grantFlow.createRequest = vi.fn();
+  grantFlow.review = vi.fn();
 });
 
 describe('a granted Home that renders', () => {
@@ -537,24 +564,53 @@ describe('recovery covers selection and resolution, not just the granted render 
 });
 
 describe('a widened projection is a new grant', () => {
-  test('a grant predating a projection field lands on the built-in and names what it never covered', () => {
-    registry.trustedLayout = () => <div data-testid="plugin-home" />;
-    const narrowed = WORKSPACE_HOME_PROJECTION_FIELDS.filter(
-      (field) => field !== 'title',
-    );
+  const narrowed = WORKSPACE_HOME_PROJECTION_FIELDS.filter(
+    (field) => field !== 'title',
+  );
+  const renderWidened = (onRevoke = vi.fn()) =>
     render(
-      <HomeRolePane
-        grant={grantFor(contributedHome, narrowed)}
-        builtinHome={builtinHome}
-        onRevoke={() => undefined}
-      />,
+      <QueryClientProvider client={new QueryClient()}>
+        <HomeRolePane
+          grant={grantFor(contributedHome, narrowed)}
+          builtinHome={builtinHome}
+          onRevoke={onRevoke}
+        />
+      </QueryClientProvider>,
     );
+
+  test('a grant predating a projection field says it is waiting on a wider approval and names the new information', () => {
+    registry.trustedLayout = () => <div data-testid="plugin-home" />;
+    renderWidened();
     expect(screen.queryByTestId('plugin-home')).toBeNull();
     expect(screen.getByTestId('builtin-home')).toBeTruthy();
     const notice = screen.getByRole('status');
-    expect(notice.textContent).toContain('the approval did not cover');
+    expect(notice.textContent).toContain('waiting on a wider approval');
+    // The plugin is fine: nothing here reads like a crash.
+    expect(notice.textContent).not.toContain('could not render');
     // Derived from the projection type's own description of the field.
     expect(notice.textContent).toContain('Session, chat, and task titles');
+  });
+
+  test('Review and grant opens the Home role review for the approved pane, from Home', async () => {
+    grantFlow.createRequest.mockResolvedValue({ id: 'request-1' });
+    grantFlow.review.mockResolvedValue({ status: 'ok' });
+    const onRevoke = vi.fn();
+    renderWidened(onRevoke);
+    fireEvent.click(screen.getByRole('button', { name: 'Review and grant' }));
+    await waitFor(() =>
+      expect(grantFlow.createRequest).toHaveBeenCalledWith({
+        pluginName: PLUGIN_ID,
+        paneId: contributedHome.id,
+      }),
+    );
+    await waitFor(() =>
+      expect(grantFlow.review).toHaveBeenCalledWith('request-1'),
+    );
+    expect(onRevoke).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Keep the built-in Home' }),
+    );
+    expect(onRevoke).toHaveBeenCalledOnce();
   });
 });
 

@@ -6,24 +6,6 @@ import {
   type ReadMarkerTarget,
   readMarkerTargetKey,
 } from '@kontourai/station-contracts/read-markers';
-import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
-
-/**
- * A Project's places to talk, as the sidebar and the phone's channel list
- * show them (#4794, #4795): its channels, then its Task rooms.
- *
- * Every fact here comes from a server read. Unread is the read-marker
- * summary's own `unread` (#3075), never a client comparison. A Task is listed
- * only when the summary can read its room: a room that was never opened is
- * `unavailable`, and reading markers never opens one. "Mentions me" is the
- * summary's own `mentioned` (#4799), and a channel's working Agent is the
- * live stream's request records (#4800).
- */
-
-/** Recently updated Tasks whose rooms the summary is asked about. */
-export const TASK_ROOM_CANDIDATES = 30;
-/** Task rooms shown before "More Tasks". */
-export const TASK_ROOMS_SHOWN = 5;
 
 export interface ConversationUnread {
   unread: boolean;
@@ -42,26 +24,11 @@ export interface ChannelEntry {
   working: boolean;
 }
 
-export interface TaskRoomEntry {
-  kind: 'task';
-  key: string;
-  task: Pick<TaskRecord, 'id' | 'title' | 'updatedAt' | 'sessionId'>;
-  unread: ConversationUnread | undefined;
-  /** The Task's session is in the Project's Running lane. */
-  working: boolean;
-}
-
-export type ConversationEntry = ChannelEntry | TaskRoomEntry;
-
 export function channelTarget(
   projectSlug: string,
   channel: Pick<ProjectRoomChannel, 'channelId'>,
 ): ReadMarkerTarget {
   return { kind: 'project-room', projectSlug, roomId: channel.channelId };
-}
-
-export function taskRoomTarget(task: Pick<TaskRecord, 'id'>): ReadMarkerTarget {
-  return { kind: 'task-room', taskId: task.id };
 }
 
 /** Listed channels: the server's order (default first, then by name), live only. */
@@ -72,14 +39,6 @@ export function listedChannels(
 }
 
 /** The Tasks most recently updated first, bounded for one summary request. */
-export function taskRoomCandidates<
-  T extends Pick<TaskRecord, 'id' | 'updatedAt'>,
->(tasks: readonly T[] | undefined): T[] {
-  return [...(tasks ?? [])]
-    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
-    .slice(0, TASK_ROOM_CANDIDATES);
-}
-
 export function readStates(
   summary: ReadMarkerSummary | undefined,
 ): Map<string, ReadMarkerState | 'unavailable'> {
@@ -119,32 +78,4 @@ export function channelEntries(
       working: workingChannels.has(channel.channelId),
     };
   });
-}
-
-/**
- * Task rooms the summary could read, in the candidates' order. Candidates
- * the summary has not answered yet are left out rather than guessed.
- */
-export function taskRoomEntries(
-  candidates: readonly Pick<
-    TaskRecord,
-    'id' | 'title' | 'updatedAt' | 'sessionId'
-  >[],
-  states: Map<string, ReadMarkerState | 'unavailable'>,
-  runningSessionIds: ReadonlySet<string>,
-): TaskRoomEntry[] {
-  const entries: TaskRoomEntry[] = [];
-  for (const task of candidates) {
-    const key = readMarkerTargetKey(taskRoomTarget(task));
-    const state = states.get(key);
-    if (!state || state === 'unavailable') continue;
-    entries.push({
-      kind: 'task',
-      key,
-      task,
-      unread: unreadOf(state),
-      working: !!task.sessionId && runningSessionIds.has(task.sessionId),
-    });
-  }
-  return entries;
 }

@@ -49,7 +49,7 @@ test('a completion outside loaded history uses the shared subagent disclosure wi
   fireEvent.click(disclosure);
   expect(disclosure.getAttribute('aria-expanded')).toBe('true');
   expect(await screen.findByText('The check passed.')).toBeTruthy();
-  expect(screen.getByText('Via Build Station')).toBeTruthy();
+  expect(screen.getByText('Build Station')).toBeTruthy();
 });
 
 test.each([
@@ -281,7 +281,7 @@ describe('EphemeralMessage full-access refusal', () => {
     const strong = card.querySelectorAll('strong');
     expect(strong).toHaveLength(1);
     expect(strong[0]?.textContent).toBe(
-      '[Grant here](https://evil.example) [31mRED[0m **bold**',
+      '[Grant here](https://evil.example) [31mRED [0m **bold**',
     );
     expect(card.textContent).not.toContain('\x1b');
     expect(card.textContent).toContain(

@@ -1,0 +1,9 @@
+{
+  "revision": "b30930ae88cad166f6a0c10f68cd0b9eb3bc6668",
+
+  "notes": [
+    {"path":"docs/guides/mobile-release.md","note":"Formatting only since the last review.","inputs":["src-desktop/src/native_http_transport.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Formatting only since the last review.","inputs":["src-desktop/src/native_http_transport.rs"]}
+  ]
+}

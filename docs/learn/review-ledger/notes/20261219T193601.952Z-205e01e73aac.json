@@ -1,0 +1,7 @@
+{
+  "revision": "941de1bca618b6a87da16805cfecc9b387ab2142",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Removed three keyframes no rule played (loading-spin, sched-pulse, a duplicate spin); Schedule layout and behavior unchanged.","inputs":["src-ui/src/views/ScheduleView.css"]}
+  ]
+}

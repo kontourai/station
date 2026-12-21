@@ -1,0 +1,17 @@
+{
+  "revision": "a3676e355c2411cb21ead31730381e92e573411d",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only claudeToolUseTitles lost its export (it has no caller outside this module); behavior, events and every claim citing this adapter are unchanged since the last recorded review.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Only claudeToolUseTitles lost its export (it has no caller outside this module); behavior, events and every claim citing this adapter are unchanged since the last recorded review.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Only claudeToolUseTitles lost its export (it has no caller outside this module); behavior, events and every claim citing this adapter are unchanged since the last recorded review.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Only claudeToolUseTitles lost its export (it has no caller outside this module); behavior, events and every claim citing this adapter are unchanged since the last recorded review.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Only claudeToolUseTitles lost its export (it has no caller outside this module); behavior, events and every claim citing this adapter are unchanged since the last recorded review.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Only claudeToolUseTitles lost its export (it has no caller outside this module); behavior, events and every claim citing this adapter are unchanged since the last recorded review.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]}
+  ]
+}

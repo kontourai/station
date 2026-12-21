@@ -1,0 +1,7 @@
+{
+  "revision": "d9a03d514ab814945172efd8663b5e6111532e5c",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the Chats-row approval change in chat-dock-inbox-open.spec.ts and ExactRequestInline.tsx: a row folds to one Review line only when it can be answered there; updated the sentence to say read-only rows and rows without displayable content show no controls. Other phone-layout claims unaffected.","inputs":["docs/guides/responsive-ui.md","tests/chat-dock-inbox-open.spec.ts"]}
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "revision": "3732b5f13148e99165e79911e5ad59034f9e5f87",
+
+  "notes": [
+    {"path":"docs/adr/0021-separate-plugin-and-agent-sdk-surfaces.md","note":"Checked the explicit shared-answer-review entry against the SDK separation decision. Browser review requests use the existing transport and leave the root UI and headless Agent entry boundaries intact.","inputs":["docs/adr/0021-separate-plugin-and-agent-sdk-surfaces.md","packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/architecture.md","note":"Verified the new request entry points to SDK source, keeps the public React and Agent entries and peers intact, and still uses the common HTTP transport and contract parsers.","inputs":["docs/architecture.md","packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the combined member route fixture. Runtime composition still owns Project authority, publication access, presence and lesson review, with distinct revocation assertions for each.","inputs":["docs/architecture/module-map.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the SDK export map and collaboration row. The dedicated browser comment client adds no plugin execution privileges and keeps approval and credential enforcement in the kernel.","inputs":["docs/design/extensibility-audit.md","packages/sdk/package.json"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Traced the merged membership tests, shared selection validator and guest review imports. Selection keeps the same event and text limits, sends only explicitly selected feedback and rechecks publication access.","inputs":["docs/design/task-room-agent-requests.md","packages/contracts/src/task-room-work.ts","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts","src-ui/src/views/account/GuestAnswerReview.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The guest view uses the scoped review client with the existing account and answer reference. No Agent configuration, model eligibility or explicit send requirement changed.","inputs":["docs/guides/agent-configuration.md","src-ui/src/views/account/GuestAnswerReview.tsx"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Verified the new comment entry imports the request client directly. The Agent definition and execution entry, published source files, package metadata and peer requirements remain unchanged.","inputs":["docs/guides/agent-development.md","packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Confirmed the root export, host bindings, peer requirements and packaged source tree still match the plugin example. The opt-in review client is independent of plugin setup.","inputs":["docs/guides/build-your-first-plugin.md","packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the combined route tests against both Shared Task agents and Task review. The new presence and lesson scenarios preserve disabled-preview refusal and invalidation of held responses.","inputs":["docs/guides/feature-previews.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Followed the SDK reference link to the dedicated comment client and verified that the publishing origin and signed-in browser requirements remain explicit. No new integration authority is exposed.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The SDK name is unchanged and the guest view imports the documented request subpath. The client still owns transport validation and the view owns query state.","inputs":["docs/patterns/frontend.md"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the SDK transport and contract split to the review routes. The exact publication, actor header, typed refusals, allowed commands and uncertain-write recovery are unchanged.","inputs":["docs/reference/api.md","packages/contracts/src/task-review.ts","packages/sdk/src/client/index.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Compared the extracted limits and recording parser with their original definitions and public re-exports. Checked Task identity, reviewed Agent binding, legacy digest recovery and withdrawal against the merged contract.","inputs":["docs/reference/contracts.md","packages/contracts/src/task-review.ts","packages/contracts/src/task-room-work.ts","packages/contracts/src/task-review-limits.ts","packages/contracts/src/task-review-recording.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the combined role and publication tests and the guest import. Quote, reply, resolve, reopen, selected feedback and revocation still target the same published answer and signed-in account.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts","src-ui/src/views/account/GuestAnswerReview.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified the package export, SDK test and guest view all use the shared-answer-review subpath documented in the example. Result verification remains on client and review methods retain their scope checks.","inputs":["docs/reference/sdk.md","packages/contracts/src/task-review.ts","packages/sdk/package.json","packages/sdk/package.json#/exports","packages/sdk/src/__tests__/shared-answer-review.test.ts","src-ui/src/views/account/GuestAnswerReview.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the guest view and preview settings rows. The client import changes no controls or eligibility, and both previews and current access are still required.","inputs":["docs/user/settings.md","src-ui/src/views/account/GuestAnswerReview.tsx"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Confirmed the reference documents the new browser subpath used by consumer tests. The SDK package boundary and guidance on cancellation and stale authority remain applicable.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md","packages/sdk/package.json#/exports"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked explicit request entries, source files, peers and root exports. The additive browser review subpath uses the existing transport and the canonical SDK reference now shows its import.","inputs":["packages/sdk/README.md","packages/sdk/package.json#/exports"]}
+  ]
+}

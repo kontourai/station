@@ -26,12 +26,35 @@ export interface FeaturePreview extends FeaturePreviewDefinition {
   enabled: boolean;
 }
 
+/** A graduated preview's catalog entry, read from the setting that replaced it. */
+export interface GraduatedFeaturePreviewDefinition {
+  id: string;
+  label: string;
+  description: string;
+  enabled: () => boolean;
+}
+
+export interface GraduatedFeaturePreview {
+  id: string;
+  label: string;
+  description: string;
+  enabled: boolean;
+  graduated: true;
+}
+
 /** A live branch selector owned by one runtime consumer. */
 export interface FeaturePreviewSelector {
   select<T>(branches: { enabled: () => T; disabled: () => T }): T;
 }
 
-type FeaturePreviewState = Record<string, { enabled: boolean }>;
+/**
+ * `migratedTo` marks a retired preview whose choice was carried into the
+ * setting it names (`retired-preview-choices.ts`).
+ */
+type FeaturePreviewState = Record<
+  string,
+  { enabled: boolean; migratedTo?: string }
+>;
 
 class FeaturePreviewStateUnavailableError extends GrantsStoreUnavailableError {
   constructor(
@@ -66,6 +89,20 @@ function stateProblems(value: unknown): string[] {
   return problems;
 }
 
+/** The saved choices, under the cross-process lock the registry also takes. */
+export function featurePreviewStateStore(
+  homeDir: string,
+): GrantsFileStore<FeaturePreviewState> {
+  return new GrantsFileStore<FeaturePreviewState>({
+    filePath: featurePreviewStatePath(homeDir),
+    storeLabel: 'feature-previews',
+    shapeProblems: stateProblems,
+    makeUnavailableError: (path, detail, cause) =>
+      new FeaturePreviewStateUnavailableError(path, detail, { cause }),
+    emptyValue: {},
+  });
+}
+
 /**
  * Owns persisted operator choices and the ephemeral set of live consumers.
  * The latter intentionally is not persisted: persistence may remember a
@@ -77,6 +114,10 @@ export class FeaturePreviewRegistry {
   readonly taskInboxActions: FeaturePreviewSelector;
   readonly stationFleet: FeaturePreviewSelector;
   private readonly consumers = new Map<string, FeaturePreviewDefinition>();
+  private readonly graduatedEntries = new Map<
+    string,
+    GraduatedFeaturePreviewDefinition
+  >();
   private readonly generations = new Map<string, number>();
   private readonly listeners = new Set<
     (id: string, enabled: boolean) => void
@@ -104,6 +145,12 @@ export class FeaturePreviewRegistry {
       label: 'Send and start another',
       description:
         'Send from the chat dock and keep a fresh draft open with the same setup.',
+    });
+    this.rememberConsumer({
+      id: 'citations',
+      label: 'Citations',
+      description:
+        'Cite any chat message or tool output, add a comment to a quote, and cite from the phone selection menu.',
     });
     this.rememberConsumer({
       id: 'draft-references',
@@ -199,7 +246,7 @@ export class FeaturePreviewRegistry {
       id: 'native-attention-badge',
       label: 'iPhone attention badge',
       description:
-        'Show the active Station’s pending Inbox count on the app icon while Station is running. The count can be seen on the Home Screen and can be stale while the app is suspended.',
+        'Show the active Station’s Needs you count on the app icon while Station is running. The count can be seen on the Home Screen and can be stale while the app is suspended.',
     });
     this.rememberConsumer({
       id: 'linux-tray-actions',
@@ -260,14 +307,7 @@ export class FeaturePreviewRegistry {
       label: 'Usage views',
       description: 'Chart recorded usage and save custom views on this device.',
     });
-    this.state = new GrantsFileStore<FeaturePreviewState>({
-      filePath: featurePreviewStatePath(homeDir),
-      storeLabel: 'feature-previews',
-      shapeProblems: stateProblems,
-      makeUnavailableError: (path, detail, cause) =>
-        new FeaturePreviewStateUnavailableError(path, detail, { cause }),
-      emptyValue: {},
-    });
+    this.state = featurePreviewStateStore(homeDir);
   }
 
   /**
@@ -295,6 +335,61 @@ export class FeaturePreviewRegistry {
     }));
   }
 
+  /**
+   * The operator's saved choice for `id`, bound or not: `undefined` when the
+   * home never saved one. For a graduation that carries a retired preview's
+   * choice into its ordinary setting; it never makes a preview offered.
+   * Throws when the stored choices cannot be read.
+   */
+  savedChoice(id: string): boolean | undefined {
+    return this.state.read()[id]?.enabled;
+  }
+
+  /**
+   * Remove a graduated preview's saved choice once its setting holds it, so
+   * the old choice cannot decide again after that setting is cleared. Only a
+   * graduated ID: an offered preview's choice, or one a build binds only
+   * conditionally, is never pruned.
+   */
+  async forgetGraduatedChoice(id: string): Promise<void> {
+    if (!this.graduatedEntries.has(id))
+      throw new Error(`Feature preview '${id}' has not graduated.`);
+    await this.state.mutate(
+      id,
+      (current) => {
+        delete current[id];
+        return current;
+      },
+      { skipUnchanged: true },
+    );
+  }
+
+  /**
+   * Keep a graduated preview in the catalog for clients released before it
+   * graduated, which hide its behavior unless the catalog lists it as on.
+   * `enabled` is read for every catalog answer, so the entry follows the
+   * setting that replaced the switch. The entry has no bind: updating it is
+   * refused as not offered, and selection never reads it.
+   */
+  keepGraduated(entry: GraduatedFeaturePreviewDefinition): void {
+    if (this.consumers.has(entry.id))
+      throw new Error(
+        `Feature preview '${entry.id}' cannot be both offered and graduated.`,
+      );
+    this.graduatedEntries.set(entry.id, entry);
+  }
+
+  /** The compatibility entries {@link keepGraduated} registered, as they read now. */
+  graduated(): GraduatedFeaturePreview[] {
+    return [...this.graduatedEntries.values()].map(
+      ({ enabled, ...definition }) => ({
+        ...definition,
+        enabled: enabled(),
+        graduated: true,
+      }),
+    );
+  }
+
   subscribe(listener: (id: string, enabled: boolean) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -319,6 +414,10 @@ export class FeaturePreviewRegistry {
   }
 
   private rememberConsumer(definition: FeaturePreviewDefinition): void {
+    if (this.graduatedEntries.has(definition.id))
+      throw new Error(
+        `Feature preview '${definition.id}' cannot be both offered and graduated.`,
+      );
     const current = this.consumers.get(definition.id);
     if (current && JSON.stringify(current) !== JSON.stringify(definition)) {
       throw new Error(

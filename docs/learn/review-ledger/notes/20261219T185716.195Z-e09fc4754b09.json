@@ -1,0 +1,7 @@
+{
+  "revision": "a3676e355c2411cb21ead31730381e92e573411d",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"tool-call-runs only stopped exporting isHousekeepingToolCall (no outside caller); the ToolSearch folding and run behavior the chat-composer prose describes are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/tool-call-runs.ts"]}
+  ]
+}

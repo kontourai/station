@@ -37,6 +37,7 @@ import {
   sameScope,
 } from './PersonalTokens';
 import './PeopleSection.css';
+import { ArrowRightGlyph } from '../../components/icons/Glyph';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
 /**
@@ -202,7 +203,10 @@ export function PeopleSection({
       <div tabIndex={-1} className="people">
         <div className="people__intro">
           <details className="people__groups-help">
-            <summary>What each group allows</summary>
+            <summary>
+              <ArrowRightGlyph className="people__groups-help-chevron" />
+              What each group allows
+            </summary>
             <dl>
               {STATION_GROUPS.map((group) => (
                 <div key={group}>

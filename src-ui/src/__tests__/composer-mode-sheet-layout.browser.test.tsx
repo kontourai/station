@@ -3,7 +3,10 @@ import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { waitForPickerPaint } from './approval-picker-fixture';
-import { scrollBrowserFixture } from './scroll-browser-fixture';
+import {
+  captureSettledScreenshot,
+  scrollBrowserFixture,
+} from './scroll-browser-fixture';
 
 // The production picker, opened from a real trigger, with the account state
 // that shows the "save as default" checkbox.
@@ -87,7 +90,7 @@ test('approval picker aligns its controls and toggles Autopilot independently on
           await sheet.getByRole('radio', { name: /^Ask first/ }).isChecked(),
         ).toBe(true);
         await waitForPickerPaint(page);
-        await page.screenshot({ path: `${out}/${width}-${theme}.png` });
+        await captureSettledScreenshot(page, `${out}/${width}-${theme}.png`);
         await hour.click();
         expect(await hour.getAttribute('aria-pressed')).toBe('false');
         expect(await sheet.getByText('Autopilot · Off').isVisible()).toBe(true);

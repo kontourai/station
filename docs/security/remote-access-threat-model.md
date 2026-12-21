@@ -212,7 +212,8 @@ in `operator-passkey-enrollment.test.ts`:
   credential; another browser gets the same answer as for an unknown id.
 - Each registration challenge is single-use (taken before verification, so a
   failed attempt burns it), expires within two minutes, and belongs to one
-  confirmed request. One confirmation enrolls one passkey.
+  confirmed request. One confirmation enrolls at most two passkeys, both
+  within five minutes of the confirmation (D5).
 - The expected origin and RP ID come from the selected approval origin, never from the
   request. User verification is required, attestation is `none`, and a
   cross-origin (framed) ceremony is refused. Every state-changing route also
@@ -525,6 +526,22 @@ the route and provider accept an exact Station-allowed browser Origin for that
 operation only. Missing or untrusted Origins remain refused, and the exception
 does not widen sign-in or other account operations. Account-tied personal tokens
 retain their separate conflict refusal described below.
+
+[Shared Task presence](../reference/api.md#shared-task-presence) uses direct
+account sign-in and an approved, account-bound browser. Its POST remains
+outside the read-only WhoIs exception. Only the exact presence leaf allows a
+guest to change their own visibility. No publication or membership write is
+implied. The service checks the person and Device behind each live visit and
+the reader's authority at delivery. The guest receives a publication-specific
+label and opaque key for each visible peer. Ordinary room joins, Device
+identifiers and draft text stay out of this roster.
+
+Sharing typing discloses **when** someone edits a reply, even to a hidden
+read-only guest. Empty stream hints can also reveal timing. The browser asks
+separately each visit. The server requires a live visible visit, participation
+and Project `discuss`. The typing header negotiates compatibility and grants
+no authority. Activity is a boolean held in memory for up to five seconds
+after the last positive signal. It cannot extend the 30-second visit.
 
 An approved account-bound Device exchange can supersede a Device with the same
 client-instance correlation only when both approved account issuer and subject
@@ -2711,11 +2728,13 @@ machine", and the difference is the residue, stated without softening:
   principals **without** terminal/agent authority (a phone using Developer →
   Logs or a scoped grant that cannot spawn a shell). Agent `read_logs` calls
   require a verified bound session and operator authorization. The operator
-  can grant access through the existing API. When the personal Station preview
-  is on, the owner can approve one query or grant subsequent reads in the same
-  session from the active chat. Chat-approved reads always use redacted output.
-  Station clears the in-memory grant when the session ends or resets, and
-  turning the preview off clears every such grant and cancels open cards.
+  can grant access through the existing API; that standing grant does not
+  read the chat setting. When **Log requests in chat** (`chatServerLogApproval`)
+  is on, on a personal Station, the owner can approve one query or grant
+  subsequent reads in the same session from the active chat. Only the owner
+  in person can change the setting. Chat-approved reads always use redacted
+  output. Station clears the in-memory grant when the session ends or resets,
+  and turning the setting off clears every such grant and cancels open cards.
   Caller-less and weaker-assurance channels cannot use either path.
   Scrubbing the token from PTY/engine env closes the cheaper path that used
   to turn `printenv` into an ephemeral `home-possession` principal.
@@ -2873,6 +2892,47 @@ shell history, or shared note. The preferred bootstrap is an already-authorized
 host confirming a one-time pairing request. Revealing the operator credential
 into Station Connect's masked advanced field is the recovery fallback, not
 normal browser onboarding.
+
+### Pinned local listener and host enrollment (preview, 2026-12-18)
+
+With the `pinned-local-host` Feature Preview on, a personal Station also
+listens on `127.0.0.1` over TLS 1.3. Its certificate is signed by an identity
+key kept in `<STATION_HOME>/security`, so a client that pins that key learns
+from the handshake that it reached this Station and not another program
+holding its port. [How the desktop app trusts a local Station](../design/local-host-trust.md)
+is the design; [What is built](../design/local-host-trust.md#what-is-built)
+lists the implementation and its tests.
+
+Two public routes on that listener issue a credential through
+[host enrollment](../reference/api.md#enroll-a-local-client-preview). The
+caller proves that it can write to the owner-only Station home: it places a
+single-use nonce there and proves it twice within 60 seconds. The routes
+refuse the plain listener, any request that carries a credential, an
+`Origin`, an internal token or a forwarding header, and any request after
+the first for one nonce.
+
+- A `desktop-host` credential holds the authority this document gives the
+  desktop local grant, including native consent. A `cli-host` credential
+  holds `home-possession` locality and never that approval authority.
+- Either kind authenticates only on the pinned listener, under the identity
+  it was issued for, as a bearer, and only if used in the last 90 days. On
+  the plain, Wi-Fi, terminal, voice and consent listeners and through any
+  proxy it is refused as an unknown credential, including on a listener
+  opened while a pinned request was being handled.
+- The `browser` purpose issues no credential. It mints the same
+  single-use launcher sign-in token as the local-grant secret's
+  `pairing/mint-ui-bootstrap`, into the same slot, and the browser redeems
+  it on the ordinary route with its distinct UI-bootstrap mint kind. It
+  needs the same proof of home access, so it gives a caller nothing the
+  local-grant secret did not.
+- The accepted same-user boundary is unchanged: a program running as the
+  Station OS user can read the Station home and could enroll. The preview removes the standing secret a
+  passive reader could copy and authenticates the listener; it does not
+  defend against software the person runs.
+
+With the preview off, the Station creates no identity key, binds no extra
+port and both routes answer `404`. The per-boot local grant is unchanged in
+either case.
 
 ### Server-owned Station peer enrollment
 

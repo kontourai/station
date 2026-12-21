@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"This PR's own edit says deriveTaskLane through buildHomeWorkItems then buildWorkFacts turns openQuestionCount into 'Task · Needs input'; checked against home-task-status.ts (calls deriveTaskLane), task-lane.ts (taskAwaitsAnswer files in needs_you) and work-status.ts (answer rung label). station-control-policy.ts only adds stationControlRouteReturnsNoDelegatedResult for the authority guard, so the page's 'no Station Control tool names them' claims are unaffected.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/tools/station-control-policy.ts"]}
+  ]
+}

@@ -21,6 +21,7 @@ import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { configureRuntimeHttp } from '../../../runtime/bootstrap/runtime-http.js';
+import { ChatHostImagesSetting } from '../../../services/orchestration/chat-host-images-setting.js';
 import type { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EnvironmentSecurityService } from '../../../services/ssh/environment-security-service.js';
 import {
@@ -200,6 +201,7 @@ async function fixture() {
     stored,
     storedConfig: () => configLoader.loadAppConfig(),
     lowerConcurrently,
+    configLoader,
   };
 }
 
@@ -257,8 +259,9 @@ test('the owner can change the approval guardian and a Member cannot overwrite i
 test.each([
   { mcpUiHost: false },
   { registryTrust: { profiles: [] } },
+  { chatServerLogApproval: true },
 ] satisfies Partial<AppConfig>[])(
-  'only an Owner can change Station tool UI and registry trust settings (%j)',
+  'only an Owner can change Station tool UI, registry trust and chat log request settings (%j)',
   async (patch) => {
     const f = await fixture();
     const member = f.pairPhone();
@@ -270,6 +273,47 @@ test.each([
     expect(await f.storedConfig()).toMatchObject(patch);
   },
 );
+
+test('only the owner can turn Chat images from the host off or on, and the setting follows the owner', async () => {
+  const f = await fixture();
+  const member = f.pairPhone();
+  // The runtime's reader over the same home (no saved preview choice).
+  const setting = new ChatHostImagesSetting({
+    readAppConfig: () => f.configLoader.readAppConfigSync(),
+    savedPreviewChoice: () => undefined,
+    forgetSavedPreviewChoice: async () => {},
+    mutateAppConfig: (mutate) => f.configLoader.mutateAppConfig(mutate),
+    logger: { info() {}, warn() {} },
+  });
+  expect(setting.enabled()).toBe(true);
+
+  const refusedOff = await f.save(member.credential, { chatHostImages: false });
+  expect(refusedOff.status).toBe(403);
+  expect(refusedOff.body).toMatchObject({
+    error:
+      'Only this Station’s owner can change its permissions and safety settings.',
+    persisted: false,
+  });
+  expect(setting.enabled()).toBe(true);
+
+  const off = await f.save(f.operator.credential, { chatHostImages: false });
+  expect(off.status).toBe(200);
+  expect((await f.storedConfig()).chatHostImages).toBe(false);
+  expect(setting.enabled()).toBe(false);
+
+  const refusedOn = await f.save(member.credential, { chatHostImages: true });
+  expect(refusedOn.status).toBe(403);
+  expect(setting.enabled()).toBe(false);
+  // Settings round-trips the whole config: the standing value is no change.
+  expect(
+    (await f.save(member.credential, { chatHostImages: false })).status,
+  ).toBe(200);
+
+  expect(
+    (await f.save(f.operator.credential, { chatHostImages: true })).status,
+  ).toBe(200);
+  expect(setting.enabled()).toBe(true);
+});
 
 test("an agent's station-control call, marked or not, cannot raise the Station default to full access", async () => {
   const f = await fixture();

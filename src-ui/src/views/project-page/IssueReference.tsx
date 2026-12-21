@@ -4,7 +4,7 @@ import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { AttachmentGlyph } from '../../components/icons/Glyph';
-import { describeReadFailure, ErrorState } from '../../components/state';
+import { describeWriteFailure, ErrorState } from '../../components/state';
 
 export function IssueReference({
   url,
@@ -64,7 +64,7 @@ export function IssueReference({
         <ErrorState
           variant="compact"
           title="Couldn’t attach link"
-          description={describeReadFailure(attach.error)}
+          description={describeWriteFailure(attach.error, 'attach the link')}
         />
       )}
     </details>

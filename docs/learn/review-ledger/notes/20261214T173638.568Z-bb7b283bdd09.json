@@ -1,0 +1,9 @@
+{
+  "revision": "fa73a7f79b928021868f6a1c273415b41b021b62",
+
+  "notes": [
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the shared Task journey and both captured Chromium tabs. The source projection changed to a list after End. The live helper now waits for the exact rendered item after End and checks the bottom before Home. A focused Chromium fixture drives the same history owner through delayed growth, a new reply and scrolling away. The isolated diagnostic left a 200px gap before the change and no gap after. This is browser evidence only.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/account/GuestTaskHistory.tsx","tests/helpers/guest-task-reading.ts","src-ui/src/views/account/__tests__/GuestTaskHistory.browser.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the guest Chat tab, the bare End key on the message region and New messages through GuestTaskHistory. Late formatting keeps the loaded end in view. User scrolling, changing tabs, a later page and a new checkpoint end that behavior. Role checks, visibility and paging controls are unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/views/account/GuestTaskHistory.tsx"]}
+  ]
+}

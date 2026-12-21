@@ -1,5 +1,8 @@
 import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
-import type { OrchestrationInputOrigin } from '@kontourai/station-contracts/orchestration';
+import type {
+  ConversationOwningAutomation,
+  OrchestrationInputOrigin,
+} from '@kontourai/station-contracts/orchestration';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
@@ -14,6 +17,8 @@ import { engineChipLabel } from '../badges/EngineChip';
 import { FlowGatedChip } from '../flow/FlowGatedChip';
 import { AgentIcon } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
+import { StationRunLabel } from '../StationRunLabel';
+import { AutomationOwnerTag } from './AutomationOwnerTag';
 import { useChildChatTrail } from './ChildChatNavigationContext';
 import { SideChatBackLink, type SideChatParentLink } from './SideChatBackLink';
 
@@ -67,6 +72,8 @@ interface ChatDockActiveIdentityProps {
   onDetails?: () => void;
   /** #5869: an automation chat; shows the "Automation chat" chip. */
   automationHeld?: boolean;
+  /** The Automation that owns this chat; tagged before the agent's name. */
+  automation?: ConversationOwningAutomation;
   agent?: AgentData;
   /**
    * Human label for the model this chat runs, from
@@ -126,6 +133,7 @@ export function ChatDockActiveIdentity({
   onDetails,
   onClose,
   automationHeld = false,
+  automation,
 }: ChatDockActiveIdentityProps) {
   const childTrail = useChildChatTrail();
   const closeTabShortcut = useShortcutDisplay('dock.closeTab');
@@ -256,15 +264,13 @@ export function ChatDockActiveIdentity({
           {parentChat && !childTrail && (
             <SideChatBackLink parent={parentChat} />
           )}
+          {automation && !childTrail && (
+            <AutomationOwnerTag automation={automation} link />
+          )}
           {agentName && !originLabel && (
             <strong className="chat-dock__active-identity-agent">
               {agentName}
             </strong>
-          )}
-          {stationName && (
-            <span className="chat-dock__active-identity-engine">
-              Via {stationName}
-            </span>
           )}
           {engineLabel && (
             <span
@@ -293,6 +299,7 @@ export function ChatDockActiveIdentity({
           </span>
         )}
       </div>
+      {stationName && !childTrail && <StationRunLabel label={stationName} />}
       {onDetails && (
         <button
           type="button"

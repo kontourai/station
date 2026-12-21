@@ -116,3 +116,27 @@ export function commandQueryAt(value: string, cursor?: number): string | null {
     ? trigger.query
     : null;
 }
+
+/**
+ * The `#` query the caret is in, in display offsets. A `#123` that is already
+ * a chosen pull request is not a query.
+ */
+export function pullRequestQueryAt(
+  value: string,
+  cursor: number,
+): { start: number; query: string } | null {
+  const tokens = parseComposerTokens(value);
+  const trigger = detectComposerTrigger(
+    composerDisplayValue(value, tokens),
+    cursor,
+  );
+  if (trigger?.kind !== 'pr') return null;
+  const { start } = trigger.range;
+  if (
+    tokens.some(
+      (token) => start >= token.displayStart && start < token.displayEnd,
+    )
+  )
+    return null;
+  return { start, query: trigger.query };
+}

@@ -7,7 +7,15 @@
  */
 import { join } from 'node:path';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
-import { beforeEach, describe, expect, type Mock, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  type Mock,
+  test,
+  vi,
+} from 'vitest';
 import {
   buildChatHarnessApp,
   type ChatHarnessAgent,
@@ -22,15 +30,22 @@ import {
 } from '../../../knowledge-store/__tests__/memory-claim-fixtures.js';
 import { createMemoryBriefProvider } from '../../../knowledge-store/memory-brief-provider.js';
 import { createNativeForegroundRelay } from '../../../runtime/conversation/native-foreground-invocation.js';
+import { EventStore } from '../../../services/orchestration/event-store.js';
 import { ChatTurnDedupStore } from '../chat-turn-dedup.js';
 
 const makeTempDir = trackTempDirs();
 
 describe('streamPrimaryAgentChat memory brief settlement', () => {
+  let eventStore: EventStore;
   let dedupStore: ChatTurnDedupStore;
   beforeEach(() => {
     const dir = makeTempDir('chat-primary-stream-brief-');
-    dedupStore = new ChatTurnDedupStore(join(dir, 'chat-turn-dedup.json'));
+    eventStore = new EventStore(join(dir, 'chat-turn-dedup.sqlite'));
+    dedupStore = new ChatTurnDedupStore(eventStore);
+  });
+  afterEach(() => {
+    // Release SQLite before trackTempDirs removes the directory on Windows.
+    eventStore.close();
   });
 
   const brief = () => ({

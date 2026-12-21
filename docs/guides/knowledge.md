@@ -55,9 +55,11 @@ own these paths.
 ## Scoped recall preview
 
 Turn on **Scoped recall** in Settings → Advanced → Feature previews.
-Open **Customize → Knowledge**. To add your first file source, choose
-**Connect a source** to open **Your knowledge**. Create the recommended
-store for personal notes or connect a folder you already use.
+Open **Customize → Knowledge**. You can start without a model.
+
+- **Start notes** creates a local store when you have no file sources and can manage them. Choose **Add note** to type or import one.
+- **Connect a source** opens **Your knowledge** for existing files. [Connect a read-only folder](#search-a-live-folder-or-obsidian-vault) to see edits where you already write.
+- **Graph** shows your file sources. Pick one, then choose a title to explore its links. Use **Search** to return to your query.
 
 Start in **Search sources** with a name, a question or a ticket number.
 Station selects all searchable file sources when there are two to 100.
@@ -89,6 +91,26 @@ saving. Station switches to **Text** and looks up the saved record ID
 immediately, even if the index has not caught up. The original stays unchanged and later edits do not sync. This
 is a searchable reference for agents with access. It does not add a rule
 to future conversations.
+
+**Explore the graph.** Dashed lines show which records belong to a source.
+Solid lines show links. **Links to** points to a record the selected note references.
+**Linked from** points back to a note that references it. Look at the selected record
+for its origin and last change. Choose **All records** to return to the list.
+
+Try **Add linked note** on a personal note, then save. The new note points
+back to the original. A compiled record can also point to the records used
+to create it. **Based on** and **Source for** show that connection.
+A read-only Markdown folder can show `[[Launch plan]]` or
+`[Plan](./Launch%20plan.md)` when the destination is unambiguous in that
+folder. Use **Refresh** after editing files. Station never follows a link
+out of the selected source.
+
+The graph checks up to 1,000 records and shows up to 5,000 links.
+A partial graph can omit records and links. A saved note stays in its
+source even if it falls outside the graph.
+It leaves out expired and retired records, private memories, chats and Tasks.
+It shows saved references and supported inline links, so two notes about the
+same topic can appear without a link.
 
 The preview also narrows the Knowledge tools. Project agents can list, read,
 search and capture only in stores attached to their recorded Project ID, subject
@@ -145,8 +167,10 @@ Include a ticket, version or event name such as `INC-874`, `v3.10.1` or
 
 Try **What time does the tram leave?** to look for a departure time.
 Search **tram** to see related notes even if they omit the time. For some
-questions about times, prices, counts and other values, Station checks for
+questions about times, prices, counts, owners and other details, Station checks for
 a possible answer in the excerpt. These checks work mainly in English.
+For some questions, two excerpts from the same source can connect through
+a shared identifier or name. This search match does not create a saved link.
 They can miss paraphrases or match a value that belongs to something else.
 Check the excerpt before relying on it.
 
@@ -169,7 +193,9 @@ its record budget across sources, so narrow a partial search and try again.
 For repeated searches of one source with at least 64 current records,
 Station can keep the last source’s text and word positions in memory.
 It rereads the authorized records and compares their text and headings
-before reusing positions. Larger sources and complex queries can fall back
+before reusing positions. For large batches, Station builds the index over
+successive searches and immediately scans any records it has yet to index.
+Larger sources and complex queries can fall back
 to scanning the text. This adds no files or separate index to maintain.
 
 A folder-only search stays local. Mixed searches send the query to the
@@ -355,10 +381,10 @@ refused ("Station can't scan that folder") and nothing is listed or stored. It h
 you chose while it reads: each file is opened once and checked against what
 the walk saw, and its real location must still lie inside the chosen folder, so
 a path swapped for a link after the walk is not read; a file that grows past
-the size bound while it is read is cut off and skipped. To narrow it, use the exclude patterns
-in the scan dialog under the Project's Files & connections; the button in
-Project settings › Project knowledge scans with no patterns. The scan API and
-`useKnowledgeScanMutation` accept `includePatterns` and `excludePatterns` too.
+the size bound while it is read is cut off and skipped. To narrow the scan, use
+the include or exclude patterns in the scan dialog under **Files → Knowledge**.
+The scan API and `useKnowledgeScanMutation` accept `includePatterns` and
+`excludePatterns` too.
 
 For a concrete example, [browse Station's repository graph](repository-knowledge-graph.md)
 or see [the captured Knowledge Library](../learn/walkthroughs.md#explore-repository-knowledge).
@@ -617,9 +643,10 @@ Choose one set per run.
 | [`--confirmation`](../../scripts/fixtures/knowledge-retrieval-confirmation.json) | 30 | 60 | 25 |
 | [`--challenge`](../../scripts/fixtures/knowledge-retrieval-challenge.json) | 48 | 60 | 36 |
 | [`--replication`](../../scripts/fixtures/knowledge-retrieval-replication.json) | 40 | 47 | 27 |
+| [`--missing`](../../scripts/fixtures/knowledge-retrieval-missing.json) | 66 | 86 | 71 |
 
-All eight sets are synthetic. Separate authors prepared the last six.
-The first four informed development. The last four were first scored after
+All nine sets are synthetic. Separate authors prepared the last seven.
+The first four informed development. The last five were first scored after
 freezing successive versions of the ranking code. Once inspected, use them
 for regression checks. For a fresh blind comparison, set aside new notes
 and questions before changing the ranking.
@@ -997,9 +1024,9 @@ not be implied by a registry switch.
 Note the noun: the thing Station manages is a **knowledge store**; "vault" is reserved for the
 Obsidian-specific folder structure you're pointing it at.
 
-### Project settings → Sources
+### Project Files → Folder and repositories
 
-**Settings → Sources** brings repository resolution and knowledge registrations
+**Folder and repositories** brings repository resolution and knowledge registrations
 into one section. Create a managed store without selecting a folder, or choose a
 supported store format, enter its path on the Station host, check it, and
 connect it. Changing the path or format requires another check. The server
@@ -1041,7 +1068,7 @@ its identifier.
 
 ### Import documents from your computer
 
-In **Settings → Sources → Import documents**, choose a registered default-format
+In **Files → Folder and repositories → Import documents**, choose a registered default-format
 Project store and select Markdown (`.md`, `.markdown`) or plain-text (`.txt`)
 files. Preview text, byte counts and SHA-256 hashes before importing. A selection
 admits up to eight nonempty UTF-8 files, 256 KiB per file and 1 MiB in total.
@@ -1080,7 +1107,7 @@ they do not establish browser rendering or a live model's cited answer.
 
 S3 sources are **disabled by default pending real AWS acceptance**. An operator
 may set `STATION_EXPERIMENTAL_S3_SOURCES=1` before starting Station to expose
-**Settings → Sources → S3 prefixes** and the three S3 Knowledge tools. Local
+**Files → Folder and repositories → S3 prefixes** and the three S3 Knowledge tools. Local
 SDK/transport fixtures do not establish real AWS verification.
 
 Choose a named AWS profile already configured on the Station host, the expected
@@ -1132,13 +1159,11 @@ and [Sources UI](../../src-ui/src/views/project-settings/ProjectS3Sources.tsx)
 own this feature. These sources can coexist with repository and canonical
 document sources; their readiness and permission checks remain independent.
 
-### Project settings → Older documents and migration
+### Project Files → Knowledge
 
-The Project knowledge section keeps the older document upload, indexing and
-migration controls. Store creation and attachment now have one owner:
-**Settings → Sources**. **Manage sources** navigates there through the ordinary
-unsaved-changes guard. These document actions apply immediately rather than
-waiting for the Project settings **Save** button. Removing one document, or
+The **Knowledge** section holds document upload, indexing and migration.
+Open **Folder and repositories** on the same tab to register or attach a
+store. Document actions apply immediately. Removing one document, or
 every document with **Remove all**, first asks for confirmation. Failed reads
 offer **Retry**; upload failures name the affected files while remaining files
 continue. Indexing and removal failures remain visible in the section.
@@ -1221,11 +1246,25 @@ label.
 
 ## Meeting notes: capture and recall
 
-**Meeting Notes** (`examples/meeting-notes/`) is the first real app built on the store/index model
-above — Knowledge K5 (issue #203). It is an installable plugin, not core: everything it does goes
-through the two layers this guide already describes (Kit records in a knowledge store, a
-retrieval index for search) plus one optional addition, a Neo4j-backed graph view. Read this section
-as a worked example of the store/index model, not a third layer.
+For the [Kontour AI app](./plugins.md#kontour-ai), install **Meeting Notes**
+from **Apps → Discover**. In **Library → Graph view**, choose a knowledge
+store. **Station (built in)** shows the store's records and links. An empty
+store shows how to add the first transcript in **Capture**. Select a record
+by title to open it. The first two records show a connector only if they
+are linked. Larger graphs also support selection directly on the graph.
+
+**Graph source → Neo4j® database (optional)** reads a separate copy.
+If the database is disconnected, choose **Use Station graph** to return to
+current records. With a connection, **Sync to database** copies record IDs,
+titles, types, categories and links for the selected store. Titles can be
+private. Switching stores returns to Station. See the
+[versioned app guide](https://github.com/kontourai/station-plugins/blob/meeting-notes-v1.2.0/README.md#graph-view)
+for recording, the browser companion and sharing choices.
+
+The rest of this section walks through the older **Meeting Notes** developer
+example in `examples/meeting-notes/`. It uses the same plugin ID as the
+catalog app. Use a separate development instance to try it. Its text capture
+and graph controls differ from the catalog app.
 
 ### Install it
 

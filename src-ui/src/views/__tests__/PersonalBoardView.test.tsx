@@ -56,10 +56,6 @@ const boardQuery = vi.hoisted(() => ({
   },
 }));
 
-const navigate = vi.fn();
-vi.mock('../../contexts/NavigationContext', () => ({
-  useNavigation: () => ({ navigate }),
-}));
 vi.mock('@kontourai/station-sdk', () => ({
   useAgentsQuery: () => ({
     data: [
@@ -79,7 +75,20 @@ vi.mock('@kontourai/station-sdk', () => ({
   usePersonalLayoutQuery: () => ({ ...boardQuery.state, refetch: vi.fn() }),
 }));
 
+const route = vi.hoisted(() => ({
+  activeTab: '',
+  updateParams: vi.fn(),
+  navigate: vi.fn(),
+}));
+vi.mock('../../contexts/NavigationContext', () => ({
+  useNavigation: (select?: (state: typeof route) => string) =>
+    select ? select(route) : route,
+  useNavigationActions: () => route,
+}));
+
 const rendered = vi.hoisted(() => ({
+  activeTabId: undefined as string | undefined,
+  onTabChange: undefined as ((tab: string) => void) | undefined,
   layout: undefined as any,
   canLaunchPrompts: 'unset' as unknown,
   showIdentity: 'unset' as unknown,
@@ -101,14 +110,20 @@ vi.mock('../../core/SDKAdapter', () => ({
 vi.mock('../../layouts', () => ({
   LayoutRenderer: ({
     layout,
+    activeTabId,
+    onTabChange,
     canLaunchPrompts,
     showIdentity,
   }: {
     layout: unknown;
+    activeTabId?: string;
+    onTabChange?: (tab: string) => void;
     canLaunchPrompts?: boolean;
     showIdentity?: boolean;
   }) => {
     rendered.layout = layout;
+    rendered.activeTabId = activeTabId;
+    rendered.onTabChange = onTabChange;
     rendered.canLaunchPrompts = canLaunchPrompts;
     rendered.showIdentity = showIdentity;
     return <div data-testid="layout-renderer" />;
@@ -118,6 +133,32 @@ vi.mock('../../layouts', () => ({
 import { PersonalBoardView } from '../PersonalBoardView';
 
 describe('PersonalBoardView (#2062, #2082)', () => {
+  test('links can reopen a different tab on the mounted Board and stale links fall back safely', () => {
+    boardQuery.state = {
+      data: {
+        slug: 'notes',
+        name: 'Notes',
+        config: {
+          tabs: [
+            { id: 'write', label: 'Write', component: 'editor' },
+            { id: 'read', label: 'Read', component: 'reader' },
+          ],
+        },
+      },
+      isLoading: false,
+      error: undefined,
+    };
+    route.activeTab = 'read';
+    const view = render(<PersonalBoardView boardSlug="notes" />);
+    expect(rendered.activeTabId).toBe('read');
+    rendered.onTabChange?.('write');
+    expect(route.updateParams).toHaveBeenCalledWith({ tab: 'write' });
+    route.activeTab = 'removed';
+    view.rerender(<PersonalBoardView boardSlug="notes" />);
+    expect(rendered.activeTabId).toBe('write');
+    route.activeTab = '';
+  });
+
   test('renders the Board through the shared layout renderer', () => {
     boardQuery.state = {
       data: {
@@ -178,7 +219,7 @@ describe('PersonalBoardView (#2062, #2082)', () => {
     // #5463: the app bar names the app, and a chat it starts says so.
     expect(rendered.showIdentity).toBe(true);
     screen.getByRole('button', { name: 'Connect a model' }).click();
-    expect(navigate).toHaveBeenCalledWith('/connections/models');
+    expect(route.navigate).toHaveBeenCalledWith('/connections/models');
     expect(rendered.appName).toBe('Drops');
     expect(
       screen.queryByRole('button', { name: 'Build dashboard' }),

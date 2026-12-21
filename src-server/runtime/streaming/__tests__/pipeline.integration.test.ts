@@ -110,7 +110,7 @@ describe('StreamPipeline Integration', () => {
     const joined = (type: string) =>
       result
         .filter((chunk) => chunk.type === type)
-        .map((chunk) => chunk.text)
+        .map((chunk) => ('text' in chunk ? chunk.text : undefined))
         .join('');
     expect(joined('text-delta')).toBe('Start middle end');
     expect(joined('reasoning-delta')).toBe('plan');

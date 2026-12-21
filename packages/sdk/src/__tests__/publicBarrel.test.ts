@@ -110,6 +110,8 @@ const INTERNAL_QUERY_DOMAINS: Record<string, string> = {
     'Published on the linked-conversation-history-query subpath for paired-device history only.',
   externalSessionHistory:
     'Published only from the documented external-session-history-query subpath for owner-scoped history discovery and import.',
+  externalSessionHistorySettings:
+    'Published only from the documented external-session-history-settings-query subpath for the owner-only Third-party history setting, apart from the history browser so the two surfaces share no chunk.',
   learningReview:
     'Published only from the documented learning-review-query subpath; keep scoped owner lifecycle reads and mutations outside the eager root entry.',
   monitoring:

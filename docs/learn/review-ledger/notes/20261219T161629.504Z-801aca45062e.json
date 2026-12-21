@@ -1,0 +1,7 @@
+{
+  "revision": "22dbcd77f6dff466d656112d48fee8416f12290f",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the Setup inspector description against ChatInspectorSetup.tsx (agent, model and account, folder, tool servers, Chat and voice settings link; reasoning/tool-detail quick controls removed). ChatDock, ChatDockModalStack, ConversationReader and ChildWorkTranscript only dropped toggle props; work-facts only words the running tool, which this guide does not describe.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockModalStack.tsx","src-ui/src/components/conversation/ConversationReader.tsx","src-ui/src/views/home/work-facts.ts","src-ui/src/workspace-panes/agents/ChildWorkTranscript.tsx"]}
+  ]
+}

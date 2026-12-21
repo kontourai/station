@@ -32,7 +32,7 @@ const sessionFixture = (
         <button onClick={()=>setHeight(h=>h+100)}>Grow</button><button onClick={()=>{setIdentity('next');setReady(false);setHeight(200)}}>Switch session</button><button onClick={()=>{setReady(true);setHeight(2400)}}>Load</button>
         <div id="scroll" tabIndex={0} ref={scrollRef} style={{height:300,overflow:'auto'}}>
           <div id="above" style={{height:${sibling === 'above' ? 200 : 0}}}/>
-          {mounted && <ChatMessageList activeSession={session} fontSize={14} showReasoning={false} showToolDetails={false}
+          {mounted && <ChatMessageList activeSession={session} fontSize={14} showReasoning={false}
             externalScrollContainerRef={scrollRef} preserveReading={${preserveReading}} emptyState={<div id="content" style={{height}}/>}/> }
           <div id="below" style={{height:${sibling === 'below' ? 200 : 0}}}/>
         </div>
@@ -88,6 +88,14 @@ async function finishGrowth(page: Page) {
   );
 }
 
+/**
+ * Whether the reader has left the end, so the tail is not followed: the
+ * list's own mark on its transcript. Scroll to bottom cannot say it, since it
+ * waits for the end to be far below the reader.
+ */
+const followPaused = (page: Page) =>
+  page.locator('.chat-messages[data-reader-away]').isVisible();
+
 async function tailGap(page: Page, selector = '#scroll') {
   return page
     .locator(selector)
@@ -108,9 +116,7 @@ test('a small upward wheel pauses transcript follow until the reader reaches the
     await page.waitForFunction(
       () => document.querySelector('#scroll')?.scrollTop === 1688,
     );
-    expect(
-      await page.getByRole('button', { name: 'Scroll to bottom' }).isVisible(),
-    ).toBe(true);
+    expect(await followPaused(page)).toBe(true);
     await page.waitForTimeout(250);
     await page.getByRole('button', { name: 'Grow' }).click();
     expect(
@@ -165,11 +171,7 @@ test.each(['ArrowUp', 'PageUp', 'Home'])(
       expect(
         await page.locator('#scroll').evaluate((element) => element.scrollTop),
       ).toBeLessThanOrEqual(1640);
-      expect(
-        await page
-          .getByRole('button', { name: 'Scroll to bottom' })
-          .isVisible(),
-      ).toBe(true);
+      expect(await followPaused(page)).toBe(true);
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
@@ -227,9 +229,7 @@ test('AttachedSessionDetail resumes following when wheeled back to the bottom du
           requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
         ),
     );
-    expect(
-      await page.getByRole('button', { name: 'Scroll to bottom' }).isVisible(),
-    ).toBe(false);
+    expect(await followPaused(page)).toBe(false);
     // Interleave one resize before the hook receives two of the native tail
     // scrolls, so tail intent cannot depend on timer luck.
     await page.locator('#scroll').evaluate((element) => {
@@ -275,11 +275,7 @@ test('AttachedSessionDetail resumes following when wheeled back to the bottom du
           await page.locator('#scroll').getAttribute('data-interleave'),
         ).toBe('false');
       expect(await tailGap(page)).toBe(0);
-      expect(
-        await page
-          .getByRole('button', { name: 'Scroll to bottom' })
-          .isVisible(),
-      ).toBe(false);
+      expect(await followPaused(page)).toBe(false);
     }
     await finishGrowth(page);
     expect(await tailGap(page)).toBe(0);
@@ -315,9 +311,7 @@ test('a 30px upward wheel escapes follow during growth', async () => {
     expect(
       await page.locator('#scroll').evaluate((element) => element.scrollTop),
     ).toBe(Number(readerTop));
-    expect(
-      await page.getByRole('button', { name: 'Scroll to bottom' }).isVisible(),
-    ).toBe(true);
+    expect(await followPaused(page)).toBe(true);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
@@ -511,9 +505,7 @@ test('a paused reader stays within the growing row without resuming follow', asy
       .evaluate((element) => element.scrollTop);
     expect(retainedTop).toBeGreaterThanOrEqual(1688);
     expect(retainedTop).toBeLessThanOrEqual(1708);
-    expect(
-      await page.getByRole('button', { name: 'Scroll to bottom' }).isVisible(),
-    ).toBe(true);
+    expect(await followPaused(page)).toBe(true);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
@@ -540,9 +532,7 @@ test('a new session still opens at the tail after its loading content clamps the
     expect(
       await page.locator('#scroll').evaluate((element) => element.scrollTop),
     ).toBe(2100);
-    expect(
-      await page.getByRole('button', { name: 'Scroll to bottom' }).isVisible(),
-    ).toBe(false);
+    expect(await followPaused(page)).toBe(false);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
@@ -569,11 +559,7 @@ test.each(['above', 'below'] as const)(
             requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
           ),
       );
-      expect(
-        await page
-          .getByRole('button', { name: 'Scroll to bottom' })
-          .isVisible(),
-      ).toBe(false);
+      expect(await followPaused(page)).toBe(false);
       await page.getByRole('button', { name: 'Grow' }).click();
       expect(await tailGap(page)).toBe(0);
       // Newly mounted errors/attention/details are outside the transcript ref.
@@ -603,9 +589,7 @@ test('a one-pixel ArrowDown reaching the old tail resumes follow across interlea
   });
   try {
     expect(await tailGap(page)).toBe(1);
-    expect(
-      await page.getByRole('button', { name: 'Scroll to bottom' }).isVisible(),
-    ).toBe(true);
+    expect(await followPaused(page)).toBe(true);
     await page.locator('#scroll').focus();
     await page.locator('#scroll').evaluate((scroll) => {
       window.addEventListener(
@@ -631,9 +615,7 @@ test('a one-pixel ArrowDown reaching the old tail resumes follow across interlea
         'true',
     );
     expect(await tailGap(page)).toBe(0);
-    expect(
-      await page.getByRole('button', { name: 'Scroll to bottom' }).isVisible(),
-    ).toBe(false);
+    expect(await followPaused(page)).toBe(false);
     await startGrowth(page, 100, 3);
     await finishGrowth(page);
     expect(await tailGap(page)).toBe(0);
@@ -664,27 +646,15 @@ test.each([
         (up) => document.querySelector('#scroll')?.scrollTop === 1700 - up,
         up,
       );
-      expect(
-        await page
-          .getByRole('button', { name: 'Scroll to bottom' })
-          .isVisible(),
-      ).toBe(true);
+      expect(await followPaused(page)).toBe(true);
       await startGrowth(page, interval, ticks);
       await page.keyboard.press(key);
       await page.waitForTimeout(500);
       expect(await tailGap(page)).toBe(0);
-      expect(
-        await page
-          .getByRole('button', { name: 'Scroll to bottom' })
-          .isVisible(),
-      ).toBe(false);
+      expect(await followPaused(page)).toBe(false);
       await finishGrowth(page);
       expect(await tailGap(page)).toBe(0);
-      expect(
-        await page
-          .getByRole('button', { name: 'Scroll to bottom' })
-          .isVisible(),
-      ).toBe(false);
+      expect(await followPaused(page)).toBe(false);
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
@@ -707,9 +677,7 @@ test('DOM growth keeps follow pinned at the next microtask before ResizeObserver
         return scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight;
       });
     expect(gap).toBe(0);
-    expect(
-      await page.getByRole('button', { name: 'Scroll to bottom' }).isVisible(),
-    ).toBe(false);
+    expect(await followPaused(page)).toBe(false);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
@@ -741,20 +709,12 @@ test.each(['above', 'below'] as const)(
       const pausedTop = await page
         .locator('#scroll')
         .evaluate((element) => element.scrollTop);
-      expect(
-        await page
-          .getByRole('button', { name: 'Scroll to bottom' })
-          .isVisible(),
-      ).toBe(true);
+      expect(await followPaused(page)).toBe(true);
       await page.getByRole('button', { name: 'Grow' }).click();
       expect(
         await page.locator('#scroll').evaluate((element) => element.scrollTop),
       ).toBe(pausedTop);
-      expect(
-        await page
-          .getByRole('button', { name: 'Scroll to bottom' })
-          .isVisible(),
-      ).toBe(true);
+      expect(await followPaused(page)).toBe(true);
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
@@ -795,9 +755,7 @@ test('an upward wheel pauses follow when DOM growth interleaves before its scrol
     expect(
       await page.locator('#scroll').evaluate((scroll) => scroll.scrollTop),
     ).toBe(1688);
-    expect(
-      await page.getByRole('button', { name: 'Scroll to bottom' }).isVisible(),
-    ).toBe(true);
+    expect(await followPaused(page)).toBe(true);
     await page.getByRole('button', { name: 'Grow' }).click();
     expect(
       await page.locator('#scroll').evaluate((scroll) => scroll.scrollTop),

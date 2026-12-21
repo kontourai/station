@@ -1,0 +1,11 @@
+{
+  "revision": "a8da51175dcacd2e7da4467df74ba0320978441d",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"API reference gains the pull request references route; linked pages still accurate","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"API reference gains the pull request references route; linked pages still accurate","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"API reference gains the pull request references route; linked pages still accurate","inputs":["docs/reference/api.md"]}
+  ]
+}

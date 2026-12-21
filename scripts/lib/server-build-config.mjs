@@ -73,6 +73,4 @@ export const STATION_SERVER_EXTERNALS = [
   // the @kontourai/flow / flow-agents precedent above.
   '@voltagent/core',
   '@voltagent/logger',
-  '@voltagent/server-core',
-  '@voltagent/server-hono',
 ];

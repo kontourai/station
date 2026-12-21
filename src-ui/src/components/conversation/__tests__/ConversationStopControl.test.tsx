@@ -6,6 +6,7 @@
  * `iconLabel` gives a row the round button under its own name.
  */
 
+import { ChatHttpError } from '@kontourai/station-sdk/client';
 import {
   cleanup,
   fireEvent,
@@ -118,4 +119,32 @@ test('a pending stop says it is waiting, in place of the row’s name', () => {
   expect(
     screen.queryByRole('button', { name: 'Stop Survey the repo' }),
   ).toBeNull();
+});
+
+test('a refused stop says Station refused to stop it, not that a message was refused', async () => {
+  const refused = () => Promise.reject(new ChatHttpError(403, 'forbidden'));
+  render(<ConversationStopControl onCancel={refused} />);
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Stop the current turn' }),
+  );
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'Station refused to stop the turn.',
+  );
+  cleanup();
+  render(
+    <ConversationStopControl
+      intent={{ kind: 'task', name: 'Nightly audit' }}
+      onCancel={refused}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+  fireEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: 'Stop',
+    }),
+  );
+  await within(screen.getByRole('alertdialog')).findByText(
+    'Station refused to stop the task.',
+  );
+  expect(screen.queryByText(/accept this message/)).toBeNull();
 });

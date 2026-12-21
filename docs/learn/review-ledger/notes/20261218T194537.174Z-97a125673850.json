@@ -1,0 +1,19 @@
+{
+  "revision": "7452c2d4ba15de680e57eb8d68140c5817c85a5e",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Formatter-only rewrap of streamMessage's indeterminate-refusal condition onto one line; no behavior or claim changes.","inputs":["packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Formatter-only rewrap of streamMessage's indeterminate-refusal condition onto one line; no behavior or claim changes.","inputs":["packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Formatter-only rewrap of streamMessage's indeterminate-refusal condition onto one line; no behavior or claim changes.","inputs":["packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"Formatter-only rewrap of streamMessage's indeterminate-refusal condition onto one line; no behavior or claim changes.","inputs":["packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"examples/knowledge-docs-starter/README.md","note":"Formatter-only rewrap of streamMessage's indeterminate-refusal condition onto one line; no behavior or claim changes.","inputs":["packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Formatter-only rewrap of streamMessage's indeterminate-refusal condition onto one line; no behavior or claim changes.","inputs":["packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Formatter-only rewrap of streamMessage's indeterminate-refusal condition onto one line; no behavior or claim changes.","inputs":["packages/sdk/src/api-agent-runtime.ts"]}
+  ]
+}

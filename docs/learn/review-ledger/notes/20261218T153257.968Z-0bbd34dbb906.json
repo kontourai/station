@@ -1,0 +1,11 @@
+{
+  "revision": "a8da51175dcacd2e7da4467df74ba0320978441d",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Settings lists the Pull request references preview; nothing else changes","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Settings lists the Pull request references preview; nothing else changes","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Settings lists the Pull request references preview; nothing else changes","inputs":["docs/user/settings.md"]}
+  ]
+}

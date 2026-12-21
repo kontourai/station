@@ -2,12 +2,22 @@ import {
   type KnowledgeStoreRoot,
   MARKDOWN_FOLDER_ADAPTER_ID,
 } from '@kontourai/station-contracts/knowledge-store';
-import { useKnowledgeRootsQuery } from '@kontourai/station-sdk';
+import {
+  useCreateKnowledgeRootMutation,
+  useKnowledgeRootsQuery,
+  useKnowledgeSourceCapabilitiesQuery,
+} from '@kontourai/station-sdk';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { Button } from '../components/Button';
 import { InlineLink } from '../components/InlineLink';
+import {
+  BranchGlyph,
+  FolderGlyph,
+  RefreshGlyph,
+  SearchGlyph,
+} from '../components/icons/Glyph';
 import {
   canAddPersonalNote,
   canSearchText,
@@ -15,6 +25,7 @@ import {
 } from '../components/KnowledgeSourceSearch';
 import { PageSection } from '../components/PageSection';
 import { ErrorState, Skeleton } from '../components/state';
+import { KnowledgeMap, MapBranches } from './KnowledgeMap';
 
 type Registered = KnowledgeStoreRoot & { registrationId: string };
 type PanelProps = { authority: ApiRequestScope; indexReady: boolean };
@@ -56,6 +67,35 @@ export function useKnowledgeSources(
   };
 }
 
+function StartNotes({ authority }: { authority: ApiRequestScope }) {
+  const capabilities = useKnowledgeSourceCapabilitiesQuery(authority);
+  const create = useCreateKnowledgeRootMutation(authority);
+  if (capabilities.isError || !capabilities.data?.canManageSources) return null;
+  return (
+    <>
+      <Button
+        variant="primary"
+        disabled={create.isPending || create.isSuccess}
+        onClick={() =>
+          create.mutate({
+            scope: { kind: 'personal' },
+            adapterId: 'kit-default-store',
+          })
+        }
+      >
+        {create.isPending ? 'Creating…' : 'Start notes'}
+      </Button>
+      {create.isError && (
+        <ErrorState
+          variant="compact"
+          title="Couldn’t start personal notes"
+          action={<Button onClick={() => create.reset()}>Dismiss</Button>}
+        />
+      )}
+    </>
+  );
+}
+
 export function KnowledgeSearchPanel({
   sources,
   indexReady,
@@ -65,10 +105,17 @@ export function KnowledgeSearchPanel({
 }) {
   const [editing, setEditing] = useState(false);
   const { authority, roots, query } = sources;
-  const refresh = () => void query.refetch();
+  const [graph, setGraph] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const mapped = graph && roots.some(canSearchText);
+  const refresh = async () => {
+    // Remount before refreshing so a draft opened during the request survives.
+    setRevision((value) => value + 1);
+    await query.refetch();
+  };
   return (
     <PageSection
-      title="Search sources"
+      title={mapped ? 'Source graph' : 'Search sources'}
       region
       className={
         sources.needsSetup ? 'page-section--embedded' : 'knowledge-search-panel'
@@ -84,13 +131,23 @@ export function KnowledgeSearchPanel({
         ) : (
           !query.isError &&
           roots.length > 0 && (
-            <Button
-              variant="ghost"
-              onClick={refresh}
-              disabled={editing || query.isFetching}
-            >
-              Refresh
-            </Button>
+            <>
+              {roots.some(canSearchText) && (
+                <Button disabled={editing} onClick={() => setGraph(!mapped)}>
+                  {mapped ? <SearchGlyph /> : <BranchGlyph />}
+                  {mapped ? 'Search' : 'Graph'}
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                onClick={refresh}
+                aria-label="Refresh"
+                title="Refresh"
+                disabled={editing || query.isFetching}
+              >
+                <RefreshGlyph />
+              </Button>
+            </>
           )
         )
       }
@@ -110,6 +167,8 @@ export function KnowledgeSearchPanel({
             authority.authorityKey,
             sources.needsSetup,
           ])}
+          graph={mapped}
+          revision={revision}
           editing={editing}
           onEditingChange={setEditing}
           roots={roots}
@@ -122,12 +181,16 @@ export function KnowledgeSearchPanel({
 }
 
 function SourcePicker({
+  graph,
+  revision,
   editing,
   onEditingChange,
   roots,
   authority,
   indexReady,
 }: PanelProps & {
+  graph: boolean;
+  revision: number;
   roots: Registered[];
   editing: boolean;
   onEditingChange: (editing: boolean) => void;
@@ -164,15 +227,22 @@ function SourcePicker({
     return labels.get(name)! > 1 ? `${name} · ${item.id}` : name;
   }
   return (
-    <div className="knowledge-source-picker">
+    <div className="knowledge-source-picker" data-graph={graph}>
+      {roots.length === 0 && <StartNotes authority={authority} />}
       <Select
-        aria-label="Knowledge source"
+        aria-label={graph ? 'Graph source' : 'Knowledge source'}
         disabled={editing}
         title={root && sourceName(root)}
-        value={missing ? '' : selected}
+        value={
+          missing
+            ? ''
+            : graph && (workspace || indexedOnly)
+              ? (group ?? '')
+              : selected
+        }
         onChange={(event) => setSelected(event.target.value)}
       >
-        {missing && (
+        {(missing || (graph && !group && (workspace || indexedOnly))) && (
           <option value="" disabled>
             Choose a source
           </option>
@@ -185,45 +255,81 @@ function SourcePicker({
             ({direct.length})
           </option>
         )}
-        {roots.map((item) => (
+        {(graph ? direct : roots).map((item) => (
           <option key={selection(item)} value={selection(item)}>
             {sourceName(item)}
           </option>
         ))}
-        <option value="tasks">Tasks</option>
-        <option value="messages">Chat messages</option>
+        {!graph && <option value="tasks">Tasks</option>}
+        {!graph && <option value="messages">Chat messages</option>}
       </Select>
-      {missing ? (
-        <p role="status">Source changed. Choose a source to continue.</p>
-      ) : indexedOnly && !indexReady ? (
-        <p role="status">Choose a search model to use the index.</p>
-      ) : (
-        <SourceSearch
-          selectionKey={selected}
-          onEditingChange={onEditingChange}
-          // Pin the draft to its destination so unrelated source refreshes
-          // cannot unmount the editor.
-          onBeginNote={
-            personal ? () => setSelected(selection(personal)) : undefined
-          }
-          targets={targets.map((item) => ({
-            rootId: item.id,
-            scope: item.scope.kind,
-            registrationId: item.registrationId,
-            label: sourceName(item),
-            canAddNote: canAddPersonalNote(item),
-          }))}
-          authority={authority}
-          mode={workspace ? selected : indexedOnly ? 'indexed' : 'local'}
-          allowIndex={
-            !indexedOnly &&
-            indexReady &&
-            targets.some(
-              (item) => item.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID,
-            )
-          }
-        />
+      {graph && (
+        <div className="knowledge-map-panel">
+          {missing ? (
+            <p role="status">Source changed. Choose a source to continue.</p>
+          ) : root && canSearchText(root) ? (
+            <KnowledgeMap
+              key={JSON.stringify([selected, revision])}
+              authority={authority}
+              root={root}
+              onEditingChange={onEditingChange}
+            />
+          ) : (
+            <MapBranches
+              hub={
+                <>
+                  <FolderGlyph />
+                  <strong>Choose a source</strong>
+                </>
+              }
+              branches={direct.map((item) => ({
+                key: selection(item),
+                title: sourceName(item),
+                detail:
+                  item.adapterId === MARKDOWN_FOLDER_ADAPTER_ID
+                    ? 'Read-only folder'
+                    : item.adapterId === 'kit-obsidian-store'
+                      ? 'Obsidian'
+                      : 'Station notes',
+                open: () => setSelected(selection(item)),
+              }))}
+            />
+          )}
+        </div>
       )}
+      <div className="knowledge-source-fields" hidden={graph}>
+        {missing ? (
+          <p role="status">Source changed. Choose a source to continue.</p>
+        ) : indexedOnly && !indexReady ? (
+          <p role="status">Choose a search model to use the index.</p>
+        ) : (
+          <SourceSearch
+            selectionKey={selected}
+            onEditingChange={onEditingChange}
+            // Pin the draft to its destination so unrelated source refreshes
+            // cannot unmount the editor.
+            onBeginNote={
+              personal ? () => setSelected(selection(personal)) : undefined
+            }
+            targets={targets.map((item) => ({
+              rootId: item.id,
+              scope: item.scope.kind,
+              registrationId: item.registrationId,
+              label: sourceName(item),
+              canAddNote: canAddPersonalNote(item),
+            }))}
+            authority={authority}
+            mode={workspace ? selected : indexedOnly ? 'indexed' : 'local'}
+            allowIndex={
+              !indexedOnly &&
+              indexReady &&
+              targets.some(
+                (item) => item.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID,
+              )
+            }
+          />
+        )}
+      </div>
     </div>
   );
 }

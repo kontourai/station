@@ -10,6 +10,27 @@ export interface PullRequestLinkIdentity {
   ref: string;
 }
 
+/**
+ * How a forge names and numbers a change request: a GitLab merge request is
+ * `!42` ("MR"), a GitHub pull request `#42` ("PR"). Any other provider reads
+ * as a pull request. Surfaces take the words from here rather than writing
+ * `#` themselves (#4834).
+ */
+export interface PullRequestWording {
+  /** The number as the forge writes it: `!42` or `#42`. */
+  reference: string;
+  noun: 'merge request' | 'pull request';
+  abbreviation: 'MR' | 'PR';
+}
+
+export function pullRequestWording(
+  link: Pick<PullRequestLinkIdentity, 'provider' | 'ref'>,
+): PullRequestWording {
+  return link.provider.toLowerCase() === 'gitlab'
+    ? { reference: `!${link.ref}`, noun: 'merge request', abbreviation: 'MR' }
+    : { reference: `#${link.ref}`, noun: 'pull request', abbreviation: 'PR' };
+}
+
 export interface ConversationPullRequestLink extends PullRequestLinkIdentity {
   source: ConversationPullRequestLinkSource;
   linkedAt?: string;

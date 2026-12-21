@@ -1,0 +1,13 @@
+{
+  "revision": "68d047d40f29f718f0265c86343cae788ed88f6c",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Reviewed the Gallery capture and fixture lifecycle against the citing guides and context records. Each Factory rehearsal attempt now owns and removes a separate Git checkout, including when capture stops before navigation. The documented retry budget, eligibility, per-attempt hooks, sample workspace, telemetry screens and product assertions are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the Gallery capture and fixture lifecycle against the citing guides and context records. Each Factory rehearsal attempt now owns and removes a separate Git checkout, including when capture stops before navigation. The documented retry budget, eligibility, per-attempt hooks, sample workspace, telemetry screens and product assertions are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the Gallery capture and fixture lifecycle against the citing guides and context records. Each Factory rehearsal attempt now owns and removes a separate Git checkout, including when capture stops before navigation. The documented retry budget, eligibility, per-attempt hooks, sample workspace, telemetry screens and product assertions are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the Gallery capture and fixture lifecycle against the citing guides and context records. Each Factory rehearsal attempt now owns and removes a separate Git checkout, including when capture stops before navigation. The documented retry budget, eligibility, per-attempt hooks, sample workspace, telemetry screens and product assertions are unchanged.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

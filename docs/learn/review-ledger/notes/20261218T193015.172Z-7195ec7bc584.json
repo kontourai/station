@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"scripts/evals/README.md","note":"The only package.json#/scripts change adds gen:privacy-artifacts. No script references scripts/evals, so 'no package script, so no lane or hook can reach it' still holds.","inputs":["scripts/evals/README.md","package.json#/scripts"]}
+  ]
+}

@@ -125,10 +125,10 @@ describe('account preference HTTP persistence', () => {
     const owner = {
       principalId: humanPrincipal('fixture', 'person', 'Fixture person').id,
     };
-    await store.patch(owner, { theme: 'dark', chatShowReasoning: true }, true);
+    await store.patch(owner, { theme: 'dark', diffStyle: 'split' }, true);
     expect(store.read(owner).values).toMatchObject({
       theme: 'light',
-      chatShowReasoning: true,
+      diffStyle: 'split',
     });
     await store.patch(owner, { interactiveApprovalModes: { codex: 'auto' } });
     await store.patch(owner, { interactiveApprovalModes: { claude: 'ask' } });
@@ -137,7 +137,7 @@ describe('account preference HTTP persistence', () => {
       claude: 'ask',
     });
     await store.patch(owner, {
-      chatShowReasoning: null,
+      diffStyle: null,
       interactiveApprovalModes: null,
     });
     expect((await f.call({ theme: null })).status).toBe(200);
@@ -145,6 +145,48 @@ describe('account preference HTTP persistence', () => {
       success: true,
       data: { schemaVersion: 1, values: { diffWrap: true } },
     });
+  });
+
+  test('a client from before the reasoning and tool-detail toggles were retired still saves its other choices', async () => {
+    const f = await fixture();
+    const owner = {
+      principalId: humanPrincipal('fixture', 'person', 'Fixture person').id,
+    };
+    // A value an older server stored stays in the main file, where a strict
+    // older reader sharing this home still validates it.
+    const mainFile = join(f.home, 'config', 'account-preferences');
+    await new AccountPreferencesStore(f.home).patch(owner, { diffWrap: false });
+    const stored = (await readdir(mainFile)).find((name) =>
+      /^[0-9a-f]{64}\.json$/.test(name),
+    );
+    await writeFile(
+      join(mainFile, stored!),
+      JSON.stringify({
+        schemaVersion: 1,
+        values: { diffWrap: false, chatShowToolDetails: false },
+      }),
+    );
+
+    const response = await f.call({
+      chatShowReasoning: false,
+      chatShowToolDetails: null,
+      diffWrap: true,
+    });
+    expect(response.status).toBe(200);
+    const { data } = (await response.json()) as {
+      data: { values: Record<string, unknown> };
+    };
+    expect(data.values).toMatchObject({ diffWrap: true });
+    expect(data.values).not.toHaveProperty('chatShowReasoning');
+    expect(data.values).not.toHaveProperty('chatShowToolDetails');
+    expect(JSON.parse(await readFile(join(mainFile, stored!), 'utf8'))).toEqual(
+      {
+        schemaVersion: 1,
+        values: { diffWrap: true, chatShowToolDetails: false },
+      },
+    );
+    // Still a boolean-or-null: a retired key is not a way past validation.
+    expect((await f.call({ chatShowReasoning: 'yes' })).status).toBe(400);
   });
 
   test.each([

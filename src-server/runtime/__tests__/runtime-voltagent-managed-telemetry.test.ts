@@ -65,18 +65,10 @@ vi.mock(
   },
 );
 
-vi.mock('../frameworks/voltagent-hono-runtime.js', () => ({
-  stationHonoServer: vi.fn((config: any) => () => ({
+vi.mock('../bootstrap/station-http-server.js', () => ({
+  stationHttpServer: vi.fn((config: any) => ({
     start: vi.fn(async () => {
-      const handlers = new Proxy({}, { get: () => vi.fn() }) as Record<
-        string,
-        () => void
-      >;
-      await config.configureFullApp({
-        app: new Hono(),
-        routes: handlers,
-        middlewares: handlers,
-      });
+      await config.configure(new Hono());
       return { port: 0 };
     }),
     stop: vi.fn(async () => {}),
@@ -86,6 +78,7 @@ vi.mock('../frameworks/voltagent-hono-runtime.js', () => ({
 
 vi.mock('../../routes/operations/voice.js', () => ({
   attachVoiceWebSocket: vi.fn(),
+  pinnedVoiceUpgrade: vi.fn(() => () => undefined),
 }));
 
 vi.mock('../../providers/llm/bedrock.js', async (importOriginal) => ({

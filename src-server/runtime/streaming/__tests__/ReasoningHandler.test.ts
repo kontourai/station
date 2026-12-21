@@ -20,7 +20,7 @@ async function runTextBlock(deltas: string[]) {
   const joined = (type: string) =>
     result
       .filter((chunk) => chunk.type === type)
-      .map((chunk) => chunk.text)
+      .map((chunk) => ('text' in chunk ? chunk.text : undefined))
       .join('');
   return {
     result,

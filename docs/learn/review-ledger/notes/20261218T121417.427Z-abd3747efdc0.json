@@ -1,0 +1,7 @@
+{
+  "revision": "c60ca5d832769e6ec7d097b9661badf9ee49e1f6",
+
+  "notes": [
+    {"path":"README.md","note":"Checked against the Meeting Notes 1.2.0 catalog text in docs/guides/plugins.md. README names no plugin version, call detection or companion setup; no change.","inputs":["README.md","docs/guides/plugins.md"]}
+  ]
+}

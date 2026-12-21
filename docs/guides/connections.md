@@ -164,7 +164,7 @@ a region and one of default AWS credentials, a named AWS profile or a Bedrock AP
 provider added as **Proxy or gateway** is stored as a proxy, so it is tagged **Proxy** before
 anything uses it. A proxy or **Custom endpoint** asks for its name, then its address (an empty one is refused under the field, with what goes there, and the button waits with the reason beside it), then a key that may be left out because a local server may want none; the page says, before the check, that engines can only be routed through a proxy that has a key. Behind **Advanced**, "What the server speaks" is "Detect when I check" (the default), "OpenAI format" or "Anthropic format", saved as `apiFormat`. Detecting asks the server's chat, Responses and Messages routes one empty request each (and a path that cannot exist, to tell a served route from an address that answers everything alike), so no model runs, and the saved-provider step then lists Claude Code, Codex and OpenCode with whether each can use it, and offers the route where it can. The detected answers are kept with the provider, for the address, format and key they were asked of. Choosing "Anthropic format" checks Anthropic's own model list and Messages route, so an endpoint that serves only Messages can be added. The check is the `POST /api/connections/check` route: only the Station
 operator can run it, it uses only the key you typed (never a saved one), it refuses link-local
-and cloud metadata addresses and does not follow a redirect, and it stores nothing. When it does not pass, the reason it gives is one of Station's own sentences for that kind of failure (the key refused, the address not found, no answer in time, and so on), never the error's own text, so a host name, a file path or a token in a network error is not shown. If the provider's model list only repeats the key you typed, Station hides the list, does not call the check passed, and asks for a default model to finish. A save that fails after the check says "nothing was saved" only when the Station itself said it stored nothing, and it says so as the Station refusing the save with the reason it gave ("Station refused to save …"), never as the provider refusing the key; that answer is final, and the saved list is not read to second-guess it. Any other failure leaves the outcome unknown, and a provider found afterwards never completes the add. Deleting a provider from its header menu says the result on the provider's page, not under Advanced. When the Station refused ("persisted: false") it still reads the provider by its id before saying anything is still set up: a 200 reads "Station didn't delete {name}. It said: \"…\". The provider is still set up.", quoting only that refusal's short reason after credentials, addresses and paths are scrubbed; a 404 means another client already deleted it, so the page returns to Providers with no message; anything else reads "Station didn't delete {name}, and couldn't confirm whether it's still set up. Refresh to check." with a **Refresh** button and no quoted reason. After any other failure Station reads the provider by its id the same way: a 404 means it was deleted, a 200 reads "Station didn't delete {name}. The provider is still set up.", and anything else reads "Station couldn't confirm whether {name} was deleted. Refresh to check." with a **Refresh** button. **Refresh** repeats that read by id, so a delete that could not be confirmed stays on the page until a read settles it. A provider's absence from the model list is never taken as proof of a delete, as a partial read leaves out the rows it could not read: the page keeps the provider's last-known row and says "This provider isn't here" only when a read by its id answers 404. An address that names an engine, or any connection that cannot serve a model, reads "This provider isn't here" too (with **Open it in Engines**, a link to that engine's own page, for an engine) and offers no provider action, so a deep link cannot delete one. A read by its id that fails otherwise reads "Couldn't read this provider" with the failure's own sentence (on this page only, a refused read says "Station refused this device access.", not that a message was not accepted; every other screen keeps the shared sentence), and **Retry** only when asking again could help; a saved provider whose record could not be read answers 503 from the Station, never 404. Settling a delete never reuses a read that began before the delete was answered, even one begun while the delete was pending, and a 404 found after a refusal takes the provider out of the saved list before the page returns to Providers. The text of a 500 or a failed request is never shown. A Station
+and cloud metadata addresses, connects only to the address it checked (so a name that changes after the check cannot reach a refused one), and does not follow a redirect, and it stores nothing. When it does not pass, the reason it gives is one of Station's own sentences for that kind of failure (the key refused, the address not found, no answer in time, and so on), never the error's own text, so a host name, a file path or a token in a network error is not shown. If the provider's model list only repeats the key you typed, Station hides the list, does not call the check passed, and asks for a default model to finish. A save that fails after the check says "nothing was saved" only when the Station itself said it stored nothing, and it says so as the Station refusing the save with the reason it gave ("Station refused to save …"), never as the provider refusing the key; that answer is final, and the saved list is not read to second-guess it. Any other failure leaves the outcome unknown, and a provider found afterwards never completes the add. Deleting a provider from its header menu says the result on the provider's page, not under Advanced. When the Station refused ("persisted: false") it still reads the provider by its id before saying anything is still set up: a 200 reads "Station didn't delete {name}. It said: \"…\". The provider is still set up.", quoting only that refusal's short reason after credentials, addresses and paths are scrubbed; a 404 means another client already deleted it, so the page returns to Providers with no message; anything else reads "Station didn't delete {name}, and couldn't confirm whether it's still set up. Refresh to check." with a **Refresh** button and no quoted reason. After any other failure Station reads the provider by its id the same way: a 404 means it was deleted, a 200 reads "Station didn't delete {name}. The provider is still set up.", and anything else reads "Station couldn't confirm whether {name} was deleted. Refresh to check." with a **Refresh** button. **Refresh** repeats that read by id, so a delete that could not be confirmed stays on the page until a read settles it. A provider's absence from the model list is never taken as proof of a delete, as a partial read leaves out the rows it could not read: the page keeps the provider's last-known row and says "This provider isn't here" only when a read by its id answers 404. An address that names an engine, or any connection that cannot serve a model, reads "This provider isn't here" too (with **Open it in Engines**, a link to that engine's own page, for an engine) and offers no provider action, so a deep link cannot delete one. A read by its id that fails otherwise reads "Couldn't read this provider" with the failure's own sentence (on this page only, a refused read says "Station refused this device access.", not that a message was not accepted; every other screen keeps the shared sentence), and **Retry** only when asking again could help; a saved provider whose record could not be read answers 503 from the Station, never 404. Settling a delete never reuses a read that began before the delete was answered, even one begun while the delete was pending, and a 404 found after a refusal takes the provider out of the saved list before the page returns to Providers. The text of a 500 or a failed request is never shown. A Station
 too old to have the route says it needs updating; it does not save the provider unchecked.
 
 **Test connection** first requests the model catalog. If no usable catalog is
@@ -469,9 +469,13 @@ independently, so check the destination in that window before approving.
 The operator can still request
 access directly and is the only one who can replace or remove a saved connection.
 
-Each request has its own six-digit number. Give the receiver’s approver the
-number shown for the access they are reviewing. A different number turns that
-request down. Choose **Check approval** to save the task connection.
+Each request has its own six-digit number. Ask the receiving Station’s
+operator to approve task access and match its number. A device sign-in
+alone cannot approve delegation. If the browser can’t approve it, the
+operator can run `station environment access list` on the receiving computer,
+then `station environment access approve <request-id>` and enter the number
+at the prompt. A different number turns that request down. On the sender,
+choose **Check approval** to save the task connection.
 **Request access for this device** remains available independently.
 
 To end a task connection, check both Stations.
@@ -519,13 +523,19 @@ Station and shows its new number. If an exchange outcome is unknown, inspect or
 revoke the receiver's grant before starting again. Cancelling a local pending
 request does not revoke an already approved receiver grant. After confirmed
 cancellation, **Choose another Station** returns to destination selection.
-A saved peer
-credential establishes permission, not observed reachability or Project readiness.
-Reachability is observed separately: this Station keeps each paired
-Station's last public-handshake answer (probed with no credential, refreshed
-in the background while its list is being read, every few seconds while the
-**Runs on** list is open), so that list greys out one that is recovering, unreachable or answering as a
-different Station, and delegation to it fails at once with that reason.
+
+Open **Runs on** to check the route from the current Station. **Online**
+means the expected Station answered a recent public check. The check sends
+no credential. The receiving Station still verifies access and Project
+readiness when you send work. The list refreshes every five seconds while
+open. **Not checked** means there is no recent result. **Unreachable**
+means this route failed. If you see **Identity changed**, confirm the
+address with the owner before reconnecting.
+
+With **Station Fleet** enabled, choose **Manage fleet** from this list or
+the Station menu. [Add a Station](machine-relationships.md) for this device
+or for sending work, then choose **Return to New Chat** to resume a draft
+you brought from **Runs on**.
 
 Open the Station menu from the Station chip (a bordered button: its dot, the
 Station's name and a chevron on a desktop; the dot and chevron on a phone), or
@@ -1294,7 +1304,7 @@ opens on that entry's first step.
 
 An engine's page names the engine once, in the page header, and the eyebrow is the way back to Engines.
 The main column holds **Runs through**, the account and its **Activity**, **Sign-in**,
-installation, **Models**, **Station tools**, **About** and **Advanced**, where applicable.
+installation, **Models**, **Knowledge and docs**, **About** and **Advanced**, where applicable.
 The aside shows **Details**, including **Used by**, and what happens when an account runs out. **About**, **Advanced**, **Allowance history**, its **View observations**, **What the installer printed** and
 the recovery details open and close with one toggle. A broken program path opens
 **Advanced** by default. **Details** names the computer the
@@ -1303,6 +1313,9 @@ is off adds no account and polls no sign-in.
 A configured command-backed engine that is not ready offers **Retry check** in the page header, except one the managed
 policy refuses (**Not allowed**), which has no repair; a Ready engine offers **Check connection** there instead, which
 asks first because it sends one short message. Its answer is one line at the top of the page.
+A Ready engine's header also offers **New chat**, which opens New chat with the engine's Agent selected, the
+same way **Start a chat with** does after Add engine. It sends nothing. An off, failing or refused engine has no
+**New chat**.
 An engine whose first check never succeeded is saved but has no Agent yet; it
 is listed under **Needs attention** on the Engines page and at the top of Add engine as **Not connected
 yet**, and its page names it with a **Not connected** state beside its name, says why in a callout above a titled
@@ -2373,7 +2386,14 @@ Complete provider authorization, then retry the repository list.
 
 The Project overview and Sources open the repository tiles directly.
 Repository names link to their Git host. The overview marks which repository
-new chats start in with **Default**.
+new chats start in with **Default**. A Project created before portable
+identity has no repository record yet: its identity read answers 404 with code
+`project_identity_not_prepared`, a verified state rather than a failure. The
+overview and Sources show **Repositories not recorded yet** ("This Project
+works from its folder. Repositories are recorded once the Project is
+prepared.") instead of **Couldn't load repositories**, and the read is not
+retried. Any other identity failure still shows the error with **Retry
+repositories**.
 
 **Find existing checkouts** lists up to 20 retained acquisitions matching the
 entered repository identity, requested ref and subdirectory. These are historical
@@ -2383,32 +2403,31 @@ cloning, fetching a moved branch or overwriting edits. Drift is refused; acquire
 a fresh copy or deliberately choose an existing folder instead. The displayed
 commit is the version being reused, not a new remote-branch observation.
 
-The browser retains the operation ID in session storage, partitioned by Station
-and account. Reopening the form checks that operation; a lost response does not
-automatically clone again. **Check operation** reads the recorded result.
-**Retry acquisition** explicitly starts a new attempt in a different owned
-directory, preserving earlier attempts and their edits. An interrupted operation
-can remain acquiring until inspected, cancelled or explicitly retried.
-**Cancel acquisition** durably prevents that operation from producing a usable
-checkout; retries of its ID remain cancelled. Files are preserved. An in-flight
-Git command may finish within its existing deadline; cancellation does not claim
-that the remote command was terminated. A completed verified checkout cannot be
-cancelled. **Choose another source** clears the browser selection; it does not
-delete a working copy.
+In New Project, a clone shows **Check the repository**, **Clone** with the
+elapsed time, and **Create the project**. **Cancel clone** stops the running
+clone and clears its partial checkout. A verified checkout remains available.
+If the window closes before setup finishes, reopen **New project** to check the
+saved operation. If Station restarted during the clone, **Finish setup** starts
+another attempt of the same acquisition. While a clone from a previous window is
+still running, Station checks its progress and offers **Cancel clone**.
 
-For the Station operator, **Create** also saves the immutable Project draft and
-selected starter before sending. Reopening New Project, including after a page
-reload, checks the same server request. **Continue creation** resumes an
-unrecorded request; **Retry layout** retains the saved starter and checks for an
-already-applied layout before an explicit retry. **Check setup** only inspects.
-An unknown creation outcome stays held. An unavailable/deleted result is not
-silently replaced. **Set aside this setup** clears only the browser selection;
-it keeps Projects, checkouts and server receipts. The chosen start intent is
-retained with this browser setup, so a knowledge start still opens Sources after
-reload rather than switching to repository setup. Recovery is partitioned by
-Station/account and requires current request authority at every action.
-Other callers keep the existing creation path; this durable flow currently
-requires the operator. Unreadable browser storage prevents dispatch.
+In Project settings, **Check operation** reads the recorded result and
+**Retry acquisition** explicitly starts a new attempt of a failed operation in a
+different owned directory. **Cancel acquisition** stops the Station's tracked
+clone and removes its partial copy after the operation has settled. If a Project
+uses the folder or cleanup needs to wait, Station keeps the folder and checks
+again on startup. The acquisition remains cancelled. Startup also clears
+unclaimed checkouts from older Station versions that kept cancelled clones.
+Failed clones keep their checkout for diagnosis until the operator cancels. **Choose another source**
+clears the browser selection and keeps the working copy.
+
+For the Station operator, **Create project** saves the immutable Project draft
+before sending. **Finish setup** checks the same request if Station could not
+confirm the result. **Open project anyway** is available when the Project exists.
+**Set this aside** clears the browser selection and keeps confirmed Projects and
+checkouts. The saved start intent still determines where the Project opens.
+Recovery is partitioned by Station and account and uses current request
+authority for every action.
 
 Acquisition rechecks current operator and request authority after lock waits and
 asynchronous preparation, immediately before Git launch after credential configuration,
@@ -2424,7 +2443,7 @@ the normal workspace checks. Operator-assisted import uses host Git credentials.
 Provider OAuth, Project-scoped forge grants and collaboration onboarding are
 tracked separately in [the authorization epic](https://github.com/kontourai/station/issues/4068);
 importing a repository does not grant an Agent remote credentials.
-Project Settings → Sources lists repositories as links with their provider mark and
+The Project’s Files tab lists repositories as links with their provider mark and
 `owner/repo`. A healthy checkout needs no header status badge. **Used for new chats**
 names the selected repository; it does not mean a chat has run or a Station is online.
 **Checkout and access details** lists the answering Station and its local folder.
@@ -2467,7 +2486,7 @@ Sources combines repository repair with knowledge-store
 registration, refresh and disconnect. A repository repair row offers the same
 acquisition and retained-checkout picker. **Use this checkout** fills the repair
 path; the separate bind action verifies the current declared resource before
-recording its location. Selection does not change the primary resource. See [knowledge sources](knowledge.md#project-settings--sources).
+recording its location. Selection does not change the primary resource. See [knowledge sources](knowledge.md#project-files--folder-and-repositories).
 **Add a repository** also works for blank and knowledge-first Projects. Acquire
 or reuse a copy, choose **Use this checkout**, then confirm **Attach repository**.
 The existing primary resource, working directory and knowledge configuration are
@@ -2497,8 +2516,8 @@ See the [API contract](../reference/api.md#repository-acquisition).
 ## Review local repository setup
 
 Repository acquisition and attachment run no setup. After creating the Project,
-open **Project settings → Sources → Optional repository setup**, then review
-setup. Enter a command you
+open **Files → Folder and repositories → Where new chats start → Optional
+repository setup**. Enter a command you
 trust, its deadline (1–600 seconds; 30 by default), and the execution-directory-relative
 files that affect it. Include manifests, lockfiles and any invoked scripts.
 **Preview setup** records the exact command, deadline, current execution root,
@@ -3395,7 +3414,7 @@ The strict HTTPS pairing
 QR flow remains available for remote access; LAN discovery does not enumerate
 another app's tailnet inventory or change Tailscale settings.
 
-The producer is owned by the [API listener lifecycle](../../src-server/runtime/frameworks/voltagent-hono-runtime.ts)
+The producer is owned by the [API listener lifecycle](../../src-server/runtime/bootstrap/station-http-server.ts)
 and [LAN discovery controller](../../src-server/services/connections/lan-discovery.ts);
 the [Wi-Fi listener controller](../../src-server/services/connections/lan-listener.ts)
 owns the listeners [above](#accept-connections-from-this-wi-fi), and

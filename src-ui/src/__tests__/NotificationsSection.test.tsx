@@ -60,7 +60,7 @@ describe('NotificationsSection', () => {
   });
 
   describe('unsaved-guard wiring for the "View the notifications inbox" cross-link', () => {
-    test('navigates to /notifications when the page is not dirty', () => {
+    test('navigates to /inbox when the page is not dirty', () => {
       navigationStore.navigate('/guard-origin');
       navigateMock.mockClear();
       render(<GuardedHarness dirty={false} />);
@@ -69,8 +69,8 @@ describe('NotificationsSection', () => {
         screen.getByRole('button', { name: 'View the notifications inbox' }),
       );
 
-      expect(navigateMock).toHaveBeenCalledWith('/notifications');
-      expect(window.location.pathname).toBe('/notifications');
+      expect(navigateMock).toHaveBeenCalledWith('/inbox');
+      expect(window.location.pathname).toBe('/inbox');
       expect(screen.queryByText('Unsaved Changes')).toBeNull();
     });
 

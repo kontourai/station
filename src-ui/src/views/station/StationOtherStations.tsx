@@ -15,17 +15,17 @@ import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { Tag } from '../../components/Tag';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useThisStationName } from '../../hooks/useActiveStationName';
+import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { STATION_READINESS_WATCH_MS } from '../../hooks/useExecutionStationCatalog';
 import { copyToClipboard } from '../../lib/clipboard';
 import { peerStationLabel } from '../../utils/peerEnvironmentOptions';
 import { PEER_CREDENTIAL_COMMAND } from '../connections-hub/peer-credential-command';
 import {
-  peerHealth,
   peerTaskAccess,
   StationHostIcon,
   StationPeerSetup,
-  stationHealthBadges,
 } from './StationPeerSetup';
+import { peerHealth, stationHealthBadges } from './station-health';
 import { useStationPeers } from './useStationData';
 
 function RemoveTaskConnection({
@@ -104,6 +104,10 @@ export function StationOtherStations() {
   const { observation, reobserve } = useAuthorityPersistence();
   const { peers, forbidden, operator, canRead, canEnroll, scope } =
     useStationPeers(STATION_READINESS_WATCH_MS);
+  const now = useCoarseNow(undefined, {
+    intervalMs: STATION_READINESS_WATCH_MS,
+    enabled: canRead,
+  });
   const [copied, setCopied] = useState<boolean | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
   if (!observation)
@@ -137,14 +141,7 @@ export function StationOtherStations() {
     );
   return (
     <div className="station-section">
-      {canEnroll ? (
-        <StationPeerSetup />
-      ) : (
-        <p>
-          You can view task connections. To add one, ask the operator to open
-          this Station on its own computer.
-        </p>
-      )}
+      <StationPeerSetup canEnroll={canEnroll} />
       {peers.data.length === 0 ? (
         <Empty
           variant="compact"
@@ -154,7 +151,7 @@ export function StationOtherStations() {
       ) : (
         <PageGroupList>
           {peers.data.map((peer) => {
-            const status = peerHealth(peer.readiness);
+            const status = peerHealth(peer.readiness, now, peers.dataUpdatedAt);
             const badge = stationHealthBadges[status];
             return (
               <PageRow

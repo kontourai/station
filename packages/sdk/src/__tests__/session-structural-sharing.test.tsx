@@ -159,3 +159,102 @@ test('session sharing rejects a query returning unrelated data', () => {
     );
   expect(useRejectedSharing).toBeTypeOf('function');
 });
+
+test('a selecting reader re-renders only when its selection changes', async () => {
+  _setApiBase('http://station.test');
+  setClientCredentialResolver(() => ({
+    origin: 'http://station.test',
+    requestAuthority: {
+      apiBase: 'http://station.test',
+      authorityKey: 'personal',
+      isCurrent: () => true,
+    },
+  }));
+  let response = sessions(first);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ success: true, data: response })),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const titles = (rows: OrchestrationSessionSummary[]) =>
+    rows.map((row) => row.displayTitle ?? row.threadId);
+  let selectingRenders = 0;
+  const view = renderHook(
+    () => {
+      const rows = useOrchestrationSessionsQuery();
+      const selected = useOrchestrationSessionsQuery({ select: titles });
+      return { rows, selected };
+    },
+    {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
+  );
+  // A second, selection-only reader counts its own renders.
+  const selectingView = renderHook(
+    () => {
+      selectingRenders++;
+      return useOrchestrationSessionsQuery({ select: titles }).data;
+    },
+    {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
+  );
+  try {
+    await waitFor(() => expect(view.result.current.rows.isSuccess).toBe(true));
+    await waitFor(() => expect(selectingView.result.current).toBeDefined());
+    const rowsBefore = view.result.current.rows.data!;
+    const selectedBefore = selectingView.result.current!;
+    const ownSelectionBefore = view.result.current.selected.data!;
+    const rendersBefore = selectingRenders;
+
+    // With a selecting observer present, the fetched rows still use the
+    // read-model's own sharing: a moved observation clock alone keeps them.
+    response = sessions(second);
+    await act(async () => {
+      await view.result.current.rows.refetch();
+    });
+    expect(view.result.current.rows.data).toBe(rowsBefore);
+
+    // A progress tick: every row's event counter moves, no title does.
+    response = sessions(second).map((row) => ({ ...row, eventCount: 7 }));
+    await act(async () => {
+      await view.result.current.rows.refetch();
+    });
+    await waitFor(() =>
+      expect(view.result.current.rows.data).not.toBe(rowsBefore),
+    );
+    expect(view.result.current.rows.data![0].eventCount).toBe(7);
+    expect(view.result.current.selected.data).toBe(ownSelectionBefore);
+    expect(selectingView.result.current).toBe(selectedBefore);
+    expect(selectingRenders).toBe(rendersBefore);
+
+    // A renamed row reaches the selecting reader on the same read.
+    response = response.map((row, index) =>
+      index === 2 ? { ...row, displayTitle: 'Renamed' } : row,
+    );
+    await act(async () => {
+      await view.result.current.rows.refetch();
+    });
+    await waitFor(() =>
+      expect(selectingView.result.current).not.toBe(selectedBefore),
+    );
+    expect(selectingView.result.current).toEqual([
+      'finished-0',
+      'finished-1',
+      'Renamed',
+      'finished-3',
+      'finished-4',
+    ]);
+    expect(selectingRenders).toBe(rendersBefore + 1);
+  } finally {
+    view.unmount();
+    selectingView.unmount();
+    client.clear();
+  }
+});

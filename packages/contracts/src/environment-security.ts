@@ -77,6 +77,15 @@ export const PUBLIC_DEVICE_PAIRING_LOCAL_GRANT_STARTUP_PROOF_PATH =
 export const PUBLIC_DEVICE_PAIRING_LOCAL_GRANT_ELIGIBILITY_PATH =
   '/.well-known/station/v1/pairing/local-grant-eligibility' as const;
 /**
+ * Host enrollment (#6019): how the Station app or CLI on this computer is
+ * issued a credential. `POST` here reserves a request the client placed in
+ * the owner-only Station home; `POST <path>/<id>/complete` finishes it.
+ * Served only on the pinned TLS listener, to a caller with no credential.
+ * See `docs/design/local-host-trust.md`.
+ */
+export const PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH =
+  '/.well-known/station/v1/host-enrollment/requests' as const;
+/**
  * A launcher-issued, single-use capability carried in a local Station UI URL
  * fragment. The browser exchanges it for the ordinary HttpOnly device-session
  * cookie; the capability itself is never sent as an Authorization header and
@@ -1302,6 +1311,8 @@ export interface StationCapabilityFlags {
    * kept Task outputs in one list. Absent on hosted deployments.
    */
   projectLibrary?: boolean;
+  projectAgentInstructions?: boolean;
+  projectViewPreferences?: boolean;
   /**
    * #5401: `POST /config/new-chat-default` records the Station's default
    * for new chats (`AppConfig.newChatDefault`).

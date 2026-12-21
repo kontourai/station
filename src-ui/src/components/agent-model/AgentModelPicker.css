@@ -640,7 +640,7 @@
 
 .agent-model-picker__row:hover > button,
 .agent-model-picker__row:focus-within > button,
-.agent-model-picker__row:has([aria-current="true"]) > button {
+.agent-model-picker__row:has([aria-current="true"]) > button[aria-pressed] {
   opacity: 1;
 }
 

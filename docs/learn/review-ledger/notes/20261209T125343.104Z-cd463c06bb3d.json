@@ -1,0 +1,17 @@
+{
+  "revision": "e07fbfb16b1c119c39d241b5aa0e8a2861d89e2d",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Reviewed independent Updates loading. Readable attention rows stay visible, and the inbox waits for the notice read before showing the empty state.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed independent Updates loading. Readable attention rows stay visible, and the inbox waits for the notice read before showing the empty state.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed independent Updates loading. Readable attention rows stay visible, and the inbox waits for the notice read before showing the empty state.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed independent Updates loading. Readable attention rows stay visible, and the inbox waits for the notice read before showing the empty state.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed independent Updates loading. Readable attention rows stay visible, and the inbox waits for the notice read before showing the empty state.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed independent Updates loading in the bell. While notices are pending, projected requests and their controls remain available.","inputs":["src-ui/src/components/notifications/NotificationHistory.tsx"]}
+  ]
+}

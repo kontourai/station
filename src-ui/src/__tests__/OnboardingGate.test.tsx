@@ -34,6 +34,7 @@ import { SHARING_LABELS } from '../components/UsageSharingChoices';
 import { BANNER_IDS, bannerStore } from '../contexts/banner-store';
 import type { ToastOptions } from '../contexts/ToastContext';
 import type { BundledServerStatus } from '../platform/native';
+import type { LocalServiceOffer } from '../platform/native/localServiceOffer';
 import { invokeTauri } from '../platform/native/tauriInvoke';
 
 function StationDetailsSurface() {
@@ -210,6 +211,23 @@ vi.mock('../platform/native/tauriInvoke', () => ({
   invokeTauri: vi.fn(),
 }));
 
+// The shell's offer of a Station already running on this computer. Its IPC
+// adapter has its own suite; here the gate's routing is under test.
+let localServiceOffer: LocalServiceOffer | null = null;
+const connectLocalServiceMock = vi.fn(
+  (): Promise<string> => Promise.resolve('this-computer'),
+);
+vi.mock('../platform/native/localServiceOffer', () => ({
+  useLocalServiceOffer: () => [
+    localServiceOffer,
+    async () => localServiceOffer,
+  ],
+  connectLocalService: () => connectLocalServiceMock(),
+}));
+const setActiveConnectionMock = vi.fn(
+  (_id: string): Promise<void> => Promise.resolve(),
+);
+
 vi.mock('../platform/useBundledServerStatus', () => ({
   useBundledServerStatus: () => bundledStatus,
   restartBundledServer: () => restartBundledServerMock(),
@@ -257,7 +275,7 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
       credentialAuthorityGeneration: () => 0,
       captureCredentialEvidence: () => null,
       isCredentialEvidenceCurrent: () => false,
-      setActiveConnection: async () => {},
+      setActiveConnection: (id: string) => setActiveConnectionMock(id),
     }),
     attemptLocalSelfProvisionOnce: (
       ...args: Parameters<typeof attemptLocalSelfProvisionOnceMock>
@@ -562,6 +580,10 @@ function createStatus(overrides: Partial<SystemStatus> = {}): SystemStatus {
 describe('OnboardingGate', () => {
   beforeEach(() => {
     vi.mocked(invokeTauri).mockReset();
+    localServiceOffer = null;
+    connectLocalServiceMock.mockReset();
+    connectLocalServiceMock.mockResolvedValue('this-computer');
+    setActiveConnectionMock.mockClear();
     renderRealConnectionManager = false;
     realTelemetryDisclosure = false;
     resetUsageTelemetryDisclosureDismissal();
@@ -981,6 +1003,89 @@ describe('OnboardingGate', () => {
       screen.queryByRole('button', { name: 'Restart Station' }),
     ).toBeNull();
     expect(setup).toHaveBeenCalledTimes(4);
+  });
+
+  test('an app without local setup offers the Station already running and selects it after one click', async () => {
+    platformProfile = {
+      ...platformProfile,
+      isTauri: true,
+      target: 'macos',
+      isDesktop: true,
+    };
+    vi.mocked(invokeTauri).mockResolvedValue('unavailable');
+    localServiceOffer = { state: 'available' };
+    render(
+      <OnboardingGate>
+        <div>App</div>
+      </OnboardingGate>,
+    );
+    const use = await screen.findByRole('button', {
+      name: 'Use the Station already running on this computer',
+    });
+    // A second local host would contend for the same home.
+    expect(
+      screen.queryByRole('button', { name: 'Set up on this computer' }),
+    ).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
+    fireEvent.click(use);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(connectLocalServiceMock).toHaveBeenCalledOnce();
+    expect(nativeProfileRefreshMock).toHaveBeenCalled();
+    expect(setActiveConnectionMock).toHaveBeenCalledExactlyOnceWith(
+      'station-profile:this-computer',
+    );
+    // Closing records no setup choice: this app has none to record.
+    expect(invokeTauri).not.toHaveBeenCalledWith('desktop_setup', {
+      action: 'skip',
+    });
+  });
+
+  test('skip, then Add Station, reaches the same running-Station choice and shows a refusal as a state', async () => {
+    platformProfile = {
+      ...platformProfile,
+      isTauri: true,
+      target: 'macos',
+      isDesktop: true,
+    };
+    vi.mocked(invokeTauri).mockImplementation(async (_command, args) =>
+      (args as { action?: string } | undefined)?.action === 'skip'
+        ? 'skipped'
+        : 'welcome',
+    );
+    localServiceOffer = { state: 'available' };
+    connectLocalServiceMock.mockRejectedValueOnce(
+      'Station couldn’t confirm the Station on this computer. Run “station service stop”, then “station service start”.',
+    );
+    render(
+      <OnboardingGate>
+        <div>App</div>
+      </OnboardingGate>,
+    );
+    await screen.findByRole('button', {
+      name: 'Use the Station already running on this computer',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(connectLocalServiceMock).not.toHaveBeenCalled();
+
+    act(() => openConnectionsModal({ mode: 'list' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect a Station' }));
+    const use = await screen.findByRole('button', {
+      name: 'Use the Station already running on this computer',
+    });
+    expect(screen.getByRole('dialog', { name: 'Add a Station' })).toBeTruthy();
+    fireEvent.click(use);
+    expect(
+      await screen.findByText(
+        'Station couldn’t confirm the Station on this computer. Run “station service stop”, then “station service start”.',
+      ),
+    ).toBeTruthy();
+    expect(setActiveConnectionMock).not.toHaveBeenCalled();
+    fireEvent.click(use);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(setActiveConnectionMock).toHaveBeenCalledExactlyOnceWith(
+      'station-profile:this-computer',
+    );
   });
 
   test('a pending approval keeps its status while Connect a Station opens remote setup', async () => {

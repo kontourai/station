@@ -17,7 +17,6 @@ import {
   writeProjectCreationRecovery,
 } from '../lib/project-onboarding-recovery';
 import { StationUiError } from '../utils/StationUiError';
-import { describeStationFailure } from '../utils/stationFailure';
 
 const pendingSchema = z
   .object({
@@ -42,7 +41,7 @@ const pendingSchema = z
           .optional(),
       })
       .strict(),
-    starterLayoutId: z.string().nullable(),
+    starterLayoutId: z.string().nullable().optional(),
     continuationId: z.string().uuid().optional(),
     startIntent: z
       .enum(['workspace', 'knowledge', 'connections', 'blank'])
@@ -151,8 +150,6 @@ export function useProjectCreationRecovery(isOpen: boolean, sending: boolean) {
           typeof data.project.slug !== 'string')
       )
         throw new Error('The creation response did not identify its Project.');
-      if (data.starter?.phase === 'applied' && !data.starter.layoutSlug)
-        throw new Error('The starter response did not identify its layout.');
       return data;
     },
   });
@@ -161,23 +158,8 @@ export function useProjectCreationRecovery(isOpen: boolean, sending: boolean) {
     corrupt: current.corrupt,
     outcome: operation.data,
     operation,
-    statusMessage:
-      operation.error instanceof Error
-        ? describeStationFailure(operation.error).body
-        : operation.data?.phase === 'uncertain'
-          ? 'Station cannot confirm whether this creation completed. Check its result before starting another.'
-          : operation.data?.phase === 'unavailable'
-            ? 'The original Project is no longer available. This setup will not recreate it.'
-            : operation.data?.phase === 'absent'
-              ? 'No server request is recorded yet. Continue creation sends the saved request.'
-              : operation.data?.phase === 'created' &&
-                  operation.data.starter?.phase === 'uncertain'
-                ? 'Project created. Retry layout checks for completed work and explicitly retries the saved starter.'
-                : undefined,
-
     async prepare(
       draft: ProjectCreationDraft,
-      starterLayoutId: string | null,
       startIntent: ProjectStartIntent = 'workspace',
       continuationId?: string,
     ): Promise<PendingCreation | null> {
@@ -202,7 +184,6 @@ export function useProjectCreationRecovery(isOpen: boolean, sending: boolean) {
       const pending = pendingSchema.parse({
         requestId: randomCorrelationId(),
         draft,
-        starterLayoutId,
         startIntent,
         continuationId,
       });
@@ -211,7 +192,6 @@ export function useProjectCreationRecovery(isOpen: boolean, sending: boolean) {
           JSON.stringify({
             ...pending.draft,
             creationRequestId: pending.requestId,
-            starterLayoutId,
           }),
         ).length > 32768
       )
@@ -228,7 +208,6 @@ export function useProjectCreationRecovery(isOpen: boolean, sending: boolean) {
         if (
           JSON.stringify(existing.pending.draft) !==
             JSON.stringify(pending.draft) ||
-          existing.pending.starterLayoutId !== starterLayoutId ||
           existing.pending.continuationId !== continuationId ||
           (existing.pending.startIntent ?? 'workspace') !== startIntent
         )

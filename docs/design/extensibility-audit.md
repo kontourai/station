@@ -74,7 +74,7 @@ no release, live provider, or device qualification claim.
 
 ## SDK export audit
 
-The [export map](../../packages/sdk/package.json) lists 95 source entry points
+The [export map](../../packages/sdk/package.json) lists 97 source entry points
 including the root. Exported means the package resolver can load a path. The
 [SDK reference](../reference/sdk.md) governs which APIs an author can rely on.
 [The build allowlist](../../packages/shared/src/build.ts) governs which exact
@@ -87,8 +87,8 @@ resolvable while the first-party consumers migrate.
 | Core plugin authoring | `.`, `./workspace-pane`, `./agent`, `./client`, `./voice`, `./testing`, `./error-state`, `./action-control`, `./action-control.css`, `./choice-tile.css` |
 | Composable workspace and Project clients | `./terminal-view`, `./workspace-browser-preview`, `./workspace-file-preview`, `./mobile-device`, `./tool-library`, `./project-library`, `./personal-board`, `./spatial-board`, `./project-rooms`, `./project-task-rooms`, `./project-room-coordinator`, `./project-shared-tasks`, `./client/project-working-configuration`, `./project-identity`, `./project-task-connections`, `./project-access`, `./project-access-client`, `./project-worktrees` |
 | Scoped chat, Task, and work data | `./conversation-open`, `./session-goals`, `./client/session-goals`, `./client/session-engine-mode`, `./session-outputs`, `./session-inventory`, `./session-output-actions`, `./task-outputs`, `./task-resume`, `./task-basis`, `./task-user-input-references`, `./task-tool-results`, `./task-relationships`, `./client/task-relationships`, `./answer-support`, `./answer-basis`, `./answer-assessment-events`, `./answer-narrative-events`, `./quote-source`, `./flow-gate-evaluations`, `./client/flow-gate-evaluations`, `./client/checkpoint-restore`, `./client/plugin-command-effects`, `./input-reply`, `./live-activity`, `./action-operations`, `./runtime-event-content`, `./notification-read`, `./worktree-settlement` |
-| Review and learning clients | `./pull-request-review`, `./conversation-pull-request-links`, `./pull-request-feedback`, `./pull-request-watch`, `./client/learning-review`, `./learning-review-query` |
-| Host administration and platform clients | `./relay-management`, `./engine-setup`, `./engine-accounts`, `./engine-sign-in`, `./setup-imports`, `./setup-imports-query`, `./external-session-history-query`, `./linked-conversation-history-query`, `./plugin-local-sources-query`, `./secret-bindings`, `./secret-bindings-query`, `./client-origin`, `./app-config`, `./account-authentication`, `./local-accounts`, `./authority-observation`, `./application-session`, `./relay-enrollment`, `./native-device-proof`, `./application-session-native`, `./device-code-login`, `./core-update-restart-status` |
+| Review and learning clients | `./shared-answer-review`, `./pull-request-review`, `./conversation-pull-request-links`, `./pull-request-feedback`, `./pull-request-watch`, `./client/learning-review`, `./learning-review-query` |
+| Host administration and platform clients | `./relay-management`, `./engine-setup`, `./engine-accounts`, `./engine-sign-in`, `./setup-imports`, `./setup-imports-query`, `./external-session-history-query`, `./external-session-history-settings-query`, `./linked-conversation-history-query`, `./plugin-local-sources-query`, `./secret-bindings`, `./secret-bindings-query`, `./client-origin`, `./app-config`, `./account-authentication`, `./local-accounts`, `./authority-observation`, `./application-session`, `./relay-enrollment`, `./native-device-proof`, `./application-session-native`, `./device-code-login`, `./core-update-restart-status` |
 | Scoped monitoring and host diagnostics clients | `./mobile-devices-query`, `./station-usage-query`, `./usage-rollup-query`, `./usage-export-query`, `./private-insights-query`, `./release-notes-query`, `./resource-posture`, `./storage-report` |
 | First-party query compatibility | `./coding-file-mentions-query`, `./developer-runtime` |
 
@@ -101,7 +101,7 @@ plugin contract need separate review.
 
 - `./coding-file-mentions-query` points to the entire
   [chatRuntimeCoding domain](../../packages/sdk/src/query-domains/chatRuntimeCoding.ts).
-  [FileMentionAutocomplete](../../src-ui/src/components/chat/FileMentionAutocomplete.tsx)
+  [MentionAutocomplete](../../src-ui/src/components/chat/MentionAutocomplete.tsx)
   consumes the mention query. The root explicitly exports the mention
   candidate type, query, and fetcher, alongside existing Coding file and
   command helpers exported through the chat runtime. Use the curated root

@@ -1,0 +1,7 @@
+{
+  "revision": "07d910ca78579847a66e5b2d39467bd5ca3fc347",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The change gates the project-sharing Settings catalog entry on the Project sharing setting Feature Preview in search, the command palette and highlight links. Module ownership is unchanged: the catalog, SettingsView and CommandPalette keep their owners and entry points; no module claim changes.","inputs":["docs/architecture/module-map.md","src-ui/src/components/CommandPalette.tsx","src-ui/src/views/SettingsView.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "e51822b66fd3ed321e81de50e9343d3f21903bc1",
+
+  "notes": [
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Checked this PR's Task review section against the merged code: migration 023 now creates five append-only tables (threads, shared_answers, events, captures, shared_acceptances), taskReviewStore() exists on EventStore, TaskReviewModule.sharedCommentsStillOpen and reviewedThreads in task-room-shared-service.ts exist, and the api.md shared-answer-comments and task-room-agent-requests send-selected-comments anchors resolve.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/services/projects/task-review-module.ts","src-server/domain/migrations/023-task-review.ts","packages/contracts/src/task-review.ts"]}
+  ]
+}

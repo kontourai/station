@@ -186,6 +186,23 @@ edbdf00d787d5dfa2fbf63d242d32b19a9ad0d26:src-ui/src/__tests__/fixtures/transcrip
 # one Automation test. The fixture now generates the value for each run.
 c07ebaa2338bc9d05a5619522f12c69069fb21b2:src-server/security/__tests__/agent-schedule-authority.routes.test.ts:generic-api-key:1387
 c07ebaa2338bc9d05a5619522f12c69069fb21b2:src-server/security/__tests__/agent-schedule-authority.routes.test.ts:generic-api-key:1394
+# Synthetic session UUID in the original activity test. The fixture now uses
+# crypto.randomUUID(). Only the historical occurrence is exempt.
+60370f1176814d02eb6f6b4cc808bbedaa5e9217:src-ui/src/platform/native/__tests__/audioActivity.test.ts:generic-api-key:17
+
+# #391: synthetic Stripe- and AWS-shaped values in the plugin settings
+# broadcast guard tests, pinned at their original branch locations. The test
+# now assembles them at runtime.
+7f0bd9541e6c776c8e9cf8c430990af11e6a7d4d:src-server/routes/plugins/__tests__/plugins.routes.test.ts:stripe-access-token:2148
+7f0bd9541e6c776c8e9cf8c430990af11e6a7d4d:src-server/routes/plugins/__tests__/plugins.routes.test.ts:stripe-access-token:2152
+7f0bd9541e6c776c8e9cf8c430990af11e6a7d4d:src-server/routes/plugins/__tests__/plugins.routes.test.ts:stripe-access-token:2188
+7f0bd9541e6c776c8e9cf8c430990af11e6a7d4d:src-server/routes/plugins/__tests__/plugins.routes.test.ts:aws-access-token:2164
+7f0bd9541e6c776c8e9cf8c430990af11e6a7d4d:src-server/routes/plugins/__tests__/plugins.routes.test.ts:aws-access-token:2175
+7f0bd9541e6c776c8e9cf8c430990af11e6a7d4d:src-server/routes/plugins/__tests__/plugins.routes.test.ts:aws-access-token:2179
+7f0bd9541e6c776c8e9cf8c430990af11e6a7d4d:src-server/routes/plugins/__tests__/plugins.routes.test.ts:aws-access-token:2189
+7f0bd9541e6c776c8e9cf8c430990af11e6a7d4d:src-server/routes/plugins/__tests__/plugins.routes.test.ts:aws-access-token:2197
+3a9e795c2c8dfdc95811b0a8aca863a8324a7010:src-server/routes/plugins/__tests__/plugins.routes.test.ts:stripe-access-token:2205
+3a9e795c2c8dfdc95811b0a8aca863a8324a7010:src-server/routes/plugins/__tests__/plugins.routes.test.ts:aws-access-token:2206
 
 # #4735: a fake ed25519 public key blob in the ssh-keyscan launch test, pinned
 # at its original branch location. The test now builds it at runtime.

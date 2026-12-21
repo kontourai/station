@@ -1,0 +1,19 @@
+{
+  "revision": "a3f151e2dda8a1bd522847ccfbff9273556390eb",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Compared the filter, 500-unit preview limit and recording validator byte for byte against the Task review contract on main. Their definitions are back in the cited task-review.ts. The public subpath, recording states, shared comment validators and limits are unchanged.","inputs":["docs/reference/contracts.md","packages/contracts/src/task-review-read.ts","packages/contracts/src/task-review-recording.ts","packages/contracts/src/task-review.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the Task review list and detail routes against the restored filter and preview constant. Unknown freshness stays in Open. Preview length and trailing surrogate handling are unchanged. The usage rollup pagination changes on main remain intact.","inputs":["docs/reference/api.md","packages/contracts/src/task-review.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Confirmed the SDK query and root exports still point to the 500-unit preview constant and use the same strict recording response parser. These helpers now live in the Task review contract alongside the projections.","inputs":["docs/reference/sdk.md","packages/contracts/src/task-review.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Traced the shared review and presence changes through runtime registration, account-bound routes and pairing scopes. They are confined to Tasks and Projects. The personal /v1 mount and its exact inference:invoke rules are unchanged. Gateway route, wire and LSP pool suites passed.","inputs":["docs/reference/local-v1-gateway.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Verified the reverse scan for a fork still selects the last eligible assistant message through the specified branch point, keeps source Session identity and respects positive terminal evidence. The authorized source read and copy bounds are unchanged. Fork and fork-source tests passed.","inputs":["docs/architecture/modules/orchestration.md","src-server/services/orchestration/conversation-fork.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Traced the provider-specific dictation owner through useNarration and useLiveVoice. A second surface cannot adopt a busy microphone or transcript. The distinction between manual review and hands-free sending remains accurate. Dictation ownership and live conversation tests passed.","inputs":["docs/guides/visual-assistance.md","src-ui/src/hooks/useSTT.ts"]},
+
+    {"path":"docs/user/appearance.md","note":"Compared the Chromium fixture bridge before and after the formatting change. It dispatches the same harness method with the same arguments. No user controls or preview safeguards changed. Custom appearance browser tests passed.","inputs":["docs/user/appearance.md","src-ui/src/__tests__/custom-appearance.browser.test.ts"]}
+  ]
+}

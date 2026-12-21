@@ -1,0 +1,7 @@
+{
+  "revision": "c60ca5d832769e6ec7d097b9661badf9ee49e1f6",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Verified the catalog paragraph against meeting-notes-v1.2.0 (Graph view source picker, Station built in default, optional Neo4j database with Use Station graph recovery, versioned README link) and that the remaining section is labelled as the older examples/meeting-notes developer example sharing the plugin ID.","inputs":["docs/guides/knowledge.md"]}
+  ]
+}

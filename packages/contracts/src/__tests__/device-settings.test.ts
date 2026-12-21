@@ -150,8 +150,6 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         ]),
       );
       for (const key of [
-        'chatShowReasoning',
-        'chatShowToolDetails',
         'chatFontSize',
         'dockSlotPlacement',
         'hapticsEnabled',
@@ -247,8 +245,6 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         'shortcutOverrides',
         'modelPickerPreferences',
         // station#settings-revamp slice 4:
-        'chatShowReasoning',
-        'chatShowToolDetails',
         'showEstimatedCosts',
         'replySignature',
         'chatFontSize',
@@ -364,11 +360,8 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
       order: [],
     });
     // station#settings-revamp slice 4 — confirmed against the pre-slice-4
-    // useChatDockState.ts (`useState(true)` for both toggles) and
     // navigation-store.ts (`fontSize: null` absent, `dockMode: 'bottom'`
     // fallback).
-    expect(byKey.get('chatShowReasoning')).toBe(true);
-    expect(byKey.get('chatShowToolDetails')).toBe(true);
     expect(byKey.get('chatFontSize')).toBeNull();
     expect(byKey.get('dockSlotPlacement')).toBe('bottom');
     expect(byKey.get('chatDockProjectSlug')).toBeNull();

@@ -10,12 +10,10 @@ import {
   isFirstSendFailure,
   SESSION_STATUS_WORDS,
 } from '@kontourai/station-contracts/session-attention';
-import { taskAwaitsAnswer } from '@kontourai/station-contracts/task-memory';
 import type {
   OrchestrationSessionSummary,
   SessionControlMode,
   TaskListRecord,
-  TaskRecord,
 } from '@kontourai/station-sdk';
 import {
   chatBelongsToStation,
@@ -34,6 +32,7 @@ import {
   moreImportantLifecycle,
 } from '../../utils/lifecycle-priority';
 import { modelIdentityLabel } from '../../utils/modelCapabilities';
+import { describeProviderDefaultFailure } from '../../utils/providerDefaultFailure';
 import {
   activeTurnProgress,
   orchestrationLifecycleLabel,
@@ -45,6 +44,8 @@ import {
   sessionTitle,
 } from '../../utils/sessionDisplay';
 import { chatWaitsOnUser } from '../../utils/waiting-approvals';
+import type { HomeTaskStatus } from './home-task-status';
+import { loadedHomeTaskStatus } from './home-task-status-loader';
 import {
   isPeerDelegationRecord,
   remoteWorkItemId,
@@ -64,8 +65,7 @@ export interface HomeWorkItem {
   kind: 'task' | 'chat' | 'orchestration' | 'remote-session';
   kindLabel:
     | 'Durable Task'
-    | `Task · ${(typeof TASK_STATUS_LABELS)[TaskRecord['status']]}`
-    | typeof TASK_AWAITS_ANSWER_LABEL
+    | `Task · ${string}`
     | 'Direct chat'
     | 'Session'
     | 'Remote session'
@@ -131,7 +131,7 @@ export interface HomeWorkItem {
    * carry only the server-derived terminal attribution detail. Raw
    * `blockedReason` remains excluded because it can contain adapter output.
    */
-  failureNotice?: string;
+  failureNotice?: string | { body: string; recovery: 'providers' };
   chatSessionId?: string;
   orchestrationThreadId?: string;
   /**
@@ -374,7 +374,8 @@ export function withProjectNames(
 export function buildHomeWorkItems({
   chats,
   sessions,
-  tasks = [],
+  tasks: suppliedTasks = [],
+  taskStatus = loadedHomeTaskStatus(),
   retainTaskChildren = false,
   agents,
   remoteEnvironments = [],
@@ -385,6 +386,11 @@ export function buildHomeWorkItems({
   chats: Record<string, ChatUIState>;
   sessions: OrchestrationSessionSummary[];
   tasks?: TaskListRecord[];
+  /**
+   * How a Task is worded (`home-task-status.ts`), loaded once Tasks arrive.
+   * Until it has loaded, Tasks are held back as if their read were pending.
+   */
+  taskStatus?: HomeTaskStatus;
   retainTaskChildren?: boolean;
   agents: AgentSummary[];
   /**
@@ -406,7 +412,13 @@ export function buildHomeWorkItems({
   const chatItems =
     suppliedChatItems ??
     buildActiveChatTaskItems({ chats, agents, sessions, resolveModelLabel });
-  const taskItems = tasks.map(buildDurableTaskItem);
+  const tasks = taskStatus ? suppliedTasks : [];
+  const sessionsById = new Map(
+    sessions.map((session) => [session.threadId, session]),
+  );
+  const taskItems = taskStatus
+    ? tasks.map((task) => buildDurableTaskItem(task, sessionsById, taskStatus))
+    : [];
   const orchestrationItems = buildOrchestrationItems(
     sessions,
     agents,
@@ -470,9 +482,13 @@ function buildSessionWorkItem(
   // `terminalAttribution.detail` is already a bounded first-line projection
   // from the server. Home does not read `blockedReason` or infer a cause from
   // lifecycle/transport state, because either can be raw or misleading.
+  const attribution = session.terminalAttribution;
   const failureNotice =
-    lifecycleLabel === 'Failed' || lifecycleLabel === 'Stopped'
-      ? session.terminalAttribution?.detail
+    (lifecycleLabel === 'Failed' || lifecycleLabel === 'Stopped') && attribution
+      ? (describeProviderDefaultFailure(
+          attribution.detail ?? '',
+          attribution.code,
+        ) ?? attribution.detail)
       : undefined;
   const item: HomeWorkItem = {
     id,
@@ -697,7 +713,9 @@ function mergeHomeWorkItems(
     // whichever side recorded one.
     const mergedFailureNotice =
       mergedLifecycleLabel === 'Failed' || mergedLifecycleLabel === 'Stopped'
-        ? (chat?.failureNotice ?? orchestration?.failureNotice)
+        ? typeof orchestration?.failureNotice === 'object'
+          ? orchestration.failureNotice
+          : (chat?.failureNotice ?? orchestration?.failureNotice)
         : undefined;
     const lineage = mergedExecutionLineage(existing, item);
     const display = orchestration ?? chat ?? newest;
@@ -938,18 +956,6 @@ function isPersistedTaskCorrelation(
   );
 }
 
-const TASK_STATUS_LABELS = {
-  todo: 'To do',
-  ready: 'To do',
-  triage: 'To do',
-  in_progress: 'In progress',
-  blocked: 'Blocked',
-  review: 'In review',
-  verification: 'In review',
-  done: SESSION_STATUS_WORDS.done,
-  canceled: 'Canceled',
-} as const satisfies Record<TaskRecord['status'], string>;
-
 /**
  * #4003: a live Task with an open Task-memory question. Its word is the
  * question's, whatever its status says, because the answer is what a person
@@ -958,37 +964,38 @@ const TASK_STATUS_LABELS = {
 export const TASK_AWAITS_ANSWER_LABEL =
   `Task · ${SESSION_STATUS_WORDS.answer}` as const;
 
-function buildDurableTaskItem(task: TaskListRecord): HomeWorkItem {
+/**
+ * The board's words for a Task that is blocked (`deriveTaskLane`: a run that
+ * is blocked, a watched pull request out of fix attempts, or a person's
+ * mark), which the status ladder gives the lock. `work-status.test.ts` pins
+ * them to the board's derivation.
+ */
+export const TASK_BLOCKED_LABELS: ReadonlySet<string> = new Set([
+  `Task · ${SESSION_STATUS_WORDS.blocked}`,
+  'Task · Fix attempts used',
+  'Task · Marked blocked',
+]);
+
+/** A durable Task, worded by the Tasks board's derivation (#5057). */
+function buildDurableTaskItem(
+  task: TaskListRecord,
+  sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>,
+  taskStatus: HomeTaskStatus,
+): HomeWorkItem {
+  const { word, lifecycleLabel } = taskStatus(task, sessionsById);
   return {
     id: task.id,
     kind: 'task',
-    kindLabel: taskAwaitsAnswer(task)
-      ? TASK_AWAITS_ANSWER_LABEL
-      : `Task · ${TASK_STATUS_LABELS[task.status]}`,
+    kindLabel: `Task · ${word}`,
     title: task.title,
     projectLabel: task.projectId || 'Project unavailable',
     projectSlug: task.projectId || undefined,
     agentLabel: task.agentId || 'Task',
     modelLabel: 'Model unavailable',
     updatedAt: timestamp(task.updatedAt),
-    lifecycleLabel: taskLifecycleLabel(task),
+    lifecycleLabel,
     taskSessionId: task.sessionId,
   };
-}
-
-function taskLifecycleLabel(
-  task: TaskListRecord,
-): HomeWorkItem['lifecycleLabel'] {
-  // #4003: an open Task-memory question waits on a person as review does.
-  if (
-    ['blocked', 'review', 'verification'].includes(task.status) ||
-    taskAwaitsAnswer(task)
-  )
-    return 'Needs attention';
-  if (task.status === 'in_progress') return 'Running';
-  if (task.status === 'done') return 'Completed';
-  if (task.status === 'canceled') return 'Stopped';
-  return 'Ready';
 }
 
 /**

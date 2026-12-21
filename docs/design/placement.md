@@ -11,6 +11,12 @@
 > callers; this review does not renew historical bundle measurements, screenshots,
 > browser gesture measurements or physical-device results.
 
+
+A Project's named tab is a **view**. **Overview** and **Files** are built-in
+pages. The operator can order and hide Tasks and app views in Project
+settings. Hiding a view changes its placement and keeps it installed.
+**Chats** opens from the Station sidebar.
+
 ## Current amendment: session readers belong to Chat
 
 Activity and its Quick review pane are retired. Session destinations open in
@@ -151,7 +157,11 @@ grab moves the whole region. No surface reads its own placement (pinned by
 `region-surface-boundary.test.ts`).
 
 The eager region shell retains host registration and chrome while Chat's
-implementation loads through a retryable lazy boundary. Occupied collapsed
+implementation loads through a retryable lazy boundary. An open dock shows a
+**Loading Chat** placeholder meanwhile; a collapsed dock that is not being
+dragged open shows only its bar, because a placeholder there grew the bar while the module loaded and then
+shrank it, moving the page above it
+([RegionShells.tsx](../../src-ui/src/app-shell/RegionShells.tsx)). Occupied collapsed
 regions still mount their Chat pane; hiding the dock is not a reason to drop
 restored session state or defer its lifecycle.
 
@@ -314,7 +324,7 @@ every other route. These rules make it a region rather than a special case
 
     - A dialog stacked above a linked reader owns its fragment. The dialog
       stays open, and the reader underneath can fall back to the source chat.
-    - **Back to Chats** on a linked fragment shows Chats and leaves the history
+    - **Back to chats** on a linked fragment shows Chats and leaves the history
       entry in place. The first browser Back removes the fragment. Chats stays
       on screen.
     - In browsers that cannot report entry positions, Back, Forward, Back
@@ -1994,8 +2004,8 @@ per conversation.** The Chat workspace Book exception is described above.
   While a shown dock region holds this Project's `coding:terminal`, the lower
   panel is not drawn (below the fold the drill-in offers **Move here**);
   opening it from the rail takes the Terminal out of the dock, hiding a
-  region that leaves empty, as a placement does
-  ([useDockedCodingTerminal](../../src-ui/src/app-shell/useDockedCodingTerminal.ts)).
+  region that leaves empty, as a placement does. This described the retired
+  built-in Coding layout.
 - **Panel memory is a generic device setting** (`layoutPanels`,
   [device-settings.ts](../../packages/contracts/src/device-settings.ts);
   record logic in [layout-panels-record.ts](../../src-ui/src/lib/layout-panels-record.ts),
@@ -2387,7 +2397,13 @@ server read beyond the pull request links Chat details already reads.
   matches the path itself.
 - **It fades; its column does not animate.** The card and its chip enter and
   leave with opacity and transform only and stay mounted for one motion beat
-  on the way out (`SESSION_CONTEXT_EXIT_MS`, paired with `--motion-base`).
+  on the way out (`SESSION_CONTEXT_EXIT`, the `--motion-base` token, which
+  `useExitTransition` reads at the close). Until the dock's first
+  measurement answers whether the card fits, neither the card nor its chip
+  shows, so a dock that opens wide enough does not paint the chip and fade
+  it straight out. While the card's chunk loads, an empty slot holds its
+  280px column, so the transcript takes its final width once; the desktop
+  inbox does the same with `ChatDockInboxSlot` at the inbox's width.
   The column itself appears and leaves in one step: the fit above is a
   measurement, and animating the column would feed it mid-flight. A regrow
   mounts the card in the same commit that starts the chip's exit (its
@@ -2443,3 +2459,13 @@ a pop-out creates another viewer rather than moving the pane or stopping its
 session. Closing that viewer leaves the main window intact. Native window
 identity comes from the existing adapter, rather than guessing from a URL that
 the main window can also open.
+
+
+## Project frame
+
+Overview, Tasks, app views, Files and Settings share one project frame.
+The sidebar expands the open project to its views, then channels and chats.
+The project bar uses the View label. The layout route and stored Layout
+record retain their existing names. Tasks is built in and saves a record
+only when customized. Item-specific Review links and the Flow console open
+inside the frame as deep links from the work that needs them.

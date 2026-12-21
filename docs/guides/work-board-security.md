@@ -12,7 +12,10 @@ The [Pane frame](../../src-ui/src/workspace-panes/WorkspacePaneFrame.tsx) catche
 rendering failures; this is an error boundary, not an iframe/process sandbox
 against malicious code. The separate granted-Home recovery path can show the
 built-in Home with a reason and explicit retry/revoke actions; it does not
-silently rewrite the grant or repeatedly retry a broken renderer.
+silently rewrite the grant or repeatedly retry a broken renderer. When Home
+gains information a grant never covered, the notice names it and offers
+**Review and grant**, which opens the same isolated Home role review as the
+plugin's settings; only that review can widen the grant.
 
 The Board persists identity-only work references plus its own title, camera,
 pin geometry/order and bounded undo metadata. Its

@@ -8,6 +8,7 @@ import type {
   OrchestrationSessionSummary,
   TaskListRecord,
 } from '@kontourai/station-sdk';
+import { pairedStationName } from '../../components/StationRunLabel';
 import type { ChatStationBindingV1 } from '../../connections/station-connection';
 import {
   chatBelongsToStation,
@@ -19,6 +20,7 @@ import {
   orchestrationLifecycleLabel,
   sessionAttentionKind,
 } from '../../utils/session-state';
+import { toolNameWordsIfLoaded } from '../../utils/tool-name-words';
 import { requestAttentionKind } from '../../utils/waiting-approvals';
 import { groupDelegatedSessionRuns } from '../sessions/run-groups';
 import {
@@ -89,6 +91,11 @@ export function taskQuestionTarget(
 }
 
 export interface WorkFacts {
+  /**
+   * When a durable Task was created (`TaskRecord.createdAt`). The one fact a
+   * list row can show that differs between Tasks named alike.
+   */
+  taskCreatedAt?: string;
   taskOpenQuestionCount?: number;
   taskQuestionsUnavailable?: true;
   taskAttention?:
@@ -150,6 +157,16 @@ export interface WorkFacts {
   cutOff?: true;
 }
 
+export function taskSessionDeliveryTurns(
+  chatSessionId: string,
+  chat: ChatUIState,
+) {
+  return unconfirmedOutboundTurns(chat).map((turn) => ({
+    chatSessionId,
+    ...turn,
+  }));
+}
+
 export type WorkFactsById = ReadonlyMap<string, WorkFacts>;
 
 /**
@@ -199,7 +216,14 @@ function workActivityFrom(
     (threadId === undefined || activity.openTurn.threadId === threadId)
       ? activity.openTurn
       : undefined;
-  const toolName = openTurn ? activity.runningTools?.at(-1)?.name : undefined;
+  // In words ("Updating the plan", "Creating issue"), as the transcript's
+  // running row reads, never the engine's raw name.
+  const runningName = openTurn
+    ? activity.runningTools?.at(-1)?.name
+    : undefined;
+  const toolName = runningName
+    ? toolNameWordsIfLoaded(runningName, 'running').text
+    : undefined;
   const childWorkCount =
     threadId === undefined || activity.currentThreadId === threadId
       ? activity.runningChildWork?.count
@@ -281,7 +305,7 @@ export function buildWorkFacts({
   // "Queued to send", like its Needs attention label (`buildActiveChatTaskItems`).
   const queuedRows = new Set<string>();
   for (const [chatSessionId, chat] of Object.entries(chats)) {
-    const turns = unconfirmedOutboundTurns(chat);
+    const turns = taskSessionDeliveryTurns(chatSessionId, chat);
     const queued = chatQueuedToSend(chat);
     if (turns.length === 0 && !queued) continue;
     const rowIds = new Set([
@@ -295,7 +319,7 @@ export function buildWorkFacts({
       if (queued) queuedRows.add(rowId);
       if (turns.length === 0) continue;
       const held = unconfirmedByRow.get(rowId) ?? [];
-      held.push(...turns.map((turn) => ({ chatSessionId, ...turn })));
+      held.push(...turns);
       unconfirmedByRow.set(rowId, held);
     }
   }
@@ -339,9 +363,7 @@ export function buildWorkFacts({
     ) {
       entry.station = {
         id: session.delegation.environmentId,
-        label:
-          session.delegation.environmentName ??
-          session.delegation.environmentId,
+        label: pairedStationName(session.delegation.environmentName),
       };
     }
     if (
@@ -367,6 +389,7 @@ export function buildWorkFacts({
     if (item.lifecycleLabel === 'Completed' && session?.lastTurnCutOff)
       entry.cutOff = true;
     const task = item.kind === 'task' ? taskById.get(item.id) : undefined;
+    if (task?.createdAt) entry.taskCreatedAt = task.createdAt;
     if (task?.openQuestionCountUnavailable)
       entry.taskQuestionsUnavailable = true;
     if (item.lifecycleLabel === 'Needs attention') {

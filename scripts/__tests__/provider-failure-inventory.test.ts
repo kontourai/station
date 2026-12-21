@@ -6,6 +6,25 @@ import { PROVIDER_FAILURE_KINDS } from '../../packages/contracts/src/provider-fa
 
 const root = resolve(import.meta.dirname, '../..');
 const exclusions = {
+  'src-server/routes/chat/conversation-work-state.ts:CONVERSATION_NEEDS_YOU_CODE':
+    [
+      'conversation_needs_you',
+      'Request refusal (#6677): marking a conversation done answers 409 with this code while it waits on the person; no turn, start or engine failure.',
+    ],
+  'src-server/routes/orchestration/tasks.ts:TASK_STATUS_PERSON_ONLY_CODE': [
+    'task_status_person_only',
+    'Authorization refusal (#6067): a Task status change attributable to an agent answers 403 with this code; no turn, start or engine failure.',
+  ],
+  'src-server/services/agents/station-tools-server.ts:STATION_TOOLS_PERSON_REQUIRED_CODE':
+    [
+      'AGENT_STATION_TOOLS_PERSON_REQUIRED',
+      'Authorization refusal (#6067): an agent asking to add Station tools to an Agent or widen them answers 403 with this code; no turn, start or engine failure.',
+    ],
+  'src-server/routes/knowledge/knowledge-index-routes.ts:NO_EMBEDDING_PROVIDER_CODE':
+    [
+      'no_embedding_provider',
+      'Request refusal (#5915): a knowledge index rebuild, search or migration request answers 400 with this code when no embedding provider is configured; no turn, start or engine failure.',
+    ],
   'src-server/routes/connections/engine-setup-actions.ts:OPERATOR_ONLY_CODE': [
     'operator_only',
     'Authorization refusal: the engine installer routes answer anyone but the Station operator with this code, so a client shows nothing; no turn, start or engine failure.',

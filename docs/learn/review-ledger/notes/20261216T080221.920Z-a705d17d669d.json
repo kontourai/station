@@ -1,0 +1,7 @@
+{
+  "revision": "e8a5213749176fde5ea3547ad0b5206e55f1832c",
+
+  "notes": [
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the preferences campaign scope against the registry wording change. The same opt-in iPhone preview remains available and no settings route, lifecycle or campaign scope changed.","inputs":["docs/plans/whole-app-ux-campaign.md","src-server/services/feature-previews/feature-preview-registry.ts"]}
+  ]
+}

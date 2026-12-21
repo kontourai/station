@@ -5,7 +5,6 @@ import {
 import {
   UNIFIED_SEARCH_V1,
   type UnifiedSearchOpenResolution,
-  type UnifiedSearchProvider,
 } from '@kontourai/station-contracts/unified-search';
 import {
   createOwnedSearchReadWorker,
@@ -17,13 +16,14 @@ import {
   parseTaskOpenResolution,
   parseTaskReadRequest,
   type TaskOpenRequest,
+  type TaskSearchProvider,
   taskReadRequest,
 } from './task-search-protocol.js';
 import { parseUnifiedSearchProviderPage } from './unified-search-service.js';
 
 export interface IsolatedTaskSearch
   extends Pick<OwnedSearchReadWorker, 'inspect' | 'close' | 'whenReady'> {
-  readonly provider: UnifiedSearchProvider;
+  readonly provider: TaskSearchProvider;
   /** Personal TaskGraph authority only; hosted requests never reach this worker. */
   open(input: {
     taskId: string;

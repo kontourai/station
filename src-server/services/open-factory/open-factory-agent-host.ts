@@ -15,7 +15,7 @@ import { installedLocalOllamaInventory } from '../../runtime/frameworks/shared-o
 import type { AgentService } from '../agents/agent-service.js';
 import { sendFactoryTurn } from '../orchestration/open-factory-session.js';
 import type { SharedComputeGenerations } from '../orchestration/shared-compute-generations.js';
-import { localOllama } from '../projects/task-room-shared-agent.js';
+import { sharedModelProvider } from '../projects/task-room-shared-agent.js';
 import { digestOfValue } from './open-factory-review-host.js';
 import type { RunRecord } from './open-factory-run-view.js';
 
@@ -55,36 +55,23 @@ export function factoryAgentResolver(sources: {
     if (isStationAgentIdentity(slug) || sources.agents.isPluginOwnedAgent(slug))
       return;
     const spec = await sources.agents.findAgent(slug);
-    const execution = spec?.execution;
-    const connectionId = execution?.modelConnectionId;
     if (
-      !spec?.prompt?.trim() ||
-      Buffer.byteLength(spec.prompt) > 32768 ||
+      !spec ||
       spec.project !== project ||
-      !connectionId ||
-      (execution.modelId != null && execution.modelId !== choice.modelId) ||
-      execution.agentConnectionId != null ||
-      execution.credentialProfileRef != null ||
-      execution.modelOptions ||
-      execution.runtimeOptions
+      (spec.execution?.modelId != null &&
+        spec.execution.modelId !== choice.modelId)
     )
       return;
-    const matches = sources.providers
-      .listProviderConnections()
-      .filter((x) => x.id === connectionId);
-    const provider = localOllama.safeParse(matches[0]);
-    if (
-      matches.length !== 1 ||
-      !provider.success ||
-      (provider.data.config.defaultModel !== undefined &&
-        provider.data.config.defaultModel !== choice.modelId)
-    )
-      return;
+    const provider = sharedModelProvider(sources.providers, spec, [
+      choice.modelId,
+    ]);
+    if (!provider) return;
+    const connectionId = provider.id;
     const agent = sources.generations.capture('agent', slug, spec);
     const compute = sources.generations.capture(
       'provider',
       connectionId,
-      provider.data,
+      provider,
     );
     if (!agent || !compute || agent.epoch !== compute.epoch) return;
     const current = () =>

@@ -1,0 +1,38 @@
+/* Never squeezes the title or name beside it. */
+.automation-owner__frame {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.automation-owner {
+  gap: var(--k-space-1);
+}
+
+.automation-owner > svg {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+}
+
+.automation-owner__link {
+  /* The shared touch floor: 44px on coarse pointers, none otherwise. */
+  min-block-size: var(--touch-target-min, auto);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.automation-owner__link:hover .automation-owner {
+  border-color: var(--st-text-muted);
+  color: var(--st-text);
+}
+
+.automation-owner__link:focus-visible {
+  outline: var(--k-focus-ring-width) solid var(--k-focus);
+  outline-offset: var(--k-space-1);
+  border-radius: var(--st-radius-control);
+}

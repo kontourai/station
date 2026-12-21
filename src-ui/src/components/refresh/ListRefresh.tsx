@@ -20,6 +20,7 @@ import {
   trackPageVisibilityForStatusMotion,
 } from '../status/LiveStatusGlyph';
 import './ListRefresh.css';
+import { type UpdatingSource, useUpdating } from './updatingSource';
 
 const BACKGROUND_DELAY_MS = 300;
 const RESULT_HOLD_MS = 1_800;
@@ -130,15 +131,17 @@ export type ListRefresh = ReturnType<typeof useListRefresh>;
  */
 export function ListRefreshStatus({
   phase = 'idle',
-  updating = false,
+  updating: updatingInput = false,
   activity,
   compact = false,
 }: {
   phase?: RefreshPhase;
-  updating?: boolean;
+  /** A source keeps background-read churn inside this status. */
+  updating?: boolean | UpdatingSource;
   activity: string;
   compact?: boolean | 'phone';
 }) {
+  const updating = useUpdating(updatingInput);
   const phone = useIsMobile();
   const glyphOnly = compact === 'phone' ? phone : compact;
   const [showBackground, setShowBackground] = useState(false);

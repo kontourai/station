@@ -13,6 +13,11 @@
  * Every route but DELETE needs the `coordinator-session` Feature Preview; the
  * stored designation is kept while it is off. DELETE stays open so a person
  * can withdraw their own coordinator before someone turns the preview back on.
+ *
+ * The coordinator's notes (the working picture) are part of Coordinator chat:
+ * no separate switch since the `coordinator-picture` preview graduated on
+ * 2026-12-18. Removing the coordinator keeps the person's notes, hidden until
+ * they designate one again; deleting a conversation removes its notes.
  */
 import {
   COORDINATOR_PICTURE_FINISHED_WINDOW_MS,
@@ -53,7 +58,6 @@ export interface CoordinatorRoutesDeps {
   /** Whether Station can reach the conversation as coordinator now. */
   delivery?(conversationId: string): CoordinatorDelivery | undefined;
   now?: () => number;
-  picturePreview?: FeaturePreviewSelector;
   isInternalRequest?(request: Request): boolean;
   resolvePictureCaller?(request: Request): StationControlCaller | null;
   agentMayRead?(caller: StationControlCaller, conversationId: string): boolean;
@@ -113,20 +117,6 @@ export function createCoordinatorRoutes(deps: CoordinatorRoutesDeps): Hono {
     return c.json({ success: true, data }, 200, NO_STORE);
   });
 
-  const pictureDisabled = (c: Context) =>
-    c.json(
-      new FeaturePreviewDisabledError(
-        'coordinator-picture',
-        'Coordinator working picture',
-      ).refusal,
-      404,
-      NO_STORE,
-    );
-  const pictureEnabled = () =>
-    deps.picturePreview?.select({
-      enabled: () => true,
-      disabled: () => false,
-    }) === true;
   const visiblePicture = (userId: string, mayRead: (id: string) => boolean) =>
     (deps.store?.pictureItems(userId) ?? []).filter(
       (item) =>
@@ -177,12 +167,20 @@ export function createCoordinatorRoutes(deps: CoordinatorRoutesDeps): Hono {
     const person = personFor(c);
     if (person instanceof Response) return person;
     if (!enabled()) return disabled(c);
-    if (!pictureEnabled()) return pictureDisabled(c);
     if (!deps.store) return unavailable(c);
+    // Removing the coordinator keeps the person's notes but hides them until
+    // the next designation; one they can no longer read counts as absent.
+    const designation = deps.store.designation(person.userId);
+    const designated =
+      designation !== undefined && person.mayRead(designation.conversationId);
     return c.json(
       {
         success: true,
-        data: { items: visiblePicture(person.userId, person.mayRead) },
+        data: {
+          items: designated
+            ? visiblePicture(person.userId, person.mayRead)
+            : [],
+        },
       },
       200,
       NO_STORE,
@@ -193,7 +191,6 @@ export function createCoordinatorRoutes(deps: CoordinatorRoutesDeps): Hono {
     if (!caller)
       return c.json({ success: false, error: 'Not found' }, 404, NO_STORE);
     if (!enabled()) return disabled(c);
-    if (!pictureEnabled()) return pictureDisabled(c);
     return c.json(
       {
         success: true,
@@ -208,7 +205,6 @@ export function createCoordinatorRoutes(deps: CoordinatorRoutesDeps): Hono {
     if (!caller)
       return c.json({ success: false, error: 'Not found' }, 404, NO_STORE);
     if (!enabled()) return disabled(c);
-    if (!pictureEnabled()) return pictureDisabled(c);
     const read = await readBoundedRequestBody(c.req.raw, 16 * 1024);
     if (read.status !== 'ok')
       return c.json({ success: false, code: 'invalid_request' }, 400, NO_STORE);
@@ -234,7 +230,7 @@ export function createCoordinatorRoutes(deps: CoordinatorRoutesDeps): Hono {
       (value.status === 'remove' && value.summary !== undefined)
     )
       return c.json({ success: false, code: 'invalid_request' }, 400, NO_STORE);
-    // The body can arrive after designation, scope, or preview changed.
+    // The body can arrive after designation, scope, or the preview changed.
     const current = pictureCaller(c);
     if (
       !current ||
@@ -243,7 +239,6 @@ export function createCoordinatorRoutes(deps: CoordinatorRoutesDeps): Hono {
     )
       return c.json({ success: false, error: 'Not found' }, 404, NO_STORE);
     if (!enabled()) return disabled(c);
-    if (!pictureEnabled()) return pictureDisabled(c);
     if (value.status === 'remove') {
       deps.store!.removePictureItem(caller.userId, value.conversationId);
       return c.json({ success: true, data: { removed: true } }, 200, NO_STORE);

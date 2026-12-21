@@ -688,8 +688,10 @@ A session spawned before this change has nothing recorded.
     with the total).
   - The route answer carries the report (`fullAccessRevocation`). Each entry
     names the conversation, its title and a session to open it by. Clients
-    pass a title through `sanitizeUntrustedDisplayText` (control, format,
-    bidi and zero-width characters removed, 256 at most) before showing it. A failed
+    pass a title through `sanitizeUntrustedDisplayText` (bidi, zero-width
+    and other invisible characters removed, controls shown as spaces, emoji
+    joiners kept, 256 at most; the same display form as every approval
+    surface, #3417) before showing it. A failed
     reset is `fullAccessRevocationError`, and the CLI treats it as an error.
     The reset is idempotent and can be re-run.
     `station environment access scope <device> --remove approval:full-access`
@@ -926,7 +928,7 @@ Its posture comes from the `sandbox` and `activePermissionProfile` of Codex's
 - `readOnly` is `confined`. `workspaceWrite` is `confined` only when every
   extra writable root it lists lies inside the resolved workspace,
   Station's shared engine temp directory, or the session's own temp directory
-  when the `chat-host-images` preview gave it one. A root such as `/`, the home directory
+  when the Chat images from the host setting gave it one. A root such as `/`, the home directory
   or another checkout makes it `configured-but-failed`. Codex's implicit
   roots (the cwd, `TMPDIR` and `/tmp`, governed by its exclude flags) are part
   of what `workspaceWrite` means and are accepted. Network access is not
@@ -1249,7 +1251,10 @@ A `spawn-wrapper` `os-profile` provider for Claude only. Mechanism `seatbelt`.
     temp directory. The engine still reads them. Names that only share the
     prefix (`.claude.json`, `.codex-notes`) stay writable.
   - Every path is symlink-resolved before it enters the profile (`/tmp` is
-    `/private/tmp`). A path SBPL cannot spell (a quote, a backslash, a
+    `/private/tmp`). Each hidden path also enters as named (its directory
+    resolved, its own name not), and a Station root that is a link also
+    enters as named, for its own metadata and its `installs` tree
+    ([#4807](https://github.com/kontourai/station/issues/4807)). A path SBPL cannot spell (a quote, a backslash, a
     control character) is refused.
 - **Breadth.** The record carries the kinds of the write grants
   (`writeGrants`). A required start whose grants reach past the workspace,
@@ -1333,7 +1338,14 @@ A `spawn-wrapper` `os-profile` provider for Claude only. Mechanism `seatbelt`.
     and `container` (#2496) is the level that hides them.
   - Kernel-tested denials: a hidden file read directly, through the
     `/System/Volumes/Data` firmlink, through a symlink and in another case;
-    a hard link or clone of it made from inside; a write to a sibling that
+    a hidden path that is itself a link, after the host replaces the link by
+    rename with a real file (#4807: each hidden path is denied both as named,
+    its directory resolved, and resolved, because a rule on the link's
+    target does not cover the real file renamed into the link's place); a
+    Station root that is a link, whose `installs` tree stays readable through
+    the link (the installer names it that way: the link's own metadata and
+    the named `installs` tree are re-opened) while the rest of the root stays
+    hidden; a hard link or clone of it made from inside; a write to a sibling that
     shares a granted path's prefix; a denied git path in another case;
     launching an app from the workspace (`open`, LaunchServices `-54`);
     running a setuid program (`crontab`); reading the login Keychain through

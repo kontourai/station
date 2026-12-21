@@ -127,6 +127,7 @@ fn pool_key(origin: &str) -> NativeHttpPoolKey {
         },
         profile_revision: 1,
         credential_digest: [1; 32],
+        pinned: None,
     }
 }
 

@@ -23,6 +23,7 @@ import {
 } from '../../../services/orchestration/conversation-acknowledgement-store.js';
 import { ConversationForkContextError } from '../../../services/orchestration/conversation-fork-context.js';
 import { ConversationWorkStateStore } from '../../../services/orchestration/conversation-work-state-store.js';
+import { dedicatedConversationOwnersFrom } from '../../../services/scheduling/scheduled-conversation-runs.js';
 import { resolveRuntimeAgent } from '../../agents/runtime-agent-resolver.js';
 
 vi.mock('../../../telemetry/metrics.js', async (importOriginal) => ({
@@ -3435,6 +3436,104 @@ describe('Global Conversation Routes', () => {
       ]);
     },
   );
+
+  describe('the automation a conversation belongs to', () => {
+    const items = ['owned', 'targeted', 'plain'].map((id) => ({
+      id,
+      source: 'runtime',
+      agentSlug: 'claude',
+      title: id,
+      createdAt: '2026-12-01T00:00:00Z',
+      updatedAt: '2026-12-01T00:01:00Z',
+      messageCount: 2,
+      mutable: false,
+      answerability: { answerable: true },
+    }));
+    const jobs = [
+      {
+        name: 'stale-pull-requests',
+        displayName: 'Stale pull requests',
+        target: { kind: 'dedicated', agent: 'claude', conversationId: 'owned' },
+      },
+      {
+        // Runs into a person's own chat: it does not own it.
+        name: 'morning-digest',
+        target: { kind: 'conversation', conversationId: 'targeted' },
+      },
+      {
+        // Not started yet, so it owns no conversation.
+        name: 'weekly-review',
+        target: { kind: 'dedicated', agent: 'claude' },
+      },
+    ] as never[];
+    const inventoryWith = (
+      owners: Parameters<typeof createGlobalConversationRoutes>[15],
+    ) =>
+      createGlobalConversationRoutes(
+        new Map(),
+        { getConversation: () => null },
+        mockLogger,
+        undefined,
+        {
+          readSessionConversation: vi.fn(),
+          searchSessionMessages: vi.fn(),
+          listConversationHistoryPage: vi
+            .fn()
+            .mockResolvedValue({ items, hasMore: false }),
+        },
+        () => 'bound-user',
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        owners,
+      );
+
+    test('only the dedicated chat carries its automation, read once per page', async () => {
+      const owners = vi.fn(
+        async (_c: unknown, page: readonly { id: string }[]) =>
+          dedicatedConversationOwnersFrom(
+            jobs,
+            page.map((item) => item.id),
+          ),
+      );
+      const body = await json(await inventoryWith(owners).request('/'));
+
+      expect(owners).toHaveBeenCalledOnce();
+      const byId = new Map(
+        (body.data.items as Array<{ id: string }>).map((item) => [
+          item.id,
+          item,
+        ]),
+      );
+      expect(byId.get('owned')).toMatchObject({
+        automation: {
+          name: 'stale-pull-requests',
+          label: 'Stale pull requests',
+        },
+      });
+      expect(byId.get('targeted')).not.toHaveProperty('automation');
+      expect(byId.get('plain')).not.toHaveProperty('automation');
+    });
+
+    test('an unreadable scheduler leaves the field off and still lists every chat', async () => {
+      const body = await json(
+        await inventoryWith(async () => {
+          throw new Error('scheduler unavailable');
+        }).request('/'),
+      );
+
+      expect(body.success).toBe(true);
+      expect(body.data.items).toHaveLength(3);
+      for (const item of body.data.items)
+        expect(item).not.toHaveProperty('automation');
+    });
+  });
 
   test('projects workspace observations in one batch per inventory page', async () => {
     const observed = vi.fn(

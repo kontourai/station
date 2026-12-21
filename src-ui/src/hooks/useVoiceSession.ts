@@ -5,6 +5,7 @@ import {
 } from '@kontourai/station-sdk/voice';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useApiBase } from '../contexts/ApiBaseContext';
+import { PinnedSocket } from '../platform/native/pinnedSocket';
 import {
   createNovaVoiceSessionAdapterDependencies,
   NovaVoiceSessionAdapter,
@@ -35,13 +36,15 @@ interface NovaSessionBinding {
 function createNovaSessionBinding(
   apiBase: string,
   credentialProvider: ReturnType<typeof useApiBase>['credentialProvider'],
-  connectionId?: string,
+  connectionId: string | undefined,
+  pinned: boolean,
 ): NovaSessionBinding {
   const adapter = new NovaVoiceSessionAdapter(
     createNovaVoiceSessionAdapterDependencies(
       apiBase,
       credentialProvider,
       connectionId,
+      pinned ? (url) => new PinnedSocket(url, []) : undefined,
     ),
   );
   const registry = new VoiceSessionAdapterRegistry();
@@ -80,10 +83,21 @@ function projectState(snapshot: VoiceSessionSnapshot): VoiceState {
  * NovaVoiceSessionAdapter and is serialized by VoiceSessionManager.
  */
 export function useVoiceSession(): UseVoiceSessionResult {
-  const { apiBase, connectionId, credentialProvider } = useApiBase();
+  const {
+    apiBase,
+    connectionId,
+    credentialProvider,
+    pinnedConnection: pinned,
+  } = useApiBase();
   const binding = useMemo(
-    () => createNovaSessionBinding(apiBase, credentialProvider, connectionId),
-    [apiBase, connectionId, credentialProvider],
+    () =>
+      createNovaSessionBinding(
+        apiBase,
+        credentialProvider,
+        connectionId,
+        pinned,
+      ),
+    [apiBase, connectionId, credentialProvider, pinned],
   );
   const snapshot = useSyncExternalStore(
     binding.manager.subscribe,

@@ -356,7 +356,31 @@
 
     ".github/workflows/dependency-advisory.yml",
 
-    "scripts/__tests__/scheduled-failure-reporting.test.ts"
+    "scripts/__tests__/scheduled-failure-reporting.test.ts",
+
+    "tests/helpers/journey-profile.ts",
+
+    "tests/helpers/station-shell-fixtures.ts",
+
+    "tests/helpers/layout-shift-summary.ts",
+
+    ".github/workflows/engine-compatibility.yml",
+
+    ".github/workflows/main-qualification.yml",
+
+    "scripts/engine-compatibility.mjs",
+
+    "scripts/lib/engine-smoke.mjs",
+
+    "scripts/selection-accuracy.mjs",
+
+    "scripts/ci-merge-group-verdict.mjs",
+
+    "scripts/qualification-failure-signal.mjs",
+
+    "scripts/__tests__/engine-compatibility.test.ts",
+
+    "scripts/__tests__/selection-accuracy.test.ts"
   ],
 
   "checks": [

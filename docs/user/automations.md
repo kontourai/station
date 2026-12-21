@@ -105,6 +105,10 @@ status (**Active**, **Paused**, **Running**, **Done** or **Missed**), and
   pauses the automation after 5 runs in a row that didn't work, and skips a
   run that would start more than 6 hours late.
 
+If Station pauses an automation because more than one provider is turned on
+for its model, choose **Open providers** to review the connections. If you
+lack permission to change them, ask the Station owner to turn one off.
+
 **Delete** says "It won't run again. Its chat and past results stay where
 they are." and offers **Pause instead** under the message; deleting cannot be undone, pausing
 can. Deleting removes only the automation. Its chat and the messages in it
@@ -148,7 +152,10 @@ or clear it to return to the suggestion. Renaming keeps the existing runs.
 Each run in a chat is a message from Station, not from you. It names the
 automation by the name you gave it and says when its last successful run
 was, so recurring work can cover only what changed since. An automation's own
-chat is titled with that name. The run uses the chat's normal
+chat is titled with that name; one started before chats were named this way
+takes the name at its next run, unless its title was changed. The chat's header
+and its Inbox row are tagged **Automation**. Outside the phone layout, the
+tag in the header opens the automation. The run uses the chat's normal
 approval mode: if the agent needs your approval, the chat shows it under
 needs-you, and the run waits for you.
 
@@ -182,9 +189,15 @@ disable or delete the schedule after the creator loses that permission.
 While the Project is paused or archived its schedules wait: Station does not
 start a run, and **Run now** is refused. After **Resume**, a schedule that
 came due while paused runs once, unless it is more than six hours late, in
-which case that occurrence is recorded missed. Deleting the Project deletes
-its schedules. A schedule's Project is set when it is created and cannot
-change. Turning the preview off holds every Project schedule the same way.
+which case that occurrence is recorded missed. A schedule's Project is set
+when it is created and cannot change. Turning the preview off holds every
+Project schedule the same way.
+
+Station removes the Project before cleaning up its schedules. If deletion
+stops because the Project changed, the schedules stay intact. If cleanup
+fails after deletion, any remaining schedules cannot run, even after
+restart. The Station operator can open **Automations**, find the schedule
+under **All automations** and choose **⋯ → Delete**.
 
 ## What a chat shows
 

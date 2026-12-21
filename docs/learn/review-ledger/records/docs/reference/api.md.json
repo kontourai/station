@@ -784,6 +784,26 @@
 
     "src-server/services/orchestration/standing-agents-service.ts",
 
+    "packages/contracts/src/project-shared-task.ts",
+
+    "src-server/routes/projects/shared-task-presence.ts",
+
+    "src-server/services/projects/shared-task-presence.ts",
+
+    "src-server/routes/projects/__tests__/shared-task-presence.test.ts",
+
+    "src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts",
+
+    "packages/contracts/src/task-review.ts",
+
+    "packages/sdk/src/client/shared-answer-review.ts",
+
+    "src-server/routes/agents/shared-task-models.ts",
+
+    "src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx",
+
+    "src-server/routes/agents/__tests__/agent-audience-contract.routes.test.ts",
+
     "scripts/cli-mcp-parity.json",
 
     "src-server/routes/orchestration/__tests__/task-benchmark-routes.test.ts",
@@ -846,7 +866,17 @@
 
     "src-server/services/open-factory/open-factory-run-preview.ts",
 
-    "src-server/services/open-factory/open-factory-run-view.ts"
+    "src-server/services/open-factory/open-factory-run-view.ts",
+
+    "src-server/routes/knowledge/knowledge-record-routes.ts",
+
+    "src-server/services/knowledge/source-graph.ts",
+
+    "src-server/services/projects/project-lifecycle-service.ts",
+
+    "src-server/services/projects/__tests__/project-lifecycle-service.test.ts",
+
+    "src-server/routes/projects/__tests__/project-lifecycle.routes.test.ts"
   ],
 
   "checks": [

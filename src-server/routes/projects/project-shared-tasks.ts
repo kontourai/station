@@ -20,10 +20,18 @@ import {
   ProjectSharedTaskRefusal,
 } from '../../services/projects/project-shared-task-store.js';
 import { getBody, param, validate } from '../schemas/schemas.js';
-import { sharedTaskChangeStream } from './shared-task-change-stream.js';
+import {
+  guardSharedTaskHint,
+  sharedTaskChangeStream,
+} from './shared-task-change-stream.js';
+import {
+  presenceFor,
+  registerSharedTaskPresenceRoutes,
+} from './shared-task-presence.js';
 
 export function createProjectSharedTaskRoutes(deps: {
   service: ProjectSharedTaskService;
+  presence?: Parameters<typeof presenceFor>[0];
   room: Pick<
     ProjectTaskRoomRuntime,
     'sharedHistory' | 'sharedDocument' | 'watchSharedTask'
@@ -32,6 +40,7 @@ export function createProjectSharedTaskRoutes(deps: {
   authority(request: Request): Promise<ProjectSharedTaskAuthority>;
 }) {
   const app = new Hono();
+  if (deps.presence) registerSharedTaskPresenceRoutes(app, deps);
   const missing = () =>
     Response.json(
       { success: false, error: 'Shared Task not found' },
@@ -49,20 +58,25 @@ export function createProjectSharedTaskRoutes(deps: {
     response: Response,
     admission: ProjectSharedTaskAdmission,
     authority: ProjectSharedTaskAuthority,
+    presence?: ReturnType<typeof presenceFor>,
   ) =>
-    guardProjectResponse(response, async () => {
-      try {
-        await deps.service.revalidate(admission, authority);
-        return true;
-      } catch (error) {
-        if (
-          error instanceof ProjectMembershipRefusal ||
-          error instanceof ProjectSharedTaskRefusal
-        )
-          return false;
-        throw error;
-      }
-    });
+    guardProjectResponse(
+      response,
+      async () => {
+        try {
+          await deps.service.revalidate(admission, authority);
+          return true;
+        } catch (error) {
+          if (
+            error instanceof ProjectMembershipRefusal ||
+            error instanceof ProjectSharedTaskRefusal
+          )
+            return false;
+          throw error;
+        }
+      },
+      presence ? guardSharedTaskHint(presence.current) : undefined,
+    );
   const expectationSchema = z
     .object({
       project: z
@@ -258,20 +272,29 @@ export function createProjectSharedTaskRoutes(deps: {
         return missing();
       if (c.req.header('Accept') === 'text/event-stream') {
         if (!expectedShare) return missing();
+        const presence = presenceFor(deps.presence, c.req.raw, admission);
         return guarded(
-          sharedTaskChangeStream(c, (notify) => {
-            const unwatch = deps.room.watchSharedTask(admission.taskId, notify);
-            const unsubscribe = deps.service.watchWithdrawal(
-              admission.shareId,
-              () => notify('closed'),
-            );
-            return () => {
-              unsubscribe();
-              unwatch();
-            };
-          }),
+          sharedTaskChangeStream(
+            c,
+            (notify) => {
+              const unwatch = deps.room.watchSharedTask(
+                admission.taskId,
+                notify,
+              );
+              const unsubscribe = deps.service.watchWithdrawal(
+                admission.shareId,
+                () => notify('closed'),
+              );
+              return () => {
+                unsubscribe();
+                unwatch();
+              };
+            },
+            presence,
+          ),
           admission,
           authority,
+          presence,
         );
       }
       const value = await deps.room.sharedHistory({

@@ -74,7 +74,6 @@ function harness(
     submitOutcome?: () => 'queued' | 'capacity' | 'throw';
     /** Start the clock here (a restart resumes where the last one stopped). */
     startAt?: number;
-    pictureEnabled?: boolean;
     /** The `coordinator-session` preview; on unless a test says otherwise. */
     enabled?: () => boolean;
     heldFrom?: (sessionId: string, coordinator: string) => boolean;
@@ -87,7 +86,6 @@ function harness(
   const delivery = new CoordinatorWakeDelivery({
     store: store.coordinatorStore(),
     enabled: options.enabled ?? (() => true),
-    pictureEnabled: () => options.pictureEnabled === true,
     mayRead: options.readable ?? (() => true),
     ...(options.heldFrom ? { heldFrom: options.heldFrom } : {}),
     conversationOf: (sessionId) => sessionId,
@@ -927,19 +925,24 @@ describe('the placement policy for coordinator wakes', () => {
 });
 
 describe('coordinator working picture', () => {
-  test('a wake asks the coordinator to maintain the picture only when its preview is enabled', () => {
+  test('every wake asks the coordinator to keep its notes while Coordinator chat is on; off, nothing is sent', () => {
     for (const enabled of [false, true]) {
       const store = openStore(
         join(makeTempDir('picture-wake-'), 'store.sqlite'),
       );
       designate(store);
-      const h = harness(store, { pictureEnabled: enabled });
+      const h = harness(store, { enabled: () => enabled });
       h.delivery.observe(item(1));
       h.advance(COORDINATOR_WAKE_COALESCE_MS);
+      if (!enabled) {
+        expect(h.submitted).toEqual([]);
+        h.delivery.stop();
+        continue;
+      }
       expect(h.submitted).toHaveLength(1);
-      expect(
-        h.submitted[0]!.payload.message.includes('coordinator_picture_update'),
-      ).toBe(enabled);
+      expect(h.submitted[0]!.payload.message).toContain(
+        'coordinator_picture_update',
+      );
       h.delivery.stop();
     }
   });

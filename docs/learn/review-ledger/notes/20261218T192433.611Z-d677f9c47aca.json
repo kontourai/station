@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"docs/design/local-host-trust.md","note":"runtime-routes.ts only routes its security audit through logRuntimeSecurityAudit; configureDevicePairingPublicRoutes and the same-user comment are unchanged. The seatbelt.ts, bubblewrap.ts and confinement-provider.ts #4807 changes (hidden paths named and resolved, readableLinks) still fit the statement that Seatbelt and bubblewrap hide the Station root and home, and local-grant-inventory.mjs only renames one ceiling entry.","inputs":["docs/design/local-host-trust.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/confinement/confinement-provider.ts","src-server/security/confinement/seatbelt.ts","src-server/security/confinement/bubblewrap.ts","src-server/providers/adapters/claude-adapter.ts","scripts/local-grant-inventory.mjs","src-server/security/confinement/__tests__/seatbelt.process.test.ts"]}
+  ]
+}

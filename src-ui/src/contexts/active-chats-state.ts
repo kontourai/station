@@ -152,6 +152,9 @@ export type ChatContentPart = {
   toolName?: string;
   /** See `MessagePart.toolKind`: the engine's own category, when reported. */
   toolKind?: string;
+  /** See `MessagePart.toolTitle` and `toolServerTitle`. */
+  toolTitle?: string;
+  toolServerTitle?: string;
   purpose?: string;
   server?: string;
   originalName?: string;
@@ -231,6 +234,8 @@ export type ChatMessage = {
   stationMemoryContinuation?: boolean;
   /** See `ChatMessage.stationRestartContinuation` in types.ts. */
   stationRestartContinuation?: boolean;
+  /** See `ChatMessage.turnInterruptedContinuation` in types.ts. */
+  turnInterruptedContinuation?: boolean;
   /** See `ChatMessage.stationOrigin` in types.ts. */
   stationOrigin?: 'delegation' | 'automation';
   /** See `ChatMessage.rewound` in types.ts. */

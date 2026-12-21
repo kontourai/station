@@ -1,0 +1,7 @@
+{
+  "revision": "fcaf21a6ebad1d95134314267bb3bcd4ba6e7141",
+
+  "notes": [
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Verified the real guest invitation, two local Chromium sessions, disclosure of the chosen label only, hiding, preview shutdown, reply grants and withdrawal at fcaf21a6eb. Inspected the 1440-pixel consent and 390-pixel viewer captures after settling screenshot animations. The isolated run used no remote computers or model and does not establish a human pilot.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","tests/project-guest-shared-task-live.spec.ts"]}
+  ]
+}

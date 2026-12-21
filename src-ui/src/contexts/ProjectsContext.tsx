@@ -302,6 +302,7 @@ export function useScopedProjectPageViewQuery(slug: string) {
 }
 
 export interface ProjectMetadata {
+  views?: import('@kontourai/station-contracts/project').ProjectViewPreferences;
   repositorySource?: ProjectRepositorySource;
   version?: 'station.member-project/v1';
   kind?: 'member-project';
@@ -371,6 +372,10 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+// One empty list while the read is pending or failed, so memos keyed on
+// `projects` hold across renders instead of seeing a new `[]` each time.
+const NO_PROJECTS: ProjectMetadata[] = [];
+
 export function useProjects(): {
   projects: ProjectMetadata[];
   isLoading: boolean;
@@ -391,7 +396,7 @@ export function useProjects(): {
   const { data, isLoading, isSuccess, isError, isPlaceholderData } =
     useScopedProjectsQuery();
   return {
-    projects: data ?? [],
+    projects: data ?? NO_PROJECTS,
     isLoading,
     // `!isPlaceholderData`: placeholderData forces status to "success" while
     // the real fetch is still pending, so without this a future

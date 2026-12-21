@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { TerminalAttribution } from '@kontourai/station-contracts/orchestration';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
 import {
@@ -12,6 +13,8 @@ import {
   isProviderTriggeredTurn,
   type RuntimeErrorEvent,
   type SessionState,
+  type SessionStateChangedEvent,
+  type TurnObservationLoss,
 } from '@kontourai/station-contracts/runtime-events';
 import type {
   SessionLifecycleState,
@@ -38,11 +41,46 @@ import {
   providerQuotaFactsFromDetails,
 } from '../../providers/provider-plan-quota.js';
 
+import { canonicalTerminalOutcome } from './canonical-terminal-outcome.js';
+
 export type TurnIdentityAnchor =
   | string
   | { readonly turnId: string; readonly invocationId: string };
 
+/** The latest retained receipt is historical after another start or a matching terminal.
+ * Neither a process exit nor a stale completion proves how this invocation ended. */
+export function currentTurnObservationLoss(
+  events: CanonicalRuntimeEvent[],
+): SessionStateChangedEvent | undefined {
+  let marker: SessionStateChangedEvent | undefined;
+  for (const event of events) {
+    if (event.method === 'session.state-changed' && event.turnObservationLost) {
+      marker = event;
+      continue;
+    }
+    if (!marker) continue;
+    if (
+      event.method === 'turn.started' &&
+      event.inputKind !== 'steer' &&
+      (!marker.invocationId ||
+        event.invocationId ||
+        isProviderTriggeredTurn(event))
+    )
+      marker = undefined;
+    else if (
+      event.provider === marker.provider &&
+      event.turnId === marker.turnId &&
+      event.invocationId === marker.invocationId &&
+      canonicalTerminalOutcome(event) &&
+      !(event.method === 'turn.aborted' && event.recoveryTerminal)
+    )
+      marker = undefined;
+  }
+  return marker;
+}
+
 export interface LifecycleProjection {
+  turnObservationLost?: TurnObservationLoss;
   lifecycleState: SessionLifecycleState;
   previousLifecycleState?: SessionLifecycleState;
   /** See `OrchestrationSessionSummary.lifecycleChangedAt`. */
@@ -51,6 +89,7 @@ export interface LifecycleProjection {
   transitionSource?: SessionTransitionSource;
   pendingReview: boolean;
   blockedReason?: string;
+  failureCode?: string;
   terminalFailure?: SessionFailureClassification;
   terminalAttribution?: TerminalAttribution;
   projectSlug?: string;
@@ -271,7 +310,7 @@ export function projectSessionLifecycle<
       lifecycleState = event.sessionState;
       transitionReason = event.transitionReason ?? transitionReason;
       transitionSource = event.transitionSource ?? transitionSource;
-      if (event.sessionState === 'blocked') {
+      if (event.sessionState === 'blocked' && !event.turnObservationLost) {
         blockedReason = event.reason ?? blockedReason;
       }
       terminalEvent = isSessionLifecycleStateStopped(event.sessionState)
@@ -343,6 +382,16 @@ export function projectSessionLifecycle<
     transitionSource = 'runtime';
   }
 
+  const loss = currentTurnObservationLoss(options.events);
+  if (loss) {
+    lifecycleState = 'blocked';
+    lifecycleChangedAt = loss.createdAt;
+    blockedReason = loss.reason;
+    transitionSource = 'system_recovery';
+    transitionReason = 'unknown';
+    terminalEvent = undefined;
+  }
+
   const lastBlockingError =
     terminalEvent?.method === 'runtime.error'
       ? terminalEvent
@@ -410,12 +459,18 @@ export function projectSessionLifecycle<
 
   return {
     lifecycleState,
+    ...(loss ? { turnObservationLost: loss.turnObservationLost } : {}),
     ...(previousLifecycleState ? { previousLifecycleState } : {}),
     ...(lifecycleChangedAt ? { lifecycleChangedAt } : {}),
     ...(transitionReason ? { transitionReason } : {}),
     ...(transitionSource ? { transitionSource } : {}),
     pendingReview,
     ...(blockedReason ? { blockedReason } : {}),
+    ...(lastBlockingError?.method === 'runtime.error' &&
+    lastBlockingError.message === blockedReason &&
+    lastBlockingError.code
+      ? { failureCode: lastBlockingError.code }
+      : {}),
     ...(terminalFailure ? { terminalFailure } : {}),
     ...(terminalAttribution ? { terminalAttribution } : {}),
     ...(projectSlug ? { projectSlug } : {}),
@@ -517,7 +572,14 @@ function projectTerminalAttribution(options: {
       options.terminalEvent.message,
       'The engine reported an error: ',
     );
-    if (detail) return { kind: 'runtime_error', detail };
+    const { code, turnId } = options.terminalEvent;
+    if (detail || code === MODEL_PROVIDER_AMBIGUOUS_CODE)
+      return {
+        kind: 'runtime_error',
+        ...(detail ? { detail } : {}),
+        ...(code === MODEL_PROVIDER_AMBIGUOUS_CODE ? { code } : {}),
+        ...(turnId ? { turnId } : {}),
+      };
 
     if (isTimeoutEvidence(options.terminalEvent.code)) {
       return {
@@ -650,6 +712,18 @@ export function activeTurnIdForEvents(
 }
 
 /**
+ * Visible activity stops when observation is lost. Authority, cancellation
+ * and turn waits keep using the open-turn fold until a terminal commits.
+ */
+export function observedActiveTurnId(
+  events: CanonicalRuntimeEvent[],
+): string | undefined {
+  return currentTurnObservationLoss(events)
+    ? undefined
+    : activeTurnIdForEvents(events);
+}
+
+/**
  * #2309: one step of the exact fold `activeTurnIdForEvents` (and so
  * `hasOpenTurn`) runs, for a consumer that folds incrementally instead of
  * re-reading a list — the conversation activity projection. It is the same
@@ -764,10 +838,22 @@ function nextActiveTurnId(
 export function acceptsTurnTerminalEvent(
   event: Pick<CanonicalRuntimeEvent, 'turnId' | 'invocationId'> & {
     method?: string;
+    provider?: string;
+    code?: string;
+    failurePhase?: string;
     recoveryTerminal?: unknown;
   },
   activeTurnId?: TurnIdentityAnchor,
 ): boolean {
+  // A refused relay has its own diagnostic turn ID and no `turn.started`.
+  if (
+    event.method === 'runtime.error' &&
+    event.provider === 'station-agent' &&
+    event.code === MODEL_PROVIDER_AMBIGUOUS_CODE &&
+    event.failurePhase === 'refused'
+  ) {
+    return Boolean(event.turnId);
+  }
   if (typeof activeTurnId === 'object')
     return (
       event.turnId === activeTurnId.turnId &&

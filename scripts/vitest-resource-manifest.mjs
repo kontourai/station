@@ -66,6 +66,10 @@ export const PROCESS_EXCLUSIVE_VITEST_FILES = Object.freeze([
   // The complete 1,200-thread seed/read/equivalence case owns its original
   // 10-second product-law bound in a fresh file/process lifecycle.
   'src-server/services/orchestration/__tests__/event-store-batched-projection.large.test.ts',
+  // #4492: the usage tree's default 5,000-observation bound, seeded and read
+  // through a real EventStore under a 120-second guard. It exceeded the
+  // ordinary lane's 30-second budget on a loaded hosted runner.
+  'src-server/services/orchestration/__tests__/thread-usage-tree.large.test.ts',
   // EventStore owns a high-cardinality SQLite fixture whose large replay and
   // backfill assertions are scheduler-sensitive under the two-worker pool.
   'src-server/services/orchestration/__tests__/event-store.test.ts',
@@ -195,6 +199,11 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Runs the bundled Claude engine for one stub-answered turn per case,
   // against a loopback stand-in for the Messages API; no wall-clock assertion.
   'src-server/providers/__tests__/claude-adapter-instruction-files.process.test.ts',
+  // #4820: boots the real server entrypoint once against an isolated home whose
+  // orchestration store the test holds locked, and waits for its ordinary
+  // startup-failure exit. The 120 s bound only stops a hung boot; it is not a
+  // timing assertion.
+  'src-server/__tests__/runtime-construction-startup-failure.process.test.ts',
   // #4852 review: one short-lived tsx child commits a Project-room file in a
   // second Project on the same home while the parent releases a deleted
   // message's files; no wall-clock assertion.
@@ -225,7 +234,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Exercises the real provider budget/HTTP relay with synthetic transport and Docker command boundaries.
   'src-server/services/automation/__tests__/repair-worker.test.ts',
   // Exercises the serialized CLI UI listener in an owned Node child.
-  'src-server/runtime/frameworks/__tests__/http-receive.integration.test.ts',
+  'src-server/runtime/bootstrap/__tests__/http-receive.integration.test.ts',
   // Runs the preview-docs CLI against private source/doc fixtures and the real repo.
   'scripts/__tests__/feature-preview-docs-check.test.ts',
   // Drives a fake `security` binary through the macOS keyring store's child processes.
@@ -321,6 +330,10 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/services/projects/__tests__/operator-setup-service.test.ts',
   // Repository acquisition drives real hardened Git clone and checkout processes.
   'src-server/services/projects/__tests__/repository-acquisition-service.test.ts',
+  'src-server/services/projects/__tests__/repository-acquisition-service.cancel.test.ts',
+  'src-server/utils/__tests__/git-exec.cancellable.test.ts',
+  // The Windows stop assertion spies on execFile without launching a child.
+  'src-server/utils/__tests__/process-group-exec.test.ts',
   'src-server/routes/projects/__tests__/project-working-directory-authority.test.ts',
   'packages/agent-runtime/src/__tests__/body-process.test.ts',
   // Four bounded SIGKILL owner probes; private SQLite per child, no speed assertion.
@@ -785,6 +798,11 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // suite's fixture ledger, with the real docs-freshness decision script,
   // the real check and the real record command. Bounded single-shot children.
   'scripts/__tests__/prepush-docs-freshness.process.test.ts',
+  // #6676: runs the real pre-push hook through `git push` over an SSH remote
+  // address whose `ssh` is a local stand-in that hangs up on an idle client,
+  // with the real pass-record steps and the checks stubbed. Bounded
+  // single-shot children; one push waits 3 s on purpose.
+  'scripts/__tests__/prepush-pass-record.process.test.ts',
   // #3101 slice F: runs the fixture policy's real main() as a child process
   // against a small real Git graph (merge base versus main's tip).
   'scripts/__tests__/test-fixture-policy.process.test.ts',
@@ -1438,7 +1456,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/domain/__tests__/config-loader-app-watch.test.ts',
   'src-server/domain/__tests__/config-loader-app.test.ts',
   // Exercises the home-schema gate in a fresh process so module-level
-  // initialization cannot mask a cold-start failure.
+  // initialization cannot mask a cold-start failure, and holds the real
+  // home-schema lock in a child while the registry load waits (#5842).
   'src-server/domain/__tests__/agent-registry.test.ts',
   'src-server/providers/__tests__/codex-adapter.test.ts',
   // station#2802: drives real `git` through execFileSync against throwaway
@@ -1826,6 +1845,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-ui/src/__tests__/local-restart-notice.browser.test.tsx',
   // Owns Chromium to render Project brief, memory, models and usage (#5062).
   'src-ui/src/__tests__/project-coordination-settings.browser.test.tsx',
+  'src-ui/src/__tests__/TaskProjectLayouts.browser.test.tsx',
   // Owns Chromium and a local HTTP fixture for SW offline reload and real IndexedDB.
   'src-ui/src/__tests__/offline-reading.browser.test.ts',
   // Owns Chromium and a local HTTP fixture for strict-durability IndexedDB custody.
@@ -1964,6 +1984,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-ui/src/__tests__/ChatDockHeaderMoreMenu.layering.test.tsx',
   // Chromium renders the routed Agent surfaces and measures the phone controls.
   'src-ui/src/__tests__/first-release-s1.browser.test.tsx',
+  // #6067: Chromium mounts the Agent editor's Tools tab over the server's own
+  // Station tools read, to walk the row and measure its phone targets.
+  'src-server/routes/agents/__tests__/agent-station-tools.browser.test.ts',
   // Chromium hit-testing of the framed mobile detail sheet between a fixed
   // toolbar and dock.
   'src-ui/src/__tests__/SplitPaneLayout.mobileSheet-geometry.test.tsx',

@@ -1,0 +1,9 @@
+{
+  "revision": "0137a6e5e54a225782226130fd01e37b90812eaa",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Only the playback-unsupported reason changed: it now names the device through currentDeviceNoun() (in this browser / on this device / on this computer). Neither page quotes that line; their call, voice and storage claims are unchanged.","inputs":["src-ui/src/components/voice/ChatVoiceCall.tsx"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Only the playback-unsupported reason changed: it now names the device through currentDeviceNoun() (in this browser / on this device / on this computer). Neither page quotes that line; their call, voice and storage claims are unchanged.","inputs":["src-ui/src/components/voice/ChatVoiceCall.tsx"]}
+  ]
+}

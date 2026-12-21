@@ -1,0 +1,7 @@
+{
+  "revision": "af3305308b7227844016294074374d5f91539609",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed the ChatMessageList change (the reopened reader anchor follows its row through a transcript reload). No settings, preview or default described here changes. No prose change needed.","inputs":["docs/user/settings.md","src-ui/src/components/chat/ChatMessageList.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "b30930ae88cad166f6a0c10f68cd0b9eb3bc6668",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Adds a test that the CLI refuses a host-enrolled saved Station before reading or sending its credential. The CLI reference's commands and flags are unchanged.","inputs":["packages/cli/src/__tests__/surface-http.test.ts"]}
+  ]
+}

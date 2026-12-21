@@ -81,7 +81,7 @@ export function useNewProjectModalState(
     };
   }, [isOpen]);
   const { apiBase } = useApiBase();
-  const { setProject, setLayout, navigate } = useNavigation();
+  const { setProject, navigate } = useNavigation();
   const requestScope = useHostRequestAuthorityScope();
   const authority = requestScope?.isCurrent() ? requestScope : undefined;
   const partition = authority
@@ -143,14 +143,13 @@ export function useNewProjectModalState(
   }
 
   const submission = useNewProjectSubmit({
-    apiBase,
     isOpen,
     continuationId: draft.continuationId,
     derivedSlug: draft.derivedSlug,
     normalizedDirectory: draft.normalizedDirectory,
     startIntent: draft.startIntent,
     verifySlugAvailability,
-    onComplete: async (slug, layoutSlug, intent) => {
+    onComplete: async (slug, intent) => {
       if (onCreated) {
         const result = await projects.refetch();
         if (!completionActive.current) return;
@@ -171,9 +170,13 @@ export function useNewProjectModalState(
         navigate(`/projects/${slug}/edit`, {
           section: intent === 'knowledge' ? 'resources' : 'tools',
         });
-      } else if (layoutSlug) setLayout(slug, layoutSlug);
-      else setProject(slug);
+      } else setProject(slug);
       onClose();
+      // The Overview's ready card says the Project is there; a draft or a
+      // settings section does not.
+      return (
+        Boolean(onCreated) || intent === 'knowledge' || intent === 'connections'
+      );
     },
   });
 

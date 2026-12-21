@@ -1,0 +1,19 @@
+{
+  "revision": "690a475d32dba7ce1b498aad0899e427e750110e",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Rechecked after #6645 moved buildChatHttpError unchanged from chatRuntimeStream.ts into query-domains/chatHttpErrorResponse.ts (api-agent-runtime.ts now imports it from there; publicBarrel.test.ts classifies the new internal module). The streamConversationTurn and streamMessage refusal behavior this reference describes (ChatHttpError status, serverMessage, code, outcome 'indeterminate') is unchanged; the same chatRuntimeStream, api-agent-message-routes and chat route integration tests pass. No prose change.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/publicBarrel.test.ts","packages/sdk/src/api-agent-runtime.ts","packages/sdk/src/query-domains/chatRuntimeStream.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Rechecked after #6645 changed only the import location of buildChatHttpError (now query-domains/chatHttpErrorResponse.ts, same code). No behavior these pages cite (sendMessage/streamMessage requests and failures, invokeAgent, callTool, AgentInvokeResponse) changed.","inputs":["packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Rechecked after #6645 changed only the import location of buildChatHttpError (now query-domains/chatHttpErrorResponse.ts, same code). No behavior these pages cite (sendMessage/streamMessage requests and failures, invokeAgent, callTool, AgentInvokeResponse) changed.","inputs":["packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"Rechecked after #6645 changed only the import location of buildChatHttpError (now query-domains/chatHttpErrorResponse.ts, same code). No behavior these pages cite (sendMessage/streamMessage requests and failures, invokeAgent, callTool, AgentInvokeResponse) changed.","inputs":["packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"examples/knowledge-docs-starter/README.md","note":"Rechecked after #6645 changed only the import location of buildChatHttpError (now query-domains/chatHttpErrorResponse.ts, same code). No behavior these pages cite (sendMessage/streamMessage requests and failures, invokeAgent, callTool, AgentInvokeResponse) changed.","inputs":["packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Rechecked after #6645 changed only the import location of buildChatHttpError (now query-domains/chatHttpErrorResponse.ts, same code). No behavior these pages cite (sendMessage/streamMessage requests and failures, invokeAgent, callTool, AgentInvokeResponse) changed.","inputs":["packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Rechecked after #6645 changed only the import location of buildChatHttpError (now query-domains/chatHttpErrorResponse.ts, same code). No behavior these pages cite (sendMessage/streamMessage requests and failures, invokeAgent, callTool, AgentInvokeResponse) changed.","inputs":["packages/sdk/src/api-agent-runtime.ts"]}
+  ]
+}

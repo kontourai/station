@@ -5,6 +5,7 @@ import {
   type DesktopSetupState,
   desktopSetup,
 } from '../../platform/native/desktopSetup';
+import type { LocalServiceOffer } from '../../platform/native/localServiceOffer';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
@@ -26,7 +27,16 @@ interface Props {
   onChange: (state: DesktopSetupState) => void;
   onClose: () => void;
   onConnect: () => void;
+  /** False when this app cannot install a local host; only the running
+   * Station and remote connections are offered then. */
+  localSetup?: boolean;
+  /** The Station already running on this computer, when the shell found one. */
+  localService?: LocalServiceOffer | null;
+  /** Connects to it; rejects with a person-readable reason. */
+  onUseLocalService?: () => Promise<void>;
 }
+
+type Pending = Parameters<typeof desktopSetup>[0] | 'use-local-service';
 
 export function DesktopSetup({
   state,
@@ -34,16 +44,26 @@ export function DesktopSetup({
   onChange,
   onClose,
   onConnect,
+  localSetup = true,
+  localService,
+  onUseLocalService,
 }: Props) {
   const viewport = useMobileVisualViewport();
   const localDetails = useId();
+  const serviceDetails = useId();
   const connectDetails = useId();
   const previewId = useId();
-  const [pending, setPending] = useState<Parameters<typeof desktopSetup>[0]>();
+  const [pending, setPending] = useState<Pending>();
   const busy = pending !== undefined;
   const [error, setError] = useState<string>();
   const ready = state === 'ready';
-  const enabled = state !== 'disabled';
+  const enabled = localSetup && state !== 'disabled';
+  // A Station already owns this computer's home: offer it instead of a
+  // second local host.
+  const running =
+    onUseLocalService &&
+    (localService?.state === 'available' ||
+      localService?.state === 'connected');
   const Mark = ready ? CheckGlyph : StationMarkGlyph;
   const title = ready
     ? 'Your local Station is ready'
@@ -70,9 +90,25 @@ export function DesktopSetup({
     }
   }
 
+  async function connectRunning() {
+    if (busy || !onUseLocalService) return;
+    setPending('use-local-service');
+    setError(undefined);
+    try {
+      await onUseLocalService();
+    } catch (reason) {
+      setError(
+        typeof reason === 'string' ? reason : 'Try again or reopen Station.',
+      );
+    } finally {
+      setPending(undefined);
+    }
+  }
+
   const dismiss = () => {
     if (busy) return;
-    if (firstRun && !ready) void run('skip');
+    // Without local setup there is no saved choice to record.
+    if (firstRun && !ready && localSetup) void run('skip');
     else onClose();
   };
 
@@ -111,7 +147,11 @@ export function DesktopSetup({
       {error && (
         <ErrorState
           variant="compact"
-          title="Setup couldn’t finish"
+          title={
+            pending === 'use-local-service' || running
+              ? 'Station couldn’t connect'
+              : 'Setup couldn’t finish'
+          }
           description={error}
         />
       )}
@@ -133,27 +173,52 @@ export function DesktopSetup({
             primaryFirst
             overflowLabel="Setup actions"
             primary={
-              enabled && (
+              running ? (
                 <Button
                   className="desktop-setup__choice"
                   variant="primary"
                   disabled={busy}
-                  aria-label="Set up on this computer"
-                  aria-describedby={localDetails}
-                  pending={pending === 'install'}
-                  pendingLabel="Setting up Station…"
-                  onClick={() => void run('install')}
+                  aria-label="Use the Station already running on this computer"
+                  aria-describedby={serviceDetails}
+                  pending={pending === 'use-local-service'}
+                  pendingLabel="Connecting…"
+                  onClick={() => void connectRunning()}
                 >
                   <MonitorGlyph />
                   <span>
-                    <strong>Set up on this computer</strong>
-                    <span id={localDetails}>
-                      Download once, then run Station locally while the app is
-                      open.
+                    <strong>
+                      Use the Station already running on this computer
+                    </strong>
+                    <span id={serviceDetails}>
+                      No address or code needed. It keeps running when you close
+                      the app.
                     </span>
                   </span>
                   <ArrowRightGlyph />
                 </Button>
+              ) : (
+                enabled && (
+                  <Button
+                    className="desktop-setup__choice"
+                    variant="primary"
+                    disabled={busy}
+                    aria-label="Set up on this computer"
+                    aria-describedby={localDetails}
+                    pending={pending === 'install'}
+                    pendingLabel="Setting up Station…"
+                    onClick={() => void run('install')}
+                  >
+                    <MonitorGlyph />
+                    <span>
+                      <strong>Set up on this computer</strong>
+                      <span id={localDetails}>
+                        Download once, then run Station locally while the app is
+                        open.
+                      </span>
+                    </span>
+                    <ArrowRightGlyph />
+                  </Button>
+                )
               )
             }
             secondary={
@@ -175,7 +240,7 @@ export function DesktopSetup({
               </Button>
             }
           />
-          {!firstRun && (
+          {!firstRun && localSetup && !running && (
             <div className="desktop-setup__preview">
               <label htmlFor={previewId}>
                 Local setup preview on this device

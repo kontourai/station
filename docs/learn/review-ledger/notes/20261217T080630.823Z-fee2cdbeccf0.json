@@ -1,0 +1,7 @@
+{
+  "revision": "b38e520c41feab284d62a80a23d89885499572f5",
+
+  "notes": [
+    {"path":"docs/decisions/copilot-sdk-engine.md","note":"Re-checked after #6077: the Copilot write session grant is now keyed to the exact real files the write touches, so a repeated write is covered and a different write (inside or outside the working directory) asks again; the tests changed accordingly. Searched this document for claims about Copilot session grants and write approvals; none describe the old any-write-inside-the-directory grant, so no prose change.","inputs":["src-server/providers/__tests__/copilot-sdk-adapter.test.ts"]}
+  ]
+}

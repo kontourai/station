@@ -12,7 +12,7 @@ import type { StationSection } from '../../types';
 export const STATION_PATH = '/station';
 export const STATION_FLEET_PATH = `${STATION_PATH}/fleet`;
 export const STATION_FLEET_PREVIEW = 'station-fleet-dashboard';
-export const STATION_FLEET_LABEL = 'Stations (Execution hosts)';
+export const STATION_FLEET_LABEL = 'Fleet';
 
 export type StationScope = 'station' | 'device';
 

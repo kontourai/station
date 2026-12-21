@@ -127,7 +127,11 @@ There is no automatic hash-refresh command. Keep the site's existing claim
 inventory, generated copy and rendered tests consistent with the review.
 
 The generated [privacy working copy](../privacy-policy.md) and its inventory
-remain Station's source declarations. Review the public summary against them
+remain Station's source declarations. After changing
+[the inventory](../../src-server/services/privacy-inventory.ts), run
+`npm run gen:privacy-artifacts` to regenerate the policy, the Play Data
+Safety draft and the iOS privacy manifest; the privacy inventory test fails
+while a committed copy differs from its render. Review the public summary against them
 and their implementation; byte equality does not establish legal/store
 classification, inventory completeness or provider practices. The website's
 own analytics, signup and hosting notice has separate inputs. Keep screenshots

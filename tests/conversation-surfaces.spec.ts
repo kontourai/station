@@ -9,18 +9,20 @@ import type {
 } from '@kontourai/station-contracts/project-shared-task';
 import type { ProjectTaskRoomBrowserHistory } from '@kontourai/station-contracts/project-task-room-browser';
 import { isSessionLifecycleStateAtRest } from '@kontourai/station-contracts/session-lifecycle';
-import { activityDeepLink } from '@kontourai/station-contracts/surface-deep-link';
+import { surfaceDeepLink } from '@kontourai/station-contracts/surface-deep-link';
 import { expect } from '@playwright/test';
 import {
   buildLongSessionTurns,
   createLongSessionEventWindowHandler,
 } from './fixtures/long-session';
+import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import { rejectUnexpectedFixtureRequest } from './helpers/fixture-audit';
 import { installMockOrchestrationSse } from './helpers/orchestration';
 import {
   addDirectReceiver,
   captureConnectionState,
   ensureConnectionInboxOpen,
+  expectChatStation,
   startConnectionChat,
   stationJson,
   test,
@@ -80,7 +82,7 @@ test('host and peer dock adopt the same writable conversation controls', async (
     'Receiver uses the shared conversation body.',
   );
   await expect(page.getByPlaceholder(/^Type a message/)).toBeEditable();
-  await expect(page.getByText('Via Receiver', { exact: true })).toBeVisible();
+  await expectChatStation(page, 'Receiver');
   const paired = await addDirectReceiver(page, stations.receiver);
   const composer = page.getByPlaceholder(/^Type a message/);
   const stillRelayed = page.waitForRequest(
@@ -118,9 +120,7 @@ test('host and peer dock adopt the same writable conversation controls', async (
   await expect(transcript).toContainText(
     'The new chat uses the direct receiver Device.',
   );
-  await expect(
-    page.getByText('Via Direct Receiver', { exact: true }),
-  ).toBeVisible();
+  await expectChatStation(page, 'Direct Receiver');
   await captureConnectionState(page, testInfo, 'direct-streaming');
   streams[4]!.stream.finish();
   await expect(composer).toBeEditable();
@@ -187,31 +187,104 @@ test('host and peer dock adopt the same writable conversation controls', async (
   expect(streams).toHaveLength(6);
 });
 
-test('Activity uses the shared record composer and immediate turn interrupt', async ({
+test.describe('delivery recovery in the dock', () => {
+  test.use({ hasTouch: true });
+
+  test('keyboard and touch can check an unanswered send without losing the next draft', async ({
+    page,
+    stations,
+  }) => {
+    const { streams } = stations;
+    await startConnectionChat(
+      page,
+      'host',
+      'Open a conversation for a follow-up.',
+    );
+    const transcript = page.getByRole('log', {
+      name: 'Conversation transcript',
+    });
+    await expect.poll(() => streams.length).toBe(1);
+    streams[0]!.stream.text('Ready for the follow-up.');
+    streams[0]!.stream.finish();
+    await expect(transcript).toContainText('Ready for the follow-up.');
+    const composer = page.getByPlaceholder(/^Type a message/);
+    await expect(composer).toBeEditable();
+
+    // Station accepts the send. Withhold the acknowledgement, live events and
+    // history, then fail the delivery lookup while the next draft is open.
+    const delivery = /\/turn-deliveries\/[^/?]+(?:\?|$)/;
+    await page.route(delivery, (route) =>
+      route.request().method() === 'GET'
+        ? route.abort()
+        : rejectUnexpectedFixtureRequest(route),
+    );
+    await page.evaluate(() => {
+      window.stationConnectionFaults.holdEventReconnects();
+      window.stationConnectionFaults.disconnectObservation(true);
+      window.stationConnectionFaults.loseNextSend();
+    });
+    const sent = 'Only send this follow-up once.';
+    const draft = 'Keep this next draft unsent.';
+    await composer.fill(sent);
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect.poll(() => streams.length).toBe(2);
+    streams[1]!.stream.text('The follow-up ran once.');
+    streams[1]!.stream.finish();
+    const trigger = page.getByRole('button', {
+      name: 'Queue · 1 pending',
+      exact: true,
+    });
+    const queue = page.getByRole('dialog', { name: 'Queue', exact: true });
+    const check = queue.getByRole('button', { name: 'Check', exact: true });
+    await expect(trigger).toBeVisible();
+    await composer.fill(draft);
+    await trigger.press('Enter');
+    await expect(queue).toContainText(sent);
+    await check.press('Enter');
+    await expect(queue.getByRole('alert')).toHaveText(/\S/);
+    await expect(check).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(queue).toBeHidden();
+    await expect(composer).toHaveValue(draft);
+
+    await page.setViewportSize({ width: 390, height: 900 });
+    await trigger.tap();
+    await expect(queue).toContainText(sent);
+    await expect(check).toBeInViewport({ ratio: 1 });
+    await check.tap();
+    await expect(queue.getByRole('alert')).toHaveText(/\S/);
+    await queue.getByRole('button', { name: 'Close queue' }).tap();
+    await expect(composer).toHaveValue(draft);
+    await expect(trigger).toBeVisible();
+
+    await page.unroute(delivery);
+    await page.evaluate(() => {
+      window.stationConnectionFaults.disconnectObservation(false);
+      window.stationConnectionFaults.releaseEventReconnects();
+    });
+    await expect(transcript).toContainText('The follow-up ran once.');
+    await expect(trigger).toHaveCount(0);
+    await expect(transcript.getByText(sent, { exact: true })).toHaveCount(1);
+    await expect(composer).toHaveValue(draft);
+    expect(streams).toHaveLength(2);
+  });
+});
+
+test('a legacy Activity link opens the Session in Chat with a writable composer and immediate Stop', async ({
   page,
   stations,
 }) => {
-  const receipt = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'POST' &&
-      new URL(response.url()).pathname === '/api/orchestration/chat',
-  );
-  await startConnectionChat(
+  const { sessionId } = await startConnectionChat(
     page,
     'host',
-    'Read this conversation in Activity.',
+    'Read this conversation from a saved link.',
   );
-  const accepted: { data: { sessionId: string } } = await (
-    await receipt
-  ).json();
   await expect.poll(() => stations.streams.length).toBe(1);
-  stations.streams[0]!.stream.text(
-    'Activity retains the same Markdown and composer.',
-  );
+  stations.streams[0]!.stream.text('The original reply is still here.');
   stations.streams[0]!.stream.finish();
   await expect(
     page.getByRole('log', { name: 'Conversation transcript' }),
-  ).toContainText('Activity retains the same Markdown and composer.');
+  ).toContainText('The original reply is still here.');
   await expect
     .poll(
       async () => {
@@ -219,7 +292,7 @@ test('Activity uses the shared record composer and immediate turn interrupt', as
           data: OrchestrationSessionSummary[];
         }>(stations.source, '/api/orchestration/sessions/read-model');
         const lifecycle = data.find(
-          (session) => session.threadId === accepted.data.sessionId,
+          (session) => session.threadId === sessionId,
         )?.lifecycleState;
         return (
           lifecycle !== undefined && isSessionLifecycleStateAtRest(lifecycle)
@@ -230,7 +303,7 @@ test('Activity uses the shared record composer and immediate turn interrupt', as
     .toBe(true);
   await page.goto(
     new URL(
-      activityDeepLink({ sessionId: accepted.data.sessionId }),
+      `/activity?session=${encodeURIComponent(sessionId)}`,
       stations.source.ui,
     ).href,
   );
@@ -240,18 +313,20 @@ test('Activity uses the shared record composer and immediate turn interrupt', as
   ).toBeVisible();
   await expect(
     detail.getByRole('log', { name: 'Conversation transcript' }),
-  ).toContainText('Activity retains the same Markdown and composer.');
+  ).toContainText('The original reply is still here.');
   const composer = detail.getByRole('textbox', {
     name: 'Message',
     exact: true,
   });
   await expect(composer).toBeEditable();
-  await composer.fill('Continue from Activity.');
+  await composer.fill('Continue from the Session reader.');
   await detail.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.poll(() => stations.streams.length).toBe(2);
-  stations.streams[1]!.stream.text('This reply started from Activity.');
+  stations.streams[1]!.stream.text(
+    'This reply started from the Session reader.',
+  );
   await expect(detail.getByRole('log')).toContainText(
-    'This reply started from Activity.',
+    'This reply started from the Session reader.',
   );
   const interrupted = page.waitForRequest(
     (request) =>
@@ -260,13 +335,11 @@ test('Activity uses the shared record composer and immediate turn interrupt', as
       request.postDataJSON().type === 'interruptTurn',
   );
   await detail.getByRole('button', { name: 'Stop the current turn' }).click();
-  expect((await interrupted).postDataJSON().threadId).toBe(
-    accepted.data.sessionId,
-  );
+  expect((await interrupted).postDataJSON().threadId).toBe(sessionId);
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
 });
 
-test('attached record fixture requires consent and opens the owned child in the real dock', async ({
+test('attached record fixture retries opening and sends the draft once to the owned child', async ({
   page,
   stations,
 }) => {
@@ -310,7 +383,12 @@ test('attached record fixture requires consent and opens the owned child in the 
     createdAt: child.createdAt,
     updatedAt: child.updatedAt,
   };
-  let continued = false;
+  const draft = 'Continue this exact draft.';
+  const sends: Array<{
+    conversationId: string;
+    message: string;
+    clientTurnId: string;
+  }> = [];
   const commands: string[] = [];
   await installMockOrchestrationSse(page);
   await page.route(
@@ -319,7 +397,10 @@ test('attached record fixture requires consent and opens the owned child in the 
       if (route.request().method() !== 'GET')
         return rejectUnexpectedFixtureRequest(route);
       await route.fulfill({
-        json: { success: true, data: continued ? [source, child] : [source] },
+        json: {
+          success: true,
+          data: commands.length ? [source, child] : [source],
+        },
       });
     },
   );
@@ -359,8 +440,8 @@ test('attached record fixture requires consent and opens the owned child in the 
       buildLongSessionTurns({
         threadId: childId,
         provider: 'station-agent',
-        turnCount: 1,
-        promptText: () => 'Continue this exact draft.',
+        turnCount: sends.length,
+        promptText: (index) => sends[index]!.message,
         replyText: () => 'The owned child is open.',
       }),
   });
@@ -392,28 +473,46 @@ test('attached record fixture requires consent and opens the owned child in the 
     commands.push(command.type);
     if (command.type !== 'adoptSession' || command.sourceThreadId !== sourceId)
       return rejectUnexpectedFixtureRequest(route);
-    continued = true;
     await route.fulfill({
       status: 201,
       json: { success: true, data: adoption },
     });
   });
-  await page.route(`**/api/orchestration/chat/${childId}/continue`, (route) =>
-    route.request().method() === 'POST'
-      ? route.fulfill({
-          json: {
-            success: true,
-            data: {
-              conversationId: childId,
-              sessionId: childId,
-              providerTurnId: 'owned-turn',
+  // The child exists, but opening it fails once. Retry must reuse the adoption.
+  await page.route(
+    `**/api/conversations/${childId}/open`,
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            status: 503,
+            json: {
+              success: false,
+              error: 'Conversation temporarily unavailable',
             },
-          },
-        })
-      : rejectUnexpectedFixtureRequest(route),
+          })
+        : rejectUnexpectedFixtureRequest(route),
+    { times: 1 },
   );
+  await page.route('**/api/orchestration/chat', async (route) => {
+    if (route.request().method() !== 'POST')
+      return rejectUnexpectedFixtureRequest(route);
+    const { conversationId, message, clientTurnId } = route
+      .request()
+      .postDataJSON();
+    sends.push({ conversationId, message, clientTurnId });
+    await route.fulfill({
+      json: foregroundMessageReceiptEnvelope({
+        conversationId: childId,
+        agent: child.assignedAgentSlug,
+        providerTurnId: 'turn-0',
+      }),
+    });
+  });
   await page.goto(
-    new URL(activityDeepLink({ sessionId: sourceId }), stations.source.ui).href,
+    new URL(
+      surfaceDeepLink({ surfaceId: 'chat', sessionId: sourceId }),
+      stations.source.ui,
+    ).href,
   );
   const detail = page.getByTestId('session-detail');
   await expect(
@@ -427,19 +526,34 @@ test('attached record fixture requires consent and opens the owned child in the 
   ).toHaveCount(0);
   await detail
     .getByRole('textbox', { name: 'Message', exact: true })
-    .fill('Continue this exact draft.');
+    .fill(draft);
   expect(commands).toEqual([]);
-  // One action, no confirmation: Continue adopts and carries the draft.
+  // Only the explicit Continue action may adopt the Session.
   await page
     .getByRole('button', { name: 'Continue in Station', exact: true })
     .click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect.poll(() => commands).toEqual(['adoptSession']);
-  await expect(
-    page
-      .getByRole('log', { name: 'Conversation transcript' })
-      .filter({ hasText: 'The owned child is open.' }),
-  ).toBeVisible();
+  const retry = page.getByRole('button', { name: 'Retry opening' });
+  await expect(retry).toBeEnabled();
+  await expect(detail.getByRole('log')).toContainText(
+    'The original transcript stays available.',
+  );
+  expect(commands).toEqual(['adoptSession']);
+  expect(sends).toEqual([]);
+  await retry.press('Enter');
+  await expect(detail).toHaveCount(0);
+  const transcript = page.getByRole('log', { name: 'Conversation transcript' });
+  await expect(transcript.getByText(draft, { exact: true })).toBeVisible();
+  await expect
+    .poll(() => sends)
+    .toEqual([
+      {
+        conversationId: childId,
+        message: draft,
+        clientTurnId: expect.stringMatching(/\S/),
+      },
+    ]);
+  expect(commands).toEqual(['adoptSession']);
 });
 
 // Consumer fixtures prove shared rendering and paging. The real guest access
@@ -571,9 +685,7 @@ for (const access of ['owner', 'member', 'guest'] as const) {
         await page.goto(
           stations.source.ui + '/tasks/' + encodeURIComponent(task.id),
         );
-        await page
-          .getByRole('tab', { name: 'Conversation', exact: true })
-          .click();
+        await page.getByRole('tab', { name: 'Chat', exact: true }).click();
       } else {
         const memberProject = {
           version: 'station.member-project/v1',
@@ -629,6 +741,7 @@ for (const access of ['owner', 'member', 'guest'] as const) {
             : rejectUnexpectedFixtureRequest(route),
         );
         if (access === 'guest') {
+          const guestId = `human:deployment:${'a'.repeat(64)}`;
           // The guest entry must not retain the owner's Device cookie.
           await page.context().clearCookies();
           await page.route('**/api/account-auth', (route) =>
@@ -647,7 +760,7 @@ for (const access of ['owner', 'member', 'guest'] as const) {
               json: {
                 data: {
                   principal: {
-                    id: 'human:deployment:' + 'a'.repeat(64),
+                    id: guestId,
                     kind: 'human',
                     display: 'Guest',
                   },
@@ -658,38 +771,48 @@ for (const access of ['owner', 'member', 'guest'] as const) {
               },
             }),
           );
-          await page.route('**/api/auth/authority', (route) =>
+          await page.route('**/api/tool-library/access', (route) =>
             route.request().method() === 'GET'
               ? route.fulfill({
                   json: {
-                    schemaVersion: 'station.authority-observation/v1',
-                    environmentId: 'history-station',
-                    principal: {
-                      kind: 'human',
-                      id: 'human:deployment:' + 'a'.repeat(64),
-                    },
-                    grant: {
-                      kind: 'device',
-                      deviceId: 'history-guest-device',
-                      grantedScopes: ['orchestration:read'],
+                    success: true,
+                    principalId: guestId,
+                    data: {
+                      principalId: guestId,
+                      name: 'Guest',
+                      station: {
+                        name: 'Shared Station',
+                        operator: false,
+                        canInstallTools: false,
+                      },
+                      projects: [
+                        {
+                          id: project.id,
+                          slug: project.slug,
+                          name: memberProject.name,
+                          role: 'viewer',
+                          canManageAgents: false,
+                          canManageTools: false,
+                          canExecute: false,
+                        },
+                      ],
                     },
                   },
                 })
               : rejectUnexpectedFixtureRequest(route),
           );
           await page.route(
-            '**/api/projects/' + project.slug + '/access',
+            `**/api/tasks/${encodeURIComponent(task.id)}/room`,
             (route) =>
               route.request().method() === 'GET'
                 ? route.fulfill({
-                    status: 403,
-                    json: {
-                      success: false,
-                      error: 'project_access_forbidden',
-                      code: 'project_access_forbidden',
-                    },
+                    json: { success: true, data: { kind: 'denied' } },
                   })
                 : rejectUnexpectedFixtureRequest(route),
+          );
+          await page.route(
+            `**/api/projects/${project.slug}/access`,
+            rejectUnexpectedFixtureRequest,
           );
           await page.route('**/api/projects', (route) =>
             route.request().method() === 'GET'
@@ -698,18 +821,24 @@ for (const access of ['owner', 'member', 'guest'] as const) {
                 })
               : rejectUnexpectedFixtureRequest(route),
           );
-          await page.goto(stations.source.ui + '/account');
+          await page.goto(`${stations.source.ui}/account`);
           await page
-            .getByRole('button', { name: 'Read Project details' })
+            .getByRole('button', { name: memberProject.name, exact: true })
             .click();
-          const people = page.getByRole('region', {
-            name: 'People and access',
-          });
-          await expect(people).toContainText(
-            'People and invitation management is limited to Project admins.',
-          );
-          await page.getByRole('button', { name: 'Read shared Task' }).click();
-          await expect(people).toHaveCount(0);
+          await page
+            .locator('summary')
+            .filter({ hasText: 'My access' })
+            .click();
+          await expect(
+            page.getByRole('region', { name: 'My access' }),
+          ).toContainText('Viewer');
+          await page
+            .getByRole('button', { name: summary.task.title, exact: true })
+            .click();
+          await expect(
+            page.getByRole('region', { name: 'My access' }),
+          ).toHaveCount(0);
+          await page.getByRole('tab', { name: 'Chat', exact: true }).click();
           await expect(
             page.getByText(/This browser’s approval changed/),
           ).toHaveCount(0);
@@ -732,9 +861,7 @@ for (const access of ['owner', 'member', 'guest'] as const) {
         list.getByText('published decision', { exact: true }),
       ).toBeVisible();
       if (access !== 'owner')
-        await page
-          .getByRole('button', { name: 'Load earlier messages' })
-          .click();
+        await page.getByRole('button', { name: 'Load more messages' }).click();
       await expect(
         page.getByRole('button', { name: 'Retry', exact: true }),
       ).toBeVisible();

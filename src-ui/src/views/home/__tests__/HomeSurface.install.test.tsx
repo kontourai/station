@@ -8,6 +8,7 @@
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -912,3 +913,75 @@ function paragraph(text: string) {
   return (_content: string, element: Element | null) =>
     element?.tagName === 'P' && element.textContent === text;
 }
+
+describe('a first Home that cannot yet tell whether this is a first run', () => {
+  function renderAsking(overrides: Record<string, unknown>) {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    clients.push(client);
+    const surface = (next: Record<string, unknown>) => (
+      <QueryClientProvider client={client}>
+        <HomeSurface
+          model={model(next)}
+          continuation={null}
+          onNavigate={vi.fn()}
+        />
+      </QueryClientProvider>
+    );
+    const view = render(surface(overrides));
+    return (next: Record<string, unknown>) => view.rerender(surface(next));
+  }
+  const asking = {
+    firstSession: false,
+    workLoading: true,
+    actionsLoading: true,
+  };
+
+  test('shows one placeholder, then the engine choice, never the ordinary Home between', async () => {
+    const answer = renderAsking(asking);
+    expect(
+      screen.getByRole('status', { name: 'Loading your Home' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+    expect(page.composer).toBeUndefined();
+
+    answer({});
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Pick what will do the work',
+      }),
+    ).toBeTruthy();
+    expect(page.composer?.chooseEngineFirst).toBe(true);
+    expect(
+      screen.queryByRole('status', { name: 'Loading your Home' }),
+    ).toBeNull();
+  });
+
+  test('keeps a Home it has shown, composer and all, when a first read runs again', () => {
+    const answer = renderAsking({ firstSession: false });
+    const form = screen.getByRole('form', { name: 'Start work' });
+
+    answer(asking);
+
+    expect(screen.getByRole('form', { name: 'Start work' })).toBe(form);
+    expect(
+      screen.queryByRole('status', { name: 'Loading your Home' }),
+    ).toBeNull();
+  });
+
+  test('shows the ordinary Home after a short wait when the answer does not come', () => {
+    vi.useFakeTimers();
+    try {
+      renderAsking(asking);
+      act(() => vi.advanceTimersByTime(2_999));
+      expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByRole('form', { name: 'Start work' })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

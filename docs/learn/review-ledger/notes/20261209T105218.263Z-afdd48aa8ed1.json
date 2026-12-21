@@ -1,0 +1,7 @@
+{
+  "revision": "eacf70e20349256c7108a13715fcc70d67aebc38",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the responsive chrome hit-test with the scoped Inbox list present. The empty fixture response activates the real Header while preserving the existing menu layering and backdrop target assertions.","inputs":["src-ui/src/__tests__/menu-dismiss-backdrop.hit-test.test.tsx"]}
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "revision": "4d154fa5e77589d44efd326026d08cd033a6d52d",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Fleet handoff in newChatIntent and NewChatModal. It uses the existing setup return and Station routing owners, with no change to service boundaries.","inputs":["docs/architecture/module-map.md","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/lib/newChatIntent.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the chooser in Home and the dock, retained draft, five-second open-list polling, stale success, unreachable routes, SSH reconnect and Fleet preview gating. Updated the status and setup descriptions.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/chat-start/StartComposer.css","src-ui/src/components/chat-start/StartMenus.tsx","src-ui/src/components/chat-start/StartPickerMenus.tsx","src-ui/src/components/chat-start/StartStationControl.tsx","src-ui/src/components/chat-start/__tests__/StartStationControl.test.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/hooks/useExecutionStationCatalog.ts","src-ui/src/views/station/station-health.ts","src-ui/src/components/chat-start/StartStationMenu.css"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked first connection and engine selection. The Fleet route preserves the existing engine repair path and keeps task approval separate from device access.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Reviewed the Connections guide update against the tool server discovery and trust flow. It changes paired Station reachability and navigation only.","inputs":["docs/design/mcp-subregistry-curation.md","docs/guides/connections.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The updated settings entry describes Station Fleet. Coordinator in general, shared channel grants and task review rules are unchanged.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the settings preview table. Fleet menu visibility and pairing do not change the efficiency previews or grant model access.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Compared the Station switcher, Fleet shortcut, device pairing and task-only dialog to the guide. Updated public handshake semantics and return from Fleet.","inputs":["docs/guides/connections.md","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/components/header/StationSwitcherMenu.tsx","src-ui/src/views/connections-hub/ConnectStationDialog.tsx","src-ui/src/views/station/station-health.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Station Fleet settings entry and preview gate. The two new shortcuts use the existing station-fleet-dashboard flag. The connection check is still gated on the host.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Verified the Fleet label, both Add Station paths, sender authority, independent receiver approval, connection details, graph and capacity controls against the Station views and tests.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/views/connections-hub/ConnectStationDialog.tsx","src-ui/src/views/station/FleetMap.tsx","src-ui/src/views/station/StationFleet.tsx","src-ui/src/views/station/StationOtherStations.tsx","src-ui/src/views/station/StationPeerSetup.tsx","src-ui/src/views/station/__tests__/StationFleet.test.tsx","src-ui/src/views/station/useStationData.ts","src-ui/src/views/station/station-health.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The task-only setup fixture now passes the enrollment decision explicitly. Device credential storage, approved endpoint binding and activation are unchanged.","inputs":["docs/reference/connect.md","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked first destination setup, opening Manage fleet, keeping the message and choosing a remote model against Home and New Chat. Documented the current route and handshake label.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/lib/newChatIntent.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the Fleet preview entry to the Station navigation, Add Station choices and graph. Checked that device access, saved task access and resource visibility stay distinct.","inputs":["docs/user/settings.md","src-ui/src/views/station/FleetMap.tsx","src-ui/src/views/station/StationFleet.tsx","src-ui/src/views/station/__tests__/StationFleet.test.tsx","src-ui/src/views/station/station-sections.ts"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Inspected the historical phone comparison. The earlier New Chat screen predates the Station chooser and remains a baseline.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/chat-start/StartComposer.css","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Inspected the historical New Chat phone layout. It shows the closed destination control and makes no claim about the new menu or Fleet.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/chat-start/StartComposer.css","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Inspected the historical Project page without an inline composer. No Fleet or task setup controls appear in the baseline.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Inspected the historical inline Project start surface with its Station selector closed. The new availability chips and shortcut are inside the open chooser.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/home/HomeStartComposer.tsx"]}
+  ]
+}

@@ -1,0 +1,103 @@
+/* Component transitions for Expressive motion (Appearance > Layout and
+   motion > Motion). Loaded by `loadComponentMotion`
+   (lib/component-motion.ts) only after someone chooses Expressive, so nothing
+   here reaches the entry stylesheet. Every rule sits behind
+   `data-motion="expressive"` AND the device allowing motion (the media
+   query), so the device's reduced-motion request always wins and this sheet
+   never animates anything by being loaded.
+
+   Entrance/exit grammar (docs/design/motion.md): opacity and a small
+   translation, `--ease-out` both ways, the exit one token faster than the
+   entrance. `translate` rather than `transform`, so a surface positioned or
+   dragged with `transform` (a centred panel, the sheet gesture) keeps it.
+
+   Exits play on an inert, `aria-hidden` copy (`playExitGhost`) while the
+   real surface has already left the tree, so an exit never delays focus
+   return or takes a click. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Dialog, sheet and popover backdrops fade in under the panel's own
+     entrance (index.css `responsive-surface-panel-enter`). */
+  :root[data-motion="expressive"]
+    .responsive-surface-overlay:not([data-exit-ghost]) {
+    animation: component-motion-fade-in var(--motion-base) var(--ease-out);
+  }
+
+  /* The palette stays quick: a fade, no travel (its panel keeps
+     `animation: none`). */
+  :root[data-motion="expressive"]
+    .command-palette-overlay:not([data-exit-ghost]) {
+    animation-duration: var(--motion-fast);
+  }
+
+  /* Menus and popover dialogs opened from a trigger. A tooltip keeps its own
+     entrance (InfoTip.css), and a suggestion list that follows typing
+     (`role="listbox"`) stays still. */
+  :root[data-motion="expressive"]
+    .anchored-menu__overlay
+    > .anchored-menu__panel:is([role="menu"], [role="dialog"]) {
+    animation: component-motion-rise var(--motion-fast) var(--ease-out);
+  }
+
+  /* A toast arrives from where it leaves to (`toast-stack-exit`). */
+  :root[data-motion="expressive"] .toast-stack__item:not(.is-exiting) {
+    animation: component-motion-toast-in var(--motion-base) var(--ease-out);
+  }
+
+  /* Exit copies (`playExitGhost`, which also stops any entrance inside a
+     copy and makes it inert): the copy fades, and a dialog's panel sinks
+     back the way it rose. */
+  :root[data-motion="expressive"] [data-exit-ghost] {
+    animation: component-motion-fade-out var(--motion-fast) var(--ease-out)
+      forwards !important;
+  }
+
+  :root[data-motion="expressive"] [data-exit-ghost="menu"] {
+    animation: component-motion-sink var(--motion-fast) var(--ease-out) forwards !important;
+  }
+
+  :root[data-motion="expressive"]
+    [data-exit-ghost="surface"]:not(.command-palette-overlay)
+    > .responsive-surface-panel {
+    animation: component-motion-panel-out var(--motion-fast) var(--ease-out)
+      forwards !important;
+  }
+}
+
+@keyframes component-motion-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes component-motion-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes component-motion-rise {
+  from {
+    opacity: 0;
+    translate: 0 calc(-1 * var(--k-space-1));
+  }
+}
+
+@keyframes component-motion-sink {
+  to {
+    opacity: 0;
+    translate: 0 calc(-1 * var(--k-space-1));
+  }
+}
+
+@keyframes component-motion-panel-out {
+  to {
+    translate: 0 var(--surface-enter-distance, var(--k-space-1));
+  }
+}
+
+@keyframes component-motion-toast-in {
+  from {
+    opacity: 0;
+    translate: var(--k-space-3) 0;
+  }
+}

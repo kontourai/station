@@ -1,7 +1,11 @@
-import { useOptionalShortcutRegistry } from '../../contexts/KeyboardShortcutsContext';
+import {
+  formatShortcutChord,
+  useOptionalShortcutRegistry,
+} from '../../contexts/KeyboardShortcutsContext';
 import { KERNEL_RESERVED_SHORTCUTS } from '../../contexts/kernelReservedShortcuts';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { SearchGlyph } from '../icons/Glyph';
+import { Keycap } from '../Keycap';
 
 const LABEL = 'Search or run a command';
 
@@ -24,6 +28,14 @@ export function CommandPaletteEntry() {
   // The current binding, which Settings can change or clear. The header also
   // renders in fixtures without the shortcut provider; it shows no chord there.
   const chord = isMobile || display === 'Not set' ? '' : display;
+  // Until the palette registers its shortcut there is no binding to show
+  // (`''`); the default chord's width is held, unseen, so the pill does not
+  // grow into the toolbar a moment after first paint.
+  const { binding } = KERNEL_RESERVED_SHORTCUTS.commandPalette;
+  const pendingChord =
+    !isMobile && display === ''
+      ? formatShortcutChord(binding.modifiers, binding.key)
+      : '';
   return (
     <button
       type="button"
@@ -48,7 +60,14 @@ export function CommandPaletteEntry() {
         <span className="app-toolbar__palette-entry-label">{LABEL}</span>
       )}
       {chord && ' '}
-      {chord && <kbd className="app-toolbar__palette-entry-chord">{chord}</kbd>}
+      {chord && (
+        <Keycap className="app-toolbar__palette-entry-chord">{chord}</Keycap>
+      )}
+      {pendingChord && (
+        <Keycap className="app-toolbar__palette-entry-chord app-toolbar__palette-entry-chord--pending">
+          {pendingChord}
+        </Keycap>
+      )}
     </button>
   );
 }

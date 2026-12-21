@@ -1,0 +1,7 @@
+{
+  "revision": "7391576955d9502e99aa8168375d77875cbbc92b",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"The cold-start test mocks the new pinned voice export; telemetry assertions are unchanged.","inputs":["src-server/runtime/__tests__/runtime-cold-start-custom-agent.test.ts"]}
+  ]
+}

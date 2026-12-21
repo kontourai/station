@@ -382,7 +382,10 @@ checks newer state and stale grants is follow-up work, not an available command.
   the parent reads it through a delegation tool (the Station engine's
   `afterToolCall`, Claude Code's `PostToolUse`, and the station-control
   guard for any engine), or when Station delivers the result into the
-  parent's conversation. Either marks the parent durably.
+  parent's conversation. Either marks the parent durably. The guard carries
+  the read only on a route that can return a child's output (#4853): the
+  catalog reads the dispatch tools share (agents, connections, a Project)
+  and the navigation request return none and carry nothing.
 
   The check runs wherever the staged evaluator runs: the Station engine,
   Claude Code's `PreToolUse` and ACP's named permission requests. ACP edit,

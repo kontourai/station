@@ -21,7 +21,10 @@ import {
 } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fsyncDirectorySync } from './fs-windows-compat.js';
-import { acquireFileMutationLock } from './lifecycle-events.js';
+import {
+  acquireFileMutationLock,
+  acquireFileMutationLockAsync,
+} from './lifecycle-events.js';
 import { admitStationRuntimeHome } from './runtime-path-resolver.js';
 
 export const STATION_HOME_SCHEMA_VERSION = 2;
@@ -661,15 +664,20 @@ function writeSchemaMarker(
   }
 }
 
-/**
- * Checks only directory/marker metadata before any application-data read. The
- * sibling lock is outside the home so lock acquisition cannot make a dirty
- * markerless home appear bootstrap-safe.
- */
-export function ensureStationHomeSchemaSync(
+interface StationHomeSchemaGate {
+  homeDir: string;
+  parentDir: string;
+  parentIdentity: PathIdentity;
+  lockPath: string;
+  migrations: readonly StationHomeSchemaMigration[];
+  targetVersion: number;
+}
+
+/** Everything the gate checks and prepares before it takes the lock. */
+function prepareStationHomeSchemaGate(
   requestedHomeDir: string,
-  hooks: StationHomeSchemaGateHooks = {},
-): void {
+  hooks: StationHomeSchemaGateHooks,
+): StationHomeSchemaGate {
   const homeDir = canonicalStationHome(requestedHomeDir);
   const migrations = hooks.migrations ?? STATION_HOME_SCHEMA_MIGRATIONS;
   const targetVersion = hooks.targetVersion ?? STATION_HOME_SCHEMA_VERSION;
@@ -687,32 +695,66 @@ export function ensureStationHomeSchemaSync(
     parentDir,
     `.${basename(homeDir)}.station-home-schema.lock`,
   );
-  const release = (hooks.acquireMutationLock ?? acquireFileMutationLock)(
+  return {
+    homeDir,
+    parentDir,
+    parentIdentity,
     lockPath,
+    migrations,
+    targetVersion,
+  };
+}
+
+/** The admission checks and marker work, run while the caller holds the lock. */
+function admitStationHomeSchemaLocked(
+  gate: StationHomeSchemaGate,
+  hooks: StationHomeSchemaGateHooks,
+): void {
+  const { homeDir, parentDir, parentIdentity, migrations, targetVersion } =
+    gate;
+  if (!sameIdentity(identity(parentDir), parentIdentity)) reset(homeDir);
+  const markerPath = join(homeDir, STATION_HOME_SCHEMA_FILE);
+  if (existsSync(markerPath)) {
+    const version = markerVersion(homeDir, markerPath, hooks);
+    if (version === targetVersion) return;
+    if (version === null) reset(homeDir);
+    if (version < MINIMUM_MIGRATABLE_STATION_HOME_SCHEMA_VERSION)
+      reset(homeDir);
+    if (version > targetVersion)
+      throw new StationHomeSchemaDowngradeError(version, targetVersion);
+    migrateStationHome(homeDir, version, migrations, targetVersion);
+    return;
+  }
+  refuseOrphanedMigrationBootstrap(homeDir);
+  if (!isBootstrapScaffolding(homeDir)) reset(homeDir);
+  const homeIdentity = existsSync(homeDir) ? identity(homeDir) : undefined;
+  hooks.beforeMarkerRevalidate?.();
+  if (!sameIdentity(identity(parentDir), parentIdentity)) reset(homeDir);
+  if (existsSync(markerPath) || !isBootstrapScaffolding(homeDir))
+    reset(homeDir);
+  if (homeIdentity) assertHomeIdentity(homeDir, homeIdentity);
+  writeSchemaMarker(homeDir, homeIdentity);
+}
+
+/**
+ * Checks only directory/marker metadata before any application-data read. The
+ * sibling lock is outside the home so lock acquisition cannot make a dirty
+ * markerless home appear bootstrap-safe.
+ *
+ * While another process holds the lock this waits with `Atomics.wait`, which
+ * stops the whole event loop. Server request paths use
+ * {@link ensureStationHomeSchemaAsync} instead.
+ */
+export function ensureStationHomeSchemaSync(
+  requestedHomeDir: string,
+  hooks: StationHomeSchemaGateHooks = {},
+): void {
+  const gate = prepareStationHomeSchemaGate(requestedHomeDir, hooks);
+  const release = (hooks.acquireMutationLock ?? acquireFileMutationLock)(
+    gate.lockPath,
   );
   try {
-    if (!sameIdentity(identity(parentDir), parentIdentity)) reset(homeDir);
-    const markerPath = join(homeDir, STATION_HOME_SCHEMA_FILE);
-    if (existsSync(markerPath)) {
-      const version = markerVersion(homeDir, markerPath, hooks);
-      if (version === targetVersion) return;
-      if (version === null) reset(homeDir);
-      if (version < MINIMUM_MIGRATABLE_STATION_HOME_SCHEMA_VERSION)
-        reset(homeDir);
-      if (version > targetVersion)
-        throw new StationHomeSchemaDowngradeError(version, targetVersion);
-      migrateStationHome(homeDir, version, migrations, targetVersion);
-      return;
-    }
-    refuseOrphanedMigrationBootstrap(homeDir);
-    if (!isBootstrapScaffolding(homeDir)) reset(homeDir);
-    const homeIdentity = existsSync(homeDir) ? identity(homeDir) : undefined;
-    hooks.beforeMarkerRevalidate?.();
-    if (!sameIdentity(identity(parentDir), parentIdentity)) reset(homeDir);
-    if (existsSync(markerPath) || !isBootstrapScaffolding(homeDir))
-      reset(homeDir);
-    if (homeIdentity) assertHomeIdentity(homeDir, homeIdentity);
-    writeSchemaMarker(homeDir, homeIdentity);
+    admitStationHomeSchemaLocked(gate, hooks);
   } finally {
     release();
   }
@@ -723,4 +765,29 @@ export async function ensureStationHomeSchema(
   hooks: StationHomeSchemaGateHooks = {},
 ): Promise<void> {
   ensureStationHomeSchemaSync(requestedHomeDir, hooks);
+}
+
+/**
+ * The same gate with a yielding, abort-aware lock wait (#5842). While another
+ * process (the CLI, a migration) holds the home lock, the event loop keeps
+ * serving timers and other requests, and `signal` ends the wait with its
+ * reason. The admission checks are the ones {@link ensureStationHomeSchemaSync}
+ * runs; once the lock is held they run to completion and the lock is released
+ * even if the signal fires meanwhile.
+ */
+export async function ensureStationHomeSchemaAsync(
+  requestedHomeDir: string,
+  options: { signal?: AbortSignal; hooks?: StationHomeSchemaGateHooks } = {},
+): Promise<void> {
+  const { signal, hooks = {} } = options;
+  signal?.throwIfAborted();
+  const gate = prepareStationHomeSchemaGate(requestedHomeDir, hooks);
+  const release = hooks.acquireMutationLock
+    ? hooks.acquireMutationLock(gate.lockPath)
+    : await acquireFileMutationLockAsync(gate.lockPath, { signal });
+  try {
+    admitStationHomeSchemaLocked(gate, hooks);
+  } finally {
+    await release();
+  }
 }

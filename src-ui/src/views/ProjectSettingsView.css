@@ -1,113 +1,3 @@
-.knowledge-section {
-  padding: 20px 24px;
-  border-bottom: 1px solid var(--border-primary);
-}
-
-.knowledge-section__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-
-.knowledge-section__title {
-  font-size: var(--st-body);
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0;
-}
-
-.knowledge-section__stat {
-  font-size: var(--k-text-sm);
-  color: var(--text-muted);
-}
-
-.knowledge-section__card {
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
-  padding: 12px;
-  margin-bottom: 12px;
-}
-
-.knowledge-section__card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
-
-.knowledge-section__card-label {
-  font-size: var(--st-body);
-  font-weight: 600;
-  color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-
-.knowledge-section__action-btn {
-  background: var(--bg-primary);
-  border: 1px solid var(--border-primary);
-  border-radius: 5px;
-  padding: 4px 10px;
-  font-size: var(--k-text-sm);
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.knowledge-section__action-btn:hover:not(:disabled) {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-.knowledge-section__action-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.knowledge-section__source-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.knowledge-section__source {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  background: var(--bg-primary);
-  border: 1px solid var(--border-primary);
-  border-radius: 6px;
-}
-
-.knowledge-section__source-icon {
-  font-size: var(--st-heading);
-  flex-shrink: 0;
-}
-
-.knowledge-section__source-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.knowledge-section__source-name {
-  display: block;
-  font-size: var(--st-body);
-  font-weight: 500;
-  color: var(--text-primary);
-}
-
-.knowledge-section__source-path {
-  display: block;
-  font-size: var(--k-text-sm);
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .project-settings__body {
   flex: 1;
   overflow-y: auto;
@@ -129,176 +19,6 @@
   padding-bottom: calc(var(--k-space-5) + var(--dock-bottom-clearance));
 }
 
-/* Sources and Memory scroll within the shell's dock clearance. */
-.route-transition:has(> .project-settings--bounded-list) {
-  min-height: 0;
-  overflow: hidden;
-}
-.project-settings--bounded-list,
-.project-settings--bounded-list .project-settings__layout {
-  overflow: hidden;
-}
-.project-settings--bounded-list .project-settings__body {
-  margin-bottom: 0;
-  padding-bottom: var(--k-space-5);
-  scroll-padding-block: var(--k-space-4);
-}
-
-/* The body is a vertical flex scroller. Without an explicit non-shrinking
-   basis, every section compresses until only its header remains visible. */
-.project-settings__body > .project-settings__panel {
-  flex: 0 0 auto;
-  width: 100%;
-  max-width: 960px;
-  align-self: center;
-  box-sizing: border-box;
-}
-.project-settings__panel[hidden] {
-  display: none;
-}
-.project-settings__panel > .page-section {
-  width: 100%;
-  border-radius: var(--k-radius-md);
-  box-shadow: none;
-}
-.project-settings__layout {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  align-items: stretch;
-  gap: var(--k-space-4);
-}
-.project-settings__layout > .section-navigation {
-  flex: 0 0 190px;
-  position: static;
-  max-height: 100%;
-  margin: 0;
-  padding: var(--k-space-4) 0 var(--k-space-4) var(--k-space-5);
-  border: 0;
-}
-.project-settings__layout .section-navigation__links {
-  position: static;
-  max-height: none;
-  padding-right: 0;
-  border: 0;
-}
-.project-settings__layout .page__tab {
-  padding: var(--k-space-3);
-  font-size: var(--k-text-md);
-}
-.project-settings__layout > .project-settings__body {
-  min-height: 0;
-  max-width: none;
-}
-.project-settings__identity-path.station-path {
-  direction: ltr;
-  white-space: normal;
-}
-.project-settings__identity-path .station-path__value {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  direction: rtl;
-}
-.project-settings__identity-path .station-path__value wbr {
-  display: none;
-}
-
-.page-section.knowledge-section {
-  padding: 0;
-  border-bottom: 1px solid var(--border-primary);
-}
-.project-settings__section--hero {
-  background: var(--k-panel);
-}
-.project-settings__hero-grid {
-  display: block;
-}
-.project-settings__field--featured {
-  margin-bottom: 0;
-  padding: var(--k-space-4);
-  border: 1px solid
-    color-mix(in srgb, var(--border-primary) 82%, var(--surface-lift) 18%);
-  border-radius: var(--k-radius-control);
-  background: var(--bg-primary);
-}
-.project-settings__working-dir-input {
-  min-height: 44px;
-  padding: var(--k-space-3) var(--k-space-4);
-  font-size: var(--k-text-md);
-  border-radius: var(--k-radius-control);
-}
-/* Let long working directories wrap below the Workspace heading. */
-.project-settings__identity-preview {
-  display: flex;
-  gap: var(--k-space-3);
-  align-items: flex-start;
-  min-width: 0;
-}
-.project-settings__identity-copy {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.project-settings__identity-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.9rem;
-  height: 2.9rem;
-  border-radius: 14px;
-  background: color-mix(
-    in srgb,
-    var(--bg-primary) 82%,
-    var(--surface-lift) 18%
-  );
-  font-size: var(--st-title);
-}
-.project-settings__identity-name {
-  color: var(--text-primary);
-  font-size: var(--st-heading);
-  font-weight: 650;
-}
-.project-settings__identity-card-name {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-}
-.project-settings__identity-path {
-  margin-top: var(--k-space-1);
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-  line-height: var(--k-leading-normal);
-}
-.project-settings__identity-card {
-  padding: var(--k-space-4);
-  border: 1px solid
-    color-mix(in srgb, var(--border-primary) 82%, var(--surface-lift) 18%);
-  border-radius: 16px;
-  background: color-mix(
-    in srgb,
-    var(--bg-primary) 82%,
-    var(--surface-lift) 18%
-  );
-}
-.project-settings__identity-card-label {
-  margin-bottom: 0.6rem;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--k-text-sm);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-.project-settings__identity-card-name {
-  color: var(--text-primary);
-  font-size: var(--st-heading);
-  font-weight: 650;
-}
-.project-settings__identity-card-copy {
-  margin-top: 0.55rem;
-  color: var(--text-secondary);
-  font-size: var(--st-body);
-  line-height: 1.5;
-}
 .project-settings__identity-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr);
@@ -335,209 +55,11 @@
   color: var(--text-secondary);
   font-size: var(--st-meta);
 }
-.project-settings__actions {
-  margin-top: 16px;
-  text-align: right;
-}
-.project-settings__modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.project-settings__modal-description {
-  margin: 8px 0 16px;
-  color: var(--text-muted);
-  font-size: var(--st-body);
-}
-
 @media (max-width: 640px) {
   .project-settings__body {
     padding: var(--k-space-3);
     padding-bottom: calc(var(--k-space-3) + var(--dock-bottom-clearance));
   }
-}
-
-@media (max-width: 768px), (pointer: coarse) {
-  .project-settings__layout {
-    flex-direction: column;
-    gap: 0;
-  }
-  .project-settings__layout > .section-navigation {
-    flex: 0 0 auto;
-    overflow: visible;
-    padding: 0 var(--k-space-3);
-  }
-  .project-settings__layout > .project-settings__body {
-    padding-top: 0;
-  }
-  /* Stop the identity preview / path strings from forcing horizontal scroll */
-  .project-settings__identity-preview,
-  .project-settings__identity-card,
-  .project-settings__field--featured {
-    min-width: 0;
-    max-width: 100%;
-  }
-  .project-settings__identity-card-name {
-    overflow-wrap: anywhere;
-    word-break: break-word;
-  }
-
-  /* Keep primary action buttons tappable */
-  .project-settings__working-dir-input {
-    width: 100%;
-    box-sizing: border-box;
-  }
-}
-.knowledge-section__dropzone {
-  display: block;
-  width: 100%;
-  background: transparent;
-  font: inherit;
-}
-
-/* archive#1502 — resolution states (§3.6) in project settings. */
-.resources-section__row {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-/*
- * archive#1503 — several resources render as several rows, so they need
- * a separator; a single-repo project renders one row and no tally, and its
- * spacing is unchanged.
- */
-.resources-section__row + .resources-section__row {
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border-primary);
-}
-
-.resources-section__tally {
-  margin: 0 0 4px;
-  color: var(--text-secondary);
-  font-size: var(--st-body);
-}
-
-.resources-section__headline {
-  font-size: var(--st-body);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.resources-section__row--ready .resources-section__headline {
-  color: var(--success-text);
-}
-
-.resources-section__row--repairable .resources-section__headline {
-  color: var(--warning-text);
-}
-
-.resources-section__body {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--st-body);
-  overflow-wrap: anywhere;
-}
-
-/*
- * The three slots are visually distinct as well as textually distinct: an
- * answer, an observation, and a declaration are three different claims, and a
- * reader who skims labels should still not mistake one for another.
- */
-.resources-section__slot {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--border-primary);
-  background: var(--bg-secondary, transparent);
-}
-
-.resources-section__slot--answer {
-  border-left: 3px solid var(--success-text);
-}
-
-/*
- * An OBSERVATION: a directory is really there, and whose it is was not
- * confirmed. Solid, because something was seen.
- */
-.resources-section__slot--observation {
-  border-left: 3px solid var(--warning-text);
-}
-
-/*
- * A DECLARATION whose path does NOT exist. Dashed and muted, because nothing
- * was observed at all — this is a string a record states, not a place. Sharing
- * `--observation`'s rule made the comment above ("the three slots are visually
- * distinct") false, which is the kind of unpinned claim that is worse than no
- * claim. The slot-treatment test pins all three apart.
- */
-.resources-section__slot--declared {
-  border-left: 3px dashed var(--status-error, var(--border-primary));
-  opacity: 0.85;
-}
-
-.resources-section__slot-label {
-  font-size: var(--k-text-sm);
-  font-weight: 600;
-  color: var(--text-muted);
-  text-transform: none;
-}
-
-.resources-section__slot-value {
-  font-family: var(--font-mono, monospace);
-  font-size: var(--k-text-sm);
-  color: var(--text-primary);
-  overflow-wrap: anywhere;
-}
-
-.resources-section__repair {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 4px;
-}
-
-.resources-section__repair-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.resources-section__repair-input {
-  flex: 1 1 260px;
-  min-width: 0;
-}
-
-/*
- * The binding WAS recorded and the follow-up re-read failed. Deliberately not
- * styled as an error: the write is durable, and the only unknown is what this
- * Station can now say about it.
- */
-.resources-section__gap {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--k-text-sm);
-  overflow-wrap: anywhere;
-}
-
-.resources-section__reverify {
-  align-self: flex-start;
-}
-
-.project-settings__save-hint {
-  margin: 0;
-  width: 100%;
-  max-width: 960px;
-  align-self: center;
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-  line-height: 1.5;
 }
 
 .project-settings__icon-button {
@@ -554,6 +76,14 @@
 
 .project-settings__brief-field + .project-settings__brief-field {
   margin-top: var(--k-space-3);
+}
+
+.project-settings__rules-offer {
+  margin-top: var(--k-space-3);
+}
+.project-settings__rules-offer .project-settings__rules-dismiss {
+  min-height: 44px;
+  min-width: 44px;
 }
 
 .project-settings__brief-label {
@@ -581,37 +111,40 @@
   font-size: var(--k-text-sm);
 }
 
-.project-settings__brief-kinds {
-  display: grid;
-  gap: var(--k-space-3);
-  margin: var(--k-space-2) 0 0;
-  padding-top: var(--k-space-4);
-  border-top: var(--k-border-thin) solid var(--k-line);
-}
-
-.project-settings__brief-kinds dt {
-  font-size: var(--k-text-sm);
-  font-weight: 600;
-}
-
-.project-settings__brief-kinds dd {
-  margin: 0;
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-}
-
 /* #5065 Project memory. */
-.project-settings__memory-filter {
-  margin-bottom: var(--k-space-3);
-}
 .project-settings__memory-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.project-settings__memory-meta {
+.project-settings__memory-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-3);
+  padding: var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+}
+
+.project-settings__memory-text {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  gap: var(--k-space-1);
+}
+
+.project-settings__memory-title {
   overflow-wrap: anywhere;
+}
+
+.project-settings__memory-meta {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
@@ -670,153 +203,96 @@
   overflow-wrap: anywhere;
 }
 
-/* ── Project Dashboard ──────────────────────────────────────────── */
+.project-settings__editor {
+  padding: var(--k-space-4);
+}
 
-.project-dashboard__modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
+.project-settings__content {
+  max-inline-size: 45rem;
+}
+
+.project-settings__title {
   display: flex;
   align-items: center;
-  justify-content: center;
-  z-index: var(--layer-dialog);
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--k-space-3);
 }
 
-.project-dashboard__modal {
-  background: var(--st-overlay);
-  border: 1px solid var(--st-line);
-  border-radius: var(--st-radius-card);
-  padding: 24px;
-  width: 90%;
-  max-width: 500px;
-  max-height: 70vh;
-  overflow-y: auto;
-}
-
-/* ── Knowledge Section ──────────────────────────────────────────── */
-
-.knowledge-section__badge {
-  font-size: var(--k-text-sm);
-  padding: 1px 6px;
-  border-radius: 3px;
-  background: var(--k-panel-raised);
-  color: var(--k-text-faint);
-  flex-shrink: 0;
-}
-
-.knowledge-section__scan-result {
-  margin-top: 8px;
-  font-size: var(--k-text-sm);
-  color: var(--k-positive);
-}
-
-.knowledge-section__empty {
-  font-size: var(--k-text-sm);
-  color: var(--k-text-faint);
-  margin: 0;
-}
-
-.knowledge-section__dropzone {
-  border: 2px dashed var(--k-line);
-  border-radius: 8px;
-  padding: 20px;
-  text-align: center;
-  font-size: var(--k-text-sm);
-  color: var(--k-text-faint);
-  cursor: pointer;
-  transition:
-    border-color var(--motion-fast) var(--ease-standard),
-    background var(--motion-fast) var(--ease-standard);
-  margin-bottom: 8px;
-}
-
-.knowledge-section__dropzone:hover {
-  border-color: var(--st-accent);
-  color: var(--text-secondary);
-}
-
-.knowledge-section__dropzone--active {
-  border-color: var(--st-accent);
-  background: color-mix(in srgb, var(--k-brand) 6%, transparent);
-  color: var(--k-action);
-}
-
-.knowledge-section__doc-list {
+.project-settings__fields {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--k-space-6);
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
 }
 
-.knowledge-section__doc {
+.project-settings__back.inline-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  gap: var(--k-space-1);
+}
+
+.project-settings__workspace-option {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  background: var(--k-bg);
-  border: 1px solid var(--k-line);
-  border-radius: 5px;
-  font-size: var(--k-text-sm);
+  min-block-size: 44px;
+  gap: var(--k-space-3);
 }
 
-.knowledge-section__doc-name {
-  flex: 1;
-  color: var(--k-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.project-settings__workspace-option .editor-hint {
+  display: block;
 }
 
-.knowledge-section__doc-remove {
-  background: none;
-  border: none;
-  color: var(--k-text-faint);
-  cursor: pointer;
-  font-size: var(--k-text-lg);
-  padding: 0 2px;
-  line-height: 1;
+.project-settings__workspace-option input {
+  flex: none;
+  accent-color: var(--st-accent);
 }
 
-.knowledge-section__doc-remove:hover {
-  color: var(--k-negative);
-}
-
-.knowledge-section__status {
+.project-views__actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  font-size: var(--k-text-sm);
-  color: var(--k-text-faint);
-  padding-top: 4px;
+  gap: var(--k-space-2);
 }
 
-.knowledge-section__clear-btn {
-  background: none;
-  border: none;
-  color: var(--k-negative);
-  cursor: pointer;
-  font-size: var(--k-text-sm);
-  padding: 2px 6px;
+.project-views__switch {
+  display: grid;
+  place-items: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
 }
 
-.knowledge-section__clear-btn:hover {
-  text-decoration: underline;
+.project-views__row-title {
+  min-block-size: 44px;
+  text-align: start;
 }
 
-.knowledge-section__migrate {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--k-line);
+/* The route scroller keeps the phone save bar at its visible edge. */
+.project-frame__body:has(> .project-settings__editor--phone) {
+  overflow: visible;
 }
 
-.knowledge-section__migrate-copy {
-  font-size: var(--k-text-sm);
-  color: var(--k-text-faint);
-  margin: 0 0 8px;
+.project-settings__editor--phone {
+  display: block;
 }
 
-.knowledge-section__migrate-errors {
-  margin: 6px 0 0;
-  padding-left: 18px;
-  font-size: var(--k-text-sm);
-  color: var(--k-negative);
+.project-settings__editor > .section-navigation {
+  inline-size: 13.75rem;
+}
+
+.project-settings__editor--phone > .section-navigation {
+  inline-size: 100%;
+}
+
+.project-settings__title h2 {
+  outline-offset: var(--k-space-1);
+  margin: 0;
+  font-size: var(--st-heading);
+}
+
+.project-settings__fields .page-section {
+  margin: 0;
 }

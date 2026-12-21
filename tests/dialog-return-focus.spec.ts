@@ -23,6 +23,7 @@
 import http from 'node:http';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { expect, type Page } from '@playwright/test';
 import { build } from 'esbuild';
 import { test } from './helpers/fixture-audit';
@@ -667,6 +668,7 @@ for (const width of [390, 1280]) {
                   requestEventId: 'event',
                 },
                 requestType: 'approval',
+                allowedDecisions: approvalDecisions(),
                 provider: 'codex',
                 title: 'Approve command',
                 openedAt: '2026-10-14T00:00:00Z',
@@ -678,7 +680,9 @@ for (const width of [390, 1280]) {
       );
       await mount(page, 'approval');
       await page.locator('#trigger').click();
-      await page.getByText('Request identity', { exact: true }).click();
+      const identity = page.getByText('Request identity', { exact: true });
+      await identity.click();
+      await expect(identity).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(
         page.getByRole('button', { name: 'Deny', exact: true }),

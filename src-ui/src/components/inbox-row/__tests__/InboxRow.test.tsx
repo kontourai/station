@@ -27,6 +27,7 @@ import {
   FOLD_FIXTURES,
   FOLD_SESSION_CREATED_AT,
 } from '../../../../../tests/helpers/session-summary-fold-fixtures';
+import { peerRecordSummary } from '../../../__tests__/fixtures/peer-delegation-record';
 import { chatDraftsStore } from '../../../contexts/chat-drafts-store';
 import {
   buildOrchestrationItems,
@@ -40,6 +41,7 @@ import {
   publishReferenceableConversations,
   type ReferenceableConversations,
 } from '../../chat/conversationReferenceDrag';
+import { OwningAutomations } from '../../chat-dock/AutomationOwnerTag';
 import { InboxRow } from '../../chat-dock/ChatDockInboxRows';
 import { InboxGroupList } from '../../chat-dock/InboxGroupList';
 import {
@@ -325,7 +327,8 @@ describe('the row says exactly what the ladder says', () => {
       .getByTestId('inbox-row-status')
       .querySelector('[data-kind]');
     expect(mark?.getAttribute('data-kind')).toBe(kind);
-    expect(mark?.getAttribute('data-animate')).toBe('false');
+    // Only the Working orbit moves; a settled mark must not replay its settle.
+    expect(mark?.getAttribute('data-animate')).toBe(String(kind === 'working'));
     expect(mark?.querySelector(shape)).toBeTruthy();
   });
 
@@ -605,6 +608,98 @@ describe('a reason is readable in full on every surface', () => {
   });
 });
 
+describe('paired Station runs', () => {
+  function pairedRun(
+    lifecycleState: 'running' | 'completed',
+    environmentName = 'Studio',
+  ) {
+    const peer = peerRecordSummary();
+    return rowFor({
+      ...peer,
+      delegation: { ...peer.delegation, environmentName },
+      displayTitle: 'Prepare release notes',
+      projectSlug: undefined,
+      lifecycleState,
+      // The turn belongs to the paired Station. Only its lifecycle is projected here.
+      hasActiveTurn: false,
+    });
+  }
+
+  it.each([{ compact: true }, { size: 'slim' as const, chatList: {} }, {}])(
+    'distinguishes a read-only task from a live peer tab in %j',
+    (options) => {
+      const row = pairedRun('completed');
+      renderRow(row, options);
+      expect(
+        screen.getByRole('button', { name: /Read-only task/i }),
+      ).toBeTruthy();
+      cleanup();
+      renderRow(
+        { ...row, item: { ...row.item, chatSessionId: 'live-tab' } },
+        options,
+      );
+      expect(
+        screen.queryByRole('button', { name: /Read-only task/i }),
+      ).toBeNull();
+      expect(
+        screen.getByRole('button', { name: /Station: Studio/ }),
+      ).toBeTruthy();
+    },
+  );
+
+  it('names the task destination in the row menu', () => {
+    const row = pairedRun('completed');
+    const onActivate = vi.fn();
+    renderRow(row, { onActivate, onSnoozeWake: vi.fn() });
+    fireEvent.click(screen.getByRole('button', { name: /Actions for/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open task' }));
+    expect(onActivate).toHaveBeenCalledWith(row.item);
+  });
+
+  it('marks a completed remote task Done and uses the empty project slot for its Station', () => {
+    renderRow(pairedRun('completed'), { compact: true });
+    expect(statusText()).toBe('Done');
+    expect(
+      screen
+        .getByTestId('inbox-row-status')
+        .querySelector('[data-kind="done"]'),
+    ).not.toBeNull();
+    const context = document.querySelector('.inbox-row__project-line')!;
+    expect(context.querySelector('bdi')?.textContent).toBe('Studio');
+    expect(context.querySelector('.station-run-label svg')).not.toBeNull();
+    expect(context.textContent).not.toContain('No project');
+    expect(
+      screen.getByRole('button', { name: /Station: Studio/ }),
+    ).toBeTruthy();
+    expect(document.querySelector('[data-chip="remote"]')).toBeNull();
+  });
+
+  it('keeps the Station visible in a one-line chat list while work runs', () => {
+    renderRow(pairedRun('running'), { size: 'slim', chatList: {} });
+    expect(screen.getByTestId('inbox-row-status').textContent).toBe('Working');
+    expect(
+      document.querySelector('.inbox-row__slim-remote bdi')?.textContent,
+    ).toBe('Studio');
+  });
+
+  it('identifies a task before the Inbox has its Station details', () => {
+    renderRow({ ...pairedRun('running'), facts: undefined }, { compact: true });
+    expect(
+      screen.getByRole('button', {
+        name: /Read-only task.*Station: Paired Station/,
+      }),
+    ).toBeTruthy();
+  });
+
+  it('keeps an unnamed destination distinct from local work without exposing its ID', () => {
+    renderRow(pairedRun('completed', '  '), { compact: true });
+    expect(screen.getByText('Paired Station')).toBeTruthy();
+    expect(screen.getByTestId('inbox-row').textContent).not.toContain(
+      'environment-peer',
+    );
+  });
+});
+
 describe('the chip line exists only when a chip does', () => {
   it('a finished row another agent messaged names the sender until it is read', () => {
     const base = rowFor();
@@ -806,6 +901,64 @@ describe('the picker project line draws one project mark (#4266)', () => {
   });
 });
 
+describe('a chat an automation owns says so on its meta line', () => {
+  const owner = { name: 'stale-pull-requests', label: 'Stale pull requests' };
+  /** The row as the dock builds it: the item, with the dock's owner map. */
+  function renderOwnedRow(
+    props: Partial<React.ComponentProps<typeof InboxRow>> = {},
+  ) {
+    const base = rowFor();
+    const item = { ...base.item, conversationId: 'conversation-owned' };
+    return render(
+      <QueryClientProvider client={new QueryClient()}>
+        <OwningAutomations.Provider
+          value={new Map([['conversation-owned', owner]])}
+        >
+          <InboxRow
+            item={item}
+            facts={base.facts}
+            isCurrent={false}
+            isSnoozed={false}
+            now={NOW}
+            onActivate={vi.fn()}
+            hoverCard={false}
+            {...props}
+          />
+        </OwningAutomations.Provider>
+      </QueryClientProvider>,
+    );
+  }
+
+  it.each([
+    ['the dock row', {}],
+    ['the picker row', { actionsInDetails: true, chrome: 'touch' as const }],
+  ])(
+    '%s tags it before the agent, and the tag is not a second button',
+    (_name, props) => {
+      const { container } = renderOwnedRow(props);
+      const tag = screen.getByTestId('automation-owner');
+      expect(tag.textContent).toBe('Automation: Stale pull requests');
+      expect(tag.getAttribute('title')).toBe('Automation: Stale pull requests');
+      // The whole row is the button that opens the chat.
+      expect(tag.tagName).toBe('SPAN');
+      expect(tag.closest('button')?.className).toContain('inbox-row__open');
+      const line = tag.closest('.inbox-row__project-line, .inbox-row__context');
+      expect(line).not.toBeNull();
+      const agent = line!.querySelector('.inbox-row__agent, .identity-marks');
+      expect(agent).not.toBeNull();
+      expect(
+        tag.compareDocumentPosition(agent!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(container.querySelector('.inbox-row__chips')).toBeNull();
+    },
+  );
+
+  it('a chat no automation owns has no tag', () => {
+    renderRow(rowFor());
+    expect(screen.queryByTestId('automation-owner')).toBeNull();
+  });
+});
+
 describe('two sizes and two chromes', () => {
   it('the slim size is one line: no meta line, no chips, the status word and the time', () => {
     renderRow(rowFor(FAILED), {
@@ -825,9 +978,9 @@ describe('two sizes and two chromes', () => {
       { ...base, item: { ...base.item, environmentLabel: 'home-media' } },
       { size: 'slim' },
     );
-    expect(document.querySelector('.inbox-row__slim-remote')?.textContent).toBe(
-      'home-media',
-    );
+    expect(
+      document.querySelector('.inbox-row__slim-remote bdi')?.textContent,
+    ).toBe('home-media');
   });
 
   it.each(['hover', 'touch'] as const)(

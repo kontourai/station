@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { hash } from 'node:crypto';
 import { lstat, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
@@ -21,8 +21,7 @@ const fileLimit = 1000;
 const byteLimit = 8 * 1024 * 1024;
 const fileBytes = 64 * 1024;
 const unavailable = 'Folder changed or unavailable. Check it and reconnect.';
-const digest = (value: string) =>
-  createHash('sha256').update(value).digest('hex');
+const digest = (value: string) => hash('sha256', value, 'hex');
 
 async function directory(path: string) {
   if (!isAbsolute(path) || dirname(resolve(path)) === resolve(path))

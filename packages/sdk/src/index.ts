@@ -198,6 +198,7 @@ export {
   invokeAgent,
   invokeWithRunReceipt,
   NativeInvocationIndeterminateError,
+  StreamMessageError,
   scanKnowledgeDirectory,
   searchKnowledge,
   sendMessage,
@@ -206,7 +207,19 @@ export {
   updateKnowledgeNamespace,
   uploadKnowledge,
 } from './api';
-export type { InvokeRunReceipt } from './api-agent-runtime';
+export type {
+  InvokeRunReceipt,
+  SendMessageOptions,
+  SendMessageResult,
+  StreamMessageOptions,
+  StreamMessageResult,
+} from './api-agent-runtime';
+export type {
+  AudioInputActivity,
+  DeviceAudioActivity,
+  DeviceNotifications,
+  PluginActivationContext,
+} from './audioActivity.js';
 export { hasCapability } from './capability';
 export type {
   ClientRawEgressPolicy,
@@ -561,6 +574,7 @@ export {
   clearFeedbackAnalysis,
   clearNotificationActivity,
   clearNotifications,
+  completeInboxUpdate,
   confirmLanListenerNetwork,
   connectAndMaterializeACPRegistryEngine,
   createACPConnection,
@@ -1647,6 +1661,7 @@ export {
   fetchTaskReviewItem,
   fetchTaskReviewThread,
   fetchTaskWalkthroughPage,
+  sharedAnswerReviewQueryKey,
   TASK_REVIEW_OPENING_PREVIEW_CHARS,
   type TaskCapture,
   type TaskCaptureBrowserSession,

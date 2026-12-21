@@ -1,0 +1,7 @@
+{
+  "revision": "0d29c54ba44e1c170be39fdd8ec41b8681fde946",
+
+  "notes": [
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Checked after the comment parsers and TASK_REVIEW_LIMITS moved back into packages/contracts/src/task-review.ts. The claim that the review contract owns shapes, bounds, quote relocation and state derivation now holds without any split modules; the SDK hooks section is unchanged apart from a new shared answer key, and the cited tests still exist.","inputs":["docs/architecture/modules/work-and-projects.md","packages/contracts/src/task-review.ts"]}
+  ]
+}

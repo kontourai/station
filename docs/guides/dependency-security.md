@@ -174,12 +174,12 @@ and `npm run audit:policy` before removing them.
   both record types in CommonJS and ESM and lets Zod 4 infer the object types
   in both declaration files. Tests use synthetic responses to check valid
   headers, extra fields and rejection of invalid headers and tokens.
-- VoltAgent Core 2.10.0 and 2.11.0 and Server Core 2.1.20 import two converter
+- VoltAgent Core 2.10.0 and 2.11.0 import two converter
   names. They select the Zod 4 path when `toJSONSchema` exists. Both names
   resolve to `zod-from-json-schema` 0.5.6. The tests require rejection of
   oversized arrays before reading any element and check valid and mistyped input.
-- A2A Server 2.0.3 declares Zod but its shipped JavaScript does not import it.
-  The tests exercise the error normalizer used by the Hono server.
+  (Server Core 2.1.20 and A2A Server 2.0.3, and their overrides, left the graph
+  with `@voltagent/server-hono` in #6654.)
 - VoltAgent Scorers 2.1.0 uses five local functions from `autoevals` 0.6.2.
   The installer denies its contributor-only package manager check and verifies
   the scorers load. The unpruned container inventory includes this CLI dependency.
@@ -1060,7 +1060,8 @@ Version 2 drops Node 18 and the Vercel adapter, neither of which applies, so the
 nested copy now resolves to the same 2.1.11 that Station already loads. A probe
 through VoltAgent's resolution context served a Hono app on 2.1.11 (first
 qualified on 2.1.7). The child override follows the root pin, so one copy is
-installed.
+installed. #6654 later removed `@voltagent/server-hono`, and this override with
+it.
 
 Glob 14 replaces regular expressions with a non-recursive matcher. Cacache
 21.0.2 adopted glob 14 with library code identical to 21.0.1, so the Sigstore 5

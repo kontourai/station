@@ -4,6 +4,11 @@ import { build, type Plugin } from 'esbuild';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 
+/** Let Playwright finish finite animations and suspend infinite ones during capture. */
+export function captureSettledScreenshot(page: Page, path: string) {
+  return page.screenshot({ path, animations: 'disabled' });
+}
+
 export const fixtureRequestScope: Plugin = {
   name: 'fixture-request-scope',
   setup(builder) {
@@ -40,6 +45,7 @@ export async function scrollBrowserFixture(
     jsx: 'automatic',
     write: false,
     outdir: '/virtual',
+    loader: { '.png': 'dataurl', '.svg': 'dataurl' },
     alias: {
       '@shared': resolve(ROOT, 'src-shared'),
       '@': resolve(ROOT, 'src-ui/src'),
@@ -49,6 +55,20 @@ export async function scrollBrowserFixture(
       'import.meta.env': '{"MODE":"test"}',
     },
     plugins: [
+      {
+        name: 'public-icons',
+        setup(builder) {
+          builder.onResolve(
+            {
+              filter:
+                /^\/(?:favicon(?:-dev|-nightly)?\.png|provider-icons\/[a-zA-Z0-9_-]+\.svg)$/,
+            },
+            ({ path }) => ({
+              path: resolve(ROOT, 'src-ui/public', path.slice(1)),
+            }),
+          );
+        },
+      },
       {
         name: 'workspace-connect-source',
         setup(builder) {
@@ -76,7 +96,13 @@ export async function scrollBrowserFixture(
   const page: Page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.route('http://station.test/**', (route) => {
+  // Opt in to a secure context for browser APIs such as Web Crypto.
+  // Keep both origins local to intercepted fixture requests.
+  const origin =
+    pageOptions.baseURL === 'https://station.test'
+      ? pageOptions.baseURL
+      : 'http://station.test';
+  await page.route(`${origin}/**`, (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/')
       return route.fulfill({
@@ -93,7 +119,7 @@ export async function scrollBrowserFixture(
     return route.abort();
   });
   await beforeNavigate?.(page);
-  await page.goto('http://station.test/');
+  await page.goto(`${origin}/`);
   if (css) await page.addStyleTag({ content: css });
   return { browser, page, errors };
 }

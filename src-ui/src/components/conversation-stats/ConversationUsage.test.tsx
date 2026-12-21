@@ -7,7 +7,7 @@ import { ConversationUsage } from './ConversationUsage';
 test('chat Usage exposes the same cache split and child totals in the chart and tables', () => {
   const tree: ThreadUsageTree = {
     conversationId: 'chat',
-    nodeCount: 3,
+    nodeCount: 4,
     root: {
       kind: 'conversation',
       id: 'chat',
@@ -40,6 +40,20 @@ test('chat Usage exposes the same cache split and child totals in the chart and 
           },
           children: [],
         },
+        {
+          kind: 'station-delegate',
+          location: 'paired-station',
+          stationName: 'Studio',
+          id: 'build',
+          title: 'Build',
+          depth: 1,
+          relation: {
+            tokens: 'not-reported',
+            cost: 'not-reported',
+            reason: 'Usage recorded on the paired Station',
+          },
+          children: [],
+        },
       ],
     },
     total: {
@@ -67,6 +81,12 @@ test('chat Usage exposes the same cache split and child totals in the chart and 
   );
   expect(screen.getByText('775')).toBeTruthy();
   expect(screen.getByText('175')).toBeTruthy();
+  const remote = screen.getByRole('button', { name: 'Studio · Build' });
+  fireEvent.mouseEnter(remote);
+  expect(screen.getByRole('tooltip').textContent).toContain(
+    'Not reported · Studio · Build · Usage recorded on the paired Station',
+  );
+  fireEvent.mouseLeave(remote);
   const bar = screen.getByRole('button', { name: 'Explore · subagent' });
   const tooltip = '150 tokens · Explore · subagent · Of this chat 30%';
   fireEvent.mouseEnter(bar);
@@ -87,6 +107,11 @@ test('chat Usage exposes the same cache split and child totals in the chart and 
   ).toBeTruthy();
   expect(within(split).getByRole('row', { name: 'Total 775' })).toBeTruthy();
   const agents = screen.getByRole('table', { name: 'Usage by agent' });
+  expect(
+    within(agents).getByRole('row', {
+      name: /Studio · Build Not reported No Not reported/,
+    }),
+  ).toBeTruthy();
   expect(
     within(agents).getByRole('row', { name: /Explore .* 150 Yes/ }),
   ).toBeTruthy();

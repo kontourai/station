@@ -1,0 +1,7 @@
+{
+  "revision": "bb0bf2cac1492655702a5c62b2fa1019f551b40e",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"journey-profile.ts now imports summarizeLayoutShifts from the new DOM-free tests/helpers/layout-shift-summary.ts instead of defining it; the function, its inputs and the receipt fields it produces are unchanged, so the profiler claims here still hold. Source inspection plus a passing journey-profiles test.","inputs":["docs/guides/testing.md","tests/helpers/journey-profile.ts","tests/helpers/layout-shift-summary.ts"]}
+  ]
+}

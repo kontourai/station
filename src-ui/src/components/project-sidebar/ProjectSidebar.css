@@ -10,18 +10,12 @@
   border-right: 1px solid var(--border-primary);
   /* `--sidebar-width` is the width dragged on this device (ProjectSidebar);
      unset, the default below applies. */
+  /* Collapsing and expanding snap: the toggle is a frequent action
+     (docs/design/motion.md), and an animated width re-laid out the whole
+     app on every frame. A dragged edge follows the pointer. */
   width: var(--sidebar-width, calc(var(--k-space-5) * 9));
   min-width: var(--sidebar-width, calc(var(--k-space-5) * 9));
   max-width: var(--sidebar-width, calc(var(--k-space-5) * 9));
-  transition:
-    width var(--motion-fast) var(--ease-standard),
-    min-width var(--motion-fast) var(--ease-standard),
-    max-width var(--motion-fast) var(--ease-standard);
-}
-
-/* While the edge is dragged the width follows the pointer, not a transition. */
-.sidebar[data-resizing] {
-  transition: none;
 }
 
 .sidebar--collapsed {
@@ -320,6 +314,27 @@
   background: var(--st-hover);
 }
 
+/* The quiet rows (New chat, Automations) load in their own chunk; until they
+   do, an empty box of a row's height holds their place, so Home, Activity
+   and the Projects list do not drop when they arrive. It takes the row's
+   height rules and an empty icon slot, as the row does. */
+.sidebar__row-placeholder {
+  display: flex;
+  align-items: center;
+  min-height: max(var(--st-control-h), var(--touch-target-min, 0px));
+  padding: 0 var(--k-space-2);
+}
+
+.sidebar--collapsed .sidebar__row-placeholder {
+  padding: var(--k-space-2) 0;
+}
+
+/* New chat's outlined row: its border and the gap below it (QuietSidebar.css). */
+.sidebar__row-placeholder--new-chat {
+  margin-bottom: var(--k-space-2);
+  border: 1px solid transparent;
+}
+
 /* The page the person is on is the soft fill, as in every NavRow. A project
    whose own view is the current page is not highlighted: that view is. */
 .sidebar__project-btn[aria-current="page"] {
@@ -487,7 +502,11 @@
   }
 
   /* Separate flex items keep navigation and reorder targets disjoint. */
-  .sidebar:not(.sidebar--collapsed) .sidebar__project-btn {
+  .sidebar:not(.sidebar--collapsed) .sidebar__project-btn,
+  .sidebar:not(.sidebar--collapsed) .sidebar__row-placeholder,
+  .sidebar:not(.sidebar--collapsed)
+    .skeleton-list[data-compact]
+    .skeleton-list__item {
     min-height: 44px;
   }
 }
@@ -523,7 +542,7 @@
 }
 
 /* Project views are a vertical composite: one tab stop, with Up/Down inside. */
-.sidebar__layout-chips {
+.sidebar__project-views {
   display: flex;
   flex-direction: column;
   gap: var(--k-space-1);
@@ -531,36 +550,6 @@
     calc(var(--k-space-4) + var(--k-space-1));
   padding-left: var(--k-space-2);
   border-left: 1px solid var(--k-line);
-}
-
-.sidebar__layout-chip {
-  display: flex;
-  align-items: center;
-  gap: var(--k-space-2);
-  min-height: var(--k-space-6);
-  width: 100%;
-  padding: var(--k-space-1) var(--k-space-2);
-  border: 0;
-  border-radius: var(--k-radius-control);
-  background: transparent;
-  color: var(--k-text-muted);
-  font: inherit;
-  font-size: var(--k-text-sm);
-  text-align: left;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-
-.sidebar__layout-chip:hover {
-  background: var(--st-hover);
-  color: var(--st-text);
-}
-
-.sidebar__layout-chip--current,
-.sidebar__layout-chip--current:hover {
-  background: var(--st-selected);
-  color: var(--st-text);
-  font-weight: var(--st-w-medium);
 }
 
 .sidebar__layout-icon {
@@ -640,7 +629,7 @@
   border-radius: 0;
 }
 
-.sidebar__popover .sidebar__layout-chips {
+.sidebar__popover .sidebar__project-views {
   margin: var(--k-space-2) 0 0;
   padding: 0;
   border-left: 0;
@@ -835,7 +824,9 @@
   /* Touch targets: the drawer's nav rows and project rows are shared
      navigation chrome — raise to a 44px target. Labels are already visible in
      the expanded drawer (it is not the icon-only --collapsed rail). */
-  .sidebar__project-btn {
+  .sidebar__project-btn,
+  .sidebar__row-placeholder,
+  .sidebar__body .skeleton-list[data-compact] .skeleton-list__item {
     min-height: 44px;
   }
 
@@ -844,7 +835,7 @@
      width, so `min-height` alone would leave a 44px-tall pill with a tap
      target narrower than a fingertip on a short name. The row stays one line
      (#2150), so the larger chips scroll sideways instead of growing the band. */
-  .sidebar__layout-chip {
+  .sidebar__project-view {
     min-height: 44px;
     min-width: 44px;
     padding: 3px 12px;
@@ -863,4 +854,59 @@
   margin: var(--k-space-1) var(--k-space-2) 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+}
+
+.sidebar__project-row:not(:hover):not(:focus-within)
+  .sidebar__project-disclosure[aria-expanded="false"] {
+  opacity: 0;
+}
+
+.sidebar__project-actions {
+  flex: none;
+  min-inline-size: 32px;
+  min-block-size: 32px;
+  color: var(--st-text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--k-radius-control);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.sidebar__project-row:not(:hover):not(:focus-within)
+  .sidebar__project-actions:not(.sidebar__project-actions--touch):not(
+    .is-active
+  ) {
+  position: absolute;
+  inset-inline-end: 0;
+  pointer-events: none;
+}
+
+.sidebar__project-row:hover .sidebar__project-actions,
+.sidebar__project-row:focus-within .sidebar__project-actions,
+.sidebar__project-actions--touch,
+.sidebar__project-actions.is-active {
+  opacity: 1;
+}
+
+.sidebar__project-actions:hover {
+  background: var(--st-hover);
+}
+
+.sidebar__project-actions--touch {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+
+.sidebar__project-rename {
+  grid-column: 1 / -1;
+  padding-inline: var(--k-space-2);
+}
+
+.sidebar__project-rename input {
+  inline-size: 100%;
+}
+
+.project-row-actions-sheet .action-overflow__sheet-rows .menu-row {
+  min-block-size: 48px;
 }

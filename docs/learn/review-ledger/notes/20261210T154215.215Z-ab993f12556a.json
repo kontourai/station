@@ -1,0 +1,13 @@
+{
+  "revision": "1cd8cdadfd33fa967da6a2acbeaacdf7b3d9c294",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the App route outlet and deferred status banner mount. Chats preview admission, destination projection and region routing retain their documented behavior.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Reviewed App's Developer and dock-placement shortcut registration. The deferred status banner sources mount separately from shortcut registration, with the documented defaults intact.","inputs":["docs/design/developer-surface.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed App's region, sidebar and pop-out composition. The eager sidebar still opens layouts through the region model. Connection and recovery notices load through a shell boundary at their existing mount point.","inputs":["docs/design/placement.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed App's push lifecycle, Station authority wiring and notification opener. The split loads connection and recovery banner sources separately from push registration and preserves the documented permission and device scope.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/App.tsx"]}
+  ]
+}

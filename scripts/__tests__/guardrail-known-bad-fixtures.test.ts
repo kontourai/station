@@ -499,6 +499,22 @@ describe('noun-consistency:gate rejects its known-bad tree', {
   const SCRIPT = 'noun-consistency-gate.mjs';
   const LIBS = ['gate-scope.mjs', 'ratchet-utils.mjs'];
   const GATE = 'noun-consistency';
+
+  /**
+   * The shell destination check reads the TypeScript syntax tree (#5817),
+   * so the copied gate needs the repo's pinned `typescript-api` beside it,
+   * linked in as the state-primitives ratchet's harness does. Linked after
+   * the commit, so the gate's `git ls-files` scope never sees it.
+   */
+  function runNounGate(dir: string) {
+    mkdirSync(join(dir, 'node_modules'), { recursive: true });
+    symlinkSync(
+      realpathSync(resolve('node_modules/typescript-api')),
+      join(dir, 'node_modules/typescript-api'),
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
+    return runGuardrail(dir, SCRIPT);
+  }
   const REGISTRY = 'packages/contracts/src/settings-registry.ts';
   const DEVICE_REGISTRY = 'packages/contracts/src/device-settings.ts';
 
@@ -576,7 +592,7 @@ describe('noun-consistency:gate rejects its known-bad tree', {
         libs: LIBS,
         files: { ...cleanFiles(), [file]: source },
       });
-      const result = runGuardrail(dir, SCRIPT);
+      const result = runNounGate(dir);
       expect(result.status).toBe(1);
       expect(result.output).toContain(file);
       expect(result.output).toContain(snippet);
@@ -602,7 +618,8 @@ describe('noun-consistency:gate rejects its known-bad tree', {
       'a Customize page tab',
       'src-ui/src/views/customize/CustomizeLanding.tsx',
       'export const V = () => <span>Connections</span>;\n',
-      '>Connections<',
+      // The syntax-tree check reports the text node itself, with its line.
+      'CustomizeLanding.tsx:1: Connections',
     ],
   ])(
     'rejects a retired destination name in %s',
@@ -612,7 +629,7 @@ describe('noun-consistency:gate rejects its known-bad tree', {
         libs: LIBS,
         files: { ...cleanFiles(), [file]: source },
       });
-      const result = runGuardrail(dir, SCRIPT);
+      const result = runNounGate(dir);
       expect(result.status).toBe(1);
       expect(result.output).toContain(file);
       expect(result.output).toContain(snippet);
@@ -625,7 +642,7 @@ describe('noun-consistency:gate rejects its known-bad tree', {
       'src-ui/src/components/project-sidebar/QuietSidebar.tsx'
     ];
     const dir = scratchRepo({ script: SCRIPT, libs: LIBS, files });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runNounGate(dir);
     expect(result.status).not.toBe(0);
     expect(result.output).toContain('QuietSidebar.tsx');
   });
@@ -634,7 +651,7 @@ describe('noun-consistency:gate rejects its known-bad tree', {
     const files = cleanFiles();
     delete (files as Record<string, string>)[ACTIONS];
     const dir = scratchRepo({ script: SCRIPT, libs: LIBS, files });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runNounGate(dir);
     expect(result.status).not.toBe(0);
     expect(result.output).toContain('inbox-row-actions.ts');
   });
@@ -645,7 +662,7 @@ describe('noun-consistency:gate rejects its known-bad tree', {
       libs: LIBS,
       files: cleanFiles(),
     });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runNounGate(dir);
     expect(result.output).not.toContain('FAIL:');
     expect(result.status).toBe(0);
   });
@@ -662,7 +679,7 @@ describe('noun-consistency:gate rejects its known-bad tree', {
         ),
       },
     });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runNounGate(dir);
     expect(result.status).toBe(1);
     expect(result.output).toContain(DEVICE_REGISTRY);
     expect(result.output).toContain('this runtime color scheme');
@@ -680,7 +697,7 @@ describe('noun-consistency:gate rejects its known-bad tree', {
         ),
       },
     });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runNounGate(dir);
     expect(result.status).toBe(1);
     expect(result.output).toContain(
       'un-allowlisted stale-noun match(es) found',
@@ -701,7 +718,7 @@ describe('noun-consistency:gate rejects its known-bad tree', {
         ),
       },
     });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runNounGate(dir);
     expect(result.status).toBe(1);
     expect(result.output).toContain('Browse the Registry');
     expect(result.output).toContain('Check its status in Plugins.');
@@ -719,7 +736,7 @@ describe('noun-consistency:gate rejects its known-bad tree', {
         [module]: fixture(GATE, 'place-copy-module-retired.ts.fixture'),
       },
     });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runNounGate(dir);
     expect(result.status).toBe(1);
     expect(result.output).toContain(module);
     expect(result.output).toContain('Install one from the Registry');
@@ -737,7 +754,7 @@ describe('noun-consistency:gate rejects its known-bad tree', {
         [REGISTRY]: fixture(GATE, 'settings-registry-unreadable.ts.fixture'),
       },
     });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runNounGate(dir);
     expect(result.status).toBe(1);
     expect(result.output).toContain(
       'user-facing copy field(s) this gate could not read',
@@ -751,7 +768,7 @@ describe('noun-consistency:gate rejects its known-bad tree', {
     const files = cleanFiles();
     delete (files as Record<string, string>)[REGISTRY];
     const dir = scratchRepo({ script: SCRIPT, libs: LIBS, files });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runNounGate(dir);
     expect(result.status).not.toBe(0);
     expect(result.output).toContain('settings-registry.ts');
     expect(result.output).not.toContain('OK: no un-allowlisted stale-noun');

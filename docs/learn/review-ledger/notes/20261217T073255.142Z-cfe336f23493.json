@@ -1,0 +1,9 @@
+{
+  "revision": "d6e5007970bdca7b772a30d1f4658c75cf6c9753",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the change (a denied, cancelled or turn-retired approval card now records its settling event's time as completedAt when it has none) against every citing page: none states when completedAt is set or claims denied calls carry no end; approval, policy and MCP App preview semantics are unchanged.","inputs":["packages/shared/src/runtime-event-projection.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Checked the change (a denied, cancelled or turn-retired approval card now records its settling event's time as completedAt when it has none) against every citing page: none states when completedAt is set or claims denied calls carry no end; approval, policy and MCP App preview semantics are unchanged.","inputs":["packages/shared/src/runtime-event-projection.ts"]}
+  ]
+}

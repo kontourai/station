@@ -1,0 +1,7 @@
+{
+  "revision": "eaf8927762ff1746bc3462b0aa54a3bc8f127fca",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"station-docs-content.ts is the generated bundle (docs:mcp:generate); the only change is the DestinationRegistry topic's markdown gaining the reviewed Route warming paragraph. Static bundle, topic IDs and tool behavior described here are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts","packages/sdk/src/query-domains/chatRuntimeOrchestration.ts","src-ui/src/views/agent-editor/AgentToolLibrary.tsx"]}
+  ]
+}

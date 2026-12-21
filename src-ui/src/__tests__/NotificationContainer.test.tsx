@@ -3,6 +3,10 @@
  */
 
 import {
+  AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+  type AuthorityObservation,
+} from '@kontourai/station-contracts/authority-observation';
+import {
   act,
   cleanup,
   fireEvent,
@@ -62,12 +66,14 @@ vi.mock('../contexts/NavigationContext', () => {
       selector?: (state: ReturnType<typeof navigation>) => unknown,
     ) => (selector ? selector(navigation()) : navigation()),
     useNavigationActions: navigation,
+    useNavigationOptional: navigation,
   };
 });
 
 import { NotificationContainer } from '../components/notifications/NotificationContainer';
 import { claimApprovalThreads } from '../components/status/approvalReveal';
 import { captureTroubleshootSeeds } from '../components/troubleshoot/__tests__/captureTroubleshootSeeds';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { activeChatsStore } from '../contexts/active-chats-store';
 
 /**
@@ -189,6 +195,73 @@ describe('NotificationContainer', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  test('the coded refusal toast keeps its chat action and gates provider recovery across Station switches', async () => {
+    const onNavigate = vi.fn();
+    notifications = [
+      {
+        id: 'refused-turn',
+        type: 'turn-activity',
+        message:
+          'Your agent couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
+        timestamp: Date.now(),
+        dismissed: false,
+        conversationTitle: 'Repo Chat',
+        sessionId: 'session-1',
+        metadata: {
+          failureCode: 'model_provider_ambiguous',
+          environmentId: 'first-station',
+        },
+        onNavigate,
+      },
+    ];
+    const observation = (
+      environmentId: string,
+      allowed: boolean,
+    ): AuthorityObservation => ({
+      schemaVersion: AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+      environmentId,
+      principal: { kind: 'human', id: 'fixture-reader' },
+      grant: {
+        kind: 'device',
+        deviceId: 'fixture-device',
+        grantedScopes: [
+          allowed ? 'orchestration:operate' : 'orchestration:read',
+        ],
+      },
+    });
+    const tree = (current: AuthorityObservation | null) => (
+      <AuthorityPersistenceContext.Provider
+        value={{
+          observation: current,
+          namespace: current ? current.environmentId : null,
+          status: current ? 'verified' : 'unavailable',
+        }}
+      >
+        <NotificationContainer />
+      </AuthorityPersistenceContext.Provider>
+    );
+    const view = render(tree(observation('first-station', true)));
+    expect(screen.getAllByText(/Your agent couldn’t start/)).toHaveLength(1);
+    expect(
+      (
+        await screen.findByRole('link', { name: 'Open providers' })
+      ).getAttribute('href'),
+    ).toBe('/customize/providers');
+    for (const current of [
+      observation('first-station', false),
+      null,
+      observation('second-station', true),
+    ]) {
+      view.rerender(tree(current));
+      expect(
+        screen.getByText('Ask the Station owner to turn one off.'),
+      ).toBeTruthy();
+      expect(screen.queryByRole('link', { name: 'Open providers' })).toBeNull();
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
+    expect(onNavigate).toHaveBeenCalledOnce();
   });
 
   test('keeps diagnostics behind Details and exposes the conversation action as a button', () => {
@@ -420,6 +493,148 @@ describe('NotificationContainer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Allow once' }));
     expect(allowOnce).toHaveBeenCalledOnce();
     expect(dismissToast).toHaveBeenCalledWith('approval-1');
+  });
+
+  describe('approval card in the queue', () => {
+    function approval(overrides: Record<string, unknown> = {}) {
+      return {
+        id: 'approval-open',
+        message: 'Codex wants to use shell exec',
+        type: 'tool-approval',
+        timestamp: Date.now(),
+        dismissed: false,
+        sessionId: 'session-1',
+        conversationTitle: 'Repo Chat',
+        ...overrides,
+      };
+    }
+    function openQueue(count: number) {
+      const trigger = screen.getByRole('button', {
+        name: `${count} pending approval${count === 1 ? '' : 's'}`,
+      });
+      fireEvent.click(trigger);
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+      return trigger;
+    }
+    const queueOpen = () =>
+      screen
+        .getByRole('region', { name: 'Pending approvals' })
+        .className.includes('is-open');
+
+    test('its body is a button that opens the chat that asked and closes the queue, leaving the alert', () => {
+      const onNavigate = vi.fn();
+      const deny = vi.fn();
+      notifications = [
+        approval({
+          onNavigate,
+          actions: [{ label: 'Deny', variant: 'danger', onClick: deny }],
+        }),
+        approval({ id: 'approval-other', message: 'Claude wants to browse' }),
+      ];
+      render(<NotificationContainer />);
+      openQueue(2);
+      const open = screen.getByRole('button', {
+        name: 'Open chat: Codex wants to use shell exec',
+      });
+      // Keyboard users reach it as a real button.
+      open.focus();
+      expect(document.activeElement).toBe(open);
+      fireEvent.click(open);
+      expect(onNavigate).toHaveBeenCalledOnce();
+      expect(deny).not.toHaveBeenCalled();
+      expect(dismissToast).not.toHaveBeenCalled();
+      expect(queueOpen()).toBe(false);
+    });
+
+    test('decision buttons and the session-grant menu answer in place without opening the chat', () => {
+      navigate.mockClear();
+      const onNavigate = vi.fn();
+      const deny = vi.fn();
+      const allowOnce = vi.fn();
+      const allowSession = vi.fn();
+      notifications = [
+        approval({
+          onNavigate,
+          actionsMenuLabel: 'Allow for this session',
+          actions: [
+            { label: 'Deny', variant: 'danger', onClick: deny },
+            { label: 'Allow once', variant: 'primary', onClick: allowOnce },
+            {
+              label: 'Allow this tool',
+              variant: 'secondary',
+              onClick: allowSession,
+              inMenu: true,
+            },
+          ],
+        }),
+        approval({ id: 'approval-2', message: 'Claude wants to browse' }),
+        approval({ id: 'approval-3', message: 'Gemini wants to edit' }),
+      ];
+      render(<NotificationContainer />);
+      openQueue(3);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Allow for this session' }),
+      );
+      fireEvent.click(
+        screen.getByRole('menuitem', { name: 'Allow this tool' }),
+      );
+      expect(allowSession).toHaveBeenCalledOnce();
+      fireEvent.click(screen.getByRole('button', { name: 'Allow once' }));
+      expect(allowOnce).toHaveBeenCalledOnce();
+      fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
+      expect(deny).toHaveBeenCalledOnce();
+      expect(onNavigate).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(queueOpen()).toBe(true);
+    });
+
+    test('Review, the action that opens the card, closes the queue', () => {
+      const review = vi.fn();
+      notifications = [
+        approval({
+          actions: [
+            {
+              label: 'Review',
+              variant: 'primary',
+              opensDestination: true,
+              onClick: review,
+            },
+          ],
+        }),
+        approval({ id: 'approval-2', message: 'Claude wants to browse' }),
+      ];
+      render(<NotificationContainer />);
+      openQueue(2);
+      fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+      expect(review).toHaveBeenCalledOnce();
+      expect(queueOpen()).toBe(false);
+    });
+
+    test('a card with only a navigateTo destination opens it from the body', () => {
+      navigate.mockClear();
+      notifications = [
+        approval({
+          metadata: { navigateTo: { path: '/chats/abc' } },
+          actions: [],
+        }),
+      ];
+      render(<NotificationContainer />);
+      openQueue(1);
+      fireEvent.click(screen.getByRole('button', { name: /^Open chat:/ }));
+      expect(navigate).toHaveBeenCalledWith('/chats/abc');
+    });
+
+    test('the dismiss button hides the alert without opening the chat', () => {
+      const onNavigate = vi.fn();
+      notifications = [approval({ onNavigate, actions: [] })];
+      render(<NotificationContainer />);
+      openQueue(1);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Dismiss approval alert' }),
+      );
+      expect(dismissToast).toHaveBeenCalledWith('approval-open');
+      expect(onNavigate).not.toHaveBeenCalled();
+    });
   });
 
   test('an approval card shows what the tool call will actually do (#1545)', () => {
@@ -1172,7 +1387,7 @@ describe('NotificationContainer', () => {
     fireEvent.click(
       screen.getByRole('button', { name: '3 more notifications · View all' }),
     );
-    expect(navigate).toHaveBeenCalledWith('/notifications');
+    expect(navigate).toHaveBeenCalledWith('/inbox');
   });
 
   test('card body activates the conversation once', () => {
@@ -1376,7 +1591,8 @@ describe('NotificationContainer', () => {
       expect(card.className).not.toContain('toast-card--leaving');
     });
 
-    test('an approval card in the queue is not swiped away', () => {
+    test('an approval card in the queue swipes away without opening its chat', () => {
+      const onNavigate = vi.fn();
       notifications = [
         {
           id: 'approval-swipe',
@@ -1384,7 +1600,32 @@ describe('NotificationContainer', () => {
           type: 'tool-approval',
           timestamp: Date.now(),
           dismissed: false,
-          actions: [],
+          onNavigate,
+          actions: [{ label: 'Deny', variant: 'danger', onClick: vi.fn() }],
+        },
+      ];
+      render(<NotificationContainer />);
+      const card = screen.getByTestId('toast-card');
+      expect(card.className).toContain('toast-card--swipe');
+      // The swipe starts on the card body, which is the open-chat control.
+      const body = screen.getByRole('button', { name: /^Open chat:/ });
+      swipe(body, -200);
+      fireEvent.click(body, { detail: 1 });
+      act(() => vi.runAllTimers());
+      expect(dismissToast).toHaveBeenCalledWith('approval-swipe');
+      expect(onNavigate).not.toHaveBeenCalled();
+    });
+
+    test('an approval card whose decision is in flight is not swiped away', () => {
+      notifications = [
+        {
+          id: 'approval-busy',
+          message: 'Codex wants to run a command',
+          type: 'tool-approval',
+          timestamp: Date.now(),
+          dismissed: false,
+          pendingAction: 0,
+          actions: [{ label: 'Deny', variant: 'danger', onClick: vi.fn() }],
         },
       ];
       render(<NotificationContainer />);

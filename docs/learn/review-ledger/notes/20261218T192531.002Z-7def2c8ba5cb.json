@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"The page cites settings.md#coordinator-in-general and api.md#shared-task-agent-requests. This PR's api.md changes (no_embedding_provider, group_request_aborted 499, read-state downgrade, ACP registration rollback/delete, system-status fixture, alias auth) and settings.md changes (offline settings, hidden-warning wording) do not touch those sections, and both anchors still exist.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md","docs/user/settings.md"]}
+  ]
+}

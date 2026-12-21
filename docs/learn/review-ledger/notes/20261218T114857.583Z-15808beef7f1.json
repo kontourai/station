@@ -1,0 +1,7 @@
+{
+  "revision": "e51822b66fd3ed321e81de50e9343d3f21903bc1",
+
+  "notes": [
+    {"path":"docs/design/event-content-spill.md","note":"Checked after merging main's review sweep. The content route entry in pairing-route-scopes.ts and the delegation result output port wiring in runtime-routes.ts are unchanged; this PR's additions are shared review and presence leaves and presence host wiring only.","inputs":["docs/design/event-content-spill.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]}
+  ]
+}

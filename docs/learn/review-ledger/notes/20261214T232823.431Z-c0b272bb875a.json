@@ -1,0 +1,11 @@
+{
+  "revision": "a2daf262a45fcfab8525dc4640db8cf00abedc8a",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the README sharing setup link, integration guide authentication boundary and getting-started Inbox steps against the Browser requests route. The Inbox handoff leaves provider verification, guest membership and consent requirements unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the README sharing setup link, integration guide authentication boundary and getting-started Inbox steps against the Browser requests route. The Inbox handoff leaves provider verification, guest membership and consent requirements unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the README sharing setup link, integration guide authentication boundary and getting-started Inbox steps against the Browser requests route. The Inbox handoff leaves provider verification, guest membership and consent requirements unchanged.","inputs":["docs/guides/deployment-authentication.md"]}
+  ]
+}

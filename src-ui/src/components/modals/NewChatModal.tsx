@@ -44,10 +44,7 @@ import {
 } from '../../hooks/startContext';
 import { useChatPaneFileDrop } from '../../hooks/useChatPaneFileDrop';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
-import {
-  effectiveExecutionStationId,
-  useExecutionStations,
-} from '../../hooks/useExecutionStationCatalog';
+import { effectiveExecutionStationId } from '../../hooks/useExecutionStationCatalog';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
@@ -87,6 +84,10 @@ import {
 } from '../../utils/modelCapabilities';
 import { sanitizeChatInput } from '../../utils/sanitizeChatInput';
 import {
+  STATION_FLEET_PATH,
+  STATION_PATH,
+} from '../../views/station/station-sections';
+import {
   type AgentFixRoute,
   AgentReadinessCell,
   agentFixRoute,
@@ -116,7 +117,10 @@ import {
   type StartProjectChip,
 } from '../chat-start/StartComposer';
 import type { StartPickerMenu } from '../chat-start/StartPickerMenus';
-import { StartStationControl } from '../chat-start/StartStationControl';
+import {
+  StationChoiceTrigger,
+  useStartStationChoice,
+} from '../chat-start/StartStationControl';
 import {
   MAX_START_MODELS,
   readStartChatSelection,
@@ -156,6 +160,7 @@ import {
   NO_PROJECT_LABEL,
   newChatProjectModelNote,
   resolveNewChatAgentEnable,
+  resolveNewChatAgentUnavailability,
   resolveNewChatInitialContext,
   resolveNewChatWorkspaceHint,
   scheduleSelectedAgentVisibility,
@@ -633,9 +638,6 @@ export function NewChatModal({
     scopedAgents = [],
     compatibilityMessage,
   } = viewModel;
-  const stationChoices = useExecutionStations({
-    projectSelected: Boolean(selectedProject),
-  });
   // The composer's chips: the same selection Home's composer derives.
   const start = useStartSelection(selectionModel, selectedContext);
   const draftAgent = start.agent;
@@ -646,6 +648,12 @@ export function NewChatModal({
   const startEnvironmentId = draftAgent
     ? start.modelChoiceFor(draftAgent)?.environmentId
     : undefined;
+  const stationChoices = useStartStationChoice({
+    environmentId: startEnvironmentId,
+    defaultEnvironment: selectedProject?.defaultEnvironment,
+    canChoose: Boolean(draftAgent),
+    projectSelected: Boolean(selectedProject),
+  });
   const targetStart = useConversationStartTarget(
     startEnvironmentId,
     previewFlags.has('paired-station-chats') &&
@@ -671,7 +679,7 @@ export function NewChatModal({
     authority: requestAuthority,
     collapseDockForSetup: true,
     readyToResume:
-      startWithDefault &&
+      automaticMode &&
       !runtimeFetching &&
       !modelsFetching &&
       !setupFetching &&
@@ -691,7 +699,7 @@ export function NewChatModal({
       ),
     onCancel: onClose,
     onLeave,
-    allowedPaths: ['/apps', '/registry', '/customize', '/agents'],
+    allowedPaths: ['/apps', '/registry', '/customize', '/agents', STATION_PATH],
     revalidate: async () => {
       // Visual skills can show in the composer (opened there, or handed
       // over from Home with a message), so a Registry round trip refetches
@@ -1062,7 +1070,8 @@ export function NewChatModal({
         return;
       }
       setSelectFeedback(
-        agent.unavailableReason ?? NEW_CHAT_AGENT_UNAVAILABLE_FALLBACK,
+        resolveNewChatAgentUnavailability(agent)?.description ??
+          NEW_CHAT_AGENT_UNAVAILABLE_FALLBACK,
       );
       return;
     }
@@ -1736,9 +1745,7 @@ export function NewChatModal({
   const runHandoffRepair = useEffectEvent(
     (agent: AgentData, route: AgentFixRoute) => repairAgent(agent, route),
   );
-  const runHandoffSetup = useEffectEvent(() =>
-    beginSetup('/customize/engines'),
-  );
+  const runHandoffSetup = useEffectEvent(beginSetup);
   useEffect(() => {
     if (!handoff || handoffRan.current || !showStart) return;
     if (handoff.kind === 'memory') {
@@ -1751,9 +1758,11 @@ export function NewChatModal({
       setSkillsOpen(true);
       return;
     }
-    if (handoff.kind === 'connections') {
+    if (handoff.kind === 'connections' || handoff.kind === 'fleet') {
       handoffRan.current = true;
-      runHandoffSetup();
+      runHandoffSetup(
+        handoff.kind === 'fleet' ? STATION_FLEET_PATH : '/customize/engines',
+      );
       return;
     }
     if (runtimeLoading || modelsLoading || contextPending) return;
@@ -1792,6 +1801,7 @@ export function NewChatModal({
           status: 'ready',
           agent: draftAgent,
           modelLabel: draftModelLabel,
+          offeredModels: draftModel?.offered,
           effortLabel: draftModel?.effortLabel,
           executionAgent:
             agents.find(
@@ -2019,7 +2029,9 @@ export function NewChatModal({
           search={agentSearch}
           onSearch={setAgentSearch}
           onFeedbackClear={() => setSelectFeedback(null)}
-          onSetup={() => beginSetup('/customize')}
+          onSetup={(kind) =>
+            beginSetup(kind === 'fleet' ? STATION_FLEET_PATH : '/customize')
+          }
           onRepair={repairAgent}
           enablePending={enableInFlight}
           interactionDisabled={checkingSetup || setupReturn.pending}
@@ -2179,6 +2191,11 @@ export function NewChatModal({
               </p>
               <AgentReadinessCell
                 agent={needsAttention}
+                environmentId={
+                  targetStart.active
+                    ? (targetStart.connection?.environmentId ?? null)
+                    : undefined
+                }
                 devicePresentation={devicePresentation}
                 onFix={(route) => repairAgent(needsAttention, route)}
               />
@@ -2622,6 +2639,11 @@ export function NewChatModal({
                   }
                   connections={agentConnections}
                   devicePresentation={devicePresentation}
+                  environmentId={
+                    targetStart.active
+                      ? (targetStart.connection?.environmentId ?? null)
+                      : undefined
+                  }
                   busy={
                     enableInFlight ||
                     setupFetching ||
@@ -2708,17 +2730,8 @@ export function NewChatModal({
             }
             startLabel={startSeveral ? `Start ${modelCount} chats` : undefined}
             stationControl={
-              <StartStationControl
-                environmentId={
-                  draftAgent
-                    ? start.modelChoiceFor(draftAgent)?.environmentId
-                    : undefined
-                }
-                defaultEnvironment={
-                  viewModel.selectedProject?.defaultEnvironment
-                }
-                canChoose={Boolean(draftAgent)}
-                projectSelected={Boolean(viewModel.selectedProject)}
+              <StationChoiceTrigger
+                {...stationChoices}
                 disabled={
                   submitting ||
                   Boolean(experience) ||

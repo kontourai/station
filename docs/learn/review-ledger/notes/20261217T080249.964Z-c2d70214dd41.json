@@ -1,0 +1,11 @@
+{
+  "revision": "b38e520c41feab284d62a80a23d89885499572f5",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Re-checked after #6079 and #3837: a session grant now settles a durable Station engine approval through its registry wait as a person's answer does, and sendTurn refuses an attachment kind the adapter does not declare (file-input) with AttachmentInputUnsupportedError before the relay. Searched this document for claims about Station agent session grants, durable approvals and attachment forwarding; none contradict the change (image attachments are still forwarded), so no prose change.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Re-checked after #6079 and #3837: a session grant now settles a durable Station engine approval through its registry wait as a person's answer does, and sendTurn refuses an attachment kind the adapter does not declare (file-input) with AttachmentInputUnsupportedError before the relay. Searched this document for claims about Station agent session grants, durable approvals and attachment forwarding; none contradict the change (image attachments are still forwarded), so no prose change.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Re-checked after #6079 and #3837: a session grant now settles a durable Station engine approval through its registry wait as a person's answer does, and sendTurn refuses an attachment kind the adapter does not declare (file-input) with AttachmentInputUnsupportedError before the relay. Searched this document for claims about Station agent session grants, durable approvals and attachment forwarding; none contradict the change (image attachments are still forwarded), so no prose change.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]}
+  ]
+}

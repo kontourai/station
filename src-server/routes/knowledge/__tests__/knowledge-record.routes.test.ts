@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type {
@@ -6,12 +6,18 @@ import type {
   KnowledgeAdapterDescriptor,
   KnowledgeStoreRoot,
 } from '@kontourai/station-contracts/knowledge-store';
+import { knowledgeRootIncarnationKey } from '@kontourai/station-shared/knowledge-root-identity';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import {
+  createMarkdownFolderDescriptor,
+  markdownFolderIdentity,
+} from '../../../knowledge-store/adapters/markdown-folder.js';
 import { ReadOnlyStoreError } from '../../../knowledge-store/errors.js';
 import { KnowledgeStoreProvider } from '../../../knowledge-store/knowledge-store-provider.js';
+import { guardProjectResponse } from '../../../services/projects/project-response-guard.js';
 import { createKnowledgeRecordRoutes } from '../knowledge-record-routes.js';
 
 /** In-memory fake mirroring the FileStorageAdapter root-persistence methods -
@@ -435,6 +441,226 @@ describe('knowledge-record routes', () => {
   });
 
   describe('GET /roots/:rootId/graph', () => {
+    test('pinned graphs use one bounded read and show only current sources, links and creation metadata', async () => {
+      const actual = new KnowledgeStoreProvider(
+        new FileStorageAdapter(storeDir),
+      );
+      const root = await actual.createRoot({
+        scope: { kind: 'personal' },
+        storeRoot: join(storeDir, 'notes'),
+        adapterId: 'kit-default-store',
+        displayName: 'Notes',
+      });
+      let enabled = true;
+      const guard = vi.fn(
+        async (
+          _request: Request,
+          _roots: readonly KnowledgeStoreRoot[],
+          response: Response,
+        ) => response,
+      );
+      const app = createKnowledgeRecordRoutes({
+        store: actual,
+        scopedRecallEnabled: () => enabled,
+        guardReadResponse: guard,
+      });
+      const {
+        body: { data: a },
+      } = await createRecord(app, { title: 'Design' });
+      const {
+        body: { data: b },
+      } = await createRecord(app, {
+        title: 'Decision',
+        links: [{ target_id: a.id, kind: 'related' }],
+        provenance: { agent: 'station.personal-notes' },
+        expectedRegistrationId: root.registrationId,
+      });
+      const {
+        body: { data: c },
+      } = await createRecord(app, {
+        title: 'Summary',
+        provenance: { agent: 'compiler', source_ids: [a.id, b.id] },
+        links: [{ target_id: a.id, kind: 'source' }],
+      });
+      const expired = await createRecord(app, {
+        title: 'Old',
+        expires_at: '2001-01-01T00:00:00.000Z',
+      });
+      expect(expired.res.ok).toBe(true);
+      const url = `/roots/${root.id}/graph?expectedRegistrationId=`;
+      const read = vi.spyOn(
+        await actual.adapterFor(root.id),
+        'readRecordBatch',
+      );
+      expect((await app.request(`${url}stale`)).status).toBe(409);
+      enabled = false;
+      expect((await app.request(url + root.registrationId)).status).toBe(404);
+      expect(read).not.toHaveBeenCalled();
+      enabled = true;
+      const response = await app.request(url + root.registrationId);
+      expect(response.status).toBe(200);
+      const { data } = await readJson<{
+        data: { nodes: unknown[]; edges: unknown[] };
+      }>(response);
+      expect(data).toMatchObject({
+        registrationId: root.registrationId,
+        partial: false,
+      });
+      expect(data.nodes).toHaveLength(3);
+      expect(data.nodes).toContainEqual(
+        expect.objectContaining({
+          title: 'Decision',
+          agent: 'station.personal-notes',
+          updatedAt: b.updated_at,
+        }),
+      );
+      expect(JSON.stringify(data)).not.toContain('raw transcript body');
+      expect(data.edges).toHaveLength(3);
+      expect(data.edges).toEqual(
+        expect.arrayContaining([
+          { source: b.id, target: a.id, kind: 'related' },
+          { source: c.id, target: a.id, kind: 'source' },
+          { source: c.id, target: b.id, kind: 'source' },
+        ]),
+      );
+      expect(read).toHaveBeenCalledExactlyOnceWith(
+        1000,
+        expect.any(AbortSignal),
+      );
+      expect(guard).toHaveBeenCalledExactlyOnceWith(
+        expect.any(Request),
+        [root],
+        expect.any(Response),
+      );
+      guard.mockResolvedValueOnce(new Response(null, { status: 403 }));
+      expect((await app.request(url + root.registrationId)).status).toBe(403);
+    });
+
+    test('a pinned Markdown graph rescans edits and suppresses ambiguous links when a file exceeds the read limit', async () => {
+      const home = join(storeDir, 'home');
+      const folder = join(storeDir, 'notes');
+      mkdirSync(home);
+      mkdirSync(folder);
+      const index = join(folder, 'Index.md');
+      writeFileSync(index, 'Private draft [[Plan]] [outside](../Plan.md)');
+      writeFileSync(join(folder, 'Plan.md'), '[back](./Index.md)');
+      writeFileSync(join(storeDir, 'Plan.md'), 'Off-root draft');
+      const actual = new KnowledgeStoreProvider(new FileStorageAdapter(home));
+      const enabled = () => true;
+      actual.registerAdapter(createMarkdownFolderDescriptor(home, enabled));
+      const root = await actual.createRoot({
+        scope: { kind: 'personal' },
+        adapterId: 'markdown-folder',
+        storeRoot: folder,
+        displayName: 'Notes',
+        folderIdentity: await markdownFolderIdentity(folder),
+      });
+      const app = new Hono();
+      app.route(
+        '/api/knowledge',
+        createKnowledgeRecordRoutes({
+          store: actual,
+          scopedRecallEnabled: enabled,
+          mayUseRoot: async (_, id, action) =>
+            id === root.id && action === 'view',
+          guardReadResponse: (_, [expected], response) =>
+            guardProjectResponse(response, async () => {
+              const current = await actual.getRoot(expected.id);
+              return (
+                !!current &&
+                knowledgeRootIncarnationKey(current) ===
+                  knowledgeRootIncarnationKey(expected)
+              );
+            }),
+        }),
+      );
+      const url = `/api/knowledge/roots/${root.id}/graph?expectedRegistrationId=${root.registrationId}`;
+      async function graph() {
+        const response = await app.request(url);
+        expect(response.status).toBe(200);
+        expect(response.headers.get('cache-control')).toBe('no-store');
+        const { data } = await readJson<{
+          data: {
+            registrationId: string;
+            partial: boolean;
+            nodes: { id: string; title: string }[];
+            edges: unknown[];
+          };
+        }>(response);
+        expect(data.registrationId).toBe(root.registrationId);
+        expect(data.nodes.map((node) => node.title).sort()).toEqual([
+          'Index.md',
+          'Plan.md',
+        ]);
+        for (const node of data.nodes) expect(node).not.toHaveProperty('body');
+        expect(JSON.stringify(data)).not.toMatch(
+          /Private draft|Off-root draft|outside/,
+        );
+        return data;
+      }
+
+      const initial = await graph();
+      expect(initial.partial).toBe(false);
+      const ids = Object.fromEntries(
+        initial.nodes.map((node) => [node.title, node.id]),
+      );
+      const back = {
+        source: ids['Plan.md'],
+        target: ids['Index.md'],
+        kind: 'markdown',
+      };
+      expect(initial.edges).toHaveLength(2);
+      expect(initial.edges).toEqual(
+        expect.arrayContaining([
+          { source: ids['Index.md'], target: ids['Plan.md'], kind: 'wikilink' },
+          back,
+        ]),
+      );
+
+      const large = join(folder, 'Large.md');
+      writeFileSync(large, 'x'.repeat(64 * 1024 + 1));
+      expect(await graph()).toMatchObject({ partial: true, edges: [back] });
+      rmSync(large);
+      expect(await graph()).toMatchObject({
+        partial: false,
+        edges: expect.arrayContaining(initial.edges),
+      });
+      writeFileSync(index, 'Private draft [[Gone]] [outside](../Plan.md)');
+      expect(await graph()).toMatchObject({ partial: false, edges: [back] });
+
+      const held = await app.request(url);
+      expect(held.status).toBe(200);
+      await actual.removeRoot(root.id, root);
+      await expect(held.text()).rejects.toThrow(/authorization ended/);
+    });
+
+    test('a graph cannot follow a replacement registered during authorization', async () => {
+      const actual = new KnowledgeStoreProvider(
+        new FileStorageAdapter(storeDir),
+      );
+      const options = {
+        scope: { kind: 'personal' as const },
+        storeRoot: join(storeDir, 'notes'),
+        adapterId: 'kit-default-store',
+        displayName: 'Notes',
+      };
+      const root = await actual.createRoot(options);
+      const app = createKnowledgeRecordRoutes({
+        store: actual,
+        scopedRecallEnabled: () => true,
+        guardReadResponse: async (_req, _roots, res) => res,
+        mayUseRoot: async () => {
+          await actual.removeRoot(root.id);
+          await actual.createRoot(options);
+          return true;
+        },
+      });
+      const response = await app.request(
+        `/roots/${root.id}/graph?expectedRegistrationId=${root.registrationId}`,
+      );
+      expect(response.status).toBe(409);
+    });
+
     test('a root with two linked records renders >=2 nodes and >=1 edge', async () => {
       const app = routesApp();
       const { body: rawBody } = await createRecord(app);

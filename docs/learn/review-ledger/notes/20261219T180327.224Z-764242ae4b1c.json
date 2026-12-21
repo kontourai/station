@@ -1,0 +1,11 @@
+{
+  "revision": "2057b44f30b07e07481df3675ee6465920f95cb8",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"settings.md gained only the citations Feature Preview row; checked each citing page's references to the Feature previews table and Settings paths remain accurate.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"settings.md gained only the citations Feature Preview row; checked each citing page's references to the Feature previews table and Settings paths remain accurate.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"settings.md gained only the citations Feature Preview row; checked each citing page's references to the Feature previews table and Settings paths remain accurate.","inputs":["docs/user/settings.md"]}
+  ]
+}

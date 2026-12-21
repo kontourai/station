@@ -1,0 +1,716 @@
+/** @vitest-environment jsdom */
+
+import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { StationHttpError } from '@kontourai/station-sdk/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import AddAppToProjectMenu from '../components/app-views/AddAppToProjectMenu';
+import { ProjectSettingsView } from '../views/ProjectSettingsView';
+
+const fixture = vi.hoisted(() => {
+  const initial = {
+    id: 'project-1',
+    slug: 'dispatch',
+    name: 'Dispatch',
+    workingDirectory: '/example/dispatch',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+  return {
+    initial,
+    project: { ...initial } as Record<string, unknown>,
+    scope: {
+      apiBase: 'https://station.test',
+      authorityKey: 'operator',
+      isCurrent: () => true,
+    },
+    previews: new Set<string>(),
+    repository: null as object | null,
+    repositoryError: false,
+    sharing: 'unavailable',
+    mobile: false,
+    apps: [] as { name: string; displayName: string }[],
+    appsError: false,
+    refetchApps: vi.fn(),
+    applyView: vi.fn(),
+    catalog: [] as { id: string; plugin: string; enabled: boolean }[],
+    externalEngine: false,
+    layouts: [] as {
+      id: string;
+      slug: string;
+      name: string;
+      type: string;
+      plugin?: string;
+    }[],
+    update: vi.fn(),
+    read: vi.fn(),
+    navigate: vi.fn(),
+  };
+});
+vi.mock('../contexts/AgentsContext', () => ({
+  useAgents: () => [{ slug: agentId('reviewer'), name: 'Reviewer' }],
+}));
+vi.mock('../contexts/ConfigContext', () => ({
+  useConfig: () => ({
+    newChatDefault: { agent: agentId('reviewer') },
+    defaultApprovalMode: 'ask',
+  }),
+}));
+vi.mock('../hooks/useResolvedProjectChatDefault', () => ({
+  useResolvedProjectChatDefault: () => ({
+    externalEngine: fixture.externalEngine,
+    engineLabel: fixture.externalEngine ? 'Outside engine' : 'Station',
+    providerLabel: 'Provider',
+    engineConnectionId: fixture.externalEngine ? 'fixture-engine' : undefined,
+    selection: {
+      agentConnections: [
+        { id: 'fixture-engine', name: 'Outside engine', config: {} },
+      ],
+      modelConnections: [],
+    },
+  }),
+}));
+vi.mock('../views/project-page/ProjectDefaultsCard', () => ({
+  ProjectEngineAccount: ({
+    children,
+  }: {
+    children: (account: string) => string;
+  }) => <>{children('account@example.test')}</>,
+}));
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => fixture.scope,
+}));
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: fixture.navigate }),
+}));
+vi.mock('../contexts/ProjectsContext', () => ({
+  useScopedProjectQuery: () => ({ data: fixture.project, refetch: vi.fn() }),
+  useScopedProjectsQuery: () => ({ data: [fixture.project] }),
+}));
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibility: () => ({
+    flags: fixture.previews,
+    previewsLoading: false,
+  }),
+  useSurfaceVisibilityFlags: () => fixture.previews,
+}));
+vi.mock('../hooks/useIsMobile', () => ({ useIsMobile: () => fixture.mobile }));
+vi.mock('@kontourai/station-sdk/project-task-connections', () => ({
+  useTaskConnectionOwner: () => ({ isError: true, error: { status: 403 } }),
+  usePrepareTaskProject: () => ({}),
+}));
+vi.mock('@kontourai/station-sdk/project-room-coordinator', () => ({
+  useProjectRoomCoordinatorCapability: () => ({ data: true }),
+}));
+vi.mock('@kontourai/station-sdk/project-access', () => ({
+  useProjectSharingEnablement: () => ({ data: { enable: fixture.sharing } }),
+  useProjectAccess: (_slug: string, scope?: object) => ({
+    query: {
+      data: scope
+        ? {
+            members: [
+              { status: 'active' },
+              { status: 'active' },
+              { status: 'revoked' },
+            ],
+          }
+        : undefined,
+    },
+  }),
+}));
+vi.mock('@kontourai/station-sdk/client', async (original) => ({
+  ...(await original()),
+  getJson: async (url: string) =>
+    Response.json({
+      success: true,
+      data: {
+        content: url.endsWith('/rules-1/content')
+          ? 'Review the queue every morning.'
+          : 'Reference data',
+      },
+    }),
+  getProject: (...args: unknown[]) => fixture.read(...args),
+  applyProjectLayout: (...args: unknown[]) => fixture.applyView(...args),
+  readProjectSettingsCapabilities: async () => ({
+    instructions: true,
+    views: true,
+  }),
+}));
+vi.mock('@kontourai/station-sdk', async (original) => ({
+  ...(await original()),
+  useUpdateProjectMutation: () => ({ mutateAsync: fixture.update }),
+  useProjectLayoutsQuery: () => ({ data: fixture.layouts, isSuccess: true }),
+  usePluginsQuery: () => ({
+    data: fixture.apps,
+    isError: fixture.appsError,
+    refetch: fixture.refetchApps,
+  }),
+  useAvailableProjectLayoutsQuery: () => ({
+    data: fixture.catalog,
+    refetch: vi.fn(),
+  }),
+  useGitStatusQuery: () => ({ data: { isRepo: true } }),
+  usePullRequestContextQuery: () => ({
+    data: fixture.repository,
+    isError: fixture.repositoryError,
+    refetch: vi.fn(),
+  }),
+  useProjectIconCandidatesQuery: () => ({ data: [] }),
+  useProjectDeletionPreviewQuery: () => ({
+    data: {
+      removes: { layouts: 1, knowledgeDocuments: 2, schedules: 1 },
+      stops: { runningSessions: 1 },
+      keeps: { tasks: 2, sessions: 3 },
+    },
+  }),
+  useProjectLifecycleMutation: () => ({}),
+  useDeleteProjectMutation: () => ({}),
+  useKnowledgeDocsQuery: () => ({
+    data: [
+      { id: 'background-doc', filename: 'background.md' },
+      { id: 'rules-1', filename: 'project-rules.md' },
+    ],
+  }),
+}));
+vi.mock('../contexts/useShowSurface', () => ({
+  useShowSurface: () => vi.fn(),
+}));
+
+const clients: QueryClient[] = [];
+afterEach(() => {
+  cleanup();
+  for (const client of clients.splice(0)) client.clear();
+});
+beforeEach(() => {
+  fixture.project = { ...fixture.initial };
+  fixture.previews.clear();
+  fixture.repository = { available: false, cause: 'no-remote' };
+  fixture.repositoryError = false;
+  fixture.sharing = 'unavailable';
+  fixture.mobile = false;
+  fixture.externalEngine = false;
+  fixture.layouts = [];
+  fixture.apps = [];
+  fixture.appsError = false;
+  fixture.catalog = [];
+  fixture.refetchApps.mockReset();
+  fixture.applyView.mockReset();
+  fixture.update
+    .mockReset()
+    .mockImplementation(async ({ slug: _, requestScope: __, ...changes }) => ({
+      ...fixture.project,
+      ...changes,
+    }));
+  fixture.read.mockReset().mockImplementation(async () => fixture.project);
+});
+
+function renderWithQuery(child: React.ReactNode) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  clients.push(client);
+  return render(
+    <QueryClientProvider client={client}>{child}</QueryClientProvider>,
+  );
+}
+function settings(section = '') {
+  window.history.replaceState(
+    {},
+    '',
+    `/projects/dispatch/settings${section ? `?section=${section}` : ''}`,
+  );
+  return renderWithQuery(<ProjectSettingsView slug="dispatch" />);
+}
+function rail() {
+  return within(
+    screen.getByRole('navigation', { name: 'Project settings sections' }),
+  );
+}
+
+test('previews off: exactly General, Workspace, Chat defaults, Tools and Views', async () => {
+  settings('general');
+  expect(
+    rail()
+      .getAllByRole('link')
+      .map((link) => link.textContent),
+  ).toEqual(['General', 'Workspace', 'Chat defaults', 'Tools', 'Views']);
+  expect(
+    await screen.findByRole('heading', { name: 'Instructions for agents' }),
+  ).toBeTruthy();
+});
+
+test('Task connections and Factory retain their own gated controls in project settings', async () => {
+  const off = settings('task-connections');
+  expect(rail().queryByRole('link', { name: 'Task connections' })).toBeNull();
+  expect(screen.queryByText('Owner access required')).toBeNull();
+  off.unmount();
+
+  fixture.previews.add('station-fleet-dashboard');
+  fixture.previews.add('open-factory-inspection');
+  settings('task-connections');
+  expect(await screen.findByText('Owner access required')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Inspect factory.yaml' }),
+  ).toBeNull();
+
+  fireEvent.click(rail().getByRole('link', { name: 'Factory' }));
+  expect(
+    await screen.findByRole('button', { name: 'Inspect factory.yaml' }),
+  ).toBeTruthy();
+  expect(screen.queryByText('Owner access required')).toBeNull();
+
+  fireEvent.click(rail().getByRole('link', { name: 'Task connections' }));
+  expect(await screen.findByText('Owner access required')).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: 'Inspect factory.yaml' }),
+  ).toBeNull();
+});
+
+test('Factory inspection and rehearsal are unavailable until their previews are enabled', async () => {
+  const inspection = settings('open-factory');
+  expect(rail().queryByRole('link', { name: 'Factory' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Inspect factory.yaml' }),
+  ).toBeNull();
+  inspection.unmount();
+  const runs = settings('open-factory-runs');
+  expect(rail().queryByRole('link', { name: 'Factory runs' })).toBeNull();
+  expect(screen.queryByText('Choose how stages run')).toBeNull();
+  runs.unmount();
+
+  fixture.previews.add('open-factory-runs');
+  settings('open-factory-runs');
+  expect(rail().getByRole('link', { name: 'Factory runs' })).toBeTruthy();
+  expect(await screen.findByText('Choose how stages run')).toBeTruthy();
+});
+
+test('Pull requests is hidden while pending and reachable on failure or a supported remote', () => {
+  fixture.repository = null;
+  const mounted = settings('general');
+  expect(rail().queryByRole('link', { name: 'Pull requests' })).toBeNull();
+  fixture.repositoryError = true;
+  mounted.rerender(
+    <QueryClientProvider client={clients[0]}>
+      <ProjectSettingsView slug="dispatch" />
+    </QueryClientProvider>,
+  );
+  expect(rail().getByRole('link', { name: 'Pull requests' })).toBeTruthy();
+  fixture.repositoryError = false;
+  fixture.repository = { available: true, provider: 'gitlab' };
+  mounted.rerender(
+    <QueryClientProvider client={clients[0]}>
+      <ProjectSettingsView slug="dispatch" />
+    </QueryClientProvider>,
+  );
+  expect(rail().getByRole('link', { name: 'Pull requests' })).toBeTruthy();
+});
+
+test.each(['direct', 'operator-passkey', 'operator-sign-in', 'shared'])(
+  'People is reachable when sharing is %s',
+  (enable) => {
+    fixture.sharing = enable === 'shared' ? 'unavailable' : enable;
+    fixture.project.sharingEnabled = enable === 'shared';
+    settings('general');
+    expect(rail().getByRole('link', { name: 'People' })).toBeTruthy();
+  },
+);
+
+test('the old Brief link opens General and a disabled Memory link explains how to enable it', async () => {
+  const mounted = settings('brief');
+  expect(await screen.findByLabelText('Goal')).toBeTruthy();
+  expect(window.location.search).toBe('?section=general');
+  mounted.unmount();
+  settings('memory');
+  expect(
+    screen.getByText('Project memory, models and usage is off'),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Enable it in Feature previews' }),
+  ).toBeTruthy();
+});
+
+test('General describes the display text, enforces the brief limits, and shows the Delete preview inline', async () => {
+  settings('general');
+  expect(
+    await screen.findByRole('heading', { name: 'Name and icon' }),
+  ).toBeTruthy();
+  expect(
+    screen.getByText("Shown with the project in Station. Agents don't see it."),
+  ).toBeTruthy();
+  const goal = screen.getByRole('textbox', {
+    name: 'Goal',
+  }) as HTMLInputElement;
+  const pasted = 'x'.repeat(201);
+  fireEvent.change(goal, { target: { value: pasted } });
+  expect(goal.value).toBe(pasted);
+  expect(goal.getAttribute('aria-invalid')).toBe('true');
+  expect(screen.getByText('Shorten the goal to 200 characters.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty(
+    'disabled',
+    true,
+  );
+  expect(
+    (screen.getByLabelText('Instructions') as HTMLTextAreaElement).maxLength,
+  ).toBe(16_000);
+  expect(screen.getByText('0 / 16,000')).toBeTruthy();
+  expect(screen.getByText('Removes')).toBeTruthy();
+  expect(screen.getByText('Stops')).toBeTruthy();
+  expect(screen.getByText('Keeps')).toBeTruthy();
+});
+
+test('Copy them here only fills the draft until the operator saves', async () => {
+  settings('general');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Copy them here' }),
+  );
+  const instructions = screen.getByLabelText(
+    'Instructions',
+  ) as HTMLTextAreaElement;
+  await waitFor(() =>
+    expect(instructions.value).toBe(
+      'Review the queue every morning.\n\nReference data',
+    ),
+  );
+  expect(fixture.update).not.toHaveBeenCalled();
+  fixture.read.mockResolvedValue({
+    ...fixture.project,
+    instructions: instructions.value,
+    instructionsMigratedAt: '2026-01-01',
+    legacyRulesResolution: 'copied',
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(fixture.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instructions: instructions.value,
+        rulesAdopted: true,
+      }),
+    ),
+  );
+});
+
+test('dismissing the legacy rules notice stops the old source only when the operator saves', async () => {
+  fixture.project.instructionsMigratedAt = fixture.initial.createdAt;
+  settings('general');
+  expect(
+    await screen.findByText(
+      "Agents on Station's engine still get this project's rules from Knowledge › Rules & Steering.",
+    ),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /^Dismiss$/ }));
+  expect(fixture.update).not.toHaveBeenCalled();
+  fixture.read.mockResolvedValue({
+    ...fixture.project,
+    legacyRulesResolution: 'dismissed',
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(fixture.update).toHaveBeenCalledWith({
+      slug: 'dispatch',
+      requestScope: fixture.scope,
+      rulesDismissed: true,
+    }),
+  );
+});
+
+test('the draft discards edits and shows Saved after the fresh read matches', async () => {
+  settings('general');
+  const name = await screen.findByLabelText(/Name \*/);
+  fireEvent.change(name, { target: { value: 'Draft' } });
+  expect(screen.getByText('Unsaved changes')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+  expect((name as HTMLInputElement).value).toBe('Dispatch');
+  fireEvent.change(name, { target: { value: 'Updated dispatch' } });
+  let acknowledge: ((value: Record<string, unknown>) => void) | undefined;
+  fixture.read.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        acknowledge = resolve;
+      }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(fixture.read).toHaveBeenCalled());
+  expect(screen.queryByText('Saved')).toBeNull();
+  acknowledge?.({ ...fixture.project, name: 'Updated dispatch' });
+  expect(await screen.findByText('Saved')).toBeTruthy();
+});
+
+test('a proven refusal shows Not saved and keeps the draft', async () => {
+  settings('general');
+  const name = await screen.findByLabelText(/Name \*/);
+  fireEvent.change(name, { target: { value: 'Draft' } });
+  fixture.update.mockRejectedValue(
+    new StationHttpError(403, 'Project settings are locked.', {
+      persisted: false,
+    }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Not saved')).toBeTruthy();
+  expect((name as HTMLInputElement).value).toBe('Draft');
+});
+
+test('Pull requests waits for Save', async () => {
+  fixture.previews.add('pull-request-agent-feedback');
+  fixture.repository = {
+    available: true,
+    provider: 'github',
+    automation: { feedback: true },
+  };
+  settings('pull-requests');
+  fireEvent.click(
+    await screen.findByRole('switch', { name: 'Watch Task pull requests' }),
+  );
+  expect(screen.getByText('Unsaved changes')).toBeTruthy();
+  expect(fixture.update).not.toHaveBeenCalled();
+  fixture.read.mockResolvedValue({
+    ...fixture.project,
+    pullRequestWatch: { enabled: true, maxFixAttempts: 3 },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(fixture.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pullRequestWatch: { enabled: true, maxFixAttempts: 3 },
+      }),
+    ),
+  );
+});
+
+test('phone settings shows values in the section list and opens a detail with a back link', async () => {
+  fixture.mobile = true;
+  fixture.project.sharingEnabled = true;
+  settings();
+  expect(
+    rail().getByRole('link', {
+      name: 'Chat defaults Station · Station default',
+    }),
+  ).toBeTruthy();
+  expect(rail().getByRole('link', { name: 'People 2 people' })).toBeTruthy();
+  const general = rail().getByRole('link', { name: 'General Dispatch' });
+  fireEvent.click(general);
+  expect(
+    await screen.findByRole('heading', { name: 'Name and icon' }),
+  ).toBeTruthy();
+  expect(window.location.search).toBe('?section=general');
+  fireEvent.click(screen.getByRole('link', { name: /^‹?\s*Settings$/ }));
+  expect(rail().getByRole('link', { name: 'General Dispatch' })).toBeTruthy();
+});
+
+test('Chat defaults shows the named Station agent and exposes provider only for Station engines', async () => {
+  const station = settings('chat-defaults');
+  expect(
+    await screen.findByRole('option', { name: 'Station default (Reviewer)' }),
+  ).toBeTruthy();
+  expect(screen.getByText('Runs on Station.')).toBeTruthy();
+  expect(screen.getByRole('combobox', { name: 'Provider' })).toBeTruthy();
+  station.unmount();
+  fixture.externalEngine = true;
+  settings('chat-defaults');
+  expect(
+    await screen.findByText('Provider · account@example.test'),
+  ).toBeTruthy();
+  expect(screen.queryByRole('combobox', { name: 'Provider' })).toBeNull();
+  const engineLink = screen.getByRole('link', {
+    name: /Change this engine in Customize/,
+  });
+  expect(engineLink.getAttribute('href')).toBe(
+    '/customize/engines/fixture-engine',
+  );
+});
+
+test('Chat defaults keeps both last-used choices and the offered agent list in the draft until Save', async () => {
+  settings('chat-defaults');
+  expect(
+    await screen.findByRole('option', { name: 'Full access' }),
+  ).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole('checkbox', {
+      name: 'Use the last model I picked instead',
+    }),
+  );
+  fireEvent.click(
+    screen.getByRole('checkbox', {
+      name: 'Use the last mode I picked instead',
+    }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+  const dialog = screen.getByRole('dialog', {
+    name: 'Agents offered in Dispatch',
+  });
+  fireEvent.click(within(dialog).getByRole('checkbox'));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+  expect(screen.getByText('0 of 1 agents')).toBeTruthy();
+  expect(screen.getByText('Unsaved changes')).toBeTruthy();
+  expect(fixture.update).not.toHaveBeenCalled();
+  fixture.read.mockResolvedValue({
+    ...fixture.project,
+    defaultModelSelection: 'last-used',
+    defaultApprovalModeSelection: 'last-used',
+    agents: [],
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Saved')).toBeTruthy();
+  expect(fixture.update).toHaveBeenCalledWith(
+    expect.objectContaining({
+      defaultModelSelection: 'last-used',
+      defaultApprovalModeSelection: 'last-used',
+      agents: [],
+    }),
+  );
+});
+
+test('Chat defaults offers Full access and keeps the selected draft when Station refuses it', async () => {
+  settings('chat-defaults');
+  const approvals = await screen.findByRole<HTMLSelectElement>('combobox', {
+    name: 'Approvals',
+  });
+  expect(Array.from(approvals.options, (option) => option.text)).toEqual([
+    'Station default (Ask first)',
+    'Ask first',
+    'Auto',
+    'Full access',
+  ]);
+  fireEvent.change(approvals, { target: { value: 'never' } });
+  const refusal = 'Full access requires permission.';
+  fixture.update.mockRejectedValueOnce(
+    new StationHttpError(403, refusal, { persisted: false }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Not saved')).toBeTruthy();
+  expect(approvals.value).toBe('never');
+  expect(screen.getByRole('status').textContent).toContain(refusal);
+  expect(fixture.update).toHaveBeenCalledWith(
+    expect.objectContaining({ defaultApprovalMode: 'never' }),
+  );
+});
+
+test('Chat defaults offers to clear stored Task effort only with the preview on', async () => {
+  fixture.project.taskEffort = 'low';
+  const notice = 'This project has older Task model and effort settings.';
+  const previewOff = settings('chat-defaults');
+  await screen.findByRole('combobox', { name: 'Agent' });
+  expect(screen.queryByText(notice)).toBeNull();
+  previewOff.unmount();
+
+  fixture.previews.add('project-coordination');
+  settings('chat-defaults');
+  expect(await screen.findByText(notice)).toBeTruthy();
+  expect(screen.queryByRole('combobox', { name: /effort/i })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /^Clear$/ }));
+  expect(screen.getByText('Unsaved changes')).toBeTruthy();
+  expect(fixture.update).not.toHaveBeenCalled();
+});
+
+test('Views keeps Overview and Files fixed and writes Tasks visibility only on Save', async () => {
+  fixture.layouts = [
+    { id: 'tasks', slug: 'tasks', name: 'Tasks', type: 'tasks' },
+  ];
+  settings('views');
+  expect(await screen.findAllByText('Always shown')).toHaveLength(2);
+  expect(screen.getAllByRole('switch')).toHaveLength(1);
+  expect(screen.getByRole('button', { name: 'Move Tasks' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('switch', { name: 'Show Tasks as a tab' }));
+  expect(fixture.update).not.toHaveBeenCalled();
+  fixture.read.mockResolvedValue({
+    ...fixture.project,
+    views: { hidden: ['tasks'] },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Saved')).toBeTruthy();
+  expect(fixture.update).toHaveBeenCalledWith(
+    expect.objectContaining({ views: { hidden: ['tasks'] } }),
+  );
+});
+
+test('Views opens the shared apps-only picker and keeps the Discover project-view filter attached', async () => {
+  fixture.apps = [
+    { name: 'notes', displayName: 'Notes' },
+    { name: 'daily', displayName: 'Daily brief' },
+  ];
+  fixture.catalog = [
+    { id: 'plugin:notes:docs', plugin: 'notes', enabled: true },
+  ];
+  fixture.applyView.mockResolvedValue({ slug: 'docs' });
+  settings('views');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Add one of your apps' }),
+  );
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Add one of your apps',
+  });
+  expect(await within(dialog).findByText('Notes')).toBeTruthy();
+  expect(within(dialog).getByText('Not for projects')).toBeTruthy();
+  expect(within(dialog).queryByText('Tasks')).toBeNull();
+  const link = within(dialog).getByRole('link', {
+    name: 'Find apps with a project view',
+  });
+  expect(link.getAttribute('href')).toBe('/apps/discover?opens=project-view');
+  const add = within(dialog).getByRole('button', {
+    name: 'Add',
+  }) as HTMLButtonElement;
+  await waitFor(() => expect(add.disabled).toBe(false));
+  fireEvent.click(add);
+  await waitFor(() =>
+    expect(fixture.applyView).toHaveBeenCalledExactlyOnceWith(
+      fixture.scope.apiBase,
+      'dispatch',
+      'plugin:notes:docs',
+      expect.objectContaining({ requestScope: fixture.scope }),
+    ),
+  );
+  expect(await within(dialog).findByText('Added')).toBeTruthy();
+});
+
+test('the picker can retry a failed apps read', async () => {
+  fixture.appsError = true;
+  settings('views');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Add one of your apps' }),
+  );
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Add one of your apps',
+  });
+  expect(
+    await within(dialog).findByText("Couldn't load your apps"),
+  ).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Retry' }));
+  expect(fixture.refetchApps).toHaveBeenCalledOnce();
+});
+
+test('the reverse picker shows Added for a project that already has this view', async () => {
+  fixture.layouts = [
+    {
+      id: 'notes',
+      slug: 'docs',
+      name: 'Notes',
+      type: 'custom',
+      plugin: 'notes',
+    },
+  ];
+  fixture.catalog = [
+    { id: 'plugin:notes:docs', plugin: 'notes', enabled: true },
+  ];
+  renderWithQuery(
+    <AddAppToProjectMenu
+      app={{ name: 'notes', displayName: 'Notes' }}
+      presentation="sheet"
+      onAdded={vi.fn()}
+      onClose={vi.fn()}
+    />,
+  );
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Add Notes to a project',
+  });
+  expect(await within(dialog).findByText('Added')).toBeTruthy();
+  expect(within(dialog).queryByRole('button', { name: 'Add' })).toBeNull();
+  expect(fixture.applyView).not.toHaveBeenCalled();
+});

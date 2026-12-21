@@ -1,9 +1,5 @@
 import { attentionProjectCounts } from '@kontourai/station-contracts/attention';
-import {
-  useAttentionQuery,
-  useOrchestrationSessionsQuery,
-  useReorderProjectsMutation,
-} from '@kontourai/station-sdk';
+import { useReorderProjectsMutation } from '@kontourai/station-sdk';
 import { formatArtifactBuildTimestamp } from '@kontourai/station-shared/build-provenance';
 import {
   applyReturnFocus,
@@ -24,7 +20,6 @@ import {
 } from 'react';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { buildInfo } from '../../build-info';
-import { useAgents } from '../../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
@@ -43,15 +38,10 @@ import { useBranding } from '../../hooks/useBranding';
 import { useOnline, useOnReconnect } from '../../hooks/useOnline';
 import { usePanelWidthSetting } from '../../hooks/usePanelWidthSetting';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
+import { useScopedAttention } from '../../hooks/useScopedAttention';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { FOCUSABLE_SELECTOR, wrapTabFocus } from '../../utils/focusable';
 import { useSidebarPins } from '../../views/customize/useSidebarPins';
-import {
-  projectLiveCount,
-  projectLiveLabel,
-  projectLiveLanesBySlug,
-} from '../../views/project-page/project-live-work-model';
-import { useProjectOverviewPreview } from '../../views/project-page/projectOverviewPreview';
 import { useWaitingOnYouCounts } from '../../views/project-page/waitingOnYouStore';
 import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
@@ -88,14 +78,6 @@ import './ProjectSidebar.css';
 const SIDEBAR_DEFAULT_WIDTH = 216;
 const SIDEBAR_MIN_WIDTH = 180;
 const sidebarMaxWidth = () => Math.min(480, window.innerWidth * 0.4);
-
-// #5064: the Waiting on you count runs in its own chunk, only while the
-// project-overview preview is on, so the sidebar's first paint reads no
-// Tasks and carries no Overview rule.
-const loadWaitingOnYouSource = () =>
-  import('../../views/project-page/ProjectWaitingOnYouSource').then(
-    (module) => ({ default: module.ProjectWaitingOnYouSource }),
-  );
 
 // The quiet sidebar's rows (New chat, Automations, Apps and the footer) load
 // in their own chunk, after the frame, the Home row and the Projects list.
@@ -205,8 +187,6 @@ function ProjectSidebarImpl() {
         .filter(Boolean)
         .join(' ')
     : appName;
-  const agents = useAgents();
-  const { data: sessions = [] } = useOrchestrationSessionsQuery();
   // The one project-colour allocation every surface shares.
   const accentBySlug = useProjectAccents();
   const projectSlugs = useMemo(
@@ -223,14 +203,16 @@ function ProjectSidebarImpl() {
   // optimistic write/rollback/settle target THIS authority's list cache and
   // never another home's.
   const hostRequestAuthority = useHostRequestAuthorityScope();
-  const canReadAttention = !!hostRequestAuthority?.isCurrent();
-  const { data: attention } = useAttentionQuery(hostRequestAuthority, {
-    enabled: canReadAttention && projects.length > 0,
-  });
-  const attentionItems = canReadAttention ? attention?.items : undefined;
+  const { attention } = useScopedAttention(
+    hostRequestAuthority,
+    projects.length > 0,
+  );
   const attentionByProject = useMemo(
-    () => attentionProjectCounts(attentionItems ?? []),
-    [attentionItems],
+    () =>
+      attention?.needsYouCountByProject
+        ? new Map(Object.entries(attention.needsYouCountByProject))
+        : attentionProjectCounts(attention?.items ?? []),
+    [attention],
   );
   const { namespace: durableAuthorityNamespace } = useAuthorityPersistence();
   const reorderProjectsMutation = useReorderProjectsMutation();
@@ -253,13 +235,6 @@ function ProjectSidebarImpl() {
           projects.find((project) => project.slug === slug)?.name ?? slug,
       },
     );
-  // archive#3202: the badge's number is now the Sessions list's own live lanes
-  // scoped to one project (`project-live-work-model.ts`) — the same function
-  // the project page's Live work section renders from, so the count and the
-  // list it sends the reader to cannot disagree. The badge previously folded
-  // the conversation inventory here inline; see that module for what changed
-  // and why.
-  const projectOverviewOn = useProjectOverviewPreview();
   const { pinned, orbitEnabled: arrangeSections } = useSidebarPins();
   const hasPins = pinned.length > 0;
   const { sidebarSections } = useDeviceSettings();
@@ -272,16 +247,6 @@ function ProjectSidebarImpl() {
   const hadPins = useRef(false);
   if (hasPins) hadPins.current = true;
   const waitingOnYouBySlug = useWaitingOnYouCounts();
-  const liveLanesByProject = useMemo(
-    () =>
-      projectLiveLanesBySlug({
-        sessions,
-        agents,
-        projectSlugs,
-        now: Date.now(),
-      }),
-    [sessions, agents, projectSlugs],
-  );
   const {
     effectiveCollapsed: sidebarCollapsed,
     isMobile,
@@ -476,6 +441,7 @@ function ProjectSidebarImpl() {
         // blank gap until projects resolve.
         <SkeletonList
           count={3}
+          compact
           iconOnly={effectiveCollapsed}
           label="Loading projects"
         />
@@ -531,7 +497,6 @@ function ProjectSidebarImpl() {
           !showArchived
         )
           return null;
-        const liveLanes = liveLanesByProject.get(project.slug) ?? [];
         return (
           <ProjectSidebarRow
             key={`${durableAuthorityNamespace ?? ''}:${isMobile}:${project.slug}`}
@@ -547,8 +512,6 @@ function ProjectSidebarImpl() {
             showProjectChats={showProjectChats}
             onNavigate={isMobile ? () => setMobileOpen(false) : undefined}
             accent={accentBySlug.get(project.slug)}
-            liveCount={projectLiveCount(liveLanes)}
-            liveLabel={projectLiveLabel(liveLanes)}
             attentionCount={attentionByProject.get(project.slug) ?? 0}
             waitingOnYou={waitingOnYouBySlug.get(project.slug) ?? 0}
           />
@@ -666,7 +629,14 @@ function ProjectSidebarImpl() {
             <div className="sidebar__body">
               <LazyBoundary
                 load={loadQuietSidebar}
-                pending={null}
+                pending={
+                  <span
+                    className="sidebar__row-placeholder sidebar__row-placeholder--new-chat"
+                    aria-hidden="true"
+                  >
+                    <span className="sidebar__nav-icon" />
+                  </span>
+                }
                 surface={{ id: 'sidebar-new-chat', label: 'new chat' }}
                 componentProps={{ part: 'new-chat' as const, ...quietProps }}
               />
@@ -690,7 +660,11 @@ function ProjectSidebarImpl() {
               </button>
               <LazyBoundary
                 load={loadQuietSidebar}
-                pending={null}
+                pending={
+                  <span className="sidebar__row-placeholder" aria-hidden="true">
+                    <span className="sidebar__nav-icon" />
+                  </span>
+                }
                 surface={{ id: 'sidebar-places', label: 'places' }}
                 componentProps={{ part: 'places' as const, ...quietProps }}
               />
@@ -745,15 +719,6 @@ function ProjectSidebarImpl() {
               {/* A keyboard reorder is otherwise silent: the rows swap with no
               announcement and no visible change a screen reader can report.
               Keyboard-only — a pointer drag already shows what it did. */}
-              {projectOverviewOn && (
-                <LazyBoundary
-                  key={`waiting-on-you:${durableAuthorityNamespace ?? ''}`}
-                  load={loadWaitingOnYouSource}
-                  pending={null}
-                  unavailable={() => null}
-                  componentProps={{}}
-                />
-              )}
               <span
                 role="status"
                 aria-live="polite"

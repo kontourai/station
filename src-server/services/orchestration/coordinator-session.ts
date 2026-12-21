@@ -86,7 +86,10 @@ import {
   coordinatorWakeClientTurnId,
   isCoordinatorWakeClientTurnId,
 } from '@kontourai/station-contracts/coordinator';
-import { ENGINE_CAPABILITY_MATRICES } from '@kontourai/station-contracts/engine-capability-matrix';
+import {
+  deliversAuthoredToolServers,
+  ENGINE_CAPABILITY_MATRICES,
+} from '@kontourai/station-contracts/engine-capability-matrix';
 import {
   isPrincipalRef,
   type PrincipalRef,
@@ -783,7 +786,6 @@ export interface CoordinatorWakePorts {
   readonly store: CoordinatorStore;
   /** The `coordinator-session` preview, read at each branch. */
   enabled(): boolean;
-  readonly pictureEnabled?: () => boolean;
   /** Whether the person may read the Session (the same rule as its readers). */
   mayRead(userId: string, sessionId: string): boolean;
   /** The conversation a Session belongs to (itself when it has none). */
@@ -1079,12 +1081,8 @@ export class CoordinatorWakeDelivery {
     const claimed = this.ports.store.claimWake({
       designation,
       now,
-      compose: (items) => {
-        const message = coordinatorWakeMessage(items);
-        return this.ports.pictureEnabled?.()
-          ? `${message}\nAfter reading the work, update its conversation in coordinator_picture_update; include only information from that conversation.`
-          : message;
-      },
+      compose: (items) =>
+        `${coordinatorWakeMessage(items)}\nAfter reading the work, update its conversation in coordinator_picture_update; include only information from that conversation.`,
     });
     if (claimed.outcome === 'empty') return 'empty';
     if (claimed.outcome === 'capped') {
@@ -1226,7 +1224,6 @@ export function wireCoordinatorWakes(deps: {
   >;
   mayRead(userId: string, sessionId: string): boolean;
   readonly heldFrom?: CoordinatorWakePorts['heldFrom'];
-  readonly pictureEnabled?: () => boolean;
   readonly handlesApprovalWake?: CoordinatorWakePorts['handlesApprovalWake'];
   readonly logger: CoordinatorWakePorts['logger'];
   readonly now?: () => number;
@@ -1238,7 +1235,6 @@ export function wireCoordinatorWakes(deps: {
     ...(deps.handlesApprovalWake
       ? { handlesApprovalWake: deps.handlesApprovalWake }
       : {}),
-    ...(deps.pictureEnabled ? { pictureEnabled: deps.pictureEnabled } : {}),
     mayRead: deps.mayRead,
     ...(deps.heldFrom ? { heldFrom: deps.heldFrom } : {}),
     conversationOf: (sessionId) =>
@@ -1347,12 +1343,15 @@ export function readCoordinatorDelivery(
   }
   const blocked =
     ports.lastTurnEnded(threadId) && ports.boundaryActive(threadId);
-  const capability = engine
+  const matrix = engine
     ? ENGINE_CAPABILITY_MATRICES[
         engine as keyof typeof ENGINE_CAPABILITY_MATRICES
-      ]?.toolServers
+      ]
     : undefined;
-  const toolsUnavailable = capability?.state === 'unsupported';
+  // #6067: an engine that takes only a chat's default tools never carries a
+  // coordinator's server, exactly as one with no tool server channel.
+  const toolsUnavailable =
+    matrix !== undefined && !deliversAuthoredToolServers(matrix);
   return {
     wakes: blocked ? 'blocked' : 'ready',
     toolsPending:

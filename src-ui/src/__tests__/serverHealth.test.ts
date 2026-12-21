@@ -61,6 +61,37 @@ describe('probeServerConnection', () => {
     },
   };
 
+  it('reads a pinned local Station’s handshake and identity through the native shell, never the webview', async () => {
+    const direct = vi
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValue(new Error('the webview cannot reach the listener'));
+    const handshakeTransport = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json(handshake));
+    const identityTransport = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ bootId: 'pinned-boot' }));
+    setStationHealthRouteResolver(() => ({
+      kind: 'native-direct',
+      isCurrent: () => true,
+      handshakeTransport,
+      identityTransport,
+    }));
+    await expect(
+      probeServerConnection(
+        'https://127.0.0.1:4100',
+        undefined,
+        'environment-1',
+        new AbortController().signal,
+      ),
+    ).resolves.toEqual({ ok: true, bootId: 'pinned-boot' });
+    expect(String(handshakeTransport.mock.calls[0]?.[0])).toBe(
+      `https://127.0.0.1:4100${PUBLIC_STATION_HANDSHAKE_PATH}`,
+    );
+    expect(identityTransport).toHaveBeenCalledOnce();
+    expect(direct).not.toHaveBeenCalled();
+  });
+
   it('sends both public and protected health requests through the selected encrypted route', async () => {
     const direct = vi
       .spyOn(globalThis, 'fetch')

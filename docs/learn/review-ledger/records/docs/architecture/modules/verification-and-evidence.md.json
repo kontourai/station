@@ -120,7 +120,9 @@
 
     "scripts/run-test-mutations.mjs",
 
-    "scripts/__tests__/test-mutations.test.ts"
+    "scripts/__tests__/test-mutations.test.ts",
+
+    "tests/helpers/layout-shift-summary.ts"
   ],
 
   "checks": []

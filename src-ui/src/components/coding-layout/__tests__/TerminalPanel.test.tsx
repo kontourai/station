@@ -20,7 +20,7 @@ import {
   navigationStore,
 } from '../../../contexts/NavigationContext';
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
-import { composeQuotedReply } from '../../../utils/answer-quotes';
+import { composeQuotedReply } from '../../../utils/quote-composition';
 import { TerminalPanel } from '../TerminalPanel';
 
 const restartFetch = vi.hoisted(() =>

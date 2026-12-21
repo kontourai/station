@@ -1,7 +1,6 @@
 import { useProjectWorkspacePanesQuery } from '@kontourai/station-sdk/workspace-pane';
 import type { NavigationView } from '../../types';
 import { activatable } from '../../utils/activatable';
-import { LayoutSwitcher } from './LayoutSwitcher';
 import type { getHeaderBreadcrumb } from './utils';
 
 function Separator() {
@@ -43,15 +42,8 @@ export default function HeaderBreadcrumb({
   projectName?: string;
   onNavigate: (view: NavigationView) => void;
 }) {
-  const {
-    projectSlug,
-    layoutSlug,
-    paneDescriptorId,
-    section,
-    sectionRoot,
-    item,
-    leaf,
-  } = breadcrumb;
+  const { projectSlug, paneDescriptorId, section, sectionRoot, item, leaf } =
+    breadcrumb;
   if (projectSlug) {
     return (
       <>
@@ -66,12 +58,6 @@ export default function HeaderBreadcrumb({
         >
           {projectName ?? projectSlug}
         </span>
-        {layoutSlug && (
-          <>
-            <Separator />
-            <LayoutSwitcher projectSlug={projectSlug} layoutSlug={layoutSlug} />
-          </>
-        )}
         {paneDescriptorId && (
           <PaneCrumb
             projectSlug={projectSlug}

@@ -230,7 +230,17 @@
 
     "src-server/runtime/routes/project-room-setup-storage.ts",
 
-    "src-server/runtime/routes/__tests__/project-room-setup.test.ts"
+    "src-server/runtime/routes/__tests__/project-room-setup.test.ts",
+
+    "src-server/routes/projects/shared-task-presence.ts",
+
+    "src-server/services/projects/shared-task-presence.ts",
+
+    "src-server/routes/projects/__tests__/shared-task-presence.test.ts",
+
+    "src-ui/src/views/account/GuestTaskPresence.tsx",
+
+    "src-ui/src/views/account/guest-task-presence.ts"
   ],
 
   "checks": [

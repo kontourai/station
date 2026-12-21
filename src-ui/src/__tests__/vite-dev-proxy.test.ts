@@ -65,8 +65,6 @@ describe('station dev-mode Vite proxy (#3254)', () => {
         '/scheduler',
         '/automations',
         '/notifications',
-        '/tools',
-        '/observability',
       ].sort(),
     );
     for (const entry of Object.values(proxy ?? {})) {

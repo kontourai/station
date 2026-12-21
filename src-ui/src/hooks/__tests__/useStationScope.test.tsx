@@ -6,7 +6,7 @@
  * this the URL and the dock's chat list outlived the switch, so the previous
  * Station's chat — title and all — showed on the next one.
  */
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const platform = vi.hoisted(() => {
@@ -218,17 +218,18 @@ describe('a Station switch', () => {
     await switchTo('B');
     act(() => navigationStore.navigate('/settings'));
     await switchTo('A');
-    await act(async () => {
+    act(() => {
       requestNotificationOpen({
         pathname: '/',
         params: { chat: 'b-thread', dock: 'open' },
         stationId: 'env-b',
       });
-      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
     });
-    expect(context.activeConnection?.id).toBe(ids.B);
-    expect(window.location.pathname).toBe('/');
-    expect(navigationStore.getSnapshot().activeChat).toBe('b-thread');
+    await waitFor(() => {
+      expect(context.activeConnection?.id).toBe(ids.B);
+      expect(window.location.pathname).toBe('/');
+      expect(navigationStore.getSnapshot().activeChat).toBe('b-thread');
+    });
   });
 });
 

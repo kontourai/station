@@ -77,6 +77,7 @@ import {
   isPeerConversationHandoff,
 } from '../../routes/environments/peer-chat-policy.js';
 import { isHostedTenantExecutionRequired } from '../../runtime/bootstrap/hosted-tenant-mode.js';
+import type { CredentialMintKind } from '../../security/runtime-request-security.js';
 import { sleep } from '../../utils/sleep.js';
 import { principalForDeviceBinding } from '../access/device-binding-principal.js';
 import { StationGroupsService } from '../access/station-groups-service.js';
@@ -511,9 +512,7 @@ export class EnvironmentSecurityService {
   }
 
   /** Pass-through to the pairing store's mint-kind lookup (archive#3677 PR 3). */
-  credentialMintKind(
-    candidate: string,
-  ): 'local-grant' | 'ui-bootstrap' | undefined {
+  credentialMintKind(candidate: string): CredentialMintKind | undefined {
     return this.#devicePairingService?.credentialMintKind(candidate);
   }
 

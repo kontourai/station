@@ -857,3 +857,111 @@ describe('Task review over real orchestration SQLite', () => {
     }
   });
 });
+
+test('upgrades an existing 023 database without sharing a private answer and keeps new bindings append-only', async () => {
+  const s = setup();
+  const reference = {
+    ...TASK,
+    version: 'station.task-room-shared-result/v1',
+    conversationId: 'conversation',
+    originSessionId: 'origin',
+    sessionId: 'session',
+    turnId: 'turn',
+    sequence: 4,
+    proposalDigest: 'a'.repeat(64),
+    contentDigest: 'b'.repeat(64),
+  } as const;
+  const target = { shareId: '9276e367-1429-4418-b845-53b1239d9308', reference };
+  const original = s.store.createThread({
+    ...WRITE,
+    ...opening,
+    artifact: {
+      kind: 'answer',
+      sessionId: 'session',
+      turnId: 'turn',
+      revision: 'turn',
+      digest: `sha256:${reference.contentDigest}`,
+    },
+  });
+  if (!original.success) throw new Error(original.error);
+  await s.events.close();
+  closers.pop();
+  const before = new DatabaseSync(s.path);
+  try {
+    before.exec('DROP TABLE task_review_shared_answers');
+    expect(
+      before.prepare('SELECT COUNT(*) AS n FROM task_review_threads').get()?.n,
+    ).toBe(1);
+  } finally {
+    before.close();
+  }
+  const events = new EventStore(s.path);
+  closers.push(() => {
+    events.close();
+  });
+  const store = events.taskReviewStore();
+  expect(store.listSharedAnswerEntries(target)).toEqual([]);
+  expect(store.readThreadById(original.data.threadId)).toEqual(original.data);
+  const input = {
+    operationId: 'create',
+    body: 'For the team',
+    anchor: { kind: 'whole' },
+  } as const;
+  const created = store.createSharedAnswerThread(target, WRITE, input);
+  if (!created.success) throw new Error(created.error);
+  const { threadId } = created.data;
+  expect(store.listThreadEntries(TASK)).toEqual([
+    { status: 'available', thread: original.data },
+  ]);
+  expect(store.readThreadById(threadId)).toBeUndefined();
+  expect(store.readThread({ ...TASK, threadId })).toBeUndefined();
+  expect(
+    store.appendReviewEvent({
+      ...WRITE,
+      threadId,
+      event: { kind: 'reply', operationId: 'reply', body: 'Private' },
+    }),
+  ).toMatchObject({ success: false, code: 'not-found' });
+  expect(
+    store.recordSend({
+      ...WRITE,
+      threadIds: [original.data.threadId, threadId],
+      operationId: 'send',
+      deliveryKey: 'key',
+    }),
+  ).toMatchObject({ success: false, code: 'not-found' });
+  expect(store.readThreadById(original.data.threadId)).toEqual(original.data);
+  expect(
+    store.appendSharedAnswerEvent(target, WRITE, original.data.threadId, {
+      kind: 'reply',
+      operationId: 'reply',
+      body: 'Shared',
+    }),
+  ).toMatchObject({ success: false, code: 'not-found' });
+  expect(store.listSharedAnswerEntries(target)).toEqual([
+    { status: 'available', thread: created.data },
+  ]);
+  const db = new DatabaseSync(s.path);
+  try {
+    expect(() =>
+      db.exec("UPDATE task_review_shared_answers SET target = '[]'"),
+    ).toThrow('append-only');
+    expect(() => db.exec('DELETE FROM task_review_shared_answers')).toThrow(
+      'append-only',
+    );
+  } finally {
+    db.close();
+  }
+  await events.close();
+  closers.pop();
+  const reopened = new EventStore(s.path);
+  closers.push(() => {
+    reopened.close();
+  });
+  expect(reopened.taskReviewStore().listSharedAnswerEntries(target)).toEqual([
+    { status: 'available', thread: created.data },
+  ]);
+  expect(reopened.taskReviewStore().listThreadEntries(TASK)).toEqual([
+    { status: 'available', thread: original.data },
+  ]);
+});

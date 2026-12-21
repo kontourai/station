@@ -499,7 +499,7 @@ serves the route, so a flag would name a state nothing computes.
    request.
 
 The exact request inspector gets the current binding digest from Station.
-Approve once stays disabled until the inspector has loaded and displayed the
+Allow once, and every session grant, stays disabled until the inspector has loaded and displayed the
 matching request and tool arguments. On click the inspector checks the digest
 against its latest read, then sends the digest of the rendered content. If the
 request changes while the decision is in flight, the server refuses the old

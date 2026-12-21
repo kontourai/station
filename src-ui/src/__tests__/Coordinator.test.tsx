@@ -25,15 +25,28 @@ import { useCoordinatorDockActions } from '../components/chat-dock/useCoordinato
 import { HomeCoordinatorCard } from '../components/home/HomeCoordinatorCard';
 import { COORDINATOR_PRODUCT_NAME } from '../lib/productNames';
 
-const picturePreview = vi.hoisted(() => ({ enabled: false }));
 const sessionPreview = vi.hoisted(() => ({ enabled: true }));
+/**
+ * The host's preview catalog as Home reads it. A current host lists the
+ * graduated notes entry as on; an older host lists its own notes switch, and
+ * a host from before the notes lists none.
+ */
+const hostCatalog = vi.hoisted(() => ({
+  entries: [] as Array<{ id: string; enabled: boolean; graduated?: boolean }>,
+}));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () =>
     new Set([
       ...(sessionPreview.enabled ? ['coordinator-session'] : []),
-      ...(picturePreview.enabled ? ['coordinator-picture'] : []),
+      ...hostCatalog.entries
+        .filter(({ id, enabled }) => id === 'coordinator-picture' && enabled)
+        .map(({ id }) => id),
     ]),
 }));
+const CURRENT_HOST_CATALOG = [
+  { id: 'coordinator-session', enabled: true },
+  { id: 'coordinator-picture', enabled: true, graduated: true },
+];
 const API = 'http://station.test';
 const authority = vi.hoisted(() => ({
   current: {
@@ -60,6 +73,8 @@ let delivery: CoordinatorDelivery | undefined;
 let status: number;
 let calls: Array<{ method: string; body?: unknown }>;
 let pictureReads: number;
+/** What the notes leaf answers: 404 is a host from before the notes. */
+let pictureStatus: number;
 let pictureItems: Array<{
   conversationId: string;
   status: 'waiting';
@@ -70,7 +85,8 @@ let pictureItems: Array<{
 beforeEach(() => {
   designation = null;
   delivery = undefined;
-  picturePreview.enabled = false;
+  hostCatalog.entries = CURRENT_HOST_CATALOG;
+  pictureStatus = 200;
   sessionPreview.enabled = true;
   status = 200;
   showToast.mockReset();
@@ -99,6 +115,11 @@ beforeEach(() => {
       calls.push({ method, ...(body ? { body } : {}) });
       if (url === `${API}/api/orchestration/coordinator/picture`) {
         pictureReads += 1;
+        if (pictureStatus !== 200)
+          return Response.json(
+            { success: false, error: 'Not found' },
+            { status: pictureStatus },
+          );
         return Response.json({
           success: true,
           data: {
@@ -204,8 +225,7 @@ describe('Home coordinator card', () => {
     ).toBeNull();
   });
 
-  test('shows the readable working picture when its preview is enabled', async () => {
-    picturePreview.enabled = true;
+  test('shows the readable working picture with Coordinator chat, with no separate switch', async () => {
     designation = {
       conversationId: 'chat-houston',
       designatedAt: '2026-10-28T09:00:00.000Z',
@@ -216,7 +236,6 @@ describe('Home coordinator card', () => {
   });
 
   test('shows an empty working picture after its read completes', async () => {
-    picturePreview.enabled = true;
     pictureItems = [];
     designation = {
       conversationId: 'chat-houston',
@@ -227,32 +246,63 @@ describe('Home coordinator card', () => {
     expect(screen.queryByText('Loading working picture')).toBeNull();
   });
 
-  test('turning the picture off mid-session hides its notes and keeps the coordinator', async () => {
-    picturePreview.enabled = true;
+  test('an older host whose notes switch is off: Home reads no notes and keeps the coordinator', async () => {
+    hostCatalog.entries = [
+      { id: 'coordinator-session', enabled: true },
+      { id: 'coordinator-picture', enabled: false },
+    ];
     designation = {
       conversationId: 'chat-houston',
       designatedAt: '2026-10-28T09:00:00.000Z',
     };
-    const { rerender } = render(<HomeCoordinatorCard />, {
-      wrapper: wrapper(),
-    });
-    expect(await screen.findByText('Needs review')).toBeTruthy();
-    const readsBefore = pictureReads;
-    expect(readsBefore).toBeGreaterThan(0);
-    picturePreview.enabled = false;
-    rerender(<HomeCoordinatorCard />);
-    expect(screen.queryByText('Needs review')).toBeNull();
+    render(<HomeCoordinatorCard />, { wrapper: wrapper() });
+    expect(
+      await screen.findByRole('button', {
+        name: `Talk to ${COORDINATOR_PRODUCT_NAME}`,
+      }),
+    ).toBeTruthy();
+    // Let any query that would start settle: no picture is read.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(pictureReads).toBe(0);
     expect(
       screen.queryByRole('heading', { name: 'Working picture' }),
     ).toBeNull();
+  });
+
+  test('a host from before the notes lists no notes entry: Home reads none and shows no error', async () => {
+    hostCatalog.entries = [{ id: 'coordinator-session', enabled: true }];
+    pictureStatus = 404;
+    designation = {
+      conversationId: 'chat-houston',
+      designatedAt: '2026-10-28T09:00:00.000Z',
+    };
+    render(<HomeCoordinatorCard />, { wrapper: wrapper() });
+    expect(
+      await screen.findByRole('button', {
+        name: `Talk to ${COORDINATOR_PRODUCT_NAME}`,
+      }),
+    ).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(pictureReads).toBe(0);
+    expect(
+      screen.queryByRole('heading', { name: 'Working picture' }),
+    ).toBeNull();
+    expect(screen.queryByText('Working picture unavailable')).toBeNull();
     expect(
       screen.getByRole('button', {
         name: `Talk to ${COORDINATOR_PRODUCT_NAME}`,
       }),
     ).toBeTruthy();
-    // Let any query that would start settle: no picture is read while off.
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(pictureReads).toBe(readsBefore);
+  });
+
+  test('a failed notes read on a current host offers a retry', async () => {
+    pictureStatus = 500;
+    designation = {
+      conversationId: 'chat-houston',
+      designatedAt: '2026-10-28T09:00:00.000Z',
+    };
+    render(<HomeCoordinatorCard />, { wrapper: wrapper() });
+    expect(await screen.findByText('Working picture unavailable')).toBeTruthy();
   });
 
   test('pins the coordinator with one action that opens its chat', async () => {
@@ -417,7 +467,6 @@ describe('with the coordinator-session preview off', () => {
 
   test('Home, the chat menu and the tools notice offer nothing and read nothing, even with a stored designation', async () => {
     sessionPreview.enabled = false;
-    picturePreview.enabled = true;
     designation = houston;
     delivery = { wakes: 'ready', toolsPending: false, toolsUnavailable: true };
     const { container } = render(

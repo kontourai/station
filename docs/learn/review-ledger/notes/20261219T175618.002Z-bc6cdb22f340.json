@@ -1,0 +1,19 @@
+{
+  "revision": "2057b44f30b07e07481df3675ee6465920f95cb8",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"useChatInput gained insertCitation/updateCitation and expands citation anchors at send through composeQuotedReply; checked each citing page's claims about draft persistence, mention expansion, attachments and send preparation remain accurate (citations are covered in chat-composer 3.3).","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"useChatInput gained insertCitation/updateCitation and expands citation anchors at send through composeQuotedReply; checked each citing page's claims about draft persistence, mention expansion, attachments and send preparation remain accurate (citations are covered in chat-composer 3.3).","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"useChatInput gained insertCitation/updateCitation and expands citation anchors at send through composeQuotedReply; checked each citing page's claims about draft persistence, mention expansion, attachments and send preparation remain accurate (citations are covered in chat-composer 3.3).","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"useChatInput gained insertCitation/updateCitation and expands citation anchors at send through composeQuotedReply; checked each citing page's claims about draft persistence, mention expansion, attachments and send preparation remain accurate (citations are covered in chat-composer 3.3).","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"useChatInput gained insertCitation/updateCitation and expands citation anchors at send through composeQuotedReply; checked each citing page's claims about draft persistence, mention expansion, attachments and send preparation remain accurate (citations are covered in chat-composer 3.3).","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"useChatInput gained insertCitation/updateCitation and expands citation anchors at send through composeQuotedReply; checked each citing page's claims about draft persistence, mention expansion, attachments and send preparation remain accurate (citations are covered in chat-composer 3.3).","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"useChatInput gained insertCitation/updateCitation and expands citation anchors at send through composeQuotedReply; checked each citing page's claims about draft persistence, mention expansion, attachments and send preparation remain accurate (citations are covered in chat-composer 3.3).","inputs":["src-ui/src/hooks/useChatInput.ts"]}
+  ]
+}

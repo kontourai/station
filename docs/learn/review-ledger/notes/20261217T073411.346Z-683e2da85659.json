@@ -1,0 +1,7 @@
+{
+  "revision": "d6e5007970bdca7b772a30d1f4658c75cf6c9753",
+
+  "notes": [
+    {"path":"docs/user/pull-request-guides.md","note":"Rows, overflow names, rail search and the current-branch line now number GitLab merge requests with ! (MR !n). The pull request guide's guide contract, generation and read-only UI claims are unaffected.","inputs":["src-ui/src/components/coding-layout/PullRequestsPanel.tsx"]}
+  ]
+}

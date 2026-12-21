@@ -24,7 +24,7 @@ import {
   newChatIntentCarriesPayload,
 } from '../../lib/newChatIntent';
 import type { ActiveWorkPanel } from './ActiveWorkContextFrame';
-import { CHAT_DOCK_INBOX_EXIT_MS } from './chat-dock-utils';
+import { CHAT_DOCK_INBOX_EXIT } from './chat-dock-utils';
 
 /**
  * The chat the dock is working in, when it runs on this Station: its tab id,
@@ -331,7 +331,7 @@ export function useChatDockOverlays({
   // its column back as it leaves, instead of deleting it between two frames.
   // The hook, not the CSS, owns the reduced-motion case — that branch has to
   // decline to keep the element mounted at all.
-  const inboxPresence = useExitTransition(isInboxOpen, CHAT_DOCK_INBOX_EXIT_MS);
+  const inboxPresence = useExitTransition(isInboxOpen, CHAT_DOCK_INBOX_EXIT);
   const [isCommandLauncherOpen, setIsCommandLauncherOpen] = useState(false);
   const [isDelegationLauncherOpen, setIsDelegationLauncherOpen] =
     useState(false);

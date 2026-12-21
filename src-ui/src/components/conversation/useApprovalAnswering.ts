@@ -3,6 +3,12 @@ import type {
   AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
 import {
+  eventRequestInstance,
+  peerRequestInstanceKey,
+  registryRequestInstance,
+} from '@kontourai/station-contracts/attention-request-instance';
+import type { SessionGrantScope } from '@kontourai/station-contracts/input-request';
+import {
   attentionRequestQueryKey,
   submitToolApproval,
 } from '@kontourai/station-sdk';
@@ -16,6 +22,7 @@ import { useActiveChatActions } from '../../contexts/ActiveChatsContext';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { useToast } from '../../contexts/ToastContext';
+import { useCaptureInboxDecision } from '../../hooks/useRecordInboxDecision';
 import type { ToolApprovalOutcome } from '../chat/ToolCallDisplay';
 import { useOptionalConversationConnection } from './ConversationConnectionContext';
 import { createTaskConversationActions } from './task-conversation-actions';
@@ -30,6 +37,44 @@ type ToolApprovalAction =
 type CapturedApprovalAuthority = NonNullable<
   ReturnType<typeof useHostRequestAuthorityScope>
 >;
+type ApprovalCapability =
+  | 'approvalAnswer'
+  | 'approvalInspect'
+  | 'approvalTrustServer'
+  | 'approvalTrustTool'
+  | 'inputAnswer';
+
+/**
+ * One exact-request decision: the typed choice the request published, never
+ * its label. A session grant carries its separately authorized scope.
+ */
+export interface ExactApprovalChoice {
+  decision: 'accept' | 'acceptForSession' | 'decline';
+  sessionGrantScope?: SessionGrantScope;
+}
+
+/** The connection capability a session grant of this scope needs. */
+function sessionGrantCapability(
+  choice: ExactApprovalChoice,
+): 'approvalTrustServer' | 'approvalTrustTool' | undefined {
+  if (choice.decision !== 'acceptForSession') return undefined;
+  return choice.sessionGrantScope === 'server'
+    ? 'approvalTrustServer'
+    : 'approvalTrustTool';
+}
+
+export function isAcceptedRequestReceipt(receipt: unknown, threadId: string) {
+  return (
+    !!receipt &&
+    typeof receipt === 'object' &&
+    'status' in receipt &&
+    receipt.status === 'accepted' &&
+    'threadId' in receipt &&
+    receipt.threadId === threadId &&
+    'commandType' in receipt &&
+    receipt.commandType === 'respondToRequest'
+  );
+}
 
 /** The decision an orchestration adapter's `respondToRequest` understands. */
 function orchestrationDecisionForToolApproval(
@@ -81,15 +126,13 @@ export function useApprovalAnswering(apiBase: string) {
   const target = useOptionalConversationConnection();
   apiBase = target?.apiBase ?? apiBase;
   const actions = useActiveChatActions(true);
+  const capture = useCaptureInboxDecision();
   const updateChat = actions?.updateChat ?? activeChatsStore.updateChat;
   const toast = useToast(true);
   const dismissToast = toast?.dismissToast;
 
   const assert = useCallback(
-    (
-      scope: CapturedApprovalAuthority,
-      capability: 'approvalAnswer' | 'approvalInspect' | 'inputAnswer',
-    ) => {
+    (scope: CapturedApprovalAuthority, capability: ApprovalCapability) => {
       if (
         !scope.isCurrent() ||
         (target?.requestScope &&
@@ -128,26 +171,52 @@ export function useApprovalAnswering(apiBase: string) {
   const exact = useCallback(
     async (
       reference: AttentionRequestReference,
-      decision: 'accept' | 'decline',
+      choice: ExactApprovalChoice,
       scope: CapturedApprovalAuthority,
       viewedContentDigest?: string,
     ) => {
-      assert(scope, 'approvalAnswer');
+      // A session grant is an answer AND a standing grant: it needs both,
+      // as the chat card's trust actions do.
+      const grant = sessionGrantCapability(choice);
+      const check = () => {
+        assert(scope, 'approvalAnswer');
+        if (grant) assert(scope, grant);
+      };
+      check();
       const result = await respondToRequest(
         target?.apiBase ?? scope.apiBase,
         {
           threadId: reference.threadId,
           requestId: reference.requestId,
           expectedRequestEventId: reference.requestEventId,
-          ...(viewedContentDigest ? { viewedContentDigest } : {}),
-          decision,
+          ...(viewedContentDigest && choice.decision !== 'decline'
+            ? { viewedContentDigest }
+            : {}),
+          decision: choice.decision,
+          // The typed scope, never the label (as the chat card sends it).
+          ...(choice.decision === 'acceptForSession' && choice.sessionGrantScope
+            ? { sessionGrantScope: choice.sessionGrantScope }
+            : {}),
         },
         { requestScope: scope },
       );
-      assert(scope, 'approvalAnswer');
+      check();
       return result;
     },
     [assert, target],
+  );
+  /** Whether this connection may send a choice; a grant needs its trust. */
+  const choiceAllowed = useCallback(
+    (choice: ExactApprovalChoice) => {
+      const grant = sessionGrantCapability(choice);
+      return (
+        !grant ||
+        !target?.station ||
+        (target.station.isCurrent() &&
+          target.station.capabilities[grant].state === 'allowed')
+      );
+    },
+    [target],
   );
   const inspectionKey = useCallback(
     (reference: AttentionRequestReference, scope: CapturedApprovalAuthority) =>
@@ -158,13 +227,15 @@ export function useApprovalAnswering(apiBase: string) {
     [target],
   );
   const task = useCallback(
-    (
+    async (
       reference: AttentionPeerRequestReference,
       decision: 'accept' | 'decline',
       scope: CapturedApprovalAuthority,
+      key = peerRequestInstanceKey(reference),
     ) => {
       if (!scope.isCurrent()) throw new StationRequestAuthorityError();
-      return createTaskConversationActions({
+      const record = capture(key, scope);
+      const result = await createTaskConversationActions({
         apiBase: scope.apiBase,
         requestScope: scope,
         capabilities: {
@@ -176,19 +247,29 @@ export function useApprovalAnswering(apiBase: string) {
         environmentId: reference.environmentId,
         decision,
       });
+      if (
+        result.status === 'resolved' &&
+        result.requestId === reference.requestId
+      )
+        record(decision === 'accept' ? 'Allowed.' : 'Denied.');
+      return result;
     },
-    [],
+    [capture],
   );
 
   const input = useCallback(
-    (
+    async (
       reference: AttentionRequestReference,
       decision: 'accept' | 'decline' | 'cancel',
       content: Parameters<typeof respondToRequest>[1]['content'],
       scope: CapturedApprovalAuthority,
     ) => {
       assert(scope, 'inputAnswer');
-      return respondToRequest(
+      const record = capture(
+        eventRequestInstance(reference.requestEventId),
+        scope,
+      );
+      const result = await respondToRequest(
         target?.apiBase ?? scope.apiBase,
         {
           threadId: reference.threadId,
@@ -199,20 +280,25 @@ export function useApprovalAnswering(apiBase: string) {
         },
         { requestScope: scope },
       );
+      if (isAcceptedRequestReceipt(result.receipt, reference.threadId))
+        record(decision === 'accept' ? 'Answer sent.' : 'Request declined.');
+      return result;
     },
-    [assert, target],
+    [assert, capture, target],
   );
   const taskInput = useCallback(
-    (
+    async (
       reference: AttentionPeerRequestReference & {
         threadId: string;
         requestEventId: string;
       },
       message: string,
       scope: CapturedApprovalAuthority,
+      key = peerRequestInstanceKey(reference),
     ) => {
       if (!scope.isCurrent()) throw new StationRequestAuthorityError();
-      return createTaskConversationActions({
+      const record = capture(key, scope);
+      const result = await createTaskConversationActions({
         apiBase: scope.apiBase,
         requestScope: scope,
         capabilities: {
@@ -229,8 +315,10 @@ export function useApprovalAnswering(apiBase: string) {
           requestEventId: reference.requestEventId,
         },
       });
+      record('Answer sent.');
+      return result;
     },
-    [],
+    [capture],
   );
 
   const answer = useCallback(
@@ -264,6 +352,9 @@ export function useApprovalAnswering(apiBase: string) {
       let outcome: ToolApprovalOutcome = 'answered';
 
       if (approvalThreadId) {
+        const record = approvalEventId
+          ? capture(eventRequestInstance(approvalEventId), target?.requestScope)
+          : undefined;
         // Loaded on demand (entry-chunk budget); a failed load rejects, which
         // the card reports as a decision that did not land.
         const { answerOrchestrationRequest } = await import(
@@ -285,15 +376,28 @@ export function useApprovalAnswering(apiBase: string) {
                 ? { sessionGrantScope: 'all' }
                 : {}),
         });
+        if (outcome === 'answered')
+          record?.(
+            action === 'once'
+              ? 'Allowed once.'
+              : approved
+                ? 'Allowed for this session.'
+                : 'Denied.',
+          );
       } else {
         if (station && station.routeKind !== 'host')
           throw new Error('This approval needs a current request reference.');
+        const record = capture(
+          registryRequestInstance(approvalId),
+          target?.requestScope,
+        );
         const result = await submitToolApproval(approvalId, approved);
         if (!result?.success) {
           throw new Error(
             result?.error || 'Station did not accept this approval decision.',
           );
         }
+        record(approved ? 'Allowed once.' : 'Denied.');
       }
 
       if (target?.record) {
@@ -383,12 +487,13 @@ export function useApprovalAnswering(apiBase: string) {
       }
       return outcome;
     },
-    [apiBase, target, updateChat, dismissToast],
+    [apiBase, capture, target, updateChat, dismissToast],
   );
   return Object.assign(answer, {
     inspect,
     inspectionKey,
     exact,
+    choiceAllowed,
     input,
     task,
     taskInput,

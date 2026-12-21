@@ -6,16 +6,23 @@
   outline: none;
 }
 
-.chat-dock-inbox {
-  position: relative;
-  display: flex;
+/* The panel's column, shared with the slot that holds it while the panel's
+   chunk loads (`ChatDockInboxSlot`), so the conversation beside it lays out
+   at its final width once rather than moving over when the panel arrives. */
+.chat-dock-inbox,
+.chat-dock-inbox-slot {
   flex: 0 1 var(--chat-dock-inbox-size, 300px);
-  flex-direction: column;
   --chat-dock-inbox-width: clamp(240px, 24vw, 360px);
   width: var(--chat-dock-inbox-size, var(--chat-dock-inbox-width));
   min-width: 240px;
   max-width: var(--chat-dock-inbox-size, 360px);
   min-height: 0;
+}
+
+.chat-dock-inbox {
+  position: relative;
+  display: flex;
+  flex-direction: column;
   border-right: 1px solid var(--border-primary);
   background: var(--bg-secondary);
   /* #3309 motion polish: the panel mounts only while expanded (#1797), so
@@ -55,24 +62,35 @@
 
 /* station#3309: the other half. Collapsing used to delete the panel between
    two frames while the transcript snapped 300px wider; the panel now stays
-   mounted for one motion-base beat and gives its column back as it goes, so
-   the transcript grows into the space the panel is leaving rather than into a
-   hole. Width is a layout property, which the motion grammar restricts during
-   DIRECT MANIPULATION — this is a bounded exit, not a drag, and the reflow is
-   the point of it. Reduced motion never reaches this class at all: the hook
-   unmounts synchronously instead (useExitTransition), so there is no
-   invisible panel left holding a column. */
+   mounted for one motion-base beat and fades out where it stood. It leaves
+   the row as it starts (`data-leaving`, set before paint with the box it
+   had), so the conversation takes the column back in one step under it:
+   animating the column's width instead re-wrapped the transcript on every
+   frame. Reduced motion never reaches this class at all: the hook unmounts
+   synchronously instead (useExitTransition), so there is no invisible panel
+   left over the conversation. */
 .chat-dock-inbox--exiting {
   pointer-events: none;
   animation: chat-dock-inbox-exit var(--motion-base) var(--ease-standard)
     forwards;
 }
 
+.chat-dock__workspace:has(> .chat-dock-inbox[data-leaving]) {
+  position: relative;
+}
+
+.chat-dock-inbox--exiting[data-leaving] {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  inset-inline-start: var(--chat-dock-inbox-leaving-left, 0px);
+  width: var(--chat-dock-inbox-leaving-width);
+  min-width: 0;
+  max-width: none;
+}
+
 @keyframes chat-dock-inbox-exit {
   to {
-    flex-basis: 0;
-    min-width: 0;
-    margin-right: 0;
     opacity: 0;
     transform: translateX(-8px);
   }
@@ -364,7 +382,8 @@
    it, so neither list rows nor the transcript run across the valley.
    `useFoldSplit` on `.chat-dock__workspace` writes the lengths. The panel's
    own width bounds yield to the crease, like SplitPaneLayout's list. */
-.chat-dock__workspace[data-fold-split="vertical"] > .chat-dock-inbox {
+.chat-dock__workspace[data-fold-split="vertical"]
+  > :is(.chat-dock-inbox, .chat-dock-inbox-slot) {
   --chat-dock-inbox-width: var(--fold-split-start);
   flex: 0 0 var(--fold-split-start);
   min-width: 0;

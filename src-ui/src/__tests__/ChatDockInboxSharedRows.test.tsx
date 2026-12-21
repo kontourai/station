@@ -1,7 +1,7 @@
 import { groupMobileActivity } from '../components/chat-dock/mobile-activity-groups';
 import {
   useInboxNeedsYouCount,
-  useInboxWorkingCount,
+  useInboxWorking,
 } from '../components/chat-dock/useInboxGroups';
 import { ToastProvider, toastStore } from '../contexts/ToastContext';
 import { writeSnooze } from '../utils/activity-snooze-store';
@@ -33,8 +33,9 @@ import {
   within,
 } from '@testing-library/react';
 import { createRef } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { snoozeChoices } from '../components/inbox-row/snooze-presets';
+import { loadHomeTaskStatus } from '../views/home/home-task-status-loader';
 
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [{ slug: 'alpha', name: 'Alpha' }] }),
@@ -103,7 +104,7 @@ function WorkingChatCount({
 }) {
   return (
     <output aria-label="Working chats">
-      {useInboxWorkingCount(items, NOW, facts)}
+      {useInboxWorking(items, NOW, facts).size}
     </output>
   );
 }
@@ -195,6 +196,13 @@ function expectSharedRowAnatomy(root: ParentNode) {
   expect(root.querySelector('.inbox-row__word')?.textContent).toBe('Idle');
   expect(root.querySelector('.inbox-row__time')?.textContent).toBe('1m ago');
 }
+
+// Durable Tasks are worded by a derivation Home loads once Tasks arrive
+// (`home-task-status-loader.test.tsx` covers that wait); these tests read
+// the loaded wording.
+beforeAll(async () => {
+  await loadHomeTaskStatus();
+});
 
 describe('shared inbox rows render in both hosts (station#3312)', () => {
   it('retains the inbox search and list position while the conversation is shown', () => {
@@ -507,7 +515,7 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
       />
     );
     try {
-      act(() => navigationStore.navigate('/projects/alpha/layouts/coding'));
+      act(() => navigationStore.navigate('/projects/alpha/layouts/workbench'));
       const mounted = render(panel());
       const scope = () =>
         screen.getByRole('combobox', {
@@ -638,7 +646,7 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
         within(lane).queryByRole('button', { name: /^Ship release.*alpha/ }),
       ).toBeNull();
       fireEvent.click(
-        within(lane).getByRole('button', { name: 'Open task Ship release' }),
+        within(lane).getByRole('button', { name: /^Open task Ship release\b/ }),
       );
       expect(window.location.pathname).toBe('/tasks/task-1');
       expect(new URL(window.location.href).searchParams.get('dock')).toBeNull();
@@ -1134,10 +1142,16 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
       );
       fireEvent.keyDown(row(), { key: 'ContextMenu' });
       select('Pin to top');
-      expect(row().getAttribute('aria-label')).toContain('Pinned');
+      expect(
+        screen.getByRole('button', {
+          name: /^Open task Shared row title.*, Pinned$/,
+        }),
+      ).toBe(row());
       fireEvent.contextMenu(row());
       select('Unpin');
-      expect(row().getAttribute('aria-label')).not.toContain('Pinned');
+      expect(
+        screen.queryByRole('button', { name: /^Open task .*Pinned$/ }),
+      ).toBeNull();
     } finally {
       if (original) Object.defineProperty(navigator, 'clipboard', original);
       else Reflect.deleteProperty(navigator, 'clipboard');
@@ -1753,9 +1767,10 @@ it.each([0, 1, 2])(
       name: count ? /^Working/ : /^Idle/,
     });
     expect(
-      within(lane).getAllByRole('button', { name: 'Open task One outcome' }),
+      within(lane).getAllByRole('button', { name: /^Open task One outcome\b/ }),
     ).toHaveLength(1);
-    expect(within(lane).getByText('In progress')).toBeTruthy();
+    // The Tasks board's word: the Task names no run of its own (#5057).
+    expect(within(lane).getByText('Not started')).toBeTruthy();
     if (count)
       expect(
         within(lane).getByRole('button', {

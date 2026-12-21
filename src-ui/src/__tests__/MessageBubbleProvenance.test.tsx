@@ -115,7 +115,6 @@ function renderRow(
         agents={[]}
         chatFontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         onCopy={() => {}}
         {...messageBubbleProps}
       />,
@@ -263,7 +262,6 @@ describe('MessageBubble turn provenance (station#1410, #2211)', () => {
             agents={[]}
             chatFontSize={14}
             showReasoning={false}
-            showToolDetails={false}
             onCopy={() => {}}
           />
         </AutomationChatHeldContext.Provider>,

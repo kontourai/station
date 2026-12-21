@@ -1,0 +1,25 @@
+{
+  "revision": "734ba06c80f28f262dcfb62d1eebd159298d88fb",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Rechecked the broad diagnostic response after the typed error now supplies its closed code. It remains unmarked and preserves ordinary status. Both exact pre-effect seams and the same-type post-launch case passed the real route and SQLite relay tests.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Rechecked the broad diagnostic response after the typed error now supplies its closed code. It remains unmarked and preserves ordinary status. Both exact pre-effect seams and the same-type post-launch case passed the real route and SQLite relay tests.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Rechecked the broad diagnostic response after the typed error now supplies its closed code. It remains unmarked and preserves ordinary status. Both exact pre-effect seams and the same-type post-launch case passed the real route and SQLite relay tests.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Rechecked the broad diagnostic response after the typed error now supplies its closed code. It remains unmarked and preserves ordinary status. Both exact pre-effect seams and the same-type post-launch case passed the real route and SQLite relay tests.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/design/local-model-tool-calling.md","note":"Rechecked the private managed availability helper and its two public readers. The route still reads live saved configuration through the structured reader and reports only the allowed diagnosis. The real catalog and detail route fixture passed against the live configuration reader.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Rechecked the private managed availability helper and its two public readers. The route still reads live saved configuration through the structured reader and reports only the allowed diagnosis. The real catalog and detail route fixture passed against the live configuration reader.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Rechecked the private managed availability helper and its two public readers. The route still reads live saved configuration through the structured reader and reports only the allowed diagnosis. The real catalog and detail route fixture passed against the live configuration reader.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Rechecked the private managed availability helper and its two public readers. The route still reads live saved configuration through the structured reader and reports only the allowed diagnosis. The real catalog and detail route fixture passed against the live configuration reader.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Rechecked the private managed availability helper and its two public readers. The route still reads live saved configuration through the structured reader and reports only the allowed diagnosis. The real catalog and detail route fixture passed against the live configuration reader.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Rechecked the private managed availability helper and its two public readers. The route still reads live saved configuration through the structured reader and reports only the allowed diagnosis. The real catalog and detail route fixture passed against the live configuration reader.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]}
+  ]
+}

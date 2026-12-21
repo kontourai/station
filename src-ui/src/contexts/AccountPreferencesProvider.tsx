@@ -16,6 +16,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import {
+  type ContextType,
   type ReactNode,
   useCallback,
   useEffect,
@@ -348,6 +349,67 @@ export function AccountPreferencesProvider({
       stopSettings();
     };
   }, []);
+  // About 30 components read this context. A value rebuilt on every render
+  // re-rendered all of them whenever this provider did, changed or not.
+  const status = !eligible
+    ? 'device'
+    : query.isError || readFailure
+      ? 'error'
+      : available
+        ? 'account'
+        : 'loading';
+  const saving = pending.size > 0;
+  const savingNonPickerPreferences = [...pending.values()].some(({ patch }) =>
+    Object.keys(patch).some((key) => key !== 'modelPickerPreferences'),
+  );
+  const retrying = eligible && query.fetchStatus !== 'idle';
+  const waitingForConnection =
+    pending.size > 0 && mutation.isPaused && !onlineManager.isOnline();
+  const error = mutation.isError;
+  const conflict =
+    mutation.isError &&
+    mutation.error instanceof StationHttpError &&
+    mutation.error.status === 409;
+  const data = available ? projected : undefined;
+  const pinsRefused = stationsRefusingPins.has(apiBase);
+  const resetMutation = mutation.reset;
+  const refetch = query.refetch;
+  const retry = useCallback(() => {
+    resetMutation();
+    void refetch();
+  }, [resetMutation, refetch]);
+  const value = useMemo<ContextType<typeof AccountPreferencesContext>>(
+    () => ({
+      status,
+      saving,
+      savingNonPickerPreferences,
+      retrying,
+      waitingForConnection,
+      error,
+      conflict,
+      data,
+      pinsRefused,
+      save,
+      whenSaved,
+      requestScope: scope,
+      retry,
+    }),
+    [
+      status,
+      saving,
+      savingNonPickerPreferences,
+      retrying,
+      waitingForConnection,
+      error,
+      conflict,
+      data,
+      pinsRefused,
+      save,
+      whenSaved,
+      scope,
+      retry,
+    ],
+  );
   if (
     eligible &&
     !readFailure &&
@@ -355,38 +417,7 @@ export function AccountPreferencesProvider({
   )
     return <StartupScreen message="Loading your preferences" />;
   return (
-    <AccountPreferencesContext.Provider
-      value={{
-        status: !eligible
-          ? 'device'
-          : query.isError || readFailure
-            ? 'error'
-            : available
-              ? 'account'
-              : 'loading',
-        saving: pending.size > 0,
-        savingNonPickerPreferences: [...pending.values()].some(({ patch }) =>
-          Object.keys(patch).some((key) => key !== 'modelPickerPreferences'),
-        ),
-        retrying: eligible && query.fetchStatus !== 'idle',
-        waitingForConnection:
-          pending.size > 0 && mutation.isPaused && !onlineManager.isOnline(),
-        error: mutation.isError,
-        conflict:
-          mutation.isError &&
-          mutation.error instanceof StationHttpError &&
-          mutation.error.status === 409,
-        data: available ? projected : undefined,
-        pinsRefused: stationsRefusingPins.has(apiBase),
-        save,
-        whenSaved,
-        requestScope: scope,
-        retry: () => {
-          mutation.reset();
-          void query.refetch();
-        },
-      }}
-    >
+    <AccountPreferencesContext.Provider value={value}>
       {children}
     </AccountPreferencesContext.Provider>
   );

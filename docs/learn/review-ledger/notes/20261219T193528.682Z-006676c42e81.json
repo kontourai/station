@@ -1,0 +1,7 @@
+{
+  "revision": "941de1bca618b6a87da16805cfecc9b387ab2142",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Renamed Monitoring's pulse/slideDown to agent-status-pulse and running-conversations-enter (opacity and 4px travel instead of max-height) and dropped the unused status-dot-connecting rule; the coverage matrix's Monitoring rendering claims are unchanged.","inputs":["src-ui/src/views/MonitoringWidgets.css"]}
+  ]
+}

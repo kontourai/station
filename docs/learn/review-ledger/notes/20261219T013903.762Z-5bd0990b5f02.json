@@ -1,0 +1,7 @@
+{
+  "revision": "af3305308b7227844016294074374d5f91539609",
+
+  "notes": [
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Reviewed the ChatMessageList change (the reopened reader anchor follows its row through a transcript reload). It does not touch the form block, UI block actions context or submission path this design cites ChatMessageList for. No prose change needed.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/components/chat/ChatMessageList.tsx"]}
+  ]
+}

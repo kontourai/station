@@ -1,0 +1,7 @@
+{
+  "revision": "736a301d0974bfc3105f59bbc183fa816ab5d3b7",
+
+  "notes": [
+    {"path":"docs/plans/feature-preview-review.md","note":"Added lane A January 15 review sections for Browser experience, Context compaction, Open and Settled inbox, Conversation database retention, Learning lifecycle review and Reviewed tariff sources; checked each linked test exists and its named behavior, the lifecycle dates (three moved to January 18) and the updated due days in the assessment tables.","inputs":["docs/plans/feature-preview-review.md"]}
+  ]
+}

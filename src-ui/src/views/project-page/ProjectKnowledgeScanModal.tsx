@@ -3,7 +3,7 @@ import {
   ResponsiveDialogSurface,
   ResponsiveSurfaceActions,
 } from '../../components/ResponsiveDialogSurface';
-import { describeReadFailure, ErrorState } from '../../components/state';
+import { describeWriteFailure, ErrorState } from '../../components/state';
 
 interface ProjectKnowledgeScanModalProps {
   projectWorkingDirectory?: string;
@@ -91,7 +91,10 @@ export function ProjectKnowledgeScanModal({
         <ErrorState
           variant="compact"
           title="Couldn't index the working directory"
-          description={describeReadFailure(scanFailure)}
+          description={describeWriteFailure(
+            scanFailure,
+            'index the working directory',
+          )}
         />
       )}
       <ResponsiveSurfaceActions className="project-page__scan-actions">

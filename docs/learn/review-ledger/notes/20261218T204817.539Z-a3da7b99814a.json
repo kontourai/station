@@ -1,0 +1,81 @@
+{
+  "revision": "79177e120058f5dbe326d2faef3789c020e277aa",
+
+  "notes": [
+    {"path":"docs/design/local-host-trust.md","note":"Extended What is built with the request-bound scope and why it ends with its request, the keyed hash and why a prefixed one was wrong, the absence of pre-proof limits, and the known gaps. Checked each statement against pinned-host-scope.ts, host-enrolled-devices.ts, host-enrollment-routes.ts, pinned_host.rs and their tests, including the fault injection that makes the regression tests fail.","inputs":["docs/design/local-host-trust.md","src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Added the Wi-Fi listener and a listener opened during a pinned request to the places a host-enrolled credential is refused. Checked against the scope's end-of-request behavior and the end-to-end test that opens a listener inside a pinned request.","inputs":["docs/security/remote-access-threat-model.md","src-server/security/runtime-request-security.ts","src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Stated that the enrollment limits count proven reservations only. Checked against host-enrollment-requests.ts and the routes, which no longer charge anything before a proof holds.","inputs":["docs/reference/api.md","src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Read the diff since the last review: each plain listener's request handler now runs outside the pinned-host scope, so a listener opened while a pinned request was handled is never treated as the pinned one. Binding, limits, shutdown and the optional pinned listener attach are unchanged; the provider suite and the Wi-Fi locality suite pass.","inputs":["src-server/runtime/frameworks/voltagent-hono-runtime.ts"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Read the diff since the last review: each plain listener's request handler now runs outside the pinned-host scope, so a listener opened while a pinned request was handled is never treated as the pinned one. Binding, limits, shutdown and the optional pinned listener attach are unchanged; the provider suite and the Wi-Fi locality suite pass.","inputs":["src-server/runtime/frameworks/voltagent-hono-runtime.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Read the diff since the last review: each plain listener's request handler now runs outside the pinned-host scope, so a listener opened while a pinned request was handled is never treated as the pinned one. Binding, limits, shutdown and the optional pinned listener attach are unchanged; the provider suite and the Wi-Fi locality suite pass.","inputs":["src-server/runtime/frameworks/voltagent-hono-runtime.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Read the diff since the last review: each plain listener's request handler now runs outside the pinned-host scope, so a listener opened while a pinned request was handled is never treated as the pinned one. Binding, limits, shutdown and the optional pinned listener attach are unchanged; the provider suite and the Wi-Fi locality suite pass.","inputs":["src-server/runtime/frameworks/voltagent-hono-runtime.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Read the diff since the last review: each plain listener's request handler now runs outside the pinned-host scope, so a listener opened while a pinned request was handled is never treated as the pinned one. Binding, limits, shutdown and the optional pinned listener attach are unchanged; the provider suite and the Wi-Fi locality suite pass.","inputs":["src-server/runtime/frameworks/voltagent-hono-runtime.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Read the diff since the last review: each plain listener's request handler now runs outside the pinned-host scope, so a listener opened while a pinned request was handled is never treated as the pinned one. Binding, limits, shutdown and the optional pinned listener attach are unchanged; the provider suite and the Wi-Fi locality suite pass.","inputs":["src-server/runtime/frameworks/voltagent-hono-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Read the diff since the last review: runtimeRequestPrincipalMayAccessHttpRoute, and so isRuntimeRequestPrincipalCurrent, decides as the request arrived by re-entering the pinned scope from the request the listener recorded, or no scope for any other request. The decision for every request that did not arrive on the pinned listener is what it was. The mint-kind type and the desktop-operator predicate are unchanged.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Read the diff since the last review: runtimeRequestPrincipalMayAccessHttpRoute, and so isRuntimeRequestPrincipalCurrent, decides as the request arrived by re-entering the pinned scope from the request the listener recorded, or no scope for any other request. The decision for every request that did not arrive on the pinned listener is what it was. The mint-kind type and the desktop-operator predicate are unchanged.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Read the diff since the last review: runtimeRequestPrincipalMayAccessHttpRoute, and so isRuntimeRequestPrincipalCurrent, decides as the request arrived by re-entering the pinned scope from the request the listener recorded, or no scope for any other request. The decision for every request that did not arrive on the pinned listener is what it was. The mint-kind type and the desktop-operator predicate are unchanged.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Read the diff since the last review: runtimeRequestPrincipalMayAccessHttpRoute, and so isRuntimeRequestPrincipalCurrent, decides as the request arrived by re-entering the pinned scope from the request the listener recorded, or no scope for any other request. The decision for every request that did not arrive on the pinned listener is what it was. The mint-kind type and the desktop-operator predicate are unchanged.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Read the diff since the last review: runtimeRequestPrincipalMayAccessHttpRoute, and so isRuntimeRequestPrincipalCurrent, decides as the request arrived by re-entering the pinned scope from the request the listener recorded, or no scope for any other request. The decision for every request that did not arrive on the pinned listener is what it was. The mint-kind type and the desktop-operator predicate are unchanged.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Read the diff since the last review: runtimeRequestPrincipalMayAccessHttpRoute, and so isRuntimeRequestPrincipalCurrent, decides as the request arrived by re-entering the pinned scope from the request the listener recorded, or no scope for any other request. The decision for every request that did not arrive on the pinned listener is what it was. The mint-kind type and the desktop-operator predicate are unchanged.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Read the diff since the last review: issueRelayCredentialAlias refuses a host-enrolled device, and a revoked host-enrolled device's binding is no longer written. Aliases for every other device, and every other lookup and mint, are unchanged; the 124-test service suite passes.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Read the diff since the last review: issueRelayCredentialAlias refuses a host-enrolled device, and a revoked host-enrolled device's binding is no longer written. Aliases for every other device, and every other lookup and mint, are unchanged; the 124-test service suite passes.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Read the diff since the last review: issueRelayCredentialAlias refuses a host-enrolled device, and a revoked host-enrolled device's binding is no longer written. Aliases for every other device, and every other lookup and mint, are unchanged; the 124-test service suite passes.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Read the diff since the last review: issueRelayCredentialAlias refuses a host-enrolled device, and a revoked host-enrolled device's binding is no longer written. Aliases for every other device, and every other lookup and mint, are unchanged; the 124-test service suite passes.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Read the diff since the last review: issueRelayCredentialAlias refuses a host-enrolled device, and a revoked host-enrolled device's binding is no longer written. Aliases for every other device, and every other lookup and mint, are unchanged; the 124-test service suite passes.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Read the diff since the last review: issueRelayCredentialAlias refuses a host-enrolled device, and a revoked host-enrolled device's binding is no longer written. Aliases for every other device, and every other lookup and mint, are unchanged; the 124-test service suite passes.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Read the diff since the last review: issueRelayCredentialAlias refuses a host-enrolled device, and a revoked host-enrolled device's binding is no longer written. Aliases for every other device, and every other lookup and mint, are unchanged; the 124-test service suite passes.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Read the diff since the last review: issueRelayCredentialAlias refuses a host-enrolled device, and a revoked host-enrolled device's binding is no longer written. Aliases for every other device, and every other lookup and mint, are unchanged; the 124-test service suite passes.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Read the diff since the last review: issueRelayCredentialAlias refuses a host-enrolled device, and a revoked host-enrolled device's binding is no longer written. Aliases for every other device, and every other lookup and mint, are unchanged; the 124-test service suite passes.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Read the diff since the last review: issueRelayCredentialAlias refuses a host-enrolled device, and a revoked host-enrolled device's binding is no longer written. Aliases for every other device, and every other lookup and mint, are unchanged; the 124-test service suite passes.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Read the diff since the last review: issueRelayCredentialAlias refuses a host-enrolled device, and a revoked host-enrolled device's binding is no longer written. Aliases for every other device, and every other lookup and mint, are unchanged; the 124-test service suite passes.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Read the diff since the last review: issueRelayCredentialAlias refuses a host-enrolled device, and a revoked host-enrolled device's binding is no longer written. Aliases for every other device, and every other lookup and mint, are unchanged; the 124-test service suite passes.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Read the diff since the last review: issueRelayCredentialAlias refuses a host-enrolled device, and a revoked host-enrolled device's binding is no longer written. Aliases for every other device, and every other lookup and mint, are unchanged; the 124-test service suite passes.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Read the diff since the last review: issueRelayCredentialAlias refuses a host-enrolled device, and a revoked host-enrolled device's binding is no longer written. Aliases for every other device, and every other lookup and mint, are unchanged; the 124-test service suite passes.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Read the diff since the last review: issueRelayCredentialAlias refuses a host-enrolled device, and a revoked host-enrolled device's binding is no longer written. Aliases for every other device, and every other lookup and mint, are unchanged; the 124-test service suite passes.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Read the diff since the last review: issueRelayCredentialAlias refuses a host-enrolled device, and a revoked host-enrolled device's binding is no longer written. Aliases for every other device, and every other lookup and mint, are unchanged; the 124-test service suite passes.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Read the diff since the last review: issueRelayCredentialAlias refuses a host-enrolled device, and a revoked host-enrolled device's binding is no longer written. Aliases for every other device, and every other lookup and mint, are unchanged; the 124-test service suite passes.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Read the diff since the last review: issueRelayCredentialAlias refuses a host-enrolled device, and a revoked host-enrolled device's binding is no longer written. Aliases for every other device, and every other lookup and mint, are unchanged; the 124-test service suite passes.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Read the diff since the last review: issueRelayCredentialAlias refuses a host-enrolled device, and a revoked host-enrolled device's binding is no longer written. Aliases for every other device, and every other lookup and mint, are unchanged; the 124-test service suite passes.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/automations.md","note":"One clause changed in the Pinned local listener subsection added by this change. Existing sections, including the ones this page cites, are unchanged.","inputs":["docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"One sentence changed in the Enroll a local client section added by this change. No existing endpoint description changed.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"One sentence changed in the Enroll a local client section added by this change. No existing endpoint description changed.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"One sentence changed in the Enroll a local client section added by this change. No existing endpoint description changed.","inputs":["docs/reference/api.md"]}
+  ]
+}

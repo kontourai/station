@@ -1,0 +1,9 @@
+{
+  "revision": "77fd2bf2e3c1da8e95bc8a4146c0c343cb99ead0",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Checked the changed Settings catalog fixture and the desktop update and local setup cases in that suite. The connected fixture now supplies sharing and disabled delivery reads for the two full catalog render cases. All 172 cases passed, including the existing desktop setup, update control and System reveal assertions.","inputs":["docs/guides/desktop-build.md","src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the previewed Project sharing control and its System catalog wrapper. The renderer now supplies its registered name and id through settingsRow. The sharing preview, deployment precedence and restart behavior retain the same gates. The catalog coverage, full Settings render and account-sharing control suites passed.","inputs":["docs/user/settings.md","src-ui/src/views/settings/AccountSharingSection.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Checked after deployment-authentication, api, contracts and sdk docs gained optional presence typing and shared answer history. Integration guidance on hosts, SDK entry points and authentication is unchanged; the new fields are optional and negotiated.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md","docs/reference/api.md","docs/reference/contracts.md","docs/reference/sdk.md"]}
+  ]
+}

@@ -4,6 +4,11 @@
  * as one plain token from the real grammar engine, and the grammar runs
  * under a per-line time limit. The two literals are pinned here beside the
  * behaviour, since the module keeps them private.
+ *
+ * The length-bound case lifts the time limit (0 is "none" to the engine), so
+ * it measures the bound rather than how busy the host is: under load a line
+ * that exceeds the 200 ms budget also comes back as one plain token (#3622).
+ * The second case still pins the limit the module passes.
  */
 import { describe, expect, test } from 'vitest';
 import { createChatHighlighter } from '../highlight/core-highlighter';
@@ -14,7 +19,18 @@ const TIME_LIMIT_MS = 200;
 
 describe('tokenizeForPreview', () => {
   test('a line at the length bound is tokenized; one past it is left as a single plain token', async () => {
-    const highlighter = await createChatHighlighter();
+    const engine = await createChatHighlighter();
+    const lengthBounds: unknown[] = [];
+    // The real engine with the module's own options, the time limit lifted.
+    const highlighter: Parameters<typeof tokenizeForPreview>[0] = {
+      codeToTokensBase: (code, options) => {
+        lengthBounds.push(options?.tokenizeMaxLineLength);
+        return engine.codeToTokensBase(code, {
+          ...options,
+          tokenizeTimeLimit: 0,
+        });
+      },
+    };
     // `const x = 1;` repeated: real TypeScript, so a tokenized line has runs
     // in more than one colour (keyword, identifier, number).
     const unit = 'const x = 1;';
@@ -31,6 +47,7 @@ describe('tokenizeForPreview', () => {
     );
     expect(plain).toHaveLength(1);
     expect(plain[0].content).toBe(pastBound);
+    expect(lengthBounds).toEqual([MAX_LINE_LENGTH, MAX_LINE_LENGTH]);
   }, 30_000);
 
   test('the grammar runs with the per-line time limit and the length bound', () => {

@@ -1,4 +1,4 @@
-import { lazy } from 'react';
+import { lazy, type ReactNode, useState } from 'react';
 // Deep import, not the barrel: this file is in the eager shell chunk, and
 // the barrel also reaches `PageEyebrowTrail`, which only lazy route views use.
 import { LazyBoundary } from '../components/LazyBoundary';
@@ -12,12 +12,15 @@ import { routeIdentity, routeSurfaceIdentity } from './route-identity';
 import { isCataloguePageTab } from './routing';
 import './route-transition.css';
 import { loadBuiltinHome } from './builtinViewLoaders';
-import { CustomizeShell } from './CustomizeShell';
+import { CustomizeShell, loadCustomizeNav } from './CustomizeShell';
 import {
   APP_DESTINATION_REGISTRY,
   customizeItemForView,
 } from './destination-registry';
+import { preloadableLazy } from './preloadable-lazy';
 import { RouteViewBoundary } from './RouteViewBoundary';
+import { isApplyingRouteTransition } from './route-view-transition';
+import './view-transitions.css';
 
 // A pinned item's page carries "Unpin from sidebar" in its header. The chunk
 // loads on a Customize item's own page and draws nothing unless the item is
@@ -46,7 +49,7 @@ const AgentsView = lazy(() =>
     default: module.AgentsView,
   })),
 );
-const CustomizeLanding = lazy(() =>
+const CustomizeLanding = preloadableLazy(() =>
   import('../views/customize/CustomizeLanding').then((module) => ({
     default: module.CustomizeLanding,
   })),
@@ -116,19 +119,9 @@ const ProfilePage = lazy(() =>
     default: module.ProfilePage,
   })),
 );
-const ProjectPage = lazy(() =>
-  import('../views/ProjectPage').then((module) => ({
-    default: module.ProjectPage,
-  })),
-);
 const WorkspaceProjectRoute = lazy(() =>
   import('./WorkspaceProjectRoute').then((module) => ({
     default: module.WorkspaceProjectRoute,
-  })),
-);
-const ProjectFlowConsoleView = lazy(() =>
-  import('../views/ProjectFlowConsoleView').then((module) => ({
-    default: module.ProjectFlowConsoleView,
   })),
 );
 const ProviderSettingsView = lazy(() =>
@@ -146,7 +139,7 @@ const StandingAgentsView = lazy(() =>
     default: module.StandingAgentsView,
   })),
 );
-const ScheduleView = lazy(() =>
+const ScheduleView = preloadableLazy(() =>
   import('../views/ScheduleView').then((module) => ({
     default: module.ScheduleView,
   })),
@@ -156,12 +149,7 @@ const AutomationPage = lazy(() =>
     default: module.AutomationPage,
   })),
 );
-const ConsoleBoardView = lazy(() =>
-  import('../views/ConsoleBoardView').then((module) => ({
-    default: module.ConsoleBoardView,
-  })),
-);
-const SettingsView = lazy(() =>
+const SettingsView = preloadableLazy(() =>
   import('../views/SettingsView').then((module) => ({
     default: module.SettingsView,
   })),
@@ -185,6 +173,19 @@ const PersonalBoardView = lazy(() =>
   })),
 );
 
+/**
+ * What `route-preload` warms for each sidebar destination, by view type: the
+ * lazies the outlet renders (so a warmed page's first render does not
+ * suspend), and for Customize the list the shell loads beside its landing.
+ */
+export const ROUTE_PRELOADS: Partial<
+  Record<NavigationView['type'], (() => Promise<unknown>)[]>
+> = {
+  schedule: [ScheduleView.preload],
+  customize: [CustomizeLanding.preload, loadCustomizeNav],
+  settings: [SettingsView.preload],
+};
+
 interface AppViewContentProps {
   currentView: NavigationView;
   stationUnavailable?: boolean;
@@ -206,7 +207,6 @@ interface AppViewContentProps {
   onReturnToOutlet: () => void;
   onSettingsSaved: () => void;
   projectsLoading?: boolean;
-  routeProjectName?: string;
   homeContinuation?: Extract<
     NavigationView,
     { type: 'layout' } | { type: 'project' }
@@ -282,12 +282,16 @@ export function AppViewContent(props: AppViewContentProps) {
             entrance remount TOGETHER here — `route-enter` already IS the
             item-4 fade for every route this seam covers. Removed; do not
             re-add without re-deriving the actual composed opacity curve. */}
-        <div
-          className={`route-transition${props.currentView.type === 'layout' || props.currentView.type === 'workspace-pane' || props.currentView.type === 'chats' ? ' route-transition--fill' : ''}`}
+        <RouteSurface
+          fill={
+            props.currentView.type === 'layout' ||
+            props.currentView.type === 'workspace-pane' ||
+            props.currentView.type === 'chats'
+          }
           key={surfaceKey}
         >
           <AppViewContentBody {...props} />
-        </div>
+        </RouteSurface>
       </RouteViewBoundary>
     </PageFrame>
   );
@@ -309,6 +313,33 @@ export function AppViewContent(props: AppViewContentProps) {
   );
 }
 
+/**
+ * The route entrance's element. A page that mounts inside an Expressive page
+ * transition (`route-view-transition.ts`) is already animated by it, so it
+ * skips `route-enter`; that is decided once, at mount, because removing the
+ * modifier later would start the entrance after the transition. A page that
+ * was still loading when the transition ran mounts afterwards, from its
+ * skeleton, and enters as it always has.
+ */
+function RouteSurface({
+  fill,
+  children,
+}: {
+  fill: boolean;
+  children: ReactNode;
+}) {
+  const [inViewTransition] = useState(isApplyingRouteTransition);
+  return (
+    <div
+      className={`route-transition${fill ? ' route-transition--fill' : ''}${
+        inViewTransition ? ' route-transition--view-transition' : ''
+      }`}
+    >
+      {children}
+    </div>
+  );
+}
+
 function AppViewContentBody({
   currentView,
   agents,
@@ -320,7 +351,6 @@ function AppViewContentBody({
   onReturnToOutlet,
   onSettingsSaved,
   projectsLoading,
-  routeProjectName,
   homeContinuation,
 }: AppViewContentProps) {
   if (currentView.type === 'home') {
@@ -476,28 +506,22 @@ function AppViewContentBody({
       />
     );
   }
-  if (currentView.type === 'project-edit') {
-    return (
-      <ProjectAdminRoute
-        route={currentView}
-        onReturnToOutlet={onReturnToOutlet}
-      />
-    );
-  }
   if (
+    currentView.type === 'project' ||
+    currentView.type === 'project-files' ||
+    currentView.type === 'project-edit' ||
     currentView.type === 'chats' ||
     currentView.type === 'layout' ||
-    currentView.type === 'workspace-pane'
+    currentView.type === 'workspace-pane' ||
+    currentView.type === 'project-session-board' ||
+    currentView.type === 'project-flow-console'
   ) {
     return (
       <WorkspaceProjectRoute
         route={currentView}
-        projectName={routeProjectName}
+        onReturnToOutlet={onReturnToOutlet}
       />
     );
-  }
-  if (currentView.type === 'project') {
-    return <ProjectPage slug={currentView.slug} />;
   }
   if (currentView.type === 'task') {
     return <TaskWorkspaceView taskId={currentView.taskId} />;
@@ -509,17 +533,6 @@ function AppViewContentBody({
     // No `WorkspacePaneHostActionsFrame`: that frame is project-scoped and
     // takes a required `projectSlug`, which a Board has none of.
     return <PersonalBoardView boardSlug={currentView.boardSlug} />;
-  }
-  if (currentView.type === 'project-session-board') {
-    return <ConsoleBoardView projectSlug={currentView.slug} />;
-  }
-  if (currentView.type === 'project-flow-console') {
-    return (
-      <ProjectFlowConsoleView
-        projectSlug={currentView.slug}
-        runId={currentView.runId}
-      />
-    );
   }
   if (currentView.type === 'settings') {
     return (

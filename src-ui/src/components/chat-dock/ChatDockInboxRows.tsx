@@ -15,7 +15,7 @@ import { activeChatsStore } from '../../contexts/active-chats-store';
 import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import { useConversationOnScreen } from '../../contexts/conversation-on-screen-store';
 import { useSessionWorkClaims } from '../../contexts/WorkClaimsContext';
-import { useTranscriptWindowPrefetch } from '../../hooks/orchestration/useTranscriptWindowPrefetch';
+import { useTranscriptWindowPrefetch } from '../../hooks/orchestration/useSessionEventWindow';
 import {
   type ContextMenuPoint,
   useContextMenuGesture,
@@ -37,6 +37,7 @@ import {
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { useObservedWorkStatus } from '../../views/home/useObservedWorkStatus';
 import type { WorkFacts } from '../../views/home/work-facts';
+import { resolveWorkItemOpenAction } from '../../views/home/work-item-open-policy';
 import { type WorkStatus, workStatusText } from '../../views/home/work-status';
 import {
   type AnchoredMenuAction,
@@ -48,6 +49,7 @@ import {
   type ContextMenuAction,
   contextMenuAnchor,
 } from '../ContextMenu';
+import { LAST_MESSAGE_UNCONFIRMED_LABEL } from '../chat/deliveryLabels';
 import {
   comparisonModelEffort,
   comparisonModelLabel,
@@ -79,7 +81,7 @@ import {
   inboxRowActions,
 } from '../inbox-row/inbox-row-actions';
 import { inboxRowChips } from '../inbox-row/inbox-row-chips';
-import { UnconfirmedDeliveryFlag } from '../inbox-row/UnconfirmedDeliveryFlag';
+import { useRowArrival } from '../inbox-row/RowArrival';
 import { useInboxRowIdentityActions } from '../inbox-row/useInboxRowIdentityActions';
 import { WorkRunDuration } from '../inbox-row/WorkRunDuration';
 import { LazyBoundary } from '../LazyBoundary';
@@ -88,8 +90,10 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
-import { InboxLinkedPullRequest } from './InboxLinkedPullRequest';
+import { pairedStationName, StationRunLabel } from '../StationRunLabel';
+import { AutomationOwnerTag, useOwningAutomation } from './AutomationOwnerTag';
 import { discardUnsentDraft } from './inbox-dismissals';
+import { LazyInboxLinkedPullRequest } from './LazyInboxLinkedPullRequest';
 import './ChatDockInboxPanel.css';
 import {
   endConversationReferenceDrag,
@@ -230,27 +234,19 @@ const INBOX_HOVER_CLOSE_DELAY_MS = 180;
 function useInboxRowHoverCard() {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const timeout = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(
-    () => () => {
-      clearTimeout(timeout.current);
-    },
-    [],
-  );
-  const open = useCallback((node: HTMLElement) => {
-    clearTimeout(timeout.current);
-    setAnchor(node);
-  }, []);
+  const cancelHoverTimer = useCallback(() => clearTimeout(timeout.current), []);
+  useEffect(() => cancelHoverTimer, [cancelHoverTimer]);
   const close = useCallback(() => {
-    clearTimeout(timeout.current);
+    cancelHoverTimer();
     setAnchor(null);
-  }, []);
-  const cancelHoverTimer = useCallback(() => {
-    clearTimeout(timeout.current);
-  }, []);
-  const onPointerEnter = useCallback(
-    (event: React.PointerEvent<HTMLElement>) => {
+  }, [cancelHoverTimer]);
+  return {
+    anchor,
+    close,
+    cancelHoverTimer,
+    onPointerEnter(event: React.PointerEvent<HTMLElement>) {
       if (event.pointerType === 'touch' || event.pointerType === 'pen') return;
-      clearTimeout(timeout.current);
+      cancelHoverTimer();
       if (anchor) return;
       const target = event.currentTarget;
       timeout.current = setTimeout(
@@ -258,42 +254,25 @@ function useInboxRowHoverCard() {
         INBOX_HOVER_OPEN_DELAY_MS,
       );
     },
-    [anchor],
-  );
-  // Keep the card open while the pointer crosses the gap beside the row.
-  const onPointerLeave = useCallback(() => {
-    clearTimeout(timeout.current);
-    if (anchor) timeout.current = setTimeout(close, INBOX_HOVER_CLOSE_DELAY_MS);
-  }, [anchor, close]);
-  // focusin/focusout bubble, so a focus move BETWEEN the row's own controls
-  // (open button → snooze) must not close the card: only a focus leaving the
-  // row entirely does.
-  const onFocus = useCallback(
-    (event: React.FocusEvent<HTMLElement>) => {
-      open(event.currentTarget);
+    // Keep the card open while the pointer crosses the gap beside the row.
+    onPointerLeave() {
+      cancelHoverTimer();
+      if (anchor)
+        timeout.current = setTimeout(close, INBOX_HOVER_CLOSE_DELAY_MS);
     },
-    [open],
-  );
-  const onBlur = useCallback(
-    (event: React.FocusEvent<HTMLElement>) => {
-      if (event.currentTarget.contains(event.relatedTarget as Node)) return;
-      close();
+    onFocus(event: React.FocusEvent<HTMLElement>) {
+      cancelHoverTimer();
+      setAnchor(event.currentTarget);
     },
-    [close],
-  );
-  return {
-    anchor,
-    open,
-    close,
-    onPointerEnter,
-    onPointerLeave,
-    cancelHoverTimer,
-    onFocus,
-    onBlur,
+    onBlur(event: React.FocusEvent<HTMLElement>) {
+      if (!event.currentTarget.contains(event.relatedTarget)) close();
+    },
   };
 }
 
 const loadInboxRowApproval = () => import('./InboxRowApproval');
+const loadUnconfirmedDeliveryFlag = () =>
+  import('../inbox-row/UnconfirmedDeliveryFlag');
 
 const loadChatInboxHoverCard = () =>
   import('./ChatInboxHoverCard').then((module) => ({
@@ -570,6 +549,13 @@ export interface InboxRowProps {
    * the reason `gitLocation` is not.
    */
   facts?: WorkFacts;
+  /**
+   * What the row leads with in place of its title, where the host lists
+   * rows that share one (Home's folded Tasks lead with when each was
+   * created). The title stays in the row's name, ahead of it. `coversTime`
+   * drops the row's own time, for a headline that already says that day.
+   */
+  headline?: { text: string; coversTime?: boolean };
   /** The focus-preservation key; defaults to the item id. */
   rowKey?: string;
   /**
@@ -699,6 +685,7 @@ export function InboxRowProjectLine({
   projectAccent,
   projectIcon,
   stationLabel,
+  readOnlyTask,
   hasUnsentDraft,
   compact = true,
   remoteProject = false,
@@ -710,10 +697,12 @@ export function InboxRowProjectLine({
   /** The label names the folder the chat runs in, not a project. */
   folder?: boolean;
   stationLabel?: string;
+  readOnlyTask?: boolean;
   hasUnsentDraft?: boolean;
   remoteProject?: boolean;
   children?: ReactNode;
 }) {
+  const owningAutomation = useOwningAutomation(item.conversationId);
   return (
     <span
       id={`${statusId}-project`}
@@ -736,14 +725,19 @@ export function InboxRowProjectLine({
       {folder && (
         <FolderGlyph className="inbox-row__folder-glyph" aria-hidden="true" />
       )}
-      <span className="inbox-row__project">{contextLabel}</span>
-      {stationLabel && (
-        <span className="inbox-row__station">
-          {' · '}
-          <span className="sr-only">Station:</span> {stationLabel}
-        </span>
+      {(!stationLabel || item.projectSlug || contextLabel !== 'No project') && (
+        <span className="inbox-row__project">{contextLabel}</span>
       )}
-      {hasUnsentDraft && <DraftMarker />} {children}
+      {stationLabel && (
+        <StationRunLabel
+          readOnlyTask={readOnlyTask}
+          className="inbox-row__station"
+          label={stationLabel}
+        />
+      )}
+      {hasUnsentDraft && <DraftMarker />}{' '}
+      {owningAutomation && <AutomationOwnerTag automation={owningAutomation} />}{' '}
+      {children}
     </span>
   );
 }
@@ -754,6 +748,7 @@ export function InboxRowSummary({
   status,
   statusId,
   pinned,
+  headline,
   children,
 }: {
   item: HomeWorkItem;
@@ -761,12 +756,15 @@ export function InboxRowSummary({
   pinned: boolean;
   status: WorkStatus;
   statusId: string;
+  headline?: InboxRowProps['headline'];
   children: ReactNode;
 }) {
   const quietSince = status.rung === 'quiet' ? status.since : undefined;
   return (
     <>
-      <InboxRowTitle title={item.title} pinned={pinned} /> {children}{' '}
+      {headline && <span className="sr-only">{item.title}, </span>}
+      <InboxRowTitle title={headline?.text ?? item.title} pinned={pinned} />{' '}
+      {children}{' '}
       <span className="inbox-row__status-column">
         <span
           className="inbox-row__status"
@@ -774,7 +772,10 @@ export function InboxRowSummary({
           data-tone={status.tone}
           data-testid="inbox-row-status"
         >
-          <InboxRowStatusGlyph rung={status.rung} />
+          <InboxRowStatusGlyph
+            status={status}
+            animate={status.tone === 'active'}
+          />
           <span className="inbox-row__word">
             {item.kind === 'task'
               ? status.word.replace(/^Task · /, '')
@@ -799,6 +800,7 @@ export function InboxRowSummary({
           <span>Check at {clockTime(Date.parse(item.nextWakeUpAt), now)}</span>
         ) : status.rung !== 'running' &&
           status.childWorkCount === undefined &&
+          !headline?.coversTime &&
           item.updatedAt > 0 ? (
           <span className="inbox-row__time">
             {relativeTime(
@@ -851,13 +853,16 @@ export function InboxRow({
   isWoken = false,
   hoverCard = true,
   facts,
+  headline,
   rowKey,
   detailsOpen: controlledDetailsOpen,
   onDetailsOpenChange,
 }: InboxRowProps) {
   // The slug maps belong to the host; peer facts must not borrow its artwork.
-  const projectIcon = facts?.station ? undefined : suppliedProjectIcon;
-  const projectAccent = facts?.station ? undefined : suppliedProjectAccent;
+  const peer = item.delegationEnvironmentKind === 'peer';
+  const remoteProject = Boolean(peer || item.environmentId || facts?.station);
+  const projectIcon = remoteProject ? undefined : suppliedProjectIcon;
+  const projectAccent = remoteProject ? undefined : suppliedProjectAccent;
   const identity = workIdentityMarks(item, agents);
   // #3159: a row whose conversation a message may reference is a drag source.
   const referenceable = useReferenceableConversations();
@@ -865,7 +870,7 @@ export function InboxRow({
   const hover = useInboxRowHoverCard();
   // Only this Station's own conversations: a remote row reads elsewhere.
   const prefetch = useTranscriptWindowPrefetch(
-    item.environmentId || facts?.station ? undefined : item.conversationId,
+    remoteProject ? undefined : item.conversationId,
   );
   const hoverCardId = useId();
   const statusId = useId();
@@ -886,6 +891,7 @@ export function InboxRow({
   // A sheet that stays open across shelf changes needs the new row’s anchor.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  const arriving = useRowArrival();
   const hasUnsentDraft = useHasUnsentComposerDraft(item);
   // #3075: the server's read state. The current chat in a focused window is
   // being read as its output lands, so it never reads as unread here (the
@@ -897,10 +903,15 @@ export function InboxRow({
   // The ONE status read (#3042): the line here and the lane this row was
   // filed under come from the same function.
   const status = useObservedWorkStatus(item, now, facts);
-  const claims = useSessionWorkClaims(facts?.hostDetails === false ? {} : item);
-  const remoteProject = Boolean(item.environmentId || facts?.station);
-  const stationLabel = facts?.station?.label ?? item.environmentLabel;
+  const claims = useSessionWorkClaims(
+    peer || facts?.hostDetails === false ? {} : item,
+  );
+  const station = facts?.station?.label ?? item.environmentLabel;
+  const stationLabel = peer ? pairedStationName(station) : station;
+  const readOnlyTask =
+    peer && resolveWorkItemOpenAction(item).kind === 'navigate';
   const chips = inboxRowChips(item, {
+    readOnlyTask,
     isWoken,
     claims,
     stationLabel,
@@ -917,10 +928,7 @@ export function InboxRow({
     !item.projectSlug && item.projectLabel === 'No project' && item.cwdLabel;
   const contextLabel = directoryContext
     ? directoryContext
-    : compact &&
-        !remoteProject &&
-        facts?.hostDetails !== false &&
-        item.delegationEnvironmentKind !== 'peer'
+    : compact && !remoteProject && facts?.hostDetails !== false
       ? (projectName ?? item.projectLabel)
       : item.projectLabel;
   const hasTime = item.updatedAt > 0;
@@ -931,6 +939,8 @@ export function InboxRow({
   // cover the menu and the composer and catch their clicks.
   const hoverQuiet = useRef(false);
   const menuOpen = useRef(false);
+  const canPreview = () =>
+    tooltip && !context && !detailsOpen && !hoverQuiet.current;
   const onMenuOpenChange = (open: boolean) => {
     menuOpen.current = open;
     if (open) {
@@ -967,10 +977,15 @@ export function InboxRow({
   };
   const composerDraftSessionId =
     hasUnsentDraft && item.chatSessionId ? item.chatSessionId : undefined;
+  const activate = () => {
+    hover.close();
+    onActivate(item);
+  };
   const actions = inboxRowActions({
+    task: readOnlyTask,
     title: item.title,
     now,
-    open: () => onActivate(item),
+    open: activate,
     done: done
       ? {
           done: done.done,
@@ -1089,18 +1104,22 @@ export function InboxRow({
       .filter(Boolean)
       .join(' ') || undefined;
   const summary = compact || actionsInDetails;
+  const projectProps = {
+    item,
+    statusId,
+    contextLabel,
+    folder: Boolean(directoryContext),
+    projectAccent,
+    projectIcon,
+    hasUnsentDraft,
+  };
   const projectLine = (
     <InboxRowProjectLine
-      item={item}
-      statusId={statusId}
-      contextLabel={contextLabel}
-      folder={Boolean(directoryContext)}
+      {...projectProps}
       compact={summary}
-      projectAccent={projectAccent}
-      projectIcon={projectIcon}
       remoteProject={remoteProject}
+      readOnlyTask={readOnlyTask}
       stationLabel={summary ? stationLabel : undefined}
-      hasUnsentDraft={hasUnsentDraft}
     >
       <IdentityMarks identity={identity} size={16} fallbackTitle={agentText} />
       {chrome === 'hover' && identity.marks.length > 0 ? (
@@ -1133,6 +1152,7 @@ export function InboxRow({
       className={[
         'chat-dock-inbox__row',
         'inbox-row',
+        arriving && 'inbox-row--arriving',
         rowDetails && 'chat-row',
         rowDetails && actionsOnHold && 'chat-row--phone',
         `inbox-row--${size}`,
@@ -1212,8 +1232,7 @@ export function InboxRow({
       }}
       onPointerEnter={(event) => {
         prefetch.onPointerEnter(event);
-        if (tooltip && !context && !detailsOpen && !hoverQuiet.current)
-          hover.onPointerEnter(event);
+        if (canPreview()) hover.onPointerEnter(event);
       }}
       onPointerLeave={() => {
         prefetch.onPointerLeave();
@@ -1222,13 +1241,7 @@ export function InboxRow({
       }}
       onFocus={(event) => {
         prefetch.onFocus();
-        if (
-          tooltip &&
-          !context &&
-          !detailsOpen &&
-          !hoverQuiet.current &&
-          event.target.matches(':focus-visible')
-        )
+        if (canPreview() && event.target.matches(':focus-visible'))
           hover.onFocus(event);
       }}
       onBlur={(event) => {
@@ -1295,9 +1308,9 @@ export function InboxRow({
         aria-pressed={selectedIds ? selectedIds.has(item.id) : undefined}
         aria-current={isCurrent ? 'true' : undefined}
         onClick={() =>
-          selectedIds && onSelectRow ? onSelectRow(item) : onActivate(item)
+          selectedIds && onSelectRow ? onSelectRow(item) : activate()
         }
-        {...(!chatList?.option && referenceable?.ids.has(item.id)
+        {...(!peer && !chatList?.option && referenceable?.ids.has(item.id)
           ? {
               draggable: true,
               onDragStart: (event: React.DragEvent<HTMLElement>) =>
@@ -1325,19 +1338,10 @@ export function InboxRow({
             durationId={durationId}
             facts={facts}
             chips={chips}
+            readOnlyTask={readOnlyTask}
             station={stationLabel ?? facts?.chatBinding?.stationName}
             title={<InboxRowTitle title={item.title} pinned={pinned} />}
-            project={
-              <InboxRowProjectLine
-                item={item}
-                statusId={statusId}
-                contextLabel={contextLabel}
-                projectIcon={projectIcon}
-                projectAccent={projectAccent}
-                folder={Boolean(directoryContext)}
-                hasUnsentDraft={hasUnsentDraft}
-              />
-            }
+            project={<InboxRowProjectLine {...projectProps} />}
           />
         ) : summary && size !== 'slim' ? (
           <>
@@ -1347,6 +1351,7 @@ export function InboxRow({
               status={status}
               statusId={statusId}
               pinned={pinned}
+              headline={headline}
             >
               {projectLine}
             </InboxRowSummary>
@@ -1365,10 +1370,15 @@ export function InboxRow({
                   : undefined
               }
             >
-              {chatList && status.rung === 'running' ? (
+              {chatList &&
+              status.rung === 'running' &&
+              status.tone === 'active' ? (
                 <span className="button__spinner" aria-hidden="true" />
               ) : (
-                <InboxRowStatusGlyph rung={status.rung} />
+                <InboxRowStatusGlyph
+                  status={status}
+                  animate={status.tone === 'active'}
+                />
               )}
             </span>
             {!chatList && (
@@ -1387,10 +1397,12 @@ export function InboxRow({
             {hasUnsentDraft && <DraftMarker />}
             {/* Provenance survives the one-line size: a remote row must
                 never read as local work. */}
-            {stationLabel && !chatList && (
-              <span className="inbox-row__slim-remote">
-                <bdi>{stationLabel}</bdi>
-              </span>
+            {stationLabel && (
+              <StationRunLabel
+                readOnlyTask={readOnlyTask}
+                className="inbox-row__slim-remote"
+                label={stationLabel}
+              />
             )}{' '}
             <span
               id={statusId}
@@ -1435,7 +1447,11 @@ export function InboxRow({
                 the title leads, with the time beside it in the slot the
                 hover actions take over. */}
             <span className="inbox-row__headline">
-              <InboxRowTitle title={item.title} pinned={pinned} />{' '}
+              {headline && <span className="sr-only">{item.title}, </span>}
+              <InboxRowTitle
+                title={headline?.text ?? item.title}
+                pinned={pinned}
+              />{' '}
               {hasRunDuration ? (
                 <WorkRunDuration
                   startedAt={status.turnStartedAt}
@@ -1443,7 +1459,7 @@ export function InboxRow({
                   className="inbox-row__time"
                   descriptionId={durationId}
                 />
-              ) : showRelativeTime ? (
+              ) : showRelativeTime && !headline?.coversTime ? (
                 <span className="inbox-row__time">
                   {relativeTime(item.updatedAt, now)}
                 </span>
@@ -1485,8 +1501,11 @@ export function InboxRow({
           </>
         )}
       </button>
-      {!chatList && !actionsOnHold && facts?.pullRequests?.length ? (
-        <InboxLinkedPullRequest
+      {!rowDetails &&
+      !chatList &&
+      !actionsOnHold &&
+      facts?.pullRequests?.length ? (
+        <LazyInboxLinkedPullRequest
           links={facts?.pullRequests}
           projectSlug={item.projectSlug}
         />
@@ -1540,11 +1559,20 @@ export function InboxRow({
         </div>
       )}
       {!chatList && facts?.unconfirmedDelivery && (
-        <UnconfirmedDeliveryFlag
-          turns={facts.unconfirmedDelivery}
-          checkable={!remoteProject && facts.hostDetails !== false}
-          title={item.title}
-          id={flagId}
+        <LazyBoundary
+          load={loadUnconfirmedDeliveryFlag}
+          shareAcrossMounts
+          pending={
+            <span className="inbox-row__flag-text" id={flagId}>
+              {LAST_MESSAGE_UNCONFIRMED_LABEL}
+            </span>
+          }
+          componentProps={{
+            turns: facts.unconfirmedDelivery,
+            checkable: !remoteProject && facts.hostDetails !== false,
+            title: item.title,
+            id: flagId,
+          }}
         />
       )}
       {inlineApproval &&

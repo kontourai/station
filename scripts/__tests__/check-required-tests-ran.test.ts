@@ -702,8 +702,10 @@ describe('statuses read from a real run of every skip form', () => {
 
 describe('the pinned profile agrees with the real test file', () => {
   test.each([
-    // 60 must-pass + 5 may-skip + 2 not-required.
-    ['seatbelt.process.test.ts', 'seatbelt-kernel', SEATBELT_FILE, 67],
+    // 62 must-pass + 5 may-skip + 2 not-required (#4755 added 3 must-pass
+    // legs; #4807 added the hidden-link replacement and linked-root legs;
+    // #6652 added one more).
+    ['seatbelt.process.test.ts', 'seatbelt-kernel', SEATBELT_FILE, 69],
     // 52 must-pass + 3 may-skip today (#4770).
     [
       'bubblewrap.process.test.ts',

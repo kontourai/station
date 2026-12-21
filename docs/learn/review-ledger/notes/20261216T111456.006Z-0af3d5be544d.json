@@ -1,0 +1,7 @@
+{
+  "revision": "c536bda20d11d0bb69cfae50144645c4a3e3ed4b",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed Agent profiles in rooms against the merged MessageBubble profile trigger. Settled assistant rows still require a current connection and exclude live turns and replays. Provider refusal rendering does not grant profile access. Source review only.","inputs":["docs/user/settings.md","src-ui/src/components/chat/MessageBubble.tsx"]}
+  ]
+}

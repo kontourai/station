@@ -148,6 +148,7 @@ import {
   snapshotSessionSourceAffinity,
 } from '../sessions/session-source-affinity.js';
 import { readLeadingLine } from '../sessions/transcript-file-io.js';
+import { acpStationControlAuthIsBounded } from './acp-launch-tool-servers.js';
 import { toPassthroughToolDef } from './agent-tool-server-mapping.js';
 import {
   assertExecutionOverrideDelivery,
@@ -3195,6 +3196,26 @@ export class CodexAdapter implements ProviderAdapterShape {
       )
     )
       return undefined;
+    // #6067: the default orchestration set alone, added beside Codex's own
+    // servers. Its list comes from the session record and its credential
+    // serves only that list, so nothing here depends on what Codex has
+    // configured: no read, and a Codex that cannot answer one still starts
+    // the chat as it did before the default set existed.
+    if (
+      input.agent?.toolServerMode === 'add' &&
+      authored.length > 0 &&
+      authored.every((server) => server.stationDefault)
+    ) {
+      const defaults: Record<string, unknown> = {};
+      for (const server of authored) {
+        if (!delivered.includes(server.id)) continue;
+        const key = `mcp_servers.${server.id}`;
+        defaults[`${key}.enabled`] = true;
+        defaults[`${key}.disabled_tools`] = server.disabledTools ?? [];
+        defaults[`${key}.enabled_tools`] = server.allowedTools ?? [];
+      }
+      return defaults;
+    }
     const result = await this.boundedProviderRequest<{
       config?: {
         mcp_servers?: Record<string, { enabled_tools?: string[] | null }>;
@@ -3411,7 +3432,7 @@ export class CodexAdapter implements ProviderAdapterShape {
           (name) => !control.disabledTools!.includes(name),
         )
       : control?.allowedTools;
-    const stationControlMcpUrl = hasBuiltinStationControl
+    const mintedStationControl = hasBuiltinStationControl
       ? toolFamilies
         ? this.options.mintStationControlMcpAuth?.(
             input.threadId,
@@ -3442,6 +3463,25 @@ export class CodexAdapter implements ProviderAdapterShape {
                 )
               : this.options.mintStationControlMcpAuth?.(input.threadId)
       : undefined;
+    // #6067: the default set is delivered only on a credential that says it
+    // serves exactly that list. Codex's own `enabled_tools` filter is a
+    // second bound, not the first: a mint that ignored the list (an older or
+    // mis-wired closure) is revoked and nothing is delivered.
+    const defaultSetUnconfirmed =
+      control?.stationDefault === true &&
+      mintedStationControl !== undefined &&
+      !(
+        typeof mintedStationControl === 'object' &&
+        acpStationControlAuthIsBounded(
+          mintedStationControl as { allowedTools?: readonly string[] },
+          selectedControlTools ?? [],
+        )
+      );
+    if (defaultSetUnconfirmed)
+      this.options.revokeStationControlMcpAuth?.(input.threadId);
+    const stationControlMcpUrl = defaultSetUnconfirmed
+      ? undefined
+      : mintedStationControl;
 
     const knowledge = toolServers.find(
       (server) =>
@@ -4039,8 +4079,9 @@ export class CodexAdapter implements ProviderAdapterShape {
         },
         // archive#3451 fix round D2: tracked so a forced teardown that has to
         // force-reject this RPC can tell it apart from an abandoned interrupt
-        // targeting a DIFFERENT (earlier) turn.
-        { turnId: targetTurnId },
+        // targeting a DIFFERENT (earlier) turn. #776: its `finally` below
+        // settles the open approvals, so a teardown door leaves them to it.
+        { turnId: targetTurnId, settlesApprovals: true },
       );
     } finally {
       // #2316: settle the interrupted turn's open approvals whether or not the

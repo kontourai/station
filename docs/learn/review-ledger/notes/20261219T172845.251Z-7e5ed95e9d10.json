@@ -1,0 +1,15 @@
+{
+  "revision": "a83bceaa75a4251c9e964c3e44767c82f51349af",
+
+  "notes": [
+    {"path":"README.md","note":"cli.md changed only by the added open paragraph on the pinned browser purpose; pages citing cli.md link to it for target, credential, mcp-clients and conversation-server setup, none of which changed.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"cli.md changed only by the added open paragraph on the pinned browser purpose; pages citing cli.md link to it for target, credential, mcp-clients and conversation-server setup, none of which changed.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"cli.md changed only by the added open paragraph on the pinned browser purpose; pages citing cli.md link to it for target, credential, mcp-clients and conversation-server setup, none of which changed.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"cli.md changed only by the added open paragraph on the pinned browser purpose; pages citing cli.md link to it for target, credential, mcp-clients and conversation-server setup, none of which changed.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"cli.md changed only by the added open paragraph on the pinned browser purpose; pages citing cli.md link to it for target, credential, mcp-clients and conversation-server setup, none of which changed.","inputs":["docs/reference/cli.md"]}
+  ]
+}

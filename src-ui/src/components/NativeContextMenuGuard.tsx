@@ -18,6 +18,12 @@ function isWebLink(anchor: HTMLAnchorElement): boolean {
   );
 }
 
+/** Chromium reports a `contextmenu` from a finger or pen as a touch pointer. */
+function isTouchHold(event: MouseEvent): boolean {
+  const pointerType = (event as Partial<PointerEvent>).pointerType;
+  return pointerType === 'touch' || pointerType === 'pen';
+}
+
 /**
  * The desktop and mobile apps' answer to the WebView's own context menu.
  *
@@ -30,7 +36,8 @@ function isWebLink(anchor: HTMLAnchorElement): boolean {
  *
  * What still reaches the native menu is the rule in `wantsNativeContextMenu`:
  * selected text, an editable field, and Shift+right-click, which is the
- * deliberate route to Inspect Element where the build has it. A control that
+ * deliberate route to Inspect Element where the build has it. A touch hold
+ * also stays the platform's, because on Android it is how text gets selected. A control that
  * opens its own menu prevents the event first, and this listener (bubble
  * phase, on the document, after React's root listener) leaves it alone.
  *
@@ -51,14 +58,23 @@ export function NativeContextMenuGuard() {
     if (!hasTauriRuntime()) return;
     const onContextMenu = (event: MouseEvent) => {
       if (event.defaultPrevented || wantsNativeContextMenu(event)) return;
-      event.preventDefault();
       const target = event.target;
       const anchor =
         target instanceof Element
           ? target.closest<HTMLAnchorElement>('a[href]')
           : null;
-      if (anchor && isWebLink(anchor)) {
-        setLinkMenu({ at: { x: event.clientX, y: event.clientY }, anchor });
+      const webLink = anchor && isWebLink(anchor) ? anchor : null;
+      // Android's WebView fires this event for a long-press before it selects
+      // the word under the finger, and a prevented event cancels that
+      // selection. A touch hold has no Reload or Inspect menu to keep away, so
+      // it stays the platform's: text selection and its toolbar (Copy, Cite).
+      if (!webLink && isTouchHold(event)) return;
+      event.preventDefault();
+      if (webLink) {
+        setLinkMenu({
+          at: { x: event.clientX, y: event.clientY },
+          anchor: webLink,
+        });
       }
     };
     document.addEventListener('contextmenu', onContextMenu);

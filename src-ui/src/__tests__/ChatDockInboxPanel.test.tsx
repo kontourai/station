@@ -147,7 +147,7 @@ describe('ChatDockInboxPanel', () => {
       expect.objectContaining({ taskView: 'plan' }),
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Open task question-task title' }),
+      screen.getByRole('button', { name: /^Open task question-task title\b/ }),
     );
     expect(navigate).toHaveBeenLastCalledWith(
       '/tasks/question-task',
@@ -1161,6 +1161,30 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
     const panel = document.querySelector('.chat-dock-inbox') as HTMLElement;
     expect(panel.className).not.toContain('chat-dock-inbox--exiting');
     expect(panel.inert).toBe(false);
+  });
+
+  it('lets only a row that arrives after the list drew rows enter', () => {
+    const { rerender, props } = renderPanel();
+    const arriving = () =>
+      Array.from(
+        document.querySelectorAll('.inbox-row--arriving'),
+        (row) => row.textContent ?? '',
+      );
+    // The list opens with its rows shown: none replays an entrance.
+    expect(document.querySelectorAll('.inbox-row').length).toBeGreaterThan(0);
+    expect(arriving()).toEqual([]);
+
+    const newcomer = item('newcomer', 'Running', NOW - 30_000);
+    rerender(
+      <ChatDockInboxPanel
+        {...props}
+        items={[newcomer, ...items]}
+        openChatSessionIds={[newcomer, ...items].map((entry) => entry.id)}
+      />,
+    );
+    const entered = arriving();
+    expect(entered).toHaveLength(1);
+    expect(entered[0]).toContain('newcomer title');
   });
 
   describe('resync', () => {

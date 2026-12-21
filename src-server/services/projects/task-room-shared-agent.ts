@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto';
-import { AGENT_SHARED_TURNS_VERSION } from '@kontourai/station-contracts/agent';
+import {
+  AGENT_SHARED_TURNS_VERSION,
+  type AgentSpec,
+} from '@kontourai/station-contracts/agent';
 import {
   agentId,
   isStationAgentIdentity,
@@ -30,7 +33,7 @@ export interface SharedAgentSelection {
 }
 
 // FileStorageAdapter validates the list, not the provider-specific configuration.
-export const localOllama = z
+const localOllama = z
   .object({
     id: z.string().min(1),
     name: z.string().min(1),
@@ -49,6 +52,46 @@ export const localOllama = z
       .strict(),
   })
   .strict();
+
+/** Setup and execution must agree on the exact local connection. */
+export function sharedModelProvider(
+  providers: Pick<IStorageAdapter, 'listProviderConnections'>,
+  spec: AgentSpec,
+  models: readonly string[],
+) {
+  const execution = spec.execution;
+  const id = execution?.modelConnectionId;
+  if (
+    !spec.prompt?.trim() ||
+    !isWellFormedUnicode(spec.prompt) ||
+    Buffer.byteLength(spec.prompt) > 32 * 1024 ||
+    !execution ||
+    !id ||
+    id.trim() !== id ||
+    execution.agentConnectionId !== undefined ||
+    execution.credentialProfileRef != null ||
+    execution.modelOptions ||
+    execution.runtimeOptions ||
+    !models.length
+  )
+    return;
+  const matches = providers
+    .listProviderConnections()
+    .filter((row) => row.id === id);
+  if (matches.length !== 1) return;
+  const provider = localOllama.safeParse(matches[0]);
+  if (!provider.success) return;
+  const preferred = provider.data.config.defaultModel;
+  if (
+    models.every(
+      (model) =>
+        /^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$/.test(model) &&
+        !/[:-]cloud$/i.test(model) &&
+        (preferred === undefined || preferred === model),
+    )
+  )
+    return provider.data;
+}
 
 /**
  * Compare the exact files approved by the Station before retaining a request.
@@ -81,9 +124,7 @@ export async function resolveSharedAgentConfiguration(
     const spec = await sources.agents.findAgent(slug);
     const member = currentMember();
     if (
-      !spec?.prompt?.trim() ||
-      !isWellFormedUnicode(spec.prompt) ||
-      Buffer.byteLength(spec.prompt) > 32 * 1024 ||
+      !spec ||
       !member ||
       member.revision !== initial.revision ||
       sources.agents.isPluginOwnedAgent(slug) ||
@@ -99,39 +140,21 @@ export async function resolveSharedAgentConfiguration(
 
     const execution = spec.execution;
     const policy = execution?.sharedTurns;
-    const connectionId = execution?.modelConnectionId;
     const model = selection.modelId;
     if (
-      !connectionId ||
-      connectionId.trim() !== connectionId ||
-      execution?.agentConnectionId !== undefined ||
-      execution?.credentialProfileRef != null ||
-      execution?.modelOptions ||
-      execution?.runtimeOptions ||
       policy?.version !== AGENT_SHARED_TURNS_VERSION ||
       policy.mode !== 'model-only' ||
-      !policy.allowedModelIds.includes(model) ||
-      !/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$/.test(model) ||
-      /[:-]cloud$/i.test(model)
+      !policy.allowedModelIds.includes(model)
     )
       return;
-
-    const matches = sources.providers
-      .listProviderConnections()
-      .filter((provider) => provider.id === connectionId);
-    if (matches.length !== 1) return;
-    const provider = localOllama.safeParse(matches[0]);
-    if (
-      !provider.success ||
-      (provider.data.config.defaultModel !== undefined &&
-        provider.data.config.defaultModel !== model)
-    )
-      return;
+    const provider = sharedModelProvider(sources.providers, spec, [model]);
+    if (!provider) return;
+    const connectionId = provider.id;
     const agent = sources.generations.capture('agent', slug, spec);
     const compute = sources.generations.capture(
       'provider',
       connectionId,
-      provider.data,
+      provider,
     );
     if (
       !agent ||
@@ -153,7 +176,7 @@ export async function resolveSharedAgentConfiguration(
           model,
           connectionId,
           execution?.modelId,
-          provider.data,
+          provider,
         ]),
       )
       .digest('hex');

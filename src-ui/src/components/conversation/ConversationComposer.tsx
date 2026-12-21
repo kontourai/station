@@ -1,4 +1,5 @@
 import type React from 'react';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { Button } from '../Button';
 import type { ChatInputArea } from '../chat/ChatInputArea';
 import { LazyBoundary } from '../LazyBoundary';
@@ -13,11 +14,13 @@ const loadChatInputArea = () =>
 export function ConversationComposer(
   props: React.ComponentProps<typeof ChatInputArea>,
 ) {
+  // The phone composer's compact one-row bar, decided as ChatInputArea
+  // decides it, so the placeholder takes the bar's shape too.
+  const phoneCompact =
+    useIsMobile() && !('childReply' in props && props.childReply);
   const pendingControls = (
     <div className="chat-controls-row">
-      <div className="chat-input__activity" ref={props.activityRef}>
-        {props.activity}
-      </div>
+      <div className="chat-input__activity">{props.activity}</div>
       <span className="chat-controls-row__spacer" />
       {props.turnInFlight && !props.stopInActivity && (
         <ConversationStopControl
@@ -32,9 +35,19 @@ export function ConversationComposer(
       load={loadChatInputArea}
       componentProps={props}
       pending={
-        <div className="chat-input">
-          <SkeletonList count={2} label="Loading composer" />
-          {pendingControls}
+        // The composer's own frame: one row, about the height of an empty
+        // field, inside the capsule the field arrives in, so the transcript
+        // above keeps its place when the composer arrives. The capsule is
+        // what lays field and controls side by side on a phone; without it
+        // the placeholder stacked them, twice the real height (112px for 54).
+        <div
+          className="chat-input"
+          data-phone-compact={phoneCompact || undefined}
+        >
+          <div className="chat-input__capsule">
+            <SkeletonList count={1} compact label="Loading composer" />
+            {pendingControls}
+          </div>
         </div>
       }
       unavailable={(retry) => (

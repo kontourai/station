@@ -56,7 +56,7 @@ function sectionLabel(
     case 'profile':
       return accountPreview ? ACCOUNT_TITLES.account : 'Profile';
     case 'notifications':
-      return 'Notifications';
+      return 'Inbox';
     default:
       return null;
   }
@@ -145,6 +145,8 @@ export function getHeaderBreadcrumb(
         paneDescriptorId: view.descriptorId,
       };
     case 'project':
+    case 'project-files':
+    case 'project-edit':
     case 'project-session-board':
     case 'project-flow-console':
       return { projectSlug: view.slug };

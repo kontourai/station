@@ -1,15 +1,13 @@
 /**
  * @vitest-environment jsdom
  *
- * A project row is filled only when it is itself the current page. While one of
- * its views is current (a real child selection), the parent is not filled, in
- * the expanded rail and in the collapsed one. The real `ProjectSidebarRow`
- * markup is rendered in jsdom and measured in Chromium with the shipped
- * stylesheets.
+ * The expanded sidebar fills the current destination under its Project. The
+ * collapsed sidebar fills the Project icon while any of its destinations is
+ * current. Render the actual row in jsdom and measure it in Chromium.
  */
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   assertNoImportsSurvive,
@@ -23,7 +21,7 @@ const { route } = vi.hoisted(() => ({ route: { pathname: '/' } }));
 
 vi.mock('@kontourai/station-sdk', () => ({
   useProjectLayoutsQuery: () => ({
-    data: [{ id: 'l1', slug: 'code', name: 'Code', type: 'code' }],
+    data: [{ id: 'l1', slug: 'code', name: 'Code', type: 'tasks' }],
   }),
   useBoardAvailabilityQuery: () => ({ data: { hasBuilderRun: false } }),
 }));
@@ -62,10 +60,10 @@ const project: ProjectMetadata = {
   hasKnowledge: false,
 };
 
-function rowMarkup(options: {
+async function rowMarkup(options: {
   collapsed: boolean;
   activeLayout: string | null;
-}): string {
+}): Promise<string> {
   route.pathname = options.activeLayout
     ? `/projects/demo/layouts/${options.activeLayout}`
     : '/projects/demo';
@@ -79,13 +77,14 @@ function rowMarkup(options: {
       />
     </div>,
   );
+  await act(async () => vi.dynamicImportSettled());
   const html = container.innerHTML;
   unmount();
   return html;
 }
 
 describe.skipIf(!chromiumAvailable)(
-  'the parent project row in a real engine',
+  'the current Project destination in a real engine',
   () => {
     beforeEach(() => {
       route.pathname = '/';
@@ -95,11 +94,11 @@ describe.skipIf(!chromiumAvailable)(
       ['expanded', false],
       ['collapsed', true],
     ] as const)(
-      'while a child view is current the parent is not filled, and on its own page it is (%s rail)',
+      'fills the visible current destination on Overview and a child view (%s rail)',
       async (_name, collapsed) => {
         assertNoImportsSurvive(CSS);
-        const child = rowMarkup({ collapsed, activeLayout: 'code' });
-        const own = rowMarkup({ collapsed, activeLayout: null });
+        const child = await rowMarkup({ collapsed, activeLayout: 'code' });
+        const own = await rowMarkup({ collapsed, activeLayout: null });
         const browser = await chromium.launch();
         try {
           const page = await (
@@ -117,8 +116,13 @@ describe.skipIf(!chromiumAvailable)(
                 '.sidebar__project-disclosure',
               ) as HTMLElement | null;
               const icon = disclosure?.querySelector('svg');
+              const current = [
+                ...document.querySelectorAll('[aria-current="page"]'),
+              ];
               return {
-                current: button.getAttribute('aria-current'),
+                current: current.map((row) =>
+                  row === button ? 'Project' : row.textContent?.trim(),
+                ),
                 background: getComputedStyle(button).backgroundColor,
                 disclosureText: disclosure?.textContent?.trim() ?? null,
                 iconWidth: icon?.getBoundingClientRect().width ?? null,
@@ -139,12 +143,14 @@ describe.skipIf(!chromiumAvailable)(
           };
           const nested = await measure(child);
           const self = await measure(own);
-          // A real child selection: the row is not the current page and is not filled.
-          expect(nested.current).toBeNull();
-          expect(nested.background).toBe('rgba(0, 0, 0, 0)');
-          // Its own page: current, and filled.
-          expect(self.current).toBe('page');
-          expect(self.background).not.toBe('rgba(0, 0, 0, 0)');
+          expect(nested.current).toEqual([collapsed ? 'Project' : 'Code']);
+          expect(self.current).toEqual([collapsed ? 'Project' : 'Overview']);
+          expect(nested.background).toBe(self.background);
+          if (collapsed) {
+            expect(self.background).not.toBe('rgba(0, 0, 0, 0)');
+          } else {
+            expect(self.background).toBe('rgba(0, 0, 0, 0)');
+          }
           // The expanded rail's disclosure is an icon, not a text character:
           // 14px, the faint ink, centred on the row.
           if (!collapsed) {

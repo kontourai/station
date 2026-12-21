@@ -1,0 +1,11 @@
+{
+  "revision": "464dd2b33d5f852936230dc0a759786e274be186",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"settings.md changed only in the Isolated GitHub repairs row and paragraph (turning the preview off ends unused publication grants). Citing pages' claims about other settings and previews are unaffected.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"settings.md changed only in the Isolated GitHub repairs row and paragraph (turning the preview off ends unused publication grants). Citing pages' claims about other settings and previews are unaffected.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"settings.md changed only in the Isolated GitHub repairs row and paragraph (turning the preview off ends unused publication grants). Citing pages' claims about other settings and previews are unaffected.","inputs":["docs/user/settings.md"]}
+  ]
+}

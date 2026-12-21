@@ -2,6 +2,7 @@ export const INVITATION_STATE_KEY = 'station-pending-project-invitation';
 export interface SharedWorkDestination {
   projectId: string;
   shareId?: string;
+  discussion?: string;
   accepted?: string;
 }
 
@@ -16,6 +17,14 @@ export function sharedWorkDestination(
 ): SharedWorkDestination | undefined {
   const projectId = boundedId(fragment.get('project'));
   const shareId = boundedId(fragment.get('share'));
+  const discussion = fragment.get('discussion');
+  // A discussion link carries exactly project, share and discussion, so it
+  // never combines with an accepted-answer link.
+  if (
+    discussion !== null &&
+    (!shareId || fragment.size !== 3 || !/^[0-9a-f]{64}$/.test(discussion))
+  )
+    return undefined;
   const accepted = fragment.get('accepted');
   if (
     !projectId ||
@@ -28,13 +37,20 @@ export function sharedWorkDestination(
       (!shareId || fragment.getAll('share').length !== 1))
   )
     return undefined;
-  return { projectId, shareId, ...(accepted ? { accepted } : {}) };
+  return {
+    projectId,
+    shareId,
+    ...(discussion ? { discussion } : {}),
+    ...(accepted ? { accepted } : {}),
+  };
 }
 
 export function sharedWorkPath(destination?: SharedWorkDestination) {
   const fragment = new URLSearchParams();
   if (destination) fragment.set('project', destination.projectId);
   if (destination?.shareId) fragment.set('share', destination.shareId);
+  if (destination?.shareId && destination.discussion)
+    fragment.set('discussion', destination.discussion);
   if (destination?.accepted && destination.shareId)
     fragment.set('accepted', destination.accepted);
   return `/account${fragment.size ? `#${fragment}` : ''}`;
@@ -58,13 +74,16 @@ export function readAccountEntryContinuation() {
     query.delete('error_description');
     query.delete('error_uri');
   }
-  const provided = fragment.get('invitation');
+  const discussionLink =
+    window.location.pathname === '/account' && fragment.has('discussion');
+  const provided = discussionLink ? null : fragment.get('invitation');
   const memberLink =
     provided === null &&
     window.location.pathname === '/account' &&
     (fragment.has('project') ||
       fragment.has('share') ||
-      fragment.has('accepted'));
+      fragment.has('accepted') ||
+      discussionLink);
   const destination = memberLink ? sharedWorkDestination(fragment) : undefined;
   let invitation: string | undefined;
   let shareId = boundedId(fragment.get('share'));
@@ -119,7 +138,8 @@ export function readAccountEntryContinuation() {
     candidate && /^[A-Za-z0-9_-]{16,256}$/.test(candidate)
       ? candidate
       : undefined;
-  if (provided || candidate || authenticationError)
+  const invalidDiscussion = discussionLink && !destination;
+  if (provided || candidate || authenticationError || invalidDiscussion)
     window.history.replaceState(
       null,
       '',
@@ -128,6 +148,7 @@ export function readAccountEntryContinuation() {
   return {
     ...(invitation && shareId ? { invitationShareId: shareId } : {}),
     ...(destination ? { destination } : {}),
+    ...(invalidDiscussion ? { invalidDiscussion: true } : {}),
     invitation,
     resetToken,
     ...(authenticationError ? { authenticationError: true } : {}),

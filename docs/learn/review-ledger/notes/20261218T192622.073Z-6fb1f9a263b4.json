@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"The inbox-swipe.browser.test.tsx change only makes the Task fixture call useHomeTaskStatus and pass taskStatus to buildHomeWorkItems, as the dock does. The page's cold Inbox styles, popover geometry, touch reveal, Snooze, Mark done/Undo, preview-off recovery and 390/1440px claims describe journeys the fixture still covers.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/inbox-swipe.browser.test.tsx"]}
+  ]
+}

@@ -169,6 +169,10 @@ const STATION_SAFETY_KEYS = [
   'confinedNetwork',
   'registryTrust',
   'mcpUiHost',
+  // Whether Station reads files an agent names on the host into chat
+  // storage that every device of the chat can fetch.
+  'chatHostImages',
+  'chatServerLogApproval',
 ] satisfies readonly (keyof AppConfig)[];
 
 /**

@@ -436,6 +436,8 @@
 
     "packages/contracts/src/__tests__/setup-bundle.test.ts",
 
+    "packages/contracts/src/attention-request-instance.ts",
+
     "packages/contracts/src/work-item-provider.ts",
 
     "src-server/services/pull-requests/github-pull-request-provider.ts",
@@ -466,9 +468,13 @@
 
     "src-server/services/projects/work-map.ts",
 
-    "packages/contracts/src/task-write-back.ts",
-
     "packages/contracts/src/installation-analytics.ts",
+
+    "packages/contracts/src/project-shared-task.ts",
+
+    "src-server/services/projects/task-review-module.ts",
+
+    "packages/contracts/src/task-write-back.ts",
 
     "packages/contracts/src/__tests__/task-benchmark.test.ts",
 

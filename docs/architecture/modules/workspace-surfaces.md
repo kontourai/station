@@ -90,7 +90,9 @@ label/route overrides. A flag-gated surface stays registered while
 sidebar when the Chat workspace preview is on.
 [`routing.ts`](../../../src-ui/src/app-shell/routing.ts) parses `/chats/<id>`.
 [`App.tsx`](../../../src-ui/src/App.tsx) waits for preview settings before
-opening Chats or showing Page not found.
+opening Chats. Retired Project Coding links carry their selected conversation
+to project-scoped Chats. With the preview off, the same link opens the
+conversation in the Project dock.
 Developer advertisement uses the device-scoped `device:developer-tools` flag; other
 flags can come from server previews. `hiddenFromNav` removes the sidebar affordance;
 route, palette, badge, and header callers remain independent projections. Parameterized
@@ -112,6 +114,43 @@ resolution) plus sidebar (`PinnedSidebar.test.tsx`), palette, routing, and heade
 arrays, route-to-sidebar switch statements, hard-coded badge copy outside the registry,
 mutable post-construction registration, or treating a contributed renderer declaration
 as navigation authority.
+
+**Route warming.** [`route-preload.ts`](../../../src-ui/src/app-shell/route-preload.ts)
+starts the Automations, Customize and Settings code before the press that opens
+them: once per page in idle time after the first view paints (on Home, after the
+composer), and for one row when a pointer or focus reaches it. Only the sidebar
+imports it, and only at those moments, so it adds nothing before Home's first
+paint. `ROUTE_PRELOADS` in `AppViewContent.tsx` lists the loaders the route
+outlet itself renders, made with
+[`preloadableLazy`](../../../src-ui/src/app-shell/preloadable-lazy.ts), so a
+resolved warm lets the first render commit the page instead of the route
+placeholder. Idle warming is skipped offline and under Save-Data. A failed warm
+is dropped; the route's own boundary owns a failure when the person navigates.
+`route-preload.test.tsx`, `preloadable-lazy.test.tsx` and
+`QuietSidebar.routeWarming.test.tsx` cover the first commit and warm timing.
+
+**Expressive page transitions.** [`route-view-transition.ts`](../../../src-ui/src/app-shell/route-view-transition.ts)
+is the one seam every committed route change passes through:
+`navigationStore` sends its listener notification (and, for a push, the
+`popstate` App derives `currentView` from) through `commitRouteChange`, and
+App's own `popstate` handler does the same. Unless Appearance's Motion is
+Expressive and the device allows motion (`prefersExpressiveMotion()`), it
+applies them at once, as before. Under Expressive, a hop to a
+different `routeSurfaceIdentity` starts `document.startViewTransition` and
+holds those notifications until the browser has captured the outgoing page,
+then applies them in one `flushSync`. The URL and the store's own state still
+change synchronously, and `renderedLocationPathname()` keeps App rendering the
+departing pathname until then. A replaced entry passes no hop, so a redirect
+never animates. The seam itself is small and on the startup path; the held
+state and the transition are
+[`route-view-transition-start.ts`](../../../src-ui/src/app-shell/route-view-transition-start.ts),
+part of the Expressive chunk. `loadComponentMotion`
+([component-motion.ts](../../../src-ui/src/lib/component-motion.ts)) installs
+it in the seam once that chunk has loaded, which `applyMotion` requests when
+Expressive applies (on start for a person who chose it earlier). Until then
+every change applies at once and nothing is held. [Motion](../../design/motion.md#expressive-page-transitions) owns
+the visual contract and the reasons for not using React's `<ViewTransition>`;
+`tests/route-view-transitions.spec.ts` covers it in Chromium only.
 
 ## Keyboard shortcuts
 
@@ -311,9 +350,13 @@ principal currentness and the generation are rechecked before publication.
 **Owner-backed exact open reads (#1363).** The same Task reader now supports a
 fresh personal-only Task/project point read, and the same transcript reader
 supports exact Session metadata and indexed-message event point reads. Hosted
-Task authority is rejected before worker admission. The search route first
-resolves a Project filter given as id or slug to the Project's slug (refusing
-one that names no Project). Transcript owner/tenant and
+Task authority is rejected before worker admission. The search route resolves
+a Project filter against the caller's readable Projects. An unreadable id or
+slug returns the same response as a missing Project. The personal Task worker
+receives the bounded id and slug references for the allowed Projects. A member
+with no readable Projects receives no Task hits. An exact Task open checks
+Project membership again and hides a denied Task behind the missing result.
+Transcript owner/tenant and
 optional project filtering happen in SQL before the search limit; parent
 SessionAuthorization, principal currentness, cancellation and runtime generation
 still gate returned facts. Indexed messages carry an exact `matchedEventId`
@@ -699,14 +742,11 @@ draft, so text never moves between a thread and its channel. A thread link to
 a root older than the loaded history pages back to it, one window per settled
 page, within `PROJECT_ROOM_HISTORY_MAX_PAGES`. Reading only through a thread
 leaves the channel unread until the channel itself is shown. [`ProjectConversationList`](../../../src-ui/src/components/project-conversations/ProjectConversationList.tsx)
-lists a Project's live channels (the server's order) and the Task rooms the
-read-marker summary can read, newest updated first and capped, in one summary
-request per Project ([`useProjectConversationIndex`](../../../src-ui/src/components/project-conversations/useProjectConversationIndex.ts)).
-Unread is the summary's own `unread`; a failed summary keeps the rows at
-normal weight with its own retry. A Task room's working mark is its Task's
-Session in the Project's Running lane (`projectLiveLanes`). Channels have no
-working mark and no row has a mention mark until #4800 and #4799 supply them. The
-sidebar renders it under the expanded Project (lazily, off the shell bundle); a
+lists a Project's live channels in server order. The read-marker summary supplies
+their unread state in one request per Project ([`useProjectConversationIndex`](../../../src-ui/src/components/project-conversations/useProjectConversationIndex.ts)).
+A failed summary keeps the channel rows available with a retry. Channel rows
+can also show mentions and working Agent requests. Task rooms are opened from
+the Project's Tasks view. The sidebar renders it under the expanded Project (lazily, off the shell bundle); a
 phone renders it as the Project page, opens each channel as a full-screen
 conversation and restores the list's scroll position on return
 ([`useListScrollMemory`](../../../src-ui/src/views/project-page/useListScrollMemory.ts)).
@@ -771,7 +811,7 @@ requires current transport and account authority, the exact Task/share and
 Project incarnation, and the member action. `view` admits reads and presence,
 `discuss` admits messages, and `edit` admits edit planning. The account-bound
 allowlist does not admit document batch settlement, attachments, review, memory
-or agent-request leaves in this slice. Discovery reports message and document
+or personal agent requests. Discovery reports message and document
 write availability. A captured membership revision fences delayed effects and
 stream delivery; post-commit membership notifications close stale streams, with
 the 15-second idle check retained. The `task-collaboration` preview reveals
@@ -838,12 +878,29 @@ origin requires a server-recorded admission in the private request journal;
 a client turn prefix alone is insufficient. Abandoned publication holds expire
 after 30 seconds. Each answer pass opens history once and truncates oversized
 text precisely at a code-point boundary within both string and body byte limits.
-The Project shared-work projection continues to publish human messages and the
-document; it excludes agent answers and private execution metadata. The direct
-personal Task room's admitted members can read its published history, including
-room-published agent answers; private Session access remains separate.
-Invited/public agent execution and actual-provider acceptance remain separate
-qualification scopes.
+Shared-work history includes human messages. The Brief has its own document
+read. Shared agent answers require [separate execute checks](../../reference/api.md#shared-task-agent-requests)
+and stay out of general member history. Private Sessions remain separate.
+
+The guest header uses an independent, default-off
+[shared Task presence service](../../../src-server/services/projects/shared-task-presence.ts).
+The [history watch](../../../src-server/routes/projects/shared-task-change-stream.ts)
+sends empty hints. The [guest client](../../../src-ui/src/views/account/guest-task-presence.ts)
+reads a fresh roster, checks the current account and renews only a confirmed
+visit. The [dialog](../../../src-ui/src/views/account/GuestTaskPresence.tsx)
+shows publication-specific labels. The service retains visits in memory and
+rechecks both the observer and each visible person. Ordinary Task room joins,
+past message authors and Project membership never populate this roster.
+
+Only the [human reply box](../../../src-ui/src/views/account/GuestTaskReply.tsx)
+signals typing. After a separate opt-in for a visible visit, the client sends
+a boolean on focused edits, at most once every 2.5 seconds while typing
+continues. It stops on blur, send, empty text or 2.5 seconds of inactivity.
+Restored drafts, Agent prompts and answer comments do not signal. The
+server expires activity after five seconds independently of the 30-second
+visit. The [account check](../../../src-ui/src/views/account/guest-account-authority.ts)
+can group simultaneous checks for the same host and person only before
+dispatch. A check after a response always needs a fresh read.
 
 Immutable output review uses the same room history, rather than a second
 feedback journal. [TaskOutputModule](../../../src-server/services/projects/task-output-module.ts)

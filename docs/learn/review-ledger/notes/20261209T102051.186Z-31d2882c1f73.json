@@ -1,0 +1,13 @@
+{
+  "revision": "f3ec84824f61fbf3a4fa8ebcd383ba9f617b4f49",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the documented tool-access decision path against the tool request fixture and existing setup states. Decline and an available tool retire the displayed request, while a response that still needs setup leaves the request open.","inputs":["src-ui/src/components/profile/ToolRequestsPanel.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the documented tool-access decision path against the tool request fixture and existing setup states. Decline and an available tool retire the displayed request, while a response that still needs setup leaves the request open.","inputs":["src-ui/src/components/profile/ToolRequestsPanel.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the composer and navigation evidence after adding the scoped Inbox read to the fixture. Menu deferral, focus and open behavior remain covered by the real mounted header.","inputs":["src-ui/src/__tests__/HeaderActionsDeferredMenus.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the responsive header geometry evidence and its notification read fixture. The test keeps its original Station-control measurements across connection changes.","inputs":["src-ui/src/__tests__/HeaderActions.connection-reflow.test.tsx"]}
+  ]
+}

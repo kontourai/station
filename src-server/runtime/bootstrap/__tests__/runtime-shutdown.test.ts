@@ -92,6 +92,7 @@ describe('shutdownRuntimeServices', () => {
     const schedulerService = { stop: vi.fn(async () => {}) };
     const orchestrationService = { shutdown: vi.fn(async () => {}) };
     const sshEnvironmentService = { shutdown: vi.fn(async () => {}) };
+    const httpServer = { stop: vi.fn(async () => {}) };
     const voltAgent = { shutdown: vi.fn(async () => {}) };
     const activeAgents = new Map([['default', { id: 'default' }]]);
     const mcpConfigs = new Map([
@@ -110,6 +111,7 @@ describe('shutdownRuntimeServices', () => {
       schedulerService,
       orchestrationService,
       sshEnvironmentService,
+      httpServer,
       voltAgent,
       mcpConfigs,
       retiredMcpConfigs,
@@ -127,6 +129,11 @@ describe('shutdownRuntimeServices', () => {
     expect(orchestrationService.shutdown).toHaveBeenCalledTimes(1);
     expect(sshEnvironmentService.shutdown).toHaveBeenCalledTimes(1);
     expect(voltAgent.shutdown).toHaveBeenCalledTimes(1);
+    // #6654: Station stops its own API server, before the agent framework.
+    expect(httpServer.stop).toHaveBeenCalledTimes(1);
+    expect(httpServer.stop.mock.invocationCallOrder[0]).toBeLessThan(
+      voltAgent.shutdown.mock.invocationCallOrder[0]!,
+    );
     expect(connectionService.dispose).toHaveBeenCalledTimes(1);
     expect(modelCatalog.dispose).toHaveBeenCalledTimes(1);
     expect(mcpConfigs.size).toBe(0);

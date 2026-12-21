@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE } from '@kontourai/station-contracts/orchestration';
 import {
   CONVERSATION_CHECKPOINT_MISSING_CODE,
@@ -40,6 +41,7 @@ import {
   sanitizeRuntimeOptionsForModel,
   updateModelRuntimeOption,
 } from '../../utils/modelCapabilities';
+import { peerRefusal } from '../../views/station/station-health';
 import { AgentModelChip } from '../agent-model/AgentModelChip';
 import { AgentModelPicker } from '../agent-model/AgentModelPicker';
 import { Button } from '../Button';
@@ -423,7 +425,7 @@ export function ConversationStationHandoff({
     } catch {
       setState('error');
       setFeedback(
-        "This browser blocks session storage, so a retry isn't safe. Enable it and try again.",
+        `${currentDeviceNoun().sentenceStart} blocks session storage, so a retry isn't safe. Enable it and try again.`,
       );
       return;
     }
@@ -809,7 +811,10 @@ export function ConversationStationChoice({
           name: string;
           unavailableReason?: string;
         },
-        ...paired,
+        ...paired.map((station) => ({
+          ...station,
+          unavailableReason: peerRefusal(station.readiness),
+        })),
       ].map((station) => (
         <label key={station.id} className="conversation-handoff-dialog__agent">
           <input

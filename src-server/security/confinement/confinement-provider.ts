@@ -47,6 +47,9 @@ import { SessionStartRefusedError } from '../../providers/adapter-shape.js';
  * - `hidden`: trees or files the process may not read at all.
  * - `readable`: trees inside a hidden one that stay readable (the writable
  *   grants are readable without being listed here).
+ * - `readableLinks`: links on the way to a readable tree, inside a hidden
+ *   one, whose own metadata stays readable so a path through them resolves
+ *   (Seatbelt only; #4807).
  *
  * `network` is what the process may reach: `full` is unrestricted; `broker`
  * (#4769) is only the loopback egress broker listening on `brokerPort`
@@ -61,6 +64,7 @@ export interface ConfinementSpawnSpec {
   grants: {
     writable: readonly string[];
     readable: readonly string[];
+    readableLinks?: readonly string[];
     writableFiles?: readonly string[];
     writeDenied?: readonly string[];
     writeDeniedExact?: readonly string[];

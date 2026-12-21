@@ -32,9 +32,10 @@ To browse the local registry fixture:
 ./station registry
 ```
 
-Use the direct plugin install command above or Apps › Discover's preview flow
-to install. The separate registry CLI lacks that consent step; see
-[#2809](https://github.com/kontourai/station/issues/2809).
+Install it with the direct plugin install command above, Apps › Discover's
+preview flow, or `./station registry install demo-layout`. Each previews the
+plugin and installs only what you approve
+([#2809](https://github.com/kontourai/station/issues/2809)).
 
 ## Why Keep This Example
 

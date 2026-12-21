@@ -1112,6 +1112,67 @@ test.each(['invalid_grant', 'invalid_client', 'unauthorized_client'])(
   },
 );
 
+test.each([
+  { expires_in: 3600, label: 'a remote 401', rejected: true },
+  { expires_in: 90, label: 'an early-refresh read', rejected: false },
+])(
+  'a re-sign-in during a forced cooldown lets $label of the fresh token refresh',
+  async ({ expires_in, rejected }) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-23T12:00:00Z'));
+    const provider = await account('human:local:operator');
+    await provider.saveTokens(
+      {
+        access_token: 'retained',
+        refresh_token: 'refresh',
+        token_type: 'Bearer',
+        expires_in: 90,
+        ...issuer,
+      },
+      issuer,
+    );
+    const remote = vi.fn(async () => new Response(null, { status: 503 }));
+    vi.stubGlobal('fetch', remote);
+    // An early-refresh outage records a cooldown for the retained token.
+    expect(await provider.accessToken()).toBe('retained');
+    // A 401 takes its one forced attempt, which retires the account.
+    remote.mockImplementation(async () =>
+      Response.json({ error: 'invalid_grant' }, { status: 400 }),
+    );
+    await expect(provider.accessToken('retained')).rejects.toThrow(
+      'Connect your account',
+    );
+    expect(await provider.tokens()).toBeUndefined();
+    expect(remote).toHaveBeenCalledTimes(2);
+    // The person signs in again well inside the 30-second cooldown.
+    vi.setSystemTime(Date.now() + 5_000);
+    await provider.saveTokens(
+      {
+        access_token: 'fresh',
+        refresh_token: 'fresh-refresh',
+        token_type: 'Bearer',
+        expires_in,
+        ...issuer,
+      },
+      issuer,
+    );
+    remote.mockImplementation(async () =>
+      Response.json({
+        access_token: 'renewed',
+        refresh_token: 'renewed-refresh',
+        token_type: 'Bearer',
+        expires_in: 3600,
+      }),
+    );
+    // The cooldown belongs to the retired token, so the fresh one refreshes.
+    expect(await provider.accessToken(rejected ? 'fresh' : undefined)).toBe(
+      'renewed',
+    );
+    expect(remote).toHaveBeenCalledTimes(3);
+    expect((await provider.tokens())?.access_token).toBe('renewed');
+  },
+);
+
 test('a parallel request refresh between token selection and send uses the current bearer without marking health', async () => {
   const fixture = await proxyAccount();
   const seen: string[] = [];

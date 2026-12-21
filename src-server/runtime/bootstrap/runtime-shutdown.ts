@@ -63,6 +63,7 @@ export async function shutdownRuntimeServices({
   settleSessionExitWrites,
   attachedSessionFollowService,
   consoleBridgeService,
+  httpServer,
   voltAgent,
   mcpConfigs,
   mcpCustody,
@@ -94,6 +95,8 @@ export async function shutdownRuntimeServices({
   settleSessionExitWrites?: () => Promise<void>;
   attachedSessionFollowService?: { stop(): void };
   consoleBridgeService?: { stop(): Promise<void> };
+  /** #6654: Station's API server, stopped before the agent framework. */
+  httpServer?: { stop(): Promise<void> };
   voltAgent?: { shutdown(): Promise<void> };
   mcpConfigs: Map<string, { disconnect(): Promise<void> }>;
   mcpCustody?: MCPLocalConnectionCustody;
@@ -239,6 +242,10 @@ export async function shutdownRuntimeServices({
       'Runtime shutdown cleanup was incomplete.',
     );
   }
+  await attempt(
+    'httpServer.stop',
+    httpServer ? () => httpServer.stop() : undefined,
+  );
   await attempt(
     'voltAgent.shutdown',
     voltAgent ? () => voltAgent.shutdown() : undefined,

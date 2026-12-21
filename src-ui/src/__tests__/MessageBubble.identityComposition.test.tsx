@@ -73,7 +73,6 @@ function renderRow(msg: ChatMessage, liveTurnId?: string) {
         agents={[]}
         chatFontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         onCopy={() => {}}
         owner={{ id: 'casey', label: 'Casey Example' }}
       />,
@@ -451,7 +450,6 @@ describe('assistant avatar engine mark (#3355)', () => {
           agents={agents as never}
           chatFontSize={14}
           showReasoning={false}
-          showToolDetails={false}
           onCopy={() => {}}
           owner={{ id: 'casey', label: 'Casey Example' }}
         />,

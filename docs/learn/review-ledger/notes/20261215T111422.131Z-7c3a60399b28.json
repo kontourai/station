@@ -1,0 +1,13 @@
+{
+  "revision": "e92398f9e81f1ec0432e71497ec84b6054f1000d",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the account-bound Device gate and route handlers after combining the guest presence and reviewed lesson guides. The table separates read-only observation from publishing a visit, replying with discuss access and reading lessons with current source access. Preserved the audience dialog and presence sources.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the presence route against the v1 contract and both independent revocation cases. Presence removes the revoked guest from the roster. Lesson access separately ends when the reader loses membership or the source Task is withdrawn. Neither path grants agent execution.","inputs":["docs/reference/api.md","packages/contracts/src/project-shared-task.ts","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the merged Project shared Task contract. The roster contains publication-specific keys and labels. Show uses a fresh visit, and renewal and hiding require its lease. The separate shared answer reference is unchanged.","inputs":["docs/reference/contracts.md","packages/contracts/src/project-shared-task.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Compared the presence client and history watch with the merged contract. They check the publication and generation, keep visibility opt-in, and distinguish a new visit from commands that require a lease. No change to shared agent request recovery.","inputs":["docs/reference/sdk.md","packages/contracts/src/project-shared-task.ts"]}
+  ]
+}

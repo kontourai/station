@@ -39,7 +39,7 @@ export async function sendFactoryTurn(input: {
             opts.messages[1].content !== prompt
           )
             throw new Error('Unexpected factory context.');
-          text = await generateSharedOllamaText({
+          const response = await generateSharedOllamaText({
             modelId,
             instructions,
             messages: [{ role: 'user', content: prompt }],
@@ -48,7 +48,9 @@ export async function sendFactoryTurn(input: {
               ? AbortSignal.any([opts.signal, signal])
               : signal,
           });
-          if (!text.trim()) throw new Error('Empty model answer.');
+          if (typeof response !== 'string' || !response.trim())
+            throw new Error('Empty model answer.');
+          text = response;
           yield { type: 'text-delta', content: text };
           yield {
             type: 'finish',

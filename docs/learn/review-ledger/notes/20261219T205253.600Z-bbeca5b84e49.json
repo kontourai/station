@@ -1,0 +1,7 @@
+{
+  "revision": "ed0e9f658b3d5add692e20ab205908175a694564",
+
+  "notes": [
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked RequestInspectionDialog.tsx: the only change drops the export keyword from ExactDecisionActions, which is used only in that file. Nothing rendered or claimed here changes.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/components/attention/RequestInspectionDialog.tsx"]}
+  ]
+}

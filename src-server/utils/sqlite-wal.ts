@@ -194,6 +194,20 @@ function applyFixtureSynchronousMode(db: SqliteJournalModeDatabase): void {
   db.exec('PRAGMA synchronous = OFF');
 }
 
+/**
+ * Re-applies the fixture relaxation to a WAL connection after a component it
+ * shares the connection with set `synchronous` itself. Monument's recovery
+ * storage sets and checks FULL on its host connection when it is built, so a
+ * fixture store that builds it later would otherwise pay an fsync on every
+ * commit for the rest of the test (#6671). Production keeps FULL: the switch
+ * is off outside a Vitest worker.
+ */
+export function restoreFixtureSynchronousMode(
+  db: SqliteJournalModeDatabase,
+): void {
+  applyFixtureSynchronousMode(db);
+}
+
 export function applyWalJournalMode(
   db: SqliteJournalModeDatabase,
   options: ApplyWalJournalModeOptions,

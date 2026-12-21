@@ -8,14 +8,25 @@ import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { putProject } from '../../../domain/__tests__/file-storage-test-helpers.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import { ProjectLibraryUploads } from '../../../services/projects/project-library-uploads.js';
 import { ProjectLifecycleService } from '../../../services/projects/project-lifecycle-service.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
 import { createProjectRoutes } from '../projects.js';
 
 const temp = trackTempDirs();
 
-async function harness(options: { previewOn?: boolean } = {}) {
-  let previewOn = options.previewOn ?? true;
+async function harness(
+  options: {
+    previewOn?: boolean;
+    member?: boolean;
+    stuck?: string;
+    duringStop?: (storage: FileStorageAdapter) => Promise<void>;
+    duringScheduleRead?: (storage: FileStorageAdapter) => Promise<void>;
+    failedRemoval?: string;
+    library?: boolean;
+  } = {},
+) {
+  const previewOn = options.previewOn ?? true;
   const home = temp('station-lifecycle-routes-');
   const storage = new FileStorageAdapter(home);
   const projects = new ProjectService(storage);
@@ -36,10 +47,17 @@ async function harness(options: { previewOn?: boolean } = {}) {
     resolveSessionProjectSlug: () => 'atlas',
     interruptTurn: async (threadId) => {
       interrupted.push(threadId);
+      if (threadId === options.stuck) throw new Error('Engine unavailable');
+      if (threadId === 'a1' && options.duringStop)
+        await options.duringStop(storage);
       running.delete(threadId);
     },
+    stopWaitMs: 50,
     pollMs: 1,
   });
+  const library = options.library
+    ? new ProjectLibraryUploads({ homeDir: home })
+    : undefined;
   const jobs = new Map([
     ['digest', 'id-atlas'],
     ['report', 'id-atlas'],
@@ -47,26 +65,32 @@ async function harness(options: { previewOn?: boolean } = {}) {
   ]);
   const app = createProjectRoutes(projects, storage, home, {
     listAgents: async () => [],
+    memberProjectAdmission: async () => (options.member ? null : undefined),
     projectLifecycle: lifecycle,
     projectLifecyclePreview: {
       select: (branches) =>
         previewOn ? branches.enabled() : branches.disabled(),
     },
     projectSchedules: {
-      count: async (projectId) =>
-        [...jobs.values()].filter((id) => id === projectId).length,
-      removeAll: async (projectId) => {
-        let removed = 0;
-        for (const [name, id] of jobs)
-          if (id === projectId) {
-            jobs.delete(name);
-            removed += 1;
-          }
-        return removed;
+      list: async (projectId) => {
+        await options.duringScheduleRead?.(storage);
+        return [...jobs]
+          .filter(([, id]) => id === projectId)
+          .map(([name]) => ({
+            name,
+            provider: 'built-in',
+            unattendedPrincipal: { kind: 'scheduled-job', jobId: `${name}-id` },
+          }));
+      },
+      remove: async (job) => {
+        if (job.name === options.failedRemoval)
+          throw new Error('Schedule unavailable');
+        jobs.delete(job.name);
       },
     },
     countProjectTasks: () => 7,
     countProjectSessions: () => 12,
+    ...(library ? { libraryUploads: library } : {}),
   });
   return {
     app,
@@ -75,9 +99,7 @@ async function harness(options: { previewOn?: boolean } = {}) {
     interrupted,
     jobs,
     lifecycle,
-    setPreview: (on: boolean) => {
-      previewOn = on;
-    },
+    library,
   };
 }
 
@@ -122,31 +144,55 @@ describe('POST /:slug/lifecycle', () => {
     expect(lifecycle.admitTurn({ threadId: 'a1' }).allowed).toBe(true);
   });
 
-  test('with the preview off, Pause and Archive are refused and stop nothing; Resume still lifts a hold', async () => {
-    const { app, running, interrupted, storage, setPreview } = await harness();
-    await app.request('/atlas/lifecycle', post({ action: 'pause' }));
-    running.add('a1');
-    interrupted.length = 0;
-    setPreview(false);
-
-    for (const action of ['pause', 'archive']) {
-      const refused = await app.request('/atlas/lifecycle', post({ action }));
-      expect(refused.status).toBe(404);
-      expect(await json(refused)).toMatchObject({
-        code: 'feature_preview_disabled',
-        previewId: 'project-pause-archive',
-      });
-    }
-    expect(interrupted).toEqual([]);
-    expect(storage.getProject('atlas').lifecycle?.state).toBe('paused');
-
-    const resumed = await app.request(
+  test('Archive and restore work with the preview off, while Pause is refused', async () => {
+    const { app, interrupted, storage } = await harness({ previewOn: false });
+    const refused = await app.request(
       '/atlas/lifecycle',
-      post({ action: 'resume' }),
+      post({ action: 'pause' }),
     );
-    expect(resumed.status).toBe(200);
+    expect(refused.status).toBe(404);
+    expect(await json(refused)).toMatchObject({
+      code: 'feature_preview_disabled',
+      previewId: 'project-pause-archive',
+    });
+    expect(interrupted).toEqual([]);
+
+    const archived = await app.request(
+      '/atlas/lifecycle',
+      post({ action: 'archive' }),
+    );
+    expect(archived.status).toBe(200);
+    expect(storage.getProject('atlas').lifecycle?.state).toBe('archived');
+    expect(interrupted).toEqual(['a1', 'a2', 'a3']);
+
+    const restored = await app.request(
+      '/atlas/lifecycle',
+      post({ action: 'unarchive' }),
+    );
+    expect(restored.status).toBe(200);
     expect(storage.getProject('atlas').lifecycle).toBeUndefined();
   });
+
+  test.each([true, false])(
+    'a member Archive is 404 whether Pause preview is %s',
+    async (previewOn) => {
+      const { app, storage, interrupted } = await harness({
+        previewOn,
+        member: true,
+      });
+      const response = await app.request(
+        '/atlas/lifecycle',
+        post({ action: 'archive' }),
+      );
+      expect(response.status).toBe(404);
+      expect(await json(response)).toEqual({
+        success: false,
+        error: 'Project not found',
+      });
+      expect(storage.getProject('atlas').lifecycle).toBeUndefined();
+      expect(interrupted).toEqual([]);
+    },
+  );
 
   test('refuses an unknown action and an unknown Project', async () => {
     const { app } = await harness();
@@ -183,6 +229,115 @@ describe('POST /:slug/lifecycle', () => {
 });
 
 describe('Delete', () => {
+  test('refuses a member before holding work or removing schedules', async () => {
+    const { app, storage, interrupted, jobs } = await harness({ member: true });
+    const response = await app.request('/atlas', { method: 'DELETE' });
+    expect(response.status).toBe(404);
+    expect(storage.getProject('atlas').lifecycle).toBeUndefined();
+    expect(interrupted).toEqual([]);
+    expect(jobs.size).toBe(3);
+  });
+
+  test('keeps the Project and schedules held until a running chat ends and Delete is retried', async () => {
+    const { app, storage, lifecycle, running, jobs, interrupted } =
+      await harness({ stuck: 'a2' });
+    const response = await app.request('/atlas', { method: 'DELETE' });
+    expect(response.status).toBe(409);
+    expect((await json(response)).error).toContain('still running');
+    expect(storage.getProject('atlas').lifecycle?.state).toBe('paused');
+    expect(lifecycle.admitTurn({ threadId: 'a1' }).allowed).toBe(false);
+    expect([...running]).toEqual(['a2']);
+    expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
+
+    running.delete('a2');
+    expect((await app.request('/atlas', { method: 'DELETE' })).status).toBe(
+      200,
+    );
+    expect((await app.request('/atlas')).status).toBe(404);
+    expect(interrupted).toEqual(['a1', 'a2', 'a3']);
+    expect([...jobs.keys()]).toEqual(['elsewhere']);
+  });
+
+  test('an edit while chats stop preserves the edited Project and all schedules', async () => {
+    const { app, storage, jobs, running } = await harness({
+      duringStop: async (store) => {
+        const revision = store.projectRevision('atlas');
+        await revision.replace({ ...revision.value, name: 'Edited Atlas' });
+      },
+    });
+    const response = await app.request('/atlas', { method: 'DELETE' });
+    expect(running.size).toBe(0);
+    expect(response.status).toBe(409);
+    expect(storage.getProject('atlas').name).toBe('Edited Atlas');
+    expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
+  });
+
+  test('an edit while chats stop keeps the Library files with the edited Project', async () => {
+    const { app, storage, jobs, library } = await harness({
+      library: true,
+      duringStop: async (store) => {
+        const revision = store.projectRevision('atlas');
+        await revision.replace({ ...revision.value, name: 'Edited Atlas' });
+      },
+    });
+    await library!.write('id-atlas', 'notes/brief.md', Buffer.from('brief'));
+    const response = await app.request('/atlas', { method: 'DELETE' });
+    expect(response.status).toBe(409);
+    expect(storage.getProject('atlas').name).toBe('Edited Atlas');
+    expect(
+      (await library!.list('id-atlas')).uploads.map((u) => u.relativePath),
+    ).toEqual(['notes/brief.md']);
+    expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
+  });
+
+  test('Delete removes the counted Library files with the Project', async () => {
+    const { app, library } = await harness({ library: true });
+    await library!.write('id-atlas', 'notes/brief.md', Buffer.from('brief'));
+    const preview = await app.request('/atlas/deletion-preview');
+    expect((await json(preview)).data.removes).toMatchObject({
+      libraryFiles: 1,
+      schedules: 2,
+    });
+    const deleted = await app.request('/atlas', { method: 'DELETE' });
+    expect(deleted.status).toBe(200);
+    expect((await app.request('/atlas')).status).toBe(404);
+    expect((await library!.list('id-atlas')).uploads).toEqual([]);
+  });
+
+  test('a delayed Delete cannot remove a replacement Project using the same slug', async () => {
+    const { app, storage, jobs } = await harness({
+      duringScheduleRead: async (store) => {
+        const project = store.getProject('atlas');
+        await store.deleteProject('atlas');
+        await putProject(store, { ...project, id: 'new-atlas' });
+      },
+    });
+    const response = await app.request('/atlas', { method: 'DELETE' });
+    expect(response.status).toBe(409);
+    expect(storage.getProject('atlas').id).toBe('new-atlas');
+    expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
+  });
+
+  test('a concurrent Resume preserves every schedule when Delete conflicts', async () => {
+    const { app, storage, jobs } = await harness({
+      duringScheduleRead: async (store) => {
+        await new ProjectService(store).setProjectLifecycle('atlas', undefined);
+      },
+    });
+    const response = await app.request('/atlas', { method: 'DELETE' });
+    expect(response.status).toBe(409);
+    expect(storage.getProject('atlas').lifecycle).toBeUndefined();
+    expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
+  });
+
+  test('a failed schedule cleanup leaves Delete committed and still attempts other jobs', async () => {
+    const { app, jobs } = await harness({ failedRemoval: 'digest' });
+    const response = await app.request('/atlas', { method: 'DELETE' });
+    expect(response.status).toBe(200);
+    expect((await app.request('/atlas')).status).toBe(404);
+    expect([...jobs.keys()]).toEqual(['digest', 'elsewhere']);
+  });
+
   test('the preview counts what the delete then removes, stops and keeps', async () => {
     const { app, jobs, running } = await harness();
     const layout = await app.request(

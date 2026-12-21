@@ -33,6 +33,7 @@ import { projectedRuntimeErrorRaw } from '../../utils/chatErrorTranslation';
 import { serverTurnLive } from '../../utils/conversation-activity';
 import { isSessionExecutionActive } from '../../utils/execution';
 import { CHAT_ERROR_MARKER_PREFIX } from '../../utils/sessionFailure';
+import { isStationTransportFailure } from '../../utils/stationTransportFailure';
 import {
   conversationMessageToChatMessage,
   stitchWindowWithLiveEvents,
@@ -45,8 +46,21 @@ import {
   readSequencedLiveTruncation,
   subscribeSequencedLiveEvents,
 } from './sequencedLiveEvents';
+import {
+  getStreamConnectionState,
+  type StreamConnectionState,
+  subscribeStreamConnectionState,
+} from './streamConnectionState';
 import { parseTurnStartedAt } from './turnHandlers';
 import { useSessionEventWindow } from './useSessionEventWindow';
+
+/**
+ * How long after each failed read the next one is made when Station could not
+ * be reached. A request can fail a few seconds before the event stream notices
+ * the same outage; these re-reads cover that interval, and the stream's
+ * reconnect re-reads after it.
+ */
+export const HISTORY_TRANSPORT_RETRY_DELAYS_MS = [1_000, 3_000];
 
 const EMPTY_MESSAGES: ChatMessage[] = [];
 const EMPTY_CHANGED_FILES = new Map<
@@ -465,6 +479,70 @@ export function useActiveChatTranscript(
           }
         : { ...serverWindow, reload: retryHistory },
     [replayHistory, serverWindow, session.id, retryHistory],
+  );
+  /*
+   * A failed read is re-read before it is reported. Nothing else asks again:
+   * the window re-reads only on a history revision, and a reconnect that
+   * replays events instead of sending a snapshot bumps none, so one failed
+   * read used to stand over a transcript the stream was keeping current.
+   *
+   * Two things re-read it: the stream delivering again (Station is reachable
+   * again), and a short timed ladder for a request that could not reach
+   * Station at all. `recovering` is true until both are spent, and callers
+   * report the failure only after that.
+   */
+  const readStream = useCallback(
+    () => getStreamConnectionState(apiBase),
+    [apiBase],
+  );
+  const stream = useSyncExternalStore(
+    subscribeStreamConnectionState,
+    readStream,
+    readStream,
+  );
+  const failedRead = serverWindow.error;
+  const readInFlight = serverWindow.loading;
+  // Re-reads made for the failure that stands, and whether one is in flight.
+  const [rereads, setRereads] = useState({ made: 0, inFlight: false });
+  if (!failedRead && !rereads.inFlight && rereads.made > 0)
+    setRereads({ made: 0, inFlight: false });
+  const reread = useCallback(() => {
+    setRereads((current) => ({ made: current.made + 1, inFlight: true }));
+    void retryHistory().finally(() =>
+      setRereads((current) => ({ ...current, inFlight: false })),
+    );
+  }, [retryHistory]);
+  // The stream state the standing failure has already been re-read under.
+  const rereadStream = useRef<StreamConnectionState>(stream);
+  const streamDelivering =
+    stream.phase === 'receiving' || stream.phase === 'caught-up';
+  const streamRereadOwed = Boolean(
+    failedRead && rereadStream.current !== stream && streamDelivering,
+  );
+  useEffect(() => {
+    if (rereadStream.current === stream) return;
+    // Wait for a read already in flight: only if it fails too is one owed.
+    if (streamRereadOwed && readInFlight) return;
+    rereadStream.current = stream;
+    if (streamRereadOwed) reread();
+  }, [stream, streamRereadOwed, readInFlight, reread]);
+  const timedRetryDelay =
+    failedRead && isStationTransportFailure(failedRead)
+      ? HISTORY_TRANSPORT_RETRY_DELAYS_MS[rereads.made]
+      : undefined;
+  useEffect(() => {
+    if (timedRetryDelay === undefined || readInFlight || streamRereadOwed)
+      return;
+    const timer = setTimeout(reread, timedRetryDelay);
+    return () => clearTimeout(timer);
+  }, [timedRetryDelay, readInFlight, streamRereadOwed, reread]);
+  const recovering = Boolean(
+    failedRead &&
+      (stream.phase === 'interrupted' ||
+        stream.phase === 'receiving' ||
+        streamRereadOwed ||
+        rereads.inFlight ||
+        timedRetryDelay !== undefined),
   );
   // #4266: turns the window holds only as their start and tail; a replay's
   // tape is whole.
@@ -915,9 +993,9 @@ export function useActiveChatTranscript(
           : undefined;
         return {
           ...row,
-          ...(!replay && row.role !== 'system' && !isArrival
-            ? { historyEntry: true }
-            : {}),
+          // A system row (a restart notice, a turn's failure) is history
+          // like any other unless its turn just started or ended here.
+          ...(!replay && !isArrival ? { historyEntry: true } : {}),
           agentSlug: row.sessionId
             ? agentBySessionId.get(row.sessionId)
             : undefined,
@@ -1306,6 +1384,8 @@ export function useActiveChatTranscript(
     events: stitchedEvents,
     enabled,
     catchingUp: !replay && (serverWindow.catchingUp || liveGap),
+    /** `error` is still being re-read; not yet a failure to report. */
+    recovering,
     openTurnProjected,
     messages:
       enabled &&

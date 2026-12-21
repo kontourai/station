@@ -2,7 +2,9 @@ import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display'
 import { curatedModelIdentityByCanonicalId } from '@kontourai/station-contracts/model-inventory';
 import {
   type KeyboardEvent,
+  memo,
   type ReactNode,
+  useDeferredValue,
   useMemo,
   useRef,
   useState,
@@ -36,6 +38,7 @@ import {
 } from '../icons/Glyph';
 import { ModelIcon } from '../icons/ModelIcon';
 import { ModelRuntimeOptionFields } from '../ModelRuntimeOptionFields';
+import { useWarningVisibility } from '../notifications/hidden-warnings';
 import { Empty, FilteredEmpty, SkeletonList } from '../state';
 import { ModelCatalogUnavailableState } from './ModelCatalogUnavailableState';
 import { ModelPickerDialogFrame } from './ModelPickerDialogFrame';
@@ -78,6 +81,172 @@ interface SessionModelPickerProps {
   /** See `ModelPickerDialogFrame`'s `hostTitleId`. */
   hostTitleId?: string;
   connectionLabel?: string;
+}
+
+function moveModelFocus(
+  event: KeyboardEvent<HTMLButtonElement>,
+  direction: -1 | 1 | 'first' | 'last',
+  search: HTMLInputElement | null,
+) {
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+    return;
+  }
+  event.preventDefault();
+  const options = Array.from(
+    event.currentTarget
+      .closest<HTMLElement>('[role="dialog"]')
+      ?.querySelectorAll<HTMLButtonElement>(
+        '.session-model-picker__model-choice:not(:disabled)',
+      ) ?? [],
+  );
+  if (options.length === 0) return;
+  const current = options.indexOf(event.currentTarget);
+  if (current === 0 && event.key === 'ArrowUp') {
+    search?.focus();
+    return;
+  }
+  const next =
+    direction === 'first'
+      ? 0
+      : direction === 'last'
+        ? options.length - 1
+        : (current + direction + options.length) % options.length;
+  options[next]?.focus();
+}
+
+const ModelRow = memo(function ModelRow({
+  model,
+  active,
+  favorite,
+  onChoose,
+  onToggleFavorite,
+  onMoveFocus,
+}: {
+  model: SelectableModel;
+  active: boolean;
+  favorite: boolean;
+  onChoose: (model: SelectableModel) => void;
+  onToggleFavorite: (model: SelectableModel) => void;
+  onMoveFocus: (
+    event: KeyboardEvent<HTMLButtonElement>,
+    direction: -1 | 1 | 'first' | 'last',
+  ) => void;
+}) {
+  const favoriteTarget = model.providerName
+    ? `${model.name} (${model.providerName})`
+    : model.name;
+  return (
+    <div className="session-model-picker__model-row">
+      <button
+        type="button"
+        aria-current={active}
+        disabled={model.available === false}
+        className="session-model-picker__model-choice"
+        onClick={() => onChoose(model)}
+        onKeyDown={(event) =>
+          onMoveFocus(
+            event,
+            event.key === 'Home'
+              ? 'first'
+              : event.key === 'End'
+                ? 'last'
+                : event.key === 'ArrowUp'
+                  ? -1
+                  : 1,
+          )
+        }
+      >
+        <ModelIcon model={model} />
+        <span className="session-model-picker__model-name">{model.name}</span>
+        <small>
+          {[model.engineName, model.providerName, model.stationName]
+            .filter(Boolean)
+            .filter((value, index, values) => values.indexOf(value) === index)
+            .join(' · ')}
+          {model.available === false
+            ? ` · ${model.unavailableReason ?? 'Unavailable'}`
+            : ''}
+        </small>
+        {(model.capabilities?.contextWindow ||
+          model.supportsVision === true ||
+          model.description) && (
+          <small className="session-model-picker__model-metadata">
+            {[
+              model.capabilities?.contextWindow
+                ? `${formatContextWindow(model.capabilities.contextWindow)} context`
+                : undefined,
+              model.supportsVision === true ? 'Vision' : undefined,
+              model.description,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </small>
+        )}
+        {active && (
+          <span
+            className="session-model-picker__model-check"
+            aria-hidden="true"
+          >
+            <CheckGlyph />
+          </span>
+        )}
+      </button>
+      <button
+        type="button"
+        className="session-model-picker__favorite"
+        aria-label={`${favorite ? 'Remove' : 'Add'} ${favoriteTarget} ${favorite ? 'from' : 'to'} favorites`}
+        aria-pressed={favorite}
+        disabled={model.available === false}
+        onClick={() => onToggleFavorite(model)}
+      >
+        <FavoriteGlyph />
+      </button>
+    </div>
+  );
+});
+
+/**
+ * The retained catalog's notice. Hidden, it stays hidden for this catalog
+ * until the models it holds change; a confirmed refresh forgets the choice.
+ */
+function StaleModelCatalogNote({
+  stale,
+  catalog,
+  catalogName,
+  modelKeys,
+}: {
+  stale: boolean;
+  catalog: string;
+  catalogName?: string;
+  modelKeys: readonly string[];
+}) {
+  const { hidden, onHide } = useWarningVisibility(
+    `model-catalog:${catalog}`,
+    stale
+      ? {
+          label: catalogName
+            ? `Models for ${catalogName} could not be refreshed`
+            : 'Models could not be refreshed',
+          fingerprint: JSON.stringify([catalog, [...modelKeys].sort()]),
+        }
+      : null,
+  );
+  if (!stale || hidden) return null;
+  return (
+    <Empty
+      className="session-model-picker__state"
+      variant="compact"
+      label="Model data could not be refreshed"
+      description="Existing models, if shown, may be out of date."
+      action={
+        onHide && (
+          <Button variant="ghost" size="sm" onClick={onHide}>
+            Hide until it changes
+          </Button>
+        )
+      }
+    />
+  );
 }
 
 export function formatContextWindow(tokens: number): string {
@@ -150,11 +319,15 @@ export function SessionModelPicker({
     [preferences.favorites],
   );
   const searchRef = useRef<HTMLInputElement>(null);
-  const scopedModels = agentEngineScoped
-    ? models.filter(
-        (model) => model.executionAgentId === currentExecutionAgentId,
-      )
-    : models;
+  const scopedModels = useMemo(
+    () =>
+      agentEngineScoped
+        ? models.filter(
+            (model) => model.executionAgentId === currentExecutionAgentId,
+          )
+        : models,
+    [agentEngineScoped, models, currentExecutionAgentId],
+  );
   const allModelCount = agentEngineScoped
     ? scopedModels.filter(
         (model) =>
@@ -317,11 +490,15 @@ export function SessionModelPicker({
         : filters.filter((filter) => models.some(filter.matches)),
     [agentEngineScoped, filters, models],
   );
+  // The field shows each key at once; the list follows the deferred query, so
+  // filtering and drawing a large catalog never holds the typed character
+  // back. Everything describing the list reads the same deferred query.
+  const searchQuery = useDeferredValue(query);
   const visibleModels = useMemo(() => {
     const choices = visibleModelChoices(
       scopedModels,
       preferences,
-      query,
+      searchQuery,
       providerFilter === 'current-engine' ? 'all' : providerFilter,
       currentProviderId,
     );
@@ -336,7 +513,7 @@ export function SessionModelPicker({
   }, [
     scopedModels,
     preferences,
-    query,
+    searchQuery,
     providerFilter,
     currentProviderId,
     currentExecutionAgentId,
@@ -345,7 +522,7 @@ export function SessionModelPicker({
   ]);
   const emptyFavorites =
     providerFilter === 'favorites' && visibleModels.length === 0;
-  const emptyTitle = query.trim()
+  const emptyTitle = searchQuery.trim()
     ? 'Nothing matches your search.'
     : capabilityFilters.length > 0
       ? 'No models match these filters.'
@@ -382,113 +559,34 @@ export function SessionModelPicker({
     [visibleModels],
   );
 
+  // Rows receive stable delegates, so a render that changes no row (a search
+  // key, a filter toggle on an unchanged list) skips every row.
+  const rowHandlers = useRef({ selectModel, toggleFavorite });
+  rowHandlers.current = { selectModel, toggleFavorite };
+  const stableRowActions = useMemo(
+    () => ({
+      onChoose: (model: SelectableModel) =>
+        rowHandlers.current.selectModel(model),
+      onToggleFavorite: (model: SelectableModel) =>
+        rowHandlers.current.toggleFavorite(model),
+      onMoveFocus: (
+        event: KeyboardEvent<HTMLButtonElement>,
+        direction: -1 | 1 | 'first' | 'last',
+      ) => moveModelFocus(event, direction, searchRef.current),
+    }),
+    [],
+  );
   const renderModelRow = (model: SelectableModel) => {
     const key = modelChoiceKey(model, currentProviderId);
-    const active = model === selectedModel;
-    const favorite = favoriteKeys.has(key);
-    const favoriteTarget = model.providerName
-      ? `${model.name} (${model.providerName})`
-      : model.name;
     return (
-      <div
-        className="session-model-picker__model-row"
+      <ModelRow
         key={JSON.stringify([model.executionAgentId, key])}
-      >
-        <button
-          type="button"
-          aria-current={active}
-          disabled={model.available === false}
-          className="session-model-picker__model-choice"
-          onClick={() => selectModel(model)}
-          onKeyDown={(event) =>
-            moveModelFocus(
-              event,
-              event.key === 'Home'
-                ? 'first'
-                : event.key === 'End'
-                  ? 'last'
-                  : event.key === 'ArrowUp'
-                    ? -1
-                    : 1,
-            )
-          }
-        >
-          <ModelIcon model={model} />
-          <span className="session-model-picker__model-name">{model.name}</span>
-          <small>
-            {[model.engineName, model.providerName, model.stationName]
-              .filter(Boolean)
-              .filter((value, index, values) => values.indexOf(value) === index)
-              .join(' · ')}
-            {model.available === false
-              ? ` · ${model.unavailableReason ?? 'Unavailable'}`
-              : ''}
-          </small>
-          {(model.capabilities?.contextWindow ||
-            model.supportsVision === true ||
-            model.description) && (
-            <small className="session-model-picker__model-metadata">
-              {[
-                model.capabilities?.contextWindow
-                  ? `${formatContextWindow(model.capabilities.contextWindow)} context`
-                  : undefined,
-                model.supportsVision === true ? 'Vision' : undefined,
-                model.description,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </small>
-          )}
-          {active && (
-            <span
-              className="session-model-picker__model-check"
-              aria-hidden="true"
-            >
-              <CheckGlyph />
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          className="session-model-picker__favorite"
-          aria-label={`${favorite ? 'Remove' : 'Add'} ${favoriteTarget} ${favorite ? 'from' : 'to'} favorites`}
-          aria-pressed={favorite}
-          disabled={model.available === false}
-          onClick={() => toggleFavorite(model)}
-        >
-          <FavoriteGlyph />
-        </button>
-      </div>
+        model={model}
+        active={model === selectedModel}
+        favorite={favoriteKeys.has(key)}
+        {...stableRowActions}
+      />
     );
-  };
-  const moveModelFocus = (
-    event: KeyboardEvent<HTMLButtonElement>,
-    direction: -1 | 1 | 'first' | 'last',
-  ) => {
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-      return;
-    }
-    event.preventDefault();
-    const options = Array.from(
-      event.currentTarget
-        .closest<HTMLElement>('[role="dialog"]')
-        ?.querySelectorAll<HTMLButtonElement>(
-          '.session-model-picker__model-choice:not(:disabled)',
-        ) ?? [],
-    );
-    if (options.length === 0) return;
-    const current = options.indexOf(event.currentTarget);
-    if (current === 0 && event.key === 'ArrowUp') {
-      searchRef.current?.focus();
-      return;
-    }
-    const next =
-      direction === 'first'
-        ? 0
-        : direction === 'last'
-          ? options.length - 1
-          : (current + direction + options.length) % options.length;
-    options[next]?.focus();
   };
 
   const collections = (
@@ -585,12 +683,16 @@ export function SessionModelPicker({
         <SkeletonList count={3} label="Loading models" />
       ) : (
         <>
-          {stale && scopedModels.length > 0 && (
-            <Empty
-              className="session-model-picker__state"
-              variant="compact"
-              label="Model data could not be refreshed"
-              description="Existing models, if shown, may be out of date."
+          {scopedModels.length > 0 && (
+            <StaleModelCatalogNote
+              stale={stale}
+              catalog={
+                currentProviderId ?? currentExecutionAgentId ?? 'station'
+              }
+              catalogName={connectionLabel}
+              modelKeys={scopedModels.map((model) =>
+                modelChoiceKey(model, currentProviderId),
+              )}
             />
           )}
           {scopedModels.length > 0 ? (
@@ -685,10 +787,10 @@ export function SessionModelPicker({
                           ))}
                         </fieldset>
                       )}
-                      {(!agentEngineScoped || query.trim()) && (
+                      {(!agentEngineScoped || searchQuery.trim()) && (
                         <div className="session-model-picker__results-heading">
                           <span>
-                            {query.trim()
+                            {searchQuery.trim()
                               ? 'Search results'
                               : (navigationChoices.find(
                                   (choice) => choice.id === providerFilter,
@@ -699,7 +801,8 @@ export function SessionModelPicker({
                             {visibleModels.length === 1 ? 'model' : 'models'}
                           </span>
                           {visibleModels.length > 0 &&
-                            (query.trim() || capabilityFilters.length > 0) && (
+                            (searchQuery.trim() ||
+                              capabilityFilters.length > 0) && (
                               <Button
                                 variant="ghost"
                                 className="session-model-picker__clear-filters"
@@ -731,14 +834,14 @@ export function SessionModelPicker({
                         )}
                         {visibleModels.length === 0 && (
                           <FilteredEmpty
-                            query={query}
+                            query={searchQuery}
                             noun="models"
                             onClear={browseAllModels}
                             clearLabel="Browse all models"
                             variant="compact"
                             title={emptyTitle}
                             description={
-                              emptyFavorites && !query.trim()
+                              emptyFavorites && !searchQuery.trim()
                                 ? 'Star a model to find it here.'
                                 : ''
                             }

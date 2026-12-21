@@ -26,6 +26,7 @@ import {
   type AttentionRequestInspection,
   type AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
+import { observePeerRequestInstance } from '@kontourai/station-contracts/attention-request-instance';
 import {
   type AutopilotGrant,
   type AutopilotPosture,
@@ -51,6 +52,7 @@ import type {
 } from '@kontourai/station-contracts/conversation-context-boundary';
 import {
   type AcpApprovalControl,
+  deliversAuthoredToolServers,
   ENGINE_CAPABILITY_MATRICES,
   sessionDeliveryChannels,
 } from '@kontourai/station-contracts/engine-capability-matrix';
@@ -143,6 +145,7 @@ import {
   PROVIDER_SESSION_START_FAILED_CODE,
   PROVIDER_SESSION_STARTING_CODE,
   PROVIDER_TURN_IN_PROGRESS_CODE,
+  parseStationSessionToolsRecord,
   readApprovalMode,
   readProviderDurabilityProfile,
   SESSION_AGENT_DISPLAY_NAME_MAX_LENGTH,
@@ -156,6 +159,9 @@ import {
   STATION_CONFINEMENT_GRANTOR_METADATA_KEY,
   STATION_CONFINEMENT_METADATA_KEY,
   STATION_INSTRUCTIONS_TURN_METADATA_KEY,
+  STATION_SESSION_TOOLS_METADATA_KEY,
+  STATION_TOOLS_START_PARAMETER_METADATA_KEY,
+  type StationSessionToolsRecord,
   stripReservedOrchestrationMetadata,
   TASK_BRIEF_COMPOSED_METADATA_KEY,
   TASK_BRIEF_METADATA_KEY,
@@ -263,6 +269,7 @@ import {
   ClientTurnInputConflictError,
   PersonAuthoredTurnRequiredError,
   ProviderTurnEndedError,
+  RelayedTurnRefusedError,
   SendTurnRefusedError,
   SessionStartRefusedError,
 } from '../../providers/adapter-shape.js';
@@ -388,7 +395,6 @@ import {
   ContinuationWorkspaceError,
   legacyWorktreeContinuationRefusal,
 } from '../execution-target/continuation-workspace-error.js';
-import type { FeaturePreviewSelector } from '../feature-previews/feature-preview-registry.js';
 import type {
   AttachFlowEvidenceOptions,
   FlowRunService,
@@ -508,6 +514,16 @@ import {
   type CredentialRecoveryModule,
   createCredentialRecoveryModule,
 } from './credential-recovery-module.js';
+import {
+  DEFAULT_TOOLS_TARGET_APPROVAL_ORIGIN,
+  DEFAULT_TOOLS_TARGET_HOLD_MS,
+  DEFAULT_TOOLS_TARGET_PERSON_REQUIRED_MESSAGE,
+  DEFAULT_TOOLS_TARGET_STALE_MESSAGE,
+  DefaultToolsTargetApprovals,
+  type DefaultToolsTargetAsk,
+  type DefaultToolsTargetOutcome,
+  defaultToolsTargetKeyOf,
+} from './default-tools-target-approval.js';
 import type {
   ConfirmedDelegationDelivery,
   DelegationResultRow,
@@ -530,6 +546,17 @@ import type { EventBus } from './event-bus.js';
 import type { ProjectionSnapshot } from './session-projection-reader.js';
 
 type PendingProjection = { waitForProjection: Promise<ProjectionSnapshot> };
+/** One read model build and what it cost, delivered to every caller (#4992). */
+type SessionReadModelBuild = {
+  stats: {
+    buildMs: number;
+    sample: {
+      projection?: { refreshed: number; reused: number };
+      count?: { refreshed: number; reused: number };
+      threadsConsidered: number;
+    };
+  };
+} & ({ sessions: OrchestrationSessionSummary[] } | { error: unknown });
 
 import {
   type ApprovalContentBinding,
@@ -584,6 +611,7 @@ import {
 import {
   DEFAULT_NO_PROJECT_CHAT_FOLDER,
   prepareNoProjectChatScratch,
+  stationChatFolderClassifier,
 } from './no-project-chat-folder.js';
 import {
   projectRequestAnswerability,
@@ -685,6 +713,10 @@ import {
   MAX_ASSISTANT_TURN_EVENTS,
   type SessionQueryModule,
 } from './session-query-module.js';
+import {
+  ArrivalCoalescer,
+  sessionReadModelCoalescingKey,
+} from './session-read-coalescer.js';
 import {
   SessionReadModelMeasurement,
   type SessionReadModelMeasurementSnapshot,
@@ -1330,11 +1362,12 @@ interface OrchestrationServiceOptions {
    */
   finishedSessionParkAfterMs?: number;
   /**
-   * The `chat-host-images` Feature Preview: host images a settled reply
+   * Chat images from the host (`AppConfig.chatHostImages`, read through
+   * `ChatHostImagesSetting`): while it reads on, host images a settled reply
    * names are copied into the attachment store, and agents are told how to
    * name them. Absent means off.
    */
-  hostImagesPreview?: FeaturePreviewSelector;
+  hostImagesEnabled?: () => boolean;
   /** How often idle sessions are checked. Default {@link IDLE_SESSION_SWEEP_MS}. */
   idleSessionSweepMs?: number;
   /**
@@ -1550,8 +1583,18 @@ interface OrchestrationServiceOptions {
   preToolPolicyReplaced?: (threadId: string) => Promise<boolean>;
   /** #3628: the `coordinator-session` preview; absent reads as off. */
   coordinatorEnabled?: () => boolean;
-  /** The `chat-station-tools` preview; absent reads as off. */
-  chatStationToolsEnabled?: () => boolean;
+  /**
+   * #6067: the Station-wide switch for the default orchestration tools (the
+   * `station-default-tools` preview), read at each start. Absent reads as
+   * off: no start is given a Station tools record.
+   */
+  stationDefaultToolsEnabled?: () => boolean;
+  /**
+   * #6067: how long a tool call waits for the person's answer to a default
+   * tools target question before it is told to wait. Absent: the default
+   * (`DEFAULT_TOOLS_TARGET_HOLD_MS`).
+   */
+  defaultToolsTargetHoldMs?: number;
   resolveSessionAgent?: (
     input: ProviderSessionStartInput,
     captured?: { agentId: string; spec: AgentSpec },
@@ -1701,6 +1744,8 @@ function samePeerPendingRequest(
 ): boolean {
   return (
     a.id === b.id &&
+    a.instanceId === b.instanceId &&
+    a.instanceEventId === b.instanceEventId &&
     a.type === b.type &&
     a.title === b.title &&
     a.eventId === b.eventId &&
@@ -3143,6 +3188,13 @@ export class OrchestrationService {
   private readonly turnProgress: TurnProgressTracker;
   /** Who reads the session read model and what each read costs (#4992). */
   private readonly readModelMeasurement = new SessionReadModelMeasurement();
+  /** Same-authority, same-scope read model builds (#4992). */
+  private readonly readModelCoalescer =
+    new ArrivalCoalescer<SessionReadModelBuild>((build) =>
+      'sessions' in build
+        ? { ...build, sessions: structuredClone(build.sessions) }
+        : build,
+    );
   /** Current running child work plus durable terminal outcomes. */
   /**
    * #2457: a child's running → terminal fold is the background-task settle
@@ -3895,7 +3947,7 @@ export class OrchestrationService {
       },
     );
     this.hostImages = new HostImageTurnCapture({
-      preview: options.hostImagesPreview,
+      enabled: options.hostImagesEnabled,
       eventStore: options.eventStore,
       sessionCwd: (threadId) =>
         this.sessionReadModel.get(threadId)?.cwd ??
@@ -4267,6 +4319,9 @@ export class OrchestrationService {
           !store ||
           ENGINE_CAPABILITY_MATRICES[provider]?.toolServers.state !==
             'session' ||
+          // #6067: an engine that takes only a chat's default tools never
+          // carries a coordinator's, so no successor would gain them.
+          !deliversAuthoredToolServers(ENGINE_CAPABILITY_MATRICES[provider]) ||
           options.coordinatorEnabled?.() !== true ||
           !store.isCoordinatorConversation(conversationId)
         )
@@ -5451,7 +5506,10 @@ export class OrchestrationService {
       captured?.spec,
     );
     const resolved = this.options.resolveSessionAgent
-      ? await this.options.resolveSessionAgent(withCredentialProfile, captured)
+      ? await this.options.resolveSessionAgent(
+          this.withRecordedStationSessionTools(withCredentialProfile),
+          captured,
+        )
       : withCredentialProfile;
     const derivedServer = resolved.agent?.toolServers?.find(
       (server) => server.coordinatorDerived,
@@ -6174,9 +6232,18 @@ export class OrchestrationService {
       Array.from(reported.threadId).length <= ATTENTION_REQUEST_ID_MAX_CHARS
         ? { eventId: reported.eventId, threadId: reported.threadId }
         : undefined;
+    const observationId = `peer-pending-request:${threadId}:${crypto.randomUUID()}`;
     const next = id
       ? {
           id,
+          ...observePeerRequestInstance(
+            input.environmentId,
+            input.taskId,
+            id,
+            observationId,
+            binding?.eventId,
+            current,
+          ),
           ...(isPeerRequestType(reported?.type) ? { type: reported.type } : {}),
           ...(title ? { title: boundedPeerRequestTitle(title) } : {}),
           ...(binding ?? {}),
@@ -6207,7 +6274,7 @@ export class OrchestrationService {
     )
       return false;
     this.projectAndPublishEvent({
-      eventId: `peer-pending-request:${threadId}:${crypto.randomUUID()}`,
+      eventId: observationId,
       provider: session.provider,
       threadId,
       createdAt: new Date().toISOString(),
@@ -6325,55 +6392,111 @@ export class OrchestrationService {
    *
    * `options.purpose` names the caller for the read's telemetry (#4992) and
    * never changes the result.
+   *
+   * Calls with the same authority and scope share one build that started
+   * after each of them arrived ({@link ArrivalCoalescer}); a call that joins
+   * another's build receives its own copy of the result. No result is kept
+   * between builds.
    */
   async listSessionReadModel(
     authority: SessionReadScope,
     options: SessionReadModelReadOptions,
   ): Promise<OrchestrationSessionSummary[]> {
     const startedAt = performance.now();
-    this.initialize();
-    await this.listSessions(INTERNAL_SESSION_READ_SCOPE);
-    let buildMs = 0;
-    const sample: {
-      projection?: { refreshed: number; reused: number };
-      count?: { refreshed: number; reused: number };
-      threadsConsidered: number;
-    } = { threadsConsidered: 0 };
+    // The build reads this copy, so a caller that later changes its own
+    // options cannot change the scope a waiting batch was keyed by.
+    const admitted: SessionReadModelReadOptions = {
+      purpose: options.purpose,
+      ...(options.threadIds ? { threadIds: [...options.threadIds] } : {}),
+      ...(options.newestLimit !== undefined
+        ? { newestLimit: options.newestLimit }
+        : {}),
+      ...(options.selectThreadIds
+        ? { selectThreadIds: options.selectThreadIds }
+        : {}),
+    };
+    const compute = async (
+      signal: AbortSignal | undefined,
+    ): Promise<SessionReadModelBuild> => {
+      const stats: SessionReadModelBuild['stats'] = {
+        buildMs: 0,
+        sample: { threadsConsidered: 0 },
+      };
+      try {
+        return {
+          stats,
+          sessions: await this.buildListedSessionReadModel(
+            authority,
+            admitted,
+            signal,
+            stats,
+          ),
+        };
+      } catch (error) {
+        return { stats, error };
+      }
+    };
+    const key = sessionReadModelCoalescingKey(authority, admitted);
+    let build: SessionReadModelBuild | undefined;
+    let joined = false;
     try {
-      return await this.withListedSessions(
-        authority,
-        (sessions, canRead, projection) => {
-          // Keep worker wait time out of the synchronous fold measurement.
-          const buildStartedAt = performance.now();
-          try {
-            return this.buildSessionReadModel(
-              canRead,
-              options,
-              sample,
-              sessions,
-              projection,
-            );
-          } finally {
-            buildMs += performance.now() - buildStartedAt;
-          }
-        },
-        options.signal,
-      );
+      if (key === undefined) build = await compute(options.signal);
+      else
+        ({ value: build, joined } = await this.readModelCoalescer.run(
+          key,
+          compute,
+          options.signal,
+        ));
+      if ('error' in build) throw build.error;
+      return build.sessions;
     } finally {
-      const endedAt = performance.now();
+      // The caller that received the build itself records its cost; a
+      // caller holding a copy records only its own wait.
+      const reported = !joined && build ? build.stats : undefined;
       this.readModelMeasurement.record({
         purpose: options.purpose,
         scope:
-          options.threadIds ||
-          options.selectThreadIds ||
-          options.newestLimit !== undefined
+          admitted.threadIds ||
+          admitted.selectThreadIds ||
+          admitted.newestLimit !== undefined
             ? 'threads'
             : 'all',
-        totalMs: endedAt - startedAt,
-        buildMs,
-        ...sample,
+        totalMs: performance.now() - startedAt,
+        buildMs: reported?.buildMs ?? 0,
+        joined,
+        ...(reported?.sample ?? { threadsConsidered: 0 }),
       });
     }
+  }
+
+  private async buildListedSessionReadModel(
+    authority: SessionReadScope,
+    options: SessionReadModelReadOptions,
+    signal: AbortSignal | undefined,
+    stats: SessionReadModelBuild['stats'],
+  ): Promise<OrchestrationSessionSummary[]> {
+    this.initialize();
+    await this.listSessions(INTERNAL_SESSION_READ_SCOPE);
+    return this.withListedSessions(
+      authority,
+      (sessions, canRead, projection) => {
+        // Keep worker wait time out of the synchronous fold measurement.
+        const buildStartedAt = performance.now();
+        try {
+          return this.buildSessionReadModel(
+            canRead,
+            options,
+            signal,
+            stats.sample,
+            sessions,
+            projection,
+          );
+        } finally {
+          stats.buildMs += performance.now() - buildStartedAt;
+        }
+      },
+      signal,
+    );
   }
 
   /**
@@ -6388,6 +6511,7 @@ export class OrchestrationService {
   private buildSessionReadModel(
     canRead: (threadId: string) => boolean,
     options: SessionReadModelReadOptions,
+    signal: AbortSignal | undefined,
     sample: {
       projection?: { refreshed: number; reused: number };
       count?: { refreshed: number; reused: number };
@@ -6440,7 +6564,7 @@ export class OrchestrationService {
     const batch = eventStore?.listingProjections(
       readableThreadIds,
       projection,
-      options.signal,
+      signal,
       this.childWork.threadsNeedingHistoricalSeed(readableThreadIds),
       this.conversationActivity?.threadsNeedingSeed(readableThreadIds),
     );
@@ -6500,12 +6624,16 @@ export class OrchestrationService {
       listing?.lineage ??
       eventStore?.conversationLineageForThreads(readableThreadIds);
     const nextWakeUps = listing?.wakeUps ?? eventStore?.nextArmedWakeUps();
-    // #5050: admit the runtime home once per build, and only if some row
-    // asks. Admission walks every path component (`lstat`/`realpath`); per
-    // row it was the read model's largest CPU cost. Never kept across builds,
-    // so each read still admits the home as it is now.
-    let stationHome: string | undefined;
-    const readStationHome = () => (stationHome ??= resolveHomeDir());
+    // #5050: admit the runtime home and canonicalize its scratch roots once
+    // per build, only if some row asks, and each distinct cwd once. These
+    // walk path components (`lstat`/`realpath`); per row they were the read
+    // model's largest CPU cost. Never kept across builds, so each read still
+    // sees the filesystem as it is now.
+    let classifyChatFolder: ((cwd: string) => boolean) | undefined;
+    const isStationChatFolder = (cwd: string) =>
+      (classifyChatFolder ??= stationChatFolderClassifier(resolveHomeDir()))(
+        cwd,
+      );
     return readableThreadIds
       .map((threadId) => {
         // archive#1867: summary facts are queried by their load-bearing
@@ -6553,7 +6681,7 @@ export class OrchestrationService {
           ...(conversationFirstPromptedTurn
             ? { conversationFirstPromptedTurn }
             : {}),
-          readStationHome,
+          isStationChatFolder,
           answerability: this.observeAnswerability(
             threadId,
             (loaded ?? persisted)?.provider,
@@ -6985,52 +7113,6 @@ export class OrchestrationService {
   }
 
   /**
-   * The Station Control server a person's running Session should gain because
-   * its Agent now attaches it (Station tools from chat). The Agent is
-   * re-resolved the way a start resolves it, so the selection, the canonical
-   * server and the Session's own credential scope are the start's. Only a
-   * Session a person owns qualifies: an agent-started Session, a delegated
-   * child or an unowned one never gains tools mid-run. Undefined when the
-   * preview is off, the Agent does not attach Station Control, or anything is
-   * unreadable.
-   */
-  async resolveAgentStationControl(threadId: string) {
-    this.initialize();
-    if (this.options.chatStationToolsEnabled?.() !== true) return undefined;
-    const store = this.options.eventStore;
-    const resolver = this.options.resolveSessionAgent;
-    const session = store?.readSessionByThread(threadId);
-    const principal = this.resolveSessionActingPrincipal(threadId);
-    if (
-      !store ||
-      !resolver ||
-      !session ||
-      !principal ||
-      principal.source !== 'session-owner'
-    )
-      return undefined;
-    const metadata = this.readLatestSessionStartMetadata(threadId);
-    if (!metadata) return undefined;
-    const tenantExecutionContext =
-      this.sessionAuthz.tenantContextFor(threadId) ??
-      session.tenantExecutionContext;
-    const resolved = await resolver({
-      threadId,
-      provider: session.provider,
-      metadata,
-      ...(session.cwd ? { cwd: session.cwd } : {}),
-      ...(tenantExecutionContext ? { tenantExecutionContext } : {}),
-    });
-    if (this.options.chatStationToolsEnabled?.() !== true) return undefined;
-    const current = this.resolveSessionActingPrincipal(threadId);
-    if (current?.source !== 'session-owner' || current.id !== principal.id)
-      return undefined;
-    return resolved.agent?.toolServers?.find(
-      (server) => server.id === 'station-control',
-    );
-  }
-
-  /**
    * #2377 slice C2a: whether Station recorded a start for this session, so a
    * station-control call that names it is a follow-up, not a new session.
    */
@@ -7056,6 +7138,141 @@ export class OrchestrationService {
    */
   firstStartedEngineOfThread(threadId: string): string | undefined {
     return this.firstStartedRecordOfThread(threadId)?.provider;
+  }
+
+  /**
+   * #6067: the Station tools record a start is given, or `undefined` for
+   * none. It is a parameter of the conversation, fixed when it starts:
+   *
+   * - A thread that already started keeps what its first start recorded (a
+   *   restart through dispatch), including nothing.
+   * - A later session of the same conversation (a continuation, a handoff to
+   *   another Agent or engine, a context boundary) carries its predecessor's
+   *   record, and only for the person who owns that predecessor.
+   * - Otherwise only a person's own interactive chat start gets one
+   *   (`isInteractivePersonStart`: the `/chat` route's own derivation, an
+   *   operator or device credential, no agent attribution, no delegation, not
+   *   a resume). A fork is a new conversation, so it is decided this way by
+   *   whoever starts it, never inherited from its source.
+   *
+   * Never for a hosted tenant or an ephemeral session, and never while the
+   * Station-wide switch is off, so that with the switch off a start is
+   * exactly what it was before this record existed. Nothing here reads a
+   * caller-supplied value except the restrict-only start parameter, which
+   * can only turn the tools off.
+   */
+  private stationSessionToolsForStart(
+    publicInput: {
+      threadId: string;
+      metadata?: Record<string, unknown>;
+      resumeCursor?: unknown;
+    },
+    context: Parameters<typeof isInteractivePersonStart>[1] & {
+      tenantExecutionContext?: TenantExecutionContext;
+    },
+    internal:
+      | (Parameters<typeof isInteractivePersonStart>[2] & {
+          ephemeralSessionVisibility?: unknown;
+          conversationIdentity?: { conversationId?: string };
+        })
+      | undefined,
+  ): StationSessionToolsRecord | undefined {
+    if (this.options.stationDefaultToolsEnabled?.() !== true) return undefined;
+    if (
+      context.tenantExecutionContext ||
+      this.options.requireTenantExecutionContext?.()
+    )
+      return undefined;
+    if (internal?.ephemeralSessionVisibility) return undefined;
+    // #6067 review finding 5: a start an agent caused carries no record,
+    // whether it restarts a thread or starts a successor. The resolver
+    // withholds the tools from such a start anyway (its owner-attribution
+    // refusal); this keeps the record itself off it, so "an agent-started
+    // session never has them" holds for the record as well as the delivery.
+    // A bound caller that holds the whole Station Control server and acts
+    // for the owner is not agent-caused in this sense (`verified-bound`);
+    // a chat's default tools never are (`createAgentDispatchActorResolver`).
+    if (
+      effectiveOwnerAttribution(
+        context as Parameters<typeof effectiveOwnerAttribution>[0],
+      ) !== undefined
+    )
+      return undefined;
+    const lineage = this.options.eventStore?.conversationForSession(
+      publicInput.threadId,
+    );
+    const identity = internal?.conversationIdentity?.conversationId;
+    const own = this.firstStartedRecordOfThread(publicInput.threadId);
+    if (own) {
+      // The same owner, and never under another conversation's identity.
+      // Exact principal equality, as the predecessor branch below: a restart
+      // by another principal of the same account gets no record.
+      const owner = this.sessionAuthz.sessionOwnerUserId(publicInput.threadId);
+      if (owner && context.userId && owner !== context.userId) return undefined;
+      if (
+        identity !== undefined &&
+        lineage !== undefined &&
+        identity !== lineage.conversationId
+      )
+        return undefined;
+      return parseStationSessionToolsRecord(
+        own.metadata[STATION_SESSION_TOOLS_METADATA_KEY],
+      );
+    }
+    const predecessor = lineage?.predecessorSessionId;
+    if (predecessor) {
+      const owner = this.sessionAuthz.sessionOwnerUserId(predecessor);
+      if (!owner || owner !== context.userId) return undefined;
+      // As the sibling inherited records (the Task room binding, the Task
+      // brief): only a start made under this conversation's own identity.
+      if (identity === undefined || identity !== lineage?.conversationId)
+        return undefined;
+      return parseStationSessionToolsRecord(
+        this.firstStartedMetadataOfThread(predecessor)?.[
+          STATION_SESSION_TOOLS_METADATA_KEY
+        ],
+      );
+    }
+    if (!isInteractivePersonStart(publicInput, context, internal))
+      return undefined;
+    return {
+      version: 1,
+      tools:
+        publicInput.metadata?.[STATION_TOOLS_START_PARAMETER_METADATA_KEY] ===
+        'none'
+          ? 'none'
+          : 'orchestration',
+    };
+  }
+
+  /**
+   * #6067: put a started thread's own Station tools record back on a start
+   * input rebuilt from stored metadata (recovery, a credential restart),
+   * where the reserved keys were removed. The stored first start is the only
+   * source: a thread that has one gets exactly its record, or none. A thread
+   * with no stored start keeps what `prepareStart` just wrote.
+   */
+  private withRecordedStationSessionTools<
+    T extends { threadId: string; metadata?: Record<string, unknown> },
+  >(input: T): T {
+    const own = this.firstStartedRecordOfThread(input.threadId);
+    if (!own) return input;
+    const record = parseStationSessionToolsRecord(
+      own.metadata[STATION_SESSION_TOOLS_METADATA_KEY],
+    );
+    if (record)
+      return {
+        ...input,
+        metadata: {
+          ...input.metadata,
+          [STATION_SESSION_TOOLS_METADATA_KEY]: record,
+        },
+      };
+    if (input.metadata?.[STATION_SESSION_TOOLS_METADATA_KEY] === undefined)
+      return input;
+    const { [STATION_SESSION_TOOLS_METADATA_KEY]: _dropped, ...metadata } =
+      input.metadata;
+    return { ...input, metadata };
   }
 
   private firstStartedRecordOfThread(
@@ -8957,6 +9174,7 @@ export class OrchestrationService {
             ...(provider ? { provider } : {}),
             ...(summary.displayTitle ? { title: summary.displayTitle } : {}),
             pairedStation: summary.delegation?.environmentKind === 'peer',
+            stationName: summary.delegation?.environmentName?.trim(),
           };
         },
         describeConversation: (threadIds) => {
@@ -10247,6 +10465,39 @@ export class OrchestrationService {
               },
             };
           }
+          // #6067: whether this session has the default orchestration tools,
+          // decided here from server facts and written after the
+          // reserved-key strip removed any caller-supplied record.
+          const stationSessionTools = this.stationSessionToolsForStart(
+            postureInput,
+            context,
+            internal,
+          );
+          if (stationSessionTools) {
+            startInput = {
+              ...startInput,
+              metadata: {
+                ...startInput.metadata,
+                [STATION_SESSION_TOOLS_METADATA_KEY]: stationSessionTools,
+              },
+            };
+          }
+          // Review finding 6: the `stationTools` start parameter is read
+          // above and kept only as that record, so a start with the switch
+          // off stores exactly what it stored before the parameter existed.
+          if (
+            startInput.metadata &&
+            Object.hasOwn(
+              startInput.metadata,
+              STATION_TOOLS_START_PARAMETER_METADATA_KEY,
+            )
+          ) {
+            const {
+              [STATION_TOOLS_START_PARAMETER_METADATA_KEY]: _startParameter,
+              ...withoutStartParameter
+            } = startInput.metadata;
+            startInput = { ...startInput, metadata: withoutStartParameter };
+          }
           if (internal?.parallelWriterDecision) {
             startInput = {
               ...startInput,
@@ -10721,6 +10972,9 @@ export class OrchestrationService {
                             // effect. Turn preparation atomically takes the slot.
                             if (receiverSnapshot)
                               this.options.eventStore?.runnerCapacity.assertAvailable();
+                            // #6067: the route's other decisions for this
+                            // start, decided again beside the folder check.
+                            await context.dispatchCwdAdmission?.confirmStart?.();
                             this.assertDispatchCwdAtSpawn(
                               input,
                               context.dispatchCwdAdmission,
@@ -11309,6 +11563,13 @@ export class OrchestrationService {
        * untrusted-content permission asks about at a Station seam.
        */
       personAnswer?: true;
+      /**
+       * #6067: the answer was typed into one of Station's own apps
+       * (`personTypedRequest`: a person's credential, no agent marker, a
+       * web, desktop or mobile surface). Station's own question about a
+       * chat's default tools is settled by nothing less.
+       */
+      personTypedAnswer?: true;
       serverLogReadDecisionAuthorized?: () => boolean;
       /**
        * Set by the orchestration command route on an `interruptTurn` that
@@ -11757,7 +12018,7 @@ export class OrchestrationService {
               : undefined,
             recoveryNote,
           ].filter((part): part is string => part !== undefined);
-          // The chat-host-images preview's one line, on the same first turn.
+          // The Chat images from the host line, on the same first turn.
           const pendingHostImageGuide =
             current && engineContextFirstTurn && !resumedNativeConversation
               ? await this.hostImages.instructionFor(submittedInput.threadId)
@@ -12891,6 +13152,10 @@ export class OrchestrationService {
                             const settled = boundary.recordDefinitiveRefusal(
                               new Date().toISOString(),
                             );
+                            if (error instanceof RelayedTurnRefusedError)
+                              error.finishAfterSettlement(
+                                settled.kind === 'applied',
+                              );
                             if (settled.kind !== 'applied')
                               throw new SessionTurnStartIndeterminateError();
                             if (turnInput.invocationId)
@@ -12929,6 +13194,10 @@ export class OrchestrationService {
                               turnInput.clientTurnId ??
                               turnInput.threadId,
                           );
+                          if (error instanceof RelayedTurnRefusedError)
+                            error.finishAfterSettlement(
+                              retired.kind === 'applied',
+                            );
                           if (retired.kind !== 'applied') {
                             claimOutcome = 'retain';
                             boundary.indeterminate(new Date().toISOString());
@@ -14072,6 +14341,56 @@ export class OrchestrationService {
               );
             if (command.decision === 'acceptForSession')
               this.serverLogReadGrants.add(command.threadId);
+            this.persistReceipt(receipt);
+            return { receipt, result: undefined };
+          }
+          // #6067: Station's own question about work a chat's default tools
+          // want to start. Only a person's answer through the request route
+          // settles it; it never reaches an adapter.
+          const targetQuestion = this.defaultToolsTargetQuestion(
+            command.threadId,
+            command.requestId,
+          );
+          if (targetQuestion) {
+            // Second review, finding 1: only an answer a person typed into
+            // one of Station's own apps settles it (`personTypedRequest`).
+            // The CLI, another Station's device, a Station Control call and
+            // anything an agent may have sent are refused, whoever they act
+            // for: an agent with a shell can drive each of those.
+            if (
+              context?.personAnswer !== true ||
+              context.personTypedAnswer !== true ||
+              (command.decision !== 'accept' &&
+                command.decision !== 'decline' &&
+                command.decision !== 'cancel')
+            )
+              throw new RequestEventGuardError(
+                'request_event_changed',
+                DEFAULT_TOOLS_TARGET_PERSON_REQUIRED_MESSAGE,
+              );
+            // Finding 2: a question no call waits on, or whose turn has
+            // ended, is stale. Answering it starts nothing; it is closed.
+            if (
+              !this.defaultToolsTargetLive(
+                command.threadId,
+                targetQuestion.event,
+              )
+            ) {
+              this.closeDefaultToolsTarget(
+                command.threadId,
+                targetQuestion.event,
+              );
+              throw new RequestEventGuardError(
+                'request_event_changed',
+                DEFAULT_TOOLS_TARGET_STALE_MESSAGE,
+              );
+            }
+            this.answerDefaultToolsTarget(
+              command.threadId,
+              command.requestId,
+              targetQuestion,
+              command.decision,
+            );
             this.persistReceipt(receipt);
             return { receipt, result: undefined };
           }
@@ -16337,6 +16656,19 @@ export class OrchestrationService {
             });
             continue;
           }
+          if (
+            event.method === 'session.state-changed' &&
+            event.turnObservationLost
+          ) {
+            this.options.logger.warn(
+              'Ignored adapter-provided turn observation loss',
+              {
+                provider: adapter.provider,
+                threadId: event.threadId,
+              },
+            );
+            continue;
+          }
           if (event.method === 'session.stop-settled') {
             // This is an orchestration-owned derivation. Accepting it from an
             // adapter would let an engine label a forced stop cooperative.
@@ -16361,8 +16693,16 @@ export class OrchestrationService {
           const normalizeLifecycle = (
             candidate: CanonicalRuntimeEvent,
           ): CanonicalRuntimeEvent => {
+            // #6671: one bounded projection read serves both folds below. It
+            // is about twenty indexed lookups, and every consumed adapter
+            // event pays it; the two folds read the same synchronous state.
+            const projection =
+              this.options.eventStore
+                ?.listSessionProjectionEvents(adapterEvent.threadId)
+                .map((stored) => stored.payload) ?? [];
             const previousState = this.readCurrentLifecycleState(
               adapterEvent.threadId,
+              projection,
             );
             // archive#3581 review BLOCK 1: `turnIdentityAnchorForEvents`, NOT
             // `activeTurnIdForEvents` — this value is stamped onto the
@@ -16378,11 +16718,7 @@ export class OrchestrationService {
             // that clear, matching what the read-time folds
             // (`deriveLifecycleTransition`/`deriveAgentRunStatus`) compute over
             // the identical bounded projection.
-            const turnIdentityAnchor = turnIdentityAnchorForEvents(
-              this.options.eventStore
-                ?.listSessionProjectionEvents(adapterEvent.threadId)
-                .map((stored) => stored.payload) ?? [],
-            );
+            const turnIdentityAnchor = turnIdentityAnchorForEvents(projection);
             return normalizeCanonicalRuntimeEventLifecycle(
               withAdapterLifecycleStamp(candidate, adapterEvent),
               previousState,
@@ -18113,8 +18449,8 @@ export class OrchestrationService {
 
   /**
    * Ends every session's server log grant and cancels every open log
-   * approval, as when the chat approval preview is turned off: turning it
-   * back on asks the owner again.
+   * approval, as when the `chatServerLogApproval` setting is turned off:
+   * turning it back on asks the owner again.
    */
   revokeServerLogReads(): void {
     this.serverLogReadGrants.clear();
@@ -18196,6 +18532,199 @@ export class OrchestrationService {
         resolve(false);
       }
     });
+  }
+
+  private readonly defaultToolsTargets = new DefaultToolsTargetApprovals();
+
+  /** The stored question `requestId` names, when it is Station's own. */
+  private defaultToolsTargetQuestion(
+    threadId: string,
+    requestId: string,
+  ): { key: string; event: CanonicalRuntimeEvent } | undefined {
+    let current: ReturnType<EventStore['readCurrentRequestEvent']> | undefined;
+    try {
+      current = this.options.eventStore?.readCurrentRequestEvent(
+        threadId,
+        requestId,
+      );
+    } catch {
+      return undefined;
+    }
+    if (current?.state !== 'found') return undefined;
+    const event = current.event.payload as CanonicalRuntimeEvent;
+    const key = defaultToolsTargetKeyOf(event);
+    return key ? { key, event } : undefined;
+  }
+
+  /**
+   * Whether an answer to this question can still start anything: a call is
+   * waiting on it in this process, and the turn it was asked in is still the
+   * chat's running turn.
+   */
+  private defaultToolsTargetLive(
+    threadId: string,
+    opened: CanonicalRuntimeEvent & { requestId?: string },
+  ): boolean {
+    if (!opened.requestId) return false;
+    if (!this.defaultToolsTargets.hasWaiters(opened.requestId)) return false;
+    return (
+      opened.turnId === undefined ||
+      this.activeTurnIdOfThread(threadId) === opened.turnId
+    );
+  }
+
+  /**
+   * Close a question no call is waiting on any more (its call gave up, its
+   * turn ended, or Station restarted), so that answering it later starts
+   * nothing. Its waiters, if any, are told to ask again.
+   */
+  private closeDefaultToolsTarget(
+    threadId: string,
+    opened: CanonicalRuntimeEvent & { requestId?: string },
+  ): void {
+    if (!opened.requestId) return;
+    this.defaultToolsTargets.forget(opened.requestId);
+    try {
+      this.projectAndPublishEvent({
+        eventId: crypto.randomUUID(),
+        provider: opened.provider,
+        threadId,
+        ...(opened.turnId ? { turnId: opened.turnId } : {}),
+        requestId: opened.requestId,
+        createdAt: new Date().toISOString(),
+        method: 'request.resolved',
+        status: 'expired',
+      });
+    } catch (error) {
+      this.options.logger.warn(
+        'Could not close the default tools target question',
+        { threadId, requestId: opened.requestId, error },
+      );
+    }
+  }
+
+  private answerDefaultToolsTarget(
+    threadId: string,
+    requestId: string,
+    question: { key: string; event: CanonicalRuntimeEvent },
+    decision: 'accept' | 'decline' | 'cancel',
+  ): void {
+    const opened = question.event;
+    const persisted = this.projectAndPublishEvent({
+      eventId: crypto.randomUUID(),
+      provider: opened.provider,
+      threadId,
+      ...(opened.turnId ? { turnId: opened.turnId } : {}),
+      requestId,
+      createdAt: new Date().toISOString(),
+      method: 'request.resolved',
+      status:
+        decision === 'accept'
+          ? 'approved'
+          : decision === 'cancel'
+            ? 'cancelled'
+            : 'denied',
+    });
+    if (!persisted)
+      throw new RequestEventGuardError(
+        'request_verification_unavailable',
+        'Station could not record this decision.',
+      );
+    this.defaultToolsTargets.answer(requestId, decision === 'accept');
+  }
+
+  /**
+   * #6067: ask the person, on the calling chat, whether its default tools may
+   * start the work `ask` names, and wait a bounded time for the answer.
+   *
+   * One approval is for one call. It is taken by the call waiting here and
+   * is not kept, so nothing answers a later call but the person. A question
+   * lives only while a call waits on it: when this call stops waiting it
+   * closes the question, and a question an earlier call or process left on
+   * the chat is closed before a new one is put. An answer that arrives for a
+   * question nobody waits on, or whose turn has ended, starts nothing
+   * (`respondToRequest`).
+   *
+   * No approval mode, standing grant or Autopilot grant is read: only
+   * `respondToRequest` from a person records an approval.
+   */
+  async requestDefaultToolsTargetApproval(
+    threadId: string,
+    ask: DefaultToolsTargetAsk,
+    signal?: AbortSignal,
+    holdMs: number = this.options.defaultToolsTargetHoldMs ??
+      DEFAULT_TOOLS_TARGET_HOLD_MS,
+  ): Promise<DefaultToolsTargetOutcome> {
+    const provider = this.threadProviderForPosture(threadId);
+    const store = this.options.eventStore;
+    if (!provider || !store || this.eventConsumptionStopped)
+      return 'unavailable';
+    // A second call for the very same thing while the first still waits
+    // joins its question; only one of them takes the approval.
+    let requestId = this.defaultToolsTargets.openRequestId(threadId, ask.key);
+    if (!requestId) {
+      // Whatever an earlier call or an earlier process left open on this
+      // chat has no call waiting on it. Close it: it must not be answered
+      // in place of the question this call puts.
+      try {
+        for (const stored of store.listUnresolvedRequestEvents(threadId)) {
+          const event = stored.payload as CanonicalRuntimeEvent;
+          if (
+            event.method === 'request.opened' &&
+            defaultToolsTargetKeyOf(event) !== undefined &&
+            !this.defaultToolsTargets.hasWaiters(event.requestId)
+          )
+            this.closeDefaultToolsTarget(threadId, event);
+        }
+      } catch {
+        return 'unavailable';
+      }
+      requestId = crypto.randomUUID();
+      const turnId = this.activeTurnIdOfThread(threadId);
+      let published = false;
+      try {
+        published = this.projectAndPublishEvent({
+          eventId: crypto.randomUUID(),
+          provider,
+          threadId,
+          ...(turnId ? { turnId } : {}),
+          requestId,
+          createdAt: new Date().toISOString(),
+          method: 'request.opened',
+          requestType: 'approval',
+          title: ask.title,
+          ...(ask.description ? { description: ask.description } : {}),
+          approvalOrigin: DEFAULT_TOOLS_TARGET_APPROVAL_ORIGIN,
+          payload: {
+            toolName: ask.toolName,
+            singleCallApproval: true,
+            defaultToolsTarget: { key: ask.key },
+          },
+        });
+      } catch (error) {
+        this.options.logger.warn(
+          'Could not publish the default tools target question',
+          { threadId, requestId, error },
+        );
+      }
+      if (!published) return 'unavailable';
+    }
+    this.defaultToolsTargets.track(requestId, threadId, ask.key);
+    const outcome = await this.defaultToolsTargets.wait(
+      requestId,
+      holdMs,
+      signal,
+    );
+    if (
+      outcome === 'waiting' &&
+      !this.defaultToolsTargets.hasWaiters(requestId)
+    ) {
+      // This call gave up (nobody answered in time, or it was cancelled) and
+      // no other call waits on the question: close it.
+      const open = this.defaultToolsTargetQuestion(threadId, requestId);
+      if (open) this.closeDefaultToolsTarget(threadId, open.event);
+    }
+    return outcome;
   }
 
   private activeTurnIdOfThread(threadId: string): string | undefined {
@@ -19945,6 +20474,54 @@ export class OrchestrationService {
     return true;
   }
 
+  private recordTurnObservationLoss(
+    store: EventStore,
+    terminal: CanonicalRuntimeEvent,
+  ): void {
+    try {
+      const target = store.observationLossTarget(terminal);
+      if (!target) return;
+      const { threadId, provider, turnId, invocationId } = terminal;
+      // A separate append avoids the failed terminal retirement path. Preserve
+      // the original error for the stream owner even if storage is still down.
+      this.publishCanonicalEvent(
+        {
+          method: 'session.state-changed',
+          eventId: `turn-observation-lost:${target.boundaryId}`,
+          provider,
+          threadId,
+          sessionId: threadId,
+          turnId,
+          invocationId,
+          createdAt: new Date().toISOString(),
+          from: 'running',
+          to: 'review_pending',
+          sessionState: 'blocked',
+          transitionSource: 'system_recovery',
+          transitionReason: 'unknown',
+          reason:
+            'Station could not record how this turn ended. Check the result before sending more work.',
+          turnObservationLost: target,
+        },
+        () => {
+          if (
+            store.observationLossTarget(terminal)?.boundaryId !==
+            target.boundaryId
+          )
+            throw new Error(
+              'The accepted turn changed before observation loss could be recorded.',
+            );
+        },
+      );
+    } catch (error) {
+      this.options.logger.warn('Turn observation loss could not be recorded', {
+        threadId: terminal.threadId,
+        turnId: terminal.turnId,
+        error: errorMessage(error),
+      });
+    }
+  }
+
   /**
    * #3561: the append half of {@link publishCanonicalEvent}, in store-before-
    * show order. Before the append runs only what is a pure precondition or
@@ -20011,6 +20588,16 @@ export class OrchestrationService {
       const handles = declaredOutputs.map((admission) => admission.handle);
       this.nativeOutputDeclarations.rollback(handles);
       this.stationControlPullRequests?.rollback(handles);
+      if (
+        this.immediateObservedWrite &&
+        eventStore &&
+        !(error instanceof EventStoreIngressError) &&
+        !isSqliteContentionError(error) &&
+        canonicalTerminalOutcome(projectedEvent) &&
+        this.sessionExecutionCoordinator.ownsTurnEvent(projectedEvent)
+      ) {
+        this.recordTurnObservationLoss(eventStore, projectedEvent);
+      }
       throw error;
     }
     return {
@@ -20528,14 +21115,21 @@ export class OrchestrationService {
     );
   }
 
+  /**
+   * `projection` is the thread's bounded projection payloads when the caller
+   * has just read them; otherwise this reads them.
+   */
   private readCurrentLifecycleState(
     threadId: string,
+    projection?: CanonicalRuntimeEvent[],
   ): SessionLifecycleState | undefined {
     const session = this.sessionReadModel.get(threadId);
     if (!session) return undefined;
-    const events = this.options.eventStore
-      ?.listSessionProjectionEvents(threadId)
-      .map((event) => event.payload);
+    const events =
+      projection ??
+      this.options.eventStore
+        ?.listSessionProjectionEvents(threadId)
+        .map((event) => event.payload);
     return projectSessionLifecycle({ session, events: events ?? [] })
       .lifecycleState;
   }
@@ -20668,7 +21262,14 @@ export class OrchestrationService {
       trackStartedSession: (session, adapter) =>
         this.trackSession(session, adapter),
       logger: this.options.logger,
-      resolveSessionAgent: this.options.resolveSessionAgent,
+      // #6067: recovery starts from stored metadata with the reserved keys
+      // removed, so the thread's own Station tools record is put back.
+      resolveSessionAgent: this.options.resolveSessionAgent
+        ? (input) =>
+            this.options.resolveSessionAgent!(
+              this.withRecordedStationSessionTools(input),
+            )
+        : undefined,
       applyApprovalPosture: (adapter, input) =>
         this.withApprovalPostureForStart(adapter.provider, input),
       // Round 4 (Codex): recovery bypassed the credential pin entirely, so a

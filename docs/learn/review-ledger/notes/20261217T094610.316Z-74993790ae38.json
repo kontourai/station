@@ -1,0 +1,9 @@
+{
+  "revision": "76e9f5ab832c3c7defc914634c1501192607ea67",
+
+  "notes": [
+    {"path":"docs/user/concepts.md","note":"Checked Home Recent work claims: the remote work read error now carries its retained answer time and classified failure for the hidden-warning fingerprint, absent for an access refusal. Work rows, refresh, held-note and remote notes are unchanged; the pages' claims stay accurate.","inputs":["src-ui/src/views/home/useHomeViewModel.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Home Recent work claims: the remote work read error now carries its retained answer time and classified failure for the hidden-warning fingerprint, absent for an access refusal. Work rows, refresh, held-note and remote notes are unchanged; the pages' claims stay accurate.","inputs":["src-ui/src/views/home/useHomeViewModel.ts"]}
+  ]
+}

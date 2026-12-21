@@ -1,0 +1,7 @@
+{
+  "revision": "c60ca5d832769e6ec7d097b9661badf9ee49e1f6",
+
+  "notes": [
+    {"path":"docs/architecture/modules/plugins.md","note":"Registry test now expects meeting-notes 1.2.0 from the reviewed station-plugins catalog 437fbdb; the module doc links the local kontour.json snapshot without pinning versions; no change.","inputs":["docs/architecture/modules/plugins.md","src-server/providers/registries/__tests__/register-manifest-registry.test.ts","src-server/routes/plugins/plugin-home-role-routes.ts"]}
+  ]
+}

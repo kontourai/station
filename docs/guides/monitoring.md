@@ -938,6 +938,16 @@ table choice as a tab on this device. Each person has separate tabs for each
 Station, and re-pairing preserves them. While **Usage by agent** is off, saved
 Agent tabs stay stored but hidden, and an open Agent tab returns to **By day**.
 
+With **Station Fleet** enabled, open **Delegated runs** in Profile, the
+Account preview’s Usage page or Monitoring → Usage. Choose **Group by** to
+compare Stations, outcomes or start dates (UTC). **Runs on** filters to one
+destination. Each task you can read on the connected Station counts once per
+destination. For paired tasks, the sender shows the original task outcome.
+Later replies stay in the conversation. **This Station** includes local
+delegations and tasks received here. The view uses retained dispatch records,
+so it can show a task while its destination is offline. Remote token and cost
+reports stay separate from these counts.
+
 Monitoring → Usage summarizes tokens, costs and the busiest project for the
 selected period and project filter. Choose **Engine** under **Split by** to
 stack the bars by engine. Token shares describe reported tokens in the selected
@@ -1222,7 +1232,7 @@ and the per-engine rules live in
 | Child | Tokens | Cost | Evidence |
 | --- | --- | --- | --- |
 | Station-delegated task (this Station) | Added | Added | A delegate is its own session with its own receipts |
-| Station-delegated task (paired Station) | Not counted | Not counted | Its usage is recorded on the other Station |
+| Station-delegated task (paired Station, named when recorded) | Not counted | Not counted | Its usage is recorded on the other Station |
 | Claude Code subagent | Not counted | Already in the parent's | The SDK documents `result.usage` as main-loop only and `total_cost_usd` as covering Task subagents. A measured run matched both. A subagent's own `total_tokens` equals its last request's size, not its consumption, in recorded transcripts, so it is shown as "last request", never as tokens used |
 | Codex subagent | Added | Not counted | Each child is its own thread; in the recorded collab captures the parent's cumulative total is the sum of its own calls only |
 | Muse workflow subagent | Added | Not counted | In the recorded `muse serve` captures the session's cumulative figures exclude the child's usage |
@@ -1555,7 +1565,6 @@ domain operations, so their totals are not counts of one business action.
 | `station.insight.operations` | Insights queries | `op` |
 | `station.system.operations` | System status/update/resource-posture operations | `op` |
 | `station.uicommand.operations` | UI command operations | `op` |
-| `station.framework_routes.hits` | Requests answered by a VoltAgent framework route group or its `GET /` landing page, attributed by the handler that answered. Requests Station answers, refuses or leaves unmatched are not counted. Each group also writes an info log line, `VoltAgent framework route hit`, on its first hit and then at most every 15 minutes with the hits since | `group`, `method`, `route` (the registered pattern, never the request URL) |
 
 The built-in execution owner records one outcome and one duration for each
 confirmed settlement. A manual run reaches that owner through the route and

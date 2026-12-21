@@ -32,7 +32,9 @@ import { MarkdownRenderer } from '../MarkdownRenderer';
  * and useFeaturePreviewsQuery over fetch), not a mocked flag set: what an
  * enabled, graduated or transitional catalog entry does to a client of this
  * version, and that a chat on another Station follows that Station's choice,
- * the Station its stored copies are fetched from.
+ * the Station its stored copies are fetched from. A graduated Station serves
+ * a `graduated` entry carrying its Chat images from the host setting; an older
+ * one serves its preview entry. The client reads either the same way.
  */
 
 const REF = `sha256-${'c'.repeat(64)}`;
@@ -197,6 +199,48 @@ describe('host images and the Feature Preview catalog', () => {
     await storedCopyShown();
   });
 
+  test('a graduated entry the operator turned off in Settings keeps the old rendering and fetches no copy', async () => {
+    catalogs[HOST] = [
+      { id: 'chat-host-images', enabled: false, graduated: true },
+    ];
+    const { container, client } = renderReply();
+    await catalogSettled(client, HOST);
+    await waitFor(() =>
+      expect(container.querySelector('img')?.getAttribute('src')).toBe(PATH),
+    );
+    expect(reads).not.toContain(`${HOST}/api/attachments/${REF}`);
+  });
+
+  test('a chat on a graduated Station follows that Station’s setting through its graduated entry', async () => {
+    catalogs[HOST] = [
+      { id: 'chat-host-images', enabled: false, graduated: true },
+    ];
+    catalogs[PEER] = [
+      { id: 'chat-host-images', enabled: true, graduated: true },
+    ];
+    renderReply('peer');
+    await storedCopyShown();
+    expect(reads).toContain(`${PEER}/api/attachments/${REF}`);
+    expect(reads).not.toContain(`${HOST}/api/attachments/${REF}`);
+  });
+
+  test('a chat on a graduated Station whose setting is off keeps the old rendering while this host is on', async () => {
+    catalogs[HOST] = [
+      { id: 'chat-host-images', enabled: true, graduated: true },
+    ];
+    catalogs[PEER] = [
+      { id: 'chat-host-images', enabled: false, graduated: true },
+    ];
+    const { container, client } = renderReply('peer');
+    await catalogSettled(client, PEER);
+    await waitFor(() =>
+      expect(container.querySelector('img')?.getAttribute('src')).toBe(PATH),
+    );
+    expect(reads.filter((url) => url.includes('/api/attachments/'))).toEqual(
+      [],
+    );
+  });
+
   test('a transitional entry is dropped by the SDK, so this client would stop showing stored copies', async () => {
     catalogs[HOST] = [
       { id: 'chat-host-images', enabled: true, transitional: true },
@@ -209,6 +253,8 @@ describe('host images and the Feature Preview catalog', () => {
     expect(reads).not.toContain(`${HOST}/api/attachments/${REF}`);
   });
 
+  // An older Station, from before the graduation, still answers with its
+  // preview entry (no `graduated` marker): these two cover that remote.
   test('a chat on another Station shows its stored copy when that Station has the preview on, whatever this host chose', async () => {
     catalogs[HOST] = [{ id: 'chat-host-images', enabled: false }];
     catalogs[PEER] = [{ id: 'chat-host-images', enabled: true }];

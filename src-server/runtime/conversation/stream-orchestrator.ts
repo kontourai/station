@@ -91,7 +91,7 @@ async function requestMcpElicitation(
     type: 'mcp-elicitation-request',
     approvalId,
     inputRequest: form,
-  } as unknown as any);
+  });
   // Registered in the same tick as the inject, before any await, so the
   // answer can never arrive for an id the registry does not hold yet.
   const waiting = context.approvalRegistry.registerForAnswer(approvalId, {
@@ -251,7 +251,7 @@ export function createElicitationCallback(
             ...(guardianReason ? { guardianReason } : {}),
             toolArgs: request.toolArgs,
             purpose: request.purpose,
-          } as unknown as any);
+          });
 
           // Wait for user approval
           const conversationId = getConversationId();

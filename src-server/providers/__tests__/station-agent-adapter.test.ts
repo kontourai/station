@@ -2553,8 +2553,8 @@ describe('StationAgentAdapter', () => {
       const result = await readChatRejectionReason(
         new Response(JSON.stringify({ error: reason }), { status: 409 }),
       );
-      expect(result).toHaveLength(501);
-      expect(result?.endsWith('…')).toBe(true);
+      expect(result?.reason).toHaveLength(501);
+      expect(result?.reason.endsWith('…')).toBe(true);
     });
 
     test('control characters are normalized out of the reason', async () => {
@@ -2568,7 +2568,7 @@ describe('StationAgentAdapter', () => {
           { status: 409 },
         ),
       );
-      expect(result).toBe('line one line two [31mred');
+      expect(result?.reason).toBe('line one line two [31mred');
     });
 
     test('a body that never closes resolves undefined at the deadline instead of hanging', async () => {
@@ -2600,9 +2600,9 @@ describe('StationAgentAdapter', () => {
         }),
         { status: 409 },
       );
-      await expect(readChatRejectionReason(response)).resolves.toBe(
-        'chunked reason',
-      );
+      await expect(readChatRejectionReason(response)).resolves.toMatchObject({
+        reason: 'chunked reason',
+      });
     });
 
     test('a complete JSON prefix followed by a stall is NOT trusted (closure-round MED)', async () => {
@@ -2671,7 +2671,9 @@ describe('StationAgentAdapter', () => {
             { status: 413 },
           ),
         ),
-      ).resolves.toBe('request body too large (limit 5242880 bytes)');
+      ).resolves.toMatchObject({
+        reason: 'request body too large (limit 5242880 bytes)',
+      });
     });
 
     test('reads a structured code with no limit_bytes', async () => {
@@ -2681,7 +2683,7 @@ describe('StationAgentAdapter', () => {
             status: 429,
           }),
         ),
-      ).resolves.toBe('rate_limited');
+      ).resolves.toMatchObject({ reason: 'rate_limited' });
     });
 
     test('still reads a plain string error alongside the structured shape', async () => {
@@ -2694,7 +2696,9 @@ describe('StationAgentAdapter', () => {
             { status: 409 },
           ),
         ),
-      ).resolves.toBe('Agent is not currently launchable.');
+      ).resolves.toMatchObject({
+        reason: 'Agent is not currently launchable.',
+      });
     });
   });
 
@@ -3255,6 +3259,119 @@ test('a retained legacy approval ID cannot resolve or cancel another Session reg
     expect(await answer).toBe(true);
   } finally {
     approvalRegistry.cancelAll();
+    await adapter.stopAll();
+  }
+});
+
+test('#6079: a session grant answers a durable request for the same tool; another tool still asks', async () => {
+  const { eventBus, approvalRegistry } = approvalDeps();
+  const encoder = new TextEncoder();
+  let stream!: ReadableStreamDefaultController<Uint8Array>;
+  const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+    new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          stream = controller;
+        },
+      }),
+      { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+    ),
+  );
+  const durableApproval = (id: string) => ({
+    version: 1 as const,
+    id,
+    toolId: `tool:${id}`,
+    input: 'input',
+    inputDigest: 'digest',
+    deadline: 9_999_999_999_999,
+    revision: '0' as const,
+    state: 'pending' as const,
+    decisionAt: null,
+  });
+  const ids = new Set(['durable-1', 'durable-2', 'durable-3']);
+  const adapter = new StationAgentAdapter({
+    apiBase: 'http://127.0.0.1:0',
+    hasAgent: () => true,
+    fetch: fetchMock,
+    approvalRegistry,
+    eventBus,
+    durable: {
+      enabled: () => true,
+      owns: () => true,
+      snapshot: () => ({ state: 'running', settledAt: null }),
+      frame: () => undefined,
+      approval: (_thread, _turn, id) =>
+        ids.has(id) ? durableApproval(id) : undefined,
+      approvals: () => [...ids].map(durableApproval),
+      publish: () => true,
+      cancel: async () => {},
+      pause: async () => {},
+      retained: () => false,
+    },
+  });
+  const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+  const ask = async (id: string, toolName: string) => {
+    const answer = approvalRegistry.register(id, {
+      metadata: { conversationId: 'A', source: 'runtime', title: toolName },
+    });
+    stream.enqueue(
+      encoder.encode(
+        `data: ${JSON.stringify({
+          type: 'tool-approval-request',
+          approvalId: id,
+          toolName,
+          toolArgs: { path: 'README.md' },
+        })}\n\n`,
+      ),
+    );
+    for (;;) {
+      const [event] = await nextEvents(iterator, 1);
+      if (
+        event?.method === 'request.opened' &&
+        (event as { requestId?: string }).requestId === id
+      )
+        // Boxed: an async function returning the promise would wait on it.
+        return { answer };
+    }
+  };
+  const within = <T>(promise: Promise<T>) =>
+    Promise.race([
+      promise,
+      new Promise<'still waiting'>((resolve) =>
+        setTimeout(() => resolve('still waiting'), 200),
+      ),
+    ]);
+  await adapter.startSession({
+    threadId: 'A',
+    provider: 'station-agent',
+    metadata: { agentId: 'reviewer' },
+  });
+  try {
+    await adapter.sendTurn({
+      threadId: 'A',
+      input: 'Use the repository tools',
+      invocationId: 'A-turn',
+    });
+    const { answer: first } = await ask('durable-1', 'repo_write');
+    await adapter.respondToRequest('A', 'durable-1', 'acceptForSession');
+    expect(await first).toBe(true);
+    // The same tool on the same Session: the grant answers the durable wait.
+    const { answer: covered } = await ask('durable-2', 'repo_write');
+    expect(await within(covered)).toBe(true);
+    expect(approvalRegistry.has('durable-2')).toBe(false);
+    // Control: a tool outside the grant still waits for a person.
+    const { answer: other } = await ask('durable-3', 'repo_delete');
+    expect(await within(other)).toBe('still waiting');
+    expect(approvalRegistry.has('durable-3')).toBe(true);
+  } finally {
+    approvalRegistry.cancelAll();
+    // The fake relay ignores the abort signal; end its stream so the
+    // session's reader settles.
+    try {
+      stream.close();
+    } catch {
+      // Already closed by the reader.
+    }
     await adapter.stopAll();
   }
 });

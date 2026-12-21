@@ -1,0 +1,23 @@
+{
+  "revision": "34e64b296aa80f366b12779c51137fad7ebcf226",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Inbox walkthrough against the mounted partial-read and expired-link cases. The first rendered response chooses the linked tab. Later refreshes preserve the selection, and a settled link shows unavailability without rendering a decision or Wake now.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the Inbox walkthrough against the mounted partial-read and expired-link cases. The first rendered response chooses the linked tab. Later refreshes preserve the selection, and a settled link shows unavailability without rendering a decision or Wake now.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the Inbox walkthrough against the mounted partial-read and expired-link cases. The first rendered response chooses the linked tab. Later refreshes preserve the selection, and a settled link shows unavailability without rendering a decision or Wake now.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the Inbox walkthrough against the mounted partial-read and expired-link cases. The first rendered response chooses the linked tab. Later refreshes preserve the selection, and a settled link shows unavailability without rendering a decision or Wake now.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Inbox walkthrough against the mounted partial-read and expired-link cases. The first rendered response chooses the linked tab. Later refreshes preserve the selection, and a settled link shows unavailability without rendering a decision or Wake now.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the header's badge, navigation and menu behavior against the current scoped attention read. The badge incorporates the same terminal evidence as the Inbox and bell. The mounted cache test exercises a terminal response followed by continuous stale attention and clearing resolved activity.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the header's badge, navigation and menu behavior against the current scoped attention read. The badge incorporates the same terminal evidence as the Inbox and bell. The mounted cache test exercises a terminal response followed by continuous stale attention and clearing resolved activity.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Reviewed the header's badge, navigation and menu behavior against the current scoped attention read. The badge incorporates the same terminal evidence as the Inbox and bell. The mounted cache test exercises a terminal response followed by continuous stale attention and clearing resolved activity.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the Inbox approval delivery path and its exact-request buttons. A confirmed decision feeds the viewer-scoped request evidence. Lifecycle approvals share the same exact event identity as their stored notification, and the mounted test checks settlement, expiry and a different event under the same request ID.","inputs":["src-ui/src/components/notifications/NotificationHistory.tsx"]}
+  ]
+}

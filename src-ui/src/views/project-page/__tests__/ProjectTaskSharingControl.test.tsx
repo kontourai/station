@@ -89,7 +89,7 @@ describe('ProjectTaskSharingControl', () => {
     preview.enabled = false;
     preview.access.mockReset();
     getPublication.mockReset();
-    access.mockReset();
+    access.mockReset().mockReturnValue({ query: {} });
     enablement
       .mockReset()
       .mockReturnValue({ isSuccess: true, data: { enable: 'unavailable' } });
@@ -342,7 +342,7 @@ describe('ProjectTaskSharingControl', () => {
     );
     await screen.findByText('Lin');
     fireEvent.click(screen.getByRole('button', { name: 'Share Task' }));
-    await screen.findByText(/Couldn’t confirm sharing/);
+    await screen.findByText(/Not saved/);
     expect(share).toHaveBeenCalledOnce();
     expect(share.mock.calls[0]![2].review).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -358,11 +358,14 @@ describe('ProjectTaskSharingControl', () => {
       />,
       { wrapper: wrapper() },
     );
-    await waitFor(() => expect(getPublication).toHaveBeenCalledOnce());
-    expect(screen.queryByRole('button', { name: /Share|Revoke/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Share Task' })).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /Share|Revoke/ })).toBeNull();
+    });
+    expect(getPublication).toHaveBeenCalledOnce();
   });
 
-  test('an opaque 404 with no operator enablement keeps Share disabled', async () => {
+  test('an unavailable enablement read keeps Share disabled and opens the Settings fix', async () => {
     getPublication.mockRejectedValue(new StationHttpError(404, 'not found'));
     render(
       <ProjectTaskSharingControl
@@ -373,18 +376,19 @@ describe('ProjectTaskSharingControl', () => {
       />,
       { wrapper: wrapper() },
     );
-    await waitFor(() =>
-      expect(
-        screen
-          .getByRole('button', { name: 'Share' })
-          .getAttribute('aria-description'),
-      ).toBe('Task sharing is unavailable here'),
-    );
     const control = screen.getByRole('button', { name: 'Share' });
-    expect(control.hasAttribute('disabled')).toBe(true);
-    fireEvent.click(control);
+    fireEvent.focus(control);
+    expect(
+      await screen.findByText("Sharing isn't available from here."),
+    ).toBeTruthy();
+    expect(control.getAttribute('aria-disabled')).toBe('true');
+    expect(
+      screen
+        .getByRole('link', { name: 'Sharing settings' })
+        .getAttribute('href'),
+    ).toBe('/settings?view=system&highlight=project-sharing');
     expect(enablement).toHaveBeenCalledWith('example', authority, true);
-    expect(access).not.toHaveBeenCalled();
+    expect(access).not.toHaveBeenCalledWith('example', authority);
     expect(screen.queryByText('Not shared with Project viewers')).toBeNull();
     expect(share).not.toHaveBeenCalled();
   });
@@ -425,10 +429,10 @@ describe('ProjectTaskSharingControl', () => {
       );
       const trigger = await waitFor(() => {
         const button = screen.getByRole('button', { name: 'Share' });
-        expect(button.hasAttribute('disabled')).toBe(false);
+        expect(button.getAttribute('aria-haspopup')).toBe('dialog');
         return button;
       });
-      expect(access).not.toHaveBeenCalled();
+      expect(access).not.toHaveBeenCalledWith('example', authority);
       fireEvent.click(trigger);
       expect(await screen.findByText(/This Task stays private/)).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Share Task' })).toBeNull();
@@ -469,15 +473,14 @@ describe('ProjectTaskSharingControl', () => {
         />,
         { wrapper: wrapper() },
       );
-      if (compact)
-        fireEvent.click(
-          await screen.findByRole('button', { name: 'Sharing unavailable' }),
-        );
+      const trigger = await screen.findByRole('button', {
+        name: compact ? 'Share' : 'Share Task',
+      });
+      fireEvent.focus(trigger);
       expect(
-        await screen.findByText('Unable to check Task sharing'),
+        await screen.findByText("Station couldn't check sharing."),
       ).toBeTruthy();
-      expect(screen.queryByText('Task sharing is unavailable here')).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Share Task' })).toBeNull();
+      expect(trigger.getAttribute('aria-disabled')).toBe('true');
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(
         await screen.findByRole('button', { name: 'Share Task' }),
@@ -512,7 +515,7 @@ describe('ProjectTaskSharingControl', () => {
     const trigger = await screen.findByRole('button', {
       name: 'Shared',
     });
-    expect(access).not.toHaveBeenCalled();
+    expect(access).not.toHaveBeenCalledWith('example', authority);
     fireEvent.click(trigger);
     const button = await screen.findByRole('button', {
       name: 'Copy link',
@@ -584,7 +587,7 @@ describe('ProjectTaskSharingControl', () => {
     );
     const trigger = await waitFor(() => {
       const button = screen.getByRole('button', { name: 'Share' });
-      expect(button.hasAttribute('disabled')).toBe(false);
+      expect(button.getAttribute('aria-haspopup')).toBe('dialog');
       expect(button.getAttribute('aria-description')).toBe('Private Task');
       return button;
     });
@@ -649,7 +652,7 @@ describe('ProjectTaskSharingControl', () => {
   // for the route's validation body (`validate()` on DELETE
   // /:slug/shared-work/:taskId): the notice shows the server's reason, not
   // "Validation failed: shareId …".
-  test('a refused revoke shows the server reason, not the field key', async () => {
+  test('a refused revoke shows the fixed reason and hides transport text', async () => {
     const actual = await vi.importActual<
       typeof import('@kontourai/station-sdk/project-shared-tasks')
     >('@kontourai/station-sdk/project-shared-tasks');
@@ -691,9 +694,11 @@ describe('ProjectTaskSharingControl', () => {
         await screen.findByRole('button', { name: 'Revoke sharing' }),
       );
       await waitFor(() =>
-        expect(screen.getByText(/Invalid uuid/)).toBeTruthy(),
+        expect(
+          screen.getByText('It said: Station refused the sharing change.'),
+        ).toBeTruthy(),
       );
-      expect(screen.queryByText(/Validation failed/)).toBeNull();
+      expect(screen.queryByText(/Validation failed|Invalid uuid/)).toBeNull();
     } finally {
       globalThis.fetch = previous;
     }
@@ -708,7 +713,9 @@ describe('ProjectTaskSharingControl', () => {
       sharedAt: '2026-09-20T01:00:00.000Z',
     };
     getPublication.mockResolvedValue({ kind: 'shared', publication });
-    unshare.mockRejectedValue(new Error('Shared Task not found'));
+    unshare.mockRejectedValue(
+      new StationHttpError(404, 'Shared Task not found'),
+    );
     render(
       <ProjectTaskSharingControl
         slug="example"
@@ -721,7 +728,7 @@ describe('ProjectTaskSharingControl', () => {
       await screen.findByRole('button', { name: 'Revoke sharing' }),
     );
     await waitFor(() => expect(getPublication).toHaveBeenCalledTimes(2));
-    expect(screen.getByText(/Sharing state changed/)).toBeTruthy();
+    expect(await screen.findByText('Not saved')).toBeTruthy();
   });
 
   test('same-slug Project replacement cannot reuse the old review for mutation', async () => {
@@ -773,7 +780,8 @@ describe('ProjectTaskSharingControl', () => {
       />,
       { wrapper: wrapper() },
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Share Task' }));
+    await screen.findByText('Not shared with Project viewers');
+    fireEvent.click(screen.getByRole('button', { name: 'Share Task' }));
     await waitFor(() => expect(share).toHaveBeenCalledOnce());
     authorityState.current = {
       ...authority,
@@ -801,8 +809,8 @@ describe('ProjectTaskSharingControl', () => {
     ).toBeTruthy();
     releaseShare({ kind: 'shared' });
     await waitFor(() => expect(getPublication).toHaveBeenCalledTimes(2));
-    expect(screen.queryByText(/Task shared with Project viewers/)).toBeNull();
-    expect(screen.queryByText(/Sharing state changed/)).toBeNull();
+    expect(screen.queryByText('Saved')).toBeNull();
+    expect(screen.queryByText('Not saved')).toBeNull();
     expect(screen.getByRole('button', { name: 'Share Task' })).toBeTruthy();
   });
 });

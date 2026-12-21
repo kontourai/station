@@ -1,0 +1,7 @@
+{
+  "revision": "6c0248ef3ff8d98852fe8c6b9438d42b5b54f875",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"#5915 follow-up: added one sentence naming the knowledge index's no_embedding_provider request-refusal code among the provider-failure inventory's allowed out-of-scope codes; checked against provider-failure-inventory.test.ts and knowledge-index-routes.ts.","inputs":["docs/reference/contracts.md","scripts/__tests__/provider-failure-inventory.test.ts"]}
+  ]
+}

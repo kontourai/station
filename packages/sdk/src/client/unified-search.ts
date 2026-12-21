@@ -10,8 +10,10 @@ import {
 import {
   type ApiRequestScope,
   type ClientRequestOptions,
+  envelopeErrorCode,
   isApiRequestScope,
   mutateJson,
+  readJsonBody,
 } from './http';
 
 export type UnifiedSearchRequestOptions = ClientRequestOptions & {
@@ -19,11 +21,18 @@ export type UnifiedSearchRequestOptions = ClientRequestOptions & {
 };
 
 export class UnifiedSearchRequestError extends Error {
-  readonly kind: 'unsupported' | 'unavailable';
-  constructor(readonly status: number) {
+  readonly kind: 'unsupported' | 'unavailable' | 'project-not-found';
+  constructor(
+    readonly status: number,
+    code?: string,
+  ) {
     super('Unified search unavailable');
     this.kind =
-      status === 404 || status === 405 ? 'unsupported' : 'unavailable';
+      status === 404 || status === 405
+        ? 'unsupported'
+        : status === 400 && code === 'project_not_found'
+          ? 'project-not-found'
+          : 'unavailable';
   }
 }
 function record(value: unknown): value is Record<string, unknown> {
@@ -266,18 +275,19 @@ async function query<T>(
     const result = await mutateJson(
       `${apiBase}/api/search${path}`,
       'POST',
-      { ...options, readOnly: true },
+      { ...options, readOnly: true, maxResponseBytes: 256 * 1024 },
       JSON.parse(captured),
     );
     status = result.status;
-    if (!result.ok) throw new UnifiedSearchRequestError(status);
-    const wire: unknown = await result.json();
-    if (
-      !record(wire) ||
-      wire.success !== true ||
-      JSON.stringify(wire).length > 256 * 1024 ||
-      !parse(wire.data)
-    )
+    if (!result.ok) {
+      const code =
+        path === '' && status === 400
+          ? envelopeErrorCode(await readJsonBody(result))
+          : undefined;
+      throw new UnifiedSearchRequestError(status, code);
+    }
+    const wire = await readJsonBody(result);
+    if (!record(wire) || wire.success !== true || !parse(wire.data))
       throw new UnifiedSearchRequestError(status);
     return wire.data;
   } catch (error) {

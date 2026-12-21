@@ -571,7 +571,9 @@ test('opening directly into a chat leaves no pending Home mic and closing the do
     ).toBeNull();
     expect(screen.queryByTestId('voice-orb')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Toggle dock' }));
-    const button = await screen.findByRole('button', { name: 'Speak message' });
+    const button = await screen.findByRole('button', {
+      name: 'Dictate message',
+    });
     expect(startListening).not.toHaveBeenCalled();
     fireEvent.click(button);
     expect(startListening).toHaveBeenCalledOnce();
@@ -601,8 +603,90 @@ test('Home yields its start surface to an open dock showing a chat and restores 
   ).toBe('Keep my Home draft');
 });
 
-// #5493: an open dock with no chat in it has no composer of its own, so Home
-// keeps its start surface rather than leaving the page with none.
+const openFleet = (detail = {}) =>
+  fireEvent(
+    window,
+    new CustomEvent('station:manage-fleet', { cancelable: true, detail }),
+  );
+
+test('returning Home restores only the oldest draft and keeps the next available', () => {
+  window.sessionStorage.setItem(
+    'station-home-held-drafts-v2:"ns-1"',
+    JSON.stringify(['First draft', 'Second draft']),
+  );
+  reloadHeldHomeDraftsForTests();
+  renderHomeUnder('ns-1');
+  expect(screen.getByDisplayValue('First draft')).toBeTruthy();
+  expect(
+    screen.getByRole('group', { name: 'Earlier draft' }).textContent,
+  ).toContain('Second draft');
+});
+
+test('visiting Fleet keeps a hidden Home draft without replacing an active chat', () => {
+  state.activeChat = 'chat-1';
+  const home = render(
+    <AuthorityPersistenceContext.Provider
+      value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+    >
+      <HomeWithDockToggle />
+    </AuthorityPersistenceContext.Provider>,
+  );
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'What would you like done?' }),
+    {
+      target: { value: 'Keep this private draft' },
+    },
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Toggle dock' }));
+  expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+  expect(openFleet()).toBe(true);
+  home.unmount();
+  state.dockOpen = false;
+  const other = renderHomeUnder('ns-2');
+  expect(screen.queryByDisplayValue('Keep this private draft')).toBeNull();
+  other.unmount();
+  renderHomeUnder('ns-1');
+  expect(screen.getByDisplayValue('Keep this private draft')).toBeTruthy();
+});
+
+test.each(['projectsLoading', 'projectsError'] as const)(
+  'Fleet keeps a draft in its remembered Project during %s',
+  (read) => {
+    rememberProject('station');
+    state[read] = true;
+    const ui = renderBoth(undefined, { only: 'home' });
+    fireEvent.change(
+      ui.home().getByRole('textbox', { name: 'What would you like done?' }),
+      {
+        target: { value: 'Run in my Project' },
+      },
+    );
+    const request = {};
+    expect(openFleet(request)).toBe(false);
+    expect(request).toEqual({ blocked: 'project' });
+    expect(ui.starts).toHaveLength(0);
+    expect(ui.home().getByDisplayValue('Run in my Project')).toBeTruthy();
+    ui.cleanupListener();
+  },
+);
+
+test('the Station menu takes an unsent Home draft to Fleet without submitting it', () => {
+  state.featurePreviews = [{ id: 'station-fleet-dashboard', enabled: true }];
+  const ui = renderBoth();
+  expect(openFleet()).toBe(true);
+  fireEvent.change(
+    ui.home().getByRole('textbox', { name: 'What would you like done?' }),
+    { target: { value: 'Review my draft' } },
+  );
+  expect(openFleet()).toBe(false);
+  expect(ui.starts.at(-1)?.detail).toMatchObject({
+    initialPrompt: 'Review my draft',
+    handoff: { kind: 'fleet' },
+  });
+  expect(ui.starts.at(-1)?.detail.startWithDefault).not.toBe(true);
+  ui.cleanupListener();
+});
+
 test('Private memory moves the Home draft to the picker without starting it', async () => {
   state.featurePreviews = [{ id: 'private-memory', enabled: true }];
   const ui = renderBoth();
@@ -1335,6 +1419,10 @@ describe('Home and the dock start the same way', () => {
   test.each(['home', 'dock'] as const)(
     'on %s, tapping Runs on opens the Station choice with another Station to run on',
     async (surface) => {
+      state.featurePreviews.push({
+        id: 'station-fleet-dashboard',
+        enabled: true,
+      });
       state.peers = [
         {
           environmentId: 'env-brian-media',
@@ -1345,6 +1433,12 @@ describe('Home and the dock start the same way', () => {
       ];
       const ui = renderBoth();
       const root = surface === 'home' ? screen.getByTestId('home') : ui.dock();
+      fireEvent.change(
+        within(formOf(root)).getByRole('textbox', {
+          name: 'What would you like done?',
+        }),
+        { target: { value: 'Keep my draft' } },
+      );
       fireEvent.click(
         await within(formOf(root)).findByRole('button', {
           name: 'Runs on This Station. Choose where this work runs',
@@ -1356,6 +1450,15 @@ describe('Home and the dock start the same way', () => {
       expect(
         within(menu).getByRole('button', { name: /brian-media/ }),
       ).toBeTruthy();
+      const manage = within(menu).getByRole('button', { name: 'Manage fleet' });
+      if (surface === 'home') {
+        fireEvent.click(manage);
+        expect(ui.starts.at(-1)?.detail).toMatchObject({
+          initialPrompt: 'Keep my draft',
+          handoff: { kind: 'fleet' },
+        });
+        expect(ui.starts.at(-1)?.detail.startWithDefault).not.toBe(true);
+      }
       ui.cleanupListener();
     },
   );

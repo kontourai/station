@@ -163,7 +163,12 @@ export type ThreadUsageDelegateSource =
       provider?: string;
       source: ThreadUsageConversationSource;
     }
-  | { location: 'paired-station'; item: ChildWorkItem; provider?: string };
+  | {
+      location: 'paired-station';
+      stationName?: string;
+      item: ChildWorkItem;
+      provider?: string;
+    };
 
 function validAmount(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -348,6 +353,7 @@ function conversationNode(
         ...(delegate.provider ? { provider: delegate.provider } : {}),
         depth: depth + 1,
         location: 'paired-station' as const,
+        ...(delegate.stationName ? { stationName: delegate.stationName } : {}),
         relation: PAIRED_DELEGATE_USAGE_RELATION,
         children: [],
       };

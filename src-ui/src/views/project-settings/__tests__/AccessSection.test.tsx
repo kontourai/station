@@ -572,7 +572,7 @@ test.each([true, false])(
         : { view: 'feature-previews', highlight: 'feature-previews' },
     );
     fireEvent.click(screen.getByRole('button', { name: 'Browser requests' }));
-    expect(navigation.navigate).toHaveBeenLastCalledWith('/notifications');
+    expect(navigation.navigate).toHaveBeenLastCalledWith('/inbox');
   },
 );
 
@@ -762,7 +762,11 @@ test('a Task invitation requires the original publication and shows only current
   expect(screen.getByText(/messages and files in Project rooms/)).toBeTruthy();
   expect(screen.queryByText(replyCondition)).toBeNull();
   fireEvent.click(screen.getByRole('radio', { name: 'Project admin' }));
-  expect(screen.getByText(/Manage members and shared layouts/)).toBeTruthy();
+  expect(
+    screen.getByText(
+      'Manage members and shared layouts. Only the operator approves browsers.',
+    ),
+  ).toBeTruthy();
   const create = screen.getByRole('button', { name: 'Create link' });
   title = 'Revised release notes';
   fireEvent.click(create);

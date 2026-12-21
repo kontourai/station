@@ -63,11 +63,9 @@ overrides:
   '@voltagent/cli@0.1.21>update-notifier': '-'
   # GitLab's token record and declarations are adapted by the managed patch.
   '@gitlab/gitlab-ai-provider@3.6.1>zod': 4.6.7
-  '@voltagent/a2a-server@2.0.3>zod': 4.6.7
   '@voltagent/scorers@2.1.0>autoevals': 0.6.2
   # These callers select the Zod 4 converter but statically import both names.
   '@voltagent/core@2.10.0 || 2.11.0>zod-from-json-schema-v3': npm:zod-from-json-schema@0.5.6
-  '@voltagent/server-core@2.1.20>zod-from-json-schema-v3': npm:zod-from-json-schema@0.5.6
   # Both core releases and the CLI use uuid.v4() with no arguments.
   '@voltagent/cli@0.1.21>uuid': 11.1.1
   '@voltagent/core@2.10.0 || 2.11.0>uuid': 11.1.1
@@ -133,7 +131,6 @@ overrides:
   express-rate-limit>ip-address: ^10.5.1
   socks>ip-address: ^10.5.1
   "@kontourai/bearing>csv-parse": ^7.0.2
-  "@voltagent/server-hono>@hono/node-server": 2.1.11
   cacache@20>glob: ^14.0.3
   cacache@21: ^21.0.2
 patchedDependencies:
@@ -147,7 +144,6 @@ patchedDependencies:
   "js-yaml@3.15.2": patches/js-yaml-3.15.2-argparse2-cli.patch
   "@voltagent/core@2.10.0": patches/voltagent-core-2.10.0.patch
   "@voltagent/core@2.11.0": patches/voltagent-core-2.11.0.patch
-  "@voltagent/server-hono@2.0.14": patches/voltagent-server-hono-2.0.14.patch
 strictPeerDependencies: true
 enableGlobalVirtualStore: false
 # Managed bootstrap owns install, exact-hook preflight, and artifact proofs.

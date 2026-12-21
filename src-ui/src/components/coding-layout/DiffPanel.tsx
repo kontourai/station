@@ -51,6 +51,7 @@ import {
   emitDiffCommitPerformanceMark,
 } from '../../performance/interactive-workspace-performance-hooks';
 import { usePaneHeadSlots } from '../../workspace-panes/PaneHeadSlots';
+import { ArrowDownGlyph } from '../icons/Glyph';
 import { SkeletonBlock } from '../state';
 import {
   CollapseAllGlyph,
@@ -756,7 +757,7 @@ export function ObservedDiffPanel({
           }}
         >
           <span aria-hidden="true" className="diff-file-collapse-toggle__icon">
-            ▾
+            <ArrowDownGlyph />
           </span>
         </button>
       );

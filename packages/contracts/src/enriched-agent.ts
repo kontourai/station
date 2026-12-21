@@ -4,6 +4,7 @@ import type {
   AgentGuardrails,
   AgentSource,
   AgentSpec,
+  AgentStationToolsConfig,
   AgentTools,
   AgentUIConfig,
   DelegationDeniedCommandCatalog,
@@ -14,6 +15,7 @@ import type {
   EngineConnectionId,
   EngineId,
 } from './agent-identity.js';
+import type { MODEL_PROVIDER_AMBIGUOUS_CODE } from './model-provider-ambiguous.js';
 import type { AgentOwnershipFinding } from './project-reference-integrity.js';
 import type { ModelOption } from './tool.js';
 
@@ -50,6 +52,13 @@ export interface EnrichedAgentProjection {
   commands?: Record<string, SlashCommand>;
   ui?: AgentUIConfig;
   toolsConfig?: Partial<AgentTools>;
+  /**
+   * #6067: the Agent's effective Station tools server, Station's default
+   * included, so a reader sees what the stored `toolsConfig` leaves unsaid.
+   * Detail reads only. Absent for the Station Agent, which has all of
+   * Station Control, and on a host that predates the field.
+   */
+  stationTools?: AgentStationToolsConfig;
   execution?: AgentExecutionConfig;
   delegation?: AgentDelegationPolicy;
   /**
@@ -106,6 +115,7 @@ export interface EnrichedAgentProjection {
    * is explanatory prose; consumers must use this descriptor for behaviour.
    */
   unavailableFix?: {
+    code?: typeof MODEL_PROVIDER_AMBIGUOUS_CODE;
     kind:
       | 'model-connection'
       | 'engine-disabled'

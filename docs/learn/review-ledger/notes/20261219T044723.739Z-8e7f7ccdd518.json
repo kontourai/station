@@ -1,0 +1,7 @@
+{
+  "revision": "229d1313a5413f80b2d2cbf61b294727fee5e428",
+
+  "notes": [
+    {"path":"examples/repository-knowledge-graph/README.md","note":"Reviewed the edited limits and recovery sections against graph.mjs (GRAPH_LIMITS 20,000/60,000/64 MiB and graphLimitError text), ingest.mjs (deadline = base + paced write budget, --deadline-minutes, preview reports the plan, deadline stop keeps confirmed writes and says to rerun) and the two new tests; fault injection of the old 2,500-record limit and of a fixed 15-minute deadline without resume text each failed those tests.","inputs":["examples/repository-knowledge-graph/README.md","examples/repository-knowledge-graph/__tests__/repository-knowledge-graph.test.mjs","examples/repository-knowledge-graph/export.mjs","examples/repository-knowledge-graph/graph.mjs","examples/repository-knowledge-graph/ingest.mjs"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "881e054ab060d28a4e158087c3f6e712dd2f44f6",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Re-checked: work-facts only words the running tool and active-chats-state adds optional title fields; the Setup and first-chat guidance is unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/contexts/active-chats-state.ts","src-ui/src/views/home/work-facts.ts"]}
+  ]
+}

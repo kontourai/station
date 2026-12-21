@@ -4,7 +4,10 @@ import type {
   TelemetryTierChoices,
 } from '@kontourai/station-contracts/product-telemetry';
 import { PRODUCT_TELEMETRY_ACKNOWLEDGEMENT_PROTOCOL } from '@kontourai/station-contracts/product-telemetry';
-import type { ProjectMetadata } from '@kontourai/station-contracts/project';
+import type {
+  ProjectConfig,
+  ProjectMetadata,
+} from '@kontourai/station-contracts/project';
 import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
 import { SAFE_MODE_PATH } from '../app-shell/shellBootAdmission';
 import { useStationRoutesPreview } from '../components/connections/useStationRoutes';
@@ -25,10 +28,14 @@ import { AccountPreferencesSection } from './settings/AccountPreferencesSection'
 import { DeveloperFeatures } from './settings/DeveloperFeatures';
 import { SettingsScopeBadge } from './settings/SettingsScopeBadge';
 import './SettingsView.css';
-import { APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE } from '@kontourai/station-contracts/orchestration';
+import {
+  APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE,
+  EXTERNAL_SESSION_HISTORY_PREVIEW,
+} from '@kontourai/station-contracts/orchestration';
 import {
   PROJECT_OVERRIDABLE_APP_SETTING_KEYS,
   type ProjectOverridableAppSettingKey,
+  type ProjectSettingsOverrides,
 } from '@kontourai/station-contracts/project-settings-overrides';
 import {
   authenticatedFetch,
@@ -43,7 +50,15 @@ import {
 import { updateAppLogLevel } from '@kontourai/station-sdk/app-config';
 import { Select } from '@kontourai/ui/react';
 import { useMutation } from '@tanstack/react-query';
-import { type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from 'react';
 import { Button } from '../components/Button';
 import { DesktopSetupAction } from '../components/first-run/DesktopSetupAction';
 import { ThemeToggle } from '../components/header/ThemeToggle';
@@ -104,6 +119,7 @@ import {
   downloadDiagnosticsBundle,
 } from './settings/diagnostics-download';
 import { EnvironmentStatus } from './settings/EnvironmentStatus';
+import { ExternalSessionHistorySettings } from './settings/ExternalSessionHistorySettings';
 import { FeaturePreviewsSection } from './settings/FeaturePreviewsSection';
 import { KeyboardShortcutsSection } from './settings/KeyboardShortcutsSection';
 import { KnowledgeStoreSection } from './settings/KnowledgeStoreSection';
@@ -196,29 +212,6 @@ function fullAccessRefusal(reason: unknown): string | undefined {
 }
 
 export const SETTINGS_SAVE_DEADLINE_MS = 30_000;
-
-/**
- * How long the save path waits for the saved project's record to be re-read
- * before clearing the override draft anyway.
- *
- * The write has already landed when this runs, so the wait only decides what
- * the row shows next. It is its own, much shorter deadline rather than a
- * second use of the save deadline above, and it must have one at all because
- * it runs AFTER the save deadline's race has been decided — a refetch that
- * never settles would otherwise leave `Save` spinning with nothing left to
- * wait for.
- *
- * What the timeout costs, stated honestly: when the refetch is merely SLOW
- * the draft clears against a record this page has not re-read, and the
- * stale value shows until it lands. A FAILED refetch does not go through the
- * timeout at all — `invalidateQueries` resolves once its refetches settle,
- * errors included — but it leaves the same picture: the row goes on showing
- * the pre-save value with no pill and no error, and this page will not say
- * the save happened until something else refetches the project. That is
- * still the better outcome against a Save button that never releases, but
- * it is a real gap, not a flicker.
- */
-const SETTINGS_OVERRIDE_REFETCH_DEADLINE_MS = 3_000;
 
 export interface SettingsViewProps {
   onBack: () => void;
@@ -314,11 +307,25 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     previews.data?.some(
       ({ id, enabled }) => id === 'settings-overview' && enabled,
     ) === true;
+  // The System sharing row renders only while its Feature Preview is on.
+  const projectSharingSetting =
+    previews.data?.some(
+      ({ id, enabled }) => id === 'project-sharing-setting' && enabled,
+    ) === true;
+  const previewsPending = previews.data === undefined && previews.isPending;
   // Older hosts always report workload status but refuse writes while the
   // former preview is off. Drop this check when those hosts age out.
   const budgetEditorAvailable =
     previews.data?.every(
       ({ id, enabled }) => id !== 'workload-budget-settings' || enabled,
+    ) === true;
+  // Third-party history graduated to a setting. Only a host that serves it
+  // lists the retired preview as graduated; an older one keeps its switch in
+  // Feature previews instead.
+  const externalHistorySettingServed =
+    previews.data?.some(
+      ({ id, graduated }) =>
+        id === EXTERNAL_SESSION_HISTORY_PREVIEW && graduated === true,
     ) === true;
   const stationAccess = settingsStationAccess(observation);
   const stationReadOnly = stationAccess !== 'Owner';
@@ -343,15 +350,25 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const projectList: { slug: string; name?: string }[] = Array.isArray(projects)
     ? projects
     : [];
-  const { data: selectedProject } = useScopedProjectQuery(
-    selectedProjectSlug ?? '',
-    {
+  const { data: selectedProject, dataUpdatedAt: projectReadAt } =
+    useScopedProjectQuery(selectedProjectSlug ?? '', {
       enabled: Boolean(selectedProjectSlug),
-    },
-  );
-  const savedOverrides = savedOverridesFor(
-    selectedProjectSlug ? selectedProject : undefined,
-  );
+      refetchOnMount: true,
+    });
+  // The PUT returns the saved Project. Use it only for the exact snapshot
+  // we edited. A successful read may reuse the same object, so compare its
+  // fetch generation too.
+  const [confirmed, setConfirmed] = useState<{
+    snapshot: ProjectConfig;
+    readAt: number;
+    overrides: ProjectSettingsOverrides;
+  }>();
+  const savedOverrides =
+    confirmed &&
+    confirmed.snapshot === selectedProject &&
+    confirmed.readAt === projectReadAt
+      ? confirmed.overrides
+      : savedOverridesFor(selectedProjectSlug ? selectedProject : undefined);
   const updateProject = useUpdateProjectMutation();
   // Asking the SAME route for more provenance, not for different values: the
   // response body stays this Station's config and only the attribution gains
@@ -377,10 +394,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     featureSettings,
     developerToolsEnabled,
     confirmConversationDelete,
-    // #2144 decision 2: these five had a device-settings contract row and no
+    // #2144 decision 2: these had a device-settings contract row and no
     // Settings row, so the in-chat gear was the only place to change them.
-    chatShowReasoning,
-    chatShowToolDetails,
     showEstimatedCosts,
     chatDockAutoHide,
     dockSlotPlacement,
@@ -452,8 +467,13 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         clearHighlightOnNavigate: true,
       },
     );
-  const configJson = JSON.stringify(config);
-  const baselineJson = JSON.stringify(savedConfig);
+  // Keyed on the objects: a search key or an unrelated state write
+  // re-renders the page without serializing either config again.
+  const configJson = useMemo(() => JSON.stringify(config), [config]);
+  const baselineJson = useMemo(
+    () => JSON.stringify(savedConfig),
+    [savedConfig],
+  );
   const hasChanges =
     configJson !== baselineJson || telemetryConsentRevision !== null;
   const overrideDelta = projectOverrideDelta(overrideDraft, savedOverrides);
@@ -548,6 +568,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         experimentalTrustEnabled: developerFeatures.trust,
         experimentalStationRoutesEnabled: stationRoutesEnabled,
         chatWorkspaceEnabled: chatWorkspace,
+        projectSharingSettingEnabled: projectSharingSetting,
       })
     : null;
   const matches =
@@ -595,10 +616,15 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     const entry = SETTINGS_CATALOG.find(
       (candidate) => candidate.id === highlight,
     );
+    // Wait for the previews answer before calling a preview row unavailable.
+    if (entry?.conditional === 'project-sharing-setting' && previewsPending)
+      return;
     if (
       !highlight ||
       !entry ||
-      (entry.conditional === 'chat-workspace' && !chatWorkspace)
+      (entry.conditional === 'chat-workspace' && !chatWorkspace) ||
+      (entry.conditional === 'project-sharing-setting' &&
+        !projectSharingSetting)
     ) {
       if (highlight) {
         const url = new URL(window.location.href);
@@ -758,6 +784,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     developerFeatures.trust,
     stationRoutesEnabled,
     chatWorkspace,
+    previewsPending,
+    projectSharingSetting,
   ]);
 
   // Reconciling the server snapshot with the form is a question about *time*,
@@ -1040,13 +1068,17 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     // BOTH model fields on a project that had set them.
     // Pinned once: the whole settle path below refers to the project this
     // save was for, not to whatever the selector holds by the time it lands.
-    const overrideSlug =
+    const overrideTarget =
       selectedProjectSlug && overrideDirty && selectedProject !== undefined
-        ? selectedProjectSlug
+        ? {
+            slug: selectedProjectSlug,
+            snapshot: selectedProject,
+            readAt: projectReadAt,
+          }
         : undefined;
-    const overrideWrite = overrideSlug
+    const overrideWrite = overrideTarget
       ? updateProject.mutateAsync({
-          slug: overrideSlug,
+          slug: overrideTarget.slug,
           ...buildProjectOverrideUpdate(overrideDelta, savedOverrides),
         })
       : undefined;
@@ -1105,35 +1137,22 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         invalidate(['config']);
         onSaved?.();
       }
-      // The project write settles on its own: it is a different document on a
-      // different route, so it succeeding or failing says nothing about the
-      // Station config write and must not silence or absorb its message.
-      // Keyed on `overrideSlug`, which is defined exactly when
-      // `overrideWrite` is — and unlike it, still carries the project's name.
-      if (overrideSlug && overrideOutcome.status === 'fulfilled') {
-        // Await the project record's refetch BEFORE clearing the draft: the
-        // row falls back to `savedOverrides` the instant the draft goes, and
-        // that read is stale until this settles, so clearing first shows the
-        // pre-save value back at the person who just changed it. Bounded —
-        // see `SETTINGS_OVERRIDE_REFETCH_DEADLINE_MS` for what expiry costs.
-        let refetchTimer: ReturnType<typeof setTimeout> | undefined;
-        try {
-          await Promise.race([
-            invalidate(['projects', overrideSlug]),
-            new Promise<void>((resolve) => {
-              refetchTimer = setTimeout(
-                resolve,
-                SETTINGS_OVERRIDE_REFETCH_DEADLINE_MS,
-              );
-            }),
-          ]);
-        } finally {
-          if (refetchTimer !== undefined) clearTimeout(refetchTimer);
-        }
-        setOverrideDraft({});
-        // The provenance the page renders is computed from the project record
-        // that just changed, so the badges are stale until it is re-read.
-        invalidate(['config']);
+      if (overrideTarget && overrideOutcome.status === 'fulfilled') {
+        const saved: ProjectConfig = overrideOutcome.value;
+        setConfirmed({
+          snapshot: overrideTarget.snapshot,
+          readAt: overrideTarget.readAt,
+          overrides: savedOverridesFor(saved),
+        });
+        // An edit made during the request belongs to the next save.
+        setOverrideDraft((current) => {
+          const remaining = { ...current };
+          for (const key of PROJECT_OVERRIDABLE_APP_SETTING_KEYS) {
+            if (remaining[key] === overrideDraft[key]) delete remaining[key];
+          }
+          return remaining;
+        });
+        void invalidate(['config', 'provenance', overrideTarget.slug]);
       }
       const overrideFailed =
         overrideWrite !== undefined && overrideOutcome.status === 'rejected';
@@ -1273,22 +1292,15 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     </>
   );
 
-  if (!configData || showOverview) {
+  // A failed Station settings read hides only the settings the Station
+  // owns. This device's settings live here and stay usable offline.
+  const stationSettingsUnavailable = !configData && Boolean(configError);
+  if ((!configData && !stationSettingsUnavailable) || showOverview) {
     return renderSettingsFrame(
       showOverview ? (
         <SettingsOverview
           access={stationAccess}
           hrefForSection={hrefForSection}
-        />
-      ) : configError ? (
-        <ErrorState
-          title="Unable to load settings"
-          description={describeReadFailure(configError)}
-          action={
-            <Button size="sm" onClick={retryConfigRead}>
-              Retry
-            </Button>
-          }
         />
       ) : (
         <SkeletonBlock
@@ -1299,9 +1311,33 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       ),
     );
   }
+  const stationGroupVisible = (group: SettingsNavGroup) =>
+    !stationSettingsUnavailable && groupVisible(group);
+  const stationSectionVisible = (section: string) =>
+    !stationSettingsUnavailable && sectionVisible(section);
+  const stationSettingsHidden =
+    stationSettingsUnavailable &&
+    [...visibleSections].some((section) =>
+      SETTINGS_SECTIONS.some(
+        (entry) =>
+          entry.id === section &&
+          (entry.group !== 'you' || section === 'account-preferences'),
+      ),
+    );
 
   return renderSettingsFrame(
     <>
+      {stationSettingsHidden && (
+        <ErrorState
+          title="Unable to load settings"
+          description={describeReadFailure(configError)}
+          action={
+            <Button size="sm" onClick={retryConfigRead}>
+              Retry
+            </Button>
+          }
+        />
+      )}
       {searchQuery.trim() && visibleSections.size === 0 && (
         <div role="status">
           <FilteredEmpty
@@ -1328,9 +1364,9 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         </div>
       )}
       {stationReadOnly &&
-        (groupVisible('this-station') ||
-          groupVisible('control') ||
-          groupVisible('knowledge')) && (
+        (stationGroupVisible('this-station') ||
+          stationGroupVisible('control') ||
+          stationGroupVisible('knowledge')) && (
           <PageCallout
             calloutId="station-settings-read-only"
             ariaLabel="Read-only Station settings"
@@ -1345,7 +1381,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       than one of them, and the sentence beside it names exactly what a
       project may override — the selector governs attribution for the
       whole page, but only these settings are a project's to change. */}
-      {sectionVisible('agent-runs') && (
+      {stationSectionVisible('agent-runs') && (
         <div className="settings__project-scope">
           <label
             className="settings__project-scope-label"
@@ -1355,6 +1391,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           </label>
           <Select
             id="settings-project-scope"
+            disabled={isSplitSaving}
             className="editor-select"
             value={selectedProjectSlug ?? ''}
             onChange={(event) => selectProject(event.target.value || null)}
@@ -1372,10 +1409,12 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         </div>
       )}
 
-      {sectionVisible('account-preferences') && <AccountPreferencesSection />}
+      {stationSectionVisible('account-preferences') && (
+        <AccountPreferencesSection />
+      )}
 
       {/* ── Station scope ── */}
-      {groupVisible('this-station') && (
+      {stationGroupVisible('this-station') && (
         <StationFields
           aria-label="This Station settings"
           className="settings__scope-group"
@@ -1479,6 +1518,9 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   budgetEditorAvailable
                 }
               />
+              {externalHistorySettingServed && !stationReadOnly && (
+                <ExternalSessionHistorySettings />
+              )}
             </EnvironmentStatus>
           )}
 
@@ -1655,7 +1697,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       )}
 
       {/* ── Defaults scope ── */}
-      {groupVisible('control') && (
+      {stationGroupVisible('control') && (
         <section
           aria-label="Control settings"
           className="settings__scope-group"
@@ -1740,7 +1782,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 // `defaultChatFontSize` is not in force anywhere yet, so
                 // moving the slider with it would show a fallback no chat is
                 // using.
-                description={`Message text size (10–24px). Station default: ${savedConfig.defaultChatFontSize ?? 14}px.`}
+                description={
+                  stationSettingsUnavailable
+                    ? 'Message text size (10–24px).'
+                    : `Message text size (10–24px). Station default: ${savedConfig.defaultChatFontSize ?? 14}px.`
+                }
                 control={
                   <div className="settings__range-row">
                     <input
@@ -1776,16 +1822,35 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   </div>
                 }
               />
-              <StationConfigSection
-                section="chat"
-                embedded
-                readOnly={stationReadOnly}
-                config={config}
-                provenance={provenance}
-                onChange={setConfig}
-                containerScope="device"
-                projectOverride={projectOverride}
-              />
+              {stationSettingsUnavailable ? (
+                // The Station's chat defaults (default text size, title
+                // model) live on the Station: say they could not load, here,
+                // rather than dropping their rows without a word, unless the
+                // page already says so above.
+                stationSettingsHidden ? null : (
+                  <ErrorState
+                    variant="compact"
+                    title="Couldn't load Station chat settings"
+                    description={describeReadFailure(configError)}
+                    action={
+                      <Button size="sm" onClick={retryConfigRead}>
+                        Retry
+                      </Button>
+                    }
+                  />
+                )
+              ) : (
+                <StationConfigSection
+                  section="chat"
+                  embedded
+                  readOnly={stationReadOnly}
+                  config={config}
+                  provenance={provenance}
+                  onChange={setConfig}
+                  containerScope="device"
+                  projectOverride={projectOverride}
+                />
+              )}
               {chatWorkspace && (
                 <PageRow
                   {...settingsRow('chat-return-behavior')}
@@ -1862,32 +1927,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                       </option>
                     ))}
                   </Select>
-                }
-              />
-              <PageRow
-                {...settingsRow('chat-show-reasoning')}
-                description="Show the model’s reasoning when available."
-                control={
-                  <Toggle
-                    checked={chatShowReasoning}
-                    onChange={(checked) =>
-                      setDeviceSetting('chatShowReasoning', checked)
-                    }
-                    label={settingsRow('chat-show-reasoning').title}
-                  />
-                }
-              />
-              <PageRow
-                {...settingsRow('chat-show-tool-details')}
-                description="Expand tool calls to see arguments and results."
-                control={
-                  <Toggle
-                    checked={chatShowToolDetails}
-                    onChange={(checked) =>
-                      setDeviceSetting('chatShowToolDetails', checked)
-                    }
-                    label={settingsRow('chat-show-tool-details').title}
-                  />
                 }
               />
               <PageRow
@@ -2068,7 +2107,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       this card sits outside every scope group, so without its own
       caption nothing on the page said knowledge lives on the Station
       and follows you across devices. */}
-      {groupVisible('knowledge') && (
+      {stationGroupVisible('knowledge') && (
         <section
           aria-label="Knowledge settings"
           className="settings__scope-group"
@@ -2102,6 +2141,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           <button
             type="button"
             className="settings__save-pill-discard"
+            disabled={isSplitSaving}
             onClick={() => {
               setConfig(savedConfig);
               setTelemetryFeedback({});
@@ -2198,15 +2238,48 @@ function SettingsSectionNav({
       showSelection={!searchQuery.trim()}
       onNavigate={choosePage}
     >
-      <input
-        ref={searchRef}
-        type="search"
-        className="settings__search"
-        placeholder="Search settings…"
-        value={searchQuery}
-        onChange={(event) => onSearchChange(event.target.value)}
-        aria-label="Filter settings"
+      <SettingsSearchField
+        searchRef={searchRef}
+        query={searchQuery}
+        onQueryChange={onSearchChange}
       />
     </SectionNavigation>
+  );
+}
+
+/**
+ * The field echoes each key at once; the page follows in a transition, so
+ * mounting the matching sections never holds the typed character back and a
+ * newer key interrupts the older result.
+ */
+function SettingsSearchField({
+  searchRef,
+  query,
+  onQueryChange,
+}: {
+  searchRef: React.Ref<HTMLInputElement>;
+  query: string;
+  onQueryChange: (query: string) => void;
+}) {
+  const [draft, setDraft] = useState(query);
+  const [filtering, startFiltering] = useTransition();
+  // A query the page set itself (Clear search, choosing a page) is adopted
+  // once none of this field's keys is still on its way; while one is, the
+  // page may briefly hold an older query than the field shows.
+  if (!filtering && draft !== query) setDraft(query);
+  return (
+    <input
+      ref={searchRef}
+      type="search"
+      className="settings__search"
+      placeholder="Search settings…"
+      value={draft}
+      onChange={(event) => {
+        const next = event.target.value;
+        setDraft(next);
+        startFiltering(() => onQueryChange(next));
+      }}
+      aria-label="Filter settings"
+    />
   );
 }

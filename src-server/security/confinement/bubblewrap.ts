@@ -234,7 +234,10 @@ export function bubblewrapHiddenPaths(
         ]),
       ),
     ],
-    readable: base.readable,
+    // A readable path through a linked Station root is Seatbelt's (#4807);
+    // here the root as named is left out of the shadowed directory, so only
+    // the resolved installs tree is bound.
+    readable: base.readable.filter((path) => canonicalPath(path) === path),
   };
 }
 

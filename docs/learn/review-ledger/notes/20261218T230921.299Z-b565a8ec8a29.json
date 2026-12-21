@@ -1,0 +1,7 @@
+{
+  "revision": "5c3af97d26aff46913beddc46c3e1b57d57dbe51",
+
+  "notes": [
+    {"path":"docs/third-party/provider-icons.md","note":"Checked the bundled-mark claims against BrandIcon.tsx and AgentIcon.tsx: inline marks still come from the lazy BrandMarks chunk, Muse Code, Cursor, Goose and Qwen Code still render local SVG images, and the new sentence matches markAfterHomePaint (EngineChoice and FoundEngines pass it; the loader waits for idleAfterHomeStartPaint; the tile keeps its inline size). The source table and hashes are unchanged and were not re-fetched.","inputs":["docs/third-party/provider-icons.md","src-ui/src/components/icons/AgentIcon.tsx","src-ui/src/components/icons/BrandIcon.tsx"]}
+  ]
+}
