@@ -776,7 +776,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     ).rejects.toMatchObject({ code: 'feature_preview_disabled' });
   });
 
-  it('codex-tool-families preview: off by default; on, a qualified Codex header credential starts at the family index and keeps it after a switch-off', async () => {
+  it('codex tool families: a qualified Codex header credential starts at the family index', async () => {
     home = await createSchemaHome('station-codex-tool-families-');
     routeMocks.armRoutesConfigured();
     runtime = new StationRuntime({
@@ -835,18 +835,13 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     };
     // The fixture owns these adapter Sessions, so stop them before returning.
     const stopAll = async () => {
-      for (const id of ['families-preview-off', 'families-preview-on'])
+      for (const id of ['families-on'])
         await adapter.stopSession(id).catch(() => undefined);
       await new Promise((resolve) => setImmediate(resolve));
     };
     try {
-      const off = await start('families-preview-off');
-      expect(off.config).not.toHaveProperty('features.mcp_tool_list_changed');
-      expect(stationControlDisclosureForToken(off.token)).toBe(undefined);
-      expect(probe).not.toHaveBeenCalled();
-      await adapter.stopSession('families-preview-off');
-      await subject.featurePreviews.setEnabled('codex-tool-families', true);
-      const on = await start('families-preview-on');
+      const on = await start('families-on');
+      expect(probe).toHaveBeenCalled();
       expect(on.config).toMatchObject({
         'features.mcp_tool_list_changed': true,
       });
@@ -872,15 +867,9 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       const withFamilies = await instructions();
       expect(withFamilies).toContain('delegate_task');
       expect(withFamilies).toContain('list_tool_families');
-      // Turning it off changes new Sessions only: the running one keeps its
-      // family credential, which Codex cannot be told to re-list away from.
-      await subject.featurePreviews.setEnabled('codex-tool-families', false);
-      const withoutFamilies = await instructions();
-      expect(withoutFamilies).toContain('delegate_task');
-      expect(withoutFamilies).not.toContain('list_tool_families');
-      const kept = stationControlDisclosureForToken(on.token);
-      expect(kept?.load('Agents')).toBe(true);
-      expect(kept?.has('Agents')).toBe(true);
+      const disclosure = stationControlDisclosureForToken(on.token);
+      expect(disclosure?.load('Agents')).toBe(true);
+      expect(disclosure?.has('Agents')).toBe(true);
     } finally {
       await stopAll();
     }

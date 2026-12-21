@@ -92,10 +92,9 @@ control.
 
 ### Admit Codex to tool families
 
-Turn on **Codex tool families** in Settings > Feature Previews. It is off by
-default and uses a new preview id (`codex-tool-families`), so a host that saved
-the withdrawn progressive-tools choice is not opted in. With it on, a new Codex
-Session gets Station Control as tool families when all of these hold:
+Codex tool families graduated from a Feature Preview (`codex-tool-families`)
+on 2026-12-21. A new Codex Session gets Station Control as tool families when
+all of these hold:
 
 - the installed Codex reports `codex-cli 0.167.0` or later (the version the
   [qualification](#qualify-tool-family-loading) passed). Station reads

@@ -1405,7 +1405,7 @@ Delivery depends on the engine:
   Agent's `tools.mcpLoading` is `on-demand`, which is when Station turns
   Claude's tool search on. Under the harness default, Claude Code decides.
 - The tool-families line appears only for a new Codex Session admitted to tool
-  families: the `codex-tool-families` preview is on, Codex is 0.167.0 or later,
+  families: Codex is 0.167.0 or later,
   and its Station Control is on the header-token path. Claude, ACP engines and
   Codex's bound catalog are served without family loading (see
   [Admit Codex to tool families](agent-efficiency.md#admit-codex-to-tool-families)).

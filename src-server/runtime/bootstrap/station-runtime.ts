@@ -1155,7 +1155,9 @@ export class StationRuntime {
       selectCredentialFromSettings('codex', settings),
   };
   private codexAdapter = new CodexAdapter({
-    toolFamiliesEnabled: () => this.codexToolFamiliesEnabled(),
+    // Codex tool families graduated on 2026-12-21; the adapter still checks
+    // the installed Codex version and the header-token path.
+    toolFamiliesEnabled: () => true,
     resolveBoundToolPolicy: (input) =>
       this.resolveExternalPreToolPolicy(input, 'authentic'),
     boundToolsEpoch: () =>
@@ -1594,16 +1596,6 @@ export class StationRuntime {
   /** #6048: absent in a hosted runtime, which never binds it. */
   private hostReachabilityPreview?: FeaturePreviewSelector;
   private codexBoundToolsPreview?: FeaturePreviewSelector;
-  private codexToolFamiliesPreview?: FeaturePreviewSelector;
-  /** The `codex-tool-families` preview's current choice. */
-  private codexToolFamiliesEnabled(): boolean {
-    return (
-      this.codexToolFamiliesPreview?.select({
-        enabled: () => true,
-        disabled: () => false,
-      }) ?? false
-    );
-  }
   private coordinatorSessionPreview?: FeaturePreviewSelector;
   /** #6067: default orchestration tools; never bound on a hosted Station. */
   private stationDefaultToolsPreview?: FeaturePreviewSelector;
@@ -2490,14 +2482,6 @@ export class StationRuntime {
             'Add a GitHub Copilot engine that drives your installed Copilot CLI through the Copilot SDK, with Station approvals, rewind and subagent reporting. Each message spends your Copilot requests.',
         });
       }
-      // #2376 slice 3. A new id, not the withdrawn progressive-tools one, so
-      // a host that saved that choice is not opted in by an upgrade.
-      this.codexToolFamiliesPreview = this.featurePreviews.bind({
-        id: 'codex-tool-families',
-        label: 'Codex tool families',
-        description:
-          'Start new Codex Sessions that use Station Control over its header token with a short index of tool families instead of every tool; the agent loads a family when it needs one. Needs Codex 0.167.0 or later, and stays off for the Codex browser and device tools channel. A change applies to new and resumed Sessions; a running Session keeps what it started with.',
-      });
       // Journal consumers wire after the quarantine notice: the runtime must
       // report a recorded corruption before anything asks the store for more
       // than its publisher.
