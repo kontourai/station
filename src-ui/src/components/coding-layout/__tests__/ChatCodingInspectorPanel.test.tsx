@@ -531,7 +531,7 @@ test('Setup shows the engine-reported Codex goal and token budget', () => {
   expect(setup.getByText('Same for every Codex chat.')).toBeTruthy();
   expect(setup.getByText('Budget reached')).toBeTruthy();
   expect(setup.getByText('Ship the release')).toBeTruthy();
-  expect(setup.getByText('Codex enforces the budget.')).toBeTruthy();
+  expect(setup.getByText('The engine enforces the budget.')).toBeTruthy();
   const budget = setup.getByRole('meter', { name: 'Token budget' });
   expect(budget.getAttribute('value')).toBe('64000');
   expect(budget.getAttribute('max')).toBe('200000');
