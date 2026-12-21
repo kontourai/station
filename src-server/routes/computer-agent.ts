@@ -36,7 +36,7 @@ type Decision =
   | { ok: false; code: string; message?: string; settingsPath?: string };
 
 /** Re-derive the verified caller; tool arguments never carry identity. */
-export function authorizeComputerAgentCaller(
+function authorizeComputerAgentCaller(
   deps: ComputerAgentRoutesDeps,
   request: Request,
 ): Decision {

@@ -114,8 +114,6 @@ const KNOWN_ERROR_CODES = [
   'facility_unavailable',
 ] as const;
 
-export type CuaKnownErrorCode = (typeof KNOWN_ERROR_CODES)[number];
-
 function findErrorCode(
   text: string,
   structured?: Record<string, unknown>,

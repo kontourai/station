@@ -37,7 +37,7 @@ export interface ComputerHostProbeDeps {
   uid?: number;
 }
 
-export const COMPUTER_DRIVER_PATH_ENV = 'STATION_CUA_DRIVER_PATH';
+const COMPUTER_DRIVER_PATH_ENV = 'STATION_CUA_DRIVER_PATH';
 
 /** Read the current session id through kernel32, else system PowerShell. */
 async function readWindowsSessionId(
@@ -115,7 +115,7 @@ function driverFileName(platform: NodeJS.Platform) {
 }
 
 /** The first `cua-driver` on PATH, resolved through links. */
-export function findDriverOnPath(
+function findDriverOnPath(
   env: NodeJS.ProcessEnv,
   platform: NodeJS.Platform,
 ): string | null {
