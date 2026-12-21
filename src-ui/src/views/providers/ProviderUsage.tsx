@@ -90,7 +90,7 @@ export function ProviderUsage({
         </p>
       )}
       <dl className="page-facts provider-page__usage">
-        <dt>Recorded, last 7 days</dt>
+        <dt>Last 7 days</dt>
         <dd>{tokens}</dd>
         <dt>{kind === 'local' ? 'Cost' : 'Reported cost'}</dt>
         <dd>{kind === 'local' ? 'Free · runs locally' : cost}</dd>

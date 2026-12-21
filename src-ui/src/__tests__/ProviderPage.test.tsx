@@ -538,7 +538,7 @@ describe('a proxy and a local provider', () => {
 
     expect(screen.getByRole('heading', { name: "What's left" })).toBeTruthy();
     expect(screen.getByText('Not visible to Station')).toBeTruthy();
-    expect(screen.getByText('Recorded, last 7 days')).toBeTruthy();
+    expect(screen.getByText('Last 7 days')).toBeTruthy();
     expect(screen.getByText('1.8M tokens')).toBeTruthy();
     expect(screen.getByText('Not reported')).toBeTruthy();
     expect(usageRollup).toHaveBeenCalledWith(
@@ -697,7 +697,7 @@ describe('a proxy and a local provider', () => {
       }),
     );
     expect(screen.queryByText("What's left")).toBeNull();
-    expect(screen.queryByText('Recorded, last 7 days')).toBeNull();
+    expect(screen.queryByText('Last 7 days')).toBeNull();
     expect(screen.queryByRole('meter')).toBeNull();
   });
 });
