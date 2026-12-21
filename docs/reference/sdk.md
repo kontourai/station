@@ -2655,6 +2655,12 @@ second argument to `createAgentDetailed`, `deleteAgent` or
 `connectAndMaterializeACPRegistryEngine`, or in the options
 for `materializeEngineAgent`. `updateACPConnection` accepts the scope as its third argument.
 
+For engine accounts, pass `readTarget` to `useCredentialRecoveryQuery` to
+separate the policy and profile list by Station and account. Pass the same
+`requestScope` to the profile, enrollment, import, application and automatic
+policy mutation hooks. Confirm before applying a profile. The verification
+turn may be billed. Read the active account again after success.
+
 A queued write with a scope rejects with `StationRequestAuthorityError` if
 the Station or account changes before dispatch. Omitting the scope retains
 the SDK’s default connection behavior. If a write was already sent when

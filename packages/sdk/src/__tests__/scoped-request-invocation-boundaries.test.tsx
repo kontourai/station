@@ -7,7 +7,7 @@ import {
   QueryClient,
   QueryClientProvider,
 } from '@tanstack/react-query';
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import * as React from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { _getApiBaseSnapshot, _setApiBase } from '../api-core';
@@ -25,6 +25,11 @@ import {
   useMaterializeEngineAgentMutation,
 } from '../query-domains/agentAdmin';
 import { useSaveAgentConnectionMutation } from '../query-domains/workspaceConnections';
+import {
+  useApplyCredentialProfileMutation,
+  useCredentialRecoveryQuery,
+  useSetCredentialRecoveryAutomaticPolicyMutation,
+} from '../query-domains/workspaceCredentialRecovery';
 import { useAttachTaskToolResultReferenceMutation } from '../task-tool-results';
 
 afterEach(() => {
@@ -141,7 +146,16 @@ function delayedMutation(respond: () => Response) {
   };
 }
 
-test.each(['create', 'delete', 'enable', 'registry', 'native', 'acp'] as const)(
+test.each([
+  'create',
+  'delete',
+  'enable',
+  'registry',
+  'native',
+  'acp',
+  'apply',
+  'policy',
+] as const)(
   'Agent %s cannot resume under a different account on the same Station',
   async (action) => {
     const previous = _getApiBaseSnapshot();
@@ -155,7 +169,9 @@ test.each(['create', 'delete', 'enable', 'registry', 'native', 'acp'] as const)(
         }),
       );
     try {
-      const inventory = action === 'native' ? ['connections'] : ['agents'];
+      const inventory = ['native', 'apply', 'policy'].includes(action)
+        ? ['connections']
+        : ['agents'];
       client.setQueryData(inventory, []);
       const onSuccess = vi.fn();
       const observer = renderHook(
@@ -167,7 +183,13 @@ test.each(['create', 'delete', 'enable', 'registry', 'native', 'acp'] as const)(
           const registry = useConnectAndMaterializeEngineMutation(options);
           const native = useSaveAgentConnectionMutation(options);
           const acp = useUpdateACPConnectionMutation(options);
+          const apply = useApplyCredentialProfileMutation(options);
+          const policy =
+            useSetCredentialRecoveryAutomaticPolicyMutation(options);
           return {
+            apply: () =>
+              apply.mutateAsync({ id: 'claude', ref: 'work', confirmed: true }),
+            policy: () => policy.mutateAsync({ id: 'claude', automatic: true }),
             create: () => create.mutateAsync({ name: 'Writer' }),
             delete: () => remove.mutateAsync('writer'),
             enable: () => enable.mutateAsync('claude'),
@@ -215,7 +237,7 @@ test.each(['create', 'delete', 'enable', 'registry', 'native', 'acp'] as const)(
       expect(fetch.mock.calls[0]?.[1]?.method).toBe(
         action === 'delete'
           ? 'DELETE'
-          : action === 'native' || action === 'acp'
+          : ['native', 'acp', 'policy'].includes(action)
             ? 'PUT'
             : 'POST',
       );
@@ -225,6 +247,40 @@ test.each(['create', 'delete', 'enable', 'registry', 'native', 'acp'] as const)(
     }
   },
 );
+
+test('recovery permissions and account names follow the signed-in account even at the same URL', async () => {
+  const { wrapper, client, fetch, switchAccount } = delayedMutation(() =>
+    Response.json({ success: true, data: { profiles: [{ ref: 'first' }] } }),
+  );
+  try {
+    const view = renderHook(
+      (scope: typeof scopeA) =>
+        useCredentialRecoveryQuery('claude', {
+          readTarget: { targetApiBase: scope.apiBase, requestScope: scope },
+          retry: false,
+        }),
+      { wrapper, initialProps: scopeA },
+    );
+    await waitFor(() =>
+      expect(view.result.current.data?.profiles?.[0]?.ref).toBe('first'),
+    );
+    fetch.mockResolvedValueOnce(
+      Response.json(
+        { success: false, error: 'access denied' },
+        { status: 403 },
+      ),
+    );
+    switchAccount();
+    view.rerender(scopeB);
+    expect(view.result.current.data).toBeUndefined();
+    await waitFor(() => expect(view.result.current.isError).toBe(true));
+    expect(view.result.current.data).toBeUndefined();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    view.unmount();
+  } finally {
+    client.clear();
+  }
+});
 
 test('a global mutation scheduling delay cannot rebind an invocation or its callbacks to a later scope', async () => {
   const { client, wrapper, fetch, started, release, switchAccount } =

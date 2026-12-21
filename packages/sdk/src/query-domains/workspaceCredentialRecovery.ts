@@ -6,7 +6,11 @@ import type {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import { apiErrorMessage } from '../api-core';
-import { authenticatedFetch } from '../client/http';
+import { type ApiRequestScope, authenticatedFetch } from '../client/http';
+import {
+  captureConnectionReadTarget,
+  captureConnectionWriteScope,
+} from '../connection-read-target';
 import {
   type MutationOptions,
   type QueryConfig,
@@ -65,18 +69,32 @@ function invalidateCredentialRecoveryQueries(
   queryClient.invalidateQueries({ queryKey: credentialRecoveryQueryKey(id) });
 }
 
+type RecoveryOptions<Result, Input> = MutationOptions<Result, Input> & {
+  requestScope?: ApiRequestScope;
+};
+
 function useCredentialRecoveryMutation<
   TResult,
   TVariables extends { id: string },
 >(
-  request: (apiBase: string, variables: TVariables) => Promise<Response>,
+  request: (
+    apiBase: string,
+    variables: TVariables,
+    requestScope?: ApiRequestScope,
+  ) => Promise<Response>,
   failureMessage: string,
-  options?: MutationOptions<TResult, TVariables>,
+  options?: RecoveryOptions<TResult, TVariables>,
 ) {
   const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation({
+    mutationKey: ['credential-recovery', requestScope],
     mutationFn: async (variables: TVariables) => {
-      const response = await request(await _getApiBase(), variables);
+      const response = await request(
+        requestScope?.apiBase ?? (await _getApiBase()),
+        variables,
+        requestScope,
+      );
       const result = await response.json();
       if (!result.success)
         throw new Error(apiErrorMessage(result, failureMessage));
@@ -96,13 +114,24 @@ export function useCredentialRecoveryQuery(
   id: string | undefined,
   config?: QueryConfig<CredentialRecoveryGroupProjection | null>,
 ) {
+  const target = captureConnectionReadTarget(config?.readTarget);
   return useApiQuery(
-    [...credentialRecoveryQueryKey(id ?? '')],
-    async () => {
+    [
+      ...credentialRecoveryQueryKey(id ?? ''),
+      ...(target
+        ? [
+            target.targetApiBase,
+            target.requestScope.authorityKey,
+            target.runtimeKey ?? null,
+          ]
+        : []),
+    ],
+    async (signal) => {
       if (!id) return null;
-      const apiBase = await _getApiBase();
+      const apiBase = target?.targetApiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/agent/${encodeURIComponent(id)}/credential-recovery`,
+        { requestScope: target?.requestScope, signal },
       );
       const result = await response.json();
       if (!result.success) {
@@ -117,7 +146,7 @@ export function useCredentialRecoveryQuery(
 }
 
 export function useUpsertCredentialProfileMutation(
-  options?: MutationOptions<
+  options?: RecoveryOptions<
     CredentialRecoveryGroupProjection,
     CredentialProfileInput
   >,
@@ -126,10 +155,11 @@ export function useUpsertCredentialProfileMutation(
     CredentialRecoveryGroupProjection,
     CredentialProfileInput
   >(
-    (apiBase, { id, ref, label }) =>
+    (apiBase, { id, ref, label }, requestScope) =>
       authenticatedFetch(
         `${apiBase}/api/connections/agent/${encodeURIComponent(id)}/credential-recovery/profiles`,
         {
+          requestScope,
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -144,7 +174,7 @@ export function useUpsertCredentialProfileMutation(
 }
 
 export function useDeleteCredentialProfileMutation(
-  options?: MutationOptions<
+  options?: RecoveryOptions<
     CredentialRecoveryGroupProjection,
     CredentialProfileInput
   >,
@@ -153,10 +183,10 @@ export function useDeleteCredentialProfileMutation(
     CredentialRecoveryGroupProjection,
     CredentialProfileInput
   >(
-    (apiBase, { id, ref }) =>
+    (apiBase, { id, ref }, requestScope) =>
       authenticatedFetch(
         `${apiBase}/api/connections/agent/${encodeURIComponent(id)}/credential-recovery/profiles/${encodeURIComponent(ref)}`,
-        { method: 'DELETE' },
+        { method: 'DELETE', requestScope },
       ),
     'Failed to delete credential profile',
     options,
@@ -164,7 +194,7 @@ export function useDeleteCredentialProfileMutation(
 }
 
 export function useSetCredentialProfileEnrollmentMutation(
-  options?: MutationOptions<
+  options?: RecoveryOptions<
     CredentialRecoveryGroupProjection,
     CredentialProfileEnrollmentInput
   >,
@@ -173,10 +203,11 @@ export function useSetCredentialProfileEnrollmentMutation(
     CredentialRecoveryGroupProjection,
     CredentialProfileEnrollmentInput
   >(
-    (apiBase, { id, ref, enrolled }) =>
+    (apiBase, { id, ref, enrolled }, requestScope) =>
       authenticatedFetch(
         `${apiBase}/api/connections/agent/${encodeURIComponent(id)}/credential-recovery/profiles/${encodeURIComponent(ref)}/enrollment`,
         {
+          requestScope,
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ enrolled }),
@@ -188,7 +219,7 @@ export function useSetCredentialProfileEnrollmentMutation(
 }
 
 export function useSetCredentialRecoveryAutomaticPolicyMutation(
-  options?: MutationOptions<
+  options?: RecoveryOptions<
     CredentialRecoveryGroupProjection,
     CredentialRecoveryPolicyInput
   >,
@@ -197,10 +228,11 @@ export function useSetCredentialRecoveryAutomaticPolicyMutation(
     CredentialRecoveryGroupProjection,
     CredentialRecoveryPolicyInput
   >(
-    (apiBase, { id, automatic, allowancePreference }) =>
+    (apiBase, { id, automatic, allowancePreference }, requestScope) =>
       authenticatedFetch(
         `${apiBase}/api/connections/agent/${encodeURIComponent(id)}/credential-recovery/policy`,
         {
+          requestScope,
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -217,7 +249,7 @@ export function useSetCredentialRecoveryAutomaticPolicyMutation(
 }
 
 export function useImportCredentialProfileSnapshotMutation(
-  options?: MutationOptions<
+  options?: RecoveryOptions<
     ImportCredentialProfileSnapshotResult,
     ImportCredentialProfileSnapshotInput
   >,
@@ -226,10 +258,11 @@ export function useImportCredentialProfileSnapshotMutation(
     ImportCredentialProfileSnapshotResult,
     ImportCredentialProfileSnapshotInput
   >(
-    (apiBase, { id, ref, includeCredentials }) =>
+    (apiBase, { id, ref, includeCredentials }, requestScope) =>
       authenticatedFetch(
         `${apiBase}/api/connections/agent/${encodeURIComponent(id)}/credential-recovery/profiles/${encodeURIComponent(ref)}/import`,
         {
+          requestScope,
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -243,7 +276,7 @@ export function useImportCredentialProfileSnapshotMutation(
 }
 
 export function useApplyCredentialProfileMutation(
-  options?: MutationOptions<
+  options?: RecoveryOptions<
     CredentialProfileApplicationProjection,
     ApplyCredentialProfileInput
   >,
@@ -252,10 +285,11 @@ export function useApplyCredentialProfileMutation(
     CredentialProfileApplicationProjection,
     ApplyCredentialProfileInput
   >(
-    (apiBase, { id, ref, confirmed, timeoutMs }) =>
+    (apiBase, { id, ref, confirmed, timeoutMs }, requestScope) =>
       authenticatedFetch(
         `${apiBase}/api/connections/agent/${encodeURIComponent(id)}/credential-recovery/profiles/${encodeURIComponent(ref)}/apply`,
         {
+          requestScope,
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
