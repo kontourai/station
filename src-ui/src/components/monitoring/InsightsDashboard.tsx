@@ -11,7 +11,6 @@ import {
 } from '@kontourai/station-sdk';
 import { useId, useState } from 'react';
 import { navigationStore } from '../../contexts/navigation-store';
-import { UnsavedGuardOwnerContext } from '../../contexts/UnsavedGuardOwnerContext';
 import { Button } from '../Button';
 import { TOOL_CALL_OUTCOME_WORDS } from '../chat/tool-call-labels';
 import {
@@ -27,7 +26,6 @@ import {
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { Empty, ErrorState, FilteredEmpty, SkeletonBlock } from '../state';
 import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
-import './InsightsDashboard.css';
 import {
   formatRelativeFuture,
   formatRelativePast,
@@ -36,6 +34,11 @@ import {
   summarizeFeedbackRatings,
 } from './insightsDashboardUtils';
 import { PersonalInsights } from './PersonalInsights';
+import './InsightsDashboard.css';
+
+// PersonalInsights already loads this context through useUnsavedGuard.
+// Keep that dependency first to preserve Profile's preload order on Home.
+import { UnsavedGuardOwnerContext } from '../../contexts/UnsavedGuardOwnerContext';
 
 // ── Types ──────────────────────────────────────────────
 
