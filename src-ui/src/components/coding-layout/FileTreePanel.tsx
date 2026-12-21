@@ -100,14 +100,20 @@ const FileTreeNode = memo(function FileTreeNodeView({
   // Right-click, the keyboard's menu key, or a hold on touch. The hook also
   // swallows the click a hold ends in, which used to open the file (or fold
   // the folder) under the menu the hold had just opened.
-  const gesture = useContextMenuGesture({
-    onOpen: (row, point) => {
-      onContextMenu(entry, contextMenuAnchor(row, point), row);
-    },
-  });
+  const openActions = (row: HTMLElement, point: ContextMenuPoint | null) =>
+    onContextMenu(entry, contextMenuAnchor(row, point), row);
+  const gesture = useContextMenuGesture({ onOpen: openActions });
 
   const rowProps = {
     ...gesture,
+    'aria-keyshortcuts': 'Shift+F10',
+    onKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
+      // macOS does not synthesize a contextmenu event for Shift+F10.
+      if (event.key !== 'F10' || !event.shiftKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      openActions(event.currentTarget, null);
+    },
     style: { '--depth': depth } as React.CSSProperties,
   };
 
@@ -117,6 +123,7 @@ const FileTreeNode = memo(function FileTreeNodeView({
         <button
           type="button"
           className="file-tree-row file-tree-row--dir"
+          aria-expanded={isOpen}
           onClick={() => setOpen((v) => !v)}
           {...rowProps}
         >
@@ -166,7 +173,9 @@ const FileTreeNode = memo(function FileTreeNodeView({
       }}
       {...rowProps}
     >
-      <span className="file-tree-row__bullet">·</span>
+      <span className="file-tree-row__bullet" aria-hidden="true">
+        ·
+      </span>
       <span className="file-tree-row__name" title={entry.name}>
         {entry.name}
       </span>

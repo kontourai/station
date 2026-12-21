@@ -21,6 +21,7 @@ import {
   seedOrchestrationRoutes,
 } from './helpers/orchestration';
 import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
+import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 /**
  * #928 coding stack, desktop slice: the Coding layout's centre is a
@@ -116,6 +117,45 @@ async function seed(page: Page) {
       }),
     }),
   );
+}
+
+async function seedFileReview(page: Page) {
+  // Built-in Coding links redirect to Chat. A declared Project stack
+  // still owns a side panel and the history entry that holds it.
+  await page.route('**/api/projects/dev/layouts/code', (route) => {
+    if (route.request().method() !== 'GET')
+      return rejectUnexpectedFixtureRequest(route);
+    return route.fulfill({
+      json: {
+        success: true,
+        data: {
+          ...CODING_LAYOUT,
+          type: 'file-review',
+          name: 'File review',
+          primary: 'chat',
+          presentation: 'stack',
+          drillIns: [WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID],
+        },
+      },
+    });
+  });
+  await page.route('**/api/coding/files?**', (route) => {
+    if (route.request().method() !== 'GET')
+      return rejectUnexpectedFixtureRequest(route);
+    return route.fulfill({
+      json: {
+        success: true,
+        data: [
+          {
+            name: 'src',
+            path: 'src',
+            type: 'directory',
+            children: [{ name: 'app.ts', path: 'src/app.ts', type: 'file' }],
+          },
+        ],
+      },
+    });
+  });
 }
 
 const centreChat = (page: Page) => page.locator('#chat-workspace-pane');
@@ -515,6 +555,35 @@ test.describe('Coding stack — phone (390px)', () => {
     await seed(page);
   });
 
+  test('Files keeps folder and file touches separate and returns focus from actions', async ({
+    page,
+  }) => {
+    await seedFileReview(page);
+    await landOnChat(page);
+    await openCodingView(page, 'Files');
+    const tree = page.getByRole('region', { name: 'File tree' });
+    const folder = tree.getByRole('button', { name: 'src', exact: true });
+    const file = tree.getByRole('button', { name: 'app.ts', exact: true });
+    await expect(file).toBeVisible();
+    await expect(drillInPage(page)).toHaveCSS('transform', 'none');
+    for (const row of [folder, file]) {
+      const box = (await row.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+      expect(box.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    }
+    await folder.tap();
+    await expect(folder).toHaveAttribute('aria-expanded', 'false');
+    await expect(file).toHaveCount(0);
+    await folder.press('Enter');
+    await expect(folder).toHaveAttribute('aria-expanded', 'true');
+    await file.press('Shift+F10');
+    const menu = page.getByRole('menu', { name: 'Actions for app.ts' });
+    await expect(menu.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(file).toBeFocused();
+  });
+
   test('the phone tool picker gives a tool the full width and returns to the same Chat', async ({
     page,
   }) => {
@@ -881,42 +950,7 @@ test.describe('Coding stack — wide (1440px): one bar, the inbox, a file from F
   test('a file opened from Files lands beside Chat by replace, named by its file and tipped with its path', async ({
     page,
   }) => {
-    // Built-in Coding links redirect to Chat. A declared Project stack
-    // still owns a side panel and the history entry that holds it.
-    await page.route('**/api/projects/dev/layouts/code', (route) => {
-      if (route.request().method() !== 'GET')
-        return rejectUnexpectedFixtureRequest(route);
-      return route.fulfill({
-        json: {
-          success: true,
-          data: {
-            ...CODING_LAYOUT,
-            type: 'file-review',
-            name: 'File review',
-            primary: 'chat',
-            presentation: 'stack',
-            drillIns: [WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID],
-          },
-        },
-      });
-    });
-    await page.route('**/api/coding/files?**', (route) => {
-      if (route.request().method() !== 'GET')
-        return rejectUnexpectedFixtureRequest(route);
-      return route.fulfill({
-        json: {
-          success: true,
-          data: [
-            {
-              name: 'src',
-              path: 'src',
-              type: 'directory',
-              children: [{ name: 'app.ts', path: 'src/app.ts', type: 'file' }],
-            },
-          ],
-        },
-      });
-    });
+    await seedFileReview(page);
     await page.route('**/api/projects/dev/file-preview', (route) => {
       if (
         route.request().method() !== 'POST' ||
