@@ -455,6 +455,30 @@ The [manual workflow](../../.github/workflows/server-scenario.yml) runs this
 scenario on a hosted Linux worker and uploads receipts/logs for 30 days.
 It has only `workflow_dispatch`, no schedule and no merge-blocking latency gate.
 
+### Weekly engine compatibility
+
+[Engine compatibility](../../.github/workflows/engine-compatibility.yml)
+runs on Mondays and on manual dispatch. To reproduce on macOS or Linux
+after `npm run dependencies:ci`, run
+`node scripts/engine-compatibility.mjs /tmp/engine-compatibility.json`.
+It downloads platform binaries into temporary directories with lifecycle
+scripts disabled. The [runner](../../scripts/engine-compatibility.mjs)
+compares the installed Claude Agent SDK's binary and a fixed Codex control
+with each package's current stable release. Equal versions run once.
+
+The [scenario](../../scripts/lib/engine-smoke.mjs) uses the Claude SDK and
+Codex app-server with fresh homes, synthetic keys and a loopback model.
+It requests a shell tool, declines permission, checks that the refusal
+reaches the model, resumes with prior history and interrupts a pending turn.
+This checks the engine protocols independently of live accounts, model
+quality and Station's UI. No paid model is called.
+
+A failure at either version or during setup fails this scheduled check.
+Main Health tracks it separately from PR admission. Check the version and
+stage in the job summary. A failure confined to the newer release warrants
+investigation before upgrading. A setup failure gives no compatibility
+verdict. Only the version and outcome report is uploaded.
+
 ### Idle weight and request overhead
 
 `npm run perf:station-weight` is the per-PR check for Station's weight at rest
@@ -834,6 +858,28 @@ needed and load optional UI when invoked. Dynamic imports, bundler chunking
 and runtime requests can change the result. Measure
 [Cold Home first paint](development.md#cold-home-first-paint) before arming.
 An absent path gives no assurance about the byte or request budget.
+
+## Affected-test selection accuracy
+
+After failed [main qualification](../../.github/workflows/main-qualification.yml),
+open the **selection-accuracy** job summary and its 90-day JSON artifact.
+The [report](../../scripts/selection-accuracy.mjs) matches a successful
+merge queue run on the same commit and base, then compares its fast-checks
+plan with failing Vitest files from the qualification attempt. It reads the
+existing job manifests. It runs no tests and changes no verdict.
+
+- **Selected** means the file was in the plan. Check the shard receipt
+  before concluding a particular test ran.
+- **Missed** means a failing file was absent from a plan with no full-suite
+  deferral. Check the same failure on the base before attributing a regression.
+- **Deferred** means the file was absent and the plan explicitly left
+  broader verification to full qualification.
+
+A partial report counts only supported failures. Missing or expired plans,
+mismatched revisions and runs without attributable Vitest failures are
+inconclusive. Browser journeys, infrastructure errors and unexplained jobs
+cannot establish a miss. The report samples failed qualifications only, so
+it cannot estimate the fraction of all changes that selection catches.
 
 ## CI health history
 
