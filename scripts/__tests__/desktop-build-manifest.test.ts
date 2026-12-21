@@ -471,6 +471,30 @@ describe('desktop build manifest', () => {
     },
   );
 
+  /** The inherited Windows system variables Node needs to start, by any
+   * spelling of their names, and nothing else. */
+  function windowsBaseEnv(): Record<string, string> {
+    const wanted = [
+      'SystemRoot',
+      'SystemDrive',
+      'windir',
+      'ComSpec',
+      'PATHEXT',
+      'TEMP',
+      'TMP',
+      'USERPROFILE',
+    ];
+    const env: Record<string, string> = {};
+    for (const name of wanted) {
+      const found = Object.entries(process.env).find(
+        ([key, value]) =>
+          key.toLowerCase() === name.toLowerCase() && value !== undefined,
+      );
+      if (found?.[1] !== undefined) env[name] = found[1];
+    }
+    return env;
+  }
+
   // The real win32 branch, end to end: stage resources through npm-cli, then
   // pass the staged config to Tauri with --config. The wrapper derives its
   // project root from its own location, so a temporary copy of it and its
@@ -520,12 +544,15 @@ describe('desktop build manifest', () => {
         process.execPath,
         [join(project, 'scripts', 'build-desktop.mjs'), ...requestedArgs],
         {
+          // Windows merges environment names case-insensitively, so an
+          // inherited NPM_EXECPATH (or any npm_* setting) could shadow the
+          // stand-in and start the real npm. Pass only what Node needs on
+          // Windows, plus the stand-in. No PATH: nothing is looked up.
           env: {
-            ...process.env,
+            ...windowsBaseEnv(),
             npm_execpath: npmCli,
             STATION_CAPTURED_NPM_CALLS: calls,
-            STATION_DESKTOP_TARGET_TRIPLE: undefined,
-          } as NodeJS.ProcessEnv,
+          },
           windowsHide: true,
         },
       );
