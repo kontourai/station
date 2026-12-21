@@ -601,6 +601,7 @@ describe('desktop Rust relevance for the Windows PR floor', () => {
     'patches/android-native-keyring-store/src/lib.rs',
     'package.json',
     'packages/cli/src/commands/profile-store.ts',
+    'packages/cli/src/commands/service-smappservice.ts',
     'schemas/station-config.schema.json',
     '.github/workflows/windows-pr-verification.yml',
     'scripts/classify-ci-change.mjs',

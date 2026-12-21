@@ -159,7 +159,7 @@ const IOS_POST_MERGE_FILES = new Set([
  * What `cargo test --manifest-path src-desktop/Cargo.toml --no-run` reads on
  * the Windows PR floor, so a change outside this set cannot alter its verdict.
  * Beyond the crate itself: build.rs reads the root package.json's
- * engines.node, lib.rs `include_str!`s a CLI source file, the plugin bundle
+ * engines.node, lib.rs and os_service.rs `include_str!` CLI source files, the plugin bundle
  * protocol `include_str!`s the shell's capability installer, the macOS startup
  * cover `include_bytes!`s each channel's mark from src-ui/public, the Android keyring
  * patch is a path dependency cargo must resolve on every target, and
@@ -174,6 +174,7 @@ const DESKTOP_RUST_FILES = new Set([
   'scripts/classify-ci-change.mjs',
   'package.json',
   'packages/cli/src/commands/profile-store.ts',
+  'packages/cli/src/commands/service-smappservice.ts',
   'src-ui/src/platform/native/htmlReplyCapability.js',
   'src-ui/src/platform/native/pluginBundleCapability.js',
   'src-ui/public/favicon.png',
