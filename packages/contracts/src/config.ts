@@ -129,7 +129,7 @@ export interface AppConfig {
   /**
    * Opt-in plain-HTTP listener on this computer's private IPv4 address on
    * the network it was turned on for, beside a loopback-only API listener
-   * (the `lan-listener` Feature Preview). Absent is disabled. Turning it on
+   * (it replaced the `lan-listener` Feature Preview). Absent is disabled. Turning it on
    * and `POST /config/lan-listener/network` need the local operator.
    */
   lanListenerEnabled?: boolean;
@@ -684,7 +684,8 @@ export interface LanDiscoveryStatus {
 
 /**
  * Runtime observation of the Wi-Fi listener (`lanListenerEnabled`), never
- * persisted. Reported only while the `lan-listener` Feature Preview is on.
+ * persisted. An older host reports it only while its `lan-listener` Feature
+ * Preview is on.
  *
  * - `disabled`: the setting is off, or the managed policy refuses it.
  * - `listening`: a plain-HTTP listener on `addresses` (the default route's

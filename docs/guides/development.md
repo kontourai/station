@@ -209,7 +209,7 @@ fails rather than falling back to a wildcard listener.
 
 On a loopback-only listener, the opt-in
 [Wi-Fi listener](connections.md#accept-connections-from-this-wi-fi)
-(`lanListenerEnabled`, behind the `lan-listener` preview) adds a listener on
+(`lanListenerEnabled`) adds a listener on
 the default route interface's private IPv4 address, on the same port, only on
 the network it was turned on for. It serves the same middleware with the same
 loopback guarantee, gets terminal capacity once it listens, follows the network

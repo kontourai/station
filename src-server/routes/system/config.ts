@@ -591,7 +591,6 @@ export function createConfigRoutes(
             : 'SHELL';
       }
       const delegationGrants = readDelegationGrants?.(c.req.raw);
-      // Absent while the `lan-listener` preview is off.
       const lanListenerStatus = lanListenersFor(configLoader).snapshot();
       return c.json({
         success: true,
@@ -601,7 +600,7 @@ export function createConfigRoutes(
           projectParallelWriterPolicies:
             config.projectParallelWriterPolicies ?? {},
           lanDiscoveryStatus: lanDiscoveryFor(configLoader).snapshot(),
-          ...(lanListenerStatus ? { lanListenerStatus } : {}),
+          lanListenerStatus,
           ...(frameOrigin ? { mcpUiFrameOrigin: frameOrigin } : {}),
           ...(pluginFrameOrigin ? { pluginFrameOrigin } : {}),
           ...(terminalShellDefault
@@ -1506,16 +1505,6 @@ export function createConfigRoutes(
             lanListenersFor(configLoader).managedPolicyRefusal() !== undefined
           )
             throw new Error(MANAGED_POLICY_REMOTE_CLIENTS_CODE);
-          // Turning it on needs the preview; turning it off never does.
-          if (
-            lanListenerChange &&
-            accepted.lanListenerEnabled === true &&
-            !lanListenersFor(configLoader).previewEnabled()
-          )
-            throw new FeaturePreviewDisabledError(
-              'lan-listener',
-              'Wi-Fi connections',
-            );
           lanListenerTurnedOn =
             lanListenerChange && accepted.lanListenerEnabled === true;
           // A semantic contribution change needs the BOUND-OPERATOR verdict,
@@ -2073,12 +2062,6 @@ export function createConfigRoutes(
           code: MANAGED_POLICY_REMOTE_CLIENTS_CODE,
         },
         403,
-      );
-    if (!listeners.previewEnabled())
-      return c.json(
-        new FeaturePreviewDisabledError('lan-listener', 'Wi-Fi connections')
-          .refusal,
-        404,
       );
     try {
       const config = await configLoader.loadAppConfig();

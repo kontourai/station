@@ -9,6 +9,7 @@ import {
 } from '../feature-preview-registry.js';
 import {
   liftChatServerLogApprovalChoice,
+  settleRetiredLanListenerChoice,
   settleRetiredPreviewChoice,
 } from '../retired-preview-choices.js';
 
@@ -197,3 +198,32 @@ test('a failed settlement leaves the choice unmarked so the next start repeats i
     enabled: false,
   });
 });
+
+test.each([
+  ['on', true, true],
+  ['off', false, false],
+  ['never saved', undefined, false],
+] as const)(
+  'Wi-Fi connections: a saved preview choice (%s) decides once whether a saved listener setting stays on',
+  async (_state, enabled, staysOn) => {
+    const home = await homeWithSavedChoice('lan-listener', enabled);
+    const configLoader = new ConfigLoader({ projectHomeDir: home });
+    loaders.push(configLoader);
+    await configLoader.updateAppConfig({ lanListenerEnabled: true });
+    const stored = () =>
+      JSON.parse(readFileSync(join(home, 'config', 'app.json'), 'utf-8'))
+        .lanListenerEnabled;
+
+    expect(await settleRetiredLanListenerChoice(home, configLoader)).toBe(
+      'settled',
+    );
+    expect(stored()).toBe(staysOn);
+
+    // Turned on again after the upgrade, it stays on at the next start.
+    await configLoader.updateAppConfig({ lanListenerEnabled: true });
+    expect(await settleRetiredLanListenerChoice(home, configLoader)).toBe(
+      'already-settled',
+    );
+    expect(stored()).toBe(true);
+  },
+);

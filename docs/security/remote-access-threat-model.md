@@ -51,7 +51,7 @@ answer trusted for at most 1 second) and fails closed.
 Its local-operator setting does not widen the listener or firewall.
 
 The separate **Accept connections from this Wi-Fi** setting
-(`lanListenerEnabled`, behind the default-off `lan-listener` Feature Preview)
+(`lanListenerEnabled`, default off)
 does widen it, deliberately and only on a loopback-only host: it adds one
 plain-HTTP listener on the default route interface's private IPv4 address,
 never a wildcard, another interface or a tunnel, VPN, bridge or virtual

@@ -4838,9 +4838,9 @@ on now (default-route interface, subnet and gateway MAC address), and answers
 network opens there. Only the operator in person on this computer (a
 home-possession credential) may call it, never an agent: any other caller, the
 owner's own paired device included, gets `403`. A managed policy without
-`remote` clients answers `403` `managed-policy-remote-clients`, the preview
-being off the typed `404` (`previewId: "lan-listener"`), and the setting being
-off, or a network that cannot be used (none, a VPN or virtual default route, an
+`remote` clients answers `403` `managed-policy-remote-clients` (an older host
+with its `lan-listener` preview off answers the typed `404`), and the setting
+being off, or a network that cannot be used (none, a VPN or virtual default route, an
 unidentified gateway), `409` with a sentence. A client offers it only for a
 `paused` `lanListenerStatus`, which only a host serving this route reports.
 

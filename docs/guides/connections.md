@@ -3318,18 +3318,19 @@ local network; devices that are not on the tailnet see it but cannot connect.
 <a id="accept-connections-from-this-wi-fi"></a>
 ### Accept connections from this Wi-Fi
 
-A loopback-only host can instead be reached on plain Wi-Fi, without Tailscale,
-behind the default-off **Wi-Fi connections** Feature Preview (`lan-listener`)
-in **Settings → Advanced → Feature previews**. With the preview on, Devices
-with access on such a host shows **Accept connections from this Wi-Fi** above
-**Let nearby devices find this Station**. It is a separate saved Station
-setting (`lanListenerEnabled`, default off). Only the operator in person on
+A loopback-only host can instead be reached on plain Wi-Fi, without Tailscale.
+Devices with access on such a host shows **Accept connections from this
+Wi-Fi** above **Let nearby devices find this Station**. It is a saved Station
+setting (`lanListenerEnabled`, default off), which replaced the **Wi-Fi
+connections** Feature Preview (`lan-listener`) on 2026-12-21. On the first
+start after that upgrade, a home whose saved preview choice was not on turns a
+saved `lanListenerEnabled` off once, and the listener stays closed until that
+step finishes. Only the operator in person on
 this computer (a home-possession credential, such as the desktop app's local
 grant) may turn it on, never an agent and never a paired device, even one of
 the owner's own over a tailnet, the relay or this Wi-Fi. Any owner may turn it
 off. A [managed policy](managed-policy.md#network-exposure) without `remote`
-clients refuses it. Turning it on is refused with the typed preview refusal
-while the preview is off; turning it off never is.
+clients refuses it; turning it off never is.
 
 Turning it on records the network it was turned on for: the interface that
 carries this computer's default route, its private subnet, and the MAC address
@@ -3352,19 +3353,18 @@ its server with `STATION_HOST=127.0.0.1`: the server reads the saved setting
 itself. The Wi-Fi listener serves the same app, so the same authentication
 middleware applies, and it gets the same terminal capacity once it listens.
 
-The network is checked every five seconds, as are the setting's preview and
-policy. On a different network (another subnet or interface, or the same
+The network is checked every five seconds, as is the managed policy. On a different network (another subnet or interface, or the same
 subnet behind another gateway) the listener closes, ends its connections and
 the status reads "Paused: this computer is on a different network." with **Use
 this network**, which records the current network and opens the listener
 there. It needs the same local operator as turning the setting on
 (`POST /config/lan-listener/network`). Back on the recorded network, it opens
-again by itself. Losing the address, turning the setting off or turning the
-preview off also closes it. A port taken on that address is reported ("Port …
+again by itself. Losing the address or turning the setting off also closes
+it. A port taken on that address is reported ("Port …
 is in use. Station will try again.") and retried at the next check. The status
 line under the switch names the address ("Devices on this network can connect
 over unencrypted HTTP at 192.168.1.20:…"); `GET /config/app` reports it as
-`lanListenerStatus`, only while the preview is on.
+`lanListenerStatus` (an older host reports it only while its preview is on).
 
 Traffic on these listeners is **unencrypted HTTP**: anyone on the same network
 can observe it. A device on a Wi-Fi listener is a network peer, never this

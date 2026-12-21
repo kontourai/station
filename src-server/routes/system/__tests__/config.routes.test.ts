@@ -327,7 +327,7 @@ describe('Config Routes', () => {
     expect(invalid.status).toBe(400);
   });
 
-  test('#6048: only the local operator turns the Wi-Fi listener on or confirms its network; any owner turns it off; the preview and the managed policy decide first', async () => {
+  test('#6048: only the local operator turns the Wi-Fi listener on or confirms its network; any owner turns it off; the managed policy decides first', async () => {
     const loader = createMockConfigLoader();
     const wifi = (gatewayMac: string) => ({
       kind: 'usable' as const,
@@ -344,8 +344,6 @@ describe('Config Routes', () => {
       network: async () => network,
       intervalMs: 25,
     });
-    let previewOn = false;
-    listeners.setPreview(() => previewOn);
     // A loopback API listener; each Wi-Fi listener binds an ephemeral
     // loopback port in its place, since this test cannot own the address.
     const primary = createServer();
@@ -443,20 +441,6 @@ describe('Config Routes', () => {
     };
 
     try {
-      // Preview off: no status, and turning it on is the typed refusal.
-      expect(
-        (await json(await as('operator').request('/app'))).data,
-      ).not.toHaveProperty('lanListenerStatus');
-      const offPreview = await put('operator', true);
-      expect(offPreview.status).toBe(404);
-      expect(await json(offPreview)).toMatchObject({
-        code: 'feature_preview_disabled',
-        previewId: 'lan-listener',
-      });
-      expect((await confirmNetwork('operator')).status).toBe(404);
-      expect(loader.updateAppConfig).not.toHaveBeenCalled();
-
-      previewOn = true;
       // The owner's own device and an agent with home possession are
       // refused; nothing is saved and no network is recorded.
       for (const who of ['ownerDevice', 'agent', 'visitor'] as const) {
@@ -513,16 +497,13 @@ describe('Config Routes', () => {
       expect(recordedNetwork().gatewayMac).toBe('aa:bb:cc:00:00:01');
 
       // A device that is not the owner's cannot turn it off; the owner's
-      // own device can, with the preview off too, and the network is
-      // forgotten.
+      // own device can, and the network is forgotten.
       const visitorOff = await put('visitor', false);
       expect(visitorOff.status).toBe(403);
       expect((await json(visitorOff)).error).toBe(
         'Only this Station’s operator can change Wi-Fi connections.',
       );
-      previewOn = false;
       expect((await put('ownerDevice', false)).status).toBe(200);
-      previewOn = true;
       expect((await status()).state).toBe('disabled');
       expect(listeners.servers().size).toBe(0);
       expect(recordedNetwork()).toBeUndefined();

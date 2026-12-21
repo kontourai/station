@@ -255,6 +255,7 @@ import {
 } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   liftChatServerLogApprovalChoice,
+  settleRetiredLanListenerChoice,
   settleRetiredPreviewChoice,
 } from '../../services/feature-previews/retired-preview-choices.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
@@ -1584,6 +1585,8 @@ export class StationRuntime {
   private memberPasskeysPreview!: FeaturePreviewSelector;
   /** #4305: gates the Settings control, not deployment configuration. */
   private accountSharingSettingPreview!: FeaturePreviewSelector;
+  /** #6048: the Wi-Fi listener may open here; false in a hosted runtime. */
+  private personalLanListeners = false;
   /** #6048: Connect a device's reachability fix; false in a hosted runtime. */
   private hostReachability = false;
   private codexBoundToolsPreview?: FeaturePreviewSelector;
@@ -2287,6 +2290,10 @@ export class StationRuntime {
         description:
           'Open Settings to an overview of your account, this device, and the Stations you can reach.',
       });
+      // #6048: the Wi-Fi listener stays closed until a personal Station has
+      // settled the retired `lan-listener` preview's choice; a hosted
+      // runtime never releases it.
+      lanListenersFor(this.configLoader).hold();
       if (
         !isHostedTenantExecutionRequired() &&
         !loadHostedTenantRegistryFromEnvironment()
@@ -2363,20 +2370,7 @@ export class StationRuntime {
         // #6048: Connect a device sets up Tailscale Serve for this Station
         // on request. A hosted runtime has no host tailnet to publish on.
         this.hostReachability = true;
-        // #6048: the listener reads this at every check (every 5 s), so
-        // turning the preview off closes the Wi-Fi listeners within one.
-        const lanListenerPreview = this.featurePreviews.bind({
-          id: 'lan-listener',
-          label: 'Wi-Fi connections',
-          description:
-            'Let a Station that accepts only local connections, such as the desktop app, also accept unencrypted connections from devices on the same Wi-Fi once its operator turns that on.',
-        });
-        lanListenersFor(this.configLoader).setPreview(() =>
-          lanListenerPreview.select({
-            enabled: () => true,
-            disabled: () => false,
-          }),
-        );
+        this.personalLanListeners = true;
         // #6019: the listener reads this at every check (every 5 s) and on
         // every request, so turning the preview off closes it within one.
         const pinnedLocalHostPreview = this.featurePreviews.bind({
@@ -4496,6 +4490,33 @@ export class StationRuntime {
     });
   }
 
+  /**
+   * Wi-Fi connections graduated into `lanListenerEnabled` on 2026-12-21.
+   * The retired `lan-listener` preview kept the listener closed while it was
+   * off, so a home without a saved "on" turns the setting off once before
+   * the listener may open. A failure keeps the listener closed until the
+   * next start retries.
+   */
+  private async releaseLanListenersAfterRetiredPreview(): Promise<void> {
+    if (!this.personalLanListeners) return;
+    const listeners = lanListenersFor(this.configLoader);
+    try {
+      await settleRetiredLanListenerChoice(
+        this.configLoader.getProjectHomeDir(),
+        this.configLoader,
+      );
+      // Initialization configured the listener from the config it loaded
+      // before the step above; apply the settled one before opening.
+      await listeners.configure(await this.configLoader.loadAppConfig());
+      listeners.release();
+    } catch (error) {
+      this.logger.warn(
+        'Wi-Fi connections stay closed: the retired preview choice could not be settled.',
+        { error },
+      );
+    }
+  }
+
   private applyPersistedNetworkConfiguration(config: AppConfig): void {
     void lanListenersFor(this.configLoader).configure(config);
     void lanDiscoveryFor(this.configLoader).configure(config);
@@ -5770,6 +5791,7 @@ export class StationRuntime {
     this.voltAgent = initialized.voltAgent;
     this.voiceWsAttached = initialized.voiceWsAttached;
     this.rebuildGlobalToolRegistry();
+    await this.releaseLanListenersAfterRetiredPreview();
 
     const pluginEventSubscriptions =
       await this.pluginOperationalEventSubscriptions.start();

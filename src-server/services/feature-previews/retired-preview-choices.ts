@@ -108,6 +108,36 @@ export function liftRetiredPreviewChoice(
   );
 }
 
+/**
+ * Wi-Fi connections (`lan-listener`) graduated into `lanListenerEnabled`.
+ * The preview kept the listener closed while it was off, so a home without
+ * a saved "on" turns a saved `lanListenerEnabled: true` off once: graduating
+ * never opens a listener the preview kept closed. A saved "on" keeps the
+ * setting as it is.
+ */
+export function settleRetiredLanListenerChoice(
+  homeDir: string,
+  configLoader: {
+    mutateAppConfig(
+      mutate: (current: Readonly<AppConfig>) => Partial<AppConfig>,
+    ): Promise<AppConfig>;
+  },
+): Promise<'settled' | 'already-settled'> {
+  return settleRetiredPreviewChoice(
+    homeDir,
+    'lan-listener',
+    'lanListenerEnabled',
+    async (saved) => {
+      if (saved !== true)
+        await configLoader.mutateAppConfig((current) =>
+          current.lanListenerEnabled === true
+            ? { lanListenerEnabled: false }
+            : {},
+        );
+    },
+  );
+}
+
 /** Boolean app settings that replaced a retired Feature Preview. */
 export type RetiredPreviewSettingKey = {
   [K in keyof AppConfig]-?: NonNullable<AppConfig[K]> extends boolean
