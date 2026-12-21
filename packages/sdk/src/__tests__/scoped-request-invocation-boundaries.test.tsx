@@ -8,11 +8,18 @@ import {
 import { act, cleanup, renderHook } from '@testing-library/react';
 import * as React from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { _getApiBaseSnapshot, _setApiBase } from '../api-core';
 import {
   type ClientCredential,
   getJson,
+  StationRequestAuthorityError,
   setClientCredentialResolver,
 } from '../client/http';
+import {
+  useCreateAgentDetailedMutation,
+  useDeleteAgentMutation,
+  useMaterializeEngineAgentMutation,
+} from '../query-domains/agentAdmin';
 import { useAttachTaskToolResultReferenceMutation } from '../task-tool-results';
 
 afterEach(() => {
@@ -86,7 +93,7 @@ test('a cloned scoped response cannot bypass the current-authority body guard', 
   await expect(clone.json()).rejects.toThrow();
 });
 
-test('a global mutation scheduling delay cannot rebind an invocation or its callbacks to a later scope', async () => {
+function delayedMutation(respond: () => Response) {
   let active = scopeA;
   setClientCredentialResolver(() => {
     const captured = active;
@@ -95,7 +102,9 @@ test('a global mutation scheduling delay cannot rebind an invocation or its call
       requestAuthority: { ...captured, isCurrent: () => active === captured },
     };
   });
-  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(available());
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockImplementation(async () => respond());
   vi.stubGlobal('fetch', fetch);
   let release!: () => void;
   let entered!: () => void;
@@ -115,6 +124,76 @@ test('a global mutation scheduling delay cannot rebind an invocation or its call
   });
   const wrapper = ({ children }: { children: React.ReactNode }) =>
     React.createElement(QueryClientProvider, { client }, children);
+  return {
+    client,
+    wrapper,
+    fetch,
+    started,
+    release,
+    switchAccount: () => {
+      active = scopeB;
+    },
+  };
+}
+
+test.each(['create', 'delete', 'enable'] as const)(
+  'Agent %s cannot resume under a different account on the same Station',
+  async (action) => {
+    const previous = _getApiBaseSnapshot();
+    _setApiBase(scopeA.apiBase);
+    const { client, wrapper, fetch, started, release, switchAccount } =
+      delayedMutation(() =>
+        Response.json({ success: true, data: { slug: 'writer' } }),
+      );
+    try {
+      client.setQueryData(['agents'], { agents: [] });
+      const onSuccess = vi.fn();
+      const observer = renderHook(
+        (requestScope: typeof scopeA) => {
+          const options = { requestScope, onSuccess };
+          const create = useCreateAgentDetailedMutation(options);
+          const remove = useDeleteAgentMutation(options);
+          const enable = useMaterializeEngineAgentMutation(options);
+          return {
+            create: () => create.mutateAsync({ name: 'Writer' }),
+            delete: () => remove.mutateAsync('writer'),
+            enable: () => enable.mutateAsync('claude'),
+          };
+        },
+        { wrapper, initialProps: scopeA },
+      );
+      const pending = observer.result.current[action]();
+      await started;
+      switchAccount();
+      observer.rerender(scopeB);
+      await act(async () => {
+        release();
+        await expect(pending).rejects.toBeInstanceOf(
+          StationRequestAuthorityError,
+        );
+      });
+      expect(fetch).not.toHaveBeenCalled();
+      expect(onSuccess).not.toHaveBeenCalled();
+      expect(client.getQueryState(['agents'])?.isInvalidated).toBe(false);
+      await act(async () => {
+        await observer.result.current[action]();
+      });
+      expect(fetch).toHaveBeenCalledOnce();
+      expect(onSuccess).toHaveBeenCalledOnce();
+      expect(client.getQueryState(['agents'])?.isInvalidated).toBe(true);
+      expect(fetch.mock.calls[0]?.[1]?.method).toBe(
+        action === 'delete' ? 'DELETE' : 'POST',
+      );
+    } finally {
+      client.clear();
+      _setApiBase(previous);
+    }
+  },
+);
+
+test('a global mutation scheduling delay cannot rebind an invocation or its callbacks to a later scope', async () => {
+  const { client, wrapper, fetch, started, release, switchAccount } =
+    delayedMutation(available);
   const oldError = vi.fn();
   const newError = vi.fn();
   const oldSuccess = vi.fn();
@@ -149,7 +228,7 @@ test('a global mutation scheduling delay cannot rebind an invocation or its call
       );
     await started;
   });
-  active = scopeB;
+  switchAccount();
   observer.rerender({
     requestScope: scopeB,
     onError: newError,

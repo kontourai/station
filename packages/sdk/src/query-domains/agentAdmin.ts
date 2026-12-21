@@ -74,9 +74,10 @@ export async function createAgent(
  */
 export async function createAgentDetailed(
   agent: Record<string, unknown>,
+  requestScope?: ApiRequestScope,
 ): Promise<AgentCreateResult> {
-  const apiBase = await _getApiBase();
-  return createAgentDetailedRaw(apiBase, agent);
+  const apiBase = requestScope?.apiBase ?? (await _getApiBase());
+  return createAgentDetailedRaw(apiBase, agent, { requestScope });
 }
 
 /**
@@ -86,9 +87,9 @@ export async function createAgentDetailed(
  */
 export async function materializeEngineAgent(
   engineId: string,
-  options?: { explicitAdd?: true },
+  options?: { explicitAdd?: true; requestScope?: ApiRequestScope },
 ): Promise<{ data: unknown; created: boolean; warnings?: string[] }> {
-  const apiBase = await _getApiBase();
+  const apiBase = options?.requestScope?.apiBase ?? (await _getApiBase());
   return materializeEngineAgentRaw(apiBase, engineId, options);
 }
 
@@ -101,9 +102,12 @@ export async function updateAgent(
   return updateAgentRaw(apiBase, slug, agent, { requestScope });
 }
 
-export async function deleteAgent(slug: string): Promise<unknown> {
-  const apiBase = await _getApiBase();
-  return deleteAgentRaw(apiBase, slug);
+export async function deleteAgent(
+  slug: string,
+  requestScope?: ApiRequestScope,
+): Promise<unknown> {
+  const apiBase = requestScope?.apiBase ?? (await _getApiBase());
+  return deleteAgentRaw(apiBase, slug, { requestScope });
 }
 
 export async function submitToolApproval(
@@ -189,14 +193,26 @@ export function useCreateAgentMutation(
   });
 }
 
+type AgentWriteOptions<Data, Input> = MutationOptions<Data, Input> & {
+  requestScope?: ApiRequestScope;
+};
+
+// A new mutation key detaches the observer instead of replacing a queued
+// write's options when the selected Station or account changes.
+function agentWriteScope(scope?: ApiRequestScope) {
+  return scope && { apiBase: scope.apiBase, authorityKey: scope.authorityKey };
+}
+
 /** `useCreateAgentMutation` resolving `AgentCreateResult` (see `createAgentDetailed`). */
 export function useCreateAgentDetailedMutation(
-  options?: MutationOptions<AgentCreateResult, Record<string, unknown>>,
+  options?: AgentWriteOptions<AgentCreateResult, Record<string, unknown>>,
 ) {
   const queryClient = useQueryClient();
+  const requestScope = agentWriteScope(options?.requestScope);
   return useMutation({
+    mutationKey: ['agent-create', requestScope],
     mutationFn: async (agent: Record<string, unknown>) =>
-      createAgentDetailed(agent),
+      createAgentDetailed(agent, requestScope),
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['agents'] });
       options?.onSuccess?.(data, variables);
@@ -212,20 +228,23 @@ export function useCreateAgentDetailedMutation(
  * the newly-materialized row appears without a reload.
  */
 export function useMaterializeEngineAgentMutation(
-  options?: MutationOptions<
+  options?: AgentWriteOptions<
     { data: unknown; created: boolean; warnings?: string[] },
     string | { engineId: string; explicitAdd: true }
   >,
 ) {
   const queryClient = useQueryClient();
+  const requestScope = agentWriteScope(options?.requestScope);
   return useMutation({
+    mutationKey: ['agent-enable', requestScope],
     mutationFn: async (
       input: string | { engineId: string; explicitAdd: true },
     ) =>
       typeof input === 'string'
-        ? materializeEngineAgent(input)
+        ? materializeEngineAgent(input, { requestScope })
         : materializeEngineAgent(input.engineId, {
             explicitAdd: input.explicitAdd,
+            requestScope,
           }),
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['agents'] });
@@ -311,11 +330,13 @@ export function useUpdateAgentMutation(
 }
 
 export function useDeleteAgentMutation(
-  options?: MutationOptions<unknown, string>,
+  options?: AgentWriteOptions<unknown, string>,
 ) {
   const queryClient = useQueryClient();
+  const requestScope = agentWriteScope(options?.requestScope);
   return useMutation({
-    mutationFn: async (slug: string) => deleteAgent(slug),
+    mutationKey: ['agent-delete', requestScope],
+    mutationFn: async (slug: string) => deleteAgent(slug, requestScope),
     onSuccess: (data, slug) => {
       queryClient.invalidateQueries({ queryKey: ['agents'] });
       queryClient.invalidateQueries({ queryKey: ['agent', slug] });

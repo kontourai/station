@@ -73,7 +73,6 @@ interface AgentsViewEditorPaneProps {
   selectedIsUnmaterializedEngine: boolean;
   onEnable: () => void;
   enableInFlight: boolean;
-  enableError: string | null;
   onConfigureConnection: () => void;
   /** Its tools read is still retrying a "this Agent is activating" refusal. */
   toolsActivating: boolean;
@@ -127,7 +126,6 @@ export function AgentsViewEditorPane({
   selectedIsUnmaterializedEngine,
   onEnable,
   enableInFlight,
-  enableError,
   onConfigureConnection,
   toolsActivating,
   toolsActivationTimedOut,
@@ -182,7 +180,7 @@ export function AgentsViewEditorPane({
                 }
               : {})}
           actionPending={enableInFlight}
-          error={enableError}
+          error={error}
           onDeselect={onDeselect}
         />
       ) : isLoading ? (

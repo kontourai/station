@@ -55,6 +55,11 @@ section list. When **Add skill** or **Add tool server** is visible, look for
 **Duplicate** in **More agent actions**. Use that menu to select **Delete**
 and check the name in the confirmation before deleting.
 
+If your access changes while saving, creating, enabling or deleting an
+Agent, switch back to the original Station and account. Reopen **Agents**
+and check what was saved before trying again. A request that already reached
+Station may have succeeded.
+
 On a saved Agent, **Discard** restores the saved engine and its controls.
 If you change the draft while **Draft it for me** is running, Station keeps
 your edits. Select **Draft it for me** again to request new instructions.

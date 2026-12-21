@@ -167,7 +167,11 @@ function renderEditor() {
 }
 
 beforeEach(() => {
-  fixture.authority = undefined;
+  fixture.authority = {
+    apiBase: 'http://station.test',
+    authorityKey: 'operator-fixture',
+    isCurrent: () => true,
+  };
   fixture.catalog = 'ready';
   fixture.engine = 'ready';
   fixture.bound = false;

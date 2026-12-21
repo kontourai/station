@@ -159,7 +159,6 @@ function baseProps(overrides: Record<string, unknown> = {}) {
     selectedIsUnmaterializedEngine: false,
     onEnable: vi.fn(),
     enableInFlight: false,
-    enableError: null,
     onConfigureConnection: vi.fn(),
     toolsActivating: false,
     toolsActivationTimedOut: false,

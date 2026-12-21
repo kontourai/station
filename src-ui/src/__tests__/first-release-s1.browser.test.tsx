@@ -10,7 +10,7 @@ const engineChangeRefusal =
 
 const fixture = `
   import { createRoot } from 'react-dom/client';
-  import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+  import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
   import { _setApiBase } from '@kontourai/station-sdk';
   import { ConnectionsProvider, ConnectionStore } from '@kontourai/station-connect';
   import { PageFrame } from './src-ui/src/components/page-frame';
@@ -26,7 +26,15 @@ const fixture = `
   import { ActiveChatsProvider } from './src-ui/src/contexts/ActiveChatsContext';
   import { AgentsView } from './src-ui/src/views/AgentsView';
 
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+    mutationCache: new MutationCache({
+      onMutate: () => {
+        if (window.replaceAccountOnSubmit) store.markDeviceSession(connection.id);
+      },
+      onSettled: (_, error) => { window.writeOutcome = error?.name ?? 'success'; },
+    }),
+  });
   const apiBase = 'http://station.test';
   const values = new Map();
   const store = new ConnectionStore({ storage: {
@@ -34,7 +42,8 @@ const fixture = `
     set: (key, value) => values.set(key, value),
     remove: (key) => values.delete(key),
   } });
-  store.add('Fixture Station', apiBase);
+  const connection = store.add('Fixture Station', apiBase);
+  window.creates = 0;
   _setApiBase(apiBase);
 
   const reports = {
@@ -113,6 +122,7 @@ const fixture = `
   window.fetch = async (input, options) => {
     const raw = typeof input === 'string' || input instanceof URL ? input : input.url;
     const path = new URL(String(raw), apiBase).pathname.replace(/^\\/api(?=\\/)/, '');
+    if (path === '/agents' && options?.method === 'POST') window.creates++;
     if (path === '/agents/reviewer' && options?.method === 'PUT') {
       const patch = JSON.parse(options.body);
       if (patch.execution?.agentConnectionId !== codex.id)
@@ -669,3 +679,31 @@ test.each([1440, 390, 320])(
   },
   150000,
 );
+
+test('New agent cannot post a queued draft after the device account changes', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(fixture);
+  try {
+    await page.evaluate(() => {
+      Reflect.get(window, 'mount')();
+      Reflect.set(window, 'replaceAccountOnSubmit', true);
+      Reflect.get(window, 'openFixture')('/agents/new');
+    });
+    const dialog = page.getByRole('dialog', { name: 'New agent' });
+    const name = dialog.getByRole('textbox', { name: 'Name', exact: true });
+    await dialog
+      .getByText(/Claude Code/)
+      .first()
+      .waitFor();
+    await name.fill('Private draft');
+    await dialog.getByRole('button', { name: 'Create' }).click();
+    await page.waitForFunction(() => Reflect.get(window, 'writeOutcome'));
+    expect(await page.evaluate(() => Reflect.get(window, 'writeOutcome'))).toBe(
+      'StationRequestAuthorityError',
+    );
+    expect(await page.evaluate(() => Reflect.get(window, 'creates'))).toBe(0);
+    expect(await name.inputValue()).toBe('');
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60000);

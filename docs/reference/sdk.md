@@ -2643,6 +2643,21 @@ when mounted, including persisted picker data restored before an engine's
 availability changes. Untouched cached data retains the cache-first mount policy;
 callers can override `refetchOnMount` or disable the query.
 
+### Agent editor writes
+
+Pass the host’s `requestScope` in the options for
+`useCreateAgentDetailedMutation`, `useDeleteAgentMutation` and
+`useMaterializeEngineAgentMutation`. `useUpdateAgentMutation` takes
+`requestScope` in the mutation input. For imperative calls, pass it as the
+second argument to `createAgentDetailed` or `deleteAgent`, or in the options
+for `materializeEngineAgent`.
+
+A queued write with a scope rejects with `StationRequestAuthorityError` if
+the Station or account changes before dispatch. Omitting the scope retains
+the SDK’s default connection behavior. If a write was already sent when
+access changed, read the original Station’s catalog before retrying. A
+rejected response cannot undo a write the server already accepted.
+
 ### `useAgentToolsQuery(agentSlug: string | undefined, config?)`
 
 Fetches tools for an agent. Disabled when `agentSlug` is undefined.

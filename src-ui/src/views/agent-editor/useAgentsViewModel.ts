@@ -122,12 +122,14 @@ export function useAgentsViewModel({
   const liveAgents = catalog.data ?? [];
   const appConfig = useConfig();
   const { mutateAsync: createAgent } = useCreateAgentDetailedMutation({
+    requestScope: authority,
     onError: (error) => log.api('Failed to create agent:', error),
   });
   const { mutateAsync: updateAgent } = useUpdateAgentMutation({
     onError: (error) => log.api('Failed to update agent:', error),
   });
   const { mutateAsync: deleteAgent } = useDeleteAgentMutation({
+    requestScope: authority,
     onError: (error) => log.api('Failed to delete agent:', error),
   });
   const { enrich, isEnriching } = useAIEnrich();
@@ -177,7 +179,6 @@ export function useAgentsViewModel({
   const draftDirty = useRef(false);
   const [isLocked, setIsLocked] = useState(true);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [enableError, setEnableError] = useState<string | null>(null);
   const [validationErrors, setValidationErrors] = useState<
     Record<string, string>
   >({});
@@ -408,7 +409,6 @@ export function useAgentsViewModel({
       setIsLocked(true);
       setActionError(null);
       setValidationErrors({});
-      setEnableError(null);
       return;
     }
 
@@ -424,7 +424,6 @@ export function useAgentsViewModel({
     setSavedForm(base);
     setActionError(null);
     setValidationErrors({});
-    setEnableError(null);
   }, [blankDraft, defaultManagedRuntimeId, urlSlug]);
 
   useEffect(() => {
@@ -663,11 +662,20 @@ export function useAgentsViewModel({
     setActionError(null);
   }
 
-  async function draftInstructions() {
+  function captureVisit() {
     const visit = selectionVisitRef.current;
-    const stillHere = () =>
-      visit === selectionVisitRef.current &&
-      (!authority || authority.isCurrent());
+    return () => visit === selectionVisitRef.current && authority?.isCurrent();
+  }
+
+  function canWrite() {
+    if (authority?.isCurrent()) return true;
+    setActionError('Your access changed. Reopen this agent.');
+    return false;
+  }
+
+  async function draftInstructions() {
+    if (!canWrite()) return;
+    const stillHere = captureVisit();
     setActionError(null);
     try {
       const prompt = (await enrich(buildSystemPromptPrompt(form))).trim();
@@ -691,10 +699,7 @@ export function useAgentsViewModel({
     // Existing writes require the detail read for this exact route. A list
     // row alone cannot authorize a blank or mismatched form to overwrite it.
     if (!isCreating && (!authoritativeLoadedAgent || locked)) return;
-    if (authority && !authority.isCurrent()) {
-      setActionError('Your access changed. Reopen this agent.');
-      return;
-    }
+    if (!canWrite()) return;
     // Create and Enter both validate the selected connection before writing.
     if (isSaving || !validate()) return;
     if (isCreating && !createEngineReady) {
@@ -719,9 +724,7 @@ export function useAgentsViewModel({
       });
       return;
     }
-    const savedDuringVisit = selectionVisitRef.current;
-    const stillOnSavedRecord = () =>
-      selectionVisitRef.current === savedDuringVisit;
+    const stillOnSavedRecord = captureVisit();
     try {
       setCreatingSave(true);
       setActionError(null);
@@ -750,15 +753,17 @@ export function useAgentsViewModel({
       locked ||
       isCreating ||
       authoritativeLoadedAgent.slug === 'station' ||
-      (authority && !authority.isCurrent())
+      !canWrite()
     )
       return;
+    const stillHere = captureVisit();
     try {
       await deleteAgent(authoritativeLoadedAgent.slug);
+      if (!stillHere()) return;
       urlDeselect();
       setIsCreating(false);
     } catch (err: unknown) {
-      setActionError(userFacingErrorMessage(err));
+      if (stillHere()) setActionError(userFacingErrorMessage(err));
     }
   }
 
@@ -815,20 +820,23 @@ export function useAgentsViewModel({
   const selectedIsUnmaterializedEngine =
     !isCreating && selectedAgent?.engineDefault === true;
   const missingAgent = notFound && !selectedIsUnmaterializedEngine;
-  const materializeEngineAgent = useMaterializeEngineAgentMutation();
+  const materializeEngineAgent = useMaterializeEngineAgentMutation({
+    requestScope: authority,
+  });
   async function handleEnableSelected() {
     const enable =
       readinessAgent?.available === false ? readinessAgent.enable : undefined;
-    if (!enable) return;
-    setEnableError(null);
+    if (!enable || materializeEngineAgent.isPending || !canWrite()) return;
+    const stillHere = captureVisit();
+    setActionError(null);
     try {
       const { data } = await materializeEngineAgent.mutateAsync(
         enable.engineConnectionId,
       );
       const slug = (data as { slug?: string })?.slug;
-      if (slug) urlSelect(slug);
-    } catch (err: any) {
-      setEnableError(userFacingErrorMessage(err));
+      if (slug && stillHere()) urlSelect(slug);
+    } catch (err: unknown) {
+      if (stillHere()) setActionError(userFacingErrorMessage(err));
     }
   }
 
@@ -958,7 +966,6 @@ export function useAgentsViewModel({
         ? 'The request is taking longer than expected and has not returned yet.'
         : null),
     notFound: missingAgent,
-    enableError,
     enableInFlight: materializeEngineAgent.isPending,
     handleEnableSelected: () => void handleEnableSelected(),
     handleConfigureConnection,

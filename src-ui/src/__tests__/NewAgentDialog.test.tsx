@@ -26,6 +26,11 @@ import { navigationStore } from '../contexts/navigation-store';
 import { AgentsView } from '../views/AgentsView';
 
 const state = vi.hoisted(() => ({
+  authority: {
+    apiBase: 'http://station.test',
+    authorityKey: 'operator-fixture',
+    isCurrent: () => true,
+  },
   agents: [] as AgentData[],
   defaultAgent: undefined as string | undefined,
   create: vi.fn(),
@@ -106,7 +111,7 @@ vi.mock('../contexts/ConfigContext', () => ({
 vi.mock('../contexts/ApiBaseContext', async (original) => ({
   ...(await original<object>()),
   useApiBase: () => ({ apiBase: 'http://station.test' }),
-  useHostRequestAuthorityScope: () => undefined,
+  useHostRequestAuthorityScope: () => state.authority,
 }));
 vi.mock('../hooks/useACPConnections', () => ({
   useUnregisteredACPConnections: () => ({}),

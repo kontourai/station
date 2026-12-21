@@ -206,8 +206,16 @@ afterEach(() => {
   MODEL_CONNECTIONS.splice(1);
 });
 
+const editorAuthority = {
+  apiBase: 'http://station.test',
+  authorityKey: 'station-edit',
+  isCurrent: () => true,
+};
+
 function render(
-  authority?: Parameters<typeof useAgentsViewModel>[0]['authority'],
+  authority:
+    | Parameters<typeof useAgentsViewModel>[0]['authority']
+    | null = editorAuthority,
 ) {
   const freshDetail =
     state.detail !== undefined &&
@@ -220,7 +228,7 @@ function render(
     useAgentsViewModel({
       agents: state.agents,
       onNavigate: vi.fn(),
-      authority,
+      authority: authority ?? undefined,
     }),
   );
   if (freshDetail) {
@@ -598,6 +606,37 @@ describe('AC7 — engineDefault is not a lock', () => {
     expect(createAgent).not.toHaveBeenCalled();
   });
 
+  test('Enable cannot reopen an engine after leaving its setup page', async () => {
+    state.agents = [
+      agent({
+        slug: 'claude',
+        engineDefault: true,
+        available: false,
+        enable: { engineConnectionId: 'claude' },
+      }),
+    ];
+    state.selectedId = 'claude';
+    const { result, rerender } = render();
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    materializeEngineAgent.mockImplementationOnce(async () => {
+      await pending;
+      return { data: { slug: 'claude-code' } };
+    });
+    act(() => result.current.handleEnableSelected());
+    expect(materializeEngineAgent).toHaveBeenCalledWith('claude');
+    state.selectedId = null;
+    rerender();
+    await act(async () => {
+      finish();
+      await pending;
+    });
+    expect(select).not.toHaveBeenCalled();
+    expect(state.selectedId).toBeNull();
+  });
+
   // #2708 A-3a: an Enable refused by the validation middleware, as the REAL
   // agent fetcher throws it, reads as the server's reason.
   test('a refused Enable shows the reason from the real agent fetcher', async () => {
@@ -627,7 +666,7 @@ describe('AC7 — engineDefault is not a lock', () => {
       await result.current.handleEnableSelected();
     });
 
-    expect(result.current.enableError).toBe('Choose a detected engine.');
+    expect(result.current.error).toBe('Choose a detected engine.');
   });
 
   test('a read-only ACP agent keeps its lock and gets a Connections action', () => {
@@ -1153,12 +1192,7 @@ describe('the Provider binding round-trips through Save (station#4521 item 2)', 
       unavailableReason: 'No enabled LLM provider connection is configured.',
       unavailableFix: { kind: 'model-connection' },
     };
-    const authority = {
-      apiBase: 'http://station.test',
-      authorityKey: 'station-edit',
-      isCurrent: () => true,
-    };
-    const { result } = render(authority);
+    const { result } = render();
     expect(result.current.form.execution.modelConnectionId).toBe('');
 
     act(() => {
@@ -1181,7 +1215,7 @@ describe('the Provider binding round-trips through Save (station#4521 item 2)', 
           modelConnectionId: 'stub-compat',
         }),
       }),
-      requestScope: authority,
+      requestScope: editorAuthority,
     });
   });
 });
@@ -1219,7 +1253,7 @@ test('Save carries the policy through an approval edit even when its model is un
       }),
       editorSave: { expectedSharedTurns: sharedTurns },
     }),
-    requestScope: undefined,
+    requestScope: editorAuthority,
   });
 });
 
@@ -1252,7 +1286,7 @@ describe('the built-in Station Agent saves its fields, not its resolved engine (
       agent: expect.objectContaining({
         description: 'Owner-authored description',
       }),
-      requestScope: undefined,
+      requestScope: editorAuthority,
     });
     expect(JSON.stringify(updateAgent.mock.calls[0][0].agent)).not.toContain(
       'agentConnectionId',
@@ -1346,6 +1380,51 @@ describe('the built-in Station Agent saves its fields, not its resolved engine (
       expect(result.current.isCreating).toBe(false);
     }
   });
+
+  test('missing Station authority blocks a confirmed delete and explains how to recover', async () => {
+    state.selectedId = 'writer';
+    state.detail = agent({ slug: 'writer', name: 'Writer' });
+    const { result } = render(null);
+    await act(async () => {
+      await result.current.handleDelete();
+    });
+    expect(deleteAgent).not.toHaveBeenCalled();
+    expect(result.current.error).toMatch(/reopen this agent/i);
+    expect(state.selectedId).toBe('writer');
+  });
+
+  test.each(['success', 'refusal'])(
+    'a late delete %s leaves the next Agent open and unchanged',
+    async (outcome) => {
+      state.selectedId = 'writer';
+      state.detail = agent({ slug: 'writer', name: 'Writer' });
+      const { result, rerender } = render();
+      let settle!: () => void;
+      deleteAgent.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            settle = () =>
+              outcome === 'success'
+                ? resolve()
+                : reject(new Error('Writer is still in use.'));
+          }),
+      );
+      const pending = result.current.handleDelete();
+      expect(deleteAgent).toHaveBeenCalledWith('writer');
+      state.selectedId = 'reader';
+      state.detail = agent({ slug: 'reader', name: 'Reader' });
+      rerender();
+      state.detailDataUpdatedAt++;
+      rerender();
+      expect(result.current.form.name).toBe('Reader');
+      await act(async () => {
+        settle();
+        await pending;
+      });
+      expect(state.selectedId).toBe('reader');
+      expect(result.current.error).toBeFalsy();
+    },
+  );
 
   test('a refused delete shows the reason from the real agent fetcher', async () => {
     const { deleteAgentRaw } = await import('@kontourai/station-sdk/client');

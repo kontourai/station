@@ -52,7 +52,6 @@ function AgentsViewForStation({
     saveState,
     checkSave,
     editorId,
-    enableError,
     enableInFlight,
     draftInstructions,
     error,
@@ -156,7 +155,6 @@ function AgentsViewForStation({
           selectedIsUnmaterializedEngine={selectedIsUnmaterializedEngine}
           onEnable={handleEnableSelected}
           enableInFlight={enableInFlight}
-          enableError={enableError}
           onConfigureConnection={handleConfigureConnection}
           toolsActivating={toolsActivating}
           toolsActivationTimedOut={toolsActivationTimedOut}
