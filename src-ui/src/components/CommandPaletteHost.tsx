@@ -11,7 +11,6 @@ import {
 } from 'react';
 import { KERNEL_RESERVED_SHORTCUTS } from '../contexts/kernelReservedShortcuts';
 import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut';
-import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 import { LazyBoundary } from './LazyBoundary';
@@ -28,26 +27,21 @@ export type PaletteRequest = {
 export function CommandPaletteHost() {
   const [request, setRequest] = useState<PaletteRequest | null>();
   const returnFocusRef = useRef<HTMLElement[]>([]);
-  const globalFind = useSurfaceVisibilityFlags().has('global-find');
-  const openPalette = useCallback(
-    (event?: Event) => {
-      const detail = event instanceof CustomEvent ? event.detail : undefined;
-      const projectId = detail?.projectId;
-      if (projectId && !globalFind) return;
-      if (projectId) event?.preventDefault();
-      const messagesOnly = event?.type === 'open-message-search';
-      const trigger =
-        detail?.trigger instanceof HTMLElement ? detail.trigger : null;
-      returnFocusRef.current = captureReturnFocus(trigger);
-      setRequest({
-        projectId,
-        messagesOnly,
-        query:
-          messagesOnly && typeof detail?.query === 'string' ? detail.query : '',
-      });
-    },
-    [globalFind],
-  );
+  const openPalette = useCallback((event?: Event) => {
+    const detail = event instanceof CustomEvent ? event.detail : undefined;
+    const projectId = detail?.projectId;
+    if (projectId) event?.preventDefault();
+    const messagesOnly = event?.type === 'open-message-search';
+    const trigger =
+      detail?.trigger instanceof HTMLElement ? detail.trigger : null;
+    returnFocusRef.current = captureReturnFocus(trigger);
+    setRequest({
+      projectId,
+      messagesOnly,
+      query:
+        messagesOnly && typeof detail?.query === 'string' ? detail.query : '',
+    });
+  }, []);
 
   const { id, binding } = KERNEL_RESERVED_SHORTCUTS.commandPalette;
   useKeyboardShortcut(

@@ -21,7 +21,7 @@ const reads: Record<string, string> = {
   ApiBaseContext:
     "export const useHostRequestAuthorityScope=()=>({apiBase:location.origin,authorityKey:'local',isCurrent:()=>true})",
   useSurfaceVisibilityFlags:
-    "export const useSurfaceVisibilityFlags=()=>new Set(['draft-references','start-workspace-choice'])",
+    "export const useSurfaceVisibilityFlags=()=>new Set(['start-workspace-choice'])",
   'station-sdk': `
     export const useTaskMemoryQuery=()=>({data:{taskId:'abc',records:[
       {kind:'decision',state:'active',key:'booking-time-zone',version:2,author:{kind:'person'},text:'Show times in the customer’s time zone.'},

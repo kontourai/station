@@ -40,9 +40,9 @@ the current file bytes and are not retained published pages.
 
 ## Draft references
 
-Turn on **Draft references** and **Visual reply actions** under **Settings →
-Advanced → Feature previews**. In an editable chat on the current Station,
-choose **More visual reply actions → Add page to draft** below a published page.
+Turn on **Visual reply actions** under **Settings → Advanced → Feature
+previews**. In an editable chat on the current Station, choose **More visual
+reply actions → Add page to draft** below a published page.
 Station appends the page and Session IDs to your draft. Add your request before
 sending. This action is unavailable in chats on a paired Station.
 
@@ -68,8 +68,8 @@ and add what should change.
 
 For a guided workflow, choose **Use a visual skill** in New chat when one is
 installed. The optional [Product workshop plugin](https://github.com/kontourai/station/tree/main/examples/product-workshop)
-offers interviews, interactive prototypes, planning and verification. It works
-independently of Draft references. Clickable prototypes require publishing tools.
+offers interviews, interactive prototypes, planning and verification. Clickable
+prototypes require publishing tools.
 
 ## Images saved on the host
 

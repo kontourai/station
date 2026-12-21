@@ -7,12 +7,9 @@ Tasks, approvals or conversations into it.
 
 ## Browse Apps
 
-Enable **Apps library** in **Settings → Advanced → Feature previews**, then
-choose **Your apps** in the **Apps** section. On a phone, open the
+Choose **Your apps** in the **Apps** section. On a phone, open the
 navigation drawer first. Expand the rail to see **Your apps**. Use
-**Discover** to add apps. Turning the preview off closes Apps and removes
-**Your apps**. Your Boards and their details stay under **Apps**, and Apps
-stays closed when you turn the preview on again.
+**Discover** to add apps.
 
 The Apps launcher searches your personal layouts by name, description, address
 and plugin. **Your Boards** lists records without a plugin source; **Plugin
@@ -34,9 +31,7 @@ the confirmation after the delete succeeds.
 with the starter choices below. A refused save keeps the form and its error.
 After an interrupted create, refresh the library and inspect it before retrying.
 The library uses the same signed-in owner and plugin permissions as the sidebar.
-It does not install plugins or offer another person's Boards. Turning the
-preview off hides the launcher; saved Boards and the existing sidebar actions
-remain available.
+It does not install plugins or offer another person's Boards.
 
 ## Create and edit
 

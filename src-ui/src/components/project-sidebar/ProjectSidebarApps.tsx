@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { boardPath } from '../../app-shell/board-route';
 import { resolveViewFromPath } from '../../app-shell/routing';
 import { useOnline, useOnReconnect } from '../../hooks/useOnline';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { Button } from '../Button';
 import { LazyBoundary } from '../LazyBoundary';
 import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
@@ -70,9 +69,6 @@ export function ProjectSidebarApps({
   const online = useOnline();
   const [libraryTrigger, setLibraryTrigger] =
     useState<HTMLButtonElement | null>(null);
-  const appsEnabled = useSurfaceVisibilityFlags().has('apps-library');
-  // Clear the trigger so re-enabling the preview leaves the library closed.
-  if (!appsEnabled && libraryTrigger) setLibraryTrigger(null);
   const rows = Array.isArray(boards) ? boards : [];
   // #4688: a Board deleted or moved with Undo still pending is gone from
   // here, while the server keeps it until the Undo window closes. Slugs are
@@ -95,7 +91,7 @@ export function ProjectSidebarApps({
   // The Discover row stands for the whole Apps page, Library included.
   const discoverCurrent = resolveViewFromPath(activePath).type === 'apps';
 
-  const library = appsEnabled && libraryTrigger && (
+  const library = libraryTrigger && (
     <LazyBoundary
       load={loadAppsLibrary}
       pending={<SkeletonBlock label="Opening your apps" />}
@@ -117,10 +113,9 @@ export function ProjectSidebarApps({
           <span className="sidebar__section-label-text">Apps</span>
         </div>
       )}
-      {/* Discover is how apps are added. The Apps library preview keeps its one
-          entry until the Apps destination replaces it; the rail has no room
-          for a labelled button. */}
-      {appsEnabled && !collapsed && (
+      {/* Discover is how apps are added. Your apps opens the Apps library;
+          the rail has no room for a labelled button. */}
+      {!collapsed && (
         <Button
           className="apps-library-entry"
           onClick={(event) => setLibraryTrigger(event.currentTarget)}

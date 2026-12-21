@@ -1866,9 +1866,7 @@ function LiveConversationBody({
       !busyWaitBlocksSend,
     conversationId: conversationKey,
     sessionId: executionThreadId,
-    draftReferences:
-      visibilityFlags.has('draft-references') &&
-      (!station || station.routeKind === 'host'),
+    draftReferences: !station || station.routeKind === 'host',
     station,
     scope: mentionRequestScope,
     inputRef,

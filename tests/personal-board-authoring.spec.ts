@@ -781,15 +781,6 @@ for (const width of [390, 1440]) {
       authenticatedRequest,
     }, testInfo) => {
       const name = `Release desk ${width} ${colorScheme} ${Date.now()}`;
-      const catalogResponse = await authenticatedRequest.get(
-        `${API}/api/feature-previews`,
-      );
-      expect(catalogResponse.ok()).toBe(true);
-      const catalog = await catalogResponse.json();
-      const preview = catalog.data.find(
-        (entry: { id: string }) => entry.id === 'apps-library',
-      );
-      expect(preview).toBeDefined();
       let slug: string | undefined;
       let returnSlug: string | undefined;
       const openLibrary = async () => {
@@ -805,16 +796,6 @@ for (const width of [390, 1440]) {
         ).toBeVisible();
       };
       try {
-        expect(
-          (
-            await authenticatedRequest.put(
-              `${API}/api/feature-previews/apps-library`,
-              {
-                data: { enabled: true },
-              },
-            )
-          ).ok(),
-        ).toBe(true);
         await page.setViewportSize({ width, height: 900 });
         await page.emulateMedia({ colorScheme });
         await page.goto('/');
@@ -1127,16 +1108,6 @@ for (const width of [390, 1440]) {
           );
           expect([200, 404]).toContain(cleanup.status());
         }
-        expect(
-          (
-            await authenticatedRequest.put(
-              `${API}/api/feature-previews/apps-library`,
-              {
-                data: { enabled: preview.enabled },
-              },
-            )
-          ).ok(),
-        ).toBe(true);
       }
     });
   }

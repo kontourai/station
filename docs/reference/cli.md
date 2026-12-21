@@ -1199,11 +1199,13 @@ disabled engine, and reports a failed handshake with a sanitized diagnostic.
 
 #### Local conversation server
 
-Enable **Station in other apps** under **Settings → Advanced → Feature previews**.
 Open **Station → Devices with access → Use Station in another app (MCP)**.
 The setup panel uses the connected loopback or HTTPS address
 and generates stdio arguments or a JSON configuration. Give each app its own
-connection name. The app must be able to launch a Station CLI with this preview.
+connection name. The app must be able to launch a Station CLI that includes
+this server. A Station released before December 21, 2026 lists **Station in
+other apps** as a Feature Preview; there, the server refuses calls while that
+preview is off.
 For example, for a Station listening on port 3242, run this once and approve
 the matching number in Station.
 

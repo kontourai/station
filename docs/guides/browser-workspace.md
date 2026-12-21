@@ -176,10 +176,9 @@ view without zooming the page. See
 
 - **Screenshot** saves or copies a PNG of the visible page, or attaches it to
   the active chat.
-- **Annotate** lets you select an element or draw on the page. With
-  [Draft references](../user/html-replies.md#draft-references) on, you can
-  add a note in **What should change?** once you select or mark part of the
-  page. Choose **Attach** to add the image and a JSON description, including
+- **Annotate** lets you select an element or draw on the page. Once you
+  select or mark part of the page, you can add a note in **What should
+  change?** ([draft references](../user/html-replies.md#draft-references)). Choose **Attach** to add the image and a JSON description, including
   your note, to the chat. Review the images and page data before sending.
 - If the chat accepts images only, Station adds the capture description and
   any note as labeled data after your existing draft. If the combined text

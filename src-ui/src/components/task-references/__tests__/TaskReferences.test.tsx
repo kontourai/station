@@ -17,9 +17,7 @@ import {
 } from '../../../lib/newChatIntent';
 import TaskReferenceMenu from '../TaskReferenceMenu';
 
-const flags = vi.hoisted(
-  () => new Set(['draft-references', 'start-workspace-choice']),
-);
+const flags = vi.hoisted(() => new Set(['start-workspace-choice']));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => flags,
 }));

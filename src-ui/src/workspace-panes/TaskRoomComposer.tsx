@@ -351,7 +351,6 @@ export function TaskRoomComposer({
     if (!canInvite || teamOwner !== owner) setTeamOwner(undefined);
   }, [canInvite, teamOwner, owner]);
   const showReferences =
-    flags.has('draft-references') &&
     readable &&
     writable &&
     !!recipient &&

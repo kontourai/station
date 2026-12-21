@@ -323,7 +323,6 @@ import { APPEARANCE_HOOKS } from '@kontourai/station-contracts/custom-appearance
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
 import { HeaderActions } from '../components/header/HeaderActions';
 import { HomeRecentWorkSection } from '../components/home/HomeRecentWorkSection';
-import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { ProjectSidebar } from '../components/project-sidebar/ProjectSidebar';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { chatDraftsStore } from '../contexts/chat-drafts-store';
@@ -622,18 +621,16 @@ describe('ProjectSidebar Projects read failure (SH-09)', () => {
     projectsRead.errorUpdatedAt = 2;
     projectsRead.dataUpdatedAt = new Date(2026, 11, 5, 16, 52).getTime();
     const ui = () => (
-      <HiddenWarningsPreviewContext.Provider value>
-        <AuthorityPersistenceContext.Provider
-          value={{
-            status: 'verified',
-            namespace: 'sidebar-warning-test',
-            observation: null,
-          }}
-        >
-          <ProjectSidebar />
-          <HiddenWarnings />
-        </AuthorityPersistenceContext.Provider>
-      </HiddenWarningsPreviewContext.Provider>
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'sidebar-warning-test',
+          observation: null,
+        }}
+      >
+        <ProjectSidebar />
+        <HiddenWarnings />
+      </AuthorityPersistenceContext.Provider>
     );
     const { rerender } = renderSidebar(ui());
     const hide = { name: 'Hide until it changes' };

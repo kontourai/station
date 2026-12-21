@@ -1,7 +1,0 @@
-{
-  "owner": "@briananderson1222",
-  "introducedAt": "2026-12-13",
-  "reviewBy": "2027-01-27",
-  "promotionCriteria": "Compare guided and alongside question completion and corrections against the standard form on phone and desktop. Verify disabled behavior, draft recovery, correct delivery across turns and private input fallback with two engines, then review after 30 days without fixes.",
-  "extensions": []
-}

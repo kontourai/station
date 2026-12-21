@@ -417,10 +417,10 @@ storage. Retry constructs a fresh Orchestration reader; old wrappers and old
 async authorizers remain stopped and cannot borrow its worker. No broad provider
 shutdown or source replacement is inferred from a failed search cleanup.
 
-**Exact-message inspector (#1436).** The Global find preview combines local work results with
+**Exact-message inspector (#1436).** Global find combines local work results with
 the shell’s command registry. Connected message search remains an explicit
-choice. With the preview off, the command palette offers local Workspace
-search as a separate mode. A lazy read-only inspector consumes
+choice. The chat picker's message search still opens local Workspace search
+as a separate mode. A lazy read-only inspector consumes
 `POST /api/search/read-message` through the public SDK with captured authority.
 The same isolated transcript owner selects prompt/output text from the exact
 canonical event, bounded in SQL before JavaScript materialization. Search-index
@@ -1443,7 +1443,7 @@ content in docked Boards and promoted Project Layouts. Legacy Layout tabs are
 retained. Live sections read scoped Task, attention, recent-work and Project
 queries; the Board persists configuration rather than copies of their records.
 
-The preview-gated [Apps library](../../../src-ui/src/views/apps/AppsLibrary.tsx)
+The [Apps library](../../../src-ui/src/views/apps/AppsLibrary.tsx)
 is a discovery and metadata surface over the existing personal-layout queries
 and mutations. The sidebar owns its entry and canonical Board navigation;
 [details editing](../../../src-ui/src/views/apps/AppDetailsDialog.tsx) sends only

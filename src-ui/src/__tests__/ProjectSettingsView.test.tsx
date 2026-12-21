@@ -33,7 +33,6 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { stationQueryDefaults } from '../lib/queryDefaults';
 import { projectWorktreesQueryKey } from '../utils/projectWorktreesQueryKey';
@@ -1156,7 +1155,6 @@ describe('Kept worktrees in Workspace', () => {
   );
 
   test('lists a hidden worktree refresh warning and restores it for a different failure', async () => {
-    sdkMocks.previews.push({ id: 'hidden-warnings', enabled: true });
     window.history.replaceState(
       {},
       '',
@@ -1191,18 +1189,16 @@ describe('Kept worktrees in Workspace', () => {
     });
     render(
       <QueryClientProvider client={client}>
-        <HiddenWarningsPreviewContext.Provider value={true}>
-          <AuthorityPersistenceContext.Provider
-            value={{
-              status: 'verified',
-              namespace: 'worktree-warning-test',
-              observation: null,
-            }}
-          >
-            <ProjectKeptWorktrees slug="demo" projectName="Demo Project" />
-            <HiddenWarnings />
-          </AuthorityPersistenceContext.Provider>
-        </HiddenWarningsPreviewContext.Provider>
+        <AuthorityPersistenceContext.Provider
+          value={{
+            status: 'verified',
+            namespace: 'worktree-warning-test',
+            observation: null,
+          }}
+        >
+          <ProjectKeptWorktrees slug="demo" projectName="Demo Project" />
+          <HiddenWarnings />
+        </AuthorityPersistenceContext.Provider>
       </QueryClientProvider>,
     );
     const refetch = () =>

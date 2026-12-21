@@ -264,7 +264,7 @@ describe('feature preview routes', () => {
 
     const before = await app.request('/');
     const catalog = (await before.json()) as {
-      data: { transitional?: boolean; id: string }[];
+      data: { transitional?: boolean; graduated?: boolean; id: string }[];
     };
     expect(catalog.data).toContainEqual(
       expect.objectContaining({ id: 'permissions-preview', enabled: false }),
@@ -278,9 +278,9 @@ describe('feature preview routes', () => {
     });
     // Everything the registry lists, then only the graduated previews kept
     // for clients from before they did.
-    expect(
-      catalog.data.filter((p: { transitional?: boolean }) => !p.transitional),
-    ).toEqual(expectedCatalog);
+    expect(catalog.data.filter((p) => !p.transitional && !p.graduated)).toEqual(
+      expectedCatalog,
+    );
     expect(
       catalog.data
         .filter((p: { transitional?: boolean }) => p.transitional)
@@ -296,7 +296,11 @@ describe('feature preview routes', () => {
       success: true,
       data: expect.arrayContaining([
         expect.objectContaining({ id: 'real-consumer', enabled: false }),
-        expect.objectContaining({ id: 'hidden-warnings', enabled: false }),
+        expect.objectContaining({
+          id: 'hidden-warnings',
+          enabled: true,
+          graduated: true,
+        }),
       ]),
     });
     expect(catalog).not.toMatchObject({

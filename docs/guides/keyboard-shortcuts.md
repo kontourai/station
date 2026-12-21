@@ -62,15 +62,14 @@ approvals are waiting. It counts distinct chats when every waiting approval
 can be linked to a known chat. **Copy link**, or **⌘C** (**Ctrl+C**) with no text
 selected, copies a link to the current chat or page.
 
-Enable the **Global find** Feature Preview in Settings → Advanced to include
-chat titles, Tasks and messages in the same ranked list. Type two characters to
+**Global find** includes chat titles, Tasks and messages in the same ranked
+list. Type two characters to
 search Task and message content. The **Chats**, **Tasks**, **Messages** and
 **Commands** filters narrow the list. With no query, **Tasks** shows recent
 Tasks. Search from a Project starts there. Use **Project scope** to switch
 Projects or choose **All Projects**.
 
-With Global find off, choose **Search tasks and messages** in the palette.
-With it on, the **Messages** filter also offers **Search connected Stations**.
+The **Messages** filter also offers **Search connected Stations**.
 
 Select a message excerpt to read the original message. Use **Next page** and
 **Previous page** for long messages. **Retry** requests the same page again

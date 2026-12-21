@@ -101,8 +101,8 @@ then selects the conventional `kontour` Station:
 
 ## Connect another app over MCP
 
-With the **Station in other apps** preview enabled, open **Station → Devices
-with access → Use Station in another app (MCP)** on each Station.
+Open **Station → Devices with access → Use Station in another app (MCP)** on
+each Station.
 Choose a separate name for each app, run the generated read-only pairing
 command on the MCP client computer, approve the matching number and copy the
 stdio configuration. Use HTTPS for remote Stations. Combine profiles with

@@ -17,7 +17,6 @@ import {
 import { lazy } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { DeferredCapabilityBoundary } from '../components/DeferredCapabilityBoundary';
-import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import {
   StationDetailsHost,
   WorkspaceStationState,
@@ -316,23 +315,21 @@ describe('DeferredCapabilityBoundary', () => {
     const load = vi.fn().mockRejectedValue(new Error('broken bundle'));
 
     render(
-      <HiddenWarningsPreviewContext.Provider value>
-        <AuthorityPersistenceContext.Provider
-          value={{
-            status: 'verified',
-            namespace: 'capability-error-test',
-            observation: null,
-          }}
-        >
-          <DeferredCapabilityBoundary
-            id="connection-recovery"
-            copy={copy}
-            load={load}
-          />
-          <WorkspaceStationState />
-          <StationDetailsHost />
-        </AuthorityPersistenceContext.Provider>
-      </HiddenWarningsPreviewContext.Provider>,
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'capability-error-test',
+          observation: null,
+        }}
+      >
+        <DeferredCapabilityBoundary
+          id="connection-recovery"
+          copy={copy}
+          load={load}
+        />
+        <WorkspaceStationState />
+        <StationDetailsHost />
+      </AuthorityPersistenceContext.Provider>,
     );
 
     await waitFor(() => expect(bannerStore.getSnapshot()).toHaveLength(1));

@@ -231,7 +231,6 @@ test('keyboard autocomplete selects an exact recipient and only Send invokes it'
 });
 
 test('adding a Task reference keeps the request editable until the user sends it', async () => {
-  previews.add('draft-references');
   render(<TaskRoomComposer {...props} />);
   const textbox = screen.getByRole<HTMLTextAreaElement>('textbox', {
     name: 'Message the Task',
@@ -264,7 +263,6 @@ test('adding a Task reference keeps the request editable until the user sends it
 });
 
 test('Task references keep discard explicit and hide checks until a checklist exists', async () => {
-  previews.add('draft-references');
   render(<TaskRoomComposer {...props} />);
   const textbox = screen.getByRole<HTMLTextAreaElement>('textbox', {
     name: 'Message the Task',

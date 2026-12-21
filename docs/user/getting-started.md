@@ -1504,8 +1504,7 @@ Questions, approvals, transcript, artifacts and Stop keep their ordinary
 conversation controls when switching modes. Declared outputs are expectations;
 actual results appear when the Agent produces them.
 
-With **Adaptive skill questions** enabled in Settings → Advanced → Feature
-previews, Guided and Alongside chat show eligible questions one at a time.
+Guided and Alongside chat show eligible questions one at a time.
 On a phone, choose **Answer** to open the question. For a group, **Next**
 checks the current answer. **Back** lets you change it. **Review** shows
 the whole editable group. Only **Send** sends the answers. A single question

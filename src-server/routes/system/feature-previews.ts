@@ -169,11 +169,14 @@ export function createFeaturePreviewRoutes(
         ]
       : []),
   ];
-  previews.bind({
+  // Graduated 2026-12-21: older clients offer Hide until it changes only
+  // while this entry reads as on.
+  previews.keepGraduated({
     id: 'hidden-warnings',
     label: 'Hide warnings until they change',
     description:
-      'Hide allowance warnings on this device until their condition changes. Show them again from Notifications settings.',
+      'Now part of Station, so it stays on. Hide a warning until it changes, and show it again from Notifications settings.',
+    enabled: () => true,
   });
   const desktopNearby = previews.bind({
     id: 'desktop-nearby',
