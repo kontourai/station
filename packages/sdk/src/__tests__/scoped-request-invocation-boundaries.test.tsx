@@ -17,14 +17,26 @@ import {
   StationRequestAuthorityError,
   setClientCredentialResolver,
 } from '../client/http';
-import { useUpdateACPConnectionMutation } from '../query-domains/acpWorkspace';
+import {
+  useCheckACPConnectionMutation,
+  useCreateACPConnectionMutation,
+  useDeleteACPConnectionMutation,
+  useInstallACPConnectionRegistryEntryMutation,
+  useReconnectACPConnectionMutation,
+  useUpdateACPConnectionMutation,
+} from '../query-domains/acpWorkspace';
 import {
   useConnectAndMaterializeEngineMutation,
   useCreateAgentDetailedMutation,
   useDeleteAgentMutation,
   useMaterializeEngineAgentMutation,
 } from '../query-domains/agentAdmin';
-import { useSaveAgentConnectionMutation } from '../query-domains/workspaceConnections';
+import {
+  useDeleteAgentConnectionMutation,
+  useSaveAgentConnectionMutation,
+  useSmokeAgentConnectionMutation,
+  useTestAgentConnectionMutation,
+} from '../query-domains/workspaceConnections';
 import {
   useApplyCredentialProfileMutation,
   useCredentialRecoveryQuery,
@@ -153,6 +165,14 @@ test.each([
   'registry',
   'native',
   'acp',
+  'addCommand',
+  'install',
+  'check',
+  'reconnect',
+  'removeCommand',
+  'removeNative',
+  'verify',
+  'refresh',
   'apply',
   'policy',
 ] as const)(
@@ -169,7 +189,14 @@ test.each([
         }),
       );
     try {
-      const inventory = ['native', 'apply', 'policy'].includes(action)
+      const inventory = [
+        'native',
+        'apply',
+        'policy',
+        'removeNative',
+        'verify',
+        'refresh',
+      ].includes(action)
         ? ['connections']
         : ['agents'];
       client.setQueryData(inventory, []);
@@ -183,6 +210,14 @@ test.each([
           const registry = useConnectAndMaterializeEngineMutation(options);
           const native = useSaveAgentConnectionMutation(options);
           const acp = useUpdateACPConnectionMutation(options);
+          const addCommand = useCreateACPConnectionMutation(options);
+          const install = useInstallACPConnectionRegistryEntryMutation(options);
+          const check = useCheckACPConnectionMutation(options);
+          const reconnect = useReconnectACPConnectionMutation(options);
+          const removeCommand = useDeleteACPConnectionMutation(options);
+          const removeNative = useDeleteAgentConnectionMutation(options);
+          const verify = useSmokeAgentConnectionMutation(options);
+          const refresh = useTestAgentConnectionMutation(options);
           const apply = useApplyCredentialProfileMutation(options);
           const policy =
             useSetCredentialRecoveryAutomaticPolicyMutation(options);
@@ -194,6 +229,27 @@ test.each([
             delete: () => remove.mutateAsync('writer'),
             enable: () => enable.mutateAsync('claude'),
             registry: () => registry.mutateAsync('kiro-cli'),
+            addCommand: () =>
+              addCommand.mutateAsync({
+                id: 'custom',
+                command: 'fixture-engine',
+              }),
+            install: () =>
+              install.mutateAsync({
+                id: 'sample',
+                confirmCommand: { command: 'fixture-engine', args: ['--acp'] },
+              }),
+            check: () => check.mutateAsync('custom'),
+            reconnect: () => reconnect.mutateAsync('custom'),
+            removeCommand: () => removeCommand.mutateAsync('custom'),
+            removeNative: () =>
+              removeNative.mutateAsync(engineConnectionId('claude')),
+            verify: () =>
+              verify.mutateAsync({
+                id: engineConnectionId('claude'),
+                confirmed: true,
+              }),
+            refresh: () => refresh.mutateAsync(engineConnectionId('claude')),
             acp: () =>
               acp.mutateAsync({ id: 'kiro-cli', updates: { enabled: true } }),
             native: () =>
@@ -233,9 +289,17 @@ test.each([
       });
       expect(fetch).toHaveBeenCalledOnce();
       expect(onSuccess).toHaveBeenCalledOnce();
+      if (action === 'install') {
+        expect(fetch.mock.calls[0][0]).toBe(
+          'http://same-station.test/acp/registry/sample/install',
+        );
+        expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({
+          confirmCommand: { command: 'fixture-engine', args: ['--acp'] },
+        });
+      }
       expect(client.getQueryState(inventory)?.isInvalidated).toBe(true);
       expect(fetch.mock.calls[0]?.[1]?.method).toBe(
-        action === 'delete'
+        ['delete', 'removeCommand', 'removeNative'].includes(action)
           ? 'DELETE'
           : ['native', 'acp', 'policy'].includes(action)
             ? 'PUT'

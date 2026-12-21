@@ -289,7 +289,8 @@ export function useConnectAndMaterializeEngineMutation(
       options?.onSuccess?.(data, variables);
     },
     onError: (error, variables) => {
-      if (!(error instanceof StationRequestAuthorityError)) refreshInventory();
+      if (!requestScope || !(error instanceof StationRequestAuthorityError))
+        refreshInventory();
       options?.onError?.(error as Error, variables);
     },
   });

@@ -2648,12 +2648,18 @@ callers can override `refetchOnMount` or disable the query.
 Pass the host’s `requestScope` in the options for
 `useCreateAgentDetailedMutation`, `useDeleteAgentMutation`,
 `useMaterializeEngineAgentMutation`, `useConnectAndMaterializeEngineMutation`,
-`useUpdateACPConnectionMutation` and `useSaveAgentConnectionMutation`.
+the ACP create, install, update, check, reconnect and delete mutations, and
+`useSaveAgentConnectionMutation`, `useDeleteAgentConnectionMutation`,
+`useTestAgentConnectionMutation` and `useSmokeAgentConnectionMutation`.
 `useUpdateAgentMutation` takes
 `requestScope` in the mutation input. For imperative calls, pass it as the
 second argument to `createAgentDetailed`, `deleteAgent` or
 `connectAndMaterializeACPRegistryEngine`, or in the options
-for `materializeEngineAgent`. `updateACPConnection` accepts the scope as its third argument.
+for `materializeEngineAgent`. Pass the scope last to `createACPConnection`,
+`checkACPConnection`, `reconnectACPConnection` and `deleteACPConnection`.
+For `updateACPConnection` and `installACPConnectionRegistryEntry` it is the
+third argument. Preserve the confirmed command as the install’s second
+argument when installing a public listing.
 
 For engine accounts, pass `readTarget` to `useCredentialRecoveryQuery` to
 separate the policy and profile list by Station and account. Pass the same

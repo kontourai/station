@@ -786,15 +786,19 @@ export function useDeleteModelConnectionMutation(
 }
 
 export function useDeleteAgentConnectionMutation(
-  options?: MutationOptions<void, EngineConnectionId>,
+  options?: MutationOptions<void, EngineConnectionId> & {
+    requestScope?: ApiRequestScope;
+  },
 ) {
   const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation({
+    mutationKey: ['engine-remove', requestScope],
     mutationFn: async (id: EngineConnectionId) => {
-      const apiBase = await _getApiBase();
+      const apiBase = requestScope?.apiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/${encodeURIComponent(id)}`,
-        { method: 'DELETE' },
+        { method: 'DELETE', requestScope },
       );
       const result = await response.json();
       if (!result.success) {
@@ -1044,15 +1048,19 @@ export function useCheckProviderFormatsMutation(
 }
 
 export function useTestAgentConnectionMutation(
-  options?: MutationOptions<ConnectionTestResult, EngineConnectionId>,
+  options?: MutationOptions<ConnectionTestResult, EngineConnectionId> & {
+    requestScope?: ApiRequestScope;
+  },
 ) {
   const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation({
+    mutationKey: ['engine-check', requestScope],
     mutationFn: async (id: EngineConnectionId) => {
-      const apiBase = await _getApiBase();
+      const apiBase = requestScope?.apiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/${encodeURIComponent(id)}/test`,
-        { method: 'POST' },
+        { method: 'POST', requestScope },
       );
       const result = await response.json();
       if (!result.success) {
@@ -1086,16 +1094,23 @@ export interface AgentConnectionSmokeInput {
 
 function useSmokeConnectionMutation<
   TInput extends ModelConnectionSmokeInput | AgentConnectionSmokeInput,
->(options?: MutationOptions<ConnectionReadinessEvidence, TInput>) {
+>(
+  options?: MutationOptions<ConnectionReadinessEvidence, TInput> & {
+    requestScope?: ApiRequestScope;
+  },
+) {
   const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
 
   return useMutation({
+    mutationKey: ['connection-smoke', requestScope],
     mutationFn: async ({ id, confirmed, timeoutMs }: TInput) => {
-      const apiBase = await _getApiBase();
+      const apiBase = requestScope?.apiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/${encodeURIComponent(id)}/smoke`,
         {
           method: 'POST',
+          requestScope,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ confirmed, timeoutMs }),
         },
@@ -1136,7 +1151,7 @@ export function useSmokeAgentConnectionMutation(
   options?: MutationOptions<
     ConnectionReadinessEvidence,
     AgentConnectionSmokeInput
-  >,
+  > & { requestScope?: ApiRequestScope },
 ) {
   return useSmokeConnectionMutation(options);
 }
