@@ -496,7 +496,11 @@
 
     "src-server/security/outside-agent-release-guard.ts",
 
-    "src-ui/src/__tests__/first-release-s2.browser.test.tsx"
+    "src-ui/src/__tests__/first-release-s2.browser.test.tsx",
+
+    "src-ui/src/views/providers/ProviderUsage.tsx",
+
+    "src-ui/src/__tests__/ProviderPage.test.tsx"
   ],
 
   "checks": [
