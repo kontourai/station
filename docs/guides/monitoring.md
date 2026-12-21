@@ -940,6 +940,10 @@ token counts, reported costs and optional estimates. Use the arrows above the
 table to page through five groups at a time. On phones each value has its own
 label. **View receipts** opens individual records with separate reported costs
 and published-rate estimates. Open **Rate source** for tariff and route details.
+A reported amount comes from a usage record. An estimate needs token counts and
+matching rates. **Show estimates** controls visibility on this device. No engine
+supplies a subscription fee allocation in this view. For actual charges, check
+the provider account.
 
 Enable the **Usage views** Feature Preview in Settings to switch between
 daily, model, provider and project views for this Station. The separate
@@ -1292,14 +1296,18 @@ rate limit; an explicit retry can reauthorize it. This surface grants no access 
 
 Open **Profile → Operator breakdown** or, in the device preview,
 **Usage & insights → Breakdown**.
-Activity bars rank recorded messages and completed turns; **Tokens & costs** opens
-the full measurement table. The authorized local operator can inspect usage by engine or
+The bars compare messages and completed turns for the first five groups in
+the current order. Select a bar for reported input and output tokens. Open
+**Tokens & costs** to page through all matching groups. Filtering leaves the
+totals above the chart unchanged. The authorized local operator can inspect usage by engine or
 provider, model, person/principal, and UTC day. **Unknown / unallocated** keeps
 missing attribution visible. Identity comes from server-stamped events; saved
 message metadata cannot certify a person. Corrections and deletions change
 current totals. Ambiguous relay activity is shown separately and excluded from
-those totals. Token report counts preserve measured zero; a missing measurement
-shows a dash. Reported cost and recorded estimates stay separate.
+those totals. A measured zero stays visible. A dash marks a missing measurement.
+If a group has only a message count, the table explains the gap once for that
+group. Reported costs and estimates stay separate. Model details show the
+available input and output rates per 1K tokens separately from recorded cost.
 
 The instance read requires the runtime-bound home-possession local operator and
 is unavailable on hosted deployments or tenant workers. Ordinary analytics and
