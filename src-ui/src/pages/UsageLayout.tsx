@@ -3,11 +3,9 @@ import { MS_PER_DAY } from '@kontourai/station-contracts/time';
 import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { Button } from '../components/Button';
-import {
-  ArrowDownGlyph,
-  ArrowUpGlyph,
-  SettingsGlyph,
-} from '../components/icons/Glyph';
+import { Checkbox } from '../components/Checkbox';
+import { SettingsGlyph } from '../components/icons/Glyph';
+import { SectionLayoutEditor } from '../components/SectionLayoutEditor';
 import { ErrorState } from '../components/state';
 import {
   periodRange,
@@ -136,6 +134,11 @@ export function LayoutEditor({
     change({ ...layout, ...partial });
   }
   const { order, hidden } = layout;
+  const previews = {
+    Summary: layout.bars ? 'bars' : 'text',
+    'Daily records': layout.compact ? 'compact' : 'comfortable',
+    Comparison: layout.bars ? 'comparison' : 'text',
+  } as const;
   return (
     <>
       <div className="account-filters">
@@ -187,58 +190,33 @@ export function LayoutEditor({
           <SettingsGlyph />
           Customize and save views
         </summary>
-        {order.map((w, i) => (
-          <div key={w} className="account-line">
-            <label>
-              <input
-                type="checkbox"
-                checked={!hidden.includes(w)}
-                onChange={() =>
-                  patch({
-                    hidden: hidden.includes(w)
-                      ? hidden.filter((h) => h !== w)
-                      : [...hidden, w],
-                  })
-                }
-              />{' '}
-              {w}
-            </label>
-            {[-1, 1].map((delta) => (
-              <Button
-                key={delta}
-                size="sm"
-                variant="ghost"
-                aria-label={`Move ${w} ${delta < 0 ? 'up' : 'down'}`}
-                disabled={!order[i + delta]}
-                onClick={() => {
-                  const reordered = [...order];
-                  reordered.splice(i, 1);
-                  reordered.splice(i + delta, 0, w);
-                  patch({ order: reordered });
-                }}
-              >
-                {delta < 0 ? <ArrowUpGlyph /> : <ArrowDownGlyph />}
-              </Button>
-            ))}
-          </div>
-        ))}
-        <div className="account-line">
-          <label>
-            <input
-              type="checkbox"
-              checked={layout.compact}
-              onChange={() => patch({ compact: !layout.compact })}
-            />{' '}
+        <SectionLayoutEditor
+          items={order}
+          describe={(widget) => ({
+            id: widget,
+            label: widget,
+            shown: !hidden.includes(widget),
+            preview: previews[widget],
+          })}
+          onReorder={(order) => patch({ order })}
+          onToggle={(widget, shown) =>
+            patch({
+              hidden: shown
+                ? hidden.filter((item) => item !== widget)
+                : [...hidden, widget],
+            })
+          }
+        />
+        <div className="account-line account-customize__display">
+          <Checkbox
+            checked={layout.compact}
+            onChange={(compact) => patch({ compact })}
+          >
             Compact rows
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={layout.bars}
-              onChange={() => patch({ bars: !layout.bars })}
-            />{' '}
+          </Checkbox>
+          <Checkbox checked={layout.bars} onChange={(bars) => patch({ bars })}>
             Show bars
-          </label>
+          </Checkbox>
           <Button variant="ghost" onClick={() => change(defaults())}>
             Restore defaults
           </Button>

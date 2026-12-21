@@ -1179,6 +1179,8 @@ and choose the panel you want to bring back.
 
 In **Usage & insights**, choose a UTC period, then open **Customize and save views**
 to reorder or hide widgets, compare the previous period, or save a named view.
+Drag a grip or tap it and choose a position. With a keyboard, focus the grip
+and use the arrow keys. The previews reflect **Compact rows** and **Show bars**.
 Choose a different name for each view. If another tab has saved that name or
 replaced a view you tried to delete, Station shows the current list and keeps
 your draft. Check the list before saving or deleting again.

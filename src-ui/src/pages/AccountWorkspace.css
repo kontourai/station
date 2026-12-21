@@ -180,7 +180,7 @@
   text-align: start;
 }
 .account-links svg,
-.account-customize svg {
+.account-customize svg:not(.section-layout__preview) {
   width: 18px;
   height: 18px;
 }
@@ -237,25 +237,28 @@
 .account-customize[open] summary::after {
   transform: rotate(225deg);
 }
-.account-customize .account-line label:first-child {
-  margin-inline-end: auto;
+.account-customize__display {
+  padding-block: var(--k-space-3);
+  border-block: 1px solid var(--k-line);
+  column-gap: var(--k-space-5);
 }
-.account-customize .account-line label {
-  display: flex;
-  align-items: center;
-  gap: var(--k-space-2);
-  min-height: 44px;
-  cursor: pointer;
+.account-customize .account-line > input {
+  min-inline-size: 0;
+  flex: 1 1 10rem;
 }
-.account-customize .account-line button {
+.account-customize .cb {
+  min-block-size: 44px;
+}
+.account-customize button {
   min-width: 44px;
   min-height: 44px;
   max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.account-customize[open] {
-  padding-block-end: var(--k-space-3);
+.account-workspace .account-customize[open] {
+  padding: var(--k-space-2) var(--k-space-4) var(--k-space-4);
+  gap: var(--k-space-4);
 }
 .account-strip {
   margin: 0;

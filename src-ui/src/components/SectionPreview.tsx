@@ -7,6 +7,8 @@ const sketches = {
   narrow: ['M15 13H33M15 20H26', 'M15 6H33'],
   wide: ['M9 13H39M9 20H29', 'M9 6H39'],
   edge: ['M3 13H45M3 20H31', 'M3 6H45'],
+  bars: ['M5 22H43', 'M10 17V13M19 17V6M28 17V10M37 17V4'],
+  comparison: ['M6 9H42M6 18H42', 'M6 9H36M6 18H22'],
   identity: ['M20 10H41M20 17H32', 'M13 13a4 4 0 1 1-8 0a4 4 0 1 1 8 0'],
   timeline: ['M9 6V20M16 7H31M16 19H40', 'M8 7H10M8 19H10'],
   meter: ['M6 9H21M6 18H41', 'M6 18H29'],

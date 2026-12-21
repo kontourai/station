@@ -190,6 +190,8 @@ test('daily views filter, compare, persist and restore without exposing operator
   expect(screen.getByText('71')).toBeTruthy();
   fireEvent.click(screen.getByText('Customize and save views'));
   fireEvent.click(screen.getByLabelText('Comparison'));
+  click('Reorder Comparison');
+  click('Move to position 1');
   expect(screen.getByText('Previous period')).toBeTruthy();
   fireEvent.change(screen.getByLabelText('View name'), {
     target: { value: 'Review' },
@@ -199,6 +201,22 @@ test('daily views filter, compare, persist and restore without exposing operator
   open('?section=usage');
   fireEvent.click(screen.getByText('Customize and save views'));
   click('Review');
+  const shown = () =>
+    screen
+      .getAllByRole('heading', { name: /^(Summary|Previous period)$/ })
+      .map((el) => el.textContent);
+  expect(shown()).toEqual(['Previous period', 'Summary']);
+  const records = screen.getByRole('checkbox', { name: 'Daily records' });
+  const preview = () =>
+    records.closest('label')?.querySelector('svg.section-layout__preview')
+      ?.innerHTML;
+  const spaced = preview();
+  expect(spaced).toBeTruthy();
+  fireEvent.click(screen.getByLabelText('Compact rows'));
+  expect(preview()).not.toEqual(spaced);
+  expect(screen.getByRole('img', { name: /Input tokens by day/ })).toBeTruthy();
+  fireEvent.click(screen.getByLabelText('Show bars'));
+  expect(screen.queryByRole('img', { name: /Input tokens by day/ })).toBeNull();
   expect(screen.getByText('71')).toBeTruthy();
   expect(screen.getByText('Previous period')).toBeTruthy();
   click('Restore defaults');
