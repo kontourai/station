@@ -584,6 +584,19 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: false,
   }),
   defineSetting({
+    key: 'pinnedLocalHost',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Private connection for the Station app',
+    help: 'The Station app and CLI on this computer connect over an encrypted listener that proves it is this Station.',
+    // Read at every listener check (every 5 s) and every request on it
+    // (services/connections/pinned-host-listener.ts, composed in
+    // station-runtime.ts). Replaced the `pinned-local-host` Feature Preview.
+    description:
+      'Adds an encrypted listener that accepts connections from this computer only, for the Station app and CLI. Off by default. Uses one more local port. Once turned on, turning it off blocks new sign-ins through station open.',
+    defaultValue: false,
+  }),
+  defineSetting({
     key: 'mcpUiHost',
     scope: 'station',
     descriptor: { kind: 'boolean' },

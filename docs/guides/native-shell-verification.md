@@ -498,7 +498,8 @@ npm run test:tauri-shell -- --build --lane=native-local-service
 ```
 
 The lane starts the production server in an isolated home with the
-`pinned-local-host` preview on, registers it as a service and launches the
+`pinned-local-host` preview saved as on (startup carries it into the
+`pinnedLocalHost` setting), registers it as a service and launches the
 real shell. It checks that the app offers the Station before anything is
 sent, that one click enrolls over TLS pinned to the home's identity key and
 records one device, that the app's own connection probe then settles, that a

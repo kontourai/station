@@ -161,6 +161,7 @@ describe('buildStationResetPlan', () => {
       'terminalHistoryMaxTerminalMiB',
       'terminalHistoryMaxTotalMiB',
       'mcpUiHost',
+      'pinnedLocalHost',
       'surfaceTrustFromVeritasEvidence',
       // #3386: conversations outside projects in Activity.
       'attachedSessionsOutsideProjects',

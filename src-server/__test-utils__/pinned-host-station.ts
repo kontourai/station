@@ -95,7 +95,8 @@ interface TicketApp {
 
 export async function startPinnedHostStation(options: {
   homeDir: string;
-  preview?: boolean;
+  /** The `pinnedLocalHost` setting; on by default here. */
+  privateConnection?: boolean;
   /** Called by the probe route, inside the request that reached it. */
   onProbe?: (request: Request) => void | Promise<void>;
   /**
@@ -107,7 +108,7 @@ export async function startPinnedHostStation(options: {
   const { homeDir } = options;
   const security = new EnvironmentSecurityService({ homeDir });
   await security.initialize();
-  const state = { preview: options.preview ?? true };
+  const state = { privateConnection: options.privateConnection ?? true };
   const audit: HostEnrollmentAuditRecord[] = [];
   const issued: Array<{
     purpose: string;
@@ -115,7 +116,7 @@ export async function startPinnedHostStation(options: {
     deviceName: string;
   }> = [];
   const pinned = new PinnedHostListener({ homeDir, intervalMs: 20 });
-  pinned.setPreview(() => state.preview);
+  pinned.setSwitch(() => state.privateConnection);
   // One set of browser sign-in links for both exchanges, as production has.
   const uiBootstrap = new UiBootstrapCapabilities();
   let plainOrigin: string | undefined;
@@ -320,8 +321,8 @@ export async function startPinnedHostStation(options: {
     /** Whether a request's principal would still be admitted, checked now. */
     isCurrent: (request: Request) =>
       isRuntimeRequestPrincipalCurrent(request, security),
-    setPreview: async (enabled: boolean) => {
-      state.preview = enabled;
+    setPrivateConnection: async (enabled: boolean) => {
+      state.privateConnection = enabled;
       await pinned.reconcile();
     },
     stop: () => provider.stop(),

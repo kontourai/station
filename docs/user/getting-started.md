@@ -36,8 +36,9 @@ from the Station menu and select **Set up on this computer**.
 
 If Station already runs on this computer as a background service, for
 example one you installed with the CLI, the app can use it instead. This
-needs the **Private connection for the Station app** preview turned on in
-that Station (see [Feature Previews](settings.md)). The first screen then
+needs **Private connection for the Station app** turned on in that
+Station's **Settings → Advanced → Host options** (see
+[Private connection for the Station app](settings.md#private-connection-for-the-station-app)). The first screen then
 offers **Use the Station already running on this computer** in place of
 **Set up on this computer**. Choosing it connects without an address or code,
 and the app appears under that Station's devices, where you can remove it.

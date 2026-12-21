@@ -60,13 +60,15 @@ afterEach(async () => {
 async function startStation(
   options: {
     homeDir?: string;
-    preview?: boolean;
+    privateConnection?: boolean;
     onProbe?: (request: Request) => void | Promise<void>;
   } = {},
 ) {
   const station = await startPinnedHostStation({
     homeDir: options.homeDir ?? makeTempDir('station-pinned-host-'),
-    ...(options.preview === undefined ? {} : { preview: options.preview }),
+    ...(options.privateConnection === undefined
+      ? {}
+      : { privateConnection: options.privateConnection }),
     ...(options.onProbe ? { onProbe: options.onProbe } : {}),
   });
   cleanups.push(() => station.stop());
@@ -369,12 +371,12 @@ describe('#6019 pinned local listener', () => {
     expect((await probe(host, again.credential)).status).toBe(200);
   });
 
-  test('turning the preview off closes the listener and refuses enrollment; turning it on brings both back', async () => {
+  test('turning the private connection off closes the listener and refuses enrollment; turning it on brings both back', async () => {
     const station = await startStation();
     const host = resolvePinnedHost(station.homeDir);
     const enrolled = await enroll(station);
 
-    await station.setPreview(false);
+    await station.setPrivateConnection(false);
 
     expect(existsSync(hostTlsEndpointPath(station.homeDir))).toBe(false);
     expect(await failure(() => probe(host, enrolled.credential))).toBe(
@@ -384,14 +386,14 @@ describe('#6019 pinned local listener', () => {
       PinnedHostError,
     );
 
-    await station.setPreview(true);
+    await station.setPrivateConnection(true);
 
     const reopened = resolvePinnedHost(station.homeDir, enrolled.pin);
     expect((await probe(reopened, enrolled.credential)).status).toBe(200);
   });
 
-  test('a Station that never had the preview on creates no key and binds no listener', async () => {
-    const station = await startStation({ preview: false });
+  test('a Station that never had the private connection on creates no key and binds no listener', async () => {
+    const station = await startStation({ privateConnection: false });
 
     expect(station.pinned.port()).toBeUndefined();
     expect(existsSync(hostIdentityPaths(station.homeDir).keyPath)).toBe(false);

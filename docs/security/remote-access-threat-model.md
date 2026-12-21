@@ -2893,9 +2893,10 @@ host confirming a one-time pairing request. Revealing the operator credential
 into Station Connect's masked advanced field is the recovery fallback, not
 normal browser onboarding.
 
-### Pinned local listener and host enrollment (preview, 2026-12-18)
+### Pinned local listener and host enrollment (setting, 2026-12-21)
 
-With the `pinned-local-host` Feature Preview on, a personal Station also
+With the default-off `pinnedLocalHost` setting on (the `pinned-local-host`
+Feature Preview until 2026-12-21), a personal Station also
 listens on `127.0.0.1` over TLS 1.3. Its certificate is signed by an identity
 key kept in `<STATION_HOME>/security`, so a client that pins that key learns
 from the handshake that it reached this Station and not another program
@@ -2904,7 +2905,7 @@ is the design; [What is built](../design/local-host-trust.md#what-is-built)
 lists the implementation and its tests.
 
 Two public routes on that listener issue a credential through
-[host enrollment](../reference/api.md#enroll-a-local-client-preview). The
+[host enrollment](../reference/api.md#enroll-a-local-client). The
 caller proves that it can write to the owner-only Station home: it places a
 single-use nonce there and proves it twice within 60 seconds. The routes
 refuse the plain listener, any request that carries a credential, an

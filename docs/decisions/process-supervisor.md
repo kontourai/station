@@ -96,7 +96,8 @@ reasoning, phases, and verification plan.
   [local host trust design](../design/local-host-trust.md) answers it: the
   desktop app reaches a local Station only through a TLS listener whose
   certificate chains to an identity key in the owner-only Station home. That
-  is built behind the `pinned-local-host` preview for a service that was
+  is built behind the `pinnedLocalHost` setting (formerly the
+  `pinned-local-host` preview) for a service that was
   already running (#6683, #6689). Desktop running its own Station as a
   background service (#6021, #6022) is still open.
 - Accepted gaps on Windows, tracked for phase 4: Node cannot verify which

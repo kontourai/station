@@ -4734,7 +4734,8 @@ out, is the
 A verified Station Owner acting in person can use `PUT /config/app` to
 change `defaultApprovalMode`, `approvalGuardian`,
 `defaultWorkspaceIsolation`, `noProjectChatFolder`, `confinedNetwork`,
-`registryTrust`, `mcpUiHost` or `chatHostImages`. A Member's request to change one of these
+`registryTrust`, `mcpUiHost`, `chatHostImages`, `chatServerLogApproval` or
+`pinnedLocalHost`. A Member's request to change one of these
 fields returns 403 `command-not-granted` with `persisted: false`. A patch
 that repeats the currently stored value can save other fields it is
 authorized to change.
@@ -11093,9 +11094,10 @@ either offer mode, final request approval, or newly added Device permissions.
 Existing operator request-time approval and explicitly promoted Device
 administrators keep their separate authority.
 
-## Enroll a local client (preview)
+## Enroll a local client
 
-With the `pinned-local-host` Feature Preview on, the Station app or CLI on
+With the default-off `pinnedLocalHost` setting on (the `pinned-local-host`
+Feature Preview until 2026-12-21), the Station app or CLI on
 the same computer obtains its credential through two public routes. Both
 are served only on the pinned TLS listener, whose port the Station writes to
 `<STATION_HOME>/runtime/host-tls.json`. The
@@ -11127,8 +11129,9 @@ Refusals are `{ error }` with one of `invalid_request` (400),
 or `enrollment_limited` (429, at most five proven reservations a minute and
 three pending; a request that proves nothing is not counted). `pinned_listener_required` (403) answers the plain listener,
 `credential_not_allowed` (403) a request that carries `Authorization`,
-`Cookie` or `Origin`, and `404` with `feature_preview_disabled` a Station
-whose preview is off. The issued credential is accepted only on the pinned
+`Cookie` or `Origin`, and `404` with `feature_preview_disabled` and
+`setting: 'pinnedLocalHost'` a Station whose private connection is off. The
+code stays for Station app and CLI releases that predate the setting. The issued credential is accepted only on the pinned
 listener; elsewhere it fails as an unknown credential.
 
 ## Decide a pending paired-device request

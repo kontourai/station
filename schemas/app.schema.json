@@ -416,6 +416,11 @@
       "default": false,
       "description": "Let agents on a personal Station ask in their active chat to read the server logs; the owner approves each request. Default off. A standing diagnostics-session grant is separate and unaffected."
     },
+    "pinnedLocalHost": {
+      "type": "boolean",
+      "default": false,
+      "description": "Serve the private connection for the Station app and CLI on this computer: an encrypted 127.0.0.1 listener whose certificate is signed by the identity key in the Station home. Default off. Personal Stations only."
+    },
     "mcpUiHost": {
       "type": "boolean",
       "description": "Render resolved MCP tool UIs in a sandboxed iframe (MCP Apps host). Default on."

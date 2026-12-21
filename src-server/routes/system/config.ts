@@ -173,6 +173,8 @@ const STATION_SAFETY_KEYS = [
   // storage that every device of the chat can fetch.
   'chatHostImages',
   'chatServerLogApproval',
+  // Opens the private listener for the Station app and CLI on this computer.
+  'pinnedLocalHost',
 ] satisfies readonly (keyof AppConfig)[];
 
 /**

@@ -662,6 +662,13 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['mcpUiHost'],
   },
   {
+    id: 'private-local-connection',
+    title: 'Private connection for the Station app',
+    section: 'host-runtime',
+    keywords: ['pinned local host tls listener identity station open cli'],
+    configKeys: ['pinnedLocalHost'],
+  },
+  {
     id: 'surface-trust',
     conditional: 'experimental-trust',
     title: 'Surface trust from Veritas evidence',

@@ -1,13 +1,16 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import {
   FeaturePreviewRegistry,
   featurePreviewStatePath,
 } from '../feature-preview-registry.js';
-import { liftChatServerLogApprovalChoice } from '../retired-preview-choices.js';
+import {
+  liftChatServerLogApprovalChoice,
+  liftPinnedLocalHostChoice,
+} from '../retired-preview-choices.js';
 
 vi.mock(
   '@kontourai/station-shared/lifecycle-events',
@@ -126,4 +129,53 @@ test('a setting the operator already saved is kept when the marker write was int
     'lifted',
   );
   expect(storedSetting(home)).toBe(false);
+});
+
+describe('the retired pinned-local-host preview', () => {
+  async function homeWithPinnedChoice(enabled: boolean | undefined) {
+    const home = makeTempDir('station-retired-pinned-');
+    if (enabled !== undefined) {
+      const olderBuild = new FeaturePreviewRegistry(home, logger);
+      olderBuild.bind({
+        id: 'pinned-local-host',
+        label: 'Private connection for the Station app',
+        description: 'The binding a Station before the setting offered.',
+      });
+      await olderBuild.setEnabled('pinned-local-host', enabled);
+    }
+    const configLoader = new ConfigLoader({ projectHomeDir: home });
+    loaders.push(configLoader);
+    return { home, configLoader };
+  }
+  const storedPinned = (home: string) => {
+    const path = join(home, 'config', 'app.json');
+    return existsSync(path)
+      ? JSON.parse(readFileSync(path, 'utf-8')).pinnedLocalHost
+      : undefined;
+  };
+
+  test('a saved "on" turns pinnedLocalHost on once and marks the entry', async () => {
+    const { home, configLoader } = await homeWithPinnedChoice(true);
+    expect(await liftPinnedLocalHostChoice(home, configLoader)).toBe('lifted');
+    expect(storedPinned(home)).toBe(true);
+    expect(
+      JSON.parse(readFileSync(featurePreviewStatePath(home), 'utf-8'))[
+        'pinned-local-host'
+      ],
+    ).toEqual({ enabled: true, migratedTo: 'pinnedLocalHost' });
+    await configLoader.updateAppConfig({ pinnedLocalHost: undefined });
+    expect(await liftPinnedLocalHostChoice(home, configLoader)).toBe(
+      'already-lifted',
+    );
+    expect(storedPinned(home)).toBeUndefined();
+  });
+
+  test.each([false, undefined])(
+    'a saved choice of %s leaves pinnedLocalHost at its default (off)',
+    async (enabled) => {
+      const { home, configLoader } = await homeWithPinnedChoice(enabled);
+      expect(await liftPinnedLocalHostChoice(home, configLoader)).toBe('unset');
+      expect(storedPinned(home)).toBeUndefined();
+    },
+  );
 });

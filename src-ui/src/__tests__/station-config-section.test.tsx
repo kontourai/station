@@ -51,6 +51,7 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'defaultChatFontSize',
   'terminalShell',
   'mcpUiHost',
+  'pinnedLocalHost',
   'surfaceTrustFromVeritasEvidence',
   'disableDefaultSkillRegistries',
   'workspaceCheckpoints',

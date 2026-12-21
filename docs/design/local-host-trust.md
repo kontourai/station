@@ -4,16 +4,17 @@
 > [#6019](https://github.com/kontourai/station/issues/6019#issuecomment-7542386446)):
 > approve with changes. Revised 2026-12-14 for B1–B3 and the owner's
 > confinement decision. Independent confirmation is pending.** The host
-> side and both client libraries are implemented behind the
-> `pinned-local-host` Feature Preview, which is off by default; see
+> side and both client libraries are implemented behind the default-off
+> `pinnedLocalHost` setting (the `pinned-local-host` Feature Preview until
+> 2026-12-21); see
 > [What is built](#what-is-built). The desktop app uses them for one route,
 > **Use the Station already running on this computer** (L10), offered only
-> when that Station has the preview on. The CLI uses them for every request
+> when that Station has the setting on. The CLI uses them for every request
 > to a local Station whose home has an identity key, and `station open` mints
 > its sign-in link there.
 > Under the [lifecycle decision](../decisions/desktop-host-lifecycle.md#l9-the-app-trusts-a-local-service-only-through-a-credential-it-was-given),
 > background connections remain blocked. Adoption of an existing service is
-> built behind the `pinned-local-host` preview (#6689, #6698). App-only setup
+> built behind the `pinnedLocalHost` setting (#6689, #6698). App-only setup
 > can ship separately with its existing startup proof.
 >
 > **Evidence.** Every claim about current behavior below comes from reading
@@ -64,7 +65,8 @@ for the limits of that choice.
 ## What is built
 
 As of 2026-12-18 the following exists behind the `pinned-local-host` Feature
-Preview. With the preview off, a Station creates no identity key, binds no
+Preview, the default-off `pinnedLocalHost` setting since 2026-12-21. With it
+off, a Station creates no identity key, binds no
 extra port and refuses both enrollment routes. Turning it off preserves an
 existing home identity. The CLI continues to require that identity even
 when the private listener is down. The [recovery steps for station open](../reference/cli.md#open)
