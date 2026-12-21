@@ -1600,7 +1600,6 @@ export class StationRuntime {
    * other runtime collaborators a failed startup may never have built.
    */
   private projectCoordination?: ProjectCoordinationRuntime;
-  private openCodeNativeEnginePreview?: FeaturePreviewSelector;
   private sshEnvironmentService: SshEnvironmentService;
   private timers: NodeJS.Timeout[] = [];
   private analyticsMaintenance?: (
@@ -2451,12 +2450,6 @@ export class StationRuntime {
             'Give each new chat you start a small set of Station tools, on any Agent and engine: find, read, fork and settle chats, and delegate work to another Agent. Each acts with your access.',
         });
       }
-      this.openCodeNativeEnginePreview = this.featurePreviews.bind({
-        id: 'opencode-native-engine',
-        label: 'OpenCode native engine',
-        description:
-          'Run new OpenCode chats as their own engine: OpenCode 2 over its own local server where Station verified its API, otherwise over ACP as today. Existing chats keep their engine.',
-      });
       if (
         !isHostedTenantExecutionRequired() &&
         !loadHostedTenantRegistryFromEnvironment()
@@ -5343,7 +5336,6 @@ export class StationRuntime {
               return undefined;
             }
           },
-          openCodeNativeEnginePreview: this.openCodeNativeEnginePreview,
           durableAgentPreview: this.featurePreviews.bind({
             id: 'durable-station-agent',
             label: 'Crash-durable Station Agent',

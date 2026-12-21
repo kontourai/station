@@ -762,9 +762,8 @@ export const PROVIDER_COPILOT_SDK = 'copilot-sdk';
 /**
  * OpenCode as its own engine: it runs saved ACP connection records, over
  * OpenCode 2's own server where verified and over ACP otherwise
- * (`opencode-adapter.ts`). New chats get it only while the
- * `opencode-native-engine` Feature Preview is on; a chat keeps the provider
- * it started with.
+ * (`opencode-adapter.ts`). New chats get it; a chat keeps the provider it
+ * started with.
  */
 export const PROVIDER_OPENCODE = 'opencode';
 

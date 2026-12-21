@@ -3157,7 +3157,7 @@ describe('ruling R2: a conversation keeps the provider it started with', () => {
   /**
    * An OpenCode ACP connection as the connection projection reports it:
    * `config.provider` names the ACP-backed engine that claims it now (the
-   * `opencode-native-engine` preview on), or is absent (preview off).
+   * OpenCode native engine on), or is absent (off).
    */
   function openCodeDeps(projected: 'opencode' | undefined) {
     const deps = dependencies();
