@@ -66,7 +66,8 @@
 
 /* A bottom dock's bar is wherever its height puts it: collapsed on the
    window's foot, half open, or dragged up near the toolbar. The notice stack
-   keeps to the room between the toolbar and the dock's top edge
+   keeps to the room between the toolbar (or a Project's bar, whichever sits
+   lower, as the stack's own top does) and the dock's top edge
    (`--notice-dock-cap`, NotificationContainer.css), so a tall stack scrolls
    instead of running onto the bar. Once that room is too short for a card
    (under 120px), the stack starts under the bar instead. The clamp is a
@@ -81,8 +82,10 @@
   --notice-dock-room: max(
     calc(
       100dvh -
-      var(--app-toolbar-height, 46px) -
-      var(--safe-top, 0px) -
+      max(
+        calc(var(--app-toolbar-height, 46px) + var(--safe-top, 0px)),
+        var(--notification-project-bar-edge, 0px)
+      ) -
       var(--dock-bottom-clearance, 0px)
     ),
     var(--dock-page-floor, 0px)

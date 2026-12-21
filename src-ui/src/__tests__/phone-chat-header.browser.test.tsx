@@ -1029,9 +1029,17 @@ test.each([
     try {
       await page.evaluate(() => window.raiseMany(8));
       await page.getByTestId('toast-card').first().waitFor();
-      const placements: [string, Record<string, unknown>][] = [
+      const placements: [string, Record<string, unknown>, number?][] = [
         ['collapsed', { region: 'bottom', dock: 'collapsed' }],
         ['half open', { region: 'bottom', dock: 'half', height: 420 }],
+        // A Project page's bar under the toolbar moves the stack's top down
+        // (`--notification-project-bar-edge`, ProjectFrame.tsx); the room
+        // above the dock starts there too.
+        [
+          'half open under a Project bar',
+          { region: 'bottom', dock: 'half', height: 420 },
+          width > 768 ? 96 : 140,
+        ],
         // Dragged to within 40px of the toolbar.
         ['dragged high', { region: 'bottom', dock: 'half', height: 760 }],
         ['full screen', { region: 'bottom', dock: 'full' }],
@@ -1039,10 +1047,16 @@ test.each([
           ? ([
               ['right', { region: 'right', dock: 'half' }],
               ['left', { region: 'left', dock: 'half' }],
-            ] as [string, Record<string, unknown>][])
+            ] as [string, Record<string, unknown>, number?][])
           : []),
       ];
-      for (const [name, next] of placements) {
+      for (const [name, next, projectBarEdge] of placements) {
+        await page.evaluate((edge) => {
+          const root = document.documentElement.style;
+          if (edge === undefined)
+            root.removeProperty('--notification-project-bar-edge');
+          else root.setProperty('--notification-project-bar-edge', `${edge}px`);
+        }, projectBarEdge);
         await scene(page, { showing: 'chat', ...next });
         const found = await coveredBarControls(page);
         expect(found.notices, name).toBeGreaterThan(1);
