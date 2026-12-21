@@ -2157,9 +2157,9 @@ the first-message route.
 `updateProjectMemoryNote` and `deleteProjectMemoryNote` (from
 `@kontourai/station-sdk/client`) read and edit a Project's memory notes at
 `/api/projects/:slug/memory`, with an explicit `apiBase` and captured request
-options. The host serves them only while the `project-coordination` Feature
-Preview is on (a typed 404 otherwise) and only to the Station operator, the
-Project's owner. Note shapes and limits are in
+options. The host serves them only to the Station operator, the Project's
+owner. An older host answers a typed 404 while its `project-coordination`
+preview is off. Note shapes and limits are in
 `@kontourai/station-contracts/project-session-context`.
 
 ### Notification Hooks
@@ -8070,8 +8070,9 @@ filter; all accounts, the default profile, and a named profile remain distinct.
 Gate the connection filters on the `usageConnectionFilters` capability: an
 older host ignores them and returns unfiltered totals. `projectSlug` (with
 `localOnly`) keeps one Project's Sessions, and `groupBy: 'project'` groups by
-Project; send them only while the host offers the `project-coordination`
-Feature Preview, since an older host ignores the filter. Pass a Project's
+Project; send them only while the host's catalog lists `project-coordination`
+as on (current hosts list it as graduated), since an older host ignores the
+filter. Pass a Project's
 `groupBy: 'task'` rows to `projectUsageTotals` from
 `@kontourai/station-contracts/usage-rollup` for its total and coordinator
 share.

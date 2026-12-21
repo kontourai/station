@@ -50,8 +50,6 @@ import type {
 import type { IProviderAdapterRegistry } from '../../../providers/provider-interfaces.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
 import { composeProjectCoordinationRuntime } from '../../../runtime/project-coordination-runtime.js';
-import { createLogger } from '../../../utils/logger.js';
-import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { resolveKnowledgeStorageDir } from '../../knowledge/knowledge-namespaces.js';
 import { KnowledgeService } from '../../knowledge/knowledge-service.js';
 import { mutateKnowledgeDocuments } from '../../knowledge/knowledge-storage.js';
@@ -213,7 +211,6 @@ describe('a new Session in a Project starts with its brief and memory on every e
   let memory: ProjectMemoryStore;
   let projects: Record<string, ProjectConfig>;
   let sessionCount: number;
-  let previews: FeaturePreviewRegistry;
   let knowledge: KnowledgeService;
   const legacy = 'Work the fixture queue before taking new requests.';
   const contentHash = createHash('sha256').update(legacy).digest('hex');
@@ -222,10 +219,6 @@ describe('a new Session in a Project starts with its brief and memory on every e
     tmp = makeTempDir('project-session-context-');
     eventStore = new EventStore(join(tmp, 'orchestration.sqlite'));
     adapters = ENGINE_FAMILIES.map((engine) => new RecordingAdapter(engine));
-    previews = new FeaturePreviewRegistry(
-      join(tmp, 'home'),
-      createLogger({ name: 'project-session-context-test' }),
-    );
     const embedding: IEmbeddingProvider = {
       id: 'fixture-embedding',
       displayName: 'Fixture embedding',
@@ -263,15 +256,9 @@ describe('a new Session in a Project starts with its brief and memory on every e
     );
     const coordination = composeProjectCoordinationRuntime({
       knowledge,
-      preview: previews.bind({
-        id: 'project-coordination',
-        label: 'Project memory',
-        description: 'Project memory notes',
-      }),
       projectHomeDir: join(tmp, 'home'),
       getProject: (slug) => projects[slug],
     });
-    await previews.setEnabled('project-coordination', true);
     memory = coordination.memory;
     sessionCount = 0;
     const project = (slug: string, extra: Partial<ProjectConfig> = {}) =>
@@ -511,20 +498,6 @@ describe('a new Session in a Project starts with its brief and memory on every e
     });
   }
 
-  test('the first turn carries the brief with project-coordination off and carries no memory notes', async () => {
-    await memory.createNote(
-      'export',
-      { title: 'Private project note', body: 'Preview-only material.' },
-      { kind: 'person', label: 'Project owner' },
-    );
-    await previews.setEnabled('project-coordination', false);
-    const fresh = await startIn('codex', 'export');
-    const first = await turn('codex', fresh, 'Start.');
-    expect(first.input).toContain(GOAL);
-    expect(first.input).toContain(INSTRUCTIONS);
-    expect(first.input).not.toContain('Private project note');
-  });
-
   test('a creation stamp keeps legacy rules until the operator copies or dismisses them', async () => {
     const dataDir = join(tmp, 'home');
     const projectSlug = 'billing';
@@ -567,7 +540,6 @@ describe('a new Session in a Project starts with its brief and memory on every e
       instructions: INSTRUCTIONS,
     };
     projects.billing = original;
-    await previews.setEnabled('project-coordination', false);
     expect(await knowledge.getInjectContext(projectSlug)).toContain(
       `<rules_rules>\n${legacy}\n</rules_rules>`,
     );

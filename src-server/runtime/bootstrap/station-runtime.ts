@@ -1603,7 +1603,7 @@ export class StationRuntime {
   private coordinatorSessionPreview?: FeaturePreviewSelector;
   /** #6067: default orchestration tools; never bound on a hosted Station. */
   private stationDefaultToolsPreview?: FeaturePreviewSelector;
-  /** #5062/#5065/#5068: the `project-coordination` preview's composition. */
+  /** #5062/#5065/#5068: Project memory, models and usage. */
   /**
    * Composed with the services; absent until then, so every reader below
    * (initialization deps, routes, dispatch) treats it as optional, like the
@@ -5349,7 +5349,7 @@ export class StationRuntime {
           stationDefaultToolsPreview: this.stationDefaultToolsPreview,
           projectSessionContext: this.projectCoordination?.sessionContext,
           projectCoordinatorEffort: (projectSlug) => {
-            if (this.projectCoordination?.enabled() !== true) return undefined;
+            if (!this.projectCoordination) return undefined;
             try {
               return this.storageAdapter.getProject(projectSlug)
                 .coordinatorEffort;
@@ -5704,10 +5704,9 @@ export class StationRuntime {
                     ),
                   ),
                 // #5068: the Project's Task model and effort, read at each
-                // dispatch, while the `project-coordination` preview is on.
+                // dispatch.
                 projectTaskDefaults: (projectSlug) => {
-                  if (this.projectCoordination?.enabled() !== true)
-                    return undefined;
+                  if (!this.projectCoordination) return undefined;
                   let project: ProjectConfig;
                   try {
                     project = this.storageAdapter.getProject(projectSlug);
@@ -7014,12 +7013,6 @@ export class StationRuntime {
   private composeProjectCoordination(): ProjectCoordinationRuntime {
     return composeProjectCoordinationRuntime({
       knowledge: this.knowledgeService,
-      preview: this.featurePreviews.bind({
-        id: 'project-coordination',
-        label: 'Project memory, models and usage',
-        description:
-          'Add the Project memory index to new Sessions, choose coordinator and Task models, and review Project usage.',
-      }),
       projectHomeDir: this.configLoader.getProjectHomeDir(),
       getProject: (slug) => {
         try {

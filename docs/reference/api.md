@@ -702,9 +702,9 @@ reads nothing. A shared member, like an unknown Project, gets 404
 bodies, newest change first; `GET /api/projects/:slug/memory/:id` reads one;
 `POST /api/projects/:slug/memory` saves `{title, body}` (201);
 `PUT /api/projects/:slug/memory/:id` changes one; and
-`DELETE /api/projects/:slug/memory/:id` forgets one (#5065). They sit behind the
-`project-coordination` Feature Preview (404 `feature_preview_disabled` while
-off) and answer only the Station operator, the Project's owner (403
+`DELETE /api/projects/:slug/memory/:id` forgets one (#5065). An older Station
+answers 404 `feature_preview_disabled` while its `project-coordination` preview
+is off. They answer only the Station operator, the Project's owner (403
 `restricted` otherwise). A title is one line of at most 120 characters, a body
 at most 4,000 characters, and a Project holds at most 200 notes (409
 `project_memory_full`). Shapes are in `@kontourai/station-contracts/project-session-context`.

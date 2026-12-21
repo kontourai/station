@@ -553,7 +553,7 @@ The Project brief and model fields (`goal`, `instructions`,
 `coordinatorEffort`, `taskProviderId`, `taskModel`, `taskEffort`; #5062, #5068)
 are Project fields. Edit the brief in Project settings → General →
 Instructions for agents. Saved coordinator and Task model and effort fields
-apply while the `project-coordination` preview is on. Clear those values from
+apply to new coordinator Sessions and dispatched Tasks. Clear those values from
 Project settings → Chat defaults.
 
 A Project's new-chat selections (`defaultModelSelection`,

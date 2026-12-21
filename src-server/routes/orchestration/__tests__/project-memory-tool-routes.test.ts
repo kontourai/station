@@ -5,7 +5,7 @@
  * authority is bound exactly as the station-control guard binds it.
  */
 import { Hono } from 'hono';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
 import { ProjectMemoryStore } from '../../../services/projects/project-memory-store.js';
@@ -35,10 +35,6 @@ const SESSIONS: Record<string, string | undefined> = {
 
 describe('Project memory tool routes', () => {
   const makeTempDir = trackTempDirs();
-  let enabled = true;
-  afterEach(() => {
-    enabled = true;
-  });
 
   function app(memory: ProjectMemoryStore) {
     const root = new Hono();
@@ -57,7 +53,6 @@ describe('Project memory tool routes', () => {
       createProjectMemoryToolRoutes({
         isInternalRequest: (request) => request.headers.has('x-internal'),
         scope: undefined,
-        enabled: () => enabled,
         memory,
         projectOfSession: (sessionId) => SESSIONS[sessionId],
         authorLabel: () => 'coder',
@@ -140,10 +135,5 @@ describe('Project memory tool routes', () => {
       { headers: { 'x-internal': '1' } },
     );
     expect(callerless.status).toBe(403);
-
-    enabled = false;
-    const off = await call(root, 'session-export');
-    expect(off.status).toBe(404);
-    expect((await body(off)).code).toBe('feature_preview_disabled');
   });
 });

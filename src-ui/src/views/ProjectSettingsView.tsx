@@ -115,6 +115,15 @@ const PREVIEWS = {
   'open-factory': [PROJECT_OPEN_FACTORY_PREVIEW_ID, 'Factory inspection'],
   'open-factory-runs': [OPEN_FACTORY_RUNS_PREVIEW_ID, 'Factory runs'],
 } as const;
+/**
+ * Sections whose preview has retired. A current host lists a graduated
+ * entry for each, read as on; an older host still lists its own choice.
+ * They are ordinary sections, not grouped under Previews.
+ */
+const RETIRED_PREVIEW_SECTIONS: ReadonlySet<string> = new Set([
+  'memory',
+  'usage',
+]);
 const loadGeneral = () => import('./project-settings/GeneralSection');
 const loadWorkspace = () => import('./project-settings/WorkspaceSection');
 const loadSharedTaskAgent = () =>
@@ -509,7 +518,9 @@ function ProjectSettingsEditor({
           ? previewAllowed(id as keyof typeof PREVIEWS)
           : true,
   );
-  const firstPreview = visible.find(([id]) => id in PREVIEWS)?.[0];
+  const firstPreview = visible.find(
+    ([id]) => id in PREVIEWS && !RETIRED_PREVIEW_SECTIONS.has(id),
+  )?.[0];
   const navigation = {
     label: 'Project settings sections',
     items: visible.map(([key, label]) => ({

@@ -1810,7 +1810,7 @@ export interface ConfigureRuntimeRoutesContext {
   coordinatorSessionPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   /** #6067: the `station-default-tools` switch; absent on a hosted Station. */
   stationDefaultToolsPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
-  /** #5062/#5065/#5068: the `project-coordination` preview's composition. */
+  /** #5062/#5065/#5068: Project memory, models and usage. */
   projectCoordination?: import('../project-coordination-runtime.js').ProjectCoordinationRuntime;
   projectWorkingConfiguration?: import('../project-working-configuration-runtime.js').ProjectWorkingRuntime;
   learningReview?: import('../learning-review-runtime.js').LearningReviewRuntime;
@@ -4185,7 +4185,6 @@ export function configureRuntimeRoutes(
       createProjectMemoryToolRoutes({
         isInternalRequest: isStationInternalRequest,
         scope: stationControlDispatchScope,
-        enabled: projectCoordination.enabled,
         memory: projectCoordination.memory,
         projectOfSession: (sessionId) => {
           const slug =
@@ -12033,7 +12032,6 @@ export function configureRuntimeRoutes(
     context.app.route(
       '/api/projects',
       createProjectMemoryRoutes({
-        enabled: projectCoordination.enabled,
         memory: projectCoordination.memory,
         projectExists: (slug) =>
           context.projectService

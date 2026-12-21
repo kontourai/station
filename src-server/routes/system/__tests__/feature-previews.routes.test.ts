@@ -298,6 +298,7 @@ describe('feature preview routes', () => {
       ['parallel-worktree', true],
       ['project-pause-archive', true],
       ['project-sharing-setting', true],
+      ['project-coordination', true],
       ['ops-cockpit', true],
     ]);
     expect(

@@ -20,7 +20,7 @@ choice. Older records can also carry `instructionsMigratedAt`. A creation-time
 stamp alone does not end legacy rules delivery.
 
 Saved `coordinatorEffort`, `taskProviderId`, `taskModel` and `taskEffort`
-choices apply with the `project-coordination` preview on. Clear these values in
+choices apply to new coordinator Sessions and dispatched Tasks. Clear these values in
 **Project settings → Chat defaults**. `PUT /api/projects/:slug` clears these
 fields and the brief fields on `null` or blank text. See
 [Project settings](../user/settings.md#project-brief-memory-and-models).

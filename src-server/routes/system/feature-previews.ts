@@ -110,6 +110,14 @@ const RETIRED_PREVIEWS = [
     description:
       'Now part of Settings → System. This switch can no longer be changed.',
   },
+  // Current clients also read this entry: they offer Project memory and
+  // usage, and save coordinator and Task models, only while it reads as on.
+  {
+    id: 'project-coordination',
+    label: 'Project memory, models and usage',
+    description:
+      'Now part of Project settings. This switch can no longer be changed.',
+  },
   // Older builds of the Ops Cockpit reference pane open only while this
   // entry reads as on.
   {
