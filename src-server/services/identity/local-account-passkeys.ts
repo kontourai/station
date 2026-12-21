@@ -35,12 +35,6 @@ import { APIError } from 'better-auth/api';
 import { z } from 'zod/v3';
 import type { LocalAccountAdministration } from './local-account-administration.js';
 
-/**
- * The retired preview that offered member passkeys (#4303); now the
- * `memberPasskeys` setting, whose catalog entry keeps this id.
- */
-export const MEMBER_PASSKEYS_PREVIEW_ID = 'member-passkeys';
-
 export const MEMBER_PASSKEY_ENDPOINTS = [
   { path: '/passkey/sign-in', methods: ['POST'], operation: 'passkey-sign-in' },
   {
