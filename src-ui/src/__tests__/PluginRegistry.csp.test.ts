@@ -11,6 +11,7 @@
  */
 
 import { setClientCredentialResolver } from '@kontourai/station-sdk';
+import { createElement } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { PluginRegistry } from '../core/PluginRegistry';
 import { activateDesktopPlugin } from '../platform/native/tauriPluginActivation';
@@ -363,7 +364,10 @@ describe('Desktop delivery for a host-enrolled Station on this computer (#6019)'
     const activate = vi.fn();
     const script = await completeBundleLoad(() => {
       window.__station_ai_plugins = {
-        'demo-layout': { activate, components: { 'pinned-pane': () => null } },
+        'demo-layout': {
+          activate,
+          components: { 'pinned-pane': () => createElement('div') },
+        },
       };
     });
     expect(script.src).toBe(
