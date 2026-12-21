@@ -160,6 +160,32 @@ describe('CaptureModal', () => {
     expect(invokeAgentMock).not.toHaveBeenCalled();
   });
 
+  test.each([404, 409])(
+    'refreshes stores after HTTP %i and keeps the draft',
+    async (status) => {
+      createKnowledgeRecordMock.mockRejectedValueOnce(
+        Object.assign(new Error('Store unavailable'), { status }),
+      );
+      renderCaptureModal();
+      fireEvent.change(screen.getByLabelText('Knowledge root'), {
+        target: { value: 'root:personal' },
+      });
+      fireEvent.change(screen.getByLabelText('Transcript'), {
+        target: { value: 'Keep my draft' },
+      });
+      fireEvent.click(screen.getByTestId('mn-save-transcript'));
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        'Store unavailable',
+      );
+      expect(refetch).toHaveBeenCalledTimes(1);
+      expect(screen.getByLabelText('Transcript')).toHaveProperty(
+        'value',
+        'Keep my draft',
+      );
+      expect(screen.getByTestId('mn-compile')).toHaveProperty('disabled', true);
+    },
+  );
+
   test('never offers an unverified registration for saving', () => {
     personalRegistration = undefined;
     renderCaptureModal();
@@ -268,6 +294,7 @@ describe('CaptureModal', () => {
       ),
     );
     expect(screen.queryByTestId('mn-compiled-record')).toBeNull();
+    expect(refetch).not.toHaveBeenCalled();
   });
 
   test.each(['transcript', 'root'] as const)(

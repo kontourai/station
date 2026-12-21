@@ -8,10 +8,7 @@
 import type { LayoutComponentProps } from '@kontourai/station-sdk';
 import * as StationSDK from '@kontourai/station-sdk';
 import { useApiBase } from '@kontourai/station-sdk';
-import {
-  createKnowledgeRecord,
-  StationHttpError,
-} from '@kontourai/station-sdk/client';
+import { createKnowledgeRecord } from '@kontourai/station-sdk/client';
 import { useMutation } from '@tanstack/react-query';
 import { type ChangeEvent, useCallback, useRef, useState } from 'react';
 import {
@@ -152,7 +149,11 @@ export function CaptureModal(_props: LayoutComponentProps) {
     request: CaptureRequest,
   ) {
     if (request.revision !== draftRevision.current) return;
-    if (error instanceof StationHttpError && [404, 409].includes(error.status))
+    if (
+      error instanceof Error &&
+      'status' in error &&
+      (error.status === 404 || error.status === 409)
+    )
       refresh();
     setNotice({
       kind: 'error',
