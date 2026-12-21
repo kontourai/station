@@ -209,6 +209,7 @@ export function TranscriptParts({
   callerAccess,
   chatFontSize,
   showReasoning,
+  isStreamingMessage = false,
   renderToolCall,
   streaming,
 }: {
@@ -219,6 +220,9 @@ export function TranscriptParts({
   callerAccess?: MessageContentProps['callerAccess'];
   chatFontSize: number;
   showReasoning: boolean;
+  /** The turn's last row while it is still running, drawn without the
+   * streaming renderers (`MessageContent`). */
+  isStreamingMessage?: boolean;
   renderToolCall?: PartRenderer;
   streaming?: StreamingParts;
 }) {
@@ -269,14 +273,15 @@ export function TranscriptParts({
   // The last block a streaming row draws: a step of reasoning there is what
   // the agent is thinking now. A whitespace-only delta after it (models often
   // send "\n\n" before the first word) is not an answer yet.
-  const liveEdge = streaming
-    ? (() => {
-        for (let index = blocks.length - 1; index >= 0; index -= 1)
-          if (blockHasVisibleContent(blocks[index]!, { showReasoning }))
-            return blocks[index];
-        return undefined;
-      })()
-    : undefined;
+  const liveEdge =
+    streaming || isStreamingMessage
+      ? (() => {
+          for (let index = blocks.length - 1; index >= 0; index -= 1)
+            if (blockHasVisibleContent(blocks[index]!, { showReasoning }))
+              return blocks[index];
+          return undefined;
+        })()
+      : undefined;
   // The one run at the live edge of a streaming row: nothing but reasoning
   // after it. Only that batch keeps the latest thought on screen; an earlier
   // batch, or one the answer already follows, is history.
@@ -389,6 +394,7 @@ export function TranscriptParts({
                 content={part.content}
                 fontSize={chatFontSize}
                 show={showReasoning}
+                live={isStreamingMessage && block === liveEdge}
               />
             );
           }
@@ -611,6 +617,7 @@ function MessageContentComponent({
         callerAccess={callerAccess}
         chatFontSize={chatFontSize}
         showReasoning={showReasoning}
+        isStreamingMessage={isStreamingMessage}
         renderToolCall={renderToolCall}
       />
     );

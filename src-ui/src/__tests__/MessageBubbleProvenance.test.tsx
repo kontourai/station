@@ -98,7 +98,11 @@ const envelope = {
 
 function renderRow(
   msg: ChatMessage,
-  props: { accountableHuman?: string | null; isThinking?: boolean } = {},
+  props: {
+    accountableHuman?: string | null;
+    isThinking?: boolean;
+    showReasoning?: boolean;
+  } = {},
 ) {
   const { isThinking, ...messageBubbleProps } = props;
   return render(
@@ -533,7 +537,7 @@ describe('MessageBubble turn provenance (station#1410, #2211)', () => {
     };
 
     it('keeps the step inline as one closed line, and offers the record in the overflow', async () => {
-      renderRow(reasoningRow);
+      renderRow(reasoningRow, { showReasoning: true });
 
       const step = screen.getByRole('button', {
         name: 'Reasoning: Two words of thought. · 4 words',
