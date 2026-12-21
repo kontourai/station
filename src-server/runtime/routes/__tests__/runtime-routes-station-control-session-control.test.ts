@@ -226,6 +226,8 @@ describe('configureRuntimeRoutes: Station Control Session tools (#3160)', () => 
         // configureRuntimeRoutes subscribes to preview changes at setup.
         subscribe: () => () => {},
         generation: () => 0,
+        // Graduated previews keep a read-only catalog entry from setup.
+        keepGraduated: () => {},
         bind: () => ({
           select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
             support.previewOn ? branches.enabled() : branches.disabled(),

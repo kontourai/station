@@ -291,6 +291,9 @@ describe('feature preview routes', () => {
       'visual-skills',
       'inbox-task-questions',
       'project-library',
+      'citations',
+      'integration-content-trust',
+      'pull-request-references',
     ]);
     expect(catalog).toMatchObject({
       success: true,
