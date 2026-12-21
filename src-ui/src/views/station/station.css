@@ -644,7 +644,6 @@
 
 .station-map__actions {
   grid-row: 3;
-
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
@@ -658,6 +657,31 @@
   border-radius: var(--k-radius-md);
   color: var(--k-text-muted);
   text-align: center;
+}
+
+.fleet-graph__destinations {
+  display: grid;
+  gap: var(--k-space-1);
+  flex-basis: 100%;
+  min-inline-size: 0;
+  max-block-size: 14rem;
+  overflow-y: auto;
+  padding: var(--k-space-1);
+  margin: 0;
+  list-style: none;
+}
+
+.fleet-graph__destinations button {
+  inline-size: 100%;
+  block-size: auto;
+  text-align: start;
+  white-space: normal;
+  gap: var(--k-space-2);
+}
+
+.fleet-graph__destinations bdi {
+  flex: 1;
+  overflow-wrap: anywhere;
 }
 
 .station-map__actions strong {
@@ -731,7 +755,7 @@
   align-items: center;
   gap: var(--k-space-3);
   position: relative;
-  padding: var(--k-space-4) var(--k-space-6);
+  padding: var(--k-space-4) var(--k-space-5);
   border: var(--k-border-thin) solid var(--k-line);
   border-radius: var(--k-radius-md);
   background: var(--k-bg);
@@ -797,7 +821,7 @@
 
 .fleet-graph__row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, min(58%, 17rem));
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(60%, 17rem));
   align-items: center;
 }
 
@@ -888,7 +912,7 @@
 }
 
 .fleet-graph__node > span:last-child {
-  flex: 1 1 4rem;
+  flex: 1 1 4.75rem;
   min-inline-size: 0;
 }
 

@@ -180,7 +180,6 @@ function FleetGraph({ local, hosts, peers, canEnroll, now }: GraphProps) {
   const [selected, select] = useState<string>();
   const [search, setSearch] = useState('');
   const [limit, setLimit] = useState(8);
-  const [destinationLimit, setDestinationLimit] = useState(8);
   const details = useId();
   const rows = machines(local, hosts, connections, activeConnection);
   const eligible = canEnroll && scope?.isCurrent();
@@ -342,23 +341,20 @@ function FleetGraph({ local, hosts, peers, canEnroll, now }: GraphProps) {
                     <strong>
                       Send tasks from <bdi>{local.name}</bdi> to…
                     </strong>
-                    {destinations
-                      .slice(0, destinationLimit)
-                      .map(({ key, name, open }) => (
-                        <Button key={key} onClick={open}>
-                          {name}
-                        </Button>
+                    <ul
+                      className="fleet-graph__destinations"
+                      aria-label="Saved destinations"
+                    >
+                      {destinations.map(({ key, name, open }) => (
+                        <li key={key}>
+                          <Button onClick={open}>
+                            <StationHostIcon />
+                            <bdi>{name}</bdi>
+                            <ArrowRightGlyph />
+                          </Button>
+                        </li>
                       ))}
-                    {destinations.length > destinationLimit && (
-                      <Button
-                        onClick={() =>
-                          setDestinationLimit(destinationLimit + 8)
-                        }
-                      >
-                        More destinations (
-                        {destinations.length - destinationLimit})
-                      </Button>
-                    )}
+                    </ul>
                     <Button onClick={() => openTaskSetup(scope)}>
                       Another address
                     </Button>
