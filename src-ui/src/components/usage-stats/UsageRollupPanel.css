@@ -12,14 +12,17 @@
   align-items: center;
   flex-wrap: wrap;
 }
-.usage-rollup__header h3,
-.usage-rollup__header p {
+.usage-rollup__header h3 {
   margin: 0;
 }
-.usage-rollup__header p {
-  color: var(--text-muted);
-  font-size: var(--st-prose);
-  margin-top: 0.25rem;
+.usage-rollup .content-stack > p,
+.usage-rollup th time {
+  color: var(--k-text-muted);
+  font-size: var(--st-body);
+}
+.usage-rollup th time {
+  display: block;
+  font-weight: normal;
 }
 .usage-rollup__header .usage-rollup__coverage {
   margin-inline-start: auto;

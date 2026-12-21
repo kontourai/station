@@ -319,6 +319,12 @@ test('keeps Task workflow state, retail equivalent, engine cost and unknown acco
     screen.getByRole('heading', { name: 'Task outcomes and recorded cost' }),
   ).toBeTruthy();
   expect(screen.getByText('Done')).toBeTruthy();
+  const created = screen
+    .getByRole('rowheader', { name: /task one/ })
+    .querySelector('time');
+  expect(created?.dateTime).toBe('2026-08-01T00:00:00.000Z');
+  expect(created?.textContent).toMatch(/[0-9]/);
+  expect(created?.textContent).not.toBe(created?.dateTime);
   expect(screen.getByText('0.0000 USD')).toBeTruthy();
   expect(
     screen.getByText(/Result quality is not independently evaluated/),

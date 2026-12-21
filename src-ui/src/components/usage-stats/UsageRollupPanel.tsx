@@ -6,6 +6,7 @@ import { formatCostAmount } from '@kontourai/station-shared/usage-measurement';
 import { useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { formatCost, useShowEstimatedCosts } from '../../lib/cost-formatting';
+import { formatDateTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import { ChoiceMenu } from '../ChoiceMenu';
 import { Dialog } from '../Dialog';
@@ -362,7 +363,10 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
             </>
           )}
           {!!data?.taskOutcomes?.length && (
-            <section aria-labelledby="usage-task-outcomes-title">
+            <section
+              className="content-stack"
+              aria-labelledby="usage-task-outcomes-title"
+            >
               <h4 id="usage-task-outcomes-title">
                 Task outcomes and recorded cost
               </h4>
@@ -383,13 +387,12 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
                     <>
                       {outcome.taskId}
                       {outcome.state === 'available' && (
-                        <small>
-                          {' '}
-                          ·{' '}
-                          <time dateTime={outcome.taskCreatedAt}>
-                            {outcome.taskCreatedAt}
-                          </time>
-                        </small>
+                        <time dateTime={outcome.taskCreatedAt}>
+                          {formatDateTime(
+                            outcome.taskCreatedAt,
+                            'Creation time unavailable',
+                          )}
+                        </time>
                       )}
                     </>
                   ),
