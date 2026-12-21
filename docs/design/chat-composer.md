@@ -2279,6 +2279,8 @@ device gets the floating toolbar.
   floating toolbar, the iOS edit menu), added by the media-intake plugin
   ([native capabilities](native-capabilities.md)). The page reports whether
   the settled selection is citable and listens for the tap; nothing is drawn.
+  Settled means unchanged for 350 ms, even with a finger still down: iOS
+  sends no `touchend` after a selection-handle drag.
 - **Phone browser.** A page cannot add to the OS menu, so a **Cite selection**
   [pill](../../src-ui/src/components/chat/CitationPill.tsx) appears above the
   composer once the selection handles stop moving. A press keeps the selection
