@@ -1,0 +1,19 @@
+{
+  "revision": "e9327647b07f56541515f2aee2bc1420a36de1c6",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the Settings read through StationConfigSection and TelemetryTierSettings. The status action refetches the scoped publisher query. It leaves the current draft, choice authority and explicit Save path intact. The separate Retry loading action still reads disclosure and capabilities. The section regression covers independent actions and no edit on read.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/StationConfigSection.tsx","src-ui/src/views/settings/TelemetryTierSettings.tsx"]},
+
+    {"path":"docs/design/opt-in-installation-analytics.md","note":"The updated usage reference separates two read retries in Privacy & sharing. Neither writes an acknowledgement nor changes the installation analytics preview, its opt-in or its identifiers.","inputs":["docs/design/opt-in-installation-analytics.md","docs/reference/usage-telemetry.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the Settings caller and background telemetry boundaries. Recovery uses the same Station-scoped status query, without a new service, registration, preview, endpoint or publication path.","inputs":["docs/architecture/module-map.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked Station-scope usage sharing. The added read action preserves the draft and reuses the status query. Advanced controls, Save, acknowledgement and publisher configuration remain in their documented owners.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The changed Settings branch is limited to Privacy & sharing. Reviewed the Browser & devices controls and preview entry points. Browser activation, Project permissions and local access are unchanged.","inputs":["docs/guides/browser-workspace.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked the telemetry section and usage-disclosure row against the catalog. Status retry returns focus within the existing usage-telemetry row and does not change routing, reveal or canonical targets.","inputs":["docs/reference/settings-deep-links.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Reviewed the Settings change against the troubleshooting entry points. The inline action reads only usage sharing status and does not enter triage, obtain a log grant or submit a report.","inputs":["packages/shared/src/troubleshoot-playbook.md","src-ui/src/views/SettingsView.tsx"]}
+  ]
+}

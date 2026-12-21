@@ -1,0 +1,41 @@
+{
+  "path": "docs/guides/computer-access.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Operator setup, approval, live takeover, Agent tools, refusals, privacy and limits for Computer access through a user-installed Cua Driver.",
+
+  "limits": "Unit tests use a scripted driver. Real Cua Driver runs on macOS, Windows 11 and Linux X11 were performed by the validator outside this repository and are not reproducible evidence here.",
+
+  "sources": [
+    "src-server/services/computer/computer-access-service.ts",
+
+    "src-server/services/computer/computer-host.ts",
+
+    "src-server/services/computer/cua-driver-runtime.ts",
+
+    "src-server/services/computer/computer-window-driver.ts",
+
+    "src-server/services/computer/computer-live-surface-producer.ts",
+
+    "src-server/routes/computer-access.ts",
+
+    "src-server/routes/computer-agent.ts",
+
+    "src-server/tools/station-control-computer-tools.ts",
+
+    "packages/contracts/src/computer-access.ts",
+
+    "src-ui/src/views/settings/ComputerAccessSection.tsx",
+
+    "src-ui/src/views/settings/computerAccessApi.ts",
+
+    "src-server/runtime/routes/runtime-routes.ts"
+  ],
+
+  "checks": [
+    "Focused service, driver, host, route, Settings section, policy, family, phrase, parity and pairing-scope suites with a scripted Cua Driver."
+  ]
+}
