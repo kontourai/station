@@ -73,9 +73,18 @@ describe('host-enrolled devices in the pairing store', () => {
     expect(inScope(() => pairing.credentialLocality(credential))).toBe(
       'home-possession',
     );
+    // The bearer alone carries no desktop authority: that is bound to a
+    // request with a device proof (pinned-host-device-proof.test.ts).
     expect(
       inScope(() => pairing.isLocalGrantMintedCredential(credential)),
-    ).toBe(true);
+    ).toBe(false);
+    expect(inScope(() => pairing.hostEnrollmentFor(credential))).toEqual({
+      deviceId: device.id,
+      mintKind: 'desktop-host',
+      pin: PIN,
+      deviceKey: expect.any(String),
+    });
+    expect(pairing.hostEnrollmentFor(credential)).toBeUndefined();
     expect(inScope(() => pairing.recordCredentialActivity(credential))).toBe(
       true,
     );
@@ -344,5 +353,101 @@ describe('host-enrolled devices in the pairing store', () => {
         hostEnrollment: { pin: PIN, deviceKey: DEVICE_KEY },
       }),
     ).toThrowError(DevicePairingError);
+  });
+});
+
+describe('#6019 rotating a host-enrolled credential', () => {
+  const fresh = () => randomBytesBase64url();
+  function randomBytesBase64url(): string {
+    return createHash('sha256').update(randomUUID()).digest('base64url');
+  }
+
+  test('the replaced credential works until the new one is used, then never again', () => {
+    const clock = { now: Date.parse('2026-12-20T12:00:00Z') };
+    const pairing = start(makeTempDir('station-host-rotate-'), clock);
+    const { credential: old, device } = mint(pairing);
+    const next = fresh();
+    const inScope = <T>(run: () => T) => runInPinnedHostScope(PIN, run);
+
+    const rotated = inScope(() =>
+      pairing.rotateHostEnrolledCredential(old, next),
+    );
+    expect(rotated).toEqual({
+      deviceId: device.id,
+      previousValidUntil: clock.now + 5 * 60 * 1000,
+    });
+    expect(inScope(() => pairing.recordCredentialActivity(old))).toBe(true);
+    expect(inScope(() => pairing.recordCredentialActivity(next))).toBe(true);
+    // The first use of the new one closed the overlap.
+    expect(inScope(() => pairing.verifyCredential(old))).toBe(false);
+    // A retry with the current value answers the same and revives nothing.
+    expect(
+      inScope(() => pairing.rotateHostEnrolledCredential(next, next)),
+    ).toEqual(rotated);
+    expect(inScope(() => pairing.verifyCredential(old))).toBe(false);
+    // Still only on the pinned listener, under its pin.
+    expect(pairing.verifyCredential(next)).toBe(false);
+  });
+
+  test('the overlap ends after five minutes and a retry with the old credential does not reopen it', () => {
+    const clock = { now: Date.parse('2026-12-20T12:00:00Z') };
+    const homeDir = makeTempDir('station-host-rotate-');
+    const pairing = start(homeDir, clock);
+    const { credential: old } = mint(pairing);
+    const next = fresh();
+    const inScope = <T>(run: () => T) => runInPinnedHostScope(PIN, run);
+    const rotated = inScope(() =>
+      pairing.rotateHostEnrolledCredential(old, next),
+    );
+    // A retry within the overlap, with the old credential, changes nothing.
+    clock.now += 60_000;
+    expect(
+      inScope(() => pairing.rotateHostEnrolledCredential(old, next)),
+    ).toEqual(rotated);
+    // Another value while the overlap is open is refused.
+    expect(() =>
+      inScope(() => pairing.rotateHostEnrolledCredential(old, fresh())),
+    ).toThrowError(expect.objectContaining({ code: 'rotation_pending' }));
+    // It survives a restart.
+    const restarted = start(homeDir, clock);
+    expect(inScope(() => restarted.verifyCredential(old))).toBe(true);
+
+    clock.now = rotated.previousValidUntil;
+    expect(inScope(() => restarted.verifyCredential(old))).toBe(false);
+    expect(() =>
+      inScope(() => restarted.rotateHostEnrolledCredential(old, next)),
+    ).toThrow(DevicePairingError);
+    expect(inScope(() => restarted.verifyCredential(next))).toBe(true);
+    expect(
+      inScope(() => restarted.rotateHostEnrolledCredential(next, next)),
+    ).toEqual(rotated);
+  });
+
+  test('a value already held is refused, and the CLI kind cannot rotate here', () => {
+    const clock = { now: Date.parse('2026-12-20T12:00:00Z') };
+    const pairing = start(makeTempDir('station-host-rotate-'), clock);
+    const first = mint(pairing);
+    const second = mint(pairing);
+    const cli = mint(pairing, { mintKind: 'cli-host' });
+    const inScope = <T>(run: () => T) => runInPinnedHostScope(PIN, run);
+
+    expect(() =>
+      inScope(() =>
+        pairing.rotateHostEnrolledCredential(
+          first.credential,
+          second.credential,
+        ),
+      ),
+    ).toThrowError(expect.objectContaining({ code: 'credential_unavailable' }));
+    expect(() =>
+      inScope(() =>
+        pairing.rotateHostEnrolledCredential(cli.credential, fresh()),
+      ),
+    ).toThrowError(expect.objectContaining({ code: 'invalid_request' }));
+    expect(() =>
+      inScope(() =>
+        pairing.rotateHostEnrolledCredential(first.credential, 'short'),
+      ),
+    ).toThrowError(expect.objectContaining({ code: 'invalid_request' }));
   });
 });

@@ -205,7 +205,15 @@ records the admission and its residual risks.
   the [gateway](../../src-server/services/terminal/terminal-gateway.ts)
   redeems it before allocating anything. The first-frame path and its pending
   budget are gone, closing the slot-holding gap the previous section described.
-  Native shells mint through their host transport; no Rust WebSocket bridge.
+  Native shells mint through their host transport. One exception, behind
+  the `pinned-local-host` preview: for a Station reached over the pinned
+  local listener the desktop opens the socket itself
+  ([`pinned_socket.rs`](../../src-desktop/src/pinned_socket.rs)) and relays
+  frames, because the webview cannot trust that listener's key. A ticket
+  minted there opens a socket only on that same opening of the listener: not
+  on a plain listener and not after a restart. A plain listener's ticket is
+  refused on the pinned one
+  ([local host trust](local-host-trust.md#what-is-built)).
 - **Fairness and liveness (#4077).** 64 sockets, eight per identity, eight
   reserved for the operator in person; nothing keyed by address, so a shared
   relay or proxy address cannot lock others out. Protocol ping/pong terminates

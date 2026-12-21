@@ -4,6 +4,7 @@ import {
   useCoreUpdateStatusQuery,
 } from '@kontourai/station-sdk';
 import type { ReactNode } from 'react';
+import { LocalStationLifetime } from '../../components/host-lifecycle/LocalStationLifetime';
 import { StatusSummary } from '../../components/StatusSummary';
 import { ManagedHostUpdate } from '../../components/updates/ManagedHostUpdate';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
@@ -181,6 +182,8 @@ export function ConnectedServerUpdates({
               isCurrent={context.isCurrent}
             />
           )}
+          {/* Settings shows this beside the desktop app's own controls. */}
+          {active && updates && <LocalStationLifetime variant="updates" />}
           {notices}
           {sourceDisclosure}
         </div>

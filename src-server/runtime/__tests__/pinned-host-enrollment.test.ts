@@ -16,7 +16,10 @@ import {
 } from 'node:net';
 import { join } from 'node:path';
 import { connect as tlsConnect } from 'node:tls';
-import { PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH } from '@kontourai/station-contracts/environment-security';
+import {
+  PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH,
+  PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH,
+} from '@kontourai/station-contracts/environment-security';
 import {
   hostEnrollmentRequestsDirectory,
   hostTlsEndpointPath,
@@ -26,6 +29,7 @@ import {
   type PinnedHost,
   PinnedHostError,
   pinnedHostRequest,
+  requestPinnedBrowserSignIn,
   resolvePinnedHost,
 } from '@kontourai/station-shared/pinned-host-client';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -100,6 +104,19 @@ async function probe(host: PinnedHost, credential: string) {
   };
 }
 
+/** A browser on the Station's own origin redeeming a sign-in link. */
+function redeem(station: Station, token: string) {
+  return fetch(`${station.plain}${PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH}`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      origin: station.plain,
+      'sec-fetch-site': 'same-origin',
+    },
+    body: JSON.stringify({ token }),
+  });
+}
+
 async function failure(run: () => Promise<unknown>): Promise<string> {
   try {
     await run();
@@ -143,7 +160,9 @@ describe('#6019 pinned local listener', () => {
         mintKind: 'desktop-host',
         locality: 'home-possession',
         localOperator: true,
-        mayApprove: true,
+        // Deciding for the person takes a device proof as well
+        // (pinned-host-device-proof.test.ts).
+        mayApprove: false,
       },
     });
     // The same bearer, replayed to the genuine Station's plain listener.
@@ -367,6 +386,45 @@ describe('#6019 pinned local listener', () => {
       ),
     ).toBe('enrollment-refused');
     expect((await probe(host, again.credential)).status).toBe(200);
+  });
+
+  test('the API docs link has a slot of its own: neither browser link spends the other, and neither issues a credential (#1259)', async () => {
+    const station = await startStation();
+    const launcher = await requestPinnedBrowserSignIn({
+      home: station.homeDir,
+      deviceName: 'Station app',
+    });
+    const apiDocs = await requestPinnedBrowserSignIn({
+      home: station.homeDir,
+      deviceName: 'Station app',
+      purpose: 'api-docs',
+    });
+
+    expect(apiDocs.token).not.toBe(launcher.token);
+    expect(station.uiBootstrap.get('launcher')).toBe(launcher.token);
+    expect(station.uiBootstrap.get('api-docs')).toBe(apiDocs.token);
+    // Minting enrolled nothing: no device, no host credential.
+    expect(station.security.devicePairing.listDevices()).toEqual([]);
+    expect(station.issued).toEqual([]);
+    expect(station.audit.map((record) => record.purpose)).toEqual([
+      'browser',
+      'api-docs',
+    ]);
+    // Each is redeemed once on the ordinary sign-in route, for an ordinary
+    // HttpOnly browser session.
+    for (const token of [launcher.token, apiDocs.token]) {
+      const redeemed = await redeem(station, token);
+      expect(redeemed.status).toBe(200);
+      expect(await redeemed.json()).not.toHaveProperty('credential');
+      const cookie = redeemed.headers.get('set-cookie') ?? '';
+      expect(cookie).toMatch(/;\s*HttpOnly/i);
+      const session = /=([^;]+)/.exec(cookie)?.[1];
+      expect(station.security.credentialMintKind(session!)).toBe(
+        'ui-bootstrap',
+      );
+      expect((await redeem(station, token)).status).toBe(403);
+    }
+    expect(station.issued).toEqual([]);
   });
 
   test('turning the preview off closes the listener and refuses enrollment; turning it on brings both back', async () => {

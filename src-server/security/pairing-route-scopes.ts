@@ -4952,6 +4952,11 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // admits only GET/HEAD on this path, so no other verb rides this
     // audit.)
     { method: 'GET', path: '/api/auth/authority' },
+    // #6019: a single-use nonce for the device proof of the Station app's
+    // next privileged request. The handler issues one only to a live
+    // `desktop-host` credential on the pinned listener; a nonce alone
+    // authorizes nothing.
+    { method: 'POST', path: '/api/auth/device-proof/nonce' },
     { method: 'GET', path: '/api/auth/history-link' },
     { method: 'POST', path: '/api/auth/history-link' },
     { method: 'GET', path: '/api/auth/history-link/conversations' },

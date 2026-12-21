@@ -268,6 +268,8 @@ const USAGE = `Usage:
   station environment credential show
   station environment credential rotate [--force]
   station environment reset [--force]
+  station environment identity [show] [--json] [--api-base=<loopback-url>|--station=<name>]
+  station environment identity rotate [--force] [--api-base=<loopback-url>|--station=<name>]
 ${ENVIRONMENT_ACCESS_ACTIONS.map(({ usage }) => `  ${usage}`).join('\n')}
   station environment outside-clients <command> (not yet available; #4115)
   station environment operator passkeys [list] [--json] [--api-base=<loopback-url>|--station=<name>]
@@ -424,6 +426,7 @@ export async function runEnvironmentCommand(
   if (await runEnvironmentOfferCommand(args, dependencies)) return;
   if (await runLocalAccessCommand(args, dependencies)) return;
   if (await runOperatorPasskeysCommand(args, dependencies)) return;
+  if (await runHostIdentityCommand(args, dependencies)) return;
   if (await runPeerCredentialCommand(args, dependencies)) return;
   if (await runSshEnvironmentCommand(args)) return;
 
@@ -986,12 +989,22 @@ async function requestBareJson<T>(
       value && typeof value === 'object' && !Array.isArray(value)
         ? (value as { error?: unknown }).error
         : undefined;
-    const code =
+    const nested =
       typeof error === 'string'
         ? error
         : error && typeof error === 'object' && !Array.isArray(error)
           ? (error as { code?: unknown }).code
           : undefined;
+    // A Feature Preview refusal carries its message in `error` and its code
+    // beside it (`{ error: <message>, code: 'feature_preview_disabled' }`).
+    const topLevel =
+      value && typeof value === 'object' && !Array.isArray(value)
+        ? (value as { code?: unknown }).code
+        : undefined;
+    const code =
+      typeof nested === 'string' && /^[a-z_]{1,64}$/.test(nested)
+        ? nested
+        : topLevel;
     throw Object.assign(
       new Error(describeBareJsonFailure(response.status, value)),
       {
@@ -2233,6 +2246,168 @@ async function runOperatorPasskeysCommand(
     return true;
   } catch (error) {
     throw passkeyCommandFailure(error);
+  }
+}
+
+/**
+ * `station environment identity …` (#6019, `docs/design/local-host-trust.md`,
+ * Lifecycle events): previews or replaces this Station's host identity key,
+ * the key the Station app on this computer pins. Same trust as the access
+ * verbs: only a Station on this machine that proves it owns this home is
+ * sent the home's operator credential. A replacement is approved for the
+ * identity the preview showed (`confirmPin`), after a confirmation or with
+ * `--force`.
+ */
+const HOST_IDENTITY_ERROR_TEXT: Record<string, string> = {
+  approval_requires_operator:
+    "The Station did not accept this home's operator credential.",
+  authentication_required:
+    "The Station did not accept this home's operator credential.",
+  feature_preview_disabled:
+    "This Station is not serving the Station app's private connection (the pinned local host Feature Preview is off), so it has no identity key to replace.",
+  host_identity_absent: 'This Station has no identity key yet.',
+  identity_changed:
+    "This Station's identity changed after the preview. Nothing was replaced; run the command again to review the current identity.",
+  identity_not_replaced:
+    'The identity key could not be replaced. The old identity, the Station apps connected under it and its listener are unchanged.',
+  identity_replacement_incomplete:
+    'The identity key was replaced, but not everything after it finished. Station apps connected under the old identity can no longer connect. Run `station environment identity rotate` again to finish.',
+  local_operator_channel_required:
+    "Send this to the Station's loopback API, not its private connection.",
+  confirmation_required: 'The Station needs the identity being replaced.',
+};
+
+const HOST_IDENTITY_PIN = /^[A-Za-z0-9_-]{43}$/;
+
+function isCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+/** The preview, or undefined when the Station's answer is not one. */
+function parseHostIdentityPreview(value: unknown):
+  | {
+      pin: string;
+      listening: boolean;
+      devicesToRevoke: number;
+      pendingRequests: number;
+    }
+  | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return undefined;
+  const { pin, listening, devicesToRevoke, pendingRequests } = value as Record<
+    string,
+    unknown
+  >;
+  return typeof pin === 'string' &&
+    HOST_IDENTITY_PIN.test(pin) &&
+    typeof listening === 'boolean' &&
+    isCount(devicesToRevoke) &&
+    isCount(pendingRequests)
+    ? { pin, listening, devicesToRevoke, pendingRequests }
+    : undefined;
+}
+
+async function runHostIdentityCommand(
+  args: string[],
+  dependencies: EnvironmentCommandDependencies,
+): Promise<boolean> {
+  const parsed = parseCoreArgs(normalizeEnvironmentArgsForParsing(args));
+  if (parsed.positionals[0] !== 'identity') return false;
+  const action = parsed.positionals[1] ?? 'show';
+  if (
+    !['show', 'rotate'].includes(action) ||
+    parsed.positionals.length > 2 ||
+    !allowedFlags(parsed.flags, [
+      'api-base',
+      'station',
+      ...(action === 'show' ? ['json'] : ['force']),
+    ]) ||
+    (parsed.flags.json !== undefined && parsed.flags.json !== true) ||
+    (parsed.flags.force !== undefined && parsed.flags.force !== true)
+  ) {
+    throw usageError();
+  }
+  const write = dependencies.stdout ?? console.log;
+  const { requestOperatorJson } = await openLocalOperatorChannel(
+    parsed,
+    'identity',
+    dependencies,
+  );
+  const path = '/api/pairing/local-host/identity';
+  try {
+    const preview = parseHostIdentityPreview(await requestOperatorJson(path));
+    // Nothing is asked, let alone replaced, on an answer this cannot read.
+    if (!preview)
+      throw new Error(
+        'Station returned a malformed identity preview. Nothing was replaced.',
+      );
+    const { pin, listening, devicesToRevoke, pendingRequests } = preview;
+    if (action === 'show') {
+      if (parsed.flags.json === true) {
+        write(terminalSafeJson(preview));
+        return true;
+      }
+      write(`Identity pin: ${pin}`);
+      write(`Private connection: ${listening ? 'serving' : 'not serving'}`);
+      write(
+        `Replacing it would end ${devicesToRevoke} Station app connection(s) and ${pendingRequests} pending connection request(s).`,
+      );
+      return true;
+    }
+    write(`Identity pin: ${pin}`);
+    write(
+      `Replacing it ends ${devicesToRevoke} Station app connection(s) and ${pendingRequests} pending connection request(s). ` +
+        'Every Station app on this computer must reconnect, and asks the person first.',
+    );
+    const confirmed = await confirmDestructiveAction(
+      parsed.flags.force === true,
+      "Replace this Station's identity key",
+      dependencies,
+    );
+    if (!confirmed) {
+      write('Cancelled.');
+      return true;
+    }
+    const replaced = (await requestOperatorJson(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confirmPin: pin }),
+    })) as Record<string, unknown> | null;
+    const newPin = replaced?.pin;
+    const revoked = replaced?.revokedDevices;
+    if (
+      typeof newPin !== 'string' ||
+      !HOST_IDENTITY_PIN.test(newPin) ||
+      newPin === pin ||
+      replaced?.previousPin !== pin ||
+      !isCount(revoked)
+    ) {
+      // The request was sent and may have taken effect; say so, not success.
+      throw new Error(
+        'Station answered the replacement with a result this command cannot read, so whether the identity changed is unknown. Run `station environment identity` to see the identity it serves now.',
+      );
+    }
+    write(`Replaced. New identity pin: ${newPin}`);
+    write(
+      `Revoked ${revoked} Station app connection(s). Reconnect each Station app on this computer.`,
+    );
+    return true;
+  } catch (error) {
+    const { code, status } = error as { code?: unknown; status?: unknown };
+    // An older Station has no identity route at all (src-server/AGENTS.md):
+    // its 404, JSON or plain text, is not the preview refusal, which names
+    // its code.
+    const notFound =
+      status === 404 ||
+      (error instanceof Error &&
+        error.message === 'Station request failed with HTTP 404.');
+    if (notFound && code !== 'feature_preview_disabled')
+      throw new Error(
+        'This Station is too old to replace its identity key. Update Station, then run this again.',
+      );
+    const text =
+      typeof code === 'string' ? HOST_IDENTITY_ERROR_TEXT[code] : undefined;
+    throw text ? new Error(text) : error;
   }
 }
 

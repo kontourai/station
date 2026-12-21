@@ -373,6 +373,7 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'system',
     keywords: [
       'desktop app updater signed release channel automatic download restart',
+      'background station keep running close app lifetime',
     ],
     conditional: 'desktop',
   },

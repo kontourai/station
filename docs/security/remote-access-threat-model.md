@@ -2911,9 +2911,22 @@ refuse the plain listener, any request that carries a credential, an
 `Origin`, an internal token or a forwarding header, and any request after
 the first for one nonce.
 
-- A `desktop-host` credential holds the authority this document gives the
-  desktop local grant, including native consent. A `cli-host` credential
-  holds `home-possession` locality and never that approval authority.
+- A `desktop-host` credential holds `home-possession` locality. On its
+  own, as a bearer, it is a local operator that may not decide for the
+  person: it does not reach the `/api/pairing` family or the approval
+  checks this document gives the desktop local grant. A request that also
+  carries a device proof does. The proof is a signature by the device key
+  the app enrolled with, over that request's method, path and query, body
+  and a single-use nonce the pinned listener issued to that device
+  ([device proof](../reference/api.md#device-proofs-and-local-host-administration-preview)).
+  A copied bearer therefore does not carry the authority without the
+  key. A `cli-host` credential holds `home-possession` locality and never
+  that approval authority; it cannot make a device proof.
+- Each surface that requires the desktop approval authority keeps its own
+  scope and person checks. That includes native consent. Its own tests
+  cover the local grant; this change was checked only at the shared
+  approval check and the routes above, not separately through the consent
+  broker.
 - Either kind authenticates only on the pinned listener, under the identity
   it was issued for, as a bearer, and only if used in the last 90 days. On
   the plain, Wi-Fi, terminal, voice and consent listeners and through any
@@ -2922,17 +2935,41 @@ the first for one nonce.
 - The `browser` purpose issues no credential. It mints the same
   single-use launcher sign-in token as the local-grant secret's
   `pairing/mint-ui-bootstrap`, into the same slot, and the browser redeems
-  it on the ordinary route with its distinct UI-bootstrap mint kind. It
-  needs the same proof of home access, so it gives a caller nothing the
-  local-grant secret did not.
+  it on the ordinary route with its distinct UI-bootstrap mint kind. The
+  `api-docs` purpose does the same into the API docs slot, so neither link
+  spends the other (#1259). Both need the same proof of home access, so
+  they give a caller nothing the local-grant secret did not.
+- A terminal ticket fetched on the pinned listener opens a socket only on
+  that opening of the listener. It is refused on the plain listener and
+  after a restart, and a plain listener's ticket is refused there.
 - The accepted same-user boundary is unchanged: a program running as the
   Station OS user can read the Station home and could enroll. The preview removes the standing secret a
   passive reader could copy and authenticates the listener; it does not
   defend against software the person runs.
 
 With the preview off, the Station creates no identity key, binds no extra
-port and both routes answer `404`. The per-boot local grant is unchanged in
-either case.
+port and both routes answer `404`.
+
+**Cutover (owner decision, 2026-12-20).** Until a home is cut over, the
+per-boot local grant is unchanged. Cutover is one explicit step that is
+never the default: `POST /api/pairing/local-host/cutover`, taken by the
+operator credential or a proven `desktop-host` request while the pinned
+listener serves. There is no compatibility window. From then on:
+
+- the Station writes no `local-grant.secret` and removes an existing one;
+- its five exchanges answer `410 local_access_retired`, with a remedy
+  telling the person to update the Station app or CLI and connect again;
+- every `local-grant` credential is refused on every request, including
+  one a restored registry brings back;
+- every browser session minted at or before the cutover is refused, and
+  unspent sign-in links are cleared;
+- requests pending at the cutover are denied.
+
+The record `<STATION_HOME>/security/local-host-cutover.json` keeps it.
+Turning the preview off does not undo it, and a record the Station cannot
+read refuses every browser session until the cutover is taken again.
+Restoring the whole `security` directory from before the cutover undoes
+it. Ordinary paired devices and the operator credential are unaffected.
 
 ### Server-owned Station peer enrollment
 

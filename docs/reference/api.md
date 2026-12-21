@@ -11101,8 +11101,8 @@ the Node client.
   `{ id, clientId, environmentId, purpose, deviceKey, deviceName, mac }`.
   `id` names a request file the caller created under
   `<STATION_HOME>/runtime/host-enrollment/requests`; `purpose` is `desktop`,
-  `cli` or `browser`; `mac` proves the file's nonce over the other fields and the
-  identity pin. The Station takes the file, whatever the outcome, and
+  `cli`, `browser` or `api-docs`; `mac` proves the file's nonce over the
+  other fields and the identity pin. The Station takes the file, whatever the outcome, and
   answers `{ challenge, expiresAt }`.
 - `POST /.well-known/station/v1/host-enrollment/requests/:id/complete` with
   `{ mac, signature }`: the same proof bound to the challenge, and the
@@ -11113,7 +11113,8 @@ the Node client.
   answers `{ environmentId, token, path }`, a single-use browser sign-in
   token that replaces any unspent launcher token, which the browser redeems
   at `path`, the ordinary `pairing/ui-bootstrap` route. `station open` uses
-  it for a home with an identity key.
+  it for a home with an identity key. `api-docs` answers the same way from
+  the API docs slot, which neither link spends for the other (#1259).
 
 Refusals are `{ error }` with one of `invalid_request` (400),
 `enrollment_refused` (403), `home_unsafe` (409), `enrollment_expired` (410)
@@ -11124,9 +11125,69 @@ three pending; a request that proves nothing is not counted). `pinned_listener_r
 whose preview is off. The issued credential is accepted only on the pinned
 listener; elsewhere it fails as an unknown credential.
 
+## Device proofs and local host administration (preview)
+
+A `desktop-host` bearer alone is a local operator that may not decide for
+the person: the `/api/pairing` family refuses it, and so does every check
+that requires the desktop approval authority. A request on the pinned
+listener that also carries a device proof holds that authority for that
+request only. [`host-device-proof.ts`](../../packages/shared/src/host-device-proof.ts)
+defines the format.
+
+- `POST /api/auth/device-proof/nonce`, no body, as a `desktop-host`
+  credential on the pinned listener, answers `{ nonce, expiresAt }`. A nonce
+  is good once, for 60 seconds, for that device only, and is discarded if
+  the listener restarts. Eight may be outstanding per device (`429
+  proof_nonce_limited`). Any other caller gets `403 desktop_host_required`.
+- The proof is the header
+  `station-device-proof: v1.<nonce>.<signature>`. The signature is P-256
+  ECDSA (SHA-256, `r || s`, base64url) by the enrolled device key over these
+  length-prefixed UTF-8 fields: `station-host-device-proof/v1`, the identity
+  pin, the device id, the method, the path and query, the nonce and the
+  lowercase hex SHA-256 of the body. A proof that does not hold refuses the
+  request with `401` and `{"error":{"code":"device_proof_invalid"}}`. Its
+  nonce is spent either way.
+
+With a proof, the Station app may use these routes:
+
+- the pending-request routes below;
+- `GET` and `POST /api/pairing/local-host/cutover`. The GET answers
+  `{ cutOver, cutoverAt }`: `cutOver` says whether the home has cut over and
+  `cutoverAt` when, in milliseconds since the epoch. It is `null` before a
+  cutover, and also when the record cannot be read: such a home counts as
+  cut over at an unknown time, and every browser session is refused until
+  the cutover is taken again. The POST, also open to the
+  operator credential, takes the cutover described in the
+  [threat model](../security/remote-access-threat-model.md#pinned-local-listener-and-host-enrollment-preview-2026-12-18)
+  and answers `{ cutoverAt, revokedDevices, deniedRequests }`. Without the
+  pinned listener serving it answers `409 pinned_local_host_required`.
+  Taking it again changes nothing. After a cutover, the per-boot secret's
+  exchanges answer `410` with `{ error: "local_access_retired", remedy }`:
+  update the Station app or CLI and connect again.
+- `POST /api/pairing/devices/self/rotate` with exactly
+  `{ "credential": "<32 random bytes, base64url>" }`, a value the client
+  generated and holds as pending. It answers `{ deviceId,
+  previousValidUntil }`. The replaced credential keeps working until the
+  new one is first used or for 5 minutes, whichever is first. Asking again
+  for the value that is already current changes nothing and answers the
+  same. Refusals are `{ error }`:
+  - `400 invalid_request`;
+  - `403 desktop_host_required`;
+  - `409 rotation_pending`, for another value while the overlap is open;
+  - `409 credential_unavailable`, for a value already held.
+- `DELETE /api/pairing/devices/:deviceId` for the app's own device id
+  revokes its own record. Another device's id is refused as before.
+
+`GET` and `POST /api/pairing/local-host/identity` preview and replace the
+host identity key. Only the operator credential may use them, and never on
+the pinned listener. The POST names the previewed pin as
+`{ "confirmPin": "<pin>" }`. Replacing the key ends every host-enrolled
+record and pending enrollment, and clients must enroll again.
+
 ## Decide a pending paired-device request
 
-A current operator, qualifying local-grant credential, host-issued browser
+A current operator, qualifying local-grant credential, a `desktop-host`
+credential on a request with a device proof, host-issued browser
 session with its private `ui-bootstrap` provenance and effective `access:manage`,
 a Device with owner-device standing, or a Device explicitly promoted with
 `access:approve` can use these exact routes:

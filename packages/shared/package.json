@@ -65,6 +65,7 @@
     "./redaction": "./src/redaction.ts",
     "./triage-context": "./src/triage-context.ts",
     "./troubleshoot-playbook": "./src/troubleshoot-playbook.ts",
+    "./host-device-proof": "./src/host-device-proof.ts",
     "./host-enrollment": "./src/host-enrollment.ts",
     "./owner-only-file": "./src/owner-only-file.ts",
     "./pinned-host-client": "./src/pinned-host-client.ts",

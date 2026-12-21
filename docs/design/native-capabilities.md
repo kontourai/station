@@ -738,7 +738,9 @@ optional `origin` must be a credential-free
 HTTP loopback origin at the owned UI port, without a path beyond `/`, query or
 fragment. The check admits the listed loopback aliases at that port; it does
 not require the original hostname spelling. The host obtains the
-launcher bootstrap through its local consent boundary; this route is not a
+launcher bootstrap through its local consent boundary: host enrollment's
+`browser` purpose over the pinned listener for a home with a host identity,
+with no fallback, or the per-boot secret's mint for a home without one; this route is not a
 pairing payload and the pairing adapter excludes it.
 
 ## Upstream support versus Station enablement

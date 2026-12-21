@@ -11,6 +11,8 @@
 
 import { attemptLocalSelfProvision } from '@kontourai/station-connect';
 import { nativeProfileRepository } from '../PlatformProfileContext';
+import { isPinnedConnection } from './pinnedConnection';
+import { reconnectPinnedStation } from './pinnedReconnect';
 import { invokeTauri } from './tauriInvoke';
 
 /**
@@ -40,4 +42,30 @@ export async function reconnectLocalService(): Promise<boolean> {
     }
   }
   return provisioned;
+}
+
+/**
+ * The Reconnect affordance for the active Station. A Station reached through
+ * the pinned local listener (#6019) reconnects through the shell's
+ * person-initiated reconnect, which confirms any change of identity natively;
+ * every other local Station keeps the self-provision path above. Never
+ * rejects, for the same reason as {@link reconnectLocalService}: `false`
+ * covers a refusal and a cancelled confirmation alike.
+ */
+export async function reconnectLocalStation(
+  connection:
+    | { id: string; credentialRef?: { id?: string } | null }
+    | null
+    | undefined,
+): Promise<boolean> {
+  if (!connection || !isPinnedConnection(connection))
+    return reconnectLocalService();
+  try {
+    if ((await reconnectPinnedStation(connection.id)) !== 'reconnected')
+      return false;
+    await nativeProfileRepository().refresh();
+    return true;
+  } catch {
+    return false;
+  }
 }

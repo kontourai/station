@@ -89,6 +89,7 @@ export const BANNER_IDS = {
   deviceConnection: 'chrome:onboarding:device-connection',
   pairingFailure: 'chrome:onboarding:pairing-failure',
   bundledService: 'chrome:onboarding:bundled-service',
+  unverifiedHost: 'chrome:onboarding:unverified-host',
   deferredCapability: 'chrome:capability',
   pluginRegistry: 'chrome:plugins:registry',
   updateCheck: 'chrome:update:check',

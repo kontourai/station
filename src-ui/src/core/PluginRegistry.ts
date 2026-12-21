@@ -19,6 +19,7 @@ import type { PluginFrameHostProps } from '../components/plugins/PluginFrameHost
 import { nativePlatformPromise } from '../platform/native';
 import {
   desktopPluginBundleUrl,
+  isEnrolledPinnedOrigin,
   isPinnedLocalPluginOrigin,
 } from '../platform/native/pluginBundleUrl';
 import type { NativePlatformAdapter } from '../platform/native/types';
@@ -357,11 +358,18 @@ export class PluginRegistry {
   /**
    * A host-enrolled Station on this computer, in the desktop shell: its
    * installed bundles come through the desktop host's pinned listener like a
-   * supervised local Station's, and nothing else about it is local.
+   * supervised local Station's, and nothing else about it is local. That is
+   * a Station's enrolled `https://127.0.0.1` origin, or the plain origin of
+   * this desktop's own local Station after the local-host cutover gave it a
+   * host-enrolled credential; a saved remote profile on a plain loopback
+   * origin is not one.
    */
   private pinnedLocalDelivery(apiBase: string): boolean {
     return (
-      this.nativeHost && this.pinnedLocal && isPinnedLocalPluginOrigin(apiBase)
+      this.nativeHost &&
+      this.pinnedLocal &&
+      (isEnrolledPinnedOrigin(apiBase) ||
+        (!this.remoteProfile && isPinnedLocalPluginOrigin(apiBase)))
     );
   }
 
@@ -742,10 +750,11 @@ export class PluginRegistry {
         return false;
       }
 
-      // The desktop adapter adds device ports for supervised local bundles
-      // only; a pinned Station's bundles get no new native grant.
+      // The desktop adapter adds device ports for this desktop's own local
+      // Station only, whatever its credential; any other pinned Station's
+      // bundles get no native grant.
       const disposer =
-        desktopDelivery && !pinned
+        desktopDelivery && (!pinned || !this.remoteProfile)
           ? (await this.platformPromise).activatePlugin?.(
               pluginExports,
               apiBase,

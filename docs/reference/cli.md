@@ -159,7 +159,7 @@ Current command availability, with background in the [CLI product design](../des
 | Tier | Verbs | Bundled `station` | `./station` |
 |------|-------|-------------------|-------------|
 | Client | `chat`, `agents`, `sessions`, `approvals`, `security`, `operate`, `projects`, `tasks`, `skills`, every surface verb, `registry`, `stations`, `target`, `triage`, `setup existing`/`hosted`, `config`, `checkpoints`, `export`/`import`, `plugin`, `environment access request`, `environment access devices`/`scope`/`revoke`/`remove` (explicit administration grant) | yes | yes |
-| Host-local | `open`, `doctor`, `environment show`, `environment credential show`, `environment offer`, `environment access list`/`approve`/`deny`, `environment operator passkeys`, interactive `service`, `service status`/`start`/`stop` | yes, existing local installation required for local authority | yes |
+| Host-local | `open`, `doctor`, `environment show`, `environment credential show`, `environment offer`, `environment access list`/`approve`/`deny`, `environment operator passkeys`, `environment identity`, interactive `service`, `service status`/`start`/`stop` | yes, existing local installation required for local authority | yes |
 | Host mutation | `environment credential rotate`, `environment reset`, `environment peers`, service install/uninstall | repository launcher required | yes |
 | Contributor | `build`, `dev`, `fresh`, `home`, `link`, `restart`, `shortcut`, `start`, `stop`, `supervisor`, `upgrade` | fails, naming `./station <command>` | yes |
 
@@ -528,6 +528,13 @@ Security posture, plainly:
   filesystem-read-shaped authentication bypass.
 - Treat the exchanged credential like any other paired-device bearer: do not
   commit, log, or echo it outside the process that consumes it.
+- **It ends at cutover.** On a home that has been
+  [cut over](api.md#device-proofs-and-local-host-administration-preview)
+  from the per-boot secret, a `pinned-local-host` preview step that is never
+  the default, no secret file exists. The exchange answers `410` with
+  `local_access_retired` and a remedy to update and connect again, and
+  credentials it issued earlier are refused. Use an updated CLI, which
+  enrolls over the pinned local listener, or ordinary pairing.
 
 This is the same primitive the CLI's own launcher uses internally to mint its
 one-time UI-bootstrap fragment (`mintBootstrapTokenForOpener` in
@@ -3084,6 +3091,24 @@ at readiness stops Station before returning to the same wait. Install still
 writes policy and a live installer reservation before starting the backend,
 restoring prior policy if backend startup fails.
 
+On macOS 13 and later the Station app installs its own background Station
+with `install --os-backend=smappservice --registration-helper=<app
+executable>` (desktop host lifecycle L5). The app does not use this
+backend until the #6019 local host trust qualification is given; until
+then it never offers background mode, and its registration call refuses. The claim, manifest and rollback
+stay here; the app's executable only registers the LaunchAgent inside its
+signed bundle through `SMAppService`, and the bundled launcher runs the
+`service run` command recorded in `<home>/service/<label>.desktop-launch.json`.
+The helper must be the absolute, canonical path of an executable inside an
+`.app` bundle, owned by you or root and not writable by others. A bare or
+partial flag pair is refused rather than ignored. An app-owned service is
+stopped and started from the app: `start` and `stop` refuse it with that
+remedy. `status`, `uninstall` and `station service` inspection never run
+the executable a home manifest records. Without the caller's own matching
+`--registration-helper` they report that the app owns the service, or
+refuse. A service installed from the command line keeps its launchd backend:
+installing the app's backend over it is refused until you uninstall it.
+
 The container image's existing `service run` invocation self-claims a fresh
 home without a policy-registration step. Direct `command-station.js` is still
 unfenced and must not be described as exclusive ownership when sharing a
@@ -3781,6 +3806,8 @@ station environment show
 station environment credential show
 station environment credential rotate [--force]
 station environment reset [--force]
+station environment identity [show] [--json] [--api-base=<loopback-url>|--station=<name>]
+station environment identity rotate [--force] [--api-base=<loopback-url>|--station=<name>]
 station environment offer [--scope=<scope,…>] [--require-approval] [--browser-url=<web-origin>] [--tailscale] [--tailscale-serve-port=<port>] [--client-channel=<stable|nightly>] [--payload-only]
 station environment operator passkeys [list] [--json] [--api-base=<loopback-url>|--station=<name>]
 station environment operator passkeys approve <code> [--device=<id-prefix>] [--api-base=<loopback-url>|--station=<name>]
@@ -3821,6 +3848,26 @@ station environment peers remove <environment-id>
   revokes every paired device and personal access token. It prints
   only non-secret reset metadata; run the explicit credential show command to
   bootstrap a client afterward.
+- `environment identity` shows the pin of the host identity key the Station
+  app on this computer pins, and how many Station app connections and pending
+  connection requests a replacement would end. It needs the pinned local host
+  Feature Preview, and like the access verbs it runs only against a Station on
+  this machine that proves it owns this home before the operator credential
+  is sent.
+- `environment identity rotate` replaces that key, for a suspected compromise
+  or a restored backup that held it, after a confirmation or with `--force`.
+  The replacement is approved for the identity the command just showed, so a
+  change in between replaces nothing. It ends the private connection's open
+  connections, discards pending connection requests, revokes every Station
+  app record issued under the old key and restarts the listener under the
+  new one. Each Station app then refuses the changed identity until a person
+  chooses Reconnect. When the key cannot be written, the old key, its Station
+  app records and their pending requests stay, but the listener has already
+  restarted: open connections end and a connection attempt in progress must
+  start again. When a later step does not finish, records under the old key
+  still cannot connect, and running the command again finishes it. A reply
+  the command cannot read is reported as an unknown outcome, never as
+  success. Agents have no counterpart.
 - `environment offer` discovers the active local Station through its
   owner-validated local service record (`<home>/runtime/active-local.json`,
   written by `station start` and by the desktop app's own Station, and removed

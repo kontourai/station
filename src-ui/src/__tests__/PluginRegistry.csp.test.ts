@@ -389,6 +389,46 @@ describe('Desktop delivery for a host-enrolled Station on this computer (#6019)'
     expect(await registry.executesBundlesInProcess()).toBe(false);
   });
 
+  test('this desktop’s own Station keeps its plain origin and device ports after the cutover', async () => {
+    const convertFileSrc = vi.fn(() => 'station-plugin://localhost/');
+    vi.stubGlobal('__TAURI_INTERNALS__', { convertFileSrc });
+    vi.stubGlobal('__STATION_PLUGIN_CAPABILITY__', capability);
+    stubInventory();
+    const activatePlugin = vi.fn();
+    const registry = new PluginRegistry(
+      Promise.resolve({ platform: 'tauri', activatePlugin }),
+    );
+    // The owned local profile: not remote, host-enrolled, plain endpoint.
+    registry.setApiBase('http://127.0.0.1:43123', 'local', {
+      pinnedLocal: true,
+    });
+    const settled = registry.reload();
+    const css = await vi.waitFor(() => {
+      const link = document.head.querySelector<HTMLLinkElement>(
+        'link[data-station-plugin]',
+      );
+      if (!link) throw new Error('Stylesheet was not appended');
+      return link;
+    });
+    expect(css.href).toBe(
+      `station-plugin://localhost/api/plugins/demo-layout/bundle.css?port=43123&transport=pinned&capability=${capability}`,
+    );
+    css.dispatchEvent(new Event('load'));
+    const script = await completeBundleLoad(() => {
+      window.__station_ai_plugins = {
+        'demo-layout': {
+          components: { 'owned-pane': () => createElement('div') },
+        },
+      };
+    });
+    expect(script.src).toBe(
+      `station-plugin://localhost/api/plugins/demo-layout/bundle.js?port=43123&transport=pinned&capability=${capability}`,
+    );
+    expect(await settled).toBe('ready');
+    // The device ports it had before the cutover.
+    expect(activatePlugin).toHaveBeenCalledTimes(1);
+  });
+
   test.each([
     // An ordinary remote profile on an HTTPS loopback origin.
     [PINNED, { remoteProfile: true, pinnedLocal: false }],

@@ -43,9 +43,11 @@ Background connections require a separate security review under #6019.
 **Local server updates (preview)** is a separate desktop preference in the
 app-only build. The desktop maintainers own [#6023](https://github.com/kontourai/station/issues/6023)
 and will review it by 2027-03-14. Open Updates or Settings → System on a
-verified app-managed Station. Choose **Restart when idle** or **Ask me** to
-enable signed downloads. **Off** is the default and stops new checks,
-downloads and restart requests. Setup and normal offline startup still work.
+verified app-managed Station. The switch is off by default, which stops new
+checks, downloads and restart requests. Turning it on enables signed
+downloads and restarts when running turns finish (**Restart when idle**).
+**Ask me** is the alternative and can be chosen before turning it on.
+Setup and normal offline startup still work.
 Downloads use bandwidth and storage. A trial needs room for a home backup
 and temporarily disconnects clients. **Restart Station now** pauses new
 turns during review and interrupts running turns only after confirmation.
@@ -58,6 +60,17 @@ has no signed app update channel.
 Before promotion, verify busy and idle turns, cancellation, policy refusal, offline rollback and app-first holds on
 signed builds across supported desktop platforms. See the
 [managed host guide](desktop-build.md#app-only-host-download-preview).
+
+**Background Station preview on this device** is a desktop-shell preference
+stored per channel beside the managed host, owned with
+[#6022](https://github.com/kontourai/station/issues/6022). It is off on every
+channel. With it off, today's app-only behavior is unchanged. With it on,
+Settings → System and Updates show the lifetime choice for an installed local
+Station. **Keep Station running when you close the app** stays unavailable
+until the platform and the qualified pinned local connection (#6019) allow
+it; first-run local setup stays app-only. Turning it off
+is refused while the Station runs in the background. Before promotion, verify
+both switch directions, interrupted hand-overs and the tray on signed builds.
 
 **Desktop input activity (preview)** is owned by the desktop maintainers.
 Review by 2027-03-17. It starts off. A supporting app such as Meeting Notes

@@ -548,4 +548,82 @@ describe('bundled local profile bootstrap', () => {
     });
     expect(repository.authorizeActiveConnection).not.toHaveBeenCalled();
   });
+
+  test('a cut-over Station with its private connection off names its recovery and tries nothing else', async () => {
+    const invoke = vi.fn(async (command: string) => {
+      if (command === 'station_ensure_bundled_local_profile') return 'local';
+      if (command === 'station_local_self_provision') {
+        throw {
+          code: 'local_profile_private_connection_off',
+          message: 'private connection off',
+        };
+      }
+      return undefined;
+    });
+    const repository = {
+      refresh: vi.fn(async () => true),
+      selectProfileForProcess: vi.fn(() => 'station-profile:local'),
+      pendingLocalSelfProvisionProfileName: vi.fn(() => 'local'),
+      authorizeActiveConnection: vi.fn(async () => true),
+    };
+
+    await expect(
+      bootstrapBundledLocalProfile({
+        adapter: {
+          getBundledServerStatus: vi.fn(async () => ({
+            status: 'ok',
+            value: { phase: 'running', ownership: 'sidecar' },
+          })),
+        } as never,
+        repository: repository as never,
+        invoke,
+      }),
+    ).resolves.toEqual({
+      recoveryError: expect.stringMatching(
+        /only over its private connection, which is off\. Run “station open”/,
+      ),
+    });
+    expect(repository.authorizeActiveConnection).not.toHaveBeenCalled();
+    expect(
+      invoke.mock.calls.filter(
+        ([command]) => command === 'station_local_self_provision',
+      ),
+    ).toHaveLength(1);
+  });
+
+  test('a credential stored but not saved asks for one relaunch, without authorizing', async () => {
+    const invoke = vi.fn(async (command: string) => {
+      if (command === 'station_ensure_bundled_local_profile') return 'local';
+      if (command === 'station_local_self_provision') {
+        throw {
+          code: 'credential_replacement_publish_failed',
+          message: 'publish failed',
+        };
+      }
+      return undefined;
+    });
+    const repository = {
+      refresh: vi.fn(async () => true),
+      selectProfileForProcess: vi.fn(() => 'station-profile:local'),
+      pendingLocalSelfProvisionProfileName: vi.fn(() => 'local'),
+      authorizeActiveConnection: vi.fn(async () => true),
+    };
+
+    await expect(
+      bootstrapBundledLocalProfile({
+        adapter: {
+          getBundledServerStatus: vi.fn(async () => ({
+            status: 'ok',
+            value: { phase: 'running', ownership: 'sidecar' },
+          })),
+        } as never,
+        repository: repository as never,
+        invoke,
+      }),
+    ).resolves.toEqual({
+      recoveryError:
+        'Station could not finish saving access to the Station on this computer. Relaunch Station to try again.',
+    });
+    expect(repository.authorizeActiveConnection).not.toHaveBeenCalled();
+  });
 });

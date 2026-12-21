@@ -67,7 +67,7 @@ const REFUSALS: Record<string, string> = {
 };
 
 /** The person-readable reason for a refusal code from the shell. */
-function localServiceRefusal(reason: string): string {
+export function localServiceRefusal(reason: string): string {
   return REFUSALS[reason] ?? 'Station could not connect. Try again.';
 }
 

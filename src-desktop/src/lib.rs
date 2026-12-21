@@ -21,6 +21,13 @@ mod desktop_discovery;
 mod desktop_installation;
 #[cfg(not(mobile))]
 mod desktop_update;
+#[cfg(all(not(mobile), feature = "managed-host"))]
+mod developer_host;
+// Lifetime setting and hand-over for the app-managed local Station (#6022).
+#[cfg(not(mobile))]
+mod host_credential_rotation;
+#[cfg(not(mobile))]
+mod host_lifecycle;
 mod html_reply_protocol;
 mod ios_background_task;
 mod ios_network_path;
@@ -55,6 +62,9 @@ mod native_requester_consent;
 mod native_route_authorization;
 #[cfg(not(mobile))]
 mod notification_feed;
+// OS supervisors for the background Station (#6021).
+#[cfg(not(mobile))]
+mod os_service;
 #[cfg(not(target_os = "android"))]
 mod project_browser;
 // Proof keys remain host-only; bounded account and Device operations are IPC.
@@ -78,11 +88,17 @@ mod native_station_key_custody;
 mod pairing_deep_link_channels_generated;
 mod panic_log;
 #[cfg(not(mobile))]
+mod pinned_decisions;
+#[cfg(not(mobile))]
 mod pinned_host;
 #[cfg(not(mobile))]
 mod pinned_local_service;
 #[cfg(not(mobile))]
 mod pinned_native_consumer;
+#[cfg(not(mobile))]
+mod pinned_reconnect;
+#[cfg(not(mobile))]
+mod pinned_sidecar;
 #[cfg(not(mobile))]
 mod pinned_socket;
 #[cfg(not(mobile))]
@@ -93,6 +109,9 @@ mod plugin_bundle_protocol;
 ))]
 mod profile_process_identity;
 mod relay_grant_vault;
+// The in-bundle launcher the background Station's LaunchAgent runs (#6021).
+#[cfg(not(mobile))]
+mod service_launcher;
 mod service_state;
 #[cfg(not(mobile))]
 mod ssh_launcher;
@@ -4971,6 +4990,7 @@ fn station_native_http_request_blocking(
     cancellations: NativeHttpCancellation,
     request: NativeHttpRequest,
     mut channel: Channel<tauri::ipc::InvokeResponseBody>,
+    caller: Option<NativeHttpCaller>,
 ) -> Result<(), NativeCommandError> {
     station_native_http_request_to_sink_blocking(
         app,
@@ -4979,7 +4999,15 @@ fn station_native_http_request_blocking(
         request,
         &mut channel,
         None,
+        caller,
     )
+}
+
+/// The renderer that sent a broker request: its window label and the page it
+/// shows. Private host callers have none.
+struct NativeHttpCaller {
+    label: String,
+    url: Option<url::Url>,
 }
 
 fn station_native_http_request_to_sink_blocking(
@@ -4989,6 +5017,7 @@ fn station_native_http_request_to_sink_blocking(
     request: NativeHttpRequest,
     sink: &mut (impl NativeHttpMessageSink + ?Sized),
     body_deadline: Option<Instant>,
+    caller: Option<NativeHttpCaller>,
 ) -> Result<(), NativeCommandError> {
     use std::io::Read;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -5138,6 +5167,71 @@ fn station_native_http_request_to_sink_blocking(
             };
         let pinned = native_http_pinned_target(&app, &reference, &credential)
             .map_err(NativeHttpBrokerFailure::coded)?;
+        // #6019: a pinned Station's pairing reads and decisions go only
+        // through `pinned_decisions`: closed shapes with bodies built there,
+        // a fresh device proof each, and a native confirmation naming what a
+        // decision changes. No other request is signed.
+        #[cfg(not(mobile))]
+        if pinned.is_some() {
+            if let Some(call) =
+                pinned_decisions::classify(&method, &parsed_url, request.body.as_deref())
+            {
+                revalidate_native_http_profile(
+                    &app,
+                    &authority,
+                    expected_binding_id,
+                    &origin,
+                    &reference,
+                )
+                .map_err(|error| NativeHttpBrokerFailure::coded(error.code))?;
+                let caller = caller
+                    .as_ref()
+                    .and_then(|caller| caller.url.as_ref().map(|url| (caller.label.as_str(), url)));
+                let answer = call
+                    .and_then(|call| {
+                        pinned_decisions::handle(
+                            &app,
+                            caller,
+                            &reference,
+                            &credential,
+                            &call,
+                            &|| {
+                                if cancel.load(Ordering::SeqCst) {
+                                    return Err(pinned_decisions::Refusal::Abandoned);
+                                }
+                                revalidate_native_http_profile(
+                                    &app,
+                                    &authority,
+                                    expected_binding_id,
+                                    &origin,
+                                    &reference,
+                                )
+                                .map_err(|_| pinned_decisions::Refusal::Abandoned)
+                            },
+                        )
+                    })
+                    .map_err(|refusal| NativeHttpBrokerFailure::coded(refusal.code()))?;
+                let mut headers = std::collections::HashMap::new();
+                if let Some(content_type) = answer.content_type {
+                    headers.insert("content-type".to_owned(), content_type);
+                }
+                sink.send(NativeHttpMessage::Response {
+                    status: answer.status,
+                    headers,
+                    body_length: Some(answer.body.len() as u64),
+                })
+                .map_err(|_| NativeHttpBrokerFailure::coded("cancelled"))?;
+                if !answer.body.is_empty() {
+                    sink.send(NativeHttpMessage::Chunk { bytes: answer.body })
+                        .map_err(|_| NativeHttpBrokerFailure::coded("cancelled"))?;
+                }
+                sink.send(NativeHttpMessage::End)
+                    .map_err(|_| NativeHttpBrokerFailure::coded("cancelled"))?;
+                return Ok(());
+            }
+        }
+        #[cfg(mobile)]
+        let _ = &caller;
         let target_url = match &pinned {
             Some(target) => target
                 .rebase(&request.url)
@@ -5384,6 +5478,7 @@ fn station_native_http_request_to_sink_blocking(
 #[tauri::command]
 async fn station_native_http_request(
     app: AppHandle,
+    webview: tauri::Webview,
     authority: State<'_, NativeProfileAuthority>,
     cancellations: State<'_, NativeHttpCancellation>,
     request: NativeHttpRequest,
@@ -5391,8 +5486,19 @@ async fn station_native_http_request(
 ) -> Result<(), NativeCommandError> {
     let authority = authority.inner().clone();
     let cancellations = cancellations.inner().clone();
+    let caller = NativeHttpCaller {
+        label: webview.label().to_owned(),
+        url: webview.url().ok(),
+    };
     tauri::async_runtime::spawn_blocking(move || {
-        station_native_http_request_blocking(app, authority, cancellations, request, channel)
+        station_native_http_request_blocking(
+            app,
+            authority,
+            cancellations,
+            request,
+            channel,
+            Some(caller),
+        )
     })
     .await
     .map_err(|error| {
@@ -9263,13 +9369,6 @@ fn station_local_self_provision_blocking(
             "only this desktop channel's local Station may self-provision",
         ));
     }
-    // The probe and exchange below send a credential over plain loopback
-    // HTTP. A host-enrolled credential (#6019) never takes that path, even if
-    // its saved Station was edited to look like this channel's own.
-    if let Some(reference) = &profile.credential_ref {
-        refuse_unpinned_credential(reference)
-            .map_err(|message| NativeCommandError::new("local_profile_not_owned", message))?;
-    }
     let state = app.try_state::<DesktopServerState>().ok_or_else(|| {
         NativeCommandError::new(
             "local_profile_not_owned",
@@ -9299,6 +9398,30 @@ fn station_local_self_provision_blocking(
         &status,
         || service_state::resolve_runtime_owned_service(station_root, station_home),
     )?;
+    // #6019: a home that took the local-host cutover has no per-boot secret
+    // and no exchange that accepts one. Its owned profile enrolls once over
+    // the running sidecar's pinned listener, under this same saved Station.
+    if pinned_sidecar::home_is_cut_over(station_home) {
+        return pinned_sidecar::provision_owned_profile(
+            &app,
+            &authority,
+            &pending,
+            &store,
+            &profile_name,
+            station_home,
+            status
+                .generation
+                .filter(|_| status.ownership == bundled_server_state::ServerOwnership::Sidecar)
+                .and_then(pinned_sidecar::readiness_for),
+        );
+    }
+    // The probe and exchange below send a credential over plain loopback
+    // HTTP. A host-enrolled credential (#6019) never takes that path, even if
+    // its saved Station was edited to look like this channel's own.
+    if let Some(reference) = &profile.credential_ref {
+        refuse_unpinned_credential(reference)
+            .map_err(|message| NativeCommandError::new("local_profile_not_owned", message))?;
+    }
     // The full consequential tail lives behind one FnOnce. The readable
     // credential gate below invokes this exact closure only after a server
     // confirms `{ "eligible": false }`, or returns without making the local-grant request,
@@ -14105,6 +14228,26 @@ fn prove_bundled_startup_identity(
     ticket: &startup_readiness::StartupTicket,
 ) -> Result<(), String> {
     let receipt = read_bundled_startup_local_proof_receipt(launch, ticket)?;
+    // #6019: a readiness pin from this generation's own pipe makes the
+    // pinned handshake the proof; a home that took the cutover has no
+    // secret to prove with. The choice is made here, with no fallback.
+    match pinned_sidecar::startup_proof(
+        &launch.station_home,
+        pinned_sidecar::readiness_for(ticket.generation),
+        &receipt.environment_id,
+        pinned_host::identify,
+    )? {
+        pinned_sidecar::StartupProof::Pinned => {
+            if read_bundled_startup_local_proof_receipt(launch, ticket)? != receipt {
+                return Err(
+                    "Desktop startup pinned proof binding changed during identity proof."
+                        .to_string(),
+                );
+            }
+            return Ok(());
+        }
+        pinned_sidecar::StartupProof::PerBootSecret => {}
+    }
     let local_grant = read_local_grant_secret(&receipt.local_service)?;
     let identity_url = url::Url::parse(&receipt.exact_origin)
         .and_then(|origin| origin.join("/.well-known/station/v1/pairing/local-grant-startup-proof"))
@@ -14891,6 +15034,40 @@ async fn desktop_setup(
     }
 }
 
+/// Developer host selection and diagnostics (#6025). The renderer shows it
+/// only with Developer tools on; the shell keeps its own gate and confirms
+/// every change natively.
+#[cfg(all(not(mobile), feature = "managed-host"))]
+#[tauri::command]
+async fn desktop_developer_host(
+    window: tauri::WebviewWindow,
+    app: AppHandle,
+    action: String,
+    channel: Option<String>,
+    version: Option<String>,
+) -> Result<Option<serde_json::Value>, &'static str> {
+    if window.label() != "main" {
+        return Ok(None);
+    }
+    managed_host::wait(&app).await;
+    tauri::async_runtime::spawn_blocking(move || {
+        developer_host::act(&app, &action, channel.as_deref(), version.as_deref())
+            .map(|view| view.and_then(|view| serde_json::to_value(view).ok()))
+    })
+    .await
+    .map_err(|_| "Station could not change the developer host.")?
+}
+
+/// The in-app "Local checkout (unverified)" indicator (#6025). Answers
+/// whatever the Developer tools setting, with a fixed label only: no path,
+/// version, control or diagnostic.
+#[cfg(all(not(mobile), feature = "managed-host"))]
+#[tauri::command]
+async fn desktop_unverified_host(app: AppHandle) -> Option<&'static str> {
+    managed_host::wait(&app).await;
+    developer_host::unverified_indicator(&app)
+}
+
 #[cfg(not(mobile))]
 #[tauri::command]
 async fn bundled_server_status(app: AppHandle) -> BundledServerStatus {
@@ -14911,6 +15088,9 @@ pub(crate) fn emit_service_status(app: &AppHandle) {
         "station://bundled-server-status",
         unified_server_status(app),
     );
+    // A pending lifetime hand-over finalizes once its owner is live (#6022).
+    #[cfg(feature = "managed-host")]
+    host_lifecycle::app::observe_owner(app);
 }
 
 #[cfg(not(mobile))]
@@ -15065,6 +15245,9 @@ fn spawn_sidecar_stdout_reader(
                     continue;
                 }
                 if let Some(listening) = parse_generation_tagged_listening(generation, &line) {
+                    // The pinned listener's port and pin, if the child's
+                    // preview is on (#6019); trusted only after checks.
+                    pinned_sidecar::record_readiness(generation, &line);
                     let _ = tx.send(SupervisorMessage::Listening {
                         generation: listening.generation,
                         port: listening.port,
@@ -15874,6 +16057,17 @@ fn log_dir_is_writable(dir: &std::path::Path) -> bool {
     }
 }
 
+/// The executable's two non-app modes on macOS (#6021): the background
+/// Station's in-bundle launcher, and the registration call `station service
+/// install --os-backend=smappservice` makes. Returns the exit code when the
+/// process was started for one of them; `None` starts the app.
+#[cfg(target_os = "macos")]
+pub fn run_service_entry_point() -> Option<i32> {
+    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    service_launcher::run_if_requested(&args)
+        .or_else(|| os_service::run_registration_if_requested(&args))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[cfg(target_os = "linux")]
@@ -16299,6 +16493,7 @@ If a stable instance is running, this launch will focus its window and exit.",
         station_local_self_provision,
         pinned_local_service::station_local_service_offer,
         pinned_local_service::station_local_service_connect,
+        pinned_reconnect::station_local_service_reconnect,
         station_native_socket_open,
         station_native_socket_send,
         station_native_attachment_upload,
@@ -16322,7 +16517,13 @@ If a stable instance is running, this launch will focus its window and exit.",
         bundled_server_status,
         desktop_setup,
         #[cfg(feature = "managed-host")]
+        desktop_developer_host,
+        #[cfg(feature = "managed-host")]
+        desktop_unverified_host,
+        #[cfg(feature = "managed-host")]
         managed_update::managed_host_update,
+        #[cfg(feature = "managed-host")]
+        host_lifecycle::app::desktop_lifecycle,
         open_desktop_tray_menu,
         tray::take_pending_tray_navigation,
         tray::ack_pending_tray_navigation,
@@ -16586,7 +16787,14 @@ If a stable instance is running, this launch will focus its window and exit.",
                                         supervisor_identity_failed = true;
                                         "The local process helper could not establish this desktop process's birth identity. Check the desktop logs and relaunch Station.".to_string()
                                     },
-                                    RegistryBridgeFailure::HomeSchema => "This folder contains data without a compatible Station schema. Keep it intact and select a new empty folder or restore a compatible Station home.".to_string(),
+                                    RegistryBridgeFailure::HomeSchema => {
+                                        // A developer-selected older host meets the same guard (#6025).
+                                        #[cfg(feature = "managed-host")]
+                                        if let Some(message) = developer_host::schema_refusal(app) {
+                                            return message.to_string();
+                                        }
+                                        "This folder contains data without a compatible Station schema. Keep it intact and select a new empty folder or restore a compatible Station home.".to_string()
+                                    }
                                     RegistryBridgeFailure::Invocation => NODE_RUNTIME_FAILURE.to_string(),
                                     RegistryBridgeFailure::Timeout => NODE_BRIDGE_TIMEOUT.to_string(),
                                     _ => "The local storage helper did not return a valid result. Check the desktop logs before changing this folder.".to_string(),
@@ -16708,6 +16916,8 @@ If a stable instance is running, this launch will focus its window and exit.",
                 // The desktop's single consumer of the notification delivery
                 // feed (#2608); the webview defers to it.
                 notification_feed::start(app)?;
+                // #6019: rotate this app's host-enrolled credential every 30 days.
+                host_credential_rotation::start(app.clone());
                 if effects.contains(&startup_readiness::ReadinessEffect::RevealMainWindow) { reveal_main_window(app); }
                 if !cfg!(debug_assertions) { arm_startup_deadline(app.clone(), 1); }
                 if let Some(handle) = start_owned_sidecar(owner.clone(), || {
@@ -27834,6 +28044,146 @@ mod tests {
         assert!(
             panicked.starts_with("saved Station command task failed"),
             "unexpected error: {panicked}"
+        );
+    }
+
+    /// #6019 regression, through the production saved-Station writer and
+    /// keychain commit: the channel's own first-run local Station on a home
+    /// that took the cutover keeps its plain endpoint and gets a host-enrolled
+    /// credential whose custody record names that endpoint. Before the fix
+    /// the commit refused that record and the migration rolled itself back.
+    #[cfg(not(mobile))]
+    #[test]
+    fn the_owned_local_station_migrates_to_a_host_enrolled_credential_through_the_real_writer() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        ensure_station_profile_store_root(root).unwrap();
+        let config = root.join("config");
+        std::fs::create_dir(&config).unwrap();
+        // Production initialization protects the saved-Station directory
+        // before anything reads it; on Windows the reader verifies that ACL.
+        #[cfg(windows)]
+        crate::windows_path_trust::ensure(&[(
+            crate::windows_path_trust::TrustKind::Directory,
+            &config,
+        )])
+        .unwrap();
+        write_profile_store_genesis_marker(root).unwrap();
+        let path = config.join("profiles.json");
+        write_empty_station_profile_store(&path).unwrap();
+        let host = WriterTestHost {
+            custody: MemoryCustodyWriter::default(),
+            path: path.clone(),
+            staged_path: None,
+            fail_invalidation: false,
+            fail_postpublication_trust: false,
+        };
+        let authority = NativeProfileAuthority::default();
+        let pending = NativePendingPairingCredentials::default();
+        // The first-run shape the app injects for its own sidecar, saved
+        // through the production writer so the file carries its protection.
+        station_profile_store_write_with_host(
+            &host,
+            &authority,
+            &pending,
+            r#"{"schemaVersion":1,"revision":1,"defaultProfile":null,"projectProfiles":{},"profiles":[{"schemaVersion":1,"name":"local","endpoint":"http://127.0.0.1:3141","setupSource":"local","configurationState":"configured","localService":{"instanceId":"inst","baseDir":"/home/station","serverPort":3141,"uiPort":3000},"createdAt":1,"updatedAt":1}]}"#.to_string(),
+            0,
+            None,
+        )
+        .unwrap();
+        let environment_id = "33333333-3333-4333-8333-333333333333";
+        let client_instance_id = "22222222-2222-4222-8222-222222222222";
+        let enrollment = pinned_local_service::HostEnrollment {
+            enrolled: pinned_host::Enrolled {
+                environment_id: environment_id.into(),
+                device_id: "44444444-4444-4444-8444-444444444444".into(),
+                device_name: "Station app".into(),
+                device_kind: "device".into(),
+                credential: zeroize::Zeroizing::new("host-enrolled-bearer".into()),
+                pin: "YDqlUiVIJPfIDtHM0B8_MBLCJvoNbJy_mZUsIFdpSA8".into(),
+            },
+            client_instance_id: client_instance_id.into(),
+            home: std::env::temp_dir().join("station-home"),
+            origin: "https://127.0.0.1:4101".into(),
+        }
+        .for_saved_origin("http://127.0.0.1:3141".into());
+        let reference = NativeCredentialReference {
+            kind: "station-bearer".into(),
+            id: format!("{}migrated", pinned_local_service::REFERENCE_PREFIX),
+        };
+        let handle =
+            pinned_local_service::stage_pending(&pending, &enrollment, &reference).unwrap();
+        let store =
+            parse_station_profile_store(&read_station_profile_store(&path).unwrap()).unwrap();
+        let revoked = std::cell::Cell::new(0);
+        pinned_reconnect::replace_credential(
+            &store,
+            "local",
+            &reference,
+            environment_id,
+            client_instance_id,
+            &handle,
+            &pinned_reconnect::ReplaceOperations {
+                read: &|| {
+                    parse_station_profile_store(
+                        &read_station_profile_store(&path).map_err(|error| error.to_string())?,
+                    )
+                },
+                write: &|contents, expected, pairing| {
+                    station_profile_store_write_with_host(
+                        &host, &authority, &pending, contents, expected, pairing,
+                    )
+                },
+                commit: &|handle| {
+                    credential_vault_commit_pairing_with_host(&host, &authority, &pending, handle)
+                },
+                forget_pending: &|handle| {
+                    pending.0.lock().unwrap().remove(handle);
+                },
+                revoke: &|| {
+                    revoked.set(revoked.get() + 1);
+                    Ok(())
+                },
+                now: 2.0,
+            },
+        )
+        .expect("the migration saves");
+
+        let saved =
+            parse_station_profile_store(&read_station_profile_store(&path).unwrap()).unwrap();
+        let local = &saved.profiles[0];
+        assert_eq!(local.name, "local");
+        assert_eq!(local.endpoint, "http://127.0.0.1:3141");
+        assert_eq!(local.setup_source, "local");
+        assert_eq!(local.configuration_state, "configured");
+        assert_eq!(local.credential_ref.as_ref(), Some(&reference));
+        assert_eq!(local._environment_id.as_deref(), Some(environment_id));
+        assert_eq!(
+            local.client_instance_id.as_deref(),
+            Some(client_instance_id)
+        );
+        // Selected per process only: the saved default stays as it was.
+        assert_eq!(saved.default_profile, None);
+        assert_eq!(saved.revision, 3);
+        assert_eq!(revoked.get(), 0);
+        // The credential and its host-bound custody record reached the store.
+        assert_eq!(
+            host.custody.read_bearer(&reference).unwrap().as_deref(),
+            Some("host-enrolled-bearer")
+        );
+        let account =
+            native_device_custody::metadata_account(host.custody.owner(), &reference).unwrap();
+        let record = host
+            .custody
+            .read_metadata(&account)
+            .unwrap()
+            .expect("custody record");
+        let record: serde_json::Value = serde_json::from_str(&record).unwrap();
+        assert_eq!(record["version"], 3);
+        assert_eq!(record["exactOrigin"], "http://127.0.0.1:3141");
+        assert_eq!(
+            record["hostPin"],
+            "YDqlUiVIJPfIDtHM0B8_MBLCJvoNbJy_mZUsIFdpSA8"
         );
     }
 }

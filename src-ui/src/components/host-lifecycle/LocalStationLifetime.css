@@ -1,0 +1,36 @@
+.local-station-lifetime__choices {
+  display: grid;
+  gap: var(--k-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.local-station-lifetime__choices legend {
+  margin-bottom: var(--k-space-2);
+  padding: 0;
+  font-weight: 600;
+}
+
+.local-station-lifetime__choices .choice-tile {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--k-space-2);
+  min-height: 44px;
+  margin: 0;
+  padding-block: var(--k-space-2);
+  cursor: pointer;
+}
+
+.local-station-lifetime__choices small {
+  display: block;
+  margin-top: var(--k-space-1);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.local-station-lifetime__choices .choice-tile:has(input:disabled) {
+  color: var(--k-text-faint);
+  cursor: not-allowed;
+}

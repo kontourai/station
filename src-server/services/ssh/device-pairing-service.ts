@@ -65,6 +65,12 @@ import {
 } from '@kontourai/station-contracts/personal-tokens';
 import { isPrincipalRef } from '@kontourai/station-contracts/principal';
 import { renameFileSyncRetrying } from '@kontourai/station-shared/fs-windows-compat';
+import type { HostDeviceBinding } from '../../security/host-device-proof.js';
+import {
+  readLocalHostCutover,
+  UNREADABLE_LOCAL_HOST_CUTOVER,
+  writeLocalHostCutover,
+} from '../../security/local-host-cutover.js';
 import {
   isHostEnrolledMintKind,
   pinnedHostScopePin,
@@ -91,6 +97,7 @@ import {
 import {
   HOST_ENROLLED_DEVICES_FILE,
   HOST_ENROLLED_IDLE_EXPIRY_MS,
+  HOST_ENROLLED_ROTATION_OVERLAP_MS,
   type HostEnrollmentBinding,
   hostEnrolledCredentialDigest,
   readHostEnrolledDevices,
@@ -262,6 +269,8 @@ interface SharedTaskAccount {
 interface CredentialMatch {
   device: StoredDevice;
   alias?: StoredCredentialAlias;
+  /** #6019: matched the credential a rotation replaced, still in overlap. */
+  previous?: true;
 }
 
 export interface RelayCredentialAliasIssue {
@@ -592,6 +601,10 @@ export class DevicePairingError extends Error {
       // asked for; two devices a person cannot tell apart is what a rename
       // exists to end.
       | 'device_name_taken'
+      // #6019: a rotation's overlap is still open for a different value.
+      | 'rotation_pending'
+      // #6019: the proposed credential collides with one already held.
+      | 'credential_unavailable'
       // #4519: the managed policy allows no remote clients.
       | typeof MANAGED_POLICY_REMOTE_CLIENTS_CODE,
     readonly reason?: 'match_mismatch',
@@ -1291,8 +1304,18 @@ export class DevicePairingService {
   #reportedDroppedTombstones = 0;
   /** Told after a device's scope change is committed (see onDeviceAccessChanged). */
   readonly #accessListeners = new Set<(deviceId: string) => void>();
+  readonly #homeDir: string;
+  /**
+   * #6019: when this home cut over from the per-boot secret to host
+   * enrollment. Read once at start and only ever set afterwards, so a
+   * cutover holds for the life of the process whatever happens on disk.
+   */
+  #legacyRetiredAt: number | undefined;
+  readonly #legacyRetiredListeners = new Set<() => void>();
 
   constructor(options: DevicePairingServiceOptions) {
+    this.#homeDir = options.homeDir;
+    this.#legacyRetiredAt = readLocalHostCutover(options.homeDir);
     this.#capScope = options.capScope ?? ((device) => device.scope);
     this.#ownerDeviceStanding = options.ownerDeviceStanding === true;
     this.#localClientsOnly = options.localClientsOnly === true;
@@ -3740,10 +3763,21 @@ export class DevicePairingService {
     lastSeenFrom?: Exclude<PairedDevice['lastSeenFrom'], null>,
   ): boolean {
     const nextRegistry = cloneRegistry(this.#registry);
-    const device = this.#findActiveDevice(nextRegistry, candidate);
+    const match = this.#findActiveCredential(nextRegistry, candidate);
+    const device = match?.device;
     // #3557: a personal access token's use is recorded on the token.
     if (!device) return this.#resolveToken(candidate) !== undefined;
     const now = this.#now();
+    // #6019: the first use of a rotated credential ends the overlap of the
+    // one it replaced: its hash is dropped. The time stays as it was, so a
+    // retried rotation is answered exactly as the first one was.
+    const previous = device.hostEnrollment?.previous;
+    if (!match.previous && previous?.credentialHash !== undefined) {
+      device.hostEnrollment = {
+        ...device.hostEnrollment!,
+        previous: { validUntil: previous.validUntil },
+      };
+    }
     device.lastUsedAt = now;
     if (device.activityTracking === 'tracked-since-issued') {
       device.usageCount = (device.usageCount ?? 0) + 1;
@@ -4068,8 +4102,249 @@ export class DevicePairingService {
    * drift apart (#2228).
    */
   isLocalGrantMintedCredential(candidate: string): boolean {
-    const kind = this.credentialMintKind(candidate);
-    return kind === 'local-grant' || kind === 'desktop-host';
+    // #6019: `desktop-host` is not here. Its authority to decide is bound to
+    // a request that carries a device proof (`isBoundLocalGrantMintedOperator`),
+    // never to the bearer alone.
+    return this.credentialMintKind(candidate) === 'local-grant';
+  }
+
+  /**
+   * #6019: the binding of a live host-enrolled credential, for checking a
+   * device proof. Found, like the credential itself, only on the pinned
+   * listener under the pin it was issued for. Does not touch `lastUsedAt`.
+   */
+  hostEnrollmentFor(candidate: string): HostDeviceBinding | undefined {
+    const match = this.#findActiveCredential(this.#registry, candidate);
+    const binding =
+      match && !match.alias ? match.device.hostEnrollment : undefined;
+    return binding
+      ? {
+          deviceId: match!.device.id,
+          mintKind: binding.mintKind,
+          pin: binding.pin,
+          deviceKey: binding.deviceKey,
+        }
+      : undefined;
+  }
+
+  /**
+   * #6019: replaces a host-enrolled credential with `proposed`, which the
+   * client generated and holds as pending. The replaced credential keeps
+   * working until the first use of the new one or
+   * {@link HOST_ENROLLED_ROTATION_OVERLAP_MS}, whichever is first. Nothing
+   * else about the device changes: not its pin, key, id, scope or idle
+   * clock.
+   *
+   * Safe to retry: asked again for the value that is already current, by
+   * the old credential during its overlap or by the new one at any time, it
+   * changes nothing and answers as the first time. It never reopens or
+   * extends an overlap. The caller decides who may rotate.
+   */
+  rotateHostEnrolledCredential(
+    presented: string,
+    proposed: string,
+  ): { deviceId: string; previousValidUntil: number } {
+    if (!BASE64URL_32_PATTERN.test(proposed))
+      throw new DevicePairingError('invalid_request');
+    const match = this.#findActiveCredential(this.#registry, presented);
+    const binding = match?.device.hostEnrollment;
+    if (!match || match.alias || binding?.mintKind !== 'desktop-host')
+      throw new DevicePairingError('invalid_request');
+    const device = match.device;
+    const proposedHash =
+      hostEnrolledCredentialDigest(proposed).toString('base64url');
+    if (proposedHash === device.credentialHash) {
+      return {
+        deviceId: device.id,
+        previousValidUntil:
+          binding.previous?.validUntil ?? device.issuedAt ?? device.createdAt,
+      };
+    }
+    const now = this.#now();
+    if (
+      binding.previous?.credentialHash !== undefined &&
+      binding.previous.validUntil > now
+    )
+      throw new DevicePairingError('rotation_pending');
+    const ordinaryHash = digest(proposed).toString('base64url');
+    const taken = this.#registry.devices.some(
+      (other) =>
+        other.credentialHash === proposedHash ||
+        other.credentialHash === ordinaryHash ||
+        other.hostEnrollment?.previous?.credentialHash === proposedHash ||
+        (other.credentialAliases ?? []).some(
+          (alias) =>
+            alias.credentialHash === proposedHash ||
+            alias.credentialHash === ordinaryHash,
+        ),
+    );
+    if (taken) throw new DevicePairingError('credential_unavailable');
+    const previousValidUntil = now + HOST_ENROLLED_ROTATION_OVERLAP_MS;
+    const nextRegistry = cloneRegistry(this.#registry);
+    const next = nextRegistry.devices.find((item) => item.id === device.id)!;
+    next.hostEnrollment = {
+      ...binding,
+      previous: {
+        credentialHash: device.credentialHash,
+        validUntil: previousValidUntil,
+      },
+    };
+    next.credentialHash = proposedHash;
+    // The binding file is written before the registry: a crash between the
+    // two leaves the old credential current, and the client retries.
+    this.#persistRegistry(nextRegistry);
+    this.#registry = nextRegistry;
+    return { deviceId: device.id, previousValidUntil };
+  }
+
+  /**
+   * #6019: the Station app revokes its own host-enrolled record with that
+   * record's own credential, as a reconnect that could not be saved does.
+   * Only that record: the credential gains no authority over any other
+   * device. The caller checks the device proof.
+   */
+  revokeOwnHostEnrolledDevice(credential: string): PairedDevice {
+    const match = this.#findActiveCredential(this.#registry, credential);
+    if (
+      !match ||
+      match.alias ||
+      match.device.hostEnrollment?.mintKind !== 'desktop-host'
+    )
+      throw new DevicePairingError('approval_requires_operator');
+    const nextRegistry = cloneRegistry(this.#registry);
+    const device = nextRegistry.devices.find(
+      (item) => item.id === match.device.id,
+    )!;
+    const revokedAt = this.#now();
+    device.revokedAt = revokedAt;
+    cascadeCredentialAliasRevocation(device, revokedAt);
+    device.revocation = {
+      state: 'recorded',
+      actor: 'device-access',
+      reason: 'owner-request',
+    };
+    device.pushSubscription = null;
+    this.#persistRegistry(nextRegistry);
+    this.#registry = nextRegistry;
+    this.#dropStaleNativePush();
+    return publicDevice(device);
+  }
+
+  /** #6019: whether this home has cut over from the per-boot secret. */
+  legacyAccessRetired(): boolean {
+    return this.#legacyRetiredAt !== undefined;
+  }
+
+  /** #6019: when the cutover happened, if it has. */
+  legacyAccessRetiredAt(): number | undefined {
+    return this.#legacyRetiredAt;
+  }
+
+  /** Calls `listener` once, when this process takes the cutover. */
+  onLegacyAccessRetired(listener: () => void): () => void {
+    this.#legacyRetiredListeners.add(listener);
+    return () => {
+      this.#legacyRetiredListeners.delete(listener);
+    };
+  }
+
+  /**
+   * #6019: cuts this home over from the per-boot secret to host enrollment
+   * (`security/local-host-cutover.ts` says what that means). The record is
+   * written first: whatever fails after it, every request already refuses
+   * the retired credentials. Then they are revoked in the registry, so the
+   * Devices list says so, and pending pairing requests are denied. Taking it
+   * again changes nothing and reports the first cutover.
+   *
+   * The caller decides who may take it; this service records it.
+   */
+  retireLegacyAccess(): {
+    cutoverAt: number;
+    revokedDeviceIds: string[];
+    deniedRequestIds: string[];
+  } {
+    const first = this.#legacyRetiredAt === undefined;
+    // An unreadable record is repaired with the current time: every session
+    // it refused was issued before now, so the new record refuses them too.
+    const repair = this.#legacyRetiredAt === UNREADABLE_LOCAL_HOST_CUTOVER;
+    const cutoverAt =
+      first || repair ? this.#now() : (this.#legacyRetiredAt as number);
+    if (first || repair) {
+      // Throws before anything changes if the record cannot be written.
+      writeLocalHostCutover(this.#homeDir, cutoverAt);
+      this.#legacyRetiredAt = cutoverAt;
+    }
+    const revokedDeviceIds: string[] = [];
+    const nextRegistry = cloneRegistry(this.#registry);
+    for (const device of nextRegistry.devices) {
+      if (device.revokedAt !== null || !this.#retiredByCutover(device))
+        continue;
+      device.revokedAt = cutoverAt;
+      cascadeCredentialAliasRevocation(device, cutoverAt);
+      device.revocation = {
+        state: 'recorded',
+        actor: 'operator-credential',
+        reason: 'owner-request',
+      };
+      device.pushSubscription = null;
+      revokedDeviceIds.push(device.id);
+    }
+    if (revokedDeviceIds.length > 0) {
+      try {
+        this.#persistRegistry(nextRegistry);
+        this.#registry = nextRegistry;
+        this.#dropStaleNativePush();
+      } catch {
+        // Already refused on every request, and every live principal's
+        // recheck, by the record above; the Devices list catches up on the
+        // next cutover call.
+      }
+    }
+    // Requests pending at the cutover only: one made afterwards was never
+    // open to the per-boot secret, and a repeated call leaves it alone.
+    const deniedRequestIds: string[] = [];
+    for (const offer of first ? this.#offers.values() : []) {
+      const request = offer.request;
+      // A relay enrollment's request is the relay service's to deny, and it
+      // never could be decided with the per-boot secret.
+      if (
+        !request ||
+        (offer.status !== 'requested' && offer.status !== 'confirmed') ||
+        this.isRelayEnrollmentRequest(request.requestId)
+      )
+        continue;
+      offer.status = 'cancelled';
+      offer.matchNumber = undefined;
+      request.status = 'denied';
+      deniedRequestIds.push(request.requestId);
+    }
+    for (const deviceId of revokedDeviceIds)
+      this.#notifyAccessChanged(deviceId);
+    if (first) {
+      for (const listener of [...this.#legacyRetiredListeners]) {
+        try {
+          listener();
+        } catch {
+          // The cutover is recorded; a consumer's failure is its own.
+        }
+      }
+    }
+    return { cutoverAt, revokedDeviceIds, deniedRequestIds };
+  }
+
+  /**
+   * #6019: refused after cutover, wherever the record came from: a
+   * credential minted through the per-boot secret, and a browser session
+   * minted at or before the cutover.
+   */
+  #retiredByCutover(device: StoredDevice): boolean {
+    const retiredAt = this.#legacyRetiredAt;
+    if (retiredAt === undefined) return false;
+    if (device.mintKind === 'local-grant') return true;
+    return (
+      device.mintKind === 'ui-bootstrap' &&
+      (device.issuedAt ?? device.createdAt) <= retiredAt
+    );
   }
 
   /**
@@ -4157,9 +4432,11 @@ export class DevicePairingService {
     for (const device of registry.devices) {
       // #4519: compared all the same, so the lookup's timing does not say
       // which devices the limit signed out.
+      const retired = this.#retiredByCutover(device);
       const signedOut =
         this.#signedOutByPolicy(device) ||
-        this.#refusedOffPinnedHost(device, now);
+        this.#refusedOffPinnedHost(device, now) ||
+        retired;
       const parentMatches = timingSafeEqual(
         device.hostEnrollment ? hostEnrolledCandidateHash : candidateHash,
         Buffer.from(device.credentialHash, 'base64url'),
@@ -4167,6 +4444,24 @@ export class DevicePairingService {
       const parentActive =
         device.revokedAt === null && !this.#isPendingRelayDevice(device);
       if (parentMatches && parentActive && !signedOut) match = { device };
+      // #6019: the credential a rotation replaced, until its overlap ends.
+      const previous = device.hostEnrollment?.previous;
+      const previousMatches =
+        previous?.credentialHash !== undefined &&
+        timingSafeEqual(
+          hostEnrolledCandidateHash,
+          Buffer.from(previous.credentialHash, 'base64url'),
+        );
+      if (
+        previousMatches &&
+        // A binding written just before a crash can name the current hash
+        // as the previous one; that is the current credential.
+        !parentMatches &&
+        previous.validUntil > now &&
+        parentActive &&
+        !signedOut
+      )
+        match = { device, previous: true };
       for (const alias of device.credentialAliases ?? []) {
         const aliasMatches = timingSafeEqual(
           candidateHash,
@@ -4177,6 +4472,7 @@ export class DevicePairingService {
           parentActive &&
           // #6019: a host-enrolled device has no second credential.
           device.hostEnrollment === undefined &&
+          !retired &&
           // Relay aliases never carry home possession.
           !this.#localClientsOnly &&
           alias.revokedAt === null &&
@@ -4238,13 +4534,6 @@ export class DevicePairingService {
       now - (device.lastUsedAt ?? device.issuedAt ?? device.createdAt) >
         HOST_ENROLLED_IDLE_EXPIRY_MS
     );
-  }
-
-  #findActiveDevice(
-    registry: DeviceRegistry,
-    candidate: string,
-  ): StoredDevice | undefined {
-    return this.#findActiveCredential(registry, candidate)?.device;
   }
 
   /**

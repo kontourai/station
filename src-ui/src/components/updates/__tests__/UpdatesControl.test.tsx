@@ -485,6 +485,99 @@ test('Update all waits for app confirmation and resumes only from the new native
   expect(screen.queryByRole('button', { name: 'Update all' })).toBeNull();
 });
 
+function managedRows() {
+  return {
+    app: screen.getByRole('region', { name: 'Station app' }),
+    server: screen.getByRole('region', { name: 'Station server' }),
+  };
+}
+
+function badgeOf(region: HTMLElement) {
+  return region.querySelector('.status-summary__badge')?.textContent;
+}
+
+test('each row shows only the state its own owner reported', async () => {
+  const { fake, held, publish } = await openManagedUpdates('available');
+  const { app, server } = managedRows();
+  expect(within(app).getByText('Update available')).toBeTruthy();
+  expect(within(server).getByText('App update needed')).toBeTruthy();
+  expect(within(app).queryByText('App update needed')).toBeNull();
+  // A server download is not an app download, and the reverse.
+  publish({ ...held, state: 'downloading', sequence: 13 });
+  expect(within(server).getByText('Downloading')).toBeTruthy();
+  expect(within(app).queryByText('Downloading')).toBeNull();
+  expect(within(app).getByText('Update available')).toBeTruthy();
+  act(() => fake.emit(desktopUpdateFixture('downloading')));
+  expect(
+    within(app).getByRole('progressbar', { name: /Downloading Station/ }),
+  ).toBeTruthy();
+  expect(within(server).queryByRole('progressbar')).toBeNull();
+  // Each owner's failure stays on its own row.
+  publish({
+    ...held,
+    state: 'failed',
+    error: 'Station could not verify the local update.',
+    sequence: 14,
+  });
+  expect(within(server).getByText('Check failed')).toBeTruthy();
+  expect(within(app).queryByText('Check failed')).toBeNull();
+  act(() => fake.emit(desktopUpdateFixture('downloadFailed')));
+  expect(within(app).getByText('Download failed')).toBeTruthy();
+  expect(within(server).queryByText('Download failed')).toBeNull();
+  // An older server report cannot replace the newer one.
+  publish({ ...held, state: 'ready', sequence: 13 });
+  expect(within(server).getByText('Check failed')).toBeTruthy();
+  expect(within(server).queryByText('Ready to restart')).toBeNull();
+  act(() => fake.emit(desktopUpdateFixture('ready')));
+  expect(within(app).getByText('Ready to restart')).toBeTruthy();
+  expect(within(server).queryByText('Ready to restart')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Update all' })).toBeNull();
+});
+
+test('Update all ending in a failed server trial shows the rollback and nothing to retry', async () => {
+  const { fake, held, publish } = await openManagedUpdates('ready');
+  fireEvent.click(await screen.findByRole('button', { name: 'Update all' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Restart now' }));
+  await waitFor(() =>
+    expect(native.invoke).toHaveBeenCalledWith('desktop_update_install', {
+      updateAll: [desktopUpdateFixture('ready').sequence, held.sequence],
+    }),
+  );
+  act(() =>
+    fake.emit({
+      ...desktopUpdateFixture('upToDate'),
+      currentVersion: '0.1.12',
+    }),
+  );
+  publish({ ...held, state: 'checking', sequence: 13, continuing: true });
+  publish({ ...held, state: 'waiting', turns: null, sequence: 14 });
+  publish({ ...held, state: 'restarting', sequence: 15 });
+  const { app, server } = managedRows();
+  expect(within(server).getByText('Restarting')).toBeTruthy();
+  publish({
+    ...held,
+    state: 'rolled-back',
+    error: 'Station could not verify the local update.',
+    sequence: 16,
+  });
+  expect(within(server).getByText('Rolled back')).toBeTruthy();
+  expect(
+    within(server).getByText(/restored your previous server and data/),
+  ).toBeTruthy();
+  // The rolled-back release is not offered as the target version.
+  expect(within(server).queryByText(/0\.9\.0/)).toBeNull();
+  expect(within(app).getByText('Up to date')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Update all' })).toBeNull();
+  expect(within(server).queryByRole('button', { name: /Restart/ })).toBeNull();
+  expect(
+    native.invoke.mock.calls.filter(
+      ([command, request]) =>
+        command === 'managed_host_update' && request?.action !== 'status',
+    ),
+  ).toEqual([]);
+  expect(badgeOf(server)).toBe('Rolled back');
+});
+
 test('one panel offers independently labelled app and server downloads, and opening it starts neither', async () => {
   const fake = installFakeNativeUpdater(
     native,

@@ -5,8 +5,11 @@
  *     node --import tsx src-server/__test-utils__/pinned-host-station-cli.ts <home>
  *
  * Prints one JSON line when it is serving, then obeys one command per line
- * on stdin (`preview-on`, `preview-off`, `devices`), answering each with one
- * JSON line. It stops when stdin closes.
+ * on stdin (`preview-on`, `preview-off`, `devices`, `revoke <device id>`,
+ * which revokes as the operator does from the Devices list,
+ * `request-pairing`, which opens one pending device pairing request as a
+ * phone asking to connect does, and `requests`, which lists every request
+ * with its status), answering each with one JSON line. It stops when stdin closes.
  */
 import { createInterface } from 'node:readline';
 import { startPinnedHostStation } from './pinned-host-station.js';
@@ -37,6 +40,34 @@ lines.on('line', async (line) => {
         .listDevices()
         .map((device) => ({ id: device.id, name: device.name })),
       issued: station.issued,
+    });
+  } else if (command.startsWith('revoke ')) {
+    const deviceId = command.slice('revoke '.length);
+    station.security.devicePairing.revokeDevice(
+      deviceId,
+      'operator-credential',
+    );
+    say({ event: 'revoked', deviceId });
+  } else if (command === 'request-pairing') {
+    const request = station.security.devicePairing.requestAccess({
+      endpoint: station.plain,
+      deviceName: `Phone ${Date.now()}`,
+      requesterPosition: 'off-box',
+    });
+    say({
+      event: 'pairing-requested',
+      requestId: request.requestId,
+      matchNumber: request.matchNumber,
+    });
+  } else if (command === 'requests') {
+    say({
+      event: 'requests',
+      requests: station.security.devicePairing
+        .listRequests({ includeDenied: true })
+        .map((request) => ({
+          requestId: request.requestId,
+          status: request.status,
+        })),
     });
   } else {
     say({ event: 'unknown-command' });

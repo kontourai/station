@@ -92,6 +92,9 @@ vi.mock('../NearbyDiscovery', () => ({
     <div data-testid="nearby-discovery">{stationName}</div>
   ),
 }));
+vi.mock('../OldSignInRetirement', () => ({
+  OldSignInRetirement: () => <div data-testid="old-sign-in-retirement" />,
+}));
 vi.mock('../../../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ isMobile: false, isTauri: false }),
 }));
@@ -341,6 +344,13 @@ describe('Devices with access', () => {
     const table = screen.getByRole('table');
     const addresses = screen.getByTestId('allowed-addresses');
     const nearby = screen.getByTestId('nearby-discovery');
+    // #6019: retiring the old sign-in comes last; it renders only for a
+    // pinned connection, which its own tests cover.
+    expect(
+      nearby.compareDocumentPosition(
+        screen.getByTestId('old-sign-in-retirement'),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(addresses.textContent).toBe('Studio Mac');
     expect(nearby.textContent).toBe('Studio Mac');
     expect(

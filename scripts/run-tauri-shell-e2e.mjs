@@ -95,6 +95,11 @@ export const SHELL_E2E_LANES = [
     manual: true,
   },
   {
+    name: 'native-sidecar-cutover',
+    spec: 'tests/tauri-shell/native-sidecar-cutover.e2e.ts',
+    manual: true,
+  },
+  {
     name: 'native-nearby-discovery',
     spec: 'tests/tauri-shell/native-nearby-discovery.e2e.ts',
     manual: true,

@@ -29,6 +29,10 @@ import {
   MEDIA_UPLOAD_POLICIES,
   mediaUploadPolicy,
 } from '@kontourai/station-contracts/walkthrough';
+import {
+  HOST_DEVICE_PROOF_HEADER,
+  HOST_DEVICE_PROOF_MAX_BODY_BYTES,
+} from '@kontourai/station-shared/host-device-proof';
 import { UploadBodyLimitError } from '@kontourai/station-shared/http-upload';
 import { KNOWLEDGE_ROOT_IDENTITY_HEADER } from '@kontourai/station-shared/knowledge-root-identity';
 import {
@@ -48,6 +52,10 @@ import {
   clientProtocolApplies,
   evaluateClientProtocol,
 } from '../../security/client-protocol-admission.js';
+import {
+  markHostDeviceProven,
+  transferHostDeviceProof,
+} from '../../security/host-device-proof.js';
 import { classifyOperatorCredentialPosition } from '../../security/host-operator-credential.js';
 import {
   NativeDeviceRequestRefusedError,
@@ -64,7 +72,11 @@ import {
   requiredExternalSurfaceCapability,
   setGrantedPairingScope,
 } from '../../security/pairing-route-scopes.js';
-import { isHostEnrolledMintKind } from '../../security/pinned-host-scope.js';
+import {
+  isHostEnrolledMintKind,
+  pinnedHostScopePin,
+  transferPinnedHostRequest,
+} from '../../security/pinned-host-scope.js';
 import {
   attestedProxyPeerAddress,
   bindRuntimeLocalOperator,
@@ -1606,12 +1618,41 @@ function configureRuntimeSecurity(
       });
       return c.json({ error: { code: 'origin_required' } }, 403);
     }
+    // #6019: a device proof is checked before the credential is admitted,
+    // because whether it holds decides what that credential may do here. A
+    // proof that does not hold refuses the request outright; its nonce is
+    // spent either way.
+    const proofHeader = c.req.header(HOST_DEVICE_PROOF_HEADER);
+    let deviceProven = false;
+    if (proofHeader !== undefined) {
+      const body =
+        bearerCredential !== undefined && pinnedHostScopePin() !== undefined
+          ? await readBoundedRequestBodyBytes(
+              c.req.raw.clone(),
+              HOST_DEVICE_PROOF_MAX_BODY_BYTES,
+            )
+          : undefined;
+      const url = new URL(c.req.url);
+      deviceProven =
+        body !== undefined &&
+        (body.status === 'ok' || body.status === 'no-body') &&
+        security.verifyHostDeviceProof?.(bearerCredential!, {
+          header: proofHeader,
+          method: c.req.method,
+          target: `${url.pathname}${url.search}`,
+          body: body.status === 'ok' ? body.bytes : new Uint8Array(),
+        }) === true;
+      if (!deviceProven) {
+        return c.json({ error: { code: 'device_proof_invalid' } }, 401);
+      }
+    }
     const valid =
       credential !== undefined &&
       (await security.verifyCredential(credential, {
         method: c.req.method,
         path: c.req.path,
         tenant: getTenantRequestContext(c.req.raw),
+        ...(deviceProven ? { deviceProven: true } : {}),
         activity: (() => {
           const runtimeRequest = {
             environment: c.env,
@@ -1664,6 +1705,7 @@ function configureRuntimeSecurity(
         ...(locality && mintKind ? { mintKind } : {}),
         ...(ownerStanding ? { standing: 'owner-device' as const } : {}),
       });
+      if (deviceProven) markHostDeviceProven(c.req.raw, credential!);
       bindRuntimeLocalOperator(c.req.raw);
       if (authority !== undefined) {
         (c as unknown as { set: (key: string, value: unknown) => void }).set(
@@ -2003,6 +2045,8 @@ function configureRuntimeSecurity(
         duplex: 'half',
       });
       transferCodexToolRequestProof(raw, c.req.raw);
+      transferPinnedHostRequest(raw, c.req.raw);
+      transferHostDeviceProof(raw, c.req.raw);
       if (
         nativePeer &&
         !transferVerifiedNativeVirtualApplicationRequest(raw, c.req.raw)

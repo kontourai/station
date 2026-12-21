@@ -35,14 +35,17 @@ export const HOST_ENROLLMENT_COMPLETE_DOMAIN =
  * which may approve on the person's behalf; `cli` is the CLI's, which may
  * not. `browser` asks for no credential at all: it is how `station open`
  * gets a single-use browser sign-in link, the pinned replacement for the
- * per-boot secret's `pairing/mint-ui-bootstrap` exchange.
+ * per-boot secret's `pairing/mint-ui-bootstrap` exchange. `api-docs` is the
+ * same for the API docs launcher page, in a slot of its own so neither link
+ * spends the other (#1259).
  */
-export type HostEnrollmentPurpose = 'desktop' | 'cli' | 'browser';
+export type HostEnrollmentPurpose = 'desktop' | 'cli' | 'browser' | 'api-docs';
 
 export const HOST_ENROLLMENT_PURPOSES: readonly HostEnrollmentPurpose[] = [
   'desktop',
   'cli',
   'browser',
+  'api-docs',
 ];
 
 /** What both proofs cover, in this order. */

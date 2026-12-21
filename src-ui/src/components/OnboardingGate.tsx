@@ -53,10 +53,13 @@ import {
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
 import type { DesktopSetupState } from '../platform/native/desktopSetup';
 import { triggerHaptic } from '../platform/native/haptics';
-import { reconnectLocalService } from '../platform/native/localServiceReconnect';
+import { reconnectLocalStation } from '../platform/native/localServiceReconnect';
 import { primeNativeNotifications } from '../platform/native/notify';
+import { isPinnedConnection } from '../platform/native/pinnedConnection';
+import { reconnectPinnedStation } from '../platform/native/pinnedReconnect';
 import {
   nativeProfileBootstrapRecoveryError,
+  nativeProfileRepository,
   usePlatformProfile,
 } from '../platform/PlatformProfileContext';
 import {
@@ -587,10 +590,40 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   // archive#3297: one line, with the remedy behind the banner's disclosure —
   // the same policy ConnectionBannerSource follows. This is the banner a phone
   // actually meets for a stale credential, and it was three lines of prose.
-  const credentialMessage = credentialFailure
-    ? credentialFailure.summary
-    : `Request access to reconnect to ${serverLabel}.`;
-  const credentialDetail = credentialFailure?.action;
+  // #6019: a Station on this computer reached through the pinned listener is
+  // not re-paired. The shell reconnects it on the person's click, and asks
+  // natively before trusting a changed identity; nothing reconnects on its own.
+  const pinnedLocal = profile.isDesktop && isPinnedConnection(activeConnection);
+  const pinnedConnectionId = pinnedLocal ? activeConnection?.id : undefined;
+  const [pinnedReconnecting, setPinnedReconnecting] = useState(false);
+  const pinnedReconnectInFlight = useRef(false);
+  const reconnectPinned = useCallback(async () => {
+    // One reconnect at a time: a second click joins nothing and starts nothing.
+    if (!pinnedConnectionId || pinnedReconnectInFlight.current) return;
+    pinnedReconnectInFlight.current = true;
+    setPinnedReconnecting(true);
+    try {
+      const outcome = await reconnectPinnedStation(pinnedConnectionId);
+      if (outcome === 'reconnected') await nativeProfileRepository().refresh();
+    } catch (reason) {
+      showToast(
+        typeof reason === 'string'
+          ? reason
+          : 'Station could not reconnect. Try again.',
+      );
+    } finally {
+      pinnedReconnectInFlight.current = false;
+      setPinnedReconnecting(false);
+    }
+  }, [pinnedConnectionId, showToast]);
+  const credentialMessage = pinnedLocal
+    ? `This app’s access to ${serverLabel} was removed.`
+    : credentialFailure
+      ? credentialFailure.summary
+      : `Request access to reconnect to ${serverLabel}.`;
+  const credentialDetail = pinnedLocal
+    ? 'Reconnect to give this app access again. If the Station’s identity changed, Station asks you to confirm first.'
+    : credentialFailure?.action;
   // A live approval request is the current credential recovery, so do not
   // stack an instruction to begin pairing again underneath it. A terminal
   // pairing failure is the same thing one step later — it carries its own
@@ -608,17 +641,26 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         message: credentialMessage,
         detail: credentialDetail,
         dismissible: false,
-        actions: [
-          {
-            label: 'Request access',
-            closesDetails: true,
-            onClick: () => {
-              setConnectionModalMode('request-access');
-              setShowModal(true);
-            },
-            variant: 'secondary',
-          },
-        ],
+        actions: pinnedConnectionId
+          ? [
+              {
+                label: pinnedReconnecting ? 'Reconnecting…' : 'Reconnect',
+                closesDetails: true,
+                onClick: () => void reconnectPinned(),
+                variant: 'secondary',
+              },
+            ]
+          : [
+              {
+                label: 'Request access',
+                closesDetails: true,
+                onClick: () => {
+                  setConnectionModalMode('request-access');
+                  setShowModal(true);
+                },
+                variant: 'secondary',
+              },
+            ],
       });
     } else {
       bannerStore.dismiss(BANNER_IDS.credential);
@@ -632,6 +674,9 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     credentialMessage,
     credentialDetail,
     connectionEvidence,
+    pinnedConnectionId,
+    pinnedReconnecting,
+    reconnectPinned,
   ]);
 
   useEffect(() => {
@@ -902,7 +947,9 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           profile.isDesktop ? authenticatedFetch : undefined
         }
         onReconnectLocalService={
-          profile.isDesktop ? reconnectLocalService : undefined
+          profile.isDesktop
+            ? () => reconnectLocalStation(activeConnection)
+            : undefined
         }
         onRestartInjectedConnection={
           // Ownership, not just "this build supervises a bundled server".
