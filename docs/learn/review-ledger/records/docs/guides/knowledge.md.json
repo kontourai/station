@@ -276,7 +276,11 @@
 
     "src-ui/src/views/project-page/utils.ts",
 
-    "tests/answer-quoting.spec.ts"
+    "tests/answer-quoting.spec.ts",
+
+    "src-ui/src/views/settings/MemoryReview.tsx",
+
+    "src-ui/src/views/settings/__tests__/MemoryReview.test.tsx"
   ],
 
   "checks": [
