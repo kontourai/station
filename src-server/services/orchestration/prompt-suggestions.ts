@@ -5,6 +5,7 @@ import {
 } from '@kontourai/station-contracts/runtime-events';
 import type { EventBus } from './event-bus.js';
 import type { EventStore } from './event-store.js';
+import { isPersonAuthoredTurn } from './turn-authorship.js';
 
 export class PromptSuggestions {
   private readonly unsubscribe: () => void;
@@ -13,7 +14,7 @@ export class PromptSuggestions {
   constructor(
     private readonly readEnabled: () => boolean,
     private readonly bus: EventBus,
-    private readonly store: Pick<EventStore, 'listTurnEventsByMethods'>,
+    private readonly store: Pick<EventStore, 'latestOwnTurnStarted'>,
     sampleCodex: (threadId: string, turnId: string) => Promise<unknown>,
   ) {
     this.unsubscribe = bus.subscribe(({ event, data }) => {
@@ -52,16 +53,11 @@ export class PromptSuggestions {
   private eligible(threadId: string, turnId: string): boolean {
     if (!this.enabled()) return false;
     try {
-      const start = this.store.listTurnEventsByMethods(
-        threadId,
-        turnId,
-        ['turn.started'],
-        1,
-      )[0]?.payload;
+      const start = this.store.latestOwnTurnStarted(threadId)?.payload;
       return (
         start?.method === 'turn.started' &&
-        start.authoredBy === 'person' &&
-        !start.promptSource &&
+        start.turnId === turnId &&
+        isPersonAuthoredTurn(start) &&
         !start.attachments?.length
       );
     } catch {

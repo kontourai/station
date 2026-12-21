@@ -1824,7 +1824,7 @@ button.tool-call__line:hover {
   text-overflow: ellipsis;
 }
 
-.chat-input .chat-input__textarea-wrapper:has(.chat-suggestion) > textarea {
+.chat-input .chat-input__textarea-wrapper > textarea[data-suggestion] {
   position: absolute;
   inset: 0;
 }
@@ -1866,14 +1866,6 @@ button.tool-call__line:hover {
   flex: none;
   align-self: center;
   color: var(--k-brand);
-}
-
-.chat-suggestion__insert kbd {
-  font-size: var(--k-text-sm);
-  font-family: inherit;
-  padding-inline: var(--k-space-1);
-  border: 1px solid var(--k-line-strong);
-  border-radius: var(--k-radius-control);
 }
 
 .chat-suggestion .chat-suggestion__dismiss {

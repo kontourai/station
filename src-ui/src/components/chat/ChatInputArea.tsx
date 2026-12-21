@@ -97,6 +97,7 @@ import {
   SparkleGlyph,
   TrashGlyph,
 } from '../icons/Glyph';
+import { Keycap } from '../Keycap';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import { VoiceOrb } from '../voice/VoiceOrb';
 import { ComposerVoice } from '../voice/voiceCallEntry';
@@ -2946,6 +2947,7 @@ function ChatInputAreaContent({
             }
             aria-controls={activeListboxId}
             aria-activedescendant={activeDescendant}
+            data-suggestion={suggestion ? true : undefined}
             placeholder={suggestion ? '' : placeholder}
             value={displayInput}
             disabled={textareaDisabled}
@@ -3289,7 +3291,7 @@ function ChatInputAreaContent({
               >
                 <SparkleGlyph />
                 <span dir="auto">{suggestion.text}</span>
-                {!coarsePointer && !isMobile && <kbd>Tab</kbd>}
+                {!coarsePointer && !isMobile && <Keycap>Tab</Keycap>}
               </Button>
               <Button
                 variant="ghost"

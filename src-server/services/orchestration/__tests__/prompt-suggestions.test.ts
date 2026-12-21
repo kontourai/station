@@ -1,5 +1,6 @@
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { expect, test, vi } from 'vitest';
+import { DELEGATION_RESULT_CLIENT_ORIGIN } from '../delegation-result-delivery.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { PromptSuggestions } from '../prompt-suggestions.js';
@@ -60,6 +61,54 @@ test('only a completed personal turn can spend quota, and disabling drops a pend
       suggestions.publish('chat', 'done', unsafe);
     }
     expect(received).toHaveLength(1);
+  } finally {
+    suggestions.stop();
+    store.close();
+  }
+});
+
+test('a delegated sender cannot trigger a sample or receive a late suggestion for an earlier turn', () => {
+  const bus = new EventBus();
+  const store = new EventStore(':memory:');
+  const sample = vi.fn(async () => 'Run the tests.');
+  const suggestions = new PromptSuggestions(() => true, bus, store, sample);
+  const received = vi.fn();
+  bus.subscribe((frame) => {
+    if (frame.event === SERVER_EVENTS.ORCHESTRATION_PROMPT_SUGGESTION)
+      received(frame.data);
+  });
+  const start = {
+    provider: 'codex',
+    threadId: 'chat',
+    method: 'turn.started',
+    createdAt: '2026-12-20T12:00:00Z',
+    authoredBy: 'person',
+    prompt: 'Check my work',
+  } as const;
+  try {
+    store.appendEvent({ ...start, eventId: 'first', turnId: 'first' });
+    store.appendEvent({
+      ...start,
+      eventId: 'delegated',
+      turnId: 'delegated',
+      clientOrigin: {
+        ...DELEGATION_RESULT_CLIENT_ORIGIN,
+        sender: { kind: 'delegation-result', sessionId: 'child' },
+      },
+    });
+    bus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, {
+      event: {
+        provider: 'codex',
+        threadId: 'chat',
+        turnId: 'delegated',
+        method: 'turn.completed',
+        finishReason: 'stop',
+      },
+    });
+    expect(sample).not.toHaveBeenCalled();
+    suggestions.publish('chat', 'first', 'A stale follow-up.');
+    suggestions.publish('chat', 'delegated', 'A delegated follow-up.');
+    expect(received).not.toHaveBeenCalled();
   } finally {
     suggestions.stop();
     store.close();
