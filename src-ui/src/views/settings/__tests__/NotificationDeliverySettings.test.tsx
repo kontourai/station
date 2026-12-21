@@ -142,14 +142,24 @@ describe('NotificationDeliverySettings', () => {
       },
     };
     render(<NotificationDeliverySettings />);
+    fireEvent.click(screen.getByRole('button', { name: 'Device alerts (2)' }));
     fireEvent.click(
-      screen.getByRole('checkbox', { name: 'Hide content on Pixel' }),
+      screen.getByRole('checkbox', {
+        name: 'Hide content on the lock screen for Pixel',
+      }),
     );
     expect(patched()).toEqual({
       perSurface: {
         'device:phone': { hideContent: true },
       },
     });
+  });
+
+  test('no active devices leaves the quiet-hours editor without an empty disclosure', () => {
+    state.devices = [];
+    render(<NotificationDeliverySettings />);
+    expect(screen.queryByRole('button', { name: /Device alerts/ })).toBeNull();
+    expect(screen.getByLabelText('Quiet hours')).toBeTruthy();
   });
 
   test('a failed device list offers its own retry and leaves quiet hours usable', () => {
@@ -207,6 +217,9 @@ describe('NotificationDeliverySettings', () => {
 
   test('per-device settings list active devices only and save under device:<id>', () => {
     render(<NotificationDeliverySettings />);
+    const devices = screen.getByRole('button', { name: 'Device alerts (1)' });
+    expect(screen.queryByLabelText('Pixel: interrupt for')).toBeNull();
+    fireEvent.click(devices);
     expect(screen.queryByText('Old tablet')).toBeNull();
     fireEvent.change(screen.getByLabelText('Pixel: interrupt for'), {
       target: { value: 'failed' },
