@@ -36,6 +36,7 @@ const remoteVps = {
 
 const state = vi.hoisted(() => ({
   extraProfiles: 0,
+  duplicateName: false,
   enabled: false,
   catalogPending: false,
   operator: true,
@@ -87,8 +88,8 @@ vi.mock('@kontourai/station-connect', async (original) => ({
       },
       {
         id: 'also-peer',
-        name: 'Studio alias',
-        environmentId: 'peer',
+        name: state.duplicateName ? 'Saved notebook' : 'Studio alias',
+        environmentId: state.duplicateName ? 'station-b904cd56' : 'peer',
         url: 'http://192.168.0.10',
         credentialState: 'saved',
         selectedEndpointId: 'lan',
@@ -278,6 +279,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   consumePendingConnectionsModal();
   state.extraProfiles = 0;
+  state.duplicateName = false;
   state.enabled = false;
   state.catalogPending = false;
   state.operator = true;
@@ -1162,6 +1164,36 @@ test('the sender offers verified destinations beyond the visible machines even w
   expect(consumePendingConnectionsModal()).toMatchObject({
     peerOnly: true,
     savedTaskRoute: { environmentId: 'saved-id', senderAuthorityKey: 'owner' },
+  });
+});
+
+test('same-name Stations stay distinct in the chooser and in task setup', async () => {
+  state.enabled = true;
+  state.duplicateName = true;
+  renderRoute('/station/fleet');
+  fireEvent.click(await screen.findByRole('button', { name: 'Graph' }));
+  const graph = within(
+    screen.getByRole('region', { name: 'Station connections' }),
+  );
+  fireEvent.click(
+    await graph.findByRole('button', {
+      name: 'Connect for tasks from Studio Mac',
+    }),
+  );
+  expect(
+    graph.getByRole('button', { name: 'Saved notebook · saved-id' }),
+  ).toBeTruthy();
+  expect(
+    graph.getByRole('button', {
+      name: 'Connect for tasks from Studio Mac to Saved notebook · b904cd56',
+    }),
+  ).toBeTruthy();
+  fireEvent.click(
+    graph.getByRole('button', { name: 'Saved notebook · b904cd56' }),
+  );
+  expect(consumePendingConnectionsModal()).toMatchObject({
+    address: 'http://192.168.0.10',
+    savedTaskRoute: { environmentId: 'station-b904cd56' },
   });
 });
 

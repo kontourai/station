@@ -136,6 +136,27 @@ function machines(
     }
     row.profiles.push(profile);
   }
+  // Keep the same name in the chooser, on the node and in its accessible
+  // actions, even when search hides the other Station with that name.
+  const byName = new Map<string, Machine[]>();
+  for (const row of rows) {
+    const label = row.name.trim().toLowerCase();
+    const group = byName.get(label) ?? [];
+    group.push(row);
+    byName.set(label, group);
+  }
+  for (const group of byName.values()) {
+    if (group.length < 2) continue;
+    const ids = group.map(
+      (row) =>
+        row.host?.environmentId ?? row.profiles[0]?.environmentId ?? row.key,
+    );
+    const short = ids.map((id) => id.slice(-8));
+    const distinct = new Set(short).size === group.length ? short : ids;
+    group.forEach((row, i) => {
+      if (row.host !== local) row.name = `${row.name} · ${distinct[i]}`;
+    });
+  }
   return rows;
 }
 
