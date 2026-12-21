@@ -47,7 +47,23 @@ export const VISUAL_VIEWPORT_BOTTOM_INSET_VAR =
   '--visual-viewport-bottom-inset';
 
 /**
- * Install the document-scoped publisher. Called once, from `main.tsx`, beside
+ * The document-scoped `visualViewport.offsetTop`: how far the visible area
+ * starts below the top of the layout viewport.
+ *
+ * When the software keyboard opens on iOS, WebKit scrolls the document to
+ * reveal the focused field but leaves the layout viewport, which fixed and
+ * sticky boxes are placed against, where it was. The chat dock already
+ * follows the visible area through `--chat-visual-viewport-top`; the phone
+ * app toolbar uses this value as its sticky `top`, so it stays at the top of
+ * the screen instead of scrolling off with the page. It is 0 whenever the
+ * visible area starts at the layout viewport's top (Android, desktop, iOS with
+ * no keyboard).
+ */
+export const VISUAL_VIEWPORT_TOP_VAR = '--visual-viewport-top';
+
+/**
+ * Install the document-scoped publisher of the bottom inset and the top
+ * offset. Called once, from `main.tsx`, beside
  * `installAndroidSafeArea` — the same shape as the `--safe-*` projection, and
  * for the same reason: a geometry fact several unrelated surfaces need.
  */
@@ -57,12 +73,20 @@ export function installVisualViewportInset(
   const root = target.document?.documentElement;
   if (!root) return () => undefined;
   const store = visualViewportStore(target);
-  let published = '';
+  let publishedBottom = '';
+  let publishedTop = '';
   const apply = () => {
-    const next = `${store.getSnapshot().bottomInset}px`;
-    if (next === published) return;
-    published = next;
-    root.style.setProperty(VISUAL_VIEWPORT_BOTTOM_INSET_VAR, next);
+    const { bottomInset, offsetTop } = store.getSnapshot();
+    const bottom = `${bottomInset}px`;
+    const top = `${offsetTop}px`;
+    if (bottom !== publishedBottom) {
+      publishedBottom = bottom;
+      root.style.setProperty(VISUAL_VIEWPORT_BOTTOM_INSET_VAR, bottom);
+    }
+    if (top !== publishedTop) {
+      publishedTop = top;
+      root.style.setProperty(VISUAL_VIEWPORT_TOP_VAR, top);
+    }
   };
   const unsubscribe = store.subscribe(apply);
   apply();
