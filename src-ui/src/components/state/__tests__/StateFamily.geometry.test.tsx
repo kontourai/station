@@ -80,6 +80,13 @@ function markup() {
           onRetry={() => {}}
         />
       </div>
+      <div data-case="rail-pending" style={{ width: 40 }}>
+        <FailedReadRailMark
+          thing="apps"
+          failure={{ ...failure, retrying: true }}
+          onRetry={() => {}}
+        />
+      </div>
       <div data-case="rail-mark" style={{ width: 40 }}>
         <FailedReadRailMark
           thing="apps"
@@ -283,17 +290,24 @@ describe.skipIf(!chromiumAvailable)('state family geometry', () => {
     }
   });
 
-  test('a failed read fits the icon rail on one line, inside its width', async () => {
+  test('a failed read fits the icon rail as one centred mark, also while it retries', async () => {
     const page = await open(1440);
     try {
       const boxes = await page.evaluate(() =>
-        ['rail-button', 'rail-mark'].map((scope) => {
+        ['rail-button', 'rail-pending', 'rail-mark'].map((scope) => {
           const rail = document.querySelector(
             `[data-case="${scope}"]`,
           ) as HTMLElement;
+          const box = rail.getBoundingClientRect();
+          const glyph = (
+            rail.querySelector('svg') as SVGElement
+          ).getBoundingClientRect();
           return {
+            offCentre: Math.abs(
+              glyph.left + glyph.width / 2 - (box.left + box.width / 2),
+            ),
             text: rail.textContent,
-            height: rail.getBoundingClientRect().height,
+            height: box.height,
             overflow: rail.scrollWidth - rail.clientWidth,
           };
         }),
@@ -301,6 +315,7 @@ describe.skipIf(!chromiumAvailable)('state family geometry', () => {
       for (const box of boxes) {
         expect(box.text).toBe('');
         expect(box.overflow).toBe(0);
+        expect(box.offCentre).toBeLessThanOrEqual(1);
         expect(box.height).toBeLessThanOrEqual(44);
       }
     } finally {
