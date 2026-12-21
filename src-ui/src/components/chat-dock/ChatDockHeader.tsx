@@ -49,7 +49,8 @@ export interface ChatDockHeaderChatControls {
   onNewChat: () => void;
   /** What the pane holds, for `dockChromeActions`. A chat when absent. */
   showing?: Exclude<DockChromeShowing, 'inbox'>;
-  onOpenDetails: () => void;
+  /** Opens the chat's Details; absent while there is no chat to describe. */
+  onOpenDetails?: () => void;
 }
 
 /**
@@ -395,9 +396,11 @@ export function ChatDockHeader({
           }}
         />
       )}
-      {/* Chat settings is a verb about the chat on screen and used often
-          enough to keep its own icon beside the menu (it was a row of it). */}
-      {chatControls ? (
+      {/* Details is a verb about the chat on screen and used often enough to
+          keep its own icon beside the menu (it was a row of it). With no chat
+          (an empty dock, a draft, an imported session, a recovery) there is
+          nothing for it to open, so it is not drawn. */}
+      {chatControls?.onOpenDetails ? (
         <button
           type="button"
           className="chat-dock__icon-btn chat-dock__settings-btn"

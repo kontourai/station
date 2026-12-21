@@ -36,27 +36,33 @@ afterEach(() => {
 });
 
 test.each([
-  ['direct reset', { kind: 'reserve' }, 'Start fresh', false, false],
-  ['two stale tabs', { kind: 'reserve' }, 'Start fresh', false, true],
+  ['direct reset', { kind: 'reserve' }, 'Reset agent context', false, false],
+  ['two stale tabs', { kind: 'reserve' }, 'Reset agent context', false, true],
   [
     'transport replay conflicts after the first commit',
     { kind: 'reserve' },
-    'Start fresh',
+    'Reset agent context',
     false,
     'replay',
   ],
   [
     'earlier unknown attempt',
     { kind: 'reserve' },
-    'Start fresh',
+    'Reset agent context',
     false,
     'unknown',
   ],
-  ['legacy reset hint', { kind: 'reserve' }, 'Start fresh', true, false],
+  [
+    'legacy reset hint',
+    { kind: 'reserve' },
+    'Reset agent context',
+    true,
+    false,
+  ],
   [
     'legacy hint behind a missing scoped attempt',
     { kind: 'reserve' },
-    'Start fresh',
+    'Reset agent context',
     true,
     'unknown',
   ],

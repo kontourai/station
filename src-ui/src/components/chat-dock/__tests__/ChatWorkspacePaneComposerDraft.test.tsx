@@ -4426,7 +4426,9 @@ describe('Session goals in Details with the Chat workspace preview off (#6294)',
     const details = await openDetails({
       currentSessionId: 'host-session',
     });
-    expect(await details.findByRole('region', { name: 'Goal' })).toBeTruthy();
+    expect(
+      await details.findByRole('region', { name: 'Session goal' }),
+    ).toBeTruthy();
     expect(new Set(sessionGoals.reads)).toEqual(new Set(['host-session']));
   });
 
@@ -4437,7 +4439,7 @@ describe('Session goals in Details with the Chat workspace preview off (#6294)',
     });
     // Setup has drawn its rows, so the Goal block had its chance to read.
     expect(await details.findByText('Workspace')).toBeTruthy();
-    expect(details.queryByRole('region', { name: 'Goal' })).toBeNull();
+    expect(details.queryByRole('region', { name: 'Session goal' })).toBeNull();
     expect(sessionGoals.reads).toEqual([]);
   });
 });

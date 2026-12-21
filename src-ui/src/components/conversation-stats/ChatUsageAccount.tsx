@@ -4,10 +4,13 @@ import type {
 } from '@kontourai/station-contracts/engine-accounts';
 import { useModelConnectionsQuery } from '@kontourai/station-sdk';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
-import { engineAccountUsageQueryOptions } from '@kontourai/station-sdk/engine-accounts';
+import {
+  EngineAccountRequestError,
+  engineAccountUsageQueryOptions,
+} from '@kontourai/station-sdk/engine-accounts';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
-import { useCanManageAccess } from '../../hooks/useCanManageAccess';
+import { useAccessManagement } from '../../hooks/useCanManageAccess';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { savedKeyIsUsed } from '../../views/provider-settings/utils';
 import { AccountWindows } from '../AccountWindows';
@@ -24,7 +27,22 @@ export type ChatUsageAccountBinding =
   | { kind: 'model'; id: string };
 
 export type ChatAccountUsageView =
-  | { status: 'restricted' | 'loading'; windows?: never; planLabel?: never }
+  | {
+      /**
+       * `unbound`: no account is bound to read; `restricted`: the reader
+       * lacks `access:manage` (or the host refused the read as such).
+       */
+      status: 'restricted' | 'loading' | 'unbound';
+      windows?: never;
+      planLabel?: never;
+    }
+  | {
+      /** The read failed for another reason; it can be tried again. */
+      status: 'error';
+      retry: () => void;
+      windows?: never;
+      planLabel?: never;
+    }
   | {
       status: 'reported' | 'unreported';
       windows: EngineAccountUsageWindow[];
@@ -69,7 +87,8 @@ export function useChatAccountUsage(
   profileRef?: string | null,
 ): ChatAccountUsageView {
   const scope = useHostRequestAuthorityScope();
-  const allowed = useCanManageAccess(Boolean(connectionId));
+  const access = useAccessManagement(Boolean(connectionId));
+  const allowed = access === 'allowed';
   const options =
     scope && connectionId && allowed
       ? engineAccountUsageQueryOptions(
@@ -83,8 +102,15 @@ export function useChatAccountUsage(
           queryFn: skipToken,
         } as const);
   const query = useQuery<EngineAccountUsage>(options);
-  if (!allowed || !connectionId || query.isError || !scope?.isCurrent())
-    return { status: 'restricted' };
+  if (!connectionId) return { status: 'unbound' };
+  if (access === 'pending') return { status: 'loading' };
+  if (!allowed || !scope?.isCurrent()) return { status: 'restricted' };
+  if (query.isError)
+    // A 403 is the host saying the reader may not see it, not a failure.
+    return query.error instanceof EngineAccountRequestError &&
+      query.error.status === 403
+      ? { status: 'restricted' }
+      : { status: 'error', retry: () => void query.refetch() };
   if (query.isPending) return { status: 'loading' };
   return query.data
     ? chatAccountUsageView(query.data)
@@ -117,6 +143,12 @@ function SubscriptionUsage({
       <h4>Account limits</h4>
       {usage.status === 'restricted' ? (
         <p>{ACCOUNT_ADMIN_ONLY}</p>
+      ) : usage.status === 'error' ? (
+        <ErrorState
+          variant="compact"
+          title="Couldn't read account limits"
+          action={<Button onClick={usage.retry}>Retry</Button>}
+        />
       ) : usage.status === 'loading' ? (
         <Skeleton variant="line" aria-label="Reading account limits" />
       ) : usage.status === 'reported' ? (

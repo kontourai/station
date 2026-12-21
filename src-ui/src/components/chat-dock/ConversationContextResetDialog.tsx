@@ -55,6 +55,7 @@ export function ConversationContextResetDialog({
   onStoppedSessionRefreshed,
   onReserved,
   onClose,
+  redesigned = false,
 }: {
   apiBase: string;
   conversationId: string;
@@ -73,7 +74,10 @@ export function ConversationContextResetDialog({
     idempotencyKey: string,
   ) => void;
   onClose: () => void;
+  /** Chat details names this "Start fresh context"; without it, main's words. */
+  redesigned?: boolean;
 }) {
+  const name = redesigned ? 'Start fresh context' : 'Reset agent context';
   const eligibility =
     suppliedEligibility ??
     (session && sessionRead && orchestrationSession !== undefined
@@ -305,12 +309,12 @@ export function ConversationContextResetDialog({
   return (
     <ResponsiveDialogSurface
       layer="dialog"
-      ariaLabel="Start fresh context"
+      ariaLabel={name}
       onClose={pending ? () => {} : onClose}
       historyMode="entry"
     >
       <header className="responsive-dialog__header">
-        <h2>Start fresh context</h2>
+        <h2>{name}</h2>
         <ResponsiveDialogCloseButton
           label="Close context reset"
           disabled={pending}
@@ -361,7 +365,9 @@ export function ConversationContextResetDialog({
                     ? 'The reset failed before the agent started. You can retry it.'
                     : statusValue === 'cancelled'
                       ? 'Reset cancelled.'
-                      : 'Fresh context started.'}
+                      : redesigned
+                        ? 'Fresh context started.'
+                        : 'Reset applied.'}
           </p>
         )}
         {eligibility.kind !== 'reserve' && !stored && !statusValue && (
@@ -379,7 +385,13 @@ export function ConversationContextResetDialog({
           primary={
             eligibility.kind === 'reserve' && couldRetry ? (
               <Button onClick={reserve} disabled={pending || !scope}>
-                {pending ? 'Applying…' : stored ? 'Retry reset' : 'Start fresh'}
+                {pending
+                  ? 'Applying…'
+                  : stored
+                    ? 'Retry reset'
+                    : redesigned
+                      ? 'Start fresh'
+                      : 'Reset agent context'}
               </Button>
             ) : eligibility.kind === 'stop-session' &&
               !statusValue &&

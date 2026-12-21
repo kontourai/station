@@ -60,6 +60,7 @@ export function SessionGoalControl({
       scope={scope}
       inInspector={inInspector}
       canMutate={canMutate}
+      redesigned={flags.has('chat-details')}
     />
   );
 }
@@ -69,10 +70,13 @@ function GoalSurface({
   scope,
   inInspector,
   canMutate,
+  redesigned,
 }: {
   sessionId: string;
   inInspector?: boolean;
   canMutate: boolean;
+  /** Chat details' copy and layout; without it, main's words. */
+  redesigned: boolean;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 }) {
   const query = useSessionGoalQuery(sessionId, scope);
@@ -124,14 +128,16 @@ function GoalSurface({
     maximumFractionDigits: 1,
   });
   if (
+    redesigned &&
     data?.state === 'available' &&
     !goal &&
     !data.capability.operations.includes('set')
   )
     return null;
+  const title = redesigned ? 'Goal' : 'Session goal';
   return (
-    <section className="content-stack" aria-label="Goal">
-      <h4>Goal</h4>
+    <section className="content-stack" aria-label={title}>
+      <h4>{title}</h4>
       {query.isFetching || query.isPending ? (
         <SkeletonBlock count={1} label="Loading goal" />
       ) : query.error ? (
@@ -158,7 +164,9 @@ function GoalSurface({
                 ? inInspector
                   ? goalStatusLabel[data.goal.status]
                   : data.goal.status
-                : 'None'}
+                : redesigned
+                  ? 'None'
+                  : 'No goal'}
             </StatusChip>
           </p>
           {data.goal && (
@@ -175,13 +183,22 @@ function GoalSurface({
                     value={tokensUsed}
                     max={tokenBudget}
                   />
-                  <div>Codex enforces the budget.</div>
+                  {/* Shown only for an engine-owned budget (see showBudget). */}
+                  <div>The engine enforces the budget.</div>
                 </div>
               ) : (
                 goalUsage(data.goal) && <p>{goalUsage(data.goal)}</p>
               )}
             </>
           )}
+          {!redesigned &&
+            !inInspector &&
+            data.capability.operations.includes('set') && (
+              <p>
+                Save a paused objective. Automatic goal execution is not
+                available in Station yet.
+              </p>
+            )}
           {canMutate && editing ? (
             <form
               onSubmit={(event) => {
@@ -220,13 +237,15 @@ function GoalSurface({
                   />
                 </>
               )}
-              <p>Saved paused. Station can’t start a goal yet.</p>
+              {redesigned && (
+                <p>Saved paused. Station can’t start a goal yet.</p>
+              )}
               <ResponsiveSurfaceActions>
                 <Button
                   type="submit"
                   disabled={mutation.isPending || !objective.trim()}
                 >
-                  Save goal
+                  {redesigned ? 'Save goal' : 'Save paused goal'}
                 </Button>
                 <Button
                   type="button"
@@ -255,7 +274,7 @@ function GoalSurface({
                 setEditing(true);
               }}
             >
-              {data.goal ? 'Edit' : 'Set goal'}
+              {data.goal ? (redesigned ? 'Edit' : 'Edit goal') : 'Set goal'}
             </Button>
           )
         }
@@ -270,7 +289,9 @@ function GoalSurface({
           data?.state === 'available' &&
           data.goal &&
           data.capability.operations.includes('pause') &&
-          data.goal.status === 'active'
+          (redesigned
+            ? data.goal.status === 'active'
+            : data.goal.status !== 'paused')
             ? [
                 {
                   key: 'pause',

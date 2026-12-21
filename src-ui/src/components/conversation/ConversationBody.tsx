@@ -371,11 +371,6 @@ export interface ConversationBodyProps {
   dockHeight: number;
   /** Whether the composer shows this chat's context meter. */
   showContextMeter?: boolean;
-  /**
-   * A menu row elsewhere summarizes this chat, so the summary card leaves out
-   * its own Summarize button. False where no such row exists.
-   */
-  summaryEntryPoint?: boolean;
   modelSupportsAttachments: boolean;
   fileAttachmentsSupported: boolean;
   modelProviderLabel?: string;
@@ -665,7 +660,6 @@ function LiveConversationBody({
   chatFontSize,
   dockHeight,
   showContextMeter = false,
-  summaryEntryPoint = false,
   modelSupportsAttachments,
   fileAttachmentsSupported,
   modelProviderLabel,
@@ -2559,8 +2553,9 @@ function LiveConversationBody({
               onForkFromTurn: forkFromTurn,
               onNewChatFromMessage: onNewChat ? newChatFromMessage : undefined,
               onResendFromMessage: resendFromMessage,
-              // A chat menu row carries Summarize where one exists (#3310).
-              hasSettingsEntryPoint: summaryEntryPoint,
+              // The dock's menus carry Summarize (#3310): the transcript
+              // never draws its own button, exactly as on main.
+              hasSettingsEntryPoint: true,
             }}
           />
         </BoundBrowserActivityProvider>

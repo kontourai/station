@@ -319,6 +319,7 @@ import {
   isChatPaneFileDropEnabled,
 } from './ChatPaneFileDropBoundary';
 import './ChatWorkspaceHeader.css';
+import { AnswerDetailsContext } from './answerDetails';
 import type { ComposerActionsMenuProps } from './ComposerActionsMenu';
 import { ConversationPickerRecovery } from './ConversationPickerRecovery';
 import type { ContinuedOnStation } from './ConversationStationHandoff';
@@ -355,11 +356,6 @@ import {
   shouldClearProjectChatScope,
 } from './projectChatRequest';
 import { SessionContextChip } from './SessionContextChip';
-import {
-  closeSessionInventoryOccurrence,
-  useSessionInventoryHostRegistration,
-  useSessionInventoryOccurrence,
-} from './sessionInventoryOccurrence';
 import {
   latestSideChatSource,
   SIDE_CHAT_NEEDS_REPLY,
@@ -1803,9 +1799,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // halves have to name the same host. Stable for the dock's lifetime: the
   // registration is re-written whenever the session identity changes, and a
   // remounting id would drop an open panel on every such change.
-  const sessionInventoryHostId = useRef(
-    `session-inventory:${randomCorrelationId()}`,
-  ).current;
   const inventoryChatStoreId = activeSession?.id;
   const hostConversation =
     !activeSession || chatBelongsToStation(activeSession);
@@ -3652,7 +3645,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         requestAuthority?.isCurrent() === false ||
         conversationConnection?.isCurrent() === false
       )
-        return;
+        return false;
       setDetailsTarget((previous) => ({
         owner: detailsOwner,
         intent,
@@ -3661,6 +3654,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       setSessionContextReturnFocus(trigger ?? sessionContextChipRef.current);
       if (inChatsRoute) selectInspectorTab('details');
       else setIsSessionContextSheetOpen(true);
+      return true;
     },
     [
       sessionContextAvailable,
@@ -5021,32 +5015,27 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           executionId: inventoryExecutionId,
         }
       : undefined;
-  useSessionInventoryHostRegistration(
-    sessionInventoryHostId,
-    requestAuthority?.authorityKey,
-    sessionInventoryControls?.chatStoreId,
-    sessionInventoryControls?.executionId,
+  // The classic Basis chip opens Details › Work at its answer, for this
+  // dock's recorded chat only (another chat's chip opens the Basis pane).
+  const answerDetailsChat = sessionInventoryControls?.chatStoreId;
+  const openAnswerDetails = useCallback(
+    (
+      target: { chatStoreId?: string; sessionId: string; turnId: string },
+      trigger: HTMLElement,
+    ) =>
+      Boolean(
+        answerDetailsChat &&
+          (target.chatStoreId ?? target.sessionId) === answerDetailsChat &&
+          openDetailsAt(
+            {
+              section: 'work',
+              answer: { sessionId: target.sessionId, turnId: target.turnId },
+            },
+            trigger,
+          ),
+      ),
+    [answerDetailsChat, openDetailsAt],
   );
-  const inventoryOccurrence = useSessionInventoryOccurrence(
-    sessionInventoryHostId,
-  );
-  useEffect(() => {
-    if (!inventoryOccurrence) return;
-    const { requestedScope, trigger } = inventoryOccurrence;
-    openDetailsAt(
-      {
-        section: 'work',
-        answer: requestedScope
-          ? {
-              sessionId: requestedScope.sessionId,
-              turnId: requestedScope.turnId,
-            }
-          : undefined,
-      },
-      trigger ?? undefined,
-    );
-    closeSessionInventoryOccurrence(sessionInventoryHostId);
-  }, [inventoryOccurrence, openDetailsAt, sessionInventoryHostId]);
   const visibleSessionGit =
     sessionContextAvailable && !readerCovered && !showOpeningIdentity
       ? gitStatus
@@ -5605,9 +5594,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       onSelect: handleReplayConversation,
     });
   dockMoreActions.push(...classicChatRows);
-  const summaryEntryPoint = Boolean(
-    summaryConversation && (workspaceConversation || classicChat),
-  );
   if (workspaceConversation && !importedSessionId && chatWorkspace)
     menuActions.unshift({
       key: 'rename',
@@ -5829,7 +5815,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             }
             componentProps={{
               sessionId: activeSession.currentSessionId,
-              conversationId: sessionContextConversationId ?? undefined,
+              // Linked pull requests join Produced only where the redesigned
+              // sheet drops the classic Pull requests row: listed once.
+              conversationId: chatDetailsPreview
+                ? (sessionContextConversationId ?? undefined)
+                : undefined,
               messages: activeSession.messages,
               readTranscript: () => {
                 const snapshot = transcriptSnapshotRef.current;
@@ -7498,7 +7488,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       focusSession: selectWorkingChat,
                       onNewChat: () => requestNewChat(),
                       showing: dockShowing,
-                      onOpenDetails: openChatSetup,
+                      ...(sessionContextAvailable
+                        ? { onOpenDetails: openChatSetup }
+                        : {}),
                     }}
                     // The region's own controls — placement, maximize, visibility,
                     // the tab strip — are the region bar's (`RegionChromeBar`,
@@ -8114,7 +8106,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     chatFontSize={chatFontSize}
                                     dockHeight={dockHeight}
                                     showContextMeter={contextMeterShown}
-                                    summaryEntryPoint={summaryEntryPoint}
                                     modelSupportsAttachments={
                                       modelSupportsAttachments
                                     }
@@ -8505,6 +8496,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       choice,
                     );
                   },
+                  chatDetails: chatDetailsPreview,
                   handoffAvailable:
                     !stagedAgentChange.previewChecking &&
                     !stagedAgentChange.pending,
@@ -8605,13 +8597,16 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       <SharedChatUsage
         source={usageSource}
         readTarget={conversationConnection ?? null}
+        redesigned={chatDetailsPreview}
       >
         {/* Without Chat details the answer menus, Basis chip and context
             ring keep their classic behavior: nothing reads this context. */}
         <ChatDetailsIntentContext.Provider
           value={chatDetailsPreview ? openDetailsAt : null}
         >
-          {comparisonPane}
+          <AnswerDetailsContext.Provider value={openAnswerDetails}>
+            {comparisonPane}
+          </AnswerDetailsContext.Provider>
         </ChatDetailsIntentContext.Provider>
       </SharedChatUsage>
     </OwningAutomations.Provider>

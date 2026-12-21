@@ -3,18 +3,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   fireEvent,
-  renderHook,
   render as renderInDom,
   screen,
   waitFor,
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import {
-  closeSessionInventoryOccurrence,
-  registerSessionInventoryHost,
-  useSessionInventoryOccurrence,
-} from '../../chat-dock/sessionInventoryOccurrence';
+import { AnswerDetailsContext } from '../../chat-dock/answerDetails';
 
 const mocks = vi.hoisted(() => ({
   useProjectQuery: vi.fn(),
@@ -46,21 +41,40 @@ const { ConnectedAnswerBasisAffordance } = await import(
 );
 
 describe('ConnectedAnswerBasisAffordance', () => {
-  let unregisterHost: (() => void) | undefined;
-
   beforeEach(() => {
-    closeSessionInventoryOccurrence();
     mocks.useProjectQuery.mockReset();
     mocks.openBasis.mockReset();
-    unregisterHost?.();
-    unregisterHost = registerSessionInventoryHost('chat-host', {
-      authorityKey: mocks.authority.authorityKey,
-      chatStoreId: 'agent:1792425046978',
-      executionId: 'agent:1792425046978',
-    });
   });
 
-  test('resolves the route slug to the canonical Project id before opening a Pane', async () => {
+  test('in the dock, the chip opens Details › Work at its answer and no Pane', async () => {
+    mocks.useProjectQuery.mockReturnValue({
+      data: { id: 'project-canonical-id', slug: 'project-route-slug' },
+    });
+    const openAnswerDetails = vi.fn(() => true);
+    render(
+      <AnswerDetailsContext.Provider value={openAnswerDetails}>
+        <ConnectedAnswerBasisAffordance
+          projectSlug="project-route-slug"
+          chatStoreId="chat-a"
+          sessionId="agent:1792425046978"
+          turnId="turn-a"
+        />
+      </AnswerDetailsContext.Provider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Basis/ }));
+    await waitFor(() => expect(openAnswerDetails).toHaveBeenCalledTimes(1));
+    expect(openAnswerDetails).toHaveBeenCalledWith(
+      {
+        chatStoreId: 'chat-a',
+        sessionId: 'agent:1792425046978',
+        turnId: 'turn-a',
+      },
+      expect.any(HTMLButtonElement),
+    );
+    expect(mocks.openBasis).not.toHaveBeenCalled();
+  });
+
+  test('an answer the dock does not show opens the Basis pane for its canonical Project', async () => {
     mocks.useProjectQuery.mockReturnValue({
       data: { id: 'project-canonical-id', slug: 'project-route-slug' },
     });
@@ -82,26 +96,24 @@ describe('ConnectedAnswerBasisAffordance', () => {
         expect.objectContaining({ enabled: true }),
       ),
     );
-    const occurrence = renderHook(() =>
-      useSessionInventoryOccurrence('chat-host'),
-    ).result.current;
-    expect(occurrence).toMatchObject({
-      projectId: 'project-canonical-id',
-      requestedScope: {
+    await waitFor(() => expect(mocks.openBasis).toHaveBeenCalledTimes(1));
+    const [instance, inventory] = mocks.openBasis.mock.calls[0]!;
+    expect(JSON.stringify(instance)).toContain('project-canonical-id');
+    expect(JSON.stringify(instance)).not.toContain('project-route-slug');
+    expect(inventory).toMatchObject({
+      kind: 'session-inventory',
+      initialScope: {
         kind: 'current-answer',
         sessionId: 'agent:1792425046978',
         turnId: 'turn-a',
       },
     });
-    expect(occurrence?.projectId).not.toBe('project-route-slug');
   });
 
   test('settles into the responsive fallback when the canonical Project id is unavailable', async () => {
     // An answer can outlive the dock host that rendered it. That path must
     // retain the exact answer scope in a local fallback, rather than opening
     // an arbitrary host or requiring another click.
-    unregisterHost?.();
-    unregisterHost = undefined;
     mocks.useProjectQuery.mockReturnValue({
       data: undefined,
       isLoading: false,
@@ -125,10 +137,6 @@ describe('ConnectedAnswerBasisAffordance', () => {
         expect.objectContaining({ enabled: true }),
       ),
     );
-    expect(
-      renderHook(() => useSessionInventoryOccurrence('chat-host')).result
-        .current,
-    ).toBeNull();
     expect(mocks.openBasis).toHaveBeenCalledWith(
       null,
       expect.objectContaining({

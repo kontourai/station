@@ -258,8 +258,8 @@ interface ChatMessageListProps {
   /** Display-only human accountability, shown in completed-turn provenance. */
   accountableHuman?: string | null;
   /**
-   * The host renders its own Summarize entry point (a gear opening
-   * `ChatSettingsPanel`), so `SessionSummaryCard` may demote its inline button
+   * The host renders its own Summarize entry point (the dock's menu rows),
+   * so `SessionSummaryCard` may demote its inline button
    * (archive#3310). Defaults to false: a host that does not claim one keeps the
    * button rather than silently losing the affordance.
    */

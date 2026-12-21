@@ -97,6 +97,12 @@ function useContextMeter(
   }: Partial<ContextPercentageSource>,
   readTarget?: StationConnection | null,
   poll?: boolean,
+  /**
+   * Chat details: while a new engine's context is awaited (after Start fresh
+   * or a switch) the old figure is not shown. Without the preview the meter
+   * keeps the last figure, as on main.
+   */
+  awaitingHidesFigure = false,
 ): {
   percentage: number | null;
   reportedCost: ChatLiveUsage['reportedCost'] | undefined;
@@ -125,7 +131,7 @@ function useContextMeter(
     ) ??
     // An engine that reports its own reading rather than the token pair.
     contextPercentage(liveUsage?.contextPercent, 100) ??
-    (stats?.contextAwaiting
+    (awaitingHidesFigure && stats?.contextAwaiting
       ? undefined
       : contextPercentage(stats?.contextWindowPercentage, 100)) ??
     null;
@@ -149,13 +155,21 @@ const ChatUsageContext = createContext<{
 export function SharedChatUsage({
   source,
   readTarget,
+  redesigned = false,
   children,
 }: {
   source?: ChatUsageSource;
   readTarget: StationConnection | null;
+  /** The Chat details preview is on (see `useContextMeter`). */
+  redesigned?: boolean;
   children: ReactNode;
 }) {
-  const meter = useContextMeter(source ?? {}, readTarget, source?.poll);
+  const meter = useContextMeter(
+    source ?? {},
+    readTarget,
+    source?.poll,
+    redesigned,
+  );
   return (
     <ChatUsageContext.Provider
       value={source ? { source, meter, readTarget } : null}
@@ -193,7 +207,9 @@ export function ContextPercentage(props: ContextPercentageProps) {
 }
 
 function ContextPercentageRead(props: ContextPercentageProps) {
-  const meter = useContextMeter(props);
+  // The Details intent is provided only with Chat details on.
+  const redesigned = useContext(ChatDetailsIntentContext) !== null;
+  const meter = useContextMeter(props, undefined, undefined, redesigned);
   return <ContextPercentageButton {...props} meter={meter} />;
 }
 

@@ -32,10 +32,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { CommandPaletteHost } from '../components/CommandPaletteHost';
 import { ChatWorkspacePane } from '../components/chat-dock/ChatDock';
 import { DockShell } from '../components/chat-dock/DockShell';
-import {
-  closeSessionInventoryOccurrence,
-  openSessionInventoryOccurrence,
-} from '../components/chat-dock/sessionInventoryOccurrence';
 import { readThisChatCommands } from '../components/chat-dock/thisChatCommands';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
 import { NavigationProvider } from '../contexts/NavigationContext';
@@ -87,6 +83,13 @@ const fixture = vi.hoisted(() => ({
     | undefined,
   openModelForExecution: vi.fn(),
   showToast: vi.fn(),
+  // The dock's answer opener, as the transcript (and its Basis chips) see it.
+  openAnswerDetails: null as
+    | ((
+        target: { chatStoreId?: string; sessionId: string; turnId: string },
+        trigger: HTMLElement,
+      ) => boolean)
+    | null,
   // Every whole-chat inventory read Work asked for, and whether it ran.
   inventoryReads: [] as Array<{ sessionId?: string; enabled?: boolean }>,
 }));
@@ -384,25 +387,32 @@ vi.mock('../components/chat/ShareIntakeController', () => ({
 // nothing async to chase.
 // The transcript and the context meter are other owners' surfaces and need
 // providers this fragment does not mount; neither is under test here.
-// The stand-in reports the two facts the transcript reads from the dock:
-// whether the Chat details intent is provided (the answer menus, Basis chip
-// and context ring treat its presence as the preview being on) and whether a
-// Summarize entry point exists outside the transcript.
+// The stand-in reports whether the Chat details intent is provided: the
+// answer menus, Basis chip and context ring treat its presence as the preview
+// being on.
 vi.mock('../components/chat-dock/ChatDockContentArea', async () => {
   const { useContext } = await import('react');
   const { ChatDetailsIntentContext } = await import(
     '../components/chat-dock/chatDetailsIntent'
   );
+  const { AnswerDetailsContext } = await import(
+    '../components/chat-dock/answerDetails'
+  );
+  const Capture = () => {
+    fixture.openAnswerDetails = useContext(AnswerDetailsContext);
+    return null;
+  };
   return {
-    ChatDockContentArea: (props: { summaryEntryPoint?: boolean }) => (
+    ChatDockContentArea: () => (
       <div
         className="chat-dock__content-area"
         data-testid="transcript"
         data-details-intent={
           useContext(ChatDetailsIntentContext) ? 'provided' : 'absent'
         }
-        data-summary-entry-point={String(Boolean(props.summaryEntryPoint))}
-      />
+      >
+        <Capture />
+      </div>
     ),
   };
 });
@@ -575,6 +585,7 @@ beforeEach(() => {
   fixture.openModelForExecution.mockClear();
   fixture.showToast.mockClear();
   fixture.inventoryReads = [];
+  fixture.openAnswerDetails = null;
   deviceSettingsStore.reset('developerToolsEnabled');
   // The one layout fact the fit reads: the transcript column's width. The
   // surface is the dock body less the card's column while the card shows;
@@ -839,23 +850,19 @@ const AUTHORITY = {
 };
 
 /**
- * The per-answer Basis chip's own admission call: it names the chat and the
- * authority, not a host, so it is admitted only when exactly ONE host is
- * registered for that chat (`matches.length === 1`).
+ * The per-answer Basis chip's call into the dock, through the opener the dock
+ * provides around its transcript in every preview state.
  */
-function admitBasisOccurrence() {
-  return openSessionInventoryOccurrence({
-    authorityKey: AUTHORITY.authorityKey,
-    activeSessionId: 'chat-1',
-    executionSessionId: 'thread-1',
-    requestedScope: {
-      kind: 'current-answer',
-      sessionId: 'thread-1',
-      turnId: 'answer-turn',
-    },
-    executionRead: 'present',
-    trigger: null,
+function admitBasisAnswer(chatStoreId = 'chat-1') {
+  let admitted = false;
+  act(() => {
+    admitted =
+      fixture.openAnswerDetails?.(
+        { chatStoreId, sessionId: 'thread-1', turnId: 'answer-turn' },
+        document.body,
+      ) ?? false;
   });
+  return admitted;
 }
 
 function stubPhone() {
@@ -873,8 +880,6 @@ function stubPhone() {
 }
 
 describe('one inventory host per chat', () => {
-  afterEach(() => closeSessionInventoryOccurrence());
-
   test.each([
     ['desktop', false],
     ['phone', true],
@@ -884,7 +889,8 @@ describe('one inventory host per chat', () => {
       if (phone) stubPhone();
       fixture.authority = AUTHORITY;
       renderDock();
-      await waitFor(() => expect(admitBasisOccurrence()).toBe(true));
+      await waitFor(() => expect(fixture.openAnswerDetails).not.toBeNull());
+      expect(admitBasisAnswer()).toBe(true);
       const details = await screen.findByRole('dialog', { name: 'Details' });
       const scope = await within(details).findByRole('button', {
         name: 'This answer',
@@ -898,6 +904,14 @@ describe('one inventory host per chat', () => {
       ).toBeNull();
     },
   );
+
+  test('another chat’s answer is refused, so its chip opens the Basis pane instead', async () => {
+    fixture.authority = AUTHORITY;
+    renderDock();
+    await waitFor(() => expect(fixture.openAnswerDetails).not.toBeNull());
+    expect(admitBasisAnswer('chat-other')).toBe(false);
+    expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull();
+  });
 });
 
 describe('the card owns what it shows, so the More menu drops it', () => {
@@ -1955,17 +1969,16 @@ describe('each preview owns only what it adds', () => {
     },
   );
 
-  test('with neither preview the More menu keeps Summarize and Step through this chat, and the transcript knows Summarize has a home', async () => {
+  test('with neither preview the More menu keeps Summarize and Step through this chat', async () => {
     fixture.authority = AUTHORITY;
     deviceSettingsStore.set('developerToolsEnabled', true);
     renderDock();
     const menu = await openDockMore();
     within(menu).getByRole('menuitem', { name: 'Summarize chat' });
     within(menu).getByRole('menuitem', { name: 'Step through this chat' });
-    expect(transcript().getAttribute('data-summary-entry-point')).toBe('true');
   });
 
-  test('with neither preview a chat this window cannot change has no Summarize row, so the transcript keeps its own', async () => {
+  test('with neither preview a chat this window cannot change has no Summarize row', async () => {
     fixture.authority = AUTHORITY;
     fixture.session = { ...SESSION, conversationOpenState: readOnly };
     renderDock();
@@ -1973,7 +1986,6 @@ describe('each preview owns only what it adds', () => {
     expect(
       within(menu).queryByRole('menuitem', { name: 'Summarize chat' }),
     ).toBeNull();
-    expect(transcript().getAttribute('data-summary-entry-point')).toBe('false');
   });
 
   test('with neither preview the phone sheet keeps Summarize and Step through this chat', async () => {
@@ -2042,10 +2054,12 @@ describe('each preview owns only what it adds', () => {
 describe('the dock wires Work and This chat from the rendered menu', () => {
   test.each<[string, Partial<ChatSession>, boolean]>([
     ['writable host', {}, true],
+    // Reading needs only this Station's own record, not the right to write.
+    ['read-only host', { conversationOpenState: readOnly }, true],
     ['relay', RELAY_BINDING, false],
     ['replay', REPLAY, false],
   ])(
-    'a %s chat’s Details Work reads host inventory only when it is this Station’s writable chat',
+    'a %s chat’s Details Work reads host inventory only for this Station’s own recorded chat, never a relay or a replay',
     async (_label, session, reads) => {
       fixture.chatDetails = true;
       fixture.authority = AUTHORITY;
@@ -2111,6 +2125,72 @@ describe('the dock wires Work and This chat from the rendered menu', () => {
         /^Browse turns/,
       ])
         expect(published.some((row) => filtered.test(row.label))).toBe(false);
+    },
+  );
+});
+
+describe('the Details gear and the lists it opens', () => {
+  const PR = {
+    provider: 'github',
+    host: 'github.com',
+    repository: { owner: 'acme', name: 'parser' },
+    ref: '42',
+    source: 'explicit',
+    observedAt: new Date().toISOString(),
+    status: {
+      state: 'current',
+      title: 'Parser fix',
+      pullRequestState: 'OPEN',
+    },
+  };
+
+  async function openDetails(workspace: boolean) {
+    if (workspace) {
+      fireEvent.click(await screen.findByRole('button', { name: /^More$/ }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
+    } else {
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Open chat details' }),
+      );
+    }
+    return screen.findByRole('dialog', { name: 'Details' });
+  }
+
+  test('with no chat in the dock the header draws no Details gear', async () => {
+    fixture.session = null;
+    renderDock();
+    await screen.findByRole('button', { name: /^More dock actions/ });
+    expect(
+      screen.queryByRole('button', { name: 'Open chat details' }),
+    ).toBeNull();
+  });
+
+  test('with a chat the gear opens its Details', async () => {
+    fixture.authority = AUTHORITY;
+    renderDock();
+    expect(await openDetails(false)).toBeTruthy();
+  });
+
+  test.each([
+    [false, false],
+    [true, false],
+    [false, true],
+    [true, true],
+  ])(
+    'workspace %s, details %s: a linked pull request is listed once in Details',
+    async (workspace, details) => {
+      fixture.chatWorkspace = workspace;
+      fixture.chatDetails = details;
+      fixture.authority = AUTHORITY;
+      fixture.pullRequests = [PR];
+      renderDock();
+      const sheet = await openDetails(workspace);
+      await within(sheet).findAllByText(/Parser fix/);
+      // Both lists have had their read: the shared links query has settled.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(sheet.textContent?.match(/Parser fix/g)).toHaveLength(1);
     },
   );
 });

@@ -4,6 +4,7 @@ import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtim
 import { type RefObject, useMemo } from 'react';
 import { conversationMessageToChatMessage } from '../../hooks/orchestration/conversationTranscriptParts';
 import { useSessionTranscriptEvents } from '../../hooks/orchestration/useSessionTranscriptEvents';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { approvalModeLabel } from '../../utils/approvalMode';
 import { effortLabel } from '../../utils/modelCapabilities';
 import { ConversationConnectionProvider } from '../conversation/ConversationConnectionContext';
@@ -34,6 +35,7 @@ export function ChildChatDetails({
   onClose(): void;
 }) {
   const { connection } = entry;
+  const redesigned = useSurfaceVisibilityFlags().has('chat-details');
   const running = session.status === 'running';
   const { events } = useSessionTranscriptEvents(
     connection.apiBase,
@@ -74,6 +76,7 @@ export function ChildChatDetails({
             : undefined
         }
         readTarget={connection.station ?? null}
+        redesigned={redesigned}
       >
         <SessionContextSheet
           anchorRef={anchorRef}
@@ -85,13 +88,17 @@ export function ChildChatDetails({
           pendingMessages={0}
           conversationId={null}
           details={{
-            redesigned: true,
             canMutate: false,
             target: { intent: { section: 'work' }, revision: 0 },
-            agentModel: [entry.title, model].filter(Boolean).join(' · '),
-            startedAt: session.createdAt,
-            approvals,
-            setup: (
+            // Without Chat details the sheet keeps the classic shape the
+            // chat's own Details has there: its rows, Usage and Work.
+            ...(redesigned && {
+              redesigned: true,
+              agentModel: [entry.title, model].filter(Boolean).join(' · '),
+              startedAt: session.createdAt,
+              approvals,
+            }),
+            setup: redesigned && (
               <ChatDetailsSetup
                 agent={entry.title}
                 engine={engine}

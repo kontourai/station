@@ -15,8 +15,8 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useScopedProjectQuery } from '../../contexts/ProjectsContext';
 import { useBasisPaneLauncher } from '../../workspace-panes/BasisPaneLauncher';
 import { Button } from '../Button';
+import { AnswerDetailsContext } from '../chat-dock/answerDetails';
 import { ChatDetailsIntentContext } from '../chat-dock/chatDetailsIntent';
-import { openSessionInventoryOccurrence } from '../chat-dock/sessionInventoryOccurrence';
 import { StatusChip } from '../StatusChip';
 
 /**
@@ -159,16 +159,14 @@ function LegacyBasisAffordance({
       ? project.id
       : undefined;
   const { openBasis, fallback } = useBasisPaneLauncher();
+  // The dock's Details opens at this answer when the answer is its chat's;
+  // anywhere else the chip opens the Basis pane.
+  const openAnswerDetails = useContext(AnswerDetailsContext);
   const launch = useCallback(
     (trigger: HTMLElement, resolvedProjectId?: string) => {
-      const admitted = openSessionInventoryOccurrence({
-        authorityKey: authority?.authorityKey,
-        requestedScope: { kind: 'current-answer', sessionId, turnId },
-        activeSessionId: chatStoreId ?? sessionId,
-        projectId: resolvedProjectId,
-        executionRead: 'present',
-        trigger,
-      });
+      const admitted =
+        openAnswerDetails?.({ chatStoreId, sessionId, turnId }, trigger) ??
+        false;
       if (!admitted)
         openBasis(
           resolvedProjectId
@@ -185,7 +183,7 @@ function LegacyBasisAffordance({
           trigger,
         );
     },
-    [authority?.authorityKey, chatStoreId, openBasis, sessionId, turnId],
+    [openAnswerDetails, chatStoreId, openBasis, sessionId, turnId],
   );
   useEffect(() => {
     if (!pendingTrigger || !projectLookup) return;

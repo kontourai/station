@@ -23,7 +23,11 @@ import { ChatWorkspacePreviewContext } from '../app-shell/chat-workspace-preview
 import { ConversationHandoffDialog } from '../components/chat-dock/ConversationHandoffDialog';
 
 const station = 'http://station.test';
-const host = vi.hoisted(() => ({ grant: 'operator' as 'operator' | 'reader' }));
+const host = vi.hoisted(() => ({
+  grant: 'operator' as 'operator' | 'reader',
+  // How the account-usage route answers: a plan, a server failure, or a 403.
+  usage: 'ok' as 'ok' | 'fail' | 'forbidden',
+}));
 
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../contexts/ApiBaseContext')>()),
@@ -103,6 +107,7 @@ let transport: Mock<
 >;
 beforeEach(() => {
   host.grant = 'operator';
+  host.usage = 'ok';
   sessionStorage.clear();
   transport = vi.fn(async (input: URL | RequestInfo) => {
     const path = new URL(String(input)).pathname;
@@ -123,6 +128,16 @@ beforeEach(() => {
     const usage = /^\/api\/connections\/agent\/([^/]+)\/account-usage$/.exec(
       path,
     );
+    if (usage && host.usage === 'fail')
+      return Response.json(
+        { error: { code: 'internal_error', message: 'boom' } },
+        { status: 500 },
+      );
+    if (usage && host.usage === 'forbidden')
+      return Response.json(
+        { error: { code: 'insufficient_scope' } },
+        { status: 403 },
+      );
     if (usage)
       return Response.json({
         success: true,
@@ -164,6 +179,7 @@ const accountReads = () =>
 
 function renderDialog(
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  dialogAgents: typeof agents = agents,
 ) {
   render(
     <QueryClientProvider client={client}>
@@ -183,7 +199,7 @@ function renderDialog(
           sessionId="session-a"
           currentAgentId="claude"
           projectSlug="project-a"
-          agents={agents as never}
+          agents={dialogAgents as never}
           projects={[{ slug: 'project-a', name: 'Project A' }] as never}
           initialMessage=""
           attachments={[]}
@@ -215,7 +231,9 @@ test('the account row reads only the chosen target, once, and none on open', asy
   const account = () =>
     within(screen.getByRole('region', { name: 'Account limits' }));
   await act(async () => {});
-  expect(account().getByText('Visible to the Station admin')).toBeTruthy();
+  // No target is chosen yet: no account section, and no admin-only line.
+  expect(screen.queryByRole('region', { name: 'Account limits' })).toBeNull();
+  expect(screen.queryByText('Visible to the Station admin')).toBeNull();
   expect(
     client.getQueryCache().findAll({ queryKey: ['engine-accounts'] }),
   ).toEqual([]);
@@ -245,4 +263,47 @@ test('a person without access:manage sees the admin line and causes no account r
     client.getQueryCache().findAll({ queryKey: ['engine-accounts'] }),
   ).toEqual([]);
   expect(accountReads()).toEqual([]);
+});
+
+test('an admin choosing a target with no bound account is told so, not that limits are admin-only', async () => {
+  renderDialog(
+    undefined,
+    agents.map((agent) =>
+      agent.slug === 'kiro'
+        ? { ...agent, execution: {} as { agentConnectionId: string } }
+        : agent,
+    ),
+  );
+  fireEvent.click(screen.getByRole('radio', { name: /Kiro agent/ }));
+  const account = within(
+    await screen.findByRole('region', { name: 'Account limits' }),
+  );
+  expect(account.getByText('No account for this chat')).toBeTruthy();
+  expect(account.queryByText('Visible to the Station admin')).toBeNull();
+  expect(accountReads()).toEqual([]);
+});
+
+test('a failed account read says so and retries, rather than claiming the limits are admin-only', async () => {
+  host.usage = 'fail';
+  renderDialog();
+  fireEvent.click(screen.getByRole('radio', { name: /Kiro agent/ }));
+  const account = within(
+    await screen.findByRole('region', { name: 'Account limits' }),
+  );
+  await account.findByText(/Couldn’t read account limits/);
+  expect(account.queryByText('Visible to the Station admin')).toBeNull();
+  host.usage = 'ok';
+  fireEvent.click(account.getByRole('button', { name: 'Retry' }));
+  expect(await account.findByText('kiro plan · 60% left')).toBeTruthy();
+});
+
+test('a 403 from the account route reads as admin-only, not as a failure', async () => {
+  host.usage = 'forbidden';
+  renderDialog();
+  fireEvent.click(screen.getByRole('radio', { name: /Kiro agent/ }));
+  const account = within(
+    await screen.findByRole('region', { name: 'Account limits' }),
+  );
+  await account.findByText('Visible to the Station admin');
+  expect(account.queryByRole('button', { name: 'Retry' })).toBeNull();
 });

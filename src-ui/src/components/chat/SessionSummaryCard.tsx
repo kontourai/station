@@ -32,13 +32,13 @@ interface GenerateRunState {
  * archive#3310: where a host offers its OWN entry point, the
  * un-generated state renders NOTHING, so an unsummarized chat pays zero
  * transcript pixels for a feature it isn't using. That host opts in with
- * `hasSettingsEntryPoint` — today the chat dock, whose gear opens
- * `ChatSettingsPanel`.
+ * `hasSettingsEntryPoint` — today the chat dock, whose menus carry Summarize
+ * (the chat menu's Add summary, or the classic More menu and phone sheet's
+ * Summarize chat).
  *
  * The default is FALSE on purpose. `ChatMessageList` has a second host
- * (`ACPChatPanel`) that renders no gear and no `ChatSettingsPanel`, and
- * demoting the button there would remove the only way to summarize an ACP
- * chat. A host that does not claim an entry point keeps the inline button, so
+ * (`ACPChatPanel`) that offers no Summarize of its own, and demoting the
+ * button there would remove the only way to summarize an ACP chat. A host that does not claim an entry point keeps the inline button, so
  * the affordance can never go missing by omission — including for a host
  * added later.
  *
@@ -54,7 +54,7 @@ export function SessionSummaryCard({
   hasSettingsEntryPoint = false,
 }: {
   activeSession: ChatSession;
-  /** The host offers its own Summarize entry point (a gear opening `ChatSettingsPanel`). */
+  /** The host offers its own Summarize entry point (a menu row). */
   hasSettingsEntryPoint?: boolean;
 }) {
   const agentSlug = activeSession.agentSlug;

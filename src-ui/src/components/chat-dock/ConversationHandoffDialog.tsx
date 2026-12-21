@@ -18,6 +18,7 @@ import {
 import { Button } from '../Button';
 import {
   ACCOUNT_ADMIN_ONLY,
+  ACCOUNT_UNBOUND,
   allowanceLeftText,
   tightestWindow,
   useChatAccountUsage,
@@ -111,7 +112,8 @@ export const HANDOFF_STARTS_FRESH_SUMMARY =
 /**
  * The selected target's account limits. Drawn only with Chat details on, so
  * the preview-off dialog reads no authority or account usage; the read is for
- * the chosen target alone, once it is chosen (lane O, O-SQ1 item 5).
+ * the chosen target alone, once it is chosen (lane O, O-SQ1 item 5). Before
+ * a target is chosen the section is not drawn at all.
  */
 function HandoffAccountLimits({
   connectionId,
@@ -125,15 +127,26 @@ function HandoffAccountLimits({
   return (
     <section aria-label="Account limits">
       <h3>Account</h3>
-      <p>
-        {account.status === 'restricted'
-          ? ACCOUNT_ADMIN_ONLY
-          : account.status === 'loading'
-            ? 'Reading account limits…'
-            : [account.planLabel, limit && allowanceLeftText(limit)]
-                .filter(Boolean)
-                .join(' · ') || 'Account limits not reported'}
-      </p>
+      {account.status === 'error' ? (
+        <p>
+          Couldn’t read account limits.{' '}
+          <Button variant="ghost" tone="link" onClick={account.retry}>
+            Retry
+          </Button>
+        </p>
+      ) : (
+        <p>
+          {account.status === 'unbound'
+            ? ACCOUNT_UNBOUND
+            : account.status === 'restricted'
+              ? ACCOUNT_ADMIN_ONLY
+              : account.status === 'loading'
+                ? 'Reading account limits…'
+                : [account.planLabel, limit && allowanceLeftText(limit)]
+                    .filter(Boolean)
+                    .join(' · ') || 'Account limits not reported'}
+        </p>
+      )}
     </section>
   );
 }
@@ -456,14 +469,12 @@ export function ConversationHandoffDialog({
           </div>
           {chatDetails && (
             <>
-              <HandoffAccountLimits
-                connectionId={
-                  where === 'current' && targetId
-                    ? executionTarget?.execution?.agentConnectionId
-                    : undefined
-                }
-                profileRef={executionTarget?.execution?.credentialProfileRef}
-              />
+              {where === 'current' && targetId && (
+                <HandoffAccountLimits
+                  connectionId={executionTarget?.execution?.agentConnectionId}
+                  profileRef={executionTarget?.execution?.credentialProfileRef}
+                />
+              )}
               <div className="page-columns">
                 <section>
                   <h3>Carries over</h3>

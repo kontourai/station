@@ -22,6 +22,11 @@ const seen = vi.hoisted(() => ({
   work: undefined as { sessionId: string; messages: ChatMessage[] } | undefined,
   usageConversation: undefined as string | undefined,
   transcriptFor: undefined as string | undefined,
+  chatDetails: true,
+}));
+vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () =>
+    new Set(seen.chatDetails ? ['chat-details'] : []),
 }));
 
 vi.mock('../../../contexts/ApiBaseContext', async (load) => ({
@@ -101,9 +106,10 @@ afterEach(() => {
   seen.work = undefined;
   seen.usageConversation = undefined;
   seen.transcriptFor = undefined;
+  seen.chatDetails = true;
 });
 
-test('Details shows the delegate’s own transcript, setup and usage', async () => {
+async function openDelegateDetails() {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <NavigationProvider>
@@ -124,15 +130,34 @@ test('Details shows the delegate’s own transcript, setup and usage', async () 
   // The sheet's chunk lands behind a pending "Details" surface; read the
   // dialog once its content has mounted.
   await screen.findByTestId('work');
-  const details = screen.getByRole('dialog', { name: 'Details' });
-  expect(seen.transcriptFor).toBe('delegate-thread');
-  expect(seen.work?.sessionId).toBe('delegate-thread');
-  expect(seen.work?.messages.map((message) => message.role)).toEqual([
-    'user',
-    'assistant',
-  ]);
-  expect(seen.work?.messages.at(-1)?.content).toContain('Audited.');
-  expect(seen.usageConversation).toBe('delegate-conversation');
+  return screen.getByRole('dialog', { name: 'Details' });
+}
+
+test.each([true, false])(
+  'with Chat details %s, Details reads the delegate’s own transcript and usage',
+  async (chatDetails) => {
+    seen.chatDetails = chatDetails;
+    await openDelegateDetails();
+    expect(seen.transcriptFor).toBe('delegate-thread');
+    expect(seen.work?.sessionId).toBe('delegate-thread');
+    expect(seen.work?.messages.map((message) => message.role)).toEqual([
+      'user',
+      'assistant',
+    ]);
+    expect(seen.work?.messages.at(-1)?.content).toContain('Audited.');
+    expect(seen.usageConversation).toBe('delegate-conversation');
+  },
+);
+
+test('with Chat details on, Setup names the delegate’s own engine and model', async () => {
+  const details = await openDelegateDetails();
   expect(details.textContent).toContain('gpt-5-codex');
   expect(details.textContent).toContain('Codex');
+});
+
+test('with Chat details off, the sheet keeps the classic shape: no redesigned Setup', async () => {
+  seen.chatDetails = false;
+  const details = await openDelegateDetails();
+  expect(details.textContent).not.toContain('Agent and model');
+  expect(details.textContent).not.toContain('gpt-5-codex');
 });

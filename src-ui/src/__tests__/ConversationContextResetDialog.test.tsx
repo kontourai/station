@@ -123,7 +123,9 @@ describe('ConversationContextResetDialog', () => {
     });
     renderDialog();
     expect(screen.getByText(/loses its tool state and approvals/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Start fresh' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Reset agent context' }),
+    );
     await vi.waitFor(() =>
       expect(reserve).toHaveBeenCalledWith(
         'http://station.test',
@@ -169,7 +171,9 @@ describe('ConversationContextResetDialog', () => {
     }
     reserve.mockRejectedValueOnce(refusal);
     renderDialog();
-    fireEvent.click(screen.getByRole('button', { name: 'Start fresh' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Reset agent context' }),
+    );
 
     await vi.waitFor(() =>
       expect(screen.getByRole('alert').textContent).toBe(
@@ -193,7 +197,9 @@ describe('ConversationContextResetDialog', () => {
       });
       status.mockReturnValue({ refetch });
       renderDialog();
-      fireEvent.click(screen.getByRole('button', { name: 'Start fresh' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Reset agent context' }),
+      );
       await screen.findByText(
         "Station couldn't confirm the reset. Check its status before continuing.",
       );
@@ -294,7 +300,9 @@ describe('ConversationContextResetDialog', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       'Stop or finish the current turn first.',
     );
-    expect(screen.queryByRole('button', { name: 'Start fresh' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Reset agent context' }),
+    ).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'Stop agent and reset' }),
     ).toBeNull();
@@ -361,7 +369,7 @@ describe('ConversationContextResetDialog', () => {
     reserve.mockRejectedValueOnce(new Error('not sent'));
     renderDialog();
     fireEvent.click(screen.getByRole('button', { name: 'Retry reset' }));
-    await screen.findByRole('button', { name: 'Start fresh' });
+    await screen.findByRole('button', { name: 'Reset agent context' });
     expect(
       (
         screen.getByRole('radio', {

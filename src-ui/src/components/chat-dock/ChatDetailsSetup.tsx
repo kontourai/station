@@ -162,11 +162,18 @@ export function ChatDetailsSetup({
               ? ACCOUNT_UNBOUND
               : account.status === 'restricted'
                 ? ACCOUNT_ADMIN_ONLY
-                : account.status === 'loading'
-                  ? 'Reading account limits…'
-                  : (account.planLabel ?? 'Not reported')
+                : account.status === 'error'
+                  ? 'Couldn’t read account limits.'
+                  : account.status === 'loading'
+                    ? 'Reading account limits…'
+                    : (account.planLabel ?? 'Not reported')
         }
       >
+        {account.status === 'error' && !stationName && (
+          <Button variant="ghost" tone="link" onClick={account.retry}>
+            Retry
+          </Button>
+        )}
         {account.planLabel && engine && !stationName && (
           <p>
             Same for every {engine} chat. Change in{' '}

@@ -21,14 +21,25 @@ export function useHostAuthorityObservation(enabled = true) {
   return { scope, authority };
 }
 
-export function useCanManageAccess(enabled = true) {
+/**
+ * Whether this Station's grant holds `access:manage`, read from the host
+ * authority: `pending` until the authority answers, so a caller can wait
+ * rather than tell an admin the answer is admin-only.
+ */
+export function useAccessManagement(
+  enabled = true,
+): 'pending' | 'allowed' | 'denied' {
   const { scope, authority } = useHostAuthorityObservation(enabled);
   const grant = authority.data?.grant;
-  return (
-    enabled &&
-    scope?.isCurrent() === true &&
-    authority.isSuccess &&
-    (grant?.kind === 'operator' ||
-      grant?.grantedScopes.includes('access:manage') === true)
-  );
+  if (!enabled || scope?.isCurrent() !== true || authority.isError)
+    return 'denied';
+  if (!authority.isSuccess) return 'pending';
+  return grant?.kind === 'operator' ||
+    grant?.grantedScopes.includes('access:manage') === true
+    ? 'allowed'
+    : 'denied';
+}
+
+export function useCanManageAccess(enabled = true) {
+  return useAccessManagement(enabled) === 'allowed';
 }

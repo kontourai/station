@@ -796,11 +796,14 @@ test.each([false, true])(
       fireEvent.click(chats);
       expect(chats.getAttribute('aria-expanded')).toBe('true');
     } else {
+      // The classic bar is known by its More dock actions menu. With no chat
+      // open there is nothing for Details to describe, so its gear is absent.
       expect(
-        await screen.findByRole('button', {
-          name: 'Open chat details',
-        }),
+        await screen.findByRole('button', { name: /^More dock actions/ }),
       ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Open chat details' }),
+      ).toBeNull();
       expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
     }
   },
