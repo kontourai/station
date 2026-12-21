@@ -1,5 +1,122 @@
 [
   {
+    "timestampUtc": "2026-12-21T10:47:17Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261221.1",
+    "sha": "9be4dd43a69d2cdc2e53f7982546a229518f55a0",
+    "artifactBuiltAt": "2026-12-21T09:47:45.509Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/50772375716",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 50772375716)"
+    ],
+    "changelog": {
+      "previousSha": "0512e9553f49b619eb4b748ff83474a7556904f8",
+      "groups": {
+        "feat": [
+          "[#6796](https://github.com/kontourai/station/pull/6796) feat(desktop): use the pinned local listener for native reads and plugin assets",
+          "[#6795](https://github.com/kontourai/station/pull/6795) feat(scripts): allow a bounded seed deadline for busy server scenarios"
+        ],
+        "fix": [],
+        "ci": [
+          "[#6797](https://github.com/kontourai/station/pull/6797) ci: check engine compatibility weekly and report gaps in affected-test selection"
+        ],
+        "docs": [],
+        "other": [
+          "[#6806](https://github.com/kontourai/station/pull/6806) perf(server): validate session projection sequences in one indexed query",
+          "[#6800](https://github.com/kontourai/station/pull/6800) perf(server): bound session snapshot recovery and reuse scratch folder checks",
+          "[#6807](https://github.com/kontourai/station/pull/6807) test(providers): exercise workspace and config paths on Windows",
+          "[#6803](https://github.com/kontourai/station/pull/6803) test(desktop): exercise Windows resource staging and argument forwarding",
+          "[#6799](https://github.com/kontourai/station/pull/6799) test(server): time authenticated identity during sustained streaming",
+          "[#6798](https://github.com/kontourai/station/pull/6798) perf(server): share concurrent session reads within the same authority and scope"
+        ]
+      },
+      "note": null,
+      "commitCount": 9
+    }
+  },
+  {
+    "timestampUtc": "2026-12-21T10:47:17Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261221.1",
+    "sha": "9be4dd43a69d2cdc2e53f7982546a229518f55a0",
+    "artifactBuiltAt": "2026-12-21T09:47:24.946Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/50772375716",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 50772375716)"
+    ],
+    "changelog": {
+      "previousSha": "0512e9553f49b619eb4b748ff83474a7556904f8",
+      "groups": {
+        "feat": [
+          "[#6796](https://github.com/kontourai/station/pull/6796) feat(desktop): use the pinned local listener for native reads and plugin assets",
+          "[#6795](https://github.com/kontourai/station/pull/6795) feat(scripts): allow a bounded seed deadline for busy server scenarios"
+        ],
+        "fix": [],
+        "ci": [
+          "[#6797](https://github.com/kontourai/station/pull/6797) ci: check engine compatibility weekly and report gaps in affected-test selection"
+        ],
+        "docs": [],
+        "other": [
+          "[#6806](https://github.com/kontourai/station/pull/6806) perf(server): validate session projection sequences in one indexed query",
+          "[#6800](https://github.com/kontourai/station/pull/6800) perf(server): bound session snapshot recovery and reuse scratch folder checks",
+          "[#6807](https://github.com/kontourai/station/pull/6807) test(providers): exercise workspace and config paths on Windows",
+          "[#6803](https://github.com/kontourai/station/pull/6803) test(desktop): exercise Windows resource staging and argument forwarding",
+          "[#6799](https://github.com/kontourai/station/pull/6799) test(server): time authenticated identity during sustained streaming",
+          "[#6798](https://github.com/kontourai/station/pull/6798) perf(server): share concurrent session reads within the same authority and scope"
+        ]
+      },
+      "note": null,
+      "commitCount": 9
+    }
+  },
+  {
+    "timestampUtc": "2026-12-21T09:49:04Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261221.50772375716",
+    "sha": "9be4dd43a69d2cdc2e53f7982546a229518f55a0",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/50772375716",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261221.50772375716 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "0512e9553f49b619eb4b748ff83474a7556904f8",
+      "groups": {
+        "feat": [
+          "[#6796](https://github.com/kontourai/station/pull/6796) feat(desktop): use the pinned local listener for native reads and plugin assets",
+          "[#6795](https://github.com/kontourai/station/pull/6795) feat(scripts): allow a bounded seed deadline for busy server scenarios"
+        ],
+        "fix": [],
+        "ci": [
+          "[#6797](https://github.com/kontourai/station/pull/6797) ci: check engine compatibility weekly and report gaps in affected-test selection"
+        ],
+        "docs": [],
+        "other": [
+          "[#6806](https://github.com/kontourai/station/pull/6806) perf(server): validate session projection sequences in one indexed query",
+          "[#6800](https://github.com/kontourai/station/pull/6800) perf(server): bound session snapshot recovery and reuse scratch folder checks",
+          "[#6807](https://github.com/kontourai/station/pull/6807) test(providers): exercise workspace and config paths on Windows",
+          "[#6803](https://github.com/kontourai/station/pull/6803) test(desktop): exercise Windows resource staging and argument forwarding",
+          "[#6799](https://github.com/kontourai/station/pull/6799) test(server): time authenticated identity during sustained streaming",
+          "[#6798](https://github.com/kontourai/station/pull/6798) perf(server): share concurrent session reads within the same authority and scope"
+        ]
+      },
+      "note": null,
+      "commitCount": 9
+    }
+  },
+  {
     "timestampUtc": "2026-12-21T03:27:56Z",
     "channel": "nightly-desktop",
     "version": "0.2.0-nightly.20261221",
