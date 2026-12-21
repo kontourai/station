@@ -135,6 +135,9 @@ struct Asset<'a> {
     path: &'a str,
     port: u16,
     mime: &'static str,
+    /// The webview named a host-enrolled Station's pinned origin (#6019):
+    /// `https://127.0.0.1:<port>`, not the supervised plain server.
+    pinned: bool,
 }
 
 fn admit(request: &Request<Vec<u8>>) -> Option<Asset<'_>> {
@@ -175,6 +178,10 @@ fn admit(request: &Request<Vec<u8>>) -> Option<Asset<'_>> {
         .split_once("&capability=")
         .map_or(query, |(port, _)| port)
         .strip_prefix("port=")?;
+    let (port, pinned) = match port.strip_suffix("&transport=pinned") {
+        Some(port) => (port, true),
+        None => (port, false),
+    };
     let parsed = port.parse::<u16>().ok()?;
     if parsed == 0 || port != parsed.to_string() {
         return None;
@@ -183,6 +190,7 @@ fn admit(request: &Request<Vec<u8>>) -> Option<Asset<'_>> {
         path,
         port: parsed,
         mime,
+        pinned,
     })
 }
 
@@ -211,7 +219,10 @@ fn deliver(
 ) -> Response<Vec<u8>> {
     deliver_to(
         request,
-        |port| {
+        |port, pinned| {
+            if pinned {
+                return Err(());
+            }
             // Destination comes only from the supervised port, never from a renderer host.
             authorize(port).map(|credential| {
                 (
@@ -228,16 +239,20 @@ fn deliver(
 /// port, or the pinned listener of a host-enrolled Station (#6019).
 fn deliver_to(
     request: &Request<Vec<u8>>,
-    authorize: impl FnOnce(u16) -> Result<(zeroize::Zeroizing<String>, ConsumerTarget), ()>,
+    authorize: impl FnOnce(u16, bool) -> Result<(zeroize::Zeroizing<String>, ConsumerTarget), ()>,
     still_current: impl FnOnce() -> bool,
 ) -> Response<Vec<u8>> {
     let refused = || reply(403, "text/plain", Vec::new());
     let Some(asset) = admit(request) else {
         return refused();
     };
-    let Ok((credential, target)) = authorize(asset.port) else {
+    let Ok((credential, target)) = authorize(asset.port, asset.pinned) else {
         return refused();
     };
+    // The transport the webview named is the one the owner was bound for.
+    if target.is_pinned() != asset.pinned {
+        return refused();
+    }
     let Some(endpoint) = target.url(asset.path) else {
         return refused();
     };
@@ -415,10 +430,15 @@ pub(super) fn handle(
     let pinned = std::cell::RefCell::new(None);
     deliver_to(
         &request,
-        |port| {
+        |port, pinned_transport| {
             // A host-enrolled Station's bundles come only from its pinned
-            // listener, under the binding beside its exact credential.
-            if let Some(owner) = pinned_owner(app, port)? {
+            // listener, under the binding beside its exact credential, and
+            // only when the webview named its pinned origin. A plain request
+            // never reaches a pinned owner, and a pinned request never
+            // reaches the supervised plain server on the same port.
+            let pinned_binding = pinned_owner(app, port);
+            if pinned_transport {
+                let owner = pinned_binding?.ok_or(())?;
                 let credential = zeroize::Zeroizing::new(
                     super::credential_entry(&owner.reference)
                         .map_err(|_| ())?
@@ -439,6 +459,9 @@ pub(super) fn handle(
                 }
                 *pinned.borrow_mut() = Some((port, owner));
                 return Ok((credential, ConsumerTarget::pinned(host)));
+            }
+            if !matches!(pinned_binding, Ok(None)) {
+                return Err(());
             }
             let owner = binding(app, port)?;
             // Bundles are fetched over plain loopback HTTP.
@@ -1029,17 +1052,65 @@ mod tests {
         let target = pinned_target(&enrolled, "https://127.0.0.1:1");
         let gate = RequestGate::new();
         let request = request(&format!(
-            "/api/plugins/probe/bundle.js?port=1234&capability={}",
+            "/api/plugins/probe/bundle.js?port=1234&transport=pinned&capability={}",
             gate.capability()
         ));
         let credential = || zeroize::Zeroizing::new(enrolled.credential.clone());
 
-        let response = deliver_to(&request, |_| Ok((credential(), target.clone())), || true);
+        let response = deliver_to(
+            &request,
+            |port, pinned| {
+                assert_eq!((port, pinned), (1234, true));
+                Ok((credential(), target.clone()))
+            },
+            || true,
+        );
         assert_eq!(response.status(), 200);
         assert_eq!(response.body().as_slice(), b"/* desktop-host */");
 
         // An owner that changed during the fetch gets nothing.
-        let response = deliver_to(&request, |_| Ok((credential(), target.clone())), || false);
+        let response = deliver_to(
+            &request,
+            |_, _| Ok((credential(), target.clone())),
+            || false,
+        );
+        assert_eq!(response.status(), 403);
+
+        // A pinned request is never served from a plain target, and the
+        // ordinary entry point refuses a pinned request outright.
+        let response = deliver_to(
+            &request,
+            |port, _| {
+                Ok((
+                    credential(),
+                    ConsumerTarget::plain(&format!("http://127.0.0.1:{port}")),
+                ))
+            },
+            || true,
+        );
+        assert_eq!(response.status(), 403);
+        assert_eq!(
+            deliver(
+                &request,
+                |_| panic!("a pinned request reached the plain owner"),
+                || true
+            )
+            .status(),
+            403
+        );
+        // A plain request is never served from a pinned target.
+        let plain_request = super::tests::request(&format!(
+            "/api/plugins/probe/bundle.js?port=1234&capability={}",
+            gate.capability()
+        ));
+        let response = deliver_to(
+            &plain_request,
+            |_, pinned| {
+                assert!(!pinned);
+                Ok((credential(), target.clone()))
+            },
+            || true,
+        );
         assert_eq!(response.status(), 403);
 
         // A plain listener on the pinned port hears no request.
@@ -1049,12 +1120,31 @@ mod tests {
             .on_port(port);
         let response = deliver_to(
             &request,
-            |_| Ok((credential(), ConsumerTarget::pinned(host))),
+            |_, _| Ok((credential(), ConsumerTarget::pinned(host))),
             || true,
         );
         assert_eq!(response.status(), 403);
         let text = String::from_utf8_lossy(&received.join().unwrap()).to_lowercase();
         assert!(!text.contains(&enrolled.credential.to_lowercase()));
         assert!(!text.contains("authorization") && !text.contains("/api/plugins"));
+    }
+
+    #[test]
+    fn admit_reads_the_pinned_transport_only_in_its_one_position() {
+        let pinned = request("/api/plugins/demo/bundle.js?port=4100&transport=pinned&capability=x");
+        let asset = admit(&pinned).unwrap();
+        assert_eq!((asset.port, asset.pinned), (4100, true));
+        let plain = request("/api/plugins/demo/bundle.js?port=4100&capability=x");
+        let asset = admit(&plain).unwrap();
+        assert_eq!((asset.port, asset.pinned), (4100, false));
+        for refused in [
+            "/api/plugins/demo/bundle.js?transport=pinned&port=4100&capability=x",
+            "/api/plugins/demo/bundle.js?port=4100&transport=plain&capability=x",
+            "/api/plugins/demo/bundle.js?port=4100&transport=pinned&transport=pinned&capability=x",
+            "/api/plugins/demo/bundle.js?port=04100&transport=pinned&capability=x",
+            "/api/plugins/demo/bundle.js?port=0&transport=pinned&capability=x",
+        ] {
+            assert!(admit(&request(refused)).is_none(), "{refused}");
+        }
     }
 }

@@ -329,6 +329,119 @@ describe('Desktop installed plugin delivery', () => {
   );
 });
 
+describe('Desktop delivery for a host-enrolled Station on this computer (#6019)', () => {
+  const PINNED = 'https://127.0.0.1:43125';
+  const capability = 'C'.repeat(43);
+
+  test('loads installed CSS and JavaScript through the pinned transport, with no device grant', async () => {
+    const convertFileSrc = vi.fn(() => 'station-plugin://localhost/');
+    vi.stubGlobal('__TAURI_INTERNALS__', { convertFileSrc });
+    vi.stubGlobal('__STATION_PLUGIN_CAPABILITY__', capability);
+    const fetchMock = stubInventory();
+    const activatePlugin = vi.fn();
+    const registry = new PluginRegistry(
+      Promise.resolve({ platform: 'tauri', activatePlugin }),
+    );
+    // The saved Station is not this desktop's supervised service, and no
+    // remote-bundle consent was given.
+    registry.setApiBase(PINNED, 'this-computer', {
+      remoteProfile: true,
+      pinnedLocal: true,
+    });
+    const settled = registry.reload();
+    const css = await vi.waitFor(() => {
+      const link = document.head.querySelector<HTMLLinkElement>(
+        'link[data-station-plugin]',
+      );
+      if (!link) throw new Error('Pinned stylesheet was not appended');
+      return link;
+    });
+    expect(css.href).toBe(
+      `station-plugin://localhost/api/plugins/demo-layout/bundle.css?port=43125&transport=pinned&capability=${capability}`,
+    );
+    css.dispatchEvent(new Event('load'));
+    const activate = vi.fn();
+    const script = await completeBundleLoad(() => {
+      window.__station_ai_plugins = {
+        'demo-layout': { activate, components: { 'pinned-pane': () => null } },
+      };
+    });
+    expect(script.src).toBe(
+      `station-plugin://localhost/api/plugins/demo-layout/bundle.js?port=43125&transport=pinned&capability=${capability}`,
+    );
+    expect(script.textContent).toBe('');
+    expect(await settled).toBe('ready');
+    expect(registry.hasLayout('pinned-pane')).toBe(true);
+    // The webview fetched only the inventory, through the native broker;
+    // the bundle bytes came through the desktop host.
+    expect(fetchMock.mock.calls.map(([input]) => input.toString())).toEqual([
+      `${PINNED}/api/plugins`,
+    ]);
+    // No device ports: the plugin is activated as any other, not as a
+    // supervised local bundle.
+    expect(activatePlugin).not.toHaveBeenCalled();
+    expect(activate).toHaveBeenCalledWith({ apiBase: PINNED });
+    // Drafts stay refused on the desktop.
+    expect(await registry.executesBundlesInProcess()).toBe(false);
+  });
+
+  test.each([
+    // An ordinary remote profile on an HTTPS loopback origin.
+    [PINNED, { remoteProfile: true, pinnedLocal: false }],
+    // The pinned flag on an origin that is not an enrolled loopback origin.
+    ['https://example.com:43125', { remoteProfile: true, pinnedLocal: true }],
+    ['https://localhost:43125', { remoteProfile: true, pinnedLocal: true }],
+    ['http://127.0.0.1:43125', { remoteProfile: true, pinnedLocal: true }],
+  ] as const)(
+    'keeps %s with %o behind remote consent and loads nothing',
+    async (apiBase, options) => {
+      const convertFileSrc = vi.fn(() => 'station-plugin://localhost/');
+      vi.stubGlobal('__TAURI_INTERNALS__', { convertFileSrc });
+      vi.stubGlobal('__STATION_PLUGIN_CAPABILITY__', capability);
+      const fetchMock = stubInventory();
+      const registry = new PluginRegistry(
+        Promise.resolve({ platform: 'tauri' }),
+      );
+      registry.setApiBase(apiBase, 'saved', options);
+      expect(await registry.reload()).toBe('degraded');
+      expect(registry.getLoadStatus().failure).toBe('remote-isolation');
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(convertFileSrc).not.toHaveBeenCalled();
+      expect(document.head.querySelector('[data-station-plugin]')).toBeNull();
+    },
+  );
+
+  test('never names the pinned transport for a supervised or unflagged origin', async () => {
+    const convertFileSrc = vi.fn(() => 'station-plugin://localhost/');
+    vi.stubGlobal('__TAURI_INTERNALS__', { convertFileSrc });
+    vi.stubGlobal('__STATION_PLUGIN_CAPABILITY__', capability);
+    stubInventory();
+    // A local (non-remote) profile on the HTTPS origin without the flag:
+    // the supervised path refuses an HTTPS origin.
+    const registry = new PluginRegistry(Promise.resolve({ platform: 'tauri' }));
+    registry.setApiBase(PINNED, 'local', { allowRemoteBundles: true });
+    expect(await registry.reload()).toBe('degraded');
+    expect(registry.getLoadStatus().failedPluginNames).toEqual(['demo-layout']);
+    expect(document.head.querySelector('[data-station-plugin]')).toBeNull();
+  });
+
+  test('the pinned flag means nothing outside the desktop shell', async () => {
+    const fetchMock = stubInventory();
+    const registry = new PluginRegistry(
+      Promise.resolve({ platform: 'web' as const }),
+    );
+    registry.setApiBase(PINNED, 'browser', {
+      remoteProfile: true,
+      pinnedLocal: true,
+    });
+    await registry.reload();
+    expect(
+      fetchMock.mock.calls.map(([input]) => input.toString()),
+    ).not.toContain(`${PINNED}/api/plugins/demo-layout/bundle.js`);
+    expect(document.head.querySelector('[data-station-plugin]')).toBeNull();
+  });
+});
+
 describe('cross-origin plugin bundles', () => {
   test.each([false, true])(
     'refuses installed bytes even with remote consent %s and a shell nonce',
