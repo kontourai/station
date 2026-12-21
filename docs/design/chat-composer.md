@@ -796,7 +796,7 @@ that imports the chat. The dock binds the imported id to that same peer, even
 if this browser also has a direct Device sign-in. The first turn goes through
 the tab's durable sender and the relay `chat` leaf.
 
-With **Parallel worktree changes** enabled on the source and **Paired Station
+With **Paired Station
 chats** on both Stations, choose **Review last turn’s patch**. Read the diff,
 check for private data and select **Include patch as context**. Review reads
 the captured baseline and settle snapshots for the latest completed turn.

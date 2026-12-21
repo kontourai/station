@@ -6278,7 +6278,7 @@ See the [client](../../packages/sdk/src/client/checkpoint-restore.ts),
 [restore service](../../src-server/services/checkpoints/checkpoint-restore.ts),
 and [confirmation UI](../../src-ui/src/components/chat/CheckpointRestoreButton.tsx).
 
-With the Parallel worktree changes preview enabled, pass `'undo'` as the
+Pass `'undo'` as the
 fifth argument to preview Undo turn changes. An Undo preview has
 `undoTurn: true` and requires the workspace tree to match the turn's settle
 checkpoint. Confirm through the same restore client.

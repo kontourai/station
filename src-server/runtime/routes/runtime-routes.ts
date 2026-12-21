@@ -8461,18 +8461,6 @@ export function configureRuntimeRoutes(
   // turn-checkpoint-capture.ts). The read-only list route stays available
   // at any flag state; it serves the index truthfully (empty when capture
   // never ran).
-  const parallelWorktreePreview = context.featurePreviews.bind({
-    id: 'parallel-worktree',
-    label: 'Parallel worktree changes',
-    description:
-      'Check active worktrees for overlapping files and review or undo a turn’s workspace changes.',
-  });
-  const requireParallelWorktreePreview = () =>
-    requireFeaturePreview(
-      parallelWorktreePreview,
-      'parallel-worktree',
-      'Parallel worktree changes',
-    );
   const checkpointHome = context.configLoader.getProjectHomeDir();
   const checkpointIndexStore = new CheckpointIndexStore(checkpointHome);
   const chatWorkspacePreview = context.featurePreviews.chatWorkspace;
@@ -8483,7 +8471,6 @@ export function configureRuntimeRoutes(
       'chat-workspace',
       'Chat workspace',
     );
-    requireParallelWorktreePreview();
   };
   const checkpointRefStore = new CheckpointRefStore();
   const checkpointRetentionService = new CheckpointRetentionService(
@@ -10031,22 +10018,13 @@ export function configureRuntimeRoutes(
           threadId,
         ),
       automationChatHold,
-      workspaceCollisionWarnings: async (threadId, authority) => {
-        requireParallelWorktreePreview();
-        const warnings =
-          await context.orchestrationService.readWorkspaceFileCollisionWarnings(
-            threadId,
-            authority,
-          );
-        requireParallelWorktreePreview();
-        return warnings;
-      },
-      readTurnCheckpointDiff: async (input) => {
-        requireParallelWorktreePreview();
-        const patch = await checkpointRestoreService.readTurnDiff(input);
-        requireParallelWorktreePreview();
-        return patch;
-      },
+      workspaceCollisionWarnings: (threadId, authority) =>
+        context.orchestrationService.readWorkspaceFileCollisionWarnings(
+          threadId,
+          authority,
+        ),
+      readTurnCheckpointDiff: (input) =>
+        checkpointRestoreService.readTurnDiff(input),
       turnPatchComments: {
         store: turnPatchComments,
         readPatch: async (input) => {
@@ -10055,36 +10033,23 @@ export function configureRuntimeRoutes(
         },
         requirePreview: requireTurnPatchComments,
       },
-      previewThreadCheckpointRestore: async (input) => {
-        if (input.phase === 'undo') requireParallelWorktreePreview();
-        const preview = await checkpointRestoreService.preview(input);
-        if (preview.undoTurn) requireParallelWorktreePreview();
-        return preview;
-      },
+      previewThreadCheckpointRestore: (input) =>
+        checkpointRestoreService.preview(input),
       restoreThreadCheckpoint: async (input) => {
-        const { repoRoot, undoTurn } = checkpointRestoreService.restoreBinding(
+        const { repoRoot } = checkpointRestoreService.restoreBinding(
           input.previewId,
           input.ownerKey,
         );
-        if (undoTurn) requireParallelWorktreePreview();
         const identity = await resolveWorkspaceIdentity(repoRoot);
         if (identity.kind !== 'git')
           throw new Error('workspace_checkpoint_unsupported');
         return context.orchestrationService.runWorkspaceRestore(
           identity.key,
-          () => {
-            if (undoTurn) requireParallelWorktreePreview();
-            return checkpointRestoreService.restore({
+          () =>
+            checkpointRestoreService.restore({
               ...input,
-              isAuthorized: () =>
-                input.isAuthorized?.() !== false &&
-                (!undoTurn ||
-                  parallelWorktreePreview.select({
-                    enabled: () => true,
-                    disabled: () => false,
-                  })),
-            });
-          },
+              isAuthorized: () => input.isAuthorized?.() !== false,
+            }),
         );
       },
       listCheckpointRestoreEvents: (threadId) =>
@@ -14387,24 +14352,13 @@ export function configureRuntimeRoutes(
       previewGeneration: () =>
         context.featurePreviews.generation('paired-station-chats'),
       handoff: {
-        patchPreview: parallelWorktreePreview,
         readPatch: async (c, input) => {
-          const generation =
-            context.featurePreviews.generation('parallel-worktree');
           const current = () => {
             const authority = conversationReadAuthorityForContext(c);
-            return (
-              generation ===
-                context.featurePreviews.generation('parallel-worktree') &&
-              parallelWorktreePreview.select({
-                enabled: () => true,
-                disabled: () => false,
-              }) &&
-              context.orchestrationService.canUserMutateSession(
-                input.threadId,
-                authority.userId,
-                authority.tenantExecutionContext,
-              )
+            return context.orchestrationService.canUserMutateSession(
+              input.threadId,
+              authority.userId,
+              authority.tenantExecutionContext,
             );
           };
           if (!current()) return undefined;

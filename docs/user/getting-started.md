@@ -755,7 +755,7 @@ The new chat starts with a text copy of recent messages. Its first request
 is your draft or a short catch-up request. The original chat, files and
 provider credentials stay here. The picker lists uncommitted changes and
 unpushed commits. Commit and push first if you need them on the other machine.
-With **Parallel worktree changes** enabled, you can also
+You can also
 [share the last turn’s patch as context](https://github.com/kontourai/station/blob/main/docs/user/workspace-checkpoints.md#share-a-patch-with-a-paired-station).
 Review it for private data before including it. The other checkout stays unchanged.
 

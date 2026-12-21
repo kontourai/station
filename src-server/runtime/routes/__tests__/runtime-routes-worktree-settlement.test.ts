@@ -2147,7 +2147,7 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
   });
 
   test('collision reads require the preview and show only readable active worktrees in the same Project', async () => {
-    const { store, orchestration, call, previews } = await setup();
+    const { store, orchestration, call } = await setup();
     const repo = createRepository();
     const now = new Date().toISOString();
     const startWriter = (
@@ -2206,11 +2206,6 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     ]);
     const view = (id: string) =>
       `/api/orchestration/sessions/${id}?view=workspace-collisions-v1`;
-    expect(await call(OPERATE, 'GET', view('subject'))).toMatchObject({
-      status: 404,
-      json: { code: 'feature_preview_disabled' },
-    });
-    await previews.setEnabled('parallel-worktree', true);
     expect(await call(OPERATE, 'GET', view('private'))).toEqual({
       status: 404,
       json: { success: false, error: 'Session not found' },
@@ -2260,11 +2255,6 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     git(repo, 'config', 'diff.noprefix', 'true');
     const checkpoints = `/api/orchestration/sessions/${threadId}/checkpoints`;
     const diff = `${checkpoints}?diff=${turnId}`;
-    expect(await call(OPERATE, 'GET', diff)).toMatchObject({
-      status: 404,
-      json: { code: 'feature_preview_disabled' },
-    });
-    await previews.setEnabled('parallel-worktree', true);
     const mutation = vi.spyOn(orchestration, 'canUserMutateSession');
     mutation.mockReturnValueOnce(false);
     expect(await call(OPERATE, 'GET', checkpoints)).toMatchObject({
@@ -2366,13 +2356,6 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
         previewId: preview.json.data.previewId,
         expectedCurrentTreeSha: preview.json.data.currentTreeSha,
       });
-    await previews.setEnabled('parallel-worktree', false);
-    expect(await confirm()).toMatchObject({
-      status: 404,
-      json: { code: 'feature_preview_disabled' },
-    });
-    expect(readFileSync(file, 'utf8')).toBe('settle\n');
-    await previews.setEnabled('parallel-worktree', true);
     const recheck = vi
       .spyOn(orchestration, 'canUserMutateSession')
       .mockReturnValueOnce(true)

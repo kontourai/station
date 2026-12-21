@@ -42,10 +42,12 @@ export function TurnChanges({
     { enabled: allowed },
     scope,
   );
+  // Older hosts refuse these reads while their former `parallel-worktree`
+  // preview is off. Drop this check when those hosts age out.
   const enabled =
     allowed &&
-    previews.data?.some(
-      (preview) => preview.id === 'parallel-worktree' && preview.enabled,
+    previews.data?.every(
+      (preview) => preview.id !== 'parallel-worktree' || preview.enabled,
     ) === true;
   const [expanded, setExpanded] = useState(false);
   const patch =

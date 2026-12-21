@@ -129,10 +129,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   getJson: vi.fn(),
   useFeaturePreviewsQuery: () => ({
-    data: [
-      { id: 'parallel-worktree', enabled: true },
-      { id: 'session-goals', enabled: true },
-    ],
+    data: [{ id: 'session-goals', enabled: true }],
   }),
   useCodingDiffQuery: (location?: {
     projectSlug: string;

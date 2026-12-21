@@ -2138,7 +2138,6 @@ use the same status and carry the observation in `metadata.answerability`.
 
 ### Parallel worktree changes
 
-Enable `parallel-worktree` under **Settings → Advanced → Feature previews**.
 `GET /api/orchestration/sessions/:threadId?view=workspace-collisions-v1`
 returns `data.workspaceFileCollisions`, a list of `{otherSessionId, paths}`
 for overlaps with readable active Sessions in separate worktrees of the

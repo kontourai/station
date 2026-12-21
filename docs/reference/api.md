@@ -88,8 +88,7 @@ unconfirmed import. The destination starts a new Session on the next turn.
 No running provider process, checkout or credentials move.
 
 To review a patch, send the same selection with `reviewKey` in place of
-`idempotencyKey` and omit `checkpointDigest`. With **Parallel worktree changes**
-enabled on the sender, this returns `data: { digest, patch }` for the last
+`idempotencyKey` and omit `checkpointDigest`. This returns `data: { digest, patch }` for the last
 completed turn without importing anything. Review the text before sharing.
 Use that key as `idempotencyKey` and that digest as `checkpointDigest` to send.
 The receiver must advertise `conversationStationCheckpoint` and return the

@@ -319,12 +319,6 @@ export const test = mergeTests(authenticatedTest, auditedTest).extend<{
             environment: stationEnvironment,
             logFile: testInfo.outputPath('source-checkpoints.log'),
           });
-          await stationJson(
-            source,
-            '/api/feature-previews/parallel-worktree',
-            'PUT',
-            { enabled: true },
-          );
           const workingDirectory = join(
             stationRootForLiveHome(source.home),
             'source-work',

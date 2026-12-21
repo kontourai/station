@@ -459,9 +459,11 @@ function WorkspaceCollisionNotice({
 }) {
   const [expanded, setExpanded] = useState(false);
   const previews = useFeaturePreviewsQuery(apiBase, undefined, scope);
+  // Older hosts refuse these reads while their former `parallel-worktree`
+  // preview is off. Drop this check when those hosts age out.
   const enabled =
-    previews.data?.some(
-      (preview) => preview.id === 'parallel-worktree' && preview.enabled,
+    previews.data?.every(
+      (preview) => preview.id !== 'parallel-worktree' || preview.enabled,
     ) === true;
   const collisions = useQuery({
     queryKey: [

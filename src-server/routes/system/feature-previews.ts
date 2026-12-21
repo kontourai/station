@@ -87,6 +87,14 @@ const TRANSITIONAL_PREVIEWS = [
     enabled: true,
     transitional: true,
   },
+  {
+    id: 'parallel-worktree',
+    label: 'Parallel worktree changes',
+    description:
+      'Now part of Station, so it stays on. Turn diffs, Undo and overlapping files show in checkpoint details.',
+    enabled: true,
+    transitional: true,
+  },
 ] as const;
 
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */
