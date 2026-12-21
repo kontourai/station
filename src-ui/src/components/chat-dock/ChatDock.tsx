@@ -2854,7 +2854,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       void refetchInventory({ cancelRefetch: false });
   }, [chatWorkspace, refetchInventory, sideChatsEnabled]);
   const [renameTrigger, setRenameTrigger] = useState<HTMLElement | null>(null);
-  const continueInProjectEnabled = previewFlags.has('continue-in-project');
   // #5869: a new Task from a held chat would carry its content into another
   // Task; so would saving it to a Project.
   const turnIntoTaskOffered = Boolean(
@@ -2919,7 +2918,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     return snapshot;
   };
   const saveToProject =
-    turnIntoTask && continueInProjectEnabled
+    turnIntoTask
       ? async () => {
           if (!activeSession || !requestAuthority) return;
           const action = await import('../../lib/continue-in-project').catch(
@@ -5178,7 +5177,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             onSelect: saveToProject,
           },
         ]
-      : turnIntoTaskOffered && continueInProjectEnabled && automationHeldReason
+      : turnIntoTaskOffered && automationHeldReason
         ? [
             {
               key: 'continue-in-project',
@@ -5316,7 +5315,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 withheld: {
                   reason: automationHeldReason,
                   turnIntoTask: true,
-                  saveToProject: continueInProjectEnabled,
+                  saveToProject: true,
                 },
               }
             : {}),
@@ -7861,9 +7860,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                       chatWorkspace ? setLatestFork : undefined
                                     }
                                     transcriptSnapshotRef={
-                                      (continueInProjectEnabled ||
-                                        sideChatsEnabled ||
-                                        putInOrbitEnabled) &&
                                       hostConversation
                                         ? transcriptSnapshotRef
                                         : undefined

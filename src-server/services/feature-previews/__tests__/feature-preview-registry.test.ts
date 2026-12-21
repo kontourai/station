@@ -116,7 +116,6 @@ describe('FeaturePreviewRegistry', () => {
         id: 'integration-content-trust',
         enabled: false,
       }),
-      expect.objectContaining({ id: 'continue-in-project', enabled: false }),
       expect.objectContaining({ id: 'prompt-links', enabled: false }),
       expect.objectContaining({
         id: 'engine-launch-settings',
@@ -163,7 +162,6 @@ describe('FeaturePreviewRegistry', () => {
         id: 'integration-content-trust',
         enabled: false,
       }),
-      expect.objectContaining({ id: 'continue-in-project', enabled: false }),
       expect.objectContaining({ id: 'prompt-links', enabled: false }),
       expect.objectContaining({
         id: 'engine-launch-settings',
@@ -313,7 +311,6 @@ describe('FeaturePreviewRegistry', () => {
         id: 'integration-content-trust',
         enabled: false,
       }),
-      expect.objectContaining({ id: 'continue-in-project', enabled: false }),
       expect.objectContaining({ id: 'prompt-links', enabled: false }),
       expect.objectContaining({
         id: 'engine-launch-settings',

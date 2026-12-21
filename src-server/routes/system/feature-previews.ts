@@ -69,6 +69,16 @@ const TRANSITIONAL_PREVIEWS = [
     enabled: true,
     transitional: true,
   },
+  // Retired 2026-12-21 (every preview but Chat workspace). An older client
+  // shows each of these controls only while its preview reads as on.
+  {
+    id: 'continue-in-project',
+    label: 'Save to Project',
+    description:
+      'Now part of Station, so it stays on. Save to Project is in a chat’s More menu.',
+    enabled: true,
+    transitional: true,
+  },
 ] as const;
 
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */

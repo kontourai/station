@@ -291,6 +291,7 @@ describe('feature preview routes', () => {
       'visual-skills',
       'inbox-task-questions',
       'project-library',
+      'continue-in-project',
     ]);
     expect(catalog).toMatchObject({
       success: true,
