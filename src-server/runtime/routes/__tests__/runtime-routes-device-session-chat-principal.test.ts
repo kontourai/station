@@ -559,6 +559,16 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       searchCleanup.push(() =>
         runEveryStep([
           () => runtimeSearch?.close(),
+          async () => {
+            if (!runtimeSearch) return;
+            // Runtime search closes its Task reader. Join the same transcript
+            // reader it acquired from Orchestration before shutdown checks it.
+            const reader = orchestration!.createIsolatedTranscriptSearch();
+            const result = await reader.close();
+            if (result.state === 'winding-down')
+              await expect.poll(() => reader.inspect().phase).toBe('closed');
+            else expect(result.state).toBe('closed');
+          },
           () => orchestration!.shutdown(),
           () => expect.poll(() => store.close().kind).toBe('closed'),
         ]),
