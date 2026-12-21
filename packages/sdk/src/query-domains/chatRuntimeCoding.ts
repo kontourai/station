@@ -304,6 +304,7 @@ export function useCodingFilesQuery(
     () => fetchCodingFiles(location!, apiBase),
     {
       enabled: isCodingLocation(location) && (config?.enabled ?? true),
+      retry: config?.retry,
       staleTime: config?.staleTime,
       gcTime: config?.gcTime,
     },

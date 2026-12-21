@@ -10,6 +10,7 @@ import { previewProjectWorkspaceFile } from '@kontourai/station-sdk/workspace-fi
 import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { copyToClipboard } from '../../lib/clipboard';
+import { stationViewReadQueryOptions } from '../../lib/queryDefaults';
 import { useCodingFilesContext } from '../../providers/context/CodingFilesContextProvider';
 import { Button } from '../Button';
 import { LazyBoundary } from '../LazyBoundary';
@@ -219,7 +220,11 @@ export function FileTreePanel({
     () => ({ projectSlug, workingDir }),
     [projectSlug, workingDir],
   );
-  const files = useCodingFilesQuery(location, apiBase);
+  const files = useCodingFilesQuery(
+    location,
+    apiBase,
+    stationViewReadQueryOptions,
+  );
   const tree = files.data ?? EMPTY_TREE;
   const loadError = useRetainedReadFailure(files, { held: true });
   const loading = files.isLoading && !loadError;

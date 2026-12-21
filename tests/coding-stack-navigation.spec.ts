@@ -555,6 +555,37 @@ test.describe('Coding stack — phone (390px)', () => {
     await seed(page);
   });
 
+  test('Files explains a refused folder without repeating the read or offering edits', async ({
+    page,
+  }) => {
+    await seedFileReview(page);
+    let reads = 0;
+    await page.route('**/api/coding/files?**', (route) => {
+      if (route.request().method() !== 'GET')
+        return rejectUnexpectedFixtureRequest(route);
+      reads++;
+      return route.fulfill({
+        status: 403,
+        json: {
+          success: false,
+          code: 'outside-project',
+          error: 'Outside Project',
+        },
+      });
+    });
+    await landOnChat(page);
+    await openCodingView(page, 'Files');
+    const pane = drillInPage(page);
+    await expect(pane.getByRole('alert')).toContainText(
+      'Choose a folder in this Project',
+    );
+    expect(reads).toBe(1);
+    await expect(pane.getByRole('button', { name: 'Retry' })).toHaveCount(0);
+    await expect(
+      pane.getByRole('button', { name: 'New file or folder' }),
+    ).toHaveCount(0);
+  });
+
   test('Files keeps folder and file touches separate and returns focus from actions', async ({
     page,
   }) => {
