@@ -7954,7 +7954,9 @@ function projectFactoryScreens(): Screen[] {
           async afterGoto(page) {
             const section = page.locator('#section-open-factory');
             if (!enabled) {
-              await expect(page.locator('#section-workspace')).toBeVisible();
+              await expect(
+                page.getByText('Factory inspection is off', { exact: true }),
+              ).toBeVisible();
               await expect(section).toHaveCount(0);
               await expect(
                 page.getByRole('link', { name: 'Factory', exact: true }),
@@ -8137,7 +8139,9 @@ function factoryRehearsalScreens(): Screen[] {
           async afterGoto(page) {
             const section = page.locator('#section-open-factory-runs');
             if (mode === 'off') {
-              await expect(page.locator('#section-workspace')).toBeVisible();
+              await expect(
+                page.getByText('Factory runs is off', { exact: true }),
+              ).toBeVisible();
               await expect(section).toHaveCount(0);
               await expect(
                 page.getByRole('link', { name: 'Factory runs', exact: true }),
