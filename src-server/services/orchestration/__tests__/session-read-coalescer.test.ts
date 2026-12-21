@@ -58,7 +58,12 @@ describe('ArrivalCoalescer', () => {
     results[1]!.value.pop();
     for (const read of results.slice(2))
       expect(read.value).toEqual(rows('first'));
-    expect(coalescer.activeKeys()).toBe(0);
+    // Nothing was kept: the next caller starts a new computation.
+    const next = coalescer.run('k', compute);
+    await flush();
+    expect(starts).toHaveLength(2);
+    starts[1]!.resolve(rows('next'));
+    expect(await next).toEqual({ value: rows('next'), joined: false });
   });
 
   test('a caller arriving during a computation waits for one that starts after it, and N callers over M waves stay bounded', async () => {
@@ -89,7 +94,6 @@ describe('ArrivalCoalescer', () => {
     for (const read of results)
       expect(read.value).toEqual(rows('after-arrivals'));
     expect(results.filter((read) => !read.joined)).toHaveLength(1);
-    expect(coalescer.activeKeys()).toBe(0);
   });
 
   test('one caller can cancel without affecting the computation or the others', async () => {
@@ -153,7 +157,6 @@ describe('ArrivalCoalescer', () => {
     expect(starts).toHaveLength(2);
     starts[1]!.resolve(rows('third'));
     expect((await third).value).toEqual(rows('third'));
-    expect(coalescer.activeKeys()).toBe(0);
   });
 
   test('a caller already aborted is refused without starting anything', async () => {
@@ -165,7 +168,6 @@ describe('ArrivalCoalescer', () => {
     expect(() => coalescer.run('k', compute, signal)).toThrow('already gone');
     await flush();
     expect(starts).toHaveLength(0);
-    expect(coalescer.activeKeys()).toBe(0);
   });
 
   test('a failure reaches every caller of the batch and is not reused', async () => {

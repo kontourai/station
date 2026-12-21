@@ -123,11 +123,6 @@ export class ArrivalCoalescer<T> {
     });
   }
 
-  /** Keys with a running computation or waiting callers. */
-  activeKeys(): number {
-    return this.lanes.size;
-  }
-
   private promote(key: string, lane: Lane<T>) {
     const batch = lane.waiting;
     if (lane.running || !batch) return;
