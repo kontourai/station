@@ -2313,7 +2313,9 @@ handoffs and Discard undo keep it. A draft holds up to 16. A chip opens the
 passage in context, an optional comment (up to 2,000 characters; with the
 preview on) and **Go to source**; the chip's own × removes it. Removing an anchor removes the
 space its insert added. Citing focuses the composer with the caret after the
-marker, so the person types on; on a phone that raises the keyboard. With a
+marker, so the person types on; in a phone browser and the Android app that
+raises the keyboard, while the iOS app's keyboard waits for a tap on the
+composer ([native capabilities](native-capabilities.md)). With a
 mouse and the preview on, it also opens the editor. Drafts saved with
 v1 answer quotes reload as anchored citations.
 
