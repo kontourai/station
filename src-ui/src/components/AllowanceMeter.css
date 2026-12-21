@@ -17,10 +17,9 @@
     background-color: var(--allowance-track);
     overflow: hidden;
   }
-  /* Chromium normally insets the bar to half the meter height. */
+  /* Remove Chromium's inset rows without changing WebKit's native display. */
   .allowance-meter::-webkit-meter-inner-element {
-    display: block;
-    height: 100%;
+    grid-template-rows: 0 1fr 0;
   }
   .allowance-meter::-webkit-meter-bar {
     height: 100%;
