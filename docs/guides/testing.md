@@ -394,6 +394,17 @@ same range. The build and every runtime phase keep their own deadlines. The
 receipt's `setup` records `buildTimeoutMs`, the `seedTimeoutMs` in effect and
 whether `seedTimeoutOverridden` was set, including on a failed run.
 
+`--identity` requires `--busy`. It times an authenticated
+`GET /api/system/identity` beside each round's public handshake in the
+concurrent, streaming and sustained phases, and adds `identityMs` (`samples`,
+`p50`, `p99`, `max`) to each of those phases. The runner gives the server a
+boot id, which the identity route requires, only when this flag is set.
+Each answer must name the expected instance, that boot id and the source
+revision, and any mismatch fails the run. The receipt records the expected
+values as `identity`. Each round sends one more request, so compare request
+counts and latencies only between runs that both used the flag. Without it,
+the workload is unchanged.
+
 `--stream-seconds` requires `--busy` and adds `phases.sustainedStreaming`.
 The [runner](../../scripts/bench/server-scenario-sustained.mjs) uses one
 continuous serving-worker probe across successive 120-round batches. Each

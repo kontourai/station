@@ -127,6 +127,51 @@ test('busy scenario serves populated histories and concurrent public handshakes'
   expect(latency.p50).toBeGreaterThan(0);
   expect(latency.p99).toBeGreaterThanOrEqual(latency.p50);
   expect(latency.max).toBe(latency.p99);
+  // The default workload sends no identity reads and sets no boot id.
+  expect(receipt.workload.identityProbe).toBe(false);
+  expect(receipt.identity).toBeUndefined();
+  expect(phase.identityMs).toBeUndefined();
+  expect(receipt.cleanup.settled).toBe(true);
+}, 180_000);
+
+// Owns a real build, server, writer and authenticated identity reads.
+test('the opt-in identity probe times authenticated identity beside each handshake and checks every answer', async () => {
+  const receipt = await runServerScenario({
+    out: makeTempDir('identity-server-scenario-'),
+    sessions: 5,
+    turns: 2,
+    images: 1,
+    busy: { histories: 3, turns: 53, rounds: 11 },
+    streamMs: 1000,
+    identity: true,
+    idleMs: 100,
+    allowDirty: true,
+  });
+  expect(receipt.outcome).toBe('completed');
+  expect(receipt.workload.identityProbe).toBe(true);
+  expect(receipt.identity).toEqual({
+    instanceId: `perf-${receipt.runId}`,
+    bootId: `perf-boot-${receipt.runId}`,
+    sha: receipt.sourceRevision,
+  });
+  // One more request per round than the default workload's 24.
+  for (const name of ['concurrentReads', 'streaming'] as const) {
+    const phase = receipt.phases[name];
+    expect(phase).toMatchObject({
+      requests: 35,
+      handshakeMs: { samples: 11 },
+      identityMs: { samples: 11 },
+    });
+    const identity = phase.identityMs!;
+    expect(identity.p50).toBeGreaterThan(0);
+    expect(identity.p99).toBeGreaterThanOrEqual(identity.p50);
+  }
+  const { completedBatches } = receipt.sustained!;
+  expect(receipt.phases.sustainedStreaming).toMatchObject({
+    requests: completedBatches * 36,
+    handshakeMs: { samples: completedBatches * 11 },
+    identityMs: { samples: completedBatches * 11 },
+  });
   expect(receipt.cleanup.settled).toBe(true);
 }, 180_000);
 
@@ -171,6 +216,41 @@ test('sustained sampling pools handshakes across distinct turns without summing 
     p99: 200,
     max: 300,
   });
+});
+
+test('sustained sampling pools identity reads separately and refuses a batch missing them', async () => {
+  const progress = {
+    requestedMs: 2000,
+    observedMs: 0,
+    completedBatches: 0,
+    pendingBatch: null,
+  };
+  const result = await sustainedReads(
+    progress,
+    2,
+    async (
+      _id: string,
+      observed: { samples: number[]; identitySamples: number[] },
+    ) => {
+      observed.samples.push(10, 10);
+      observed.identitySamples.push(20, 40 * (progress.completedBatches + 1));
+    },
+    async () => ({ elapsedMs: (progress.completedBatches + 1) * 1000 }),
+    { identity: true },
+  );
+  expect(result.handshakeMs).toMatchObject({ samples: 4, p99: 10 });
+  expect(result.identityMs).toEqual({ samples: 4, p50: 20, p99: 80, max: 80 });
+  await expect(
+    sustainedReads(
+      { ...progress, observedMs: 0, completedBatches: 0 },
+      1,
+      async (_id: string, observed: { samples: number[] }) => {
+        observed.samples.push(10);
+      },
+      async () => ({ elapsedMs: 1000 }),
+      { identity: true },
+    ),
+  ).rejects.toThrow('missing batch identity reads');
 });
 
 test('an incomplete batch preserves the last successful interval and cannot supply a rate', async () => {
@@ -236,6 +316,12 @@ test('observation flags require an explicit bounded duration and streaming requi
     'requires --busy',
   );
   expect(scenarioDuration('900', 'seed-timeout-seconds')).toBe(900_000);
+  await expect(runServerScenario({ identity: true })).rejects.toThrow(
+    '--identity requires --busy',
+  );
+  await expect(
+    runServerScenario({ identity: 'yes' as unknown as boolean }),
+  ).rejects.toThrow('invalid identity option');
   for (const seedTimeoutMs of [0, -1, 1.5, Number.NaN, 3_600_001])
     await expect(runServerScenario({ seedTimeoutMs })).rejects.toThrow(
       'invalid seed timeout',
