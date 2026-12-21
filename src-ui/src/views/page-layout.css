@@ -1281,6 +1281,19 @@
   display: none;
 }
 
+/* Keep column headings and numeric values intact before wrapping the row name. */
+.page-data-table thead th {
+  overflow-wrap: normal;
+}
+.page-data-table tbody th {
+  inline-size: 24%;
+}
+.page-data-table td:not([data-wide]) > div {
+  inline-size: max-content;
+  max-inline-size: 14ch;
+  margin-inline-start: auto;
+}
+
 @container page-data-table (max-width: 48rem) {
   .page-data-table thead {
     position: absolute;
@@ -1307,6 +1320,12 @@
   .page-data-table tbody th,
   .page-data-table td[data-wide] {
     grid-column: 1 / -1;
+  }
+  .page-data-table tbody th,
+  .page-data-table td:not([data-wide]) > div {
+    inline-size: auto;
+    max-inline-size: none;
+    margin-inline-start: 0;
   }
   .page-data-table tbody th {
     font-size: var(--st-prose);

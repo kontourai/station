@@ -2,18 +2,3 @@
   color: var(--k-text-muted);
   text-align: start;
 }
-
-/* Let long identities wrap before splitting a heading or a measured value. */
-@container page-data-table (width > 48rem) {
-  .usage-table thead th {
-    overflow-wrap: normal;
-  }
-  .usage-table tbody th {
-    inline-size: 24%;
-  }
-  .usage-table td:not([data-wide]) > div {
-    inline-size: max-content;
-    max-inline-size: 14ch;
-    margin-inline-start: auto;
-  }
-}

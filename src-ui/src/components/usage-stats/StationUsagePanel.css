@@ -1,5 +1,5 @@
 .station-usage.usage-rollup {
-  container: station-usage / inline-size;
+  container-type: inline-size;
   gap: var(--k-space-4);
 }
 
@@ -10,7 +10,7 @@
 
 .station-usage__totals {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(45%, 10rem), 1fr));
   gap: var(--k-space-4);
   margin: 0;
   padding-block: var(--k-space-3);
@@ -46,15 +46,19 @@
 }
 
 .station-usage__filters {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--k-space-2);
 }
 
-.station-usage__filters .control {
+.station-usage__filters > * {
+  flex: 1 1 14rem;
   min-block-size: 44px;
   min-inline-size: 0;
-  inline-size: 100%;
+}
+
+.station-usage__filters > :first-child {
+  flex-basis: 17rem;
 }
 
 .station-usage .usage-chart__mark {
@@ -63,27 +67,6 @@
 
 .station-usage .usage-chart__readout {
   min-block-size: 1lh;
-}
-
-@container station-usage (min-width: 32rem) {
-  .station-usage__filters {
-    grid-template-columns: 1.25fr 1fr;
-  }
-  .station-usage__filters .control {
-    grid-column: 1 / -1;
-  }
-}
-
-@container station-usage (min-width: 46rem) {
-  .station-usage__totals {
-    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  }
-  .station-usage__filters {
-    grid-template-columns: 1.25fr 1fr 1fr;
-  }
-  .station-usage__filters .control {
-    grid-column: auto;
-  }
 }
 
 .station-usage__sources {

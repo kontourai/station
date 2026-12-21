@@ -99,7 +99,7 @@ function ReportedTokens({
     return (
       <Empty
         variant="compact"
-        label="No token counts reported for this period"
+        label="Token counts unavailable for this period"
       />
     );
   const top = measured.sort((a, b) => b.value - a.value).slice(0, 5);
