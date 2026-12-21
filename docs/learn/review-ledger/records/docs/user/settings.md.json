@@ -330,8 +330,6 @@
 
     "src-ui/src/views/settings/InstallationAnalytics.tsx",
 
-    "config/feature-previews/installation-analytics.json",
-
     "src-ui/src/views/settings/AutomationsSection.tsx",
 
     "src-ui/src/views/settings/__tests__/AutomationsSection.test.tsx",
