@@ -96,6 +96,22 @@ test.for([
       ]);
       await button('Mark reviewed').click();
       await button('Undo review').waitFor();
+      for (const label of ['Hide patch', 'Undo review']) {
+        expect(
+          await button(label).evaluate((node) =>
+            Math.abs(
+              node.getBoundingClientRect().right -
+                node.parentElement!.getBoundingClientRect().right,
+            ),
+          ),
+        ).toBeLessThanOrEqual(1);
+      }
+      const diff = await panel
+        .getByText('src/Search.tsx', { exact: true })
+        .first()
+        .boundingBox();
+      const undo = await button('Undo review').boundingBox();
+      expect(diff && undo && undo.y >= diff.y + diff.height).toBe(true);
       if (evidence) {
         await mkdir(evidence, { recursive: true });
         await writeFile(

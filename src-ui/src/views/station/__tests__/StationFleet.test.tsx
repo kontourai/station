@@ -1335,6 +1335,14 @@ test.skipIf(!browserAvailable)(
               });
               await check.focus();
               expect(
+                await check.evaluate((node) =>
+                  Math.abs(
+                    node.getBoundingClientRect().right -
+                      node.parentElement!.getBoundingClientRect().right,
+                  ),
+                ),
+              ).toBeLessThanOrEqual(1);
+              expect(
                 await check.evaluate((node) => node === document.activeElement),
               ).toBe(true);
               if (width === 390)
