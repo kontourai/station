@@ -6,7 +6,7 @@ import {
 import { Button } from '../Button';
 import { LazyBoundary } from '../LazyBoundary';
 import { Empty, ErrorState, Skeleton, SkeletonList } from '../state';
-import { ACCOUNT_ADMIN_ONLY, ChatUsageAccount } from './ChatUsageAccount';
+import { ACCOUNT_UNBOUND, ChatUsageAccount } from './ChatUsageAccount';
 import { ChatContextMeter } from './ChatUsageContext';
 import { useSharedChatUsage } from './ContextPercentage';
 
@@ -127,7 +127,9 @@ export function ChatDetailsUsage() {
       {account && scope ? (
         <ChatUsageAccount binding={account} scope={scope} />
       ) : (
-        <p>Account limits · {ACCOUNT_ADMIN_ONLY}</p>
+        // No binding is a fact about the chat, the same for every reader;
+        // what an admin alone may see is decided inside ChatUsageAccount.
+        <p>Account limits · {ACCOUNT_UNBOUND}</p>
       )}
       <h4>This chat so far</h4>
       {reportsStats ? (

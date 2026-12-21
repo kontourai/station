@@ -36,6 +36,7 @@ import {
   closeSessionInventoryOccurrence,
   openSessionInventoryOccurrence,
 } from '../components/chat-dock/sessionInventoryOccurrence';
+import { readThisChatCommands } from '../components/chat-dock/thisChatCommands';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
@@ -86,7 +87,35 @@ const fixture = vi.hoisted(() => ({
     | undefined,
   openModelForExecution: vi.fn(),
   showToast: vi.fn(),
+  // Every whole-chat inventory read Work asked for, and whether it ran.
+  inventoryReads: [] as Array<{ sessionId?: string; enabled?: boolean }>,
 }));
+
+vi.mock('@kontourai/station-sdk/session-inventory', async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import('@kontourai/station-sdk/session-inventory')
+    >();
+  return {
+    ...actual,
+    useSessionInventoryQuery: (
+      scope: { kind: string; sessionId?: string },
+      options?: { enabled?: boolean },
+    ) => {
+      if (scope.kind === 'whole-session')
+        fixture.inventoryReads.push({
+          sessionId: scope.sessionId,
+          enabled: options?.enabled,
+        });
+      return actual.useSessionInventoryQuery(
+        scope as Parameters<typeof actual.useSessionInventoryQuery>[0],
+        { ...options, enabled: false } as Parameters<
+          typeof actual.useSessionInventoryQuery
+        >[1],
+      );
+    },
+  };
+});
 
 vi.mock('@kontourai/station-connect', () => ({
   useConnections: () => ({
@@ -548,6 +577,7 @@ beforeEach(() => {
   fixture.chatInputOptions = undefined;
   fixture.openModelForExecution.mockClear();
   fixture.showToast.mockClear();
+  fixture.inventoryReads = [];
   deviceSettingsStore.reset('developerToolsEnabled');
   // The one layout fact the fit reads: the transcript column's width. The
   // surface is the dock body less the card's column while the card shows;
@@ -693,11 +723,20 @@ describe('Details opens from the dock', () => {
     expect(chip()!.textContent).toBe('Needs you');
   });
 
-  test('with no inbox row yet the card names no state', async () => {
-    fixture.inbox = [];
+  // The pair keeps the empty case honest: the same summary that names the
+  // state from an inbox row names none without one.
+  test.each([
+    ['an inbox row', true],
+    ['no inbox row yet', false],
+  ])('with %s, the sheet names the chat’s state: %s', async (_label, row) => {
+    if (!row) fixture.inbox = [];
     await renderDetailsDock();
     await waitFor(() => expect(card()).not.toBeNull());
-    expect(card()!.querySelector('.session-context-card__status')).toBeNull();
+    const summary = document.querySelector(
+      '[role=dialog] .session-context-card__summary',
+    );
+    expect(summary).not.toBeNull();
+    expect(summary!.textContent?.includes('Working')).toBe(row);
   });
 
   test('Branch opens the Active work changed files panel', async () => {
@@ -957,6 +996,38 @@ describe('linked pull requests', () => {
     expect(showSurfaceStub).toHaveBeenCalledWith('chat', {
       session: 'thread-1',
     });
+  });
+
+  test('with Chat details a linked pull request is listed once, under Work › Produced', async () => {
+    fixture.chatDetails = true;
+    fixture.authority = AUTHORITY;
+    fixture.pullRequests = [
+      {
+        provider: 'github',
+        host: 'github.com',
+        repository: { owner: 'acme', name: 'parser' },
+        ref: '42',
+        source: 'explicit',
+        observedAt: new Date().toISOString(),
+        status: {
+          state: 'current',
+          title: 'Parser fix',
+          pullRequestState: 'MERGED',
+        },
+      },
+    ];
+    await renderDetailsDock();
+    const details = screen.getByRole('dialog', { name: 'Details' });
+    const produced = (
+      await within(details).findByRole('heading', { name: 'Produced' })
+    ).closest('section')!;
+    await within(produced).findByText(/#42\s+Parser fix/);
+    expect(within(produced).getByText('Merged')).toBeTruthy();
+    // The card's own Pull requests row stands down: one list, not two.
+    expect(
+      within(details).queryByRole('button', { name: /^Pull requests/ }),
+    ).toBeNull();
+    expect(details.textContent?.match(/Parser fix/g)).toHaveLength(1);
   });
 
   test('nothing linked adds no row', async () => {
@@ -1704,6 +1775,24 @@ describe('on a phone', () => {
   });
 });
 
+/** A chat bound to another Station, read here through a relay. */
+const RELAY_BINDING: Partial<ChatSession> = {
+  stationBinding: {
+    version: 1,
+    environmentId: 'peer',
+    stationName: 'Peer Station',
+    affinity: {
+      kind: 'peer',
+      sourceEnvironmentId: 'host',
+      sourceConnectionId: 'host-route',
+      principalNamespace: 'peer-principal',
+    },
+  },
+} as Partial<ChatSession>;
+const REPLAY: Partial<ChatSession> = {
+  replay: { sourceThreadId: 'thread-1', tapeEventCount: 1 },
+} as Partial<ChatSession>;
+
 /** A chat of this Station this window may read but not change. */
 const readOnly: ChatSession['conversationOpenState'] = {
   status: 'resolved',
@@ -1949,6 +2038,82 @@ describe('each preview owns only what it adds', () => {
       });
       expect(outcome).toBe('refused');
       expect(fixture.showToast).toHaveBeenCalledWith(reason, 'error');
+    },
+  );
+});
+
+describe('the dock wires Work and This chat from the rendered menu', () => {
+  test.each<[string, Partial<ChatSession>, boolean]>([
+    ['writable host', {}, true],
+    ['relay', RELAY_BINDING, false],
+    ['replay', REPLAY, false],
+  ])(
+    'a %s chat’s Details Work reads this Station’s inventory: %s',
+    async (_label, session, reads) => {
+      fixture.chatDetails = true;
+      fixture.authority = AUTHORITY;
+      fixture.session = { ...SESSION, ...session };
+      await renderDetailsDock();
+      const details = screen.getByRole('dialog', { name: 'Details' });
+      await within(details).findByRole('heading', { name: 'Work' });
+      await waitFor(() =>
+        expect(fixture.inventoryReads.length).toBeGreaterThan(0),
+      );
+      expect(fixture.inventoryReads.some((read) => read.enabled)).toBe(reads);
+    },
+  );
+
+  // O-SQ3: the palette's This chat rows are the rows the dock's More menu
+  // renders, plus palette-only rows; nothing the menu filtered out.
+  test.each<[string, Partial<ChatSession>]>([
+    ['writable host', {}],
+    ['read-only host', { conversationOpenState: readOnly }],
+    ['relay', RELAY_BINDING],
+    ['replay', REPLAY],
+  ])(
+    'a %s chat publishes exactly the dock menu’s rows',
+    async (_label, session) => {
+      fixture.chatDetails = true;
+      fixture.authority = AUTHORITY;
+      fixture.session = { ...SESSION, ...session };
+      deviceSettingsStore.set('developerToolsEnabled', true);
+      renderDock();
+      const menu = await (async () => {
+        fireEvent.click(
+          await screen.findByRole('button', { name: /^More dock actions/ }),
+        );
+        return screen.getByRole('menu', { name: 'More dock actions' });
+      })();
+      await vi.dynamicImportSettled();
+      const rendered = Array.from(
+        menu.querySelectorAll('[role^="menuitem"]'),
+      ).map((row) => {
+        const copy = row.cloneNode(true) as Element;
+        for (const hidden of copy.querySelectorAll('[aria-hidden="true"]'))
+          hidden.remove();
+        return (
+          row.getAttribute('aria-label') ??
+          copy.textContent ??
+          ''
+        ).trim();
+      });
+      const published = (readThisChatCommands()?.rows ?? []).filter(
+        (row) => row.surface !== 'palette',
+      );
+      // The header adds its own dock rows (`ChatDockHeader`): Open chat,
+      // Background tasks and Browse turns are the dock's, not this chat's
+      // commands, and are never published.
+      const headerRows = [/^Open chat…/, /^Background tasks/, /^Browse turns$/];
+      const chatRows = rendered.filter(
+        (name) => !headerRows.some((header) => header.test(name)),
+      );
+      expect(published.map((row) => row.label).sort()).toEqual(chatRows.sort());
+      for (const filtered of [
+        /^Changed files/,
+        /^Background tasks/,
+        /^Browse turns/,
+      ])
+        expect(published.some((row) => filtered.test(row.label))).toBe(false);
     },
   );
 });

@@ -1,4 +1,3 @@
-import type { EngineAccountUsageWindow } from '@kontourai/station-contracts/engine-accounts';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import type { AgentData } from '../../contexts/AgentsContext';
@@ -19,6 +18,8 @@ import {
 import { Button } from '../Button';
 import {
   ACCOUNT_ADMIN_ONLY,
+  allowanceLeftText,
+  tightestWindow,
   useChatAccountUsage,
 } from '../conversation-stats/ChatUsageAccount';
 import { DisclosureToggle } from '../DisclosureToggle';
@@ -120,15 +121,7 @@ function HandoffAccountLimits({
   profileRef?: string | null;
 }) {
   const account = useChatAccountUsage(connectionId, profileRef);
-  const tightestWindow = account.windows?.reduce<
-    EngineAccountUsageWindow | undefined
-  >(
-    (tightest, window) =>
-      !tightest || window.usedPercent > tightest.usedPercent
-        ? window
-        : tightest,
-    undefined,
-  );
+  const limit = tightestWindow(account.windows);
   return (
     <section aria-label="Account limits">
       <h3>Account</h3>
@@ -137,11 +130,7 @@ function HandoffAccountLimits({
           ? ACCOUNT_ADMIN_ONLY
           : account.status === 'loading'
             ? 'Reading account limits…'
-            : [
-                account.planLabel,
-                tightestWindow &&
-                  `${Math.round(Math.max(0, 100 - tightestWindow.usedPercent))}% left`,
-              ]
+            : [account.planLabel, limit && allowanceLeftText(limit)]
                 .filter(Boolean)
                 .join(' · ') || 'Account limits not reported'}
       </p>

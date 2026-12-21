@@ -11,12 +11,8 @@ import type { ChildChatTarget } from './ChildChatNavigationContext';
 import { MobileSheetPending } from './MobileSheetPending';
 
 const loadDetails = () =>
-  import('./SessionContextSheet').then((module) => ({
-    default: module.SessionContextSheet,
-  }));
-const loadWork = () =>
-  import('./ChatDetailsWork').then((module) => ({
-    default: module.ChatDetailsWork,
+  import('./ChildChatDetails').then((module) => ({
+    default: module.ChildChatDetails,
   }));
 
 export function ChildChatActionsSheet({
@@ -49,12 +45,12 @@ export function ChildChatActionsSheet({
     },
     connection.requestScope,
   );
-  const canReadInventory =
-    local &&
-    !entry.childId &&
-    sessions.isSuccess &&
-    sessions.data.some((session) => session.threadId === threadId);
-  if (detailsOpen && canReadInventory)
+  const session =
+    local && !entry.childId && sessions.isSuccess
+      ? sessions.data.find((candidate) => candidate.threadId === threadId)
+      : undefined;
+  const canReadInventory = Boolean(session);
+  if (detailsOpen && session)
     return (
       <LazyBoundary
         load={loadDetails}
@@ -65,33 +61,7 @@ export function ChildChatActionsSheet({
             returnFocusTarget={trigger}
           />
         }
-        componentProps={{
-          anchorRef,
-          returnFocusTarget: trigger,
-          workspace: null,
-          gitStatus: undefined,
-          status: null,
-          backgroundTasksRunning: 0,
-          pendingMessages: 0,
-          conversationId: null,
-          details: {
-            target: { intent: { section: 'work' }, revision: 0 },
-            work: (
-              <LazyBoundary
-                load={loadWork}
-                componentProps={{
-                  sessionId: threadId,
-                  messages: [],
-                  hostInventory: true,
-                  conversationCanMutate: false,
-                  onCloseDetails: onClose,
-                }}
-                pending={null}
-              />
-            ),
-          },
-          onClose,
-        }}
+        componentProps={{ entry, session, anchorRef, trigger, onClose }}
       />
     );
   return (

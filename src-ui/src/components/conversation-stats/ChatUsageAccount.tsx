@@ -32,6 +32,26 @@ export type ChatAccountUsageView =
     };
 
 export const ACCOUNT_ADMIN_ONLY = 'Visible to the Station admin';
+/** The chat's engine is bound to no account: nothing to show anyone. */
+export const ACCOUNT_UNBOUND = 'No account for this chat';
+
+/** The allowance closest to running out, the one a chat runs into first. */
+export function tightestWindow(
+  windows: readonly EngineAccountUsageWindow[] | undefined,
+): EngineAccountUsageWindow | undefined {
+  return windows?.reduce<EngineAccountUsageWindow | undefined>(
+    (tightest, window) =>
+      !tightest || window.usedPercent > tightest.usedPercent
+        ? window
+        : tightest,
+    undefined,
+  );
+}
+
+/** "62% left": what remains of one allowance, never below zero. */
+export function allowanceLeftText(window: EngineAccountUsageWindow): string {
+  return `${Math.round(Math.max(0, 100 - window.usedPercent))}% left`;
+}
 
 export function chatAccountUsageView(
   usage: EngineAccountUsage,

@@ -5851,6 +5851,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             }
             componentProps={{
               sessionId: activeSession.currentSessionId,
+              conversationId: sessionContextConversationId ?? undefined,
               messages: activeSession.messages,
               readTranscript: () => {
                 const snapshot = transcriptSnapshotRef.current;

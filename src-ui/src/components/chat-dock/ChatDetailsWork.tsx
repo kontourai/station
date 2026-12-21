@@ -34,6 +34,10 @@ import {
 } from '../chat/message-bubble/utils';
 import { TurnProvenanceCard } from '../chat/TurnProvenanceCard';
 import { PageCallout } from '../PageCallout';
+import {
+  linkKey,
+  useConversationPullRequestLinks,
+} from '../pull-requests/useConversationPullRequestLinks';
 import { StatusChip } from '../StatusChip';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import { Tag } from '../Tag';
@@ -211,6 +215,11 @@ function ProducedRow({
   );
 }
 
+/** "MERGED" → "Merged": a provider's state word as a Tag reads it. */
+function sentenceCase(word: string) {
+  return word.charAt(0) + word.slice(1).toLowerCase();
+}
+
 function producedTime(item: SessionInventoryViewItem) {
   const row = item.row;
   if (row?.kind === 'station-session-output') return row.output.declaredAt;
@@ -353,6 +362,7 @@ function AnswerAssessment({ basis }: { basis?: StationBasisProjection }) {
 
 export function ChatDetailsWork({
   sessionId,
+  conversationId,
   messages: liveMessages,
   readTranscript,
   hostInventory,
@@ -366,6 +376,8 @@ export function ChatDetailsWork({
   onCloseDetails,
 }: {
   sessionId?: string;
+  /** This Station's chat whose linked pull requests join Produced. */
+  conversationId?: string;
   messages: readonly ChatMessage[];
   readTranscript?: () =>
     | { messages: readonly ChatMessage[]; hasEarlierMessages: boolean }
@@ -465,6 +477,26 @@ export function ChatDetailsWork({
     seen.add(key);
     return true;
   });
+  // Linked pull requests join Produced, once each: a link the inventory
+  // already lists as an output or work item is not listed again.
+  // Read only for this Station's own chat, as the inventory is.
+  const { links: pullRequestLinks } = useConversationPullRequestLinks(
+    hostInventory ? (conversationId ?? '') : '',
+  );
+  const linkedPullRequests = (pullRequestLinks.data?.links ?? []).filter(
+    (link) =>
+      !seen.has(
+        JSON.stringify([
+          link.host,
+          link.repository.owner,
+          link.repository.name,
+          link.ref,
+        ]),
+      ),
+  );
+  const pullRequestsGap = Boolean(
+    hostInventory && conversationId && pullRequestLinks.error,
+  );
   const listGroup = list ? group(list) : undefined;
   const showAnswer = scope.kind === 'current-answer';
   const assessed =
@@ -655,19 +687,44 @@ export function ChatDetailsWork({
               </ul>
             </section>
           ) : null}
-          {canRead && model && (
+          {((canRead && model) ||
+            linkedPullRequests.length > 0 ||
+            pullRequestsGap) && (
             <section>
               <h4>Produced</h4>
-              {distinctProduced.length && authority ? (
+              {(distinctProduced.length && authority) ||
+              linkedPullRequests.length ||
+              pullRequestsGap ? (
                 <ul className="chat-details-work__list">
-                  {distinctProduced.map((item) => (
-                    <ProducedRow
-                      key={item.key}
-                      item={item}
-                      requestScope={authority}
-                      projectId={conversationCanMutate ? projectId : undefined}
-                    />
+                  {authority &&
+                    distinctProduced.map((item) => (
+                      <ProducedRow
+                        key={item.key}
+                        item={item}
+                        requestScope={authority}
+                        projectId={
+                          conversationCanMutate ? projectId : undefined
+                        }
+                      />
+                    ))}
+                  {linkedPullRequests.map((link) => (
+                    <li key={linkKey(link)}>
+                      <bdi>
+                        #{link.ref}{' '}
+                        {link.status.state === 'current'
+                          ? link.status.title
+                          : link.status.reason}
+                      </bdi>{' '}
+                      {link.status.state === 'current' && (
+                        <Tag>{sentenceCase(link.status.pullRequestState)}</Tag>
+                      )}
+                    </li>
                   ))}
+                  {pullRequestsGap && (
+                    <li className="session-context-card__gap">
+                      Pull requests unavailable
+                    </li>
+                  )}
                 </ul>
               ) : (
                 <Empty variant="compact" label="Nothing produced yet" />

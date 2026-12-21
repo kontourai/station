@@ -10,6 +10,7 @@ import { Button } from '../Button';
 import { SessionGoalControl } from '../chat/SessionGoalControl';
 import {
   ACCOUNT_ADMIN_ONLY,
+  ACCOUNT_UNBOUND,
   useChatAccountUsage,
 } from '../conversation-stats/ChatUsageAccount';
 import { useSharedChatUsage } from '../conversation-stats/ContextPercentage';
@@ -157,11 +158,13 @@ export function ChatDetailsSetup({
         description={
           stationName
             ? `Account limits stay on ${stationName}.`
-            : account.status === 'restricted'
-              ? ACCOUNT_ADMIN_ONLY
-              : account.status === 'loading'
-                ? 'Reading account limits…'
-                : (account.planLabel ?? 'Not reported')
+            : !binding
+              ? ACCOUNT_UNBOUND
+              : account.status === 'restricted'
+                ? ACCOUNT_ADMIN_ONLY
+                : account.status === 'loading'
+                  ? 'Reading account limits…'
+                  : (account.planLabel ?? 'Not reported')
         }
       >
         {account.planLabel && engine && !stationName && (

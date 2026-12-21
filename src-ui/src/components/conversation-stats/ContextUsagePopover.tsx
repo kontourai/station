@@ -8,7 +8,11 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
-import { useChatAccountUsage } from './ChatUsageAccount';
+import {
+  allowanceLeftText,
+  tightestWindow,
+  useChatAccountUsage,
+} from './ChatUsageAccount';
 import { useSharedChatUsage } from './ContextPercentage';
 
 export function ContextUsagePopover({
@@ -34,9 +38,7 @@ export function ContextUsagePopover({
     subscription?.id,
     subscription?.profileRef,
   );
-  const limit = account.windows
-    ?.slice()
-    .sort((a, b) => b.usedPercent - a.usedPercent)[0];
+  const limit = tightestWindow(account.windows);
   const currentProvider =
     stats?.contextAwaiting?.provider ?? stats?.measurement?.provider;
   const current =
@@ -121,7 +123,7 @@ export function ContextUsagePopover({
               {[
                 account.planLabel,
                 limit.label,
-                `${Math.round(Math.max(0, 100 - limit.usedPercent))}% left`,
+                allowanceLeftText(limit),
                 limit.resetsAt && `Resets ${formatDateTime(limit.resetsAt)}`,
               ]
                 .filter(Boolean)

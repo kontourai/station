@@ -40,7 +40,12 @@ afterEach(() => {
   auth.key = 'operator';
 });
 
-function mount({ refuse = false, remote = false, readOnly = false } = {}) {
+function mount({
+  refuse = false,
+  remote = false,
+  readOnly = false,
+  unbound = false,
+} = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -112,7 +117,15 @@ function mount({ refuse = false, remote = false, readOnly = false } = {}) {
           apiBase: station,
           conversationId: 'chat',
           scope: { apiBase: station, authorityKey: auth.key },
-          account: { kind: 'subscription', id: 'claude', name: 'Claude' },
+          ...(unbound
+            ? {}
+            : {
+                account: {
+                  kind: 'subscription',
+                  id: 'claude',
+                  name: 'Claude',
+                },
+              }),
         }}
         readTarget={null}
       >
@@ -190,6 +203,16 @@ test('Setup and Usage share one scoped read and expose the plan and limits only'
   expect(screen.queryByText('7-day limit')).toBeNull();
   expect(screen.getAllByText('Visible to the Station admin')).toHaveLength(2);
   expect(accountRequests()).toHaveLength(1);
+});
+
+test('an admin whose chat has no account binding is told so, not that the limits are the admin’s', async () => {
+  const { accountRequests, read } = mount({ unbound: true });
+  expect(await screen.findAllByText(/No account for this chat/)).toHaveLength(
+    2,
+  );
+  expect(screen.queryByText(/Visible to the Station admin/)).toBeNull();
+  await waitFor(() => expect(read).toHaveBeenCalled());
+  expect(accountRequests()).toEqual([]);
 });
 
 test('a usage refusal renders the reader’s state and makes no fallback request', async () => {
