@@ -122,6 +122,18 @@ and Expressive adds nothing while your device reduces motion. Search Settings
 for **transitions** or **motion** to reach **Open Appearance**. See
 [Layout and motion](appearance.md#layout-and-motion).
 
+A Station Owner can turn on **Settings → Chat → Suggest next prompt** for
+everyone on the Station. It starts off. After a reply, a short follow-up may
+appear in the empty message box. Tap the text to edit it or tap the send
+arrow to send it immediately. With the message box focused, **Tab** or
+**Right Arrow** inserts the text. **Esc** or **×** dismisses it. Typing your
+own message hides the suggestion and keeps your draft intact.
+
+Any engine can offer a next step in its reply. New Claude Code and Codex
+sessions can also generate suggestions using extra provider quota. Turning
+the setting off hides suggestions immediately. Restart running Claude Code
+sessions to stop their extra requests.
+
 **Default send mode** in Your account preferences sets how follow-ups are
 sent during a running turn on this Station. Queue is the default. Steer
 applies when the current turn and draft support it. You can change the mode

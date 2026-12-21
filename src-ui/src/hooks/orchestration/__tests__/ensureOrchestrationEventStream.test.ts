@@ -75,6 +75,46 @@ describe('ensureOrchestrationEventStream reconnect-fallback snapshot gating (sta
     });
   });
 
+  test('a prediction belongs to its Station, authority, session and turn and cannot reappear after dismissal', () => {
+    const apiBase = 'https://prediction.test';
+    const client = new QueryClient();
+    const release = ensureOrchestrationEventStream(apiBase, client, 'current');
+    // A newer registration can precede the replacement of the open stream.
+    const releaseOther = registerOrchestrationStreamQueryClient(
+      apiBase,
+      client,
+      'other',
+    );
+    try {
+      const deliver = (text: string) =>
+        capturedOnMessage()({
+          event: SERVER_EVENTS.ORCHESTRATION_PROMPT_SUGGESTION,
+          data: JSON.stringify({ threadId: 'chat', turnId: 'last', text }),
+        });
+      const key = ['prompt-suggestion', apiBase, 'current', 'chat', 'last'];
+      deliver('/run');
+      expect(client.getQueryData(key)).toBeUndefined();
+      deliver('Check coverage.');
+      expect(client.getQueryData(key)).toBe('Check coverage.');
+      expect(
+        client.getQueryData([
+          'prompt-suggestion',
+          apiBase,
+          'other',
+          'chat',
+          'last',
+        ]),
+      ).toBeUndefined();
+      client.setQueryData(key, null);
+      deliver('Check coverage.');
+      expect(client.getQueryData(key)).toBeNull();
+    } finally {
+      releaseOther();
+      release();
+      client.clear();
+    }
+  });
+
   test('replacement snapshots invalidate session lists and every inbox only for their authority', () => {
     const apiBase = 'https://snapshot-invalidation.example.test';
     const client = new QueryClient();

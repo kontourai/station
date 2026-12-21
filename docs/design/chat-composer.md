@@ -14,6 +14,16 @@
 > This is the contract for the chat composer/dock and for the principle it
 > enforces. Revise this doc — not just the code — when direction changes.
 
+## Suggested next prompt
+
+When [Suggest next prompt](../user/settings.md) is on, an idle, writable
+chat can show one follow-up from the latest completed reply. A sparkle and
+muted text distinguish it from a draft. Keep the whole prompt readable,
+including on phones. Tapping the text or pressing Tab or Right Arrow in
+the empty field puts it in the focused draft. The usual send arrow sends
+the visible prompt in one tap. Esc or the close button dismisses it for
+that turn. Suggestions yield to typed text, attachments and quoted context.
+
 ## Agent & model in the composer toolbar
 
 On phones, replies put draft actions in `+` and keep the Agent mark beside
@@ -21,8 +31,8 @@ the draft. `+` stays the only leading control while a chat opens or resolves.
 Then it offers Attach, Saved drafts and Clear message only, because the
 conversation's own actions are not yet available. The bar sits inset from the
 screen's side edges but not its bottom, so above the keyboard the draft keeps
-its two-line floor. An empty draft shows Mic; typing replaces it with Send, and no
-empty Send slot remains. Hints stay to one line (**Type a message…**,
+its two-line floor. An empty draft shows Mic. Typing or showing a suggested prompt replaces
+it with Send. No empty Send slot remains. Hints stay to one line (**Type a message…**,
 **Start typing…**, **Draft a follow-up…**), so the empty bar keeps one height as
 the hint changes. The field grows as text wraps and scrolls internally once it reaches
 30% of the available height, bounded between 88px and 160px. During a turn,

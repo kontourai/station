@@ -55,6 +55,7 @@ import { useEngineStartWait } from '../../hooks/orchestration/engineStartWaits';
 import { resyncOrchestrationEventStream } from '../../hooks/orchestration/ensureOrchestrationEventStream';
 import { useStreamCatchingUp } from '../../hooks/orchestration/heldDuringCatchUp';
 import { unansweredApprovalRequests } from '../../hooks/orchestration/pendingRequestRows';
+import { usePromptSuggestion } from '../../hooks/orchestration/promptSuggestions';
 import {
   drainQueuedMessageOnTurnCompleted,
   sendPendingMessageNow,
@@ -1463,7 +1464,7 @@ function LiveConversationBody({
     model: stagedSelection?.modelId ?? 'Agent default',
   });
   const handleSendWithContext = useCallback(
-    (intent?: 'steer'): Promise<void> => {
+    (intent?: 'steer', suggestedText?: string): Promise<void> => {
       // Ambient context travels OUT-OF-BAND (#685): the server composes it into
       // the model-facing input only, so the transcript keeps the typed text.
       // `ambientContextForSend` keeps the `[`-prefix and slash-command
@@ -1471,10 +1472,10 @@ function LiveConversationBody({
       // so `content.startsWith('/')` still routes them to the slash handler).
       const ambientContext = ambientContextForSend(
         getComposedContext(),
-        chatInput.input,
+        suggestedText ?? chatInput.input,
       );
       if (stagedAgentChange) return stagedAgentChange.send(ambientContext);
-      return chatInput.handleSend(undefined, undefined, {
+      return chatInput.handleSend(suggestedText, undefined, {
         ambientContext,
         ...(intent === 'steer'
           ? { requireSteer: true }
@@ -1534,6 +1535,23 @@ function LiveConversationBody({
       ? 'steer'
       : 'queue';
   const isExecutionActive = isSessionExecutionActive(activeSession);
+  const promptSuggestion = usePromptSuggestion(
+    apiBase,
+    mentionRequestScope?.authorityKey,
+    activeSession.currentSessionId ?? activeSession.id,
+    !turnInFlight &&
+      !isExecutionActive &&
+      !stagedAgentChange &&
+      !activeSession.replay &&
+      !activeSession.error &&
+      !activeSession.queuedMessages.length &&
+      !activeSession.pendingApprovals?.length &&
+      !activeSession.unsentMessages?.length &&
+      supportsHostAnswerActions(connection) &&
+      mentionRequestScope?.isCurrent()
+      ? currentTranscriptMessages?.at(-1)
+      : undefined,
+  );
   // #2309: the conversation's record carries the watchdog's silence for its
   // open turn, whichever lineage child runs it. Without a record, the current
   // session's own projection (the pre-#2309 source) is read instead.
@@ -3874,6 +3892,7 @@ function LiveConversationBody({
                     setQueueDraft({ sessionId: queueEdit.sessionId, text })
                 : chatInput.handleInputChange
             }
+            promptSuggestion={promptSuggestion}
             onSend={handleSendWithContext}
             onCancel={chatInput.handleCancel}
             onClearInput={
