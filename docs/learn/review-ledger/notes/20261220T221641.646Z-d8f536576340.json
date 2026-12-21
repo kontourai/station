@@ -1,0 +1,11 @@
+{
+  "revision": "9390e273ff23d680611d143ccc54fdbabff0d5cb",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"The engine-tool-phrases paragraph now names OpenCode's code-mode execute (Ran a script, only with code). Glossary, integration guide and contracts AGENTS routing claims are unaffected.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The engine-tool-phrases paragraph now names OpenCode's code-mode execute (Ran a script, only with code). Glossary, integration guide and contracts AGENTS routing claims are unaffected.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The engine-tool-phrases paragraph now names OpenCode's code-mode execute (Ran a script, only with code). Glossary, integration guide and contracts AGENTS routing claims are unaffected.","inputs":["docs/reference/contracts.md"]}
+  ]
+}
