@@ -359,9 +359,11 @@ export function ProjectKnowledgeSection({
               stay in place.
             </p>
             <ActionRow
+              className="project-page__knowledge-actions"
               overflowLabel="Migration actions"
               primary={
                 <Button
+                  variant="primary"
                   pending={migrate.isPending}
                   onClick={() => migrate.mutate({ projectSlug: slug })}
                 >
