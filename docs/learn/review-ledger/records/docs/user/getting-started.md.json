@@ -452,7 +452,9 @@
 
     "src-ui/src/components/chat/MentionAutocomplete.tsx",
 
-    "src-ui/src/components/chat/chatMentionCandidates.ts"
+    "src-ui/src/components/chat/chatMentionCandidates.ts",
+
+    "src-ui/src/components/home/HomeContinueCard.tsx"
   ],
 
   "checks": [
