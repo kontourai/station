@@ -155,6 +155,7 @@
 }
 
 .peer-task-context .sessions-detail__disclosure-body {
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--k-space-3);
 }
 
@@ -177,6 +178,7 @@
 }
 
 .peer-task-context .sessions-detail__context {
+  display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
 
