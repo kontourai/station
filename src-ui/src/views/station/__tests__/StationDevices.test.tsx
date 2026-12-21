@@ -662,6 +662,10 @@ describe('Devices with access', () => {
       fireEvent.click(screen.getByRole('radio', { name: /Read-only/ }));
       fireEvent.click(screen.getByRole('button', { name: 'Save access' }));
       await waitFor(() => expect(state.fetch).toHaveBeenCalledTimes(1));
+      const trigger = await screen.findByRole('button', {
+        name: 'Change access for Windows · Chrome',
+      });
+      expect(document.activeElement).toBe(trigger);
       const [url, init] = state.fetch.mock.calls[0]!;
       expect(url).toBe(
         'https://studio.example.test:3141/api/pairing/devices/d1/scope',
@@ -670,6 +674,73 @@ describe('Devices with access', () => {
         scope: [...PAIRING_SCOPE_PRESETS['read-only']],
         expectedScope: STANDARD,
       });
+    });
+
+    it('refreshes a conflicting grant before reopening without replacing the draft', async () => {
+      state.fetch.mockResolvedValueOnce(
+        refused(409, { error: 'scope_changed' }),
+      );
+      state.retryDevices.mockImplementationOnce(() => {
+        state.devices = [
+          device({ scope: PAIRING_SCOPE_PRESETS.delegation.join(' ') }),
+        ];
+      });
+      renderDevices();
+      const change = { name: 'Change access for Windows · Chrome' };
+      fireEvent.click(screen.getByRole('button', change));
+      fireEvent.click(screen.getByRole('radio', { name: /^Read-only/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save access' }));
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        'changed somewhere else',
+      );
+      expect(screen.getByRole('radio', { name: /^Read-only/ })).toHaveProperty(
+        'checked',
+        true,
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Cancel access change' }),
+      );
+      fireEvent.click(screen.getByRole('button', change));
+      expect(screen.getByRole('radio', { name: /^Delegation/ })).toHaveProperty(
+        'checked',
+        true,
+      );
+      expect(
+        screen.getByRole('button', { name: 'Save access' }),
+      ).toHaveProperty('disabled', true);
+      expect(state.fetch).toHaveBeenCalledOnce();
+    });
+
+    it('leaves the next device draft focused when the first save completes', async () => {
+      let finishSave!: (response: Response) => void;
+      const pending = new Promise<Response>((resolve) => {
+        finishSave = resolve;
+      });
+      state.fetch.mockReturnValueOnce(pending);
+      renderDevices();
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Change access for Windows · Chrome',
+        }),
+      );
+      fireEvent.click(screen.getByRole('radio', { name: /^Read-only/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save access' }));
+      expect(state.fetch).toHaveBeenCalledOnce();
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Change access for Phone · Safari',
+        }),
+      );
+      const draft = screen.getByRole('radio', { name: /^Delegation/ });
+      draft.focus();
+      fireEvent.click(draft);
+      await act(async () => finishSave(ok()));
+      expect(screen.getByRole('radio', { name: /^Delegation/ })).toHaveProperty(
+        'checked',
+        true,
+      );
+      expect(document.activeElement).toBe(draft);
+      expect(state.fetch).toHaveBeenCalledOnce();
     });
 
     it('labels incoming task access and confirms revocation on the receiver', async () => {

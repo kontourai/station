@@ -438,10 +438,7 @@ function DeviceEntry({
       draft={nameDraft}
       onDraft={onDraft}
       error={nameProblem}
-      onCancelRename={() => {
-        returnFocus.current = 'rename';
-        onCancelRename();
-      }}
+      onCancelRename={onCancelRename}
       onRename={onRename}
     />
   );
@@ -457,10 +454,17 @@ function DeviceEntry({
     </>
   );
   useLayoutEffect(() => {
-    if (editing || renaming || !returnFocus.current) return;
-    const target = returnFocus.current === 'rename' ? renameTrigger : trigger;
+    const previous = returnFocus.current;
+    returnFocus.current = renaming ? 'rename' : editing ? 'access' : null;
+    // Another device's editor may already have focus when a save settles.
+    if (
+      !previous ||
+      returnFocus.current ||
+      document.activeElement !== document.body
+    )
+      return;
+    const target = previous === 'rename' ? renameTrigger : trigger;
     target.current?.focus();
-    returnFocus.current = null;
   }, [editing, renaming]);
   const actions = !editing && !renaming && (mayChange || mayRename) && (
     <div className="station-device-actions">
@@ -498,10 +502,7 @@ function DeviceEntry({
       busy={busy}
       error={editorProblem}
       onSave={onSave}
-      onCancel={() => {
-        returnFocus.current = 'access';
-        onToggleEdit();
-      }}
+      onCancel={onToggleEdit}
       onRemove={onRemove}
     />
   ) : null;
@@ -677,6 +678,14 @@ function DeviceInventory({
         const body: { error?: unknown } | null = await response
           .json()
           .catch(() => null);
+        // Keep the draft's original precondition. Reopening reads the new grant.
+        if (
+          what === 'access' &&
+          response.status === 409 &&
+          body?.error === 'scope_changed' &&
+          scope.isCurrent()
+        )
+          await query.refetch();
         setProblem(
           device.id,
           changeFailure(
@@ -705,7 +714,7 @@ function DeviceInventory({
       );
       return false;
     } finally {
-      setBusy(null);
+      setBusy((current) => (current === device.id ? null : current));
     }
   }
 
@@ -723,7 +732,9 @@ function DeviceInventory({
           body: JSON.stringify({ scope, expectedScope: expected }),
         }),
       'access',
-    ).then((done) => done && setEditing(null));
+    ).then((done) => {
+      if (done) setEditing((current) => (current === editing ? null : current));
+    });
 
   const rename = (device: PairedDevice, name: string) =>
     act(
@@ -748,7 +759,8 @@ function DeviceInventory({
       'remove',
     ).then((done) => {
       setConfirmRemove(null);
-      if (done) setEditing(null);
+      if (done)
+        setEditing((current) => (current?.id === device.id ? null : current));
     });
 
   let body: React.ReactNode;
@@ -823,7 +835,7 @@ function DeviceInventory({
         }}
         onCancelRename={() => {
           setProblem(device.id, null);
-          setRenaming(null);
+          setRenaming((current) => (current === renaming ? null : current));
         }}
         onSave={(scope, expected) => void save(device, scope, expected)}
         onRename={(name) => rename(device, name)}
