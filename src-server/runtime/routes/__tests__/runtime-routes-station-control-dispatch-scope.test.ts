@@ -283,9 +283,9 @@ describe('configureRuntimeRoutes: station-control dispatch stays in scope (slice
           return agent;
         },
       },
-      // The `coordinator-session` preview, on once a conversation is
+      // The `coordinatorChat` setting, on once a conversation is
       // designated, so a coordinator's own credential is honoured.
-      coordinatorSessionPreview: {
+      coordinatorChatSetting: {
         select: <T>(branch: { enabled: () => T; disabled: () => T }) =>
           support.coordinators.size > 0 ? branch.enabled() : branch.disabled(),
       },

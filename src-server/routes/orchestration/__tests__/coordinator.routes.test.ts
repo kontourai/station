@@ -10,16 +10,13 @@ import {
   bindStationControlRequestAuthority,
   stationControlRequestAuthority,
 } from '../../../security/station-control-request-authority.js';
-import {
-  FeaturePreviewRegistry,
-  type FeaturePreviewSelector,
-} from '../../../services/feature-previews/feature-preview-registry.js';
+import type { FeaturePreviewSelector } from '../../../services/feature-previews/feature-preview-registry.js';
+import { booleanSettingSwitch } from '../../../services/feature-previews/retired-preview-settings.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import {
   STATION_CONTROL_ORIGIN_AGENT_TOOL,
   STATION_CONTROL_ORIGIN_HEADER,
 } from '../../../tools/station-control-shared.js';
-import type { Logger } from '../../../utils/logger.js';
 import { createCoordinatorRoutes } from '../coordinator.js';
 
 const makeTempDir = trackTempDirs();
@@ -34,7 +31,7 @@ function app(options: {
   writable?: (conversationId: string) => boolean;
   store?: 'none';
   revoke?: (conversationId: string) => void;
-  preview?: FeaturePreviewSelector;
+  setting?: FeaturePreviewSelector;
 }) {
   const store = new EventStore(
     join(makeTempDir('coordinator-routes-'), 'orchestration.sqlite'),
@@ -43,7 +40,7 @@ function app(options: {
   const userId = options.userId ?? 'human:local:owner';
   const routes = createCoordinatorRoutes({
     store: options.store === 'none' ? undefined : store.coordinatorStore(),
-    preview: options.preview ?? ENABLED,
+    setting: options.setting ?? ENABLED,
     person: () => ({
       userId,
       mayRead: () => true,
@@ -146,7 +143,7 @@ describe('coordinator routes: targets that stop being the coordinator', () => {
       '/api/orchestration',
       createCoordinatorRoutes({
         store: store.coordinatorStore(),
-        preview: ENABLED,
+        setting: ENABLED,
         person: () => ({
           userId: 'human:local:owner',
           mayRead: options.readable ?? (() => true),
@@ -230,7 +227,7 @@ describe('coordinator working picture', () => {
     let sessionPreview = true;
     const routes = createCoordinatorRoutes({
       store: coordinator,
-      preview: {
+      setting: {
         select: ({ enabled, disabled }) =>
           sessionPreview ? enabled() : disabled(),
       },
@@ -306,8 +303,8 @@ describe('coordinator working picture', () => {
       }),
     ])
       expect(await response.json()).toMatchObject({
-        code: 'feature_preview_disabled',
-        previewId: 'coordinator-session',
+        code: 'setting_disabled',
+        setting: 'coordinatorChat',
       });
     expect(coordinator.pictureItems('owner')).toHaveLength(1);
     sessionPreview = true;
@@ -408,7 +405,7 @@ describe('coordinator working picture', () => {
     let callerConversation = 'coordinator';
     const routes = createCoordinatorRoutes({
       store: coordinator,
-      preview: ENABLED,
+      setting: ENABLED,
       person: () => ({
         userId: 'owner',
         mayRead: (id) => !denied.has(id),
@@ -548,7 +545,7 @@ describe('coordinator working picture', () => {
     const revoked: string[] = [];
     const routes = createCoordinatorRoutes({
       store: coordinator,
-      preview: ENABLED,
+      setting: ENABLED,
       person: () => ({
         userId: 'owner',
         mayRead: () => true,
@@ -638,25 +635,14 @@ describe('coordinator working picture', () => {
   });
 });
 
-describe('coordinator-session preview', () => {
-  const logger = {
-    debug() {},
-    info() {},
-    warn() {},
-    error() {},
-  } as unknown as Logger;
-
+describe('the coordinatorChat setting', () => {
   test('off by default, GET and PUT refuse and keep the stored designation; on again restores it', async () => {
-    const registry = new FeaturePreviewRegistry(
-      makeTempDir('coordinator-preview-home-'),
-      logger,
+    const saved: { coordinatorChat?: boolean } = {};
+    const setting = booleanSettingSwitch(
+      { readAppConfigSync: () => saved },
+      'coordinatorChat',
     );
-    const preview = registry.bind({
-      id: 'coordinator-session',
-      label: 'Coordinator chat',
-      description: 'test',
-    });
-    const { call, store } = app({ preview });
+    const { call, store } = app({ setting });
     store.coordinatorStore().designate({
       conversationId: 'chat-a',
       actor: { userId: 'human:local:owner' },
@@ -665,10 +651,9 @@ describe('coordinator-session preview', () => {
     });
     const refusal = {
       success: false,
-      code: 'feature_preview_disabled',
-      previewId: 'coordinator-session',
-      settingsPath:
-        '/settings?view=feature-previews&highlight=feature-previews',
+      code: 'setting_disabled',
+      setting: 'coordinatorChat',
+      settingsPath: '/settings?view=agent-runs&highlight=coordinator-chat',
     };
     for (const response of [
       await call('GET'),
@@ -677,7 +662,7 @@ describe('coordinator-session preview', () => {
       expect(response.status).toBe(404);
       expect(await response.json()).toMatchObject(refusal);
     }
-    // An agent's request is still refused as an agent's, preview or not.
+    // An agent's request is still refused as an agent's, setting or not.
     expect((await call('GET', undefined, true)).status).toBe(403);
     expect(
       store
@@ -686,18 +671,18 @@ describe('coordinator-session preview', () => {
         .map((record) => record.conversationId),
     ).toEqual(['chat-a']);
 
-    await registry.setEnabled('coordinator-session', true);
+    saved.coordinatorChat = true;
     expect(await (await call('GET')).json()).toMatchObject({
       data: { designation: { conversationId: 'chat-a' } },
     });
-    await registry.setEnabled('coordinator-session', false);
+    saved.coordinatorChat = false;
     expect((await call('GET')).status).toBe(404);
   });
 
   test('while off, a person can still remove their own designation, and an agent cannot', async () => {
     const revoked: string[] = [];
     const { call, store } = app({
-      preview: { select: ({ disabled }) => disabled() },
+      setting: { select: ({ disabled }) => disabled() },
       revoke: (id) => revoked.push(id),
     });
     store.coordinatorStore().designate({
@@ -716,17 +701,12 @@ describe('coordinator-session preview', () => {
     expect(revoked).toEqual(['chat-a']);
   });
 
-  test('a designation whose body arrives after the preview was turned off is refused', async () => {
-    const registry = new FeaturePreviewRegistry(
-      makeTempDir('coordinator-preview-race-'),
-      logger,
+  test('a designation whose body arrives after the setting was turned off is refused', async () => {
+    const saved = { coordinatorChat: true };
+    const setting = booleanSettingSwitch(
+      { readAppConfigSync: () => saved },
+      'coordinatorChat',
     );
-    const preview = registry.bind({
-      id: 'coordinator-session',
-      label: 'Coordinator chat',
-      description: 'test',
-    });
-    await registry.setEnabled('coordinator-session', true);
     const store = new EventStore(
       join(makeTempDir('coordinator-routes-race-'), 'orchestration.sqlite'),
     );
@@ -735,7 +715,7 @@ describe('coordinator-session preview', () => {
       '/api/orchestration',
       createCoordinatorRoutes({
         store: store.coordinatorStore(),
-        preview,
+        setting,
         person: () => ({
           userId: 'owner',
           mayRead: () => true,
@@ -765,12 +745,12 @@ describe('coordinator-session preview', () => {
         duplex: 'half',
       } as RequestInit & { duplex: 'half' }),
     );
-    await registry.setEnabled('coordinator-session', false);
+    saved.coordinatorChat = false;
     finish();
     const response = await inFlight;
     expect(response.status).toBe(404);
     expect(await response.json()).toMatchObject({
-      code: 'feature_preview_disabled',
+      code: 'setting_disabled',
     });
     expect(store.coordinatorStore().designations()).toEqual([]);
   });

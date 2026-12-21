@@ -1,7 +1,7 @@
 /**
- * #3628: `configureRuntimeRoutes` hands the runtime's `coordinator-session`
- * selector to the coordinator routes, the wake and the HTTP MCP caller
- * records. A real registry selector, a real coordinator store; the rest of
+ * #3628: `configureRuntimeRoutes` hands the runtime's `coordinatorChat`
+ * setting to the coordinator routes, the wake and the HTTP MCP caller
+ * records. A real setting switch, a real coordinator store; the rest of
  * the runtime is inert stubs. One case composes the REAL support services
  * (`support.real`), so the coordinator wake `configureRuntimeRoutes` passes
  * them is the one a restart's finished-alert replay reaches.
@@ -17,6 +17,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { __resetStationServerSelfAttestationForTests } from '../../../security/station-server-scope.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
+import { booleanSettingSwitch } from '../../../services/feature-previews/retired-preview-settings.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { NotificationService } from '../../../services/notifications/notification-service.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
@@ -77,7 +78,9 @@ const OPERATOR_CREDENTIAL = 'test-only-operator-credential-coordinator';
 const COORDINATOR = 'coordinator-chat';
 const makeTempDir = trackTempDirs();
 
-describe('configureRuntimeRoutes: coordinator-session preview', () => {
+describe('configureRuntimeRoutes: the coordinatorChat setting', () => {
+  /** Each home's saved Station settings, kept across a restart. */
+  const savedSettings = new Map<string, { coordinatorChat?: boolean }>();
   const closers: Array<() => Promise<void> | void> = [];
   afterEach(async () => {
     __resetStationControlMcpTokensForTests();
@@ -90,7 +93,7 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
     options: {
       /** Reuse this home and store (a restart of the same Station). */
       reuse?: { homeDir: string; store: EventStore };
-      /** Turn the coordinator-session preview on before composing. */
+      /** Turn the coordinatorChat setting on before composing. */
       previewEnabled?: boolean;
       /** Session facts the real support services read. */
       orchestration?: Record<string, unknown>;
@@ -128,6 +131,16 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
       warn() {},
       error() {},
     } as never);
+    const saved = savedSettings.get(homeDir) ?? {};
+    savedSettings.set(homeDir, saved);
+    const configLoader = {
+      getProjectHomeDir: () => homeDir,
+      loadAppConfig: () => ({}),
+      readAppConfigSync: () => saved,
+    };
+    const setCoordinatorChat = (on: boolean) => {
+      saved.coordinatorChat = on;
+    };
     const bus = new EventBus();
     // Every frame on this process's bus, from before it is composed: a
     // replay dispatched while composing or settling is not missed.
@@ -147,15 +160,11 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
       ...(options.briefHold
         ? { automationChatHoldForBrief: options.briefHold }
         : {}),
-      coordinatorSessionPreview: registry.bind({
-        id: 'coordinator-session',
-        label: 'Coordinator chat',
-        description: 'test',
-      }),
-      configLoader: {
-        getProjectHomeDir: () => homeDir,
-        loadAppConfig: () => ({}),
-      },
+      coordinatorChatSetting: booleanSettingSwitch(
+        configLoader,
+        'coordinatorChat',
+      ),
+      configLoader,
       logger: { debug() {}, info() {}, warn() {}, error() {} },
       activeAgents: new Map(),
       agentService: { listAgents: () => [] },
@@ -228,10 +237,8 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
       }),
     });
     Reflect.set(context as object, 'buildRuntimeContext', () => context);
-    // After `registry.bind` (in the context above) offers the preview, and
-    // before composing: the replay that composition queues reads it enabled.
-    if (options.previewEnabled)
-      await registry.setEnabled('coordinator-session', true);
+    // Before composing: the replay that composition queues reads it on.
+    if (options.previewEnabled) setCoordinatorChat(true);
     const result = configureRuntimeRoutes(
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
     );
@@ -258,6 +265,7 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
       bus,
       store,
       registry,
+      setCoordinatorChat,
       homeDir,
       frames,
       /** Stops this process's HTTP server (its other listeners stay idle). */
@@ -385,7 +393,7 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
   });
 
   test('the routes, the wake and coordinator credentials follow the live choice', async () => {
-    const { base, bus, store, registry } = await setup();
+    const { base, bus, store, setCoordinatorChat } = await setup();
     const readDesignation = () =>
       fetch(`${base}/api/orchestration/coordinator`, {
         headers: { authorization: `Bearer ${OPERATOR_CREDENTIAL}` },
@@ -433,8 +441,8 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
     const off = await readDesignation();
     expect(off.status).toBe(404);
     expect(await off.json()).toMatchObject({
-      code: 'feature_preview_disabled',
-      previewId: 'coordinator-session',
+      code: 'setting_disabled',
+      setting: 'coordinatorChat',
     });
     notify(1);
     expect(
@@ -442,7 +450,7 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
     ).toEqual([]);
     expect((await initialize()).status).toBe(401);
 
-    await registry.setEnabled('coordinator-session', true);
+    setCoordinatorChat(true);
     const on = await readDesignation();
     expect(on.status).toBe(200);
     expect(await on.json()).toMatchObject({
@@ -509,8 +517,8 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
     const refusedByCoordinatorChat = {
       status: 404,
       body: expect.objectContaining({
-        code: 'feature_preview_disabled',
-        previewId: 'coordinator-session',
+        code: 'setting_disabled',
+        setting: 'coordinatorChat',
       }),
     };
     const shown = (...ids: string[]) => ({
@@ -527,7 +535,7 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
       },
     });
     for (const session of [false, true, false, true]) {
-      await first.registry.setEnabled('coordinator-session', session);
+      first.setCoordinatorChat(session);
       expect(await readPicture(first.base), String(session)).toEqual(
         session ? shown('work-a', 'work-b') : refusedByCoordinatorChat,
       );
@@ -574,14 +582,14 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
     hidden.delete('work-b');
 
     // Coordinator chat off survives a restart; on again shows the same notes.
-    await first.registry.setEnabled('coordinator-session', false);
+    first.setCoordinatorChat(false);
     await first.closeServer?.();
     const second = await setup({
       reuse: { homeDir, store },
       orchestration,
     });
     expect(await readPicture(second.base)).toEqual(refusedByCoordinatorChat);
-    await second.registry.setEnabled('coordinator-session', true);
+    second.setCoordinatorChat(true);
     expect(await readPicture(second.base)).toEqual(shown('work-a', 'work-b'));
   });
 

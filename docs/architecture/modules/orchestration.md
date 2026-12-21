@@ -877,12 +877,15 @@ wakes are blocked (#4051: last turn ended, boundary still held) and whether
 the live Session still lacks the Station tools.
 The turn replays the person's dispatch actor and an internal client origin.
 
-The default-off `coordinator-session` Feature Preview gates all of this, read
-at each branch. While it is off, the routes refuse (DELETE excepted), nothing is
-recorded or sent, waiting items are dropped, and the designated chat gets no
-coordinator tools or credentials; designations are kept. `station-runtime.ts`
-binds it and hands it to the routes, the wake, Station Control caller records
-and Project supervision.
+The default-off `coordinatorChat` setting (which replaced the
+`coordinator-session` and `project-supervision` Feature Previews on
+2026-12-21) gates all of this, read at each branch. While it is off, the
+routes refuse (DELETE excepted) with `setting_disabled`, nothing is recorded or
+sent, waiting items are dropped, and the designated chat gets no coordinator
+tools or credentials; designations are kept. `station-runtime.ts` composes it
+and hands it to the routes, the wake, Station Control caller records and
+Project supervision. The preview catalog keeps graduated `coordinator-session`
+and `project-supervision` entries carrying its value for clients.
 
 The coordinator also keeps bounded, person-scoped conversation notes (the
 working picture), part of Coordinator chat since the `coordinator-picture`
@@ -894,7 +897,7 @@ note is hidden and kept, but a full picture drops the oldest note its person
 can no longer read to admit a new one (the route passes the person's read
 check, not the narrower coordinator scope). Removing a designation keeps the
 notes; the person's read returns none until the next designation. Every wake
-asks the coordinator to update them. The `coordinator-session` preview and
+asks the coordinator to update them. The `coordinatorChat` setting and
 normal caller scope gate the operation; the picture is authored context, not an
 authoritative live status. For older clients, the preview catalog lists
 `coordinator-picture` as on and `graduated: true` wherever the notes are kept

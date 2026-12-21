@@ -1904,7 +1904,7 @@ Task mode stays on through clarifying questions and reloads until you accept a
 proposal or choose **Stop shaping this Task** in the chat’s More menu. No Task
 is created until acceptance.
 
-To keep one chat as your personal agent, turn on **Coordinator chat** in Settings → Advanced → Feature previews, then choose **Make this Houston** in the chat's More menu. Home then pins it with **Talk to Houston**, and Station tells it when your work needs you, fails or finishes. See [Houston](https://github.com/kontourai/station/blob/main/docs/user/houston.md).
+To keep one chat as your personal agent, the Station operator turns on **Coordinator chat** in Settings → Agent runs, then you choose **Make this Houston** in the chat's More menu. Home then pins it with **Talk to Houston**, and Station tells it when your work needs you, fails or finishes. See [Houston](https://github.com/kontourai/station/blob/main/docs/user/houston.md).
 
 ### Bring an issue into your backlog
 

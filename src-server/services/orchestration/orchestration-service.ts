@@ -1581,7 +1581,7 @@ interface OrchestrationServiceOptions {
    * cannot re-bind, so the conversation's next turn starts a successor.
    */
   preToolPolicyReplaced?: (threadId: string) => Promise<boolean>;
-  /** #3628: the `coordinator-session` preview; absent reads as off. */
+  /** #3628: the `coordinatorChat` setting; absent reads as off. */
   coordinatorEnabled?: () => boolean;
   /**
    * #6067: the Station-wide switch for the default orchestration tools (the

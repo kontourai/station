@@ -1811,7 +1811,7 @@ export interface ConfigureRuntimeRoutesContext {
   stationAgentPromptPolicy?: import('../bootstrap/runtime-initialize.js').InitializeRuntimeDeps['stationAgentPromptPolicy'];
   timers?: NodeJS.Timeout[];
   /** #3628: bound by the runtime, absent on a hosted Station. */
-  coordinatorSessionPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
+  coordinatorChatSetting?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   /** #6067: the `station-default-tools` switch; absent on a hosted Station. */
   stationDefaultToolsPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   /** #5062/#5065/#5068: Project memory, models and usage. */
@@ -2456,7 +2456,7 @@ export function configureRuntimeRoutes(
   // mount below. Personal mode has no configured registry and is unchanged.
   const hostedTenantRegistry = loadHostedTenantRegistryFromEnvironment();
   const coordinatorSessionEnabled = () =>
-    context.coordinatorSessionPreview?.select({
+    context.coordinatorChatSetting?.select({
       enabled: () => true,
       disabled: () => false,
     }) === true;
@@ -9710,8 +9710,8 @@ export function configureRuntimeRoutes(
   );
   // #3628: a person's coordinator Session, woken through the same inbox when
   // work they can read needs them, finished or failed. Not on a hosted
-  // Station (no inbox there). Everything below waits on the
-  // `coordinator-session` preview, bound by the runtime.
+  // Station (no inbox there). Everything below waits on the default-off
+  // `coordinatorChat` setting, composed by the runtime.
   const coordinatorStore = servesCoordinatorSession({
     hosted: hostedTenantRegistry !== undefined,
   })
@@ -9765,7 +9765,7 @@ export function configureRuntimeRoutes(
     '/api/orchestration',
     createCoordinatorRoutes({
       store: coordinatorStore,
-      preview: context.coordinatorSessionPreview,
+      setting: context.coordinatorChatSetting,
       revokeCoordinatorCredentials: (conversationId) => {
         const sessions =
           context.orchestrationEventStore?.conversationSessions(

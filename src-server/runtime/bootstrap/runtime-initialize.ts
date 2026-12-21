@@ -303,7 +303,7 @@ export interface InitializeRuntimeDeps {
   /** Chat images from the host, read at each consuming branch by orchestration. */
   hostImagesEnabled?: () => boolean;
   /** #3628: absent on a hosted Station, where no chat is a coordinator. */
-  coordinatorSessionPreview?: FeaturePreviewSelector;
+  coordinatorChatSetting?: FeaturePreviewSelector;
   /** #6067: default orchestration tools; absent on a hosted Station. */
   stationDefaultToolsPreview?: FeaturePreviewSelector;
   stationAgentPromptPolicy?: ConstructorParameters<
@@ -706,7 +706,7 @@ export async function initializeRuntime(
   const hostedTenantRegistry = loadHostedTenantRegistryFromEnvironment();
   const publicAdapterRegistry = createProviderAdapterRegistry();
   const coordinatorEnabled = () =>
-    deps.coordinatorSessionPreview?.select({
+    deps.coordinatorChatSetting?.select({
       enabled: () => true,
       disabled: () => false,
     }) === true;

@@ -8759,9 +8759,10 @@ conversation is another person's. `DELETE` removes it (`undesignated`). The
 user id is the request principal's; a request that may be an agent's is
 refused (403 `person-approval-required`). A hosted Station answers 503
 `coordinator_unavailable` and withdraws the `coordinatorSession` capability.
-While the `coordinator-session` Feature Preview is off, every route here
-except `DELETE` answers 404 `feature_preview_disabled`; the stored designation
-is kept.
+While the default-off `coordinatorChat` setting is off, every route here
+except `DELETE` answers 404 `setting_disabled` naming it (an older Station
+answers `feature_preview_disabled` for its `coordinator-session` preview); the
+stored designation is kept.
 With a designation, GET and PUT also answer `delivery` (`CoordinatorDelivery`):
 `wakes` is `blocked` when the coordinator's last turn has ended but its
 turn boundary is still held, so the inbox would hold a wake indefinitely
@@ -8789,12 +8790,12 @@ Retrying with the same `clientTurnId` requires the original snapshot.
 Observation-bearing sends use live foreground dispatch, so a busy reply may
 need to be resent after the current turn finishes.
 
-With the `coordinator-session` preview on,
+With the `coordinatorChat` setting on,
 `GET /api/orchestration/coordinator/picture` returns the person's readable
 notes, or none while they have no readable designation (a removed
 coordinator's notes are kept and return with the next designation). While
-the preview is off, these reads and writes refuse with
-`feature_preview_disabled` naming `coordinator-session`. The former
+it is off, these reads and writes refuse with `setting_disabled` naming
+`coordinatorChat`. The former
 `coordinator-picture` switch graduated on 2026-12-18; for older clients,
 personal hosts list it in `GET /api/feature-previews` as enabled with
 `graduated: true`, and it has no writable switch.

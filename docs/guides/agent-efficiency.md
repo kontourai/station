@@ -280,8 +280,8 @@ after a restart.
 
 ## Retain supervision and question delivery
 
-Supervision wakes the person's coordinator, so it also needs the
-`coordinator-session` preview. Opted-in Task supervision retains the Task
+Supervision wakes the person's coordinator, so it needs the default-off
+**Coordinator chat** setting in Settings → Agent runs. Opted-in Task supervision retains the Task
 incarnation, coordinator identity, checkpoint and known wait state. If no
 coordinator is designated, open an existing chat from **Linked chats** or use
 **Start a project chat**. In the chat’s **More** menu, select **Make this Houston**.

@@ -1,17 +1,17 @@
 /**
- * #3628: the `coordinator-session` preview reaches the Session tool grant the
+ * #3628: the `coordinatorChat` setting reaches the Session tool grant the
  * production composition builds. Drives the real `initializeRuntime` up to
  * the orchestration service's construction (as
  * `runtime-initialize-usage-limit-resume.test.ts` does), then calls the
  * composed agent resolver for a designated chat and reads the composed
- * service gate, with the preview off and then on.
+ * service gate, with the setting off and then on.
  */
 import { join } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import type { ProviderSessionStartInput } from '../../../providers/adapter-shape.js';
-import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
+import { booleanSettingSwitch } from '../../../services/feature-previews/retired-preview-settings.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 
 const captured = vi.hoisted(() => ({
@@ -68,15 +68,11 @@ const logger = {
   child: () => logger,
 };
 
-describe('#3628 runtime composition: coordinator-session preview', () => {
-  test('a designated chat gets coordinator tools only while the preview is on', async () => {
+describe('#3628 runtime composition: the coordinatorChat setting', () => {
+  test('a designated chat gets coordinator tools only while the setting is on', async () => {
     const home = makeTempDir('coordinator-preview-init-');
-    const registry = new FeaturePreviewRegistry(home, logger as never);
-    const preview = registry.bind({
-      id: 'coordinator-session',
-      label: 'Coordinator chat',
-      description: 'test',
-    });
+    const configLoader = new ConfigLoader({ projectHomeDir: home });
+    const setting = booleanSettingSwitch(configLoader, 'coordinatorChat');
     const store = new EventStore(join(home, 'orchestration.sqlite'));
     try {
       store.coordinatorStore().designate({
@@ -118,7 +114,7 @@ describe('#3628 runtime composition: coordinator-session preview', () => {
             personalConversationOwnerIds: vi.fn(),
             deviceHoldsFullAccess: vi.fn(),
           },
-          configLoader: new ConfigLoader({ projectHomeDir: home }),
+          configLoader,
           storageAdapter: { listProjects: () => [] },
           skillService: {},
           acpBridge: {},
@@ -130,7 +126,7 @@ describe('#3628 runtime composition: coordinator-session preview', () => {
           ollamaAdapter: fakeAdapter('ollama'),
           activeAgents: new Map(),
           orchestrationEventStore: eventStore,
-          coordinatorSessionPreview: preview,
+          coordinatorChatSetting: setting,
         } as never),
       ).rejects.toBeInstanceOf(StopAfterConstruction);
       const options = captured.options as {
@@ -157,14 +153,15 @@ describe('#3628 runtime composition: coordinator-session preview', () => {
       expect(options.coordinatorEnabled()).toBe(false);
       expect(await requestedServers()).not.toContain('station-control');
 
-      await registry.setEnabled('coordinator-session', true);
+      await configLoader.updateAppConfig({ coordinatorChat: true });
       expect(options.coordinatorEnabled()).toBe(true);
       expect(await requestedServers()).toContain('station-control');
 
-      await registry.setEnabled('coordinator-session', false);
+      await configLoader.updateAppConfig({ coordinatorChat: false });
       expect(await requestedServers()).not.toContain('station-control');
     } finally {
       store.close();
+      configLoader.dispose();
     }
   });
 });

@@ -257,6 +257,7 @@ import {
   liftChatServerLogApprovalChoice,
   liftRetiredPreviewChoices,
 } from '../../services/feature-previews/retired-preview-choices.js';
+import { booleanSettingSwitch } from '../../services/feature-previews/retired-preview-settings.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { OperatorPasskeyEnrollmentService } from '../../services/identity/operator-passkey-enrollment.js';
 import { LazyOperatorPasskeyRegistry } from '../../services/identity/operator-passkey-registry.js';
@@ -1603,7 +1604,7 @@ export class StationRuntime {
       }) ?? false
     );
   }
-  private coordinatorSessionPreview?: FeaturePreviewSelector;
+  private coordinatorChatSetting?: FeaturePreviewSelector;
   /** #6067: default orchestration tools; never bound on a hosted Station. */
   private stationDefaultToolsPreview?: FeaturePreviewSelector;
   /** #5062/#5065/#5068: Project memory, models and usage. */
@@ -2444,7 +2445,7 @@ export class StationRuntime {
       }
       this.composeChatHostImagesSetting();
       this.bindMemberPasskeysPreview();
-      this.bindCoordinatorSessionPreview();
+      this.composeCoordinatorChatSetting();
       // #6067: not offered on a hosted Station, where no session is given
       // the default tools; an unbound selector reads as off everywhere.
       if (
@@ -5348,7 +5349,7 @@ export class StationRuntime {
           onACPConnectionsReady: () => this.reloadDefaultAgent(),
           orchestrationEventStore: this.orchestrationEventStore,
           hostImagesEnabled: () => this.chatHostImages.enabled(),
-          coordinatorSessionPreview: this.coordinatorSessionPreview,
+          coordinatorChatSetting: this.coordinatorChatSetting,
           stationDefaultToolsPreview: this.stationDefaultToolsPreview,
           projectSessionContext: this.projectCoordination?.sessionContext,
           projectCoordinatorEffort: (projectSlug) => {
@@ -6510,7 +6511,7 @@ export class StationRuntime {
       providerFailoverEnabled: this.providerFailoverEnabled,
       stationAgentPromptPolicy: this.stationAgentPromptPolicy,
       timers: this.timers,
-      coordinatorSessionPreview: this.coordinatorSessionPreview,
+      coordinatorChatSetting: this.coordinatorChatSetting,
       stationDefaultToolsPreview: this.stationDefaultToolsPreview,
       projectCoordination: this.projectCoordination,
       projectWorkingConfiguration: this.projectWorkingConfiguration,
@@ -6961,28 +6962,39 @@ export class StationRuntime {
   }
 
   /**
-   * #3628: the person's coordinator chat. Bound here rather than with the
+   * #3628: the person's coordinator chat, behind the default-off
+   * `coordinatorChat` setting that replaced the `coordinator-session` and
+   * `project-supervision` previews. Composed here rather than with the
    * routes because the Session tool grant (the agent resolver and the Claude
    * adapter) is composed in this constructor. Hosted Stations have none.
    */
-  private bindCoordinatorSessionPreview(): void {
+  private composeCoordinatorChatSetting(): void {
     if (
       !servesCoordinatorSession({
         hosted: loadHostedTenantRegistryFromEnvironment() !== undefined,
       })
     )
       return;
-    this.coordinatorSessionPreview = this.featurePreviews.bind({
-      id: 'coordinator-session',
-      label: 'Coordinator chat',
-      description:
-        'Make one chat your personal agent, woken when work you can read needs you, fails or finishes. Each wake is a model call; on an engine with Station tools it acts with your permissions.',
-    });
+    const setting = booleanSettingSwitch(this.configLoader, 'coordinatorChat');
+    this.coordinatorChatSetting = setting;
+    // Clients show Coordinator chat and Task supervision only while these
+    // entries read as on; both follow the one setting.
+    for (const [id, label] of [
+      ['coordinator-session', 'Coordinator chat'],
+      ['project-supervision', 'Project supervision'],
+    ] as const)
+      this.featurePreviews.keepGraduated({
+        id,
+        label,
+        description:
+          'Now a setting in Settings → Agent runs. This switch can no longer be changed.',
+        enabled: () => setting.enabled(),
+      });
   }
 
   private coordinatorSessionEnabled(): boolean {
     return (
-      this.coordinatorSessionPreview?.select({
+      this.coordinatorChatSetting?.select({
         enabled: () => true,
         disabled: () => false,
       }) === true

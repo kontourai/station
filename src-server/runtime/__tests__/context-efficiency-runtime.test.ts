@@ -9,6 +9,7 @@ import { GateTestAdapter } from '../../__test-utils__/orchestration-gate-test-ha
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
+import { booleanSettingSwitch } from '../../services/feature-previews/retired-preview-settings.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
@@ -501,7 +502,7 @@ test.each([false, true])(
   },
 );
 
-test('project supervision also needs the coordinator-session preview, and its route names that preview', async () => {
+test('project supervision follows the coordinatorChat setting, and its route names that setting', async () => {
   const home = temp('context-runtime-supervision-'),
     store = new EventStore(join(home, 'events.sqlite'));
   cleanups.push(() => {
@@ -511,6 +512,7 @@ test('project supervision also needs the coordinator-session preview, and its ro
   const app = new Hono(),
     previews = new FeaturePreviewRegistry(home, logger);
   const readTaskView = vi.fn(() => null);
+  const saved: { coordinatorChat?: boolean } = {};
   const context = {
     app,
     orchestrationEventStore: store,
@@ -519,11 +521,10 @@ test('project supervision also needs the coordinator-session preview, and its ro
     orchestrationService: new Proxy({}, { get: () => () => undefined }),
     eventBus: new EventBus(),
     featurePreviews: previews,
-    coordinatorSessionPreview: previews.bind({
-      id: 'coordinator-session',
-      label: 'Coordinator chat',
-      description: 'test',
-    }),
+    coordinatorChatSetting: booleanSettingSwitch(
+      { readAppConfigSync: () => saved },
+      'coordinatorChat',
+    ),
     logger,
     taskGraphService: { readTaskView },
   } as unknown as ConfigureRuntimeRoutesContext;
@@ -549,14 +550,13 @@ test('project supervision also needs the coordinator-session preview, and its ro
     sessionTaskAccess: async () => ({ kind: 'no-task' }),
   })!;
   cleanups.push(() => runtime.close());
-  await previews.setEnabled('project-supervision', true);
   const read = () =>
     app.request('/api/tasks/task-1/supervision?taskCreatedAt=1');
   const off = await read();
   expect(off.status).toBe(404);
   expect(await off.json()).toMatchObject({
-    code: 'feature_preview_disabled',
-    previewId: 'coordinator-session',
+    code: 'setting_disabled',
+    setting: 'coordinatorChat',
   });
   // A supervision configured earlier is not observed while it is off.
   store.projectSupervisionStore().configure(
@@ -580,10 +580,10 @@ test('project supervision also needs the coordinator-session preview, and its ro
   readTaskView.mockClear();
   await runtime.reconcile();
   expect(readTaskView).not.toHaveBeenCalled();
-  await previews.setEnabled('coordinator-session', true);
+  saved.coordinatorChat = true;
   await runtime.reconcile();
   expect(readTaskView).toHaveBeenCalled();
-  // Past both previews, the ordinary Task check answers.
+  // Past the setting, the ordinary Task check answers.
   expect(await (await read()).json()).toEqual({
     success: false,
     error: 'Task not found',
