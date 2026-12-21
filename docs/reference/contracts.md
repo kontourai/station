@@ -1339,7 +1339,9 @@ the same way on every engine. `engineToolPhrase` covers engine built-ins that
 name no file, command or query (Claude's `TodoWrite`, Codex's `update_plan` and
 OpenCode's `todowrite` all read "Updated the plan · 3 of 6 done"; also web
 fetch and search, skills, tool loading, questions, subagents and background
-commands). It claims only a bare name with no `server`. `externalToolOf` reads
+commands; OpenCode's code-mode `execute` reads "Ran a script" only when it
+carries `code`, so it is never counted as a shell command). It claims only a
+bare name with no `server`. `externalToolOf` reads
 another MCP server's tool from any engine's spelling (`mcp__server__tool`,
 `server/tool`, or a bare name plus `server`), never a Station tool;
 `externalServerLabel` names the server ("GitHub", "Linear") and
