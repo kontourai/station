@@ -287,6 +287,7 @@ export function EngineChoice({
   ).split('{0}');
   return (
     <section
+      {...locale.textProps}
       className="engine-choice"
       aria-labelledby="engine-choice-heading"
       data-testid="home-engine-choice"
