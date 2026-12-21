@@ -6,7 +6,7 @@ import {
   useInstallACPConnectionRegistryEntryMutation,
   useUpdateACPConnectionMutation,
 } from '@kontourai/station-sdk';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import {
   useACPConnectionProbeStatuses,
@@ -48,6 +48,11 @@ export function useACPConnectionSetupOwner(): Pick<
   const { data: probeStatuses, dataUpdatedAt: probeStatusesUpdatedAt } =
     useACPConnectionProbeStatuses(firstContactPending);
   const requestScope = useHostRequestAuthorityScope();
+  // First-contact polling refreshes immediately when this callback changes.
+  const onRefreshConnections = useCallback(
+    () => requestScope?.isCurrent() && refetch(),
+    [requestScope, refetch],
+  );
   function requireAccess() {
     if (!requestScope?.isCurrent())
       throw new Error('Your access changed. Reopen the engine list.');
@@ -72,7 +77,7 @@ export function useACPConnectionSetupOwner(): Pick<
       requireAccess();
       return install.mutateAsync(confirmCommand ? { id, confirmCommand } : id);
     },
-    onRefreshConnections: () => requestScope?.isCurrent() && refetch(),
+    onRefreshConnections,
     // Edit setup saves through PUT, which re-probes and registers on success.
     onUpdate: (id: string, draft: ACPConnectionDraft) => {
       requireAccess();
