@@ -28,8 +28,6 @@
 
     "config/feature-previews/native-project-browser.json",
 
-    "config/feature-previews/plugin-updates.json",
-
     "src-ui/src/views/plugin-management/PluginUpdates.tsx",
 
     "docs/user/html-replies.md",
@@ -76,13 +74,9 @@
 
     "src-ui/src/views/TaskWorkspaceView.tsx",
 
-    "config/feature-previews/open-factory-benchmarks.json",
-
     "src-ui/src/views/task-workspace/TaskBenchmarkPanel.css",
 
     "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx",
-
-    "config/feature-previews/open-factory-benchmark-runs.json",
 
     "src-ui/src/views/task-workspace/TaskBenchmarkReplay.css",
 
@@ -146,15 +140,11 @@
 
     "src-ui/src/views/ProjectSettingsView.tsx",
 
-    "config/feature-previews/open-factory-inspection.json",
-
     "src-ui/src/views/project-settings/ProjectOpenFactoryInventory.tsx",
 
     "src-ui/src/views/project-settings/ProjectOpenFactorySection.css",
 
     "src-ui/src/views/project-settings/ProjectOpenFactorySection.tsx",
-
-    "config/feature-previews/open-factory-runs.json",
 
     "src-ui/src/views/project-settings/OpenFactoryRehearsalSetup.tsx",
 
@@ -282,10 +272,6 @@
 
     "src-ui/src/components/chat/reply-signature-fields.ts",
 
-    "config/feature-previews/owner-task-connections.json",
-
-    "config/feature-previews/linked-conversation-history.json",
-
     "src-ui/src/views/station/FleetMap.tsx",
 
     "src-ui/src/contexts/station-history.ts",
@@ -326,8 +312,6 @@
 
     "src-ui/src/components/chat-dock/useConversationWorkState.ts",
 
-    "config/feature-previews/github-task-updates.json",
-
     "src-ui/src/views/settings/InstallationAnalytics.tsx",
 
     "config/feature-previews/installation-analytics.json",
@@ -365,8 +349,6 @@
     "src-ui/src/views/account/GuestTaskPresence.tsx",
 
     "src-ui/src/views/account/guest-task-presence.ts",
-
-    "config/feature-previews/shared-task-presence.json",
 
     "src-ui/src/views/account/GuestAnswerReview.tsx",
 

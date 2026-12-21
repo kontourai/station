@@ -50,8 +50,6 @@
 
     "src-server/routes/projects/__tests__/shared-task-presence.test.ts",
 
-    "config/feature-previews/shared-task-presence.json",
-
     "src-server/routes/orchestration/task-room-shared-http.ts",
 
     "src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"
