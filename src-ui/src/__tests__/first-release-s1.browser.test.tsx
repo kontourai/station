@@ -12,7 +12,7 @@ const fixture = `
   import { createRoot } from 'react-dom/client';
   import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
   import { _setApiBase } from '@kontourai/station-sdk';
-  import { ConnectionsProvider, ConnectionStore } from '@kontourai/station-connect';
+  import { useConnections } from '@kontourai/station-connect';
   import { PageFrame } from './src-ui/src/components/page-frame';
   import { DetailFooterSlot } from './src-ui/src/components/DetailFooterSlot';
   import { resolveViewFromPath } from './src-ui/src/app-shell/routing';
@@ -24,25 +24,19 @@ const fixture = `
   import { KeyboardShortcutsProvider } from './src-ui/src/contexts/KeyboardShortcutsContext';
   import { ToastProvider } from './src-ui/src/contexts/ToastContext';
   import { ActiveChatsProvider } from './src-ui/src/contexts/ActiveChatsContext';
+  import { SubscriptionPage } from './src-ui/src/views/providers/SubscriptionPage';
   import { AgentsView } from './src-ui/src/views/AgentsView';
 
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
     mutationCache: new MutationCache({
       onMutate: () => {
-        if (window.replaceAccountOnSubmit) store.markDeviceSession(connection.id);
+        if (window.replaceAccountOnSubmit) window.replaceAccount();
       },
       onSettled: (_, error) => { window.writeOutcome = error?.name ?? 'success'; },
     }),
   });
   const apiBase = 'http://station.test';
-  const values = new Map();
-  const store = new ConnectionStore({ storage: {
-    get: (key) => values.get(key) ?? null,
-    set: (key, value) => values.set(key, value),
-    remove: (key) => values.delete(key),
-  } });
-  const connection = store.add('Fixture Station', apiBase);
   window.creates = 0;
   _setApiBase(apiBase);
 
@@ -62,6 +56,7 @@ const fixture = `
     id: 'claude', name: 'Claude Code', type: 'claude', kind: 'agent', enabled: true, status: 'ready',
     setup: { state: 'ready', detected: true, configured: true },
     capabilities: ['agent-runtime'], config: { engineId: 'claude' },
+    prerequisites: [{ id:'claude-auth', name:'Login', status:'installed', category:'required' }],
   };
   const codex = {
     ...engine, id: 'codex', name: 'Codex', type: 'codex', config: { engineId: 'codex' },
@@ -144,7 +139,7 @@ const fixture = `
       command: { enabled: true, name: 'summary', global: true },
     }]);
     if (path === '/config/app') return reply(config);
-    if (path === '/integrations') return reply([reports, ...signIns]);
+    if (path === '/integrations') return reply([reports, ...signIns].map(({instanceId, ...summary}) => summary));
     if (path === '/connections/agent/claude/accounts') return reply({
       engine: 'claude', activeProfileRef: 'example',
       accounts: [
@@ -152,24 +147,38 @@ const fixture = `
         { ref: 'example', label: 'Example account', authState: 'authenticated', login: 'browser-code' },
       ],
     });
+    if (path === '/connections/agent/claude/account-usage' && !new URL(raw, apiBase).searchParams.has('profileRef'))
+      return reply({status:'unknown',fetchedAt:new Date().toISOString(),reason:'No allowance reported.'});
     if (path === '/connections/agent/claude/account-usage') return reply({
       status: 'ok', fetchedAt: '2026-12-08T00:00:00.000Z', exhausted: false,
-      windows: [{ id: 'seven-day', label: '7-day limit', usedPercent: 31 }],
+      windows: [
+        { id: 'five-hour', scope:'account', label: '5-hour limit', usedPercent: 0, resetsAt:new Date(Date.now()+17880000).toISOString() },
+        { id: 'seven-day', scope:'account', label: 'Weekly limit', usedPercent: 31, resetsAt:new Date(Date.now()+147600000).toISOString() },
+        { id: 'seven_day_opus', label:'Weekly limit for a model with a long display name', usedPercent:100, durationSeconds:604800 },
+      ],
     });
     if (path === '/projects') return reply([{ id: 'sample', slug: 'sample', name: 'Example project' }]);
     if (path === '/tool-library/catalog') return reply({
       canManageAgents: true, operator: true, sources: [reports, calendar].map((source) => ({ ...source, kind: 'integration' })),
     });
-    if (path.includes('recovery')) return reply({ profiles: [] });
+    if (path.includes('recovery')) return reply({ profiles: [], application: {capability:'unsupported'}, policy:{automatic:false} });
     return reply([]);
   };
   function Route() {
+    const { activeConnection, markDeviceSession, captureRequestAuthority } = useConnections();
+    window.replaceAccount = () => {
+      const before = captureRequestAuthority();
+      markDeviceSession(activeConnection.id);
+      const after = captureRequestAuthority();
+      window.changedAccount = before.origin === after.origin && before.authorityGeneration !== after.authorityGeneration;
+    };
     const { pathname } = useNavigation();
     const current = resolveViewFromPath(pathname);
     return (
       <>
         <PageFrame spec={resolvePageFrame(current)} routeIdentity={routeSurfaceIdentity(current)}>
-          <AgentsView agents={agentsForFixture()} availableModels={[]} route={current} onNavigate={() => undefined} />
+          {current.type === 'connections-subscription' ? <SubscriptionPage engineId={current.id}/> :
+          <AgentsView agents={agentsForFixture()} availableModels={[]} route={current} onNavigate={() => undefined} />}
         </PageFrame>
         <DetailFooterSlot />
       </>
@@ -185,7 +194,6 @@ const fixture = `
     window.openFixture('/agents');
     createRoot(document.getElementById('root')).render(
       <QueryClientProvider client={client}>
-        <ConnectionsProvider store={store} defaultUrl={apiBase}>
           <ApiBaseProvider>
             <NavigationProvider>
               <KeyboardShortcutsProvider>
@@ -197,7 +205,6 @@ const fixture = `
               </KeyboardShortcutsProvider>
             </NavigationProvider>
           </ApiBaseProvider>
-        </ConnectionsProvider>
       </QueryClientProvider>
     );
   };
@@ -343,10 +350,88 @@ test.each([1440, 390, 320])(
           expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(2);
         }
         await capture('agent-overview');
-        await page
-          .getByText('69% left this week on Example account', { exact: true })
-          .waitFor();
+        for (const [label, href] of [
+          ['release-check', '/skills/release-check'],
+          ['Reports', '/customize/tools/reports'],
+          ['Claude Code', '/customize/engines/claude'],
+        ]) {
+          const source = page.getByRole('link', { name: label, exact: true });
+          await source.waitFor();
+          expect(await source.getAttribute('href')).toBe(href);
+          if (mobile) await expectTapHeight(source);
+        }
+        const allowance = page.getByText(
+          '69% left this week on Example account',
+          { exact: true },
+        );
+        await allowance.evaluate((node) =>
+          node.scrollIntoView({ block: 'center' }),
+        );
         await capture('agent-weekly-allowance');
+        const provider = page.getByRole('link', {
+          name: 'Claude subscription',
+          exact: true,
+        });
+        if (mobile) await provider.tap();
+        else {
+          await provider.focus();
+          await page.keyboard.press('Enter');
+        }
+        const limits = page.locator('.account-windows');
+        const activeAccount = page
+          .locator('.subscription-account')
+          .filter({ hasText: 'In use by Claude Code' });
+        await activeAccount
+          .getByText('Example account', { exact: true })
+          .waitFor();
+        expect(
+          await page.getByText('Default account', { exact: true }).count(),
+        ).toBe(1);
+        await limits
+          .getByRole('meter', { name: 'Weekly limit: 69% left' })
+          .waitFor();
+        expect(
+          await limits
+            .getByRole('meter')
+            .evaluateAll((nodes) =>
+              nodes.map((node) => node.getAttribute('value')),
+            ),
+        ).toEqual(['100', '69', '0']);
+        await limits.getByText('No reset time reported').waitFor();
+        expect(await limits.getByText(/^Resets in /).count()).toBe(2);
+        expect(
+          await limits.evaluate((node) => node.scrollWidth <= node.clientWidth),
+        ).toBe(true);
+        await limits.evaluate((node) =>
+          node.scrollIntoView({ block: 'center' }),
+        );
+        await capture('provider-allowances');
+        const settings = await page.evaluate(() => {
+          const root = document.documentElement;
+          const previous = {
+            density: root.dataset.density,
+            scale: root.style.getPropertyValue('--st-font-scale'),
+          };
+          root.dataset.density = 'compact';
+          root.style.setProperty('--st-font-scale', '1.25');
+          return previous;
+        });
+        expect(
+          await limits
+            .locator('li, li > *')
+            .evaluateAll((fields) =>
+              fields.every(
+                (field) => field.scrollWidth <= field.clientWidth + 1,
+              ),
+            ),
+        ).toBe(true);
+        await capture('provider-allowances-compact');
+        await page.evaluate(({ density, scale }) => {
+          const root = document.documentElement;
+          if (density) root.dataset.density = density;
+          else delete root.dataset.density;
+          root.style.setProperty('--st-font-scale', scale);
+        }, settings);
         await open(
           mobile
             ? '/agents/member-reviewer/overview'
@@ -426,6 +511,15 @@ test.each([1440, 390, 320])(
               .waitFor();
           } else {
             await page.getByText(label, { exact: true }).first().waitFor();
+          }
+          if (section === 'tools' || section === 'skills') {
+            const source = page.getByRole('link', { name: label, exact: true });
+            expect(await source.getAttribute('href')).toBe(
+              section === 'tools'
+                ? '/customize/tools/reports'
+                : '/skills/release-check',
+            );
+            if (mobile) await expectTapHeight(source);
           }
           if (section === 'instructions') {
             const field = page.getByRole('textbox', {
@@ -704,11 +798,14 @@ test('New agent cannot post a queued draft after the device account changes', as
     await name.fill('Private draft');
     await dialog.getByRole('button', { name: 'Create' }).click();
     await page.waitForFunction(() => Reflect.get(window, 'writeOutcome'));
+    expect(
+      await page.evaluate(() => Reflect.get(window, 'changedAccount')),
+    ).toBe(true);
+    expect(await page.evaluate(() => Reflect.get(window, 'creates'))).toBe(0);
     expect(await page.evaluate(() => Reflect.get(window, 'writeOutcome'))).toBe(
       'StationRequestAuthorityError',
     );
-    expect(await page.evaluate(() => Reflect.get(window, 'creates'))).toBe(0);
-    expect(await name.inputValue()).toBe('');
+    await expect.poll(() => name.inputValue()).toBe('');
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

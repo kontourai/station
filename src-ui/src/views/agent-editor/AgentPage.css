@@ -100,6 +100,23 @@
   border: 0;
 }
 
+/* Source links sit above the section link stretched across each summary. */
+.agent-page__source {
+  position: relative;
+  display: flex;
+  align-items: center;
+  inline-size: fit-content;
+  min-block-size: var(--touch-target-min, 0px);
+  min-inline-size: var(--touch-target-min, 0px);
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.agent-overview .page-facts {
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
 .agent-overview__part-summary {
   display: -webkit-box;
   overflow: hidden;

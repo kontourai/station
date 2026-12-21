@@ -81,17 +81,16 @@ export function AgentEditorCredentialProfile({
         value={pinned}
         disabled={locked}
         aria-describedby={missingPin ? 'ae-credential-profile-hint' : undefined}
-        onChange={(event) =>
+        onChange={(event) => {
+          const credentialProfileRef = event.currentTarget.value || undefined;
           setForm((current) => ({
             ...current,
             execution: {
               ...current.execution,
-              // Empty selection clears the pin outright rather than persisting
-              // an empty string, so "no pin" is one representable state.
-              credentialProfileRef: event.target.value || undefined,
+              credentialProfileRef,
             },
-          }))
-        }
+          }));
+        }}
       >
         <option value="">Use {engineAccount}</option>
         {profiles.map((profile) => (

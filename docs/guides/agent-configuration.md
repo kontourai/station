@@ -30,6 +30,19 @@ For full field reference see [docs/reference/config.md](../reference/config.md).
 | `guardrails` | `maxTokens`, `temperature` |
 | `audience` | Who besides the operator may list, read and use the Agent; absent means operator only ([reference](../reference/config.md#audience)) |
 
+### Inspect an Agent’s sources
+
+Open **Customize › Agents** and select a saved Agent. On **Overview**, select
+a skill name to read its instructions or a tool server name to inspect its
+setup. The **Skills** and **Tools** headings open the Agent’s full lists.
+Station checks the Project’s tool library before linking a server. If the
+original installation was replaced, open **Tools** to review the change.
+
+In **Runs on**, select the engine or provider name to inspect its connection.
+For a verified Claude Code or Codex subscription, the weekly balance uses
+the Agent’s selected account or the engine’s active account. Open the
+[subscription](connections.md) to see each reported limit and reset time.
+
 ### Choose or repair an engine
 
 In **New agent**, select **Change** beside **Runs on** to choose an engine.
@@ -60,10 +73,10 @@ section list. When **Add skill** or **Add tool server** is visible, look for
 **Duplicate** in **More agent actions**. Use that menu to select **Delete**
 and check the name in the confirmation before deleting.
 
-If your access changes while saving, creating, enabling or deleting an
-Agent, switch back to the original Station and account. Reopen **Agents**
-and check what was saved before trying again. A request that already reached
-Station may have succeeded.
+If you switch Stations or accounts while adding an engine or saving, creating,
+enabling or deleting an Agent, return to the original Station and account.
+Check **Engines** or **Agents** before trying again. A request that already
+reached Station may have succeeded. Start Chat again from the intended account.
 
 On a saved Agent, **Discard** restores the saved engine and its controls.
 If you change the draft while **Draft it for me** is running, Station keeps
