@@ -42,8 +42,13 @@ export const RETIRED_PREVIEW_SETTINGS = [
 export type RetiredPreviewSettingKey =
   (typeof RETIRED_PREVIEW_SETTINGS)[number]['settingKey'];
 
+/** The part of the app config these settings read. */
+type RetiredPreviewSettings = Partial<
+  Pick<AppConfig, RetiredPreviewSettingKey>
+>;
+
 interface SyncAppConfigSource {
-  readAppConfigSync?(): AppConfig;
+  readAppConfigSync?(): RetiredPreviewSettings;
 }
 
 /**
@@ -121,7 +126,10 @@ export function booleanSettingSwitch(
 }
 
 /** Tell every switch over this config source what a Settings save wrote. */
-export function observeSavedSettings(config: object, saved: AppConfig): void {
+export function observeSavedSettings(
+  config: object,
+  saved: RetiredPreviewSettings,
+): void {
   for (const [key, found] of switches.get(config) ?? [])
     found.observe(saved[key] === true);
 }

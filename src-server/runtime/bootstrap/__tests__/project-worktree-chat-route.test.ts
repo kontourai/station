@@ -256,7 +256,6 @@ describe('Project worktrees through the chat route', () => {
           sessionReadAuthorityFromRequest(owner, undefined, undefined),
         canReadUnrecorded: () => true,
         canReachDiscard: () => true,
-        sizesPreview: { select: ({ disabled }) => disabled() },
         worktreeSizes: createProjectWorktreeSizer(
           filesystemBudget,
           () => false,

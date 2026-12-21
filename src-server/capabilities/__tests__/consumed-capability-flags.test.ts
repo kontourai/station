@@ -335,7 +335,6 @@ const CONSUMED_FLAGS: Record<
             checkpoint: [{ sessionId: 's1', sequence: 2 }],
           },
         }),
-        patchPreview: { select: (branches) => branches.enabled() },
         readPatch: async () => ({
           patch,
           revision: 'a'.repeat(64),
@@ -862,7 +861,7 @@ const CONSUMED_FLAGS: Record<
             mayMutate: () => true,
           }),
           dispatchActor: () => ({ userId: 'owner' }),
-          preview: { select: (branches) => branches.enabled() },
+          setting: { select: (branches) => branches.enabled() },
         }),
       );
       const response = await routes.request('/api/orchestration/coordinator');

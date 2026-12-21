@@ -214,7 +214,6 @@ test('the account-bound size leaf admits a signed-in person and refuses device-o
         sessionReadAuthorityFromRequest('test-person', undefined, undefined),
       canReadUnrecorded: () => false,
       canReachDiscard: () => false,
-      sizesPreview: { select: ({ enabled }) => enabled() },
       worktreeSizes: sizes,
       readWorktrees,
     }),
