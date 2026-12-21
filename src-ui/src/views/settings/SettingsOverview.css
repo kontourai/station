@@ -35,6 +35,11 @@
 .settings-overview__stations {
   width: 100%;
   border-collapse: collapse;
+}
+
+/* Only Station and device names should yield space inside a word. */
+.settings-overview__stations tbody :is(th, td:nth-child(4), td[colspan]),
+.settings-overview[data-mobile] .settings-overview__stations {
   overflow-wrap: anywhere;
 }
 
