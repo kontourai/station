@@ -4,7 +4,8 @@
 for an authorized generation. The existing VoltAgent or Strands loop continues
 to choose model calls. This private workspace package is experimental Tier 1;
 it is not a released package. Station adopts its agent-turn protocol behind
-the **Crash-durable Station Agent** Feature Preview (off by default).
+the **Crash-durable Station Agent** setting (`durableStationAgent`, off by
+default).
 
 The root entry exports the twelve model commands, coordinator, staged memory
 adapter, fixed policy and ordered outbox drain. `/sqlite` uses a host-supplied

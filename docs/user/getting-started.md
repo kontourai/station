@@ -260,10 +260,9 @@ replies, continue chats, and review work. Start on your computer:
 
 Scanning a pairing code on the phone needs a reachable HTTPS address, such as
 the computer's Tailscale HTTPS address, which Station lists first when it is
-configured. Both devices still need access to that address. With the
-**Reachable from Connect a device** preview on (**Settings → Advanced →
-Feature previews**), a computer without such an address says why instead of
-asking you to type one. When Tailscale is installed and signed in on the
+configured. Both devices still need access to that address. On a personal
+Station, a computer without such an address says why instead of asking you
+to type one. When Tailscale is installed and signed in on the
 computer and the phone, choose **Make reachable on my tailnet**: Station shares
 itself on your tailnet on a free HTTPS port, checks the address, and shows the
 code. **More options → Stop sharing on my tailnet** undoes it. See

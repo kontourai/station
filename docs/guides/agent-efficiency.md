@@ -52,7 +52,7 @@ family exposes the existing registrations and schemas under that credential's
 private incarnation. Source selection, custody filters and call-time
 authorization remain in force. Another credential starts with its own index;
 rotation and revocation invalidate the old capability. Codex is the only engine
-admitted, behind the **Codex tool families** preview (see
+admitted (see
 [Admit Codex to tool families](#admit-codex-to-tool-families)). Loading a family announces `notifications/tools/list_changed` on the
 `load_tool_family` call's own response stream, because the stateless HTTP route
 keeps no standing stream for a later notification.

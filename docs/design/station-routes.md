@@ -4,7 +4,7 @@
 ([`packages/connect`](../../packages/connect/src/core/)) and the system routes
 ([`src-server/routes/system`](../../src-server/routes/system/)). Phase 1 ships
 behind either the device preview **Station routes** or the Station-wide
-**Dynamic HTTPS routes** preview, both off by default.
+**Dynamic HTTPS routes** setting, both off by default.
 
 ## Outcome
 

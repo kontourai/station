@@ -1205,9 +1205,9 @@ The Agent `maxSteps` field limits model steps on Station’s VoltAgent runtime.
 Strands and external engines use their own limits. The Agent editor presents
 this scope next to the step limit.
 
-OpenCode is still added and saved as an Agent Client Protocol engine. With the
-**OpenCode native engine** Feature Preview on (Settings → Advanced → Feature
-previews), new chats on it run on Station's `opencode` engine instead. That
+OpenCode is still added and saved as an Agent Client Protocol engine. New
+chats on it run on Station's `opencode` engine instead (the **OpenCode native
+engine** Feature Preview graduated on 2026-12-21). That
 engine drives OpenCode 2 through its own local server (`opencode serve`) when
 Station has verified that version's API, and over the Agent Client Protocol
 otherwise. A chat keeps the engine it started with. The connection's engine
