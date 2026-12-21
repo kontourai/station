@@ -19,6 +19,7 @@ const sdkHooks = vi.hoisted(() => ({ list: vi.fn(), revoke: vi.fn() }));
 const sharesQuery = {
   data: undefined as unknown,
   isLoading: false,
+  isFetching: false,
   isError: false,
   error: null as unknown,
   refetch: vi.fn(),
@@ -57,6 +58,8 @@ beforeEach(() => {
   revokeMutate.mockClear();
   sharesQuery.data = undefined;
   sharesQuery.isLoading = false;
+  sharesQuery.isFetching = false;
+  sharesQuery.refetch.mockClear();
   sharesQuery.isError = false;
   sharesQuery.error = null;
 });
@@ -258,6 +261,7 @@ describe('AnswerSharesSection', () => {
     // A revoked share keeps its row rather than vanishing, so the operator
     // can see what they turned off and when.
     expect(container.textContent).toContain('Original expiry');
+    expect(container.textContent).not.toContain('Anyone with a live link');
     expect(screen.queryByRole('button', { name: /Revoke/ })).toBeNull();
   });
 
@@ -351,13 +355,27 @@ describe('AnswerSharesSection', () => {
     expect(container.textContent).not.toContain('Turn provenance');
   });
 
-  it('reports a failed listing as a failure, not as an empty list', () => {
+  it('offers one retry for a failed read and restores the link on recovery', () => {
+    sharesQuery.data = [share()];
     sharesQuery.isError = true;
     sharesQuery.error = new Error('boom');
-    const { container } = render(<AnswerSharesSection />);
-    expect(container.textContent).toContain(
-      'Shared answers could not be listed',
-    );
-    expect(container.textContent).not.toContain('Nothing shared yet');
+    const { rerender } = render(<AnswerSharesSection />);
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.queryByText('Nothing shared yet')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Revoke/ })).toBeNull();
+    const retry = () => screen.getByRole('button', { name: 'Retry' });
+    fireEvent.click(retry());
+    sharesQuery.isFetching = true;
+    rerender(<AnswerSharesSection />);
+    expect(retry().hasAttribute('disabled')).toBe(true);
+    fireEvent.click(retry());
+    expect(sharesQuery.refetch).toHaveBeenCalledTimes(1);
+    sharesQuery.isError = false;
+    sharesQuery.isFetching = false;
+    rerender(<AnswerSharesSection />);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Revoke Link share-1' }),
+    ).toBeTruthy();
   });
 });

@@ -179,22 +179,25 @@ export function AnswerSharesSection() {
   return (
     <SettingsSection icon="⚯" title="Shared answers" id="section-answer-shares">
       <div {...settingsRow('shared-answers')} tabIndex={-1}>
-        <p className="answer-shares__intro">
-          Anyone with a live link can read the answer.
-        </p>
+        {!isError && data?.some((share) => share.state === 'active') && (
+          <p className="answer-shares__intro">
+            Anyone with a live link can read the answer.
+          </p>
+        )}
 
         {shares.isLoading && <Skeleton variant="line" />}
 
-        {shares.isError && (
+        {isError && (
           <ErrorState
             variant="compact"
-            title="Shared answers could not be listed"
+            title="Couldn't load links"
             description={errorText(shares.error)}
-            action={<Button onClick={() => shares.refetch()}>Retry</Button>}
+            retrying={shares.isFetching}
+            onRetry={() => void refetch()}
           />
         )}
 
-        {!isError && shares.data?.length === 0 && (
+        {!isError && data?.length === 0 && (
           <Empty
             variant="compact"
             label="Nothing shared yet"
@@ -203,9 +206,7 @@ export function AnswerSharesSection() {
         )}
 
         {!isError &&
-          shares.data?.map((share) => (
-            <ShareRow key={share.id} share={share} />
-          ))}
+          data?.map((share) => <ShareRow key={share.id} share={share} />)}
       </div>
     </SettingsSection>
   );
