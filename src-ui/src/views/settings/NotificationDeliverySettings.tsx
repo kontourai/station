@@ -329,8 +329,8 @@ function NotificationDeliveryPreferences() {
                       disabled={disabled}
                       onChange={(hideContent) => setSurface({ hideContent })}
                     >
-                      Hide content on the lock screen
-                      <span className="sr-only"> for {device.name}</span>
+                      Hide content on the lock screen{' '}
+                      <span className="sr-only">for {device.name}</span>
                     </Checkbox>
                     {device === failedDevice && saveFailure}
                   </div>
