@@ -1,3 +1,8 @@
+import type {
+  ComputerAccessStatus,
+  ComputerBinding,
+  ComputerWindow,
+} from '@kontourai/station-contracts/computer-access';
 import { afterEach, describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { ComputerAccessService } from '../../services/computer/computer-access-service.js';
@@ -178,14 +183,14 @@ describe('computer agent routes', () => {
     });
     expect(asked).toMatchObject({ ok: true, state: 'pending' });
     const requestId = (asked.request as { requestId: string }).requestId;
-    const approved = await (
+    const approved = (await (
       await ctx.callOperator(`/requests/${requestId}/approve`, {
         pid: 10,
         windowId: '20',
         control: true,
       })
-    ).json();
-    const bindingId = approved.binding.bindingId as string;
+    ).json()) as { binding: ComputerBinding };
+    const bindingId = approved.binding.bindingId;
     const shot = await ctx.callAgent('screenshot', {
       bindingId,
       includeTree: true,
@@ -246,11 +251,13 @@ describe('computer operator routes', () => {
       (await callOperator('/settings', { enabled: true, driverPath: '/x' }))
         .status,
     ).toBe(400);
-    const on = await (
+    const on = (await (
       await callOperator('/settings', { enabled: true })
-    ).json();
+    ).json()) as { status: ComputerAccessStatus };
     expect(on.status.enabled).toBe(true);
-    const listed = await (await callOperator('/windows')).json();
+    const listed = (await (await callOperator('/windows')).json()) as {
+      windows: ComputerWindow[];
+    };
     expect(listed.windows).toEqual([
       { pid: 10, windowId: '20', title: 'Editor', app: 'Ed' },
     ]);
