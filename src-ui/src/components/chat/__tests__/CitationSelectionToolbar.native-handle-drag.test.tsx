@@ -82,37 +82,57 @@ async function longPressThenDragHandle() {
   expect(native.available.at(-1)).toBe(false);
 }
 
+const rangeRect = Object.getOwnPropertyDescriptor(
+  Range.prototype,
+  'getBoundingClientRect',
+);
+const elementRect = Object.getOwnPropertyDescriptor(
+  Element.prototype,
+  'getBoundingClientRect',
+);
+
 beforeEach(() => {
   native.has = true;
   native.available = [];
   pointer.coarse = true;
-  vi.spyOn(Range.prototype, 'getBoundingClientRect').mockReturnValue({
-    top: 200,
-    bottom: 220,
-    left: 40,
-    right: 140,
-    width: 100,
-    height: 20,
-    x: 40,
-    y: 200,
-  } as DOMRect);
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
-    top: 0,
-    bottom: 800,
-    left: 0,
-    right: 400,
-    width: 400,
-    height: 800,
-    x: 0,
-    y: 0,
-  } as DOMRect);
+  // jsdom lays nothing out and has no Range.getBoundingClientRect.
+  Range.prototype.getBoundingClientRect = () =>
+    ({
+      top: 200,
+      bottom: 220,
+      left: 40,
+      right: 140,
+      width: 100,
+      height: 20,
+      x: 40,
+      y: 200,
+    }) as DOMRect;
+  Element.prototype.getBoundingClientRect = () =>
+    ({
+      top: 0,
+      bottom: 800,
+      left: 0,
+      right: 400,
+      width: 400,
+      height: 800,
+      x: 0,
+      y: 0,
+    }) as DOMRect;
 });
 
 afterEach(() => {
   cleanup();
-  vi.restoreAllMocks();
   window.getSelection()?.removeAllRanges();
   document.body.innerHTML = '';
+  if (rangeRect)
+    Object.defineProperty(Range.prototype, 'getBoundingClientRect', rangeRect);
+  else Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect');
+  if (elementRect)
+    Object.defineProperty(
+      Element.prototype,
+      'getBoundingClientRect',
+      elementRect,
+    );
 });
 
 test('in a native app, Cite comes back once a dragged selection handle settles, with no touchend', async () => {
