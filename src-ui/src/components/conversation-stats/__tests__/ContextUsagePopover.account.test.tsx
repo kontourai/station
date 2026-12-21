@@ -9,18 +9,30 @@
 
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createRef } from 'react';
-import { afterEach, beforeEach, expect, type Mock, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  type Mock,
+  test,
+  vi,
+} from 'vitest';
 import {
   conversationCapabilitiesFromAuthority,
   type StationConnection,
 } from '../../../connections/station-connection';
-import { SharedChatUsage } from '../ContextPercentage';
+import { ChatDetailsIntentContext } from '../../chat-dock/chatDetailsIntent';
+import { ContextPercentage, SharedChatUsage } from '../ContextPercentage';
 import { ContextUsagePopover } from '../ContextUsagePopover';
 
 const station = 'https://station.example.test';
-const host = vi.hoisted(() => ({ grant: 'operator' as 'operator' | 'reader' }));
+const host = vi.hoisted(() => ({
+  grant: 'operator' as 'operator' | 'reader',
+  stats: null as { contextWindowPercentage: number } | null,
+}));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
     apiBase: 'https://station.example.test',
@@ -30,7 +42,7 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
 }));
 vi.mock('../../../contexts/StatsContext', () => ({
   useStats: () => ({
-    stats: null,
+    stats: host.stats,
     loading: false,
     error: null,
     refetch: async () => undefined,
@@ -42,6 +54,7 @@ let transport: Mock<
 >;
 beforeEach(() => {
   host.grant = 'operator';
+  host.stats = null;
   transport = vi.fn(async (input: URL | RequestInfo) => {
     const path = new URL(String(input)).pathname;
     if (path === '/api/auth/authority')
@@ -209,4 +222,77 @@ test('a relay chat omits the account row and asks the host nothing about account
   expect(screen.queryByRole('region', { name: 'Account limits' })).toBeNull();
   expect(requested()).not.toContain('/api/auth/authority');
   expect(accountReads()).toEqual([]);
+});
+
+describe('the context ring beside Send', () => {
+  // The ring as the composer mounts it: inside the chat's shared usage, with
+  // the classic click handler, and the Chat details intent only when the
+  // dock provides it (the preview is on).
+  function mountRing(intent: boolean) {
+    host.stats = { contextWindowPercentage: 25 };
+    const onClick = vi.fn();
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const ring = (
+      <ContextPercentage
+        agentSlug="agent"
+        apiBase={station}
+        conversationId="chat"
+        onClick={onClick}
+      />
+    );
+    render(
+      <QueryClientProvider client={client}>
+        <SharedChatUsage
+          source={{
+            agentSlug: 'agent',
+            apiBase: station,
+            conversationId: 'chat',
+            scope: { apiBase: station, authorityKey: host.grant },
+            account: { kind: 'subscription', id: 'claude', name: 'Claude' },
+          }}
+          readTarget={null}
+        >
+          {intent ? (
+            <ChatDetailsIntentContext.Provider value={vi.fn()}>
+              {ring}
+            </ChatDetailsIntentContext.Provider>
+          ) : (
+            ring
+          )}
+        </SharedChatUsage>
+      </QueryClientProvider>,
+    );
+    return onClick;
+  }
+
+  test('with Chat details off a click runs the classic handler and reads no authority or account', async () => {
+    const onClick = mountRing(false);
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^Context 25\.0% used/ }),
+    );
+    expect(onClick).toHaveBeenCalledTimes(1);
+    await act(async () => {});
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(requested()).not.toContain('/api/auth/authority');
+    expect(accountReads()).toEqual([]);
+  });
+
+  test('with Chat details on the same click opens the popover, which reads the account', async () => {
+    const onClick = mountRing(true);
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^Context 25\.0% used/ }),
+    );
+    expect(onClick).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText('Personal Max · 7-day limit · 62% left', {
+        exact: false,
+      }),
+    ).toBeTruthy();
+    expect(requested()).toContain('/api/auth/authority');
+    expect(accountReads()).toEqual([
+      '/api/connections/agent/claude/account-usage',
+    ]);
+  });
 });

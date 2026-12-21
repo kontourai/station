@@ -5,12 +5,18 @@
  * continue the chat and, for a chat on another Station, only while that
  * Station is current and allows checkpoint restore (lane N, N-SQ3 item 1).
  * The user message's menu is the one every chat kind draws; a relay answer
- * has no host answer actions.
+ * has no host answer actions. In the Chat workspace, without Chat details,
+ * the hover bar keeps the classic Fork icon where the preview offers Edit
+ * and resend.
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../app-shell/chat-workspace-preview';
 import { ChatDetailsIntentContext } from '../components/chat-dock/chatDetailsIntent';
 import { ConversationConnectionProvider } from '../components/conversation/ConversationConnectionContext';
 import {
@@ -39,8 +45,9 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk')>()),
   useSessionRelationsQuery: () => ({ data: { links: [] } }),
 }));
+const restore = vi.hoisted(() => ({ preview: vi.fn() }));
 vi.mock('@kontourai/station-sdk/client/checkpoint-restore', () => ({
-  previewCheckpointRestore: vi.fn(),
+  previewCheckpointRestore: restore.preview,
   confirmCheckpointRestore: vi.fn(),
 }));
 vi.mock('../contexts/ApiBaseContext', async (original) => ({
@@ -121,10 +128,14 @@ function remote({
 
 async function restoreRowFor({
   canContinue = true,
+  canMutate = true,
   station,
+  msg = message,
 }: {
   canContinue?: boolean;
+  canMutate?: boolean;
   station?: StationConnection;
+  msg?: ChatMessage;
 }) {
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -136,7 +147,7 @@ async function restoreRowFor({
           }}
         >
           <MessageBubble
-            msg={message}
+            msg={msg}
             idx={0}
             followingAnswerCheckpoint
             activeSession={{
@@ -144,6 +155,7 @@ async function restoreRowFor({
               agentSlug: 'station',
               messageCount: 1,
               callerAccess: { continue: canContinue, startChat: canContinue },
+              canMutate,
             }}
             agents={[]}
             chatFontSize={14}
@@ -186,3 +198,94 @@ test('no Restore files row when the remote Station does not allow restore', asyn
     await restoreRowFor({ station: remote({ mutationAllowed: false }) }),
   ).toBeNull();
 });
+
+test('no Restore files row on a chat this window cannot change, even for a person who may continue it', async () => {
+  // A read-only or still-resolving open read: `conversationCanMutate` is
+  // false while the caller's own access still says continue.
+  expect(await restoreRowFor({ canMutate: false })).toBeNull();
+});
+
+test('the Restore dialog lists the preview’s paths; the answer’s own changed files are ignored', async () => {
+  restore.preview.mockResolvedValueOnce({
+    previewId: 'preview-1',
+    threadId: 'session-1',
+    turnId: 'turn-1',
+    phase: 'settle',
+    checkpointId: 'checkpoint-1',
+    repoRoot: '/repo',
+    targetTreeSha: 'a'.repeat(40),
+    currentTreeSha: 'b'.repeat(40),
+    paths: [{ status: 'M', path: 'src/restored.ts' }],
+    pathsTruncated: false,
+    expiresAt: new Date(Date.now() + 60_000).toISOString(),
+  });
+  const row = await restoreRowFor({
+    // The turn's own changed-files record, which the restore must not list.
+    msg: {
+      ...message,
+      changedFiles: {
+        status: 'available',
+        files: [
+          { path: 'src/per-turn-only.ts', status: 'modified' },
+          { path: 'docs/per-turn-only.md', status: 'added' },
+        ],
+      },
+    } as ChatMessage,
+  });
+  expect(row).toBeTruthy();
+  fireEvent.click(row!);
+  const dialog = await screen.findByRole('alertdialog');
+  expect(restore.preview).toHaveBeenCalledOnce();
+  expect(dialog.textContent).toContain('src/restored.ts');
+  expect(dialog.textContent).not.toContain('per-turn-only');
+});
+
+test.each([
+  [false, 'Fork from this answer', 'Edit and resend'],
+  [true, 'Edit and resend', 'Fork from this answer'],
+])(
+  'in the Chat workspace, with Chat details %s, the message’s hover bar offers %s, not %s',
+  async (details, shown, absent) => {
+    const bubble = (
+      <MessageBubble
+        msg={{ ...message, answerEligible: true }}
+        idx={0}
+        activeSession={{
+          id: 'session-1',
+          agentSlug: 'station',
+          messageCount: 1,
+          callerAccess: { continue: true, startChat: true },
+          canMutate: true,
+        }}
+        agents={[]}
+        chatFontSize={14}
+        showReasoning={false}
+        onCopy={() => {}}
+        onForkFromTurn={vi.fn()}
+        resendSource={{ fork: null, text: message.content, parts: [] }}
+        onResendFromMessage={vi.fn()}
+      />
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ChatWorkspacePreviewContext.Provider
+          value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: true }}
+        >
+          <ConversationConnectionProvider
+            value={{ apiBase: 'http://station.test' }}
+          >
+            {details ? (
+              <ChatDetailsIntentContext.Provider value={vi.fn()}>
+                {bubble}
+              </ChatDetailsIntentContext.Provider>
+            ) : (
+              bubble
+            )}
+          </ConversationConnectionProvider>
+        </ChatWorkspacePreviewContext.Provider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole('button', { name: shown })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: absent })).toBeNull();
+  },
+);

@@ -74,6 +74,18 @@ const fixture = vi.hoisted(() => ({
   cwd: '/work/demo',
   cwdManaged: false,
   realExit: false,
+  sideChats: false,
+  // What the dock handed the composer hook: its local chat commands.
+  chatInputOptions: undefined as
+    | {
+        chatDetailsCommands?: {
+          canStartFresh: boolean;
+          run: (command: string) => 'handled' | 'refused' | false;
+        };
+      }
+    | undefined,
+  openModelForExecution: vi.fn(),
+  showToast: vi.fn(),
 }));
 
 vi.mock('@kontourai/station-connect', () => ({
@@ -185,7 +197,7 @@ vi.mock('../contexts/ProjectsContext', () => ({
 }));
 
 vi.mock('../contexts/ToastContext', () => ({
-  useToast: () => ({ showToast: vi.fn() }),
+  useToast: () => ({ showToast: fixture.showToast }),
 }));
 
 vi.mock('../contexts/ActiveChatsContext', () => ({
@@ -236,38 +248,44 @@ vi.mock('../hooks/useChatDockActions', () => ({
 }));
 
 vi.mock('../hooks/useChatInput', () => ({
-  useChatInput: () => ({
-    input: '',
-    attachments: [],
-    textareaRef: { current: null },
-    currentModel: undefined,
-    canModelSelect: false,
-    modelQuery: null,
-    commandQuery: null,
-    slashCommands: [],
-    handleInputChange: vi.fn(),
-    handleSend: vi.fn(async () => {}),
-    handleCancel: vi.fn(),
-    handleClearInput: vi.fn(),
-    handleAddAttachments: vi.fn(),
-    handleRemoveAttachment: vi.fn(),
-    handleClearAttachments: vi.fn(),
-    handleModelSelect: vi.fn(),
-    handleModelReset: vi.fn(),
-    handleModelClose: vi.fn(),
-    handleModelOpen: vi.fn(),
-    handleModelRuntimeOptionChange: vi.fn(),
-    handleApprovalModeChange: vi.fn(),
-    handleCommandSelect: vi.fn(async () => {}),
-    handleCommandClose: vi.fn(),
-    handleHistoryUp: vi.fn(),
-    handleHistoryDown: vi.fn(),
-    updateFromInput: vi.fn(),
-    closeAll: vi.fn(),
-    setAttachmentError: vi.fn(),
-    selectAttachmentFiles: vi.fn(async () => {}),
-  }),
+  useChatInput: (options: typeof fixture.chatInputOptions) => {
+    fixture.chatInputOptions = options;
+    return chatInputStub();
+  },
 }));
+
+const chatInputStub = () => ({
+  openModelForExecution: fixture.openModelForExecution,
+  input: '',
+  attachments: [],
+  textareaRef: { current: null },
+  currentModel: undefined,
+  canModelSelect: false,
+  modelQuery: null,
+  commandQuery: null,
+  slashCommands: [],
+  handleInputChange: vi.fn(),
+  handleSend: vi.fn(async () => {}),
+  handleCancel: vi.fn(),
+  handleClearInput: vi.fn(),
+  handleAddAttachments: vi.fn(),
+  handleRemoveAttachment: vi.fn(),
+  handleClearAttachments: vi.fn(),
+  handleModelSelect: vi.fn(),
+  handleModelReset: vi.fn(),
+  handleModelClose: vi.fn(),
+  handleModelOpen: vi.fn(),
+  handleModelRuntimeOptionChange: vi.fn(),
+  handleApprovalModeChange: vi.fn(),
+  handleCommandSelect: vi.fn(async () => {}),
+  handleCommandClose: vi.fn(),
+  handleHistoryUp: vi.fn(),
+  handleHistoryDown: vi.fn(),
+  updateFromInput: vi.fn(),
+  closeAll: vi.fn(),
+  setAttachmentError: vi.fn(),
+  selectAttachmentFiles: vi.fn(async () => {}),
+});
 
 vi.mock('../hooks/useDerivedSessions', () => ({
   useDerivedSessions: () => [],
@@ -337,11 +355,39 @@ vi.mock('../components/chat/ShareIntakeController', () => ({
 // nothing async to chase.
 // The transcript and the context meter are other owners' surfaces and need
 // providers this fragment does not mount; neither is under test here.
-vi.mock('../components/chat-dock/ChatDockContentArea', () => ({
-  ChatDockContentArea: () => (
-    <div className="chat-dock__content-area" data-testid="transcript" />
-  ),
-}));
+// The stand-in reports the two facts the transcript reads from the dock:
+// whether the Chat details intent is provided (the answer menus, Basis chip
+// and context ring treat its presence as the preview being on) and whether a
+// Summarize entry point exists outside the transcript.
+vi.mock('../components/chat-dock/ChatDockContentArea', async () => {
+  const { useContext } = await import('react');
+  const { ChatDetailsIntentContext } = await import(
+    '../components/chat-dock/chatDetailsIntent'
+  );
+  return {
+    ChatDockContentArea: (props: { summaryEntryPoint?: boolean }) => (
+      <div
+        className="chat-dock__content-area"
+        data-testid="transcript"
+        data-details-intent={
+          useContext(ChatDetailsIntentContext) ? 'provided' : 'absent'
+        }
+        data-summary-entry-point={String(Boolean(props.summaryEntryPoint))}
+      />
+    ),
+  };
+});
+// The side chat row needs the chat's own point read to say it is not a side
+// chat; that read is another owner's, so it answers `none` here.
+vi.mock(
+  '../components/chat-dock/useSideChatRelation',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('../components/chat-dock/useSideChatRelation')
+    >()),
+    useSideChatRelation: () => ({ state: 'none' }),
+  }),
+);
 vi.mock('../components/conversation-stats/ConversationStats', () => ({
   ContextPercentage: () => null,
 }));
@@ -381,6 +427,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
           ? [{ id: 'chat-workspace', enabled: true }]
           : []),
         ...(fixture.chatDetails ? [{ id: 'chat-details', enabled: true }] : []),
+        ...(fixture.sideChats ? [{ id: 'side-chats', enabled: true }] : []),
       ],
     }),
     useConversationInventoryQuery: () => ({ data: [] }),
@@ -497,6 +544,11 @@ beforeEach(() => {
   fixture.cwd = '/work/demo';
   fixture.cwdManaged = false;
   fixture.realExit = false;
+  fixture.sideChats = false;
+  fixture.chatInputOptions = undefined;
+  fixture.openModelForExecution.mockClear();
+  fixture.showToast.mockClear();
+  deviceSettingsStore.reset('developerToolsEnabled');
   // The one layout fact the fit reads: the transcript column's width. The
   // surface is the dock body less the card's column while the card shows;
   // the column is the surface less anything beside the transcript in it.
@@ -841,6 +893,8 @@ describe('the card owns what it shows, so the More menu drops it', () => {
       'Changed files (2)',
       'Task context',
       'History',
+      // The retired Chat settings panel's Summarize keeps a home here.
+      'Summarize chat',
       'Background tasks — 2 running',
       'Browse turns',
       'Copy chat ID',
@@ -1650,27 +1704,28 @@ describe('on a phone', () => {
   });
 });
 
-describe('This chat in the command palette', () => {
-  const readOnly: ChatSession['conversationOpenState'] = {
-    status: 'resolved',
-    conversation: {
-      id: 'conversation-1',
-      source: 'runtime',
-      agentSlug: SESSION.agentSlug,
-      title: 'Fix the parser',
-      createdAt: '2026-12-20T12:00:00Z',
-      updatedAt: '2026-12-20T12:00:00Z',
-      messageCount: 0,
-      mutable: false,
-      answerability: { answerable: true },
-    },
-    currentSessionId: 'thread-1',
-    transcript: { available: true, owner: 'runtime', messageCount: 0 },
-    canContinue: false,
+/** A chat of this Station this window may read but not change. */
+const readOnly: ChatSession['conversationOpenState'] = {
+  status: 'resolved',
+  conversation: {
+    id: 'conversation-1',
+    source: 'runtime',
+    agentSlug: SESSION.agentSlug,
+    title: 'Fix the parser',
+    createdAt: '2026-12-20T12:00:00Z',
+    updatedAt: '2026-12-20T12:00:00Z',
+    messageCount: 0,
+    mutable: false,
     answerability: { answerable: true },
-    recoveryActions: [],
-  };
+  },
+  currentSessionId: 'thread-1',
+  transcript: { available: true, owner: 'runtime', messageCount: 0 },
+  canContinue: false,
+  answerability: { answerable: true },
+  recoveryActions: [],
+};
 
+describe('This chat in the command palette', () => {
   test.each<[string, Partial<ChatSession>, boolean]>([
     ['writable host', {}, true],
     ['read-only host', { conversationOpenState: readOnly }, false],
@@ -1785,4 +1840,115 @@ describe('This chat in the command palette', () => {
     );
     expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull();
   });
+});
+
+describe('each preview owns only what it adds', () => {
+  const transcript = () => screen.getByTestId('transcript');
+  const openDockMore = async () => {
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^More dock actions/ }),
+    );
+    return screen.getByRole('menu', { name: 'More dock actions' });
+  };
+
+  test.each([
+    [false, false, 'absent'],
+    [true, false, 'absent'],
+    [false, true, 'provided'],
+    [true, true, 'provided'],
+  ])(
+    'workspace %s, details %s: the answer menus, Basis chip and context ring see the Details intent %s',
+    async (workspace, details, intent) => {
+      fixture.chatWorkspace = workspace;
+      fixture.chatDetails = details;
+      fixture.authority = AUTHORITY;
+      renderDock();
+      await waitFor(() =>
+        expect(transcript().getAttribute('data-details-intent')).toBe(intent),
+      );
+    },
+  );
+
+  test('with neither preview the More menu keeps Summarize and Step through this chat, and the transcript knows Summarize has a home', async () => {
+    fixture.authority = AUTHORITY;
+    deviceSettingsStore.set('developerToolsEnabled', true);
+    renderDock();
+    const menu = await openDockMore();
+    within(menu).getByRole('menuitem', { name: 'Summarize chat' });
+    within(menu).getByRole('menuitem', { name: 'Step through this chat' });
+    expect(transcript().getAttribute('data-summary-entry-point')).toBe('true');
+  });
+
+  test('with neither preview a chat this window cannot change has no Summarize row, so the transcript keeps its own', async () => {
+    fixture.authority = AUTHORITY;
+    fixture.session = { ...SESSION, conversationOpenState: readOnly };
+    renderDock();
+    const menu = await openDockMore();
+    expect(
+      within(menu).queryByRole('menuitem', { name: 'Summarize chat' }),
+    ).toBeNull();
+    expect(transcript().getAttribute('data-summary-entry-point')).toBe('false');
+  });
+
+  test('with neither preview the phone sheet keeps Summarize and Step through this chat', async () => {
+    stubPhone();
+    fixture.authority = AUTHORITY;
+    deviceSettingsStore.set('developerToolsEnabled', true);
+    renderDock();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Chat actions' }),
+    );
+    await screen.findByRole('menuitem', { name: 'Summarize chat' });
+    screen.getByRole('menuitem', { name: 'Step through this chat' });
+  });
+
+  test('with Chat details on and the workspace preview off, More offers a side chat', async () => {
+    fixture.chatDetails = true;
+    fixture.sideChats = true;
+    fixture.authority = AUTHORITY;
+    renderDock();
+    const menu = await openDockMore();
+    await within(menu).findByRole('menuitem', { name: /^Open a side chat/ });
+  });
+
+  test('with only the workspace preview, Switch agent opens the model picker it always opened', async () => {
+    fixture.chatWorkspace = true;
+    fixture.authority = AUTHORITY;
+    renderDock();
+    fireEvent.click(await screen.findByRole('button', { name: /^More$/ }));
+    fireEvent.click(
+      within(screen.getByRole('menu', { name: 'More' })).getByRole('menuitem', {
+        name: /^Switch agent/,
+      }),
+    );
+    expect(fixture.openModelForExecution).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog', { name: /Switch agent/ })).toBeNull();
+  });
+
+  test.each([
+    [
+      'a replay',
+      { replay: { sourceThreadId: 'thread-1', tapeEventCount: 1 } },
+      'A replay can’t start fresh context.',
+    ],
+  ])(
+    '/fresh in %s is refused out loud, not a silent clear',
+    async (_label, session, reason) => {
+      fixture.chatDetails = true;
+      fixture.authority = AUTHORITY;
+      fixture.session = { ...SESSION, ...session };
+      renderDock();
+      await waitFor(() =>
+        expect(fixture.chatInputOptions?.chatDetailsCommands).toBeDefined(),
+      );
+      const commands = fixture.chatInputOptions!.chatDetailsCommands!;
+      expect(commands.canStartFresh).toBe(false);
+      let outcome: string | false = false;
+      act(() => {
+        outcome = commands.run('/fresh');
+      });
+      expect(outcome).toBe('refused');
+      expect(fixture.showToast).toHaveBeenCalledWith(reason, 'error');
+    },
+  );
 });

@@ -43,6 +43,8 @@ interface ChatState {
   project?: boolean;
   developer?: boolean;
   held?: boolean;
+  /** The dock's clipboard rows are handed to the menu. */
+  copy?: boolean;
 }
 
 /** The rows `ChatDock` hands the header for a chat in this state, in its order. */
@@ -102,6 +104,22 @@ function dockRows(
             : undefined,
         onOpenInChats: on('chats'),
         onChatSettings: vi.fn(),
+        ...(state.copy
+          ? {
+              copy: [
+                {
+                  key: 'copy-thread-id',
+                  label: 'Copy chat ID',
+                  onSelect: on('copy-id'),
+                },
+                {
+                  key: 'copy-project-path',
+                  label: 'Copy folder path',
+                  onSelect: on('copy-path'),
+                },
+              ],
+            }
+          : {}),
       }),
       surface,
     ),
@@ -164,6 +182,7 @@ function mount(
   state: ChatState,
   surface: 'phone' | 'desktop',
   handlers: Record<string, () => void> = {},
+  detailsPreview = false,
 ) {
   const chrome = {
     canMaximize: false,
@@ -190,6 +209,7 @@ function mount(
           onOpen: handlers.details ?? vi.fn(),
         }}
         actions={dockRows(state, surface, handlers)}
+        detailsPreview={detailsPreview}
       />
     </NavigationProvider>,
   );
@@ -442,6 +462,36 @@ describe('the desktop menu lists the same groups under their names', () => {
     // A phone alone opens the project from here; the wider bar has its own way.
     expect(phone.filter((name) => name !== 'Open project')).toEqual(desktop);
     expect(desktop.slice(-2)).toEqual(['New chat', 'Close chat']);
+  });
+});
+
+describe('the Copy group is Chat details’', () => {
+  test.each(['desktop', 'phone'] as const)(
+    'without Chat details the %s menu lists no clipboard rows and no Copy group, as on main',
+    (surface) => {
+      const menu = mount(
+        { answered: true, working: false, copy: true },
+        surface,
+      );
+      expect(within(menu).queryByRole('menuitem', { name: 'Copy' })).toBeNull();
+      expect(
+        Array.from(menu.querySelectorAll('.action-overflow__heading')).map(
+          (heading) => heading.textContent,
+        ),
+      ).not.toContain('Copy');
+      expect(menu.textContent).not.toContain('Copy chat ID');
+      expect(menu.textContent).not.toContain('Copy folder path');
+    },
+  );
+
+  test('with Chat details the phone sheet folds the clipboard rows into Copy', () => {
+    const sheet = mount(
+      { answered: true, working: false, copy: true },
+      'phone',
+      {},
+      true,
+    );
+    expect(unfold(sheet, 'Copy')).toEqual(['Copy chat ID', 'Copy folder path']);
   });
 });
 

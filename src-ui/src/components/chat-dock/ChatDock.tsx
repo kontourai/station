@@ -2405,7 +2405,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const backgroundStartPending = backgroundDraftStarts.some(
     (start) => start.sessionId === activeSessionId,
   );
-  const localChatCommand = useRef<(command: string) => boolean>(() => false);
+  const localChatCommand = useRef<
+    (command: string) => 'handled' | 'refused' | false
+  >(() => false);
   const runLocalChatCommand = useCallback(
     (command: string) => localChatCommand.current(command),
     [],
@@ -5211,7 +5213,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           }
         : undefined,
     sideChat:
-      chatWorkspace &&
+      (chatWorkspace || chatDetailsPreview) &&
       !showNewChatModal &&
       !showOpeningIdentity &&
       !readerCovered
@@ -5279,9 +5281,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 },
               }
             : {}),
-          copy: copyActions.filter(
-            (action) => action.key !== 'copy-session-id',
-          ),
+          copy: chatDetailsPreview
+            ? copyActions.filter((action) => action.key !== 'copy-session-id')
+            : copyActions,
           origin: activeOrchestrationSession?.inputOrigin
             ? delegatedTaskLabel(activeOrchestrationSession.inputOrigin)
             : undefined,
@@ -5385,13 +5387,29 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         ]
       : []),
   ];
-  if (previewFlags.has(DEVELOPER_TOOLS_FLAG)) {
+  if (chatDetailsPreview && previewFlags.has(DEVELOPER_TOOLS_FLAG)) {
     const copySession = copyActions.find(
       (action) => action.key === 'copy-session-id',
     );
     if (copySession) menuActions.push({ ...copySession, group: 'developer' });
   }
   const workspaceConversation =
+    (chatWorkspace || chatDetailsPreview) &&
+    hostConversation &&
+    conversationCanMutate &&
+    !showNewChatModal &&
+    !showOpeningIdentity &&
+    !activeSession?.replay &&
+    activeSession?.conversationId
+      ? {
+          conversationId: activeSession.conversationId,
+          agentSlug: activeSession.agentSlug,
+        }
+      : undefined;
+  // A writable chat on this Station can be summarized in every layout: from
+  // the chat menu with a preview, from the classic More menu and phone sheet
+  // without one.
+  const summaryConversation =
     hostConversation &&
     conversationCanMutate &&
     !showNewChatModal &&
@@ -5405,8 +5423,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       : undefined;
   const workState = useConversationWorkState();
   const summary = useSessionSummaryQuery(
-    workspaceConversation?.agentSlug,
-    workspaceConversation?.conversationId,
+    summaryConversation?.agentSlug,
+    summaryConversation?.conversationId,
   );
   const hideSummary = useDismissSessionSummaryMutation();
   const restoreSummary = useShowSessionSummaryMutation();
@@ -5425,68 +5443,92 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       return;
     setContextResetSource({ id: activeSession.conversationId });
   };
+  const freshContextRefusal = conversationConnection
+    ? 'A chat on another Station can’t start fresh context here.'
+    : activeSession?.replay
+      ? 'A replay can’t start fresh context.'
+      : !conversationCanMutate
+        ? 'This chat can’t start fresh context.'
+        : handoffDisabledReason;
   localChatCommand.current = (command) => {
     switch (command) {
       case '/usage':
       case '/stats':
         openChatUsage();
-        return true;
+        return 'handled';
       case '/tools':
       case '/mcp':
         openDetailsAt({ section: 'setup', anchor: 'tool-servers' });
-        return true;
+        return 'handled';
       case '/fresh':
+        // Refused visibly, keeping what was typed: never a silent no-op.
+        if (!canStartFreshContext || handoffDisabledReason) {
+          showToast(
+            freshContextRefusal ?? 'This chat can’t start fresh context.',
+            'error',
+          );
+          return 'refused';
+        }
         startFreshContext();
-        return true;
+        return 'handled';
       case '/new':
       case '/resume':
       case '/chat':
         requestNewChat();
-        return true;
+        return 'handled';
       case '/model':
         openReplyModelPicker();
-        return true;
+        return 'handled';
       default:
         return false;
     }
   };
-  const switchAgent =
-    workspaceConversation && (chatWorkspace || chatDetailsPreview)
-      ? {
-          disabledReason: stagedAgentChange.pending
-            ? 'Check the pending Agent change first.'
-            : stagedAgentChange.previewChecking
-              ? 'Checking Agent change settings…'
-              : !conversationCanMutate
-                ? switchBlockedReason
+  const switchAgent = workspaceConversation
+    ? {
+        disabledReason: stagedAgentChange.pending
+          ? 'Check the pending Agent change first.'
+          : stagedAgentChange.previewChecking
+            ? 'Checking Agent change settings…'
+            : !conversationCanMutate
+              ? switchBlockedReason
+              : chatDetailsPreview
+                ? handoffDisabledReason
                 : undefined,
-          onSelect: () =>
-            openConversationHandoff(sessionContextChipRef.current),
-        }
-      : undefined;
+        // The Switch agent dialog is Chat details', held for the reason the
+        // composer row it replaced was; the Chat workspace preview alone
+        // keeps the model picker it always opened.
+        onSelect: chatDetailsPreview
+          ? () => openConversationHandoff(sessionContextChipRef.current)
+          : openReplyModelPicker,
+      }
+    : undefined;
+  const summaryPending =
+    !summary.isSuccess ||
+    generateSessionSummary.isPending ||
+    hideSummary.isPending ||
+    restoreSummary.isPending;
+  const toggleSummary = async (conversation: {
+    conversationId: string;
+    agentSlug: string;
+  }) => {
+    if (summary.data) {
+      hideSummary.mutate(conversation);
+      return;
+    }
+    try {
+      await restoreSummary.mutateAsync(conversation);
+      const restored = await summary.refetch({ throwOnError: true });
+      if (!restored.data) generateSessionSummary.mutate(conversation);
+    } catch {
+      showToast('Could not add the summary. Try again.', 'error');
+    }
+  };
   if (workspaceConversation) {
     menuActions.push({
       key: 'summary',
       label: summary.data ? 'Hide summary' : 'Add summary',
-      disabled:
-        !summary.isSuccess ||
-        generateSessionSummary.isPending ||
-        hideSummary.isPending ||
-        restoreSummary.isPending,
-      onSelect: async () => {
-        if (summary.data) {
-          hideSummary.mutate(workspaceConversation);
-          return;
-        }
-        try {
-          await restoreSummary.mutateAsync(workspaceConversation);
-          const restored = await summary.refetch({ throwOnError: true });
-          if (!restored.data)
-            generateSessionSummary.mutate(workspaceConversation);
-        } catch {
-          showToast('Could not add the summary. Try again.', 'error');
-        }
-      },
+      disabled: summaryPending,
+      onSelect: () => void toggleSummary(workspaceConversation),
     });
     if (switchAgent)
       menuActions.push({
@@ -5501,6 +5543,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         key: 'fresh-context',
         label: 'Start fresh context…',
         haspopup: 'dialog',
+        // With Chat details this row replaces the composer's, which was held,
+        // with its reason, while the chat could not hand off; the context
+        // boundary's status rode along.
+        ...(chatDetailsPreview && handoffDisabledReason
+          ? { disabled: true, disabledReason: handoffDisabledReason }
+          : chatDetailsPreview && contextBoundaryLabel
+            ? { hint: contextBoundaryLabel }
+            : {}),
         onSelect: startFreshContext,
       });
     const { conversationId } = workspaceConversation;
@@ -5536,6 +5586,38 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       onSelect: handleReplayConversation,
     });
   }
+  // With neither preview there is no chat menu: the classic More menu and
+  // the phone sheet keep Summarize and Step through this chat, the two
+  // commands the retired Chat settings panel held.
+  const classicChat = !chatWorkspace && !chatDetailsPreview;
+  const classicChatRows: DockMoreAction[] = [];
+  if (classicChat && summaryConversation)
+    classicChatRows.push({
+      key: 'summary',
+      group: 'chat',
+      label: summary.data ? 'Hide summary' : 'Summarize chat',
+      disabled: summaryPending,
+      onSelect: () => void toggleSummary(summaryConversation),
+    });
+  if (
+    classicChat &&
+    previewFlags.has(DEVELOPER_TOOLS_FLAG) &&
+    hostConversation &&
+    activeSession &&
+    !activeSession.replay &&
+    !showNewChatModal &&
+    !showOpeningIdentity
+  )
+    classicChatRows.push({
+      key: 'event-replay',
+      group: 'developer',
+      label: 'Step through this chat',
+      onSelect: handleReplayConversation,
+    });
+  dockMoreActions.push(...classicChatRows);
+  const summaryEntryPoint = Boolean(
+    summaryConversation && (workspaceConversation || classicChat),
+  );
   if (workspaceConversation && !importedSessionId && chatWorkspace)
     menuActions.unshift({
       key: 'rename',
@@ -5671,7 +5753,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         pending={<SkeletonBlock label="Loading running work" />}
       />
     ) : undefined;
-  const previewDetails = activeSession
+  const detailsModel = activeSession
     ? {
         redesigned: chatDetailsPreview,
         canMutate: conversationCanMutate,
@@ -5803,6 +5885,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         ),
       }
     : undefined;
+  // With neither preview, the sheet keeps its classic rows and gains only the
+  // homes of what retired in every layout: Usage (the stats modal) and Work
+  // (the inventory reader).
+  const previewDetails =
+    detailsModel && !chatWorkspace && !chatDetailsPreview
+      ? {
+          canMutate: detailsModel.canMutate,
+          target: detailsModel.target,
+          usage: detailsModel.usage,
+          work: detailsModel.work,
+        }
+      : detailsModel;
   const activeFork =
     inspectorTab && activeSession?.conversationId && hostConversation
       ? inventoryById.get(activeSession.conversationId)?.forkProvenance
@@ -7107,6 +7201,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     onNewChat={openNewChatDirect}
                     actions={menuActions}
                     paletteOnly={paletteOnly}
+                    detailsPreview={chatDetailsPreview}
                     commandIdentity={chatCommandIdentity}
                     notice={workspaceShown ? <WorkspaceStationState /> : null}
                   />
@@ -7281,7 +7376,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       // Mobile parity for the desktop More menu's clipboard rows —
                       // the sheet is a coarse device's only home for these IDs.
                       // The other chat commands share this list on the phone.
-                      copyActions: [...chatCommands, ...copyActions],
+                      copyActions: [
+                        ...chatCommands,
+                        ...classicChatRows,
+                        ...copyActions,
+                      ],
                       panelActions,
                       sessionInventory:
                         !conversationOpenRecovery &&
@@ -8035,6 +8134,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     chatFontSize={chatFontSize}
                                     dockHeight={dockHeight}
                                     showContextMeter={contextMeterShown}
+                                    summaryEntryPoint={summaryEntryPoint}
                                     modelSupportsAttachments={
                                       modelSupportsAttachments
                                     }
@@ -8526,7 +8626,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         source={usageSource}
         readTarget={conversationConnection ?? null}
       >
-        <ChatDetailsIntentContext.Provider value={openDetailsAt}>
+        {/* Without Chat details the answer menus, Basis chip and context
+            ring keep their classic behavior: nothing reads this context. */}
+        <ChatDetailsIntentContext.Provider
+          value={chatDetailsPreview ? openDetailsAt : null}
+        >
           {comparisonPane}
         </ChatDetailsIntentContext.Provider>
       </SharedChatUsage>

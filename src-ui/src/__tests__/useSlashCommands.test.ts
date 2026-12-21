@@ -366,3 +366,68 @@ describe('#4405 (A34): MCP prompts are read only for Agents the Station runtime 
     );
   });
 });
+
+describe('Chat details commands keep the chat’s own command sources', () => {
+  it('keeps the Agent’s custom commands, its MCP prompts and the /model gate', () => {
+    useProviderCommandsQueryMock.mockReturnValue({ data: [] });
+    skills = [];
+    agents = [
+      {
+        slug: 'writer',
+        name: 'Writer',
+        commands: { draft: { name: 'draft', description: 'Draft a note' } },
+      },
+    ];
+    useAgentMcpPromptsQueryMock.mockReturnValue({
+      data: {
+        prompts: [
+          {
+            command: 'review',
+            name: 'review',
+            description: 'Review a change',
+            arguments: [],
+          },
+        ],
+      },
+    } as never);
+    const { result } = renderHook(() =>
+      useSlashCommands(
+        'writer',
+        null,
+        {
+          bindingReadiness: 'ready',
+          catalogSource: 'none',
+          catalogReason: null,
+          visibleModels: [],
+          capabilityState: {
+            system_prompt: true,
+            mcp: true,
+            tool_execution: true,
+            model_catalog: false,
+            model_selection: false,
+          },
+        },
+        [],
+        { canStartFresh: true },
+      ),
+    );
+    const byCmd = (cmd: string) =>
+      result.current.catalog.find((command) => command.cmd === cmd);
+    expect(byCmd('/draft')).toMatchObject({ source: 'custom' });
+    expect(byCmd('/review')).toMatchObject({
+      source: 'mcp-prompt',
+      availability: { available: true },
+    });
+    expect(byCmd('/model')).toMatchObject({
+      availability: {
+        available: false,
+        reason: 'Requires model selection capability',
+      },
+    });
+    expect(result.current.commands.map(({ cmd }) => cmd)).not.toContain(
+      '/model',
+    );
+    expect(byCmd('/fresh')).toBeTruthy();
+    useAgentMcpPromptsQueryMock.mockReturnValue({ data: undefined });
+  });
+});

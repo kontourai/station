@@ -176,6 +176,11 @@ export interface MessageBubbleSession {
    * copy in the bubble picks its hint by it (`chatErrorHintFor`).
    */
   callerAccess?: { continue: boolean; startChat: boolean };
+  /**
+   * The chat is writable from this window right now (`conversationCanMutate`):
+   * resolved, not read-only, not waiting on a busy turn.
+   */
+  canMutate?: boolean;
   /** `activeSession.messages.length` — the row only needs to know if it is last. */
   messageCount: number;
   isThinking?: boolean;
@@ -842,6 +847,7 @@ function MessageBubbleComponent({
       !automationChatHeld &&
       !replaying &&
       activeSession.callerAccess?.continue === true &&
+      activeSession.canMutate === true &&
       connection?.record?.readOnly !== true &&
       (!connection?.station ||
         (connection.station.isCurrent() &&
@@ -1270,6 +1276,7 @@ function MessageBubbleComponent({
               hasChanges: msg.changedFiles.files.length > 0,
               canMutate:
                 activeSession.callerAccess?.continue === true &&
+                activeSession.canMutate === true &&
                 !automationChatHeld,
               redesigned: Boolean(openChatDetails),
             }}
@@ -1798,7 +1805,12 @@ function MessageBubbleComponent({
               ? { label: copyLabel, onSelect: () => onCopy(textContent) }
               : undefined
           }
-          edit={!isAssistant ? editAndResend : undefined}
+          fork={
+            !openChatDetails && !isAssistant && turnForkSource && onForkFromTurn
+              ? () => onForkFromTurn(turnForkSource)
+              : undefined
+          }
+          edit={openChatDetails && !isAssistant ? editAndResend : undefined}
         >
           {profileAvatar}
           {msg.role === 'user' ? userMessageMenu : turnActions}

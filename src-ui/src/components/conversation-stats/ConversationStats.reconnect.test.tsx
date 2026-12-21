@@ -83,6 +83,27 @@ describe('Chat Details tool servers', () => {
     expect(screen.queryByText(/Its sign-in link appears/)).toBeNull();
   });
 
+  test('an engine error text containing https:// renders as text, with no link', () => {
+    const url = 'https://sign-in.example.test/oauth?state=abc';
+    const view = render(
+      <ChatDetailsToolServers
+        sessionId="thread-live"
+        servers={[
+          {
+            name: 'docs',
+            state: 'failed',
+            scope: 'engine-config',
+            error: `Sign-in expired. Visit ${url} to continue.`,
+          },
+        ]}
+        canReconnect
+        canMutate
+      />,
+    );
+    expect(view.container.textContent).toContain(url);
+    expect(view.container.querySelector('a')).toBeNull();
+  });
+
   test('a read-only chat shows server state without an action', () => {
     render(panel('thread-live', true, false));
     expect(screen.getByText('Sign in')).toBeTruthy();

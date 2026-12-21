@@ -1,14 +1,17 @@
 import type { ReactNode } from 'react';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
-import { CopyGlyph, EditGlyph } from '../icons/Glyph';
+import { BranchGlyph, CopyGlyph, EditGlyph } from '../icons/Glyph';
 import './MessageActionBar.css';
 
 export function MessageActionBar({
   copy,
+  fork,
   edit,
   children,
 }: {
   copy?: { label: string; onSelect: () => void };
+  /** The classic icon; Chat details offers Edit and resend in its place. */
+  fork?: () => void;
   edit?: () => void;
   children?: ReactNode;
 }) {
@@ -27,6 +30,16 @@ export function MessageActionBar({
           onClick={copy.onSelect}
         >
           <CopyGlyph />
+        </button>
+      )}
+      {fork && (
+        <button
+          type="button"
+          aria-label="Fork from this answer"
+          title="Fork from this answer"
+          onClick={fork}
+        >
+          <BranchGlyph />
         </button>
       )}
       {edit && (

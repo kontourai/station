@@ -157,7 +157,8 @@ interface UseChatInputOptions {
   onOpenNewChat?: () => void;
   chatDetailsCommands?: {
     canStartFresh: boolean;
-    run: (command: string) => boolean;
+    /** `refused` keeps the typed command; the caller said why. */
+    run: (command: string) => 'handled' | 'refused' | false;
   };
   /**
    * archive#1294: whether the transcript this
@@ -294,7 +295,12 @@ export function useChatInput({
 
   const slashCommandHandler = useCallback(
     async (sid: string, command: string) => {
-      if (chatDetailsCommands?.run(command.trim().toLowerCase())) {
+      const local = chatDetailsCommands?.run(command.trim().toLowerCase());
+      if (local === 'refused') {
+        closeAll();
+        return true;
+      }
+      if (local === 'handled') {
         updateChat(sid, { input: '' });
         closeAll();
         dropSavedDraftText(sid);

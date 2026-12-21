@@ -88,6 +88,12 @@ const CHAT_MENU_GROUPS = [
 
 type ChatMenuGroupId = (typeof CHAT_MENU_GROUPS)[number]['id'];
 
+const COPY_ROW_KEYS: ReadonlySet<string> = new Set([
+  'copy-thread-id',
+  'copy-project-path',
+  'copy-session-id',
+]);
+
 /**
  * Each row's own mark. The information mark is Details' alone: a row with no
  * mark of its own is drawn with an empty slot, never with a borrowed one.
@@ -143,12 +149,18 @@ const CHAT_MENU_OMITS: ReadonlySet<string> = new Set([
 ]);
 
 /** A row the table does not name goes by the group its builder gave it. */
-function chatMenuGroupOf(row: {
-  key: string;
-  group?: string;
-}): ChatMenuGroupId {
-  for (const group of CHAT_MENU_GROUPS)
-    if ((group.keys as readonly string[]).includes(row.key)) return group.id;
+function chatMenuGroupOf(
+  row: {
+    key: string;
+    group?: string;
+  },
+  detailsPreview: boolean,
+): ChatMenuGroupId {
+  // The clipboard rows are placed by the table only under Chat details, whose
+  // menu has the Copy group; the classic menu places them by their builder.
+  if (detailsPreview || !COPY_ROW_KEYS.has(row.key))
+    for (const group of CHAT_MENU_GROUPS)
+      if ((group.keys as readonly string[]).includes(row.key)) return group.id;
   if (row.group === 'copy') return 'copy';
   if (row.group === 'show' || row.group === 'dock') return 'view';
   if (row.group === 'developer') return 'developer';
@@ -166,11 +178,19 @@ function chatMenuGroupOf(row: {
 export function chatMenuRows(
   rows: readonly (OverflowAction & { group?: string })[],
   titled = false,
+  detailsPreview = false,
 ): OverflowAction[] {
   const placed = new Map<ChatMenuGroupId, OverflowAction[]>();
   for (const { group, ...row } of rows) {
-    if (CHAT_MENU_OMITS.has(row.key) || group === 'about') continue;
-    const id = chatMenuGroupOf({ key: row.key, group });
+    // Without Chat details the classic menu lists no clipboard rows: they
+    // live in the dock's own More menu and the phone sheet.
+    if (
+      CHAT_MENU_OMITS.has(row.key) ||
+      group === 'about' ||
+      (!detailsPreview && group === 'copy')
+    )
+      continue;
+    const id = chatMenuGroupOf({ key: row.key, group }, detailsPreview);
     placed.set(id, [...(placed.get(id) ?? []), row]);
   }
   const menu: OverflowAction[] = [];

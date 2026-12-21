@@ -17,6 +17,7 @@ import { useApiBase } from '../../contexts/ApiBaseContext';
 import type { ChatContentPart } from '../../contexts/active-chats-state';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { chatFormDraftsStore } from '../../contexts/chat-form-drafts-store';
+import { conversationCanMutate } from '../../contexts/conversation-open-policy';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import {
   rememberSettledRequest,
@@ -3050,6 +3051,7 @@ function ChatMessageListComponent({
     activeSession,
     target?.station,
   )?.startChat;
+  const bubbleCanMutate = conversationCanMutate(activeSession);
   const bubbleSession: MessageBubbleSession = useMemo(
     () => ({
       id: activeSession.id,
@@ -3063,6 +3065,7 @@ function ChatMessageListComponent({
         callerContinue === undefined || callerStartChat === undefined
           ? undefined
           : { continue: callerContinue, startChat: callerStartChat },
+      canMutate: bubbleCanMutate,
       messageCount: messages.length,
       isThinking: activeSession.isThinking,
       pendingApprovalCount: waitingApprovalCount,
@@ -3089,6 +3092,7 @@ function ChatMessageListComponent({
       activeSession.conversationId,
       callerContinue,
       callerStartChat,
+      bubbleCanMutate,
       followUpEnabled,
       activeSession.isThinking,
       waitingApprovalCount,

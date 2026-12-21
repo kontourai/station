@@ -293,11 +293,12 @@ export function useSlashCommands(
       : [];
 
     if (canStartFresh !== undefined) {
+      const modelCommand: SlashCommand = {
+        cmd: '/model',
+        description: 'Choose the model for your next message',
+        hideAliases: true,
+      };
       const commands: SlashCommand[] = [
-        {
-          cmd: '/model',
-          description: 'Choose the model for your next message',
-        },
         {
           cmd: '/usage',
           aliases: ['/stats'],
@@ -324,8 +325,15 @@ export function useSlashCommands(
         },
       ];
       const known = new Set(
-        commands.flatMap(({ cmd, aliases }) => [cmd, ...(aliases ?? [])]),
+        [modelCommand, ...commands].flatMap(({ cmd, aliases }) => [
+          cmd,
+          ...(aliases ?? []),
+        ]),
       );
+      const unknown = ({ cmd }: SlashCommand) => !known.has(cmd);
+      // The chat's own commands keep the sources and gates the classic menu
+      // has: the Agent's custom commands, admitted MCP prompts, and /model
+      // only where the engine can select a model.
       return mergeSlashCommandSources(
         [
           {
@@ -336,12 +344,36 @@ export function useSlashCommands(
             })),
           },
           {
+            source: 'builtin',
+            commands: [modelCommand],
+            gate: {
+              available: support.model_selection,
+              reason: `Requires ${CAPABILITY_LABELS.model_selection}`,
+            },
+          },
+          {
             source: 'acp',
-            commands: acpCommands.filter(({ cmd }) => !known.has(cmd)),
+            commands: acpCommands.filter(unknown),
+          },
+          {
+            source: 'custom',
+            commands:
+              agentSlug && currentAgent ? customCommands.filter(unknown) : [],
           },
           {
             source: 'skill',
-            commands: skillCommands.filter(({ cmd }) => !known.has(cmd)),
+            commands: skillCommands.filter(unknown),
+          },
+          ...disabledSkillGroups,
+          {
+            source: 'mcp-prompt',
+            commands: promptCommands.filter(unknown),
+            gate: {
+              available:
+                support.mcp ||
+                chatState?.executionMode === EXECUTION_MODE.STATION,
+              reason: `Requires ${CAPABILITY_LABELS.mcp}`,
+            },
           },
         ],
         true,
