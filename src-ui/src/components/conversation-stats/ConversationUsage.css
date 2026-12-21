@@ -36,6 +36,25 @@
   gap: var(--k-space-1);
 }
 
+.conversation-usage .usage-chart__mark[data-values] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: var(--k-space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.conversation-usage .usage-chart__mark .usage-chart__track {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.conversation-usage .usage-chart__bar[data-color="1"] {
+  background: color-mix(in oklab, var(--st-accent) 70%, var(--k-line-strong));
+}
+
+.conversation-usage .usage-chart__bar[data-color="2"] {
+  background: color-mix(in oklab, var(--st-accent) 45%, var(--k-line-strong));
+}
+
 .conversation-usage__table {
   inline-size: 100%;
   border-collapse: collapse;
@@ -48,6 +67,11 @@
   padding: var(--k-space-1);
   border-bottom: 1px solid var(--k-line);
   text-align: start;
+}
+
+.conversation-usage__table th[scope="col"],
+.conversation-usage__table tr > :nth-child(4) {
+  overflow-wrap: normal;
 }
 
 .conversation-usage__table tr > :nth-child(2),

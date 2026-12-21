@@ -32,8 +32,6 @@ import {
 } from './utils';
 import './ConversationUsage.css';
 
-const TableGlyph = glyph('M2 3h12v10H2zM2 6.5h12M2 10h12M7 6.5V13');
-
 function flatten(node: ThreadUsageNode): ThreadUsageNode[] {
   return [node, ...node.children.flatMap(flatten)];
 }
@@ -45,6 +43,8 @@ function who(node: ThreadUsageNode): string {
   const kind = node.kind === 'engine-subagent' ? 'subagent' : 'delegated task';
   return node.title ? `${node.title} · ${kind}` : (node.kindLabel ?? kind);
 }
+
+const TableGlyph = glyph('M2 3h12v10H2zM2 6.5h12M2 10h12M7 6.5V13');
 
 function tokenSplit(stats: ConversationStatsResponse) {
   const cache = providerPromptCacheInclusivity(stats.measurement?.provider);
@@ -267,11 +267,7 @@ export function ConversationUsage({
             </div>
             <dl className="chat-details-usage__totals">
               <div>
-                <dt>
-                  {stats.cacheWriteTokens === undefined
-                    ? 'New input'
-                    : 'New input (includes cache write)'}
-                </dt>
+                <dt>New input</dt>
                 <dd>
                   {formatMeasuredTokens(
                     stats.inputTokens === undefined &&
@@ -291,9 +287,10 @@ export function ConversationUsage({
                 <dd>{formatMeasuredTokens(stats.cacheReadTokens)}</dd>
               </div>
             </dl>
-            {stats.cacheWriteTokens !== undefined && (
-              <p>New input includes cache writes.</p>
-            )}
+            {stats.cacheWriteTokens !== undefined &&
+              stats.cacheWriteTokens > 0 && (
+                <p>New input includes cache writes.</p>
+              )}
           </>
         ))}
       {rows.length === 0 && singleModel && <p>All on {singleModel}</p>}
@@ -347,6 +344,7 @@ export function ConversationUsage({
           ) : (
             <UsageViewChart
               label="Usage by agent"
+              showValues
               marks={rows.map((node) => {
                 const value = node.own?.totalTokens;
                 const share =

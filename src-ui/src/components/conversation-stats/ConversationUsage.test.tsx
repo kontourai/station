@@ -81,13 +81,17 @@ test('chat Usage exposes the same cache split and child totals in the chart and 
   );
   expect(screen.getByText('775')).toBeTruthy();
   expect(screen.getByText('175')).toBeTruthy();
-  const remote = screen.getByRole('button', { name: 'Studio · Build' });
+  const remote = screen.getByRole('button', {
+    name: 'Studio · Build Not reported',
+  });
   fireEvent.mouseEnter(remote);
   expect(screen.getByRole('tooltip').textContent).toContain(
     'Not reported · Studio · Build · Usage recorded on the paired Station',
   );
   fireEvent.mouseLeave(remote);
-  const bar = screen.getByRole('button', { name: 'Explore · subagent' });
+  const bar = screen.getByRole('button', {
+    name: 'Explore · subagent 150 tokens',
+  });
   const tooltip = '150 tokens · Explore · subagent · Of this chat 30%';
   fireEvent.mouseEnter(bar);
   expect(screen.getByRole('tooltip').textContent).toBe(tooltip);
