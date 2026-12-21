@@ -20,7 +20,7 @@ import { Button } from '../Button';
 import type { SessionContextCardProps } from '../chat-dock/SessionContextCard';
 import type { ConversationConnection } from '../conversation/ConversationConnectionContext';
 import { BrandIcon } from '../icons/BrandIcon';
-import { EngineGlyph } from '../icons/Glyph';
+import { BranchGlyph, EngineGlyph, FolderGlyph } from '../icons/Glyph';
 import {
   linkKey,
   useConversationPullRequestLinks,
@@ -225,39 +225,75 @@ function Running({
   );
   const engine =
     data.engine && (engineDisplayLabel(data.engine) ?? data.engine);
+  const title = data.model || engine;
+  const subtitle = data.model && engine;
   const facts = [
+    ['Effort', title ? undefined : data.effort],
     ['Agent', data.agent === engine ? undefined : data.agent],
-    ['Engine', engine],
-    ['Model', data.model],
-    ['Effort', data.effort],
     ['Where', data.where],
     ['Since', since],
     ['Permissions', details.details?.approvals],
-    ['Workspace', details.workspace?.projectName],
-    ['Branch', git?.isRepo ? git.branch : undefined],
-  ];
+  ].filter(([, value]) => Boolean(value));
+  const project = details.workspace?.projectName;
+  const branch = git?.isRepo && git.branch;
   return (
     <>
-      <dl className="chat-inspector__facts">
-        {facts
-          .filter(([, value]) => Boolean(value))
-          .map(([label, value]) => (
+      {title && (
+        <div className="chat-inspector__model">
+          <BrandIcon
+            name=""
+            engineId={data.provider ?? data.engine}
+            size={36}
+            fallback={<EngineGlyph />}
+          />
+          <div>
+            <strong>{title}</strong>
+            <p>
+              {subtitle && <span>{subtitle}</span>}
+              {subtitle && data.effort && ' · '}
+              {data.effort && (
+                <>
+                  <span>{data.effort}</span> effort
+                </>
+              )}
+            </p>
+          </div>
+        </div>
+      )}
+      {facts.length > 0 && (
+        <dl className="chat-inspector__facts">
+          {facts.map(([label, value]) => (
             <div key={label}>
               <dt>{label}</dt>
-              <dd>
-                {label === 'Engine' && data.engine && (
-                  <BrandIcon
-                    name=""
-                    engineId={data.provider ?? data.engine}
-                    size={16}
-                    fallback={<EngineGlyph />}
-                  />
-                )}
-                {value}
-              </dd>
+              <dd>{value}</dd>
             </div>
           ))}
-      </dl>
+        </dl>
+      )}
+      {(project || branch) && (
+        <dl className="chat-inspector__checkout">
+          {project && (
+            <>
+              <dt>
+                <FolderGlyph />
+                <span className="sr-only">Workspace</span>
+              </dt>
+              <dd>{project}</dd>
+            </>
+          )}
+          {branch && (
+            <>
+              <dt>
+                <BranchGlyph />
+                <span className="sr-only">Branch</span>
+              </dt>
+              <dd>
+                <code>{branch}</code>
+              </dd>
+            </>
+          )}
+        </dl>
+      )}
       {checkout && data.requestScope && git?.isRepo && (
         <dl className="chat-inspector__facts">
           <div>

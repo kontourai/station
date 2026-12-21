@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { devicePaneStorage } from '../../workspace-panes/devicePaneStateStorage';
 import { Button } from '../Button';
+import { Checkbox } from '../Checkbox';
+import { DisclosureToggle } from '../DisclosureToggle';
+import { ArrowDownGlyph, ArrowUpGlyph } from '../icons/Glyph';
 
 const STORAGE_KEY = 'station.chat-inspector.sections';
 export const detailLabels = {
@@ -73,33 +76,26 @@ export function ChatInspectorCustomization({
 
   return (
     <div className="chat-inspector__customization">
-      <Button
-        size="sm"
-        variant="secondary"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
+      <DisclosureToggle expanded={open} onToggle={() => setOpen(!open)}>
         Customize
-      </Button>
+      </DisclosureToggle>
       {open && (
         <fieldset className="chat-inspector__section-picker">
-          <legend>Details sections</legend>
+          <legend className="sr-only">Details sections</legend>
           {sections.map(({ id, shown }, index) => (
             <div className="chat-inspector__section-option" key={id}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={shown}
-                  onChange={() =>
-                    save(
-                      sections.map((section) =>
-                        section.id === id ? { id, shown: !shown } : section,
-                      ),
-                    )
-                  }
-                />
+              <Checkbox
+                checked={shown}
+                onChange={(checked) =>
+                  save(
+                    sections.map((section) =>
+                      section.id === id ? { id, shown: checked } : section,
+                    ),
+                  )
+                }
+              >
                 {detailLabels[id]}
-              </label>
+              </Checkbox>
               <Button
                 size="sm"
                 variant="ghost"
@@ -107,7 +103,7 @@ export function ChatInspectorCustomization({
                 disabled={index === 0}
                 onClick={() => move(index, -1)}
               >
-                ↑
+                <ArrowUpGlyph />
               </Button>
               <Button
                 size="sm"
@@ -116,7 +112,7 @@ export function ChatInspectorCustomization({
                 disabled={index === sections.length - 1}
                 onClick={() => move(index, 1)}
               >
-                ↓
+                <ArrowDownGlyph />
               </Button>
             </div>
           ))}

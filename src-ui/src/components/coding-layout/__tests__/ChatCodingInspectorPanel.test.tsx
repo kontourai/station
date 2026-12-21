@@ -403,6 +403,11 @@ test('Details shows the active execution, lineage, child-inclusive usage, provid
     act(() => setShowEstimatedCosts(true));
   }
   expect(usage.getByText('62% week left')).toBeTruthy();
+  expect(
+    usage
+      .getByRole('meter', { name: 'Weekly limit: 62% left' })
+      .getAttribute('value'),
+  ).toBe('62');
   expect(screen.queryByRole('region', { name: 'Checks' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Checks' }));
@@ -525,6 +530,7 @@ test('Details omits the weekly row for five-hour and Opus-only limits', () => {
   const usage = within(screen.getByRole('region', { name: 'Usage' }));
   expect(usage.getByText('Tokens with children')).toBeTruthy();
   expect(usage.queryByText('Weekly limit')).toBeNull();
+  expect(usage.queryByRole('meter', { name: /Weekly limit/ })).toBeNull();
 });
 
 test('Setup shows the engine-reported Codex goal and token budget', () => {

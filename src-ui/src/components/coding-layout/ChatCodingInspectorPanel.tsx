@@ -265,23 +265,24 @@ export function ChatInspectorPanel({
   const content = (
     <>
       <ResponsiveDialogHeader
-        title="This chat"
+        title={
+          <Select
+            className="chat-inspector__picker"
+            aria-label="Chat inspector"
+            value={tab}
+            onChange={(event) => selectTab(event.target.value)}
+          >
+            {tabs.map((item) => (
+              <option key={item.key} value={item.key}>
+                {item.label}
+                {'count' in item ? ` (${item.count})` : ''}
+              </option>
+            ))}
+          </Select>
+        }
         closeLabel="Close inspector"
         onClose={onClose}
       />
-      <Select
-        className="chat-inspector__picker"
-        aria-label="Chat inspector"
-        value={tab}
-        onChange={(event) => selectTab(event.target.value)}
-      >
-        {tabs.map((item) => (
-          <option key={item.key} value={item.key}>
-            {item.label}
-            {'count' in item ? ` (${item.count})` : ''}
-          </option>
-        ))}
-      </Select>
       <section
         key={tab}
         className={`chat-inspector__panel${tab === 'usage' ? ' chat-inspector__panel--usage' : ''}`}

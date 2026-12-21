@@ -57,8 +57,10 @@ test('the phone inspector keeps its picker and close target clear of system bars
     const initial = (await close.boundingBox())!;
     const field = (await picker.boundingBox())!;
     expect(field.height).toBeGreaterThanOrEqual(44);
-    expect(field.x + field.width).toBeGreaterThanOrEqual(
-      initial.x + initial.width,
+    expect(field.x + field.width).toBeLessThan(initial.x);
+    expect(field.y + field.height / 2).toBeCloseTo(
+      initial.y + initial.height / 2,
+      0,
     );
     for (const label of ['Details', 'Usage', 'Terminal', 'Details']) {
       await picker.selectOption({ label });
@@ -77,6 +79,25 @@ test('the phone inspector keeps its picker and close target clear of system bars
         await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
       ).toBe(true);
     }
+    const customize = dialog.getByRole('button', { name: 'Customize' });
+    expect((await customize.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await customize.tap();
+    const group = dialog.getByRole('group', { name: 'Details sections' });
+    const checks = group.getByRole('checkbox', { name: 'Checks' });
+    const move = group.getByRole('button', { name: 'Move Checks up' });
+    for (const control of [checks, move]) {
+      const bounds = (await control.boundingBox())!;
+      expect(bounds.height).toBeGreaterThanOrEqual(44);
+      expect(bounds.width).toBeGreaterThanOrEqual(44);
+    }
+    await checks.tap();
+    await move.tap();
+    await picker.selectOption({ label: 'Usage' });
+    await picker.selectOption({ label: 'Details' });
+    await dialog.getByRole('region', { name: 'Checks' }).waitFor();
+    expect(
+      await dialog.getByRole('heading', { level: 3 }).allTextContents(),
+    ).toEqual(['Now running', 'Lineage', 'Checks', 'Usage']);
     await close.tap();
     await dialog.waitFor({ state: 'hidden' });
     expect(errors).toEqual([]);

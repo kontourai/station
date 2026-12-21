@@ -1271,7 +1271,7 @@ unsent message stay in place when switching back to a conversation. Collapsing a
 Use the floating **New chat** button in Chats, or the compose icon in the chat bar, which is there on a collapsed dock and beside an open chat. The three-dot menu holds chat actions, including **This chat**:
 the chat's workspace, branch and changed files, status, background tasks and
 linked pull requests, each opening its own view. In the coding inspector,
-use the picker under **This chat** to switch between **Details**, **Usage** and
+use the section picker beside the close button to switch between **Details**, **Usage** and
 the available workspace views. On a computer, a wide dock
 shows the same panel beside the transcript, and a narrower one puts it behind
 a chip in the dock header. The app header keeps connection health, the drawer, and the Station switcher above the dock in full screen. **Projects** has the same add control

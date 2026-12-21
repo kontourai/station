@@ -4,6 +4,7 @@ import {
   formatCostBuckets,
   useShowEstimatedCosts,
 } from '../../lib/cost-formatting';
+import { AllowanceMeter } from '../AllowanceMeter';
 import { Button } from '../Button';
 import { ChatDetailsUsage } from '../conversation-stats/ContextPercentage';
 import { ErrorState, SkeletonBlock } from '../state';
@@ -72,7 +73,10 @@ export function ChatInspectorUsage({
         <dl className="chat-inspector__facts">
           <div>
             <dt>Weekly limit</dt>
-            <dd>{weeklyRemaining}% week left</dd>
+            <dd>
+              {weeklyRemaining}% week left
+              <AllowanceMeter label="Weekly limit" left={weeklyRemaining} />
+            </dd>
           </div>
         </dl>
       )}
