@@ -376,7 +376,7 @@ above:
 - **Only Project-verified refs are read.** The host's login reads a Task's ref
   only when `TaskRecord.workItemProvenance` is `project-board`, which Start
   Task and a `POST /api/tasks` whose `github:` ref the Project's board
-  offered record. The GitHub issue import preview also checks the open
+  offered record. GitHub issue import also checks the open
   issue against the Project’s GitHub origin before recording that provenance.
   Any other ref is shown in the brief and the header but
   never read (`linked item not re-read: not-read`, or `unsupported` in the
@@ -561,11 +561,10 @@ then be written into the store before anyone reviewed it.
 
 ## Starting a Task from a tracker item
 
-The personal GitHub issue import preview offers open issues from the
+GitHub issue import on a personal Station offers open issues from the
 Project’s GitHub origin independently of the Flow Agents ready queue.
-Both direct import and approved chat proposals recheck the exact issue,
-operator and current preview. These Tasks retain their verified source when
-the preview is turned off. The separate follow-up preview governs polling.
+Both direct import and approved chat proposals recheck the exact issue
+and operator. The separate follow-up preview governs polling.
 The first person-authored prompt can identify the original issue across
 turns. If the proposal omits or changes it, the operator decides whether
 to use the original or leave the Task unlinked. The brief still matches

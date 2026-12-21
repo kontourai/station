@@ -1729,7 +1729,7 @@ Responses use the Station envelope and disable caching. Invalid commands
 return 400, unavailable access returns 404, and stale or unverifiable
 targets return 422. [Setup and limits](../user/getting-started.md#connect-jira-cloud-or-linear).
 
-With **GitHub issue import** enabled on a personal Station, the operator
+On a personal Station, the operator
 can request `GET /api/projects/:slug/work-items?githubIssues=&page=1`.
 An empty search lists open issues from the local Project’s GitHub origin.
 Supply words, `label:`, `assignee:`, a number or a canonical issue URL to

@@ -1256,7 +1256,7 @@ export function createTaskRoutes(
           const sessionAllowed = authorize;
           authorize = () =>
             !!sessionAllowed?.() &&
-            !!options.githubIssueImport?.enabled() &&
+            !!options.githubIssueImport &&
             options.githubIssueImport.operator(c.req.raw);
         } else if (
           !(await options.resolveProviderWorkItem({
@@ -1427,7 +1427,7 @@ export function createTaskRoutes(
         resolveClientOriginForRequest(c.req.raw),
         input.githubIssueImport
           ? () =>
-              !!options.githubIssueImport?.enabled() &&
+              !!options.githubIssueImport &&
               options.githubIssueImport.operator(c.req.raw)
           : undefined,
       );

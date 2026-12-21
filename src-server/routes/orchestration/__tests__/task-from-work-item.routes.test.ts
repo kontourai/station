@@ -143,10 +143,8 @@ async function fixture(
           workItemRefKey(item.workItemRef) === workItemRefKey(workItemRef),
       ),
   );
-  const importEnabled = vi.fn(() => false);
   const app = createTaskRoutes(service, {
     githubIssueImport: {
-      enabled: importEnabled,
       operator: () => true,
       repository: async () => ({ owner: 'acme', name: 'widgets' }),
       reader: { ...observer, searchOpenIssues: vi.fn() },
@@ -177,7 +175,6 @@ async function fixture(
     room.document({ taskId, request: new Request('http://station.test') });
   return {
     app,
-    importEnabled,
     service,
     start,
     create,
@@ -188,8 +185,10 @@ async function fixture(
 }
 
 test('repository import confirms an open issue, seeds one backlog Task and keeps the ready queue independent', async () => {
-  const { app, importEnabled, service, observer, document, start } =
-    await fixture(undefined, []);
+  const { app, service, observer, document, start } = await fixture(
+    undefined,
+    [],
+  );
   const submit = (workItemRef = REF) =>
     app.request('/from-work-item', {
       method: 'POST',
@@ -200,8 +199,6 @@ test('repository import confirms an open issue, seeds one backlog Task and keeps
         githubIssueImport: true,
       }),
     });
-  expect((await submit()).status).toBe(404);
-  importEnabled.mockReturnValue(true);
   expect((await start()).status).toBe(404);
   expect((await submit('github:other/repo#42')).status).toBe(422);
   expect(observer.observeWorkItem).not.toHaveBeenCalled();

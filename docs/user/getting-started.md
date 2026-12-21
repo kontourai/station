@@ -1908,8 +1908,7 @@ To keep one chat as your personal agent, turn on **Coordinator chat** in Setting
 
 ### Bring an issue into your backlog
 
-On a personal Station, enable **GitHub issue import** in **Settings → Advanced →
-Feature previews**. Open a local **Project → Tasks → Import issue**. The
+On a personal Station, open a local **Project → Tasks → Import issue**. The
 Station operator can browse open issues from the Project’s GitHub origin
 using the host’s signed-in GitHub CLI. This works without a GitHub Projects board.
 

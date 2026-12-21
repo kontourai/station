@@ -196,6 +196,8 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
         // configureRuntimeRoutes subscribes to preview changes at setup.
         subscribe: () => () => {},
         generation: () => 0,
+        // Graduated previews keep a catalog entry for older clients.
+        keepGraduated: () => {},
         bind: bindPreview,
         taskInboxActions: bindPreview({ id: 'task-inbox-actions' }),
       },

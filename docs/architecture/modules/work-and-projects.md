@@ -315,7 +315,7 @@ and [task-overview](../../../packages/contracts/src/task-overview.ts).
 
 **Ended Task resume (#4554).** Every move into `done` or `canceled` writes `TaskRecord.endedAt` in the same store write (status changes, merge completion, and automation run completion); the follow-up poller follows by it. Behind the `task-resume` preview, [`task-resume.ts`](../../../src-server/routes/orchestration/task-resume.ts) mounts `GET`/`POST /api/tasks/:taskId/resume` on personal Stations, and `TaskGraphService.resumeTask` moves a `done` board-checked GitHub Task to `ready` inside the Task worktree custody queue and one synchronous store mutation: the caller's authority (in person and not an agent, Task read, Project execution, the dispatch route's scope) is read under the lock first, then an authorized same-principal replay, then the incarnation/status/`endedAt` compare and set and the other refusals. The write clears `endedAt`, `closeOnMerge` and the lead attachment and appends an immutable `TaskRecord.resumes` record; clearing `sessionId` is what keeps Task question and tracker follow-up wakes (`taskLeadPlacementCurrent`, `TaskFollowUpWake.placementRefusal`) off the earlier lead. Resume starts nothing. See [Resuming ended Tasks](../../design/ended-task-resume.md#implementation).
 
-**GitHub issue import.** With the personal preview on, the operator can
+**GitHub issue import.** On a personal Station, the operator can
 request `GET /api/projects/:slug/work-items?githubIssues=…&page=1`.
 [Issue admission](../../../src-server/routes/orchestration/github-issue-import.ts)
 resolves the Project’s GitHub origin and limits reads to open issues there.

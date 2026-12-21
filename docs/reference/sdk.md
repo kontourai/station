@@ -5984,7 +5984,7 @@ content, while retaining the observed HTTP status (usually 200).
 Exported from the SDK root and query barrel; see
 [Tracker-backed Tasks](../design/tracker-backed-tasks.md).
 
-- With the personal **GitHub issue import** preview enabled, pass
+- On a personal Station, pass
   `{ query, page }` as the third argument to `useWorkItemsQuery(slug, config, search)`.
   The separate query key returns `githubIssues` with up to 20 open issues,
   `repository`, `partial` and `hasMore`. Page numbers start at 1. An absent

@@ -6998,29 +6998,30 @@ export function configureRuntimeRoutes(
       resolveProjectWorkspace: resolveWorkspacePath,
     }),
   );
-  const issuePreview =
+  // A hosted Station has no host GitHub login to browse issues with.
+  const githubIssueImport =
     !hostedTenantRegistry && !isHostedTenantExecutionRequired()
-      ? context.featurePreviews.bind({
-          id: 'github-issue-import',
-          label: 'GitHub issue import',
-          description:
-            'Browse open issues with this Station’s GitHub login. Add one to the backlog or shape it in chat.',
-        })
+      ? {
+          operator: (request: Request) =>
+            isOperatorInPersonNotAgent(request) &&
+            isRequestPrincipalCurrent(request),
+          repository: (projectId: string) =>
+            resolveRemoteTaskRepository(resolveWorkspacePath(projectId)),
+          firstPrompt: (sessionId: string) =>
+            context.orchestrationEventStore?.firstPersonPromptPrefix(sessionId),
+          reader: new GitHubWorkItemObserver({ cacheTtlMs: 0 }),
+        }
       : undefined;
-  const githubIssueImport = issuePreview
-    ? {
-        enabled: () =>
-          issuePreview.select({ enabled: () => true, disabled: () => false }),
-        operator: (request: Request) =>
-          isOperatorInPersonNotAgent(request) &&
-          isRequestPrincipalCurrent(request),
-        repository: (projectId: string) =>
-          resolveRemoteTaskRepository(resolveWorkspacePath(projectId)),
-        firstPrompt: (sessionId: string) =>
-          context.orchestrationEventStore?.firstPersonPromptPrefix(sessionId),
-        reader: new GitHubWorkItemObserver({ cacheTtlMs: 0 }),
-      }
-    : undefined;
+  // Graduated 2026-12-21. Clients show issue import only while the catalog
+  // lists this entry as on, so it is listed only where the routes serve it.
+  if (githubIssueImport)
+    context.featurePreviews.keepGraduated({
+      id: 'github-issue-import',
+      label: 'GitHub issue import',
+      description:
+        'Now part of Station. Browse open issues from a local Project’s Tasks. This switch can no longer be changed.',
+      enabled: () => true,
+    });
   // The ordinary Start Task path still requires the Project's board to
   // list the ref (#4003). Explicit imports use the origin check above.
   const workItemProviderService =
