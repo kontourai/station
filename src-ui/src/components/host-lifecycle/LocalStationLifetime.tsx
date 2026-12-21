@@ -204,7 +204,7 @@ export function LocalStationLifetime({
                 disabled={busy}
                 onClick={() => void run('open-login-items')}
               >
-                Open Login Items
+                Open login items
               </Button>
             </div>
           )}

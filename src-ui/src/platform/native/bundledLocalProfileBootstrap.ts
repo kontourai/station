@@ -60,7 +60,7 @@ const REPLACEMENT_PUBLISH_FAILURE =
   'Station could not finish saving access to the Station on this computer. Relaunch Station to try again.';
 
 const PRIVATE_CONNECTION_OFF =
-  'This Station accepts the app only over its private connection, which is off. Run “station open” and follow its steps to turn Private connection for the Station app back on, then restart Station.';
+  'This Station accepts the app only over its private connection, which is off. Run “station open” for recovery steps, then restart Station.';
 
 function defaultWait(milliseconds: number) {
   return new Promise<void>((resolve) =>

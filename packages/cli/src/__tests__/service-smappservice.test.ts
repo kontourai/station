@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import * as nodeFs from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   readInstanceRegistry,
@@ -192,6 +192,36 @@ afterEach(async () => {
   }
   children = [];
 });
+
+// macOS-only backend: the paths are POSIX, as the app writes them.
+describe.skipIf(process.platform === 'win32')(
+  'renderDesktopLaunchRecord',
+  () => {
+    test('records an absolute working directory the launcher can compare exactly', async () => {
+      const { renderDesktopLaunchRecord } = await import(
+        '../commands/service-smappservice.js'
+      );
+      const render = (repoPath: string) =>
+        renderDesktopLaunchRecord({
+          kind: 'archive',
+          nodePath: '/opt/station/runtime/bin/node',
+          repoPath,
+          instanceId: 'desktop-nightly-service',
+          lifecycle: lifecycle('/home/me/.station-nightly'),
+          servicePath: '/usr/bin:/bin',
+        });
+      // The real code root is already canonical; it is recorded unchanged.
+      expect(render('/opt/station').workingDirectory).toBe('/opt/station');
+      // A stored `~` path is expanded and resolved, never kept literal.
+      expect(render('~/station').workingDirectory).toBe(
+        join(homedir(), 'station'),
+      );
+      expect(render('/opt/station/../station').workingDirectory).toBe(
+        '/opt/station',
+      );
+    });
+  },
+);
 
 describe('parseDesktopOsBackendFlags', () => {
   test('refuses every spelling that could silently fall back to launchd', async () => {

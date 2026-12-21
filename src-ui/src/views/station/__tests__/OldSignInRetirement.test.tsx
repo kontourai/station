@@ -336,7 +336,7 @@ it('offers to repair a damaged record, worded as a repair, through the same requ
   expect(container.textContent).not.toContain('Invalid Date');
   expect(
     screen.getByText(
-      'Retired, but Station cannot read when, so it refuses every browser sign-in. Repairing the record keeps the old sign-in retired and lets browsers sign in again.',
+      'Retired, but Station cannot read when, so it refuses all browser sign-ins. Repair keeps old access retired and lets browsers sign in again.',
     ),
   ).toBeTruthy();
   expect(screen.getAllByRole('button')).toHaveLength(1);

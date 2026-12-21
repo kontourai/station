@@ -204,8 +204,8 @@ export function OldSignInRetirement() {
         current?.kind === 'retired'
           ? `Retired ${new Date(current.at).toLocaleString()}. Older Station apps, CLIs and browser tabs that used it now need to connect again.`
           : current?.kind === 'damaged'
-            ? 'Retired, but Station cannot read when, so it refuses every browser sign-in. Repairing the record keeps the old sign-in retired and lets browsers sign in again.'
-            : 'This app signs in through the private connection. Retiring the old sign-in stops older Station apps, CLIs and browser tabs that still use it. The app explains what stops working and asks you to confirm.'
+            ? 'Retired, but Station cannot read when, so it refuses all browser sign-ins. Repair keeps old access retired and lets browsers sign in again.'
+            : 'Older apps, CLIs and browser tabs lose this sign-in permanently. Update them and reconnect after you confirm.'
       }
       control={
         actionable ? (

@@ -21,14 +21,14 @@ export function savedStationName(connectionId: string): string | undefined {
 
 const REFUSALS: Record<string, string> = {
   'credential-current':
-    'This app still has access to the Station on this computer. Try again in a moment.',
+    'This app still has access to the Station on this computer, so there is nothing to reconnect.',
   'environment-changed':
     'The Station on this computer is no longer the one this entry was connected to. Remove this entry, then connect again.',
   'not-host-enrolled':
     'This saved Station is not one the app connected to on this computer.',
   'not-allowed': 'Reconnect from the main Station window.',
   unrevoked:
-    'Station could not finish reconnecting and could not remove the new connection it made. Open Devices on the Station on this computer, remove the newest “Station app” entry, then try again.',
+    'Reconnecting failed, and Station couldn’t remove the new connection. Remove the newest Station app entry from Devices, then try again.',
   'host-too-old':
     'The Station on this computer is too old for this. Run “station upgrade” in a terminal, then try again.',
   'home-unsafe':
@@ -38,7 +38,7 @@ const REFUSALS: Record<string, string> = {
   unreachable:
     'The Station on this computer isn’t responding. Start it, then try again.',
   'preview-disabled':
-    'The Station on this computer has app connections off. Run “station open”, then turn on Private connection for the Station app in Feature previews.',
+    'App connections are off on this Station. Run “station open”, then turn on Private connection in Feature previews.',
   'enrollment-expired': 'Reconnecting took too long. Try again.',
   'enrollment-limited':
     'Too many connection attempts. Wait a minute, then try again.',

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { basename, dirname, isAbsolute, join } from 'node:path';
+import { homedir } from 'node:os';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import type {
   CommandRunner,
   ServiceFs,
@@ -202,6 +203,16 @@ export function smAppServiceRegistration(
   };
 }
 
+/**
+ * A leading `~` expanded against this user's home, as src-server's
+ * `expandTilde` does (this backend is macOS-only, so `~\` never applies).
+ */
+function expandTilde(path: string): string {
+  return path === '~' || path.startsWith('~/')
+    ? join(homedir(), path.slice(1))
+    : path;
+}
+
 export function renderDesktopLaunchRecord(
   input: ServiceCodeLocation & {
     instanceId: string;
@@ -227,7 +238,10 @@ export function renderDesktopLaunchRecord(
     label: smAppServiceLabel(input.instanceId),
     instanceId: input.instanceId,
     argv: command.argv,
-    workingDirectory: command.workingDirectory,
+    // From the realpath'd code root, so already absolute. Expanded and
+    // resolved here anyway: the in-bundle launcher compares it exactly with
+    // the host it verified, and a literal `~` or relative path never matches.
+    workingDirectory: resolve(expandTilde(command.workingDirectory)),
     environment,
     stdoutPath: join(logDir, `${input.instanceId}-service.out.log`),
     stderrPath: join(logDir, `${input.instanceId}-service.err.log`),

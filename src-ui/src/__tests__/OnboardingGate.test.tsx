@@ -1835,7 +1835,9 @@ describe('OnboardingGate', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
       await waitFor(() =>
         expect(toastMocks.showToast).toHaveBeenCalledWith(
-          expect.stringMatching(/remove the newest “Station app” entry/),
+          expect.stringMatching(
+            /Remove the newest Station app entry from Devices/,
+          ),
         ),
       );
       expect(nativeProfileRefreshMock).not.toHaveBeenCalled();

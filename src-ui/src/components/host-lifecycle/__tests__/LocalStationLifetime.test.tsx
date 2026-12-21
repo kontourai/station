@@ -218,7 +218,7 @@ test('without background support the app says why, and a background Station can 
   expect(screen.queryByText(/recommended/)).toBeNull();
   expect((back as HTMLInputElement).disabled).toBe(false);
   expect(screen.getByText(/Allow Station in Login Items/)).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Open Login Items' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open login items' }));
   await waitFor(() => expect(actions().at(-1)).toBe('open-login-items'));
 });
 

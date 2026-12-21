@@ -49,7 +49,7 @@ describe('the pinned reconnect adapter (#6019)', () => {
     ['reconnect:credential-current', /still has access/],
     ['reconnect:unreachable', /isn’t responding/],
     ['reconnect:identity-mismatch', /Something else answered/],
-    ['reconnect:preview-disabled', /app connections off/],
+    ['reconnect:preview-disabled', /App connections are off/],
     ['reconnect:something-new', /could not reconnect/],
     ['not a reconnect refusal', /could not reconnect/],
   ])('%s is shown with its remedy', async (message, sentence) => {
@@ -65,7 +65,7 @@ describe('the pinned reconnect adapter (#6019)', () => {
     );
     await expect(
       reconnectPinnedStation('station-profile:this-computer'),
-    ).rejects.toMatch(/Open Devices .* remove the newest “Station app” entry/);
+    ).rejects.toMatch(/Remove the newest Station app entry from Devices/);
   });
 
   test('a locked credential store says so', async () => {
