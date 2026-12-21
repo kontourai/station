@@ -5,9 +5,10 @@
  */
 import { mkdirSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { canonicalPathThroughExistingAncestor } from '../../../utils/path-containment.js';
+import { stationChatWorkspaceRoot } from '../../infra/managed-engine-workspace.js';
 import {
   isStationChatFolder,
   stationChatFolderClassifier,
@@ -24,7 +25,118 @@ vi.mock('../../../utils/path-containment.js', async (load) => {
   };
 });
 
+vi.mock('../../infra/managed-engine-workspace.js', async (load) => {
+  const actual =
+    await load<typeof import('../../infra/managed-engine-workspace.js')>();
+  return {
+    ...actual,
+    stationChatWorkspaceRoot: vi.fn(actual.stationChatWorkspaceRoot),
+  };
+});
+
+const actualPaths = await vi.importActual<
+  typeof import('../../../utils/path-containment.js')
+>('../../../utils/path-containment.js');
+const actualWorkspace = await vi.importActual<
+  typeof import('../../infra/managed-engine-workspace.js')
+>('../../infra/managed-engine-workspace.js');
 const makeTempDir = trackTempDirs();
+afterEach(() => {
+  vi.mocked(stationChatWorkspaceRoot).mockImplementation(
+    actualWorkspace.stationChatWorkspaceRoot,
+  );
+  vi.mocked(canonicalPathThroughExistingAncestor).mockImplementation(
+    actualPaths.canonicalPathThroughExistingAncestor,
+  );
+});
+
+// Windows keeps chat workspaces outside the home: two scratch roots, the
+// workspace root first. Simulated here so every platform runs it.
+describe('separate scratch roots', () => {
+  function separateRoots() {
+    const base = makeTempDir('station-chat-folder-roots-');
+    const home = join(base, 'home');
+    const workspaces = join(base, 'workspaces');
+    mkdirSync(join(home, 'scratch', 'legacy-chat'), { recursive: true });
+    mkdirSync(join(workspaces, 'scratch', 'chat'), { recursive: true });
+    mkdirSync(join(base, 'outside'), { recursive: true });
+    vi.mocked(stationChatWorkspaceRoot).mockImplementation(() => workspaces);
+    const cwds = {
+      workspace: join(workspaces, 'scratch', 'chat'),
+      legacy: join(home, 'scratch', 'legacy-chat'),
+      outside: join(base, 'outside'),
+    };
+    return { home, workspaces, cwds };
+  }
+  const failWalk = (failing: string) => {
+    vi.mocked(canonicalPathThroughExistingAncestor).mockImplementation(
+      (path) => {
+        if (path === failing) throw new Error('cannot canonicalize');
+        return actualPaths.canonicalPathThroughExistingAncestor(path);
+      },
+    );
+  };
+  const answers = (home: string, cwds: Record<string, string>) => {
+    const classify = stationChatFolderClassifier(home);
+    return Object.fromEntries(
+      Object.entries(cwds).map(([name, cwd]) => {
+        const single = isStationChatFolder(cwd, home);
+        expect(classify(cwd), name).toBe(single);
+        return [name, single];
+      }),
+    );
+  };
+
+  test('recognizes scratch under either root', () => {
+    const { home, cwds } = separateRoots();
+    expect(answers(home, cwds)).toEqual({
+      workspace: true,
+      legacy: true,
+      outside: false,
+    });
+  });
+
+  test('a match under the first root stands when the legacy root cannot be canonicalized', () => {
+    const { home, cwds } = separateRoots();
+    failWalk(home);
+    expect(answers(home, cwds)).toEqual({
+      workspace: true,
+      legacy: false,
+      outside: false,
+    });
+  });
+
+  test('a first root that cannot be canonicalized refuses every folder', () => {
+    const { home, workspaces, cwds } = separateRoots();
+    failWalk(workspaces);
+    expect(answers(home, cwds)).toEqual({
+      workspace: false,
+      legacy: false,
+      outside: false,
+    });
+  });
+
+  test('the legacy root is walked only for a folder outside the first root', () => {
+    const { home, workspaces, cwds } = separateRoots();
+    const walk = vi.mocked(canonicalPathThroughExistingAncestor);
+    walk.mockClear();
+    const classify = stationChatFolderClassifier(home);
+    expect(classify(cwds.workspace)).toBe(true);
+    expect(walk.mock.calls.map(([path]) => path)).toEqual([
+      cwds.workspace,
+      workspaces,
+    ]);
+    expect(classify(cwds.legacy)).toBe(true);
+    expect(classify(cwds.outside)).toBe(false);
+    expect(walk.mock.calls.map(([path]) => path)).toEqual([
+      cwds.workspace,
+      workspaces,
+      cwds.legacy,
+      home,
+      cwds.outside,
+    ]);
+  });
+});
 
 describe.skipIf(process.platform === 'win32')(
   'stationChatFolderClassifier',

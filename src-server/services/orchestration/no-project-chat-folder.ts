@@ -41,37 +41,53 @@ export const DEFAULT_NO_PROJECT_CHAT_FOLDER: NoProjectChatFolder = 'private';
 const PLAIN_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 
 /**
- * The canonical scratch roots of `stationHome`, or `undefined` when they
- * cannot be canonicalized (then no folder is a scratch folder). Off Windows
- * the chat workspace root is the home itself, so one walk serves both.
+ * Recognizes scratch folders of `stationHome`. Its roots are the chat
+ * workspace root, then the home itself (the same path off Windows). Each root
+ * is canonicalized at most once, and only when a candidate is not already
+ * inside an earlier root. As in a single check, a root that cannot be
+ * canonicalized refuses every candidate not already inside an earlier root.
  */
-function scratchRoots(stationHome: string): string[] | undefined {
-  try {
-    const homes = new Set([
-      stationChatWorkspaceRoot(stationHome),
-      resolve(stationHome),
-    ]);
-    return [...homes].map((path) =>
-      join(canonicalPathThroughExistingAncestor(path), 'scratch'),
-    );
-  } catch {
-    return undefined;
-  }
-}
-
-/** Whether `cwd` is inside one of the canonical `roots` (not a root itself). */
-function isScratchWithin(cwd: string, roots: readonly string[]): boolean {
-  if (!isAbsolute(cwd)) return false;
-  try {
-    const candidate = canonicalPathThroughExistingAncestor(cwd);
-    return roots.some(
-      (root) =>
-        relative(root, candidate) !== '' &&
-        isCanonicalPathWithin(root, candidate),
-    );
-  } catch {
+function scratchMatcher(stationHome: string): (cwd: string) => boolean {
+  const homes = [stationChatWorkspaceRoot(stationHome), resolve(stationHome)];
+  const roots: Array<{ path: string } | { failed: true }> = [];
+  const rootAt = (index: number) => {
+    let root = roots[index];
+    if (!root) {
+      try {
+        root = {
+          path: join(
+            canonicalPathThroughExistingAncestor(homes[index]!),
+            'scratch',
+          ),
+        };
+      } catch {
+        root = { failed: true };
+      }
+      roots[index] = root;
+    }
+    return root;
+  };
+  return (cwd) => {
+    if (!isAbsolute(cwd)) return false;
+    let candidate: string;
+    try {
+      candidate = canonicalPathThroughExistingAncestor(cwd);
+    } catch {
+      return false;
+    }
+    for (let index = 0; index < homes.length; index += 1) {
+      // Off Windows both roots are one path: its answer is already known.
+      if (index > 0 && homes[index] === homes[index - 1]) continue;
+      const root = rootAt(index);
+      if ('failed' in root) return false;
+      if (
+        relative(root.path, candidate) !== '' &&
+        isCanonicalPathWithin(root.path, candidate)
+      )
+        return true;
+    }
     return false;
-  }
+  };
 }
 
 /** Whether `cwd` is a scratch folder this Station home made for a chat. */
@@ -80,8 +96,11 @@ function isNoProjectChatScratch(
   stationHome: string = resolveHomeDir(),
 ): boolean {
   if (!isAbsolute(cwd)) return false;
-  const roots = scratchRoots(stationHome);
-  return roots !== undefined && isScratchWithin(cwd, roots);
+  try {
+    return scratchMatcher(stationHome)(cwd);
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -101,15 +120,15 @@ export function isStationChatFolder(
 }
 
 /**
- * {@link isStationChatFolder} for one list build. The scratch roots are
- * canonicalized once, on the first absolute cwd, and each distinct cwd once.
+ * {@link isStationChatFolder} for one list build. Each scratch root is
+ * canonicalized at most once, when first needed, and each distinct cwd once.
  * Answers reflect the filesystem as this build observed it, so a builder must
  * create a new classifier for every build and never keep one.
  */
 export function stationChatFolderClassifier(
   stationHome: string = resolveHomeDir(),
 ): (cwd: string) => boolean {
-  let roots: string[] | undefined | null = null;
+  let scratch: ((cwd: string) => boolean) | undefined;
   const answers = new Map<string, boolean>();
   return (cwd) => {
     let answer = answers.get(cwd);
@@ -117,8 +136,12 @@ export function stationChatFolderClassifier(
       if (isManagedEngineWorkspace(cwd, stationHome)) answer = true;
       else if (!isAbsolute(cwd)) answer = false;
       else {
-        if (roots === null) roots = scratchRoots(stationHome);
-        answer = roots !== undefined && isScratchWithin(cwd, roots);
+        try {
+          scratch ??= scratchMatcher(stationHome);
+          answer = scratch(cwd);
+        } catch {
+          answer = false;
+        }
       }
       answers.set(cwd, answer);
     }
