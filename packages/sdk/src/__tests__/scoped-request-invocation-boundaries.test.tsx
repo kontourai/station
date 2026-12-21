@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+
 import { encodeTaskToolResultReference } from '@kontourai/station-contracts';
+import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import {
   MutationCache,
   QueryClient,
@@ -15,11 +17,14 @@ import {
   StationRequestAuthorityError,
   setClientCredentialResolver,
 } from '../client/http';
+import { useUpdateACPConnectionMutation } from '../query-domains/acpWorkspace';
 import {
+  useConnectAndMaterializeEngineMutation,
   useCreateAgentDetailedMutation,
   useDeleteAgentMutation,
   useMaterializeEngineAgentMutation,
 } from '../query-domains/agentAdmin';
+import { useSaveAgentConnectionMutation } from '../query-domains/workspaceConnections';
 import { useAttachTaskToolResultReferenceMutation } from '../task-tool-results';
 
 afterEach(() => {
@@ -136,17 +141,22 @@ function delayedMutation(respond: () => Response) {
   };
 }
 
-test.each(['create', 'delete', 'enable'] as const)(
+test.each(['create', 'delete', 'enable', 'registry', 'native', 'acp'] as const)(
   'Agent %s cannot resume under a different account on the same Station',
   async (action) => {
     const previous = _getApiBaseSnapshot();
     _setApiBase(scopeA.apiBase);
     const { client, wrapper, fetch, started, release, switchAccount } =
       delayedMutation(() =>
-        Response.json({ success: true, data: { slug: 'writer' } }),
+        Response.json({
+          success: true,
+          data: { id: 'claude', slug: 'writer' },
+          agent: { data: { slug: 'writer' }, created: true },
+        }),
       );
     try {
-      client.setQueryData(['agents'], { agents: [] });
+      const inventory = action === 'native' ? ['connections'] : ['agents'];
+      client.setQueryData(inventory, []);
       const onSuccess = vi.fn();
       const observer = renderHook(
         (requestScope: typeof scopeA) => {
@@ -154,10 +164,31 @@ test.each(['create', 'delete', 'enable'] as const)(
           const create = useCreateAgentDetailedMutation(options);
           const remove = useDeleteAgentMutation(options);
           const enable = useMaterializeEngineAgentMutation(options);
+          const registry = useConnectAndMaterializeEngineMutation(options);
+          const native = useSaveAgentConnectionMutation(options);
+          const acp = useUpdateACPConnectionMutation(options);
           return {
             create: () => create.mutateAsync({ name: 'Writer' }),
             delete: () => remove.mutateAsync('writer'),
             enable: () => enable.mutateAsync('claude'),
+            registry: () => registry.mutateAsync('kiro-cli'),
+            acp: () =>
+              acp.mutateAsync({ id: 'kiro-cli', updates: { enabled: true } }),
+            native: () =>
+              native.mutateAsync({
+                connection: {
+                  id: engineConnectionId('claude'),
+                  kind: 'agent',
+                  name: 'Claude Code',
+                  type: 'claude',
+                  enabled: true,
+                  config: {},
+                  status: 'ready',
+                  capabilities: [],
+                  prerequisites: [],
+                  setup: { state: 'ready', detected: true, configured: true },
+                },
+              }),
           };
         },
         { wrapper, initialProps: scopeA },
@@ -174,15 +205,19 @@ test.each(['create', 'delete', 'enable'] as const)(
       });
       expect(fetch).not.toHaveBeenCalled();
       expect(onSuccess).not.toHaveBeenCalled();
-      expect(client.getQueryState(['agents'])?.isInvalidated).toBe(false);
+      expect(client.getQueryState(inventory)?.isInvalidated).toBe(false);
       await act(async () => {
         await observer.result.current[action]();
       });
       expect(fetch).toHaveBeenCalledOnce();
       expect(onSuccess).toHaveBeenCalledOnce();
-      expect(client.getQueryState(['agents'])?.isInvalidated).toBe(true);
+      expect(client.getQueryState(inventory)?.isInvalidated).toBe(true);
       expect(fetch.mock.calls[0]?.[1]?.method).toBe(
-        action === 'delete' ? 'DELETE' : 'POST',
+        action === 'delete'
+          ? 'DELETE'
+          : action === 'native' || action === 'acp'
+            ? 'PUT'
+            : 'POST',
       );
     } finally {
       client.clear();

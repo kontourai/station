@@ -2646,11 +2646,14 @@ callers can override `refetchOnMount` or disable the query.
 ### Agent editor writes
 
 Pass the host’s `requestScope` in the options for
-`useCreateAgentDetailedMutation`, `useDeleteAgentMutation` and
-`useMaterializeEngineAgentMutation`. `useUpdateAgentMutation` takes
+`useCreateAgentDetailedMutation`, `useDeleteAgentMutation`,
+`useMaterializeEngineAgentMutation`, `useConnectAndMaterializeEngineMutation`,
+`useUpdateACPConnectionMutation` and `useSaveAgentConnectionMutation`.
+`useUpdateAgentMutation` takes
 `requestScope` in the mutation input. For imperative calls, pass it as the
-second argument to `createAgentDetailed` or `deleteAgent`, or in the options
-for `materializeEngineAgent`.
+second argument to `createAgentDetailed`, `deleteAgent` or
+`connectAndMaterializeACPRegistryEngine`, or in the options
+for `materializeEngineAgent`. `updateACPConnection` accepts the scope as its third argument.
 
 A queued write with a scope rejects with `StationRequestAuthorityError` if
 the Station or account changes before dispatch. Omitting the scope retains

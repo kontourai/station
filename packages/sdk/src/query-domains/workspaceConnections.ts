@@ -20,6 +20,7 @@ import { _getApiBase } from '../api';
 import { envelopeError, StationHttpError } from '../client/api-error-message';
 import {
   captureConnectionReadTarget,
+  captureConnectionWriteScope,
   connectionQueryKey,
 } from '../connection-read-target';
 import {
@@ -681,16 +682,22 @@ export function useSaveModelConnectionMutation(
 }
 
 export function useSaveAgentConnectionMutation(
-  options?: MutationOptions<AgentConnectionView, AgentConnectionMutationInput>,
+  options?: MutationOptions<
+    AgentConnectionView,
+    AgentConnectionMutationInput
+  > & { requestScope?: ApiRequestScope },
 ) {
   const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation({
+    mutationKey: ['engine-save', requestScope],
     mutationFn: async ({ connection }: AgentConnectionMutationInput) => {
-      const apiBase = await _getApiBase();
+      const apiBase = requestScope?.apiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/${encodeURIComponent(connection.id)}`,
         {
           method: 'PUT',
+          requestScope,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(connection),
         },
@@ -1502,6 +1509,7 @@ export function useClearAppHomeProfileMutation(
 
 import { apiErrorMessage } from '../api-core';
 import {
+  type ApiRequestScope,
   authenticatedFetch,
   mutateJson,
   readJsonBody,

@@ -11,10 +11,14 @@ import type { SettingProvenanceEntry } from '@kontourai/station-contracts/settin
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import { hasCapability } from '../capability';
-import type { ApiRequestScope } from '../client/http';
+import {
+  type ApiRequestScope,
+  StationRequestAuthorityError,
+} from '../client/http';
 import { readPublicStationCapabilities } from '../client/publicStationCapabilities';
 import {
   captureConnectionReadTarget,
+  captureConnectionWriteScope,
   connectionQueryKey,
 } from '../connection-read-target';
 
@@ -197,18 +201,12 @@ type AgentWriteOptions<Data, Input> = MutationOptions<Data, Input> & {
   requestScope?: ApiRequestScope;
 };
 
-// A new mutation key detaches the observer instead of replacing a queued
-// write's options when the selected Station or account changes.
-function agentWriteScope(scope?: ApiRequestScope) {
-  return scope && { apiBase: scope.apiBase, authorityKey: scope.authorityKey };
-}
-
 /** `useCreateAgentMutation` resolving `AgentCreateResult` (see `createAgentDetailed`). */
 export function useCreateAgentDetailedMutation(
   options?: AgentWriteOptions<AgentCreateResult, Record<string, unknown>>,
 ) {
   const queryClient = useQueryClient();
-  const requestScope = agentWriteScope(options?.requestScope);
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation({
     mutationKey: ['agent-create', requestScope],
     mutationFn: async (agent: Record<string, unknown>) =>
@@ -234,7 +232,7 @@ export function useMaterializeEngineAgentMutation(
   >,
 ) {
   const queryClient = useQueryClient();
-  const requestScope = agentWriteScope(options?.requestScope);
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation({
     mutationKey: ['agent-enable', requestScope],
     mutationFn: async (
@@ -265,12 +263,13 @@ export function useMaterializeEngineAgentMutation(
  * know the saved record is there.
  */
 export function useConnectAndMaterializeEngineMutation(
-  options?: MutationOptions<
+  options?: AgentWriteOptions<
     { data: unknown; created: boolean; warnings?: string[] },
     string
   >,
 ) {
   const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   const refreshInventory = () => {
     for (const key of [
       'agents',
@@ -282,13 +281,15 @@ export function useConnectAndMaterializeEngineMutation(
       void queryClient.invalidateQueries({ queryKey: [key] });
   };
   return useMutation({
-    mutationFn: connectAndMaterializeACPRegistryEngine,
+    mutationKey: ['agent-connect', requestScope],
+    mutationFn: (id: string) =>
+      connectAndMaterializeACPRegistryEngine(id, requestScope),
     onSuccess: (data, variables) => {
       refreshInventory();
       options?.onSuccess?.(data, variables);
     },
     onError: (error, variables) => {
-      refreshInventory();
+      if (!(error instanceof StationRequestAuthorityError)) refreshInventory();
       options?.onError?.(error as Error, variables);
     },
   });
@@ -333,7 +334,7 @@ export function useDeleteAgentMutation(
   options?: AgentWriteOptions<unknown, string>,
 ) {
   const queryClient = useQueryClient();
-  const requestScope = agentWriteScope(options?.requestScope);
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation({
     mutationKey: ['agent-delete', requestScope],
     mutationFn: async (slug: string) => deleteAgent(slug, requestScope),

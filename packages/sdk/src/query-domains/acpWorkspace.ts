@@ -9,6 +9,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
+import { captureConnectionWriteScope } from '../connection-read-target';
 import {
   type MutationOptions,
   type QueryConfig,
@@ -323,11 +324,13 @@ type ACPConnectionUpdates = Record<string, unknown> & {
 export async function updateACPConnection(
   id: string,
   updates: ACPConnectionUpdates,
+  requestScope?: ApiRequestScope,
 ) {
-  const apiBase = await _getApiBase();
+  const apiBase = requestScope?.apiBase ?? (await _getApiBase());
   const response = await authenticatedFetch(
     `${apiBase}/acp/connections/${encodeURIComponent(id)}`,
     {
+      requestScope,
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updates),
@@ -612,11 +615,12 @@ class EngineDidNotConnectError extends Error {
 
 export async function connectAndMaterializeACPRegistryEngine(
   id: string,
+  requestScope?: ApiRequestScope,
 ): Promise<ACPRegistryInstallAgentReceipt> {
-  const apiBase = await _getApiBase();
+  const apiBase = requestScope?.apiBase ?? (await _getApiBase());
   const response = await authenticatedFetch(
     `${apiBase}/acp/registry/${encodeURIComponent(id)}/install`,
-    { method: 'POST' },
+    { method: 'POST', requestScope },
   );
   const result = (await response.json()) as {
     success?: boolean;
@@ -831,15 +835,18 @@ export function useUpdateACPConnectionMutation(
   options?: MutationOptions<
     ACPConnectionInfo | undefined,
     { id: string; updates: ACPConnectionUpdates }
-  >,
+  > & { requestScope?: ApiRequestScope },
 ) {
   const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation<
     ACPConnectionInfo | undefined,
     Error,
     { id: string; updates: ACPConnectionUpdates }
   >({
-    mutationFn: async ({ id, updates }) => updateACPConnection(id, updates),
+    mutationKey: ['engine-acp-update', requestScope],
+    mutationFn: async ({ id, updates }) =>
+      updateACPConnection(id, updates, requestScope),
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['acp-connections'] });
       queryClient.invalidateQueries({ queryKey: ['engine-setup'] });
@@ -899,5 +906,5 @@ export function useReconnectACPConnectionMutation(
 }
 
 import { apiErrorMessage } from '../api-core';
-import { authenticatedFetch } from '../client/http';
+import { type ApiRequestScope, authenticatedFetch } from '../client/http';
 import { unlessDeadline } from '../client/request-deadline';

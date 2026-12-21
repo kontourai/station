@@ -34,3 +34,9 @@ export function captureConnectionReadTarget(
       })
     : undefined;
 }
+
+// A new mutation key detaches the observer instead of replacing a queued
+// write's options when the selected Station or account changes.
+export function captureConnectionWriteScope(scope?: ApiRequestScope) {
+  return scope && { apiBase: scope.apiBase, authorityKey: scope.authorityKey };
+}
