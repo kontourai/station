@@ -135,14 +135,10 @@
   justify-self: end;
 }
 
-/* Put short routes side by side when they fit. A tall, expanded edge
-   never moves another wire's endpoint. Stack larger trees along one rail. */
-.connection-tree:has(.connection-edge) {
-  container-type: inline-size;
-}
+/* Share the tree's wrapping columns. Each branch leaves the rail above
+   its access control, so expanding a label never obscures the arrow. */
 .connection-graph .connection-tree > ul:has(.connection-edge) {
   grid-auto-rows: auto;
-  grid-template-columns: minmax(0, 1fr);
 }
 .connection-tree li:has(> .connection-edge) {
   flex-direction: column;
@@ -152,11 +148,12 @@
   inline-size: calc(50% + (var(--arm) - var(--k-space-2)) / 2);
 }
 .connection-tree li:has(> .connection-edge)::after {
-  inset-block-start: 0;
-  block-size: 100%;
-}
-.connection-tree li:has(> .connection-edge):last-child::after {
-  display: none;
+  /* Reach back across the preceding row even when its controls are open.
+     The tree clips the rail at its top, never below the last branch. */
+  inset-block-start: auto;
+  inset-block-end: 100%;
+  block-size: max(100%, 100vb);
+  pointer-events: none;
 }
 .connection-tree > ul:has(> li:only-child > .connection-edge) {
   margin-block-start: 0;
@@ -165,6 +162,7 @@
     padding: 0;
   }
   &::before,
+  & > li::after,
   & > li::before {
     display: none;
   }
@@ -172,37 +170,6 @@
 .connection-tree
   > .connection-node:has(+ ul > li:only-child > .connection-edge)::after {
   display: none;
-}
-@container (min-width: 36rem) {
-  .connection-graph
-    .connection-tree
-    > ul:has(.connection-edge):has(> li:nth-child(2)):not(
-      :has(> li:nth-child(4))
-    ) {
-    display: flex;
-    &::before,
-    & > li::after {
-      display: none;
-    }
-    & > li {
-      flex: 1 1 0;
-      min-inline-size: 0;
-      padding: 0 var(--k-space-2);
-    }
-    & > li::before {
-      block-size: 0;
-      inline-size: 100%;
-      border: none;
-      border-block-start: var(--wire);
-    }
-    & > li:first-child::before {
-      inset-inline-start: 50%;
-    }
-    & > li:first-child::before,
-    & > li:last-child::before {
-      inline-size: 50%;
-    }
-  }
 }
 .connection-tree .connection-edge {
   display: grid;
