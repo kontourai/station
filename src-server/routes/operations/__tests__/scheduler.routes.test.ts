@@ -233,6 +233,7 @@ describe('Scheduler Routes', () => {
     const setting = { on: false };
     const app = createSchedulerRoutes(svc as any, logger as any, {
       maySetProjectJob: () => true,
+      jobOwner: () => ({ userId: 'owner' }),
       projectJobsSetting: { enabled: () => setting.on },
     });
     const create = () =>

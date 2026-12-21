@@ -1121,6 +1121,7 @@ describe('the card owns what it shows, so the More menu drops it', () => {
       'Open chat… (Ctrl+O)',
       'Refresh chats',
       'New Task from this',
+      'Save to Project…',
       'Changed files (2)',
       'Task context',
       'History',

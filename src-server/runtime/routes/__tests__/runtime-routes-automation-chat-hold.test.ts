@@ -2,7 +2,8 @@
  * #5869: a chat an automation rule started is held, through the REAL
  * `configureRuntimeRoutes` composition: the routes see the hold reader built
  * from the orchestration event store, whatever the
- * `github-automation-new-items` preview says. The conversations, their
+ * `githubAutomationObservations` setting (which carries new item triggers)
+ * says. The conversations, their
  * lineage (a continuation Session), the Task room bindings, the verified
  * delegation and the rule's own start record are all written to a real
  * event store; nothing replaces its methods. The runtime HTTP credential
@@ -419,6 +420,8 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
       configLoader: {
         getProjectHomeDir: () => directory,
         loadAppConfig: () => ({}),
+        // New item triggers follow the GitHub automation observations setting.
+        readAppConfigSync: () => ({ githubAutomationObservations: previewOn }),
       },
       logger: { debug() {}, info() {}, warn() {}, error() {} },
       activeAgents: new Map(),
@@ -594,10 +597,10 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
     );
     await result.kitLifecycleReady;
-    await featurePreviews.setEnabled('github-automation-new-items', previewOn);
     expect(
-      featurePreviews.list().find((p) => p.id === 'github-automation-new-items')
-        ?.enabled,
+      featurePreviews
+        .graduated()
+        .find((p) => p.id === 'github-automation-new-items')?.enabled,
     ).toBe(previewOn);
     if (options.peer)
       await featurePreviews.setEnabled('paired-station-chats', true);

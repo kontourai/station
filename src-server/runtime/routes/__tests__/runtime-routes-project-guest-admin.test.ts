@@ -329,6 +329,9 @@ describe('project guest administration over the production composition', () => {
     const owned = directories[directories.length - 1];
     const homeDir = join(owned, 'data');
     mkdirSync(join(homeDir, 'security'), { mode: 0o700, recursive: true });
+    // A Station home's config folder is private: saving app config chmods it
+    // to 0700. Account sharing refuses a folder others can read.
+    mkdirSync(join(homeDir, 'config'), { mode: 0o700, recursive: true });
     const security = new EnvironmentSecurityService({ homeDir });
     const { credential: operatorCredential } = await security.initialize();
     const consentOrigin = 'https://station.example.test:8443';
