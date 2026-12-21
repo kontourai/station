@@ -48,12 +48,25 @@ test('a warm listing validates every thread in one statement and still finds exa
   );
   expect(first.waitForProjection).toBeUndefined();
 
+  // Observe every statement execution in this isolate during the one
+  // synchronous warm listing. The spies pass through; afterEach restores
+  // them, and the assertions below read only calls made by that listing.
+  const all = vi.spyOn(StatementSync.prototype, 'all');
   const get = vi.spyOn(StatementSync.prototype, 'get');
+  const run = vi.spyOn(StatementSync.prototype, 'run');
+  const iterate = vi.spyOn(StatementSync.prototype, 'iterate');
   const warm = store.listingProjections(selected);
   expect(warm.waitForProjection).toBeUndefined();
   expect(warm.projection).toEqual({ refreshed: 1, reused: 60 });
-  // Fewer `get` calls than threads: no per-thread round trip.
-  expect(get.mock.calls.length).toBeLessThan(ids.length);
+  // Exactly one execution: the high-water read for every selected thread.
+  expect(get).not.toHaveBeenCalled();
+  expect(run).not.toHaveBeenCalled();
+  expect(iterate).not.toHaveBeenCalled();
+  expect(all).toHaveBeenCalledTimes(1);
+  expect(all.mock.calls[0]).toEqual([JSON.stringify(selected)]);
+  const statement = all.mock.contexts[0] as StatementSync;
+  expect(statement.sourceSQL).toMatch(/MAX\(global_sequence\)/);
+  expect(statement.sourceSQL).toMatch(/FROM json_each\(\?\)/);
 
   append(store, 'thread-7', 'thread-7:second');
   const moved = store.listingProjections(selected);
