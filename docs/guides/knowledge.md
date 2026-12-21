@@ -484,6 +484,11 @@ memory**, enter a topic and a statement, and choose **Send for review**.
 Open **Review** and choose **Remember** or **Don’t save**. Station uses
 your words as evidence and creates your private store on the first draft.
 
+If Station can’t confirm a decision, choose the same action again while
+the review is open. Station retries it without recording a second decision.
+Changing the action or correction sends a new decision. After reopening
+Settings, check **Decided** before trying again.
+
 In a **Normal** direct chat on your personal Station, you can also send
 one line such as `Remember that my timezone is UTC.`, `Remember I prefer
 short answers.` or `Remember to run tests before committing.` You can
