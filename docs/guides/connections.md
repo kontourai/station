@@ -1041,9 +1041,9 @@ confirmation that it changes every chat on that engine. **When an account runs o
 unless you choose **Automatically**, and the page says the engine reports the numbers and
 Station does not estimate them. A proxy's page says what is left is not visible to Station and
 shows input and output tokens Station's own engine recorded for that proxy in the last 7 days.
-**Reported cost**
-keeps currencies separate and excludes estimates. **Not reported** means the receipts supplied
-no measurement. **Not available** means Station could not read usage for that provider.
+**Reported cost** keeps currencies separate and excludes estimates. Coverage is incomplete
+because Station can only count receipts that identify the provider. **Not reported** means
+there was no measurement. **Not available** means the read failed or the source was stale or offline.
 A local provider lists its models with what uses each and the size on disk
 Ollama reports, and costs nothing. Only subscriptions show a usage-left bar. When a key provider
 needs attention, one notice names the failure and what it stops (**Station chats** always

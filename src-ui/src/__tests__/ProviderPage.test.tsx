@@ -24,6 +24,7 @@ const state: {
   searchModelId: string | undefined;
   chunks: number;
   rollupRows: unknown[];
+  coverage: 'partial' | 'offline' | 'stale' | 'unknown';
   rollupState: 'loading' | 'error' | 'success';
 } = {
   routePending: false,
@@ -34,13 +35,16 @@ const state: {
   searchModelId: undefined,
   chunks: 0,
   rollupRows: [],
+  coverage: 'partial',
   rollupState: 'success',
 };
 
 const usageRollup = vi.hoisted(() => vi.fn());
 const rollupResult = () => ({
   data:
-    state.rollupState === 'loading' ? undefined : { rows: state.rollupRows },
+    state.rollupState === 'loading'
+      ? undefined
+      : { rows: state.rollupRows, coverage: [{ state: state.coverage }] },
   isLoading: state.rollupState === 'loading',
   isError: state.rollupState === 'error',
 });
@@ -218,6 +222,7 @@ beforeEach(() => {
   state.searchModelId = undefined;
   state.chunks = 0;
   state.rollupRows = [];
+  state.coverage = 'partial';
   state.rollupState = 'success';
   usageRollup.mockReset().mockImplementation(rollupResult);
   order.length = 0;
@@ -565,6 +570,7 @@ describe('a proxy and a local provider', () => {
       },
     ];
     renderPage(proxy());
+    expect(screen.getByText('Usage coverage is incomplete.')).toBeTruthy();
     expect(screen.getByText('0 tokens')).toBeTruthy();
     expect(screen.getByText('Reported cost')).toBeTruthy();
     expect(screen.getByText('$0.0012 · 2.0000 EUR')).toBeTruthy();
@@ -591,6 +597,37 @@ describe('a proxy and a local provider', () => {
     },
   );
 
+  test.each(['offline', 'stale'] as const)(
+    'a successful read with %s coverage cannot show a cached price',
+    (coverage) => {
+      state.engines = [engine({ config: { proxyConnectionId: 'cliproxy' } })];
+      state.coverage = coverage;
+      state.rollupRows = [
+        {
+          modelConnectionId: 'cliproxy',
+          inputTokens: 1,
+          reportedCost: { amount: 2, currency: 'USD' },
+        },
+      ];
+      renderPage(proxy());
+      expect(screen.getAllByText('Not available')).toHaveLength(2);
+    },
+  );
+
+  test('partial coverage preserves a reported zero cost', () => {
+    state.engines = [engine({ config: { proxyConnectionId: 'cliproxy' } })];
+    state.rollupRows = [
+      {
+        modelConnectionId: 'cliproxy',
+        reportedCost: { amount: 0, currency: 'USD' },
+      },
+    ];
+    renderPage(proxy());
+    expect(screen.getByText('Usage coverage is incomplete.')).toBeTruthy();
+    expect(screen.getByText('$0.0000')).toBeTruthy();
+    expect(screen.getByText('Not reported')).toBeTruthy();
+  });
+
   test('missing token counts and an estimate alone leave both measurements unreported', () => {
     state.engines = [engine({ config: { proxyConnectionId: 'cliproxy' } })];
     state.rollupRows = [
@@ -611,6 +648,7 @@ describe('a proxy and a local provider', () => {
         execution: { modelConnectionId: 'ollama', modelId: 'qwen3:30b' },
       },
     ];
+    state.coverage = 'unknown';
     state.searchModelId = 'ollama';
     state.chunks = 4210;
     renderPage(

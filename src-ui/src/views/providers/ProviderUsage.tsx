@@ -23,8 +23,14 @@ function useRecordedUsage(providerId: string) {
     },
     { requestScope: scope ?? undefined, requireRequestScope: true },
   );
-  const rows = rollup.data?.rows;
-  if (!scope || rollup.isError || !rows) {
+  const { rows, coverage } = rollup.data ?? {};
+  const unavailable = coverage?.some(
+    (source) =>
+      source.state === 'offline' ||
+      source.state === 'stale' ||
+      source.freshness === 'stale',
+  );
+  if (!scope || rollup.isError || !rows || unavailable) {
     const status = scope && rollup.isLoading ? '…' : 'Not available';
     return { tokens: status, cost: status };
   }
@@ -41,6 +47,9 @@ function useRecordedUsage(providerId: string) {
         ? 'Not reported'
         : `${formatTokenCount(tokens)} tokens`,
     cost: usageRowCost(row, false),
+    incomplete:
+      !coverage?.length ||
+      coverage.some((source) => source.state !== 'complete'),
   };
 }
 
@@ -56,7 +65,7 @@ export function ProviderUsage({
   provider: Pick<ProviderConnection, 'id' | 'name'>;
   kind: 'proxy' | 'local';
 }) {
-  const { tokens, cost } = useRecordedUsage(provider.id);
+  const { tokens, cost, incomplete } = useRecordedUsage(provider.id);
   const knowledge = useGlobalKnowledgeStatusQuery();
   const indexed =
     kind === 'local' && knowledge.data?.embedding?.id === provider.id
@@ -73,6 +82,11 @@ export function ProviderUsage({
             Not visible to Station
           </strong>
           {`${provider.name} holds the real accounts. Check its own dashboard for limits.`}
+        </p>
+      )}
+      {incomplete && (
+        <p className="provider-page__quiet provider-page__cost">
+          Usage coverage is incomplete.
         </p>
       )}
       <dl className="page-facts provider-page__usage">
