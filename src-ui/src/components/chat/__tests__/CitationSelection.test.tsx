@@ -166,6 +166,19 @@ describe('capturing a selection', () => {
     });
   });
 
+  test('table cells keep their words apart in the context and the cited text', () => {
+    document.body.innerHTML = `<div id="list"><div data-citation-source="answer" data-citation-message="answer-t" data-citation-session="chat-1"><p id="lead">for rhythm</p><table><thead><tr><th>Column</th><th>Value</th></tr></thead><tbody><tr><td id="a">alpha</td><td id="v">1</td></tr></tbody></table></div></div>`;
+    const list = document.getElementById('list') as HTMLElement;
+    const lead = textOf('#lead');
+    select(lead, 'for '.length, lead, 'for rhythm'.length);
+    const captured = captureCitableSelection(window.getSelection(), list);
+    expect(captured.ok && captured.selector.suffix).toBe(' Column Value alpha 1 ');
+    // A selection across a row reads its cells as separate words.
+    select(textOf('#a'), 0, textOf('#v'), 1);
+    const row = captureCitableSelection(window.getSelection(), list);
+    expect(row.ok && row.selector.text).toBe('alpha 1');
+  });
+
   test('a selection that brushes a copy button still cites the highlighted words', () => {
     const list = transcript();
     const code = document.querySelector('#answer pre code') as HTMLElement;
