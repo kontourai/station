@@ -379,11 +379,7 @@ export function createTaskReviewCaptureRoutes(deps: {
       return c.json(
         {
           success: false,
-          error: 'Enable Device developer loop in Feature previews.',
-          code: 'feature_preview_disabled',
-          previewId: 'device-developer-loop',
-          settingsPath:
-            '/settings?view=feature-previews&highlight=feature-previews',
+          code: 'unavailable',
         },
         404,
       );

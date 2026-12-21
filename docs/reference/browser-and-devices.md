@@ -657,7 +657,7 @@ This guide describes current code, replacing the earlier capture-only slice of
 remote-host and release qualification require their own receipts. A visible
 screen alone does not identify the foreground application or its build.
 
-### Device lab preview
+### Device lab
 
 [Reserve a fresh device](../guides/mobile-device-workspace.md#reserve-a-fresh-device)
 from the local Device pane on a personal Station. Each pool or account
@@ -897,8 +897,7 @@ and cannot be supplied in tool arguments. See the
 When device tools return `agent-access-disabled`, they point to
 `request_device_agent_access` and the Settings link for Device setup (that
 row shows only with **Developer tools** turned on). On
-personal hosts with the **Device access requests in chat** preview enabled,
-a bound Session can use that tool to create an operator decision in its
+personal hosts, a bound Session can use that tool to create an operator decision in its
 chat. Approval enables access and starts installing the displayed
 `agent-device` version from npm. Use the proposal ID to check for
 `approved`, `declined`, or `expired`. An approved proposal can also carry
@@ -1001,7 +1000,7 @@ device idle timeout to a Browser pane.
 
 ### Install and inspect an app
 
-With **Device developer loop** enabled, **⋯ → Apps** accepts an iOS
+**⋯ → Apps** accepts an iOS
 simulator `.app` under the Project workspace, a ZIP containing one `.app`, or
 an Android APK upload or Project-relative path. The workspace root and each
 path component must be free of symlinks; use the canonical Project path (on
@@ -1037,7 +1036,7 @@ selected app's bounded log sample, screenshot, device identity, available instal
 receipt and session history. If the app has stopped, the bundle records that state instead of refusing the capture. Log samples pass through secret redaction, but the screenshot and logs may still contain private data.
 If publication cannot be confirmed, check the Task before retrying.
 
-With the preview on and a chat floater available, closing the Device tab or
+With a chat floater available, closing the Device tab or
 hiding its visible region requests a host-qualified float. Choosing **Close**
 in the Device menu explicitly dismisses the view.
 The floater still checks current access and session availability.
@@ -1076,7 +1075,7 @@ gate-evaluation verifier; missing or unverifiable evidence says **claimed**.
 The gate reference must name the same capture and commit. Thumbnail bytes come
 through the Task-authorized capture-content route.
 
-With **Device developer loop** and **Walkthroughs** enabled, use **Record to
+With **Walkthroughs** enabled, use **Record to
 Task** (**Capture → Record to Task**) in the Device pane to select a Task and start a clip.
 Stop it with the recording control; Station also stops at 30 seconds. The clip is saved in Task
 Review with the host and device and the app observed at the start. A rotated
@@ -1085,7 +1084,7 @@ the last image cached when recording began; that image may predate the clip.
 An agent with a Task-bound Session can
 use `device_record_to_task` with a duration of up to 30 seconds.
 
-With **Device developer loop** enabled, **⋯ → Logs** can sample logs for
+**⋯ → Logs** can sample logs for
 one running app ID. Start or pause the sample and filter the displayed output
 by text or level. iOS reads the last five seconds; Android reads up to the last
 1,000 logcat lines for the app PID. Station retains at most 1,000 lines and
@@ -1215,7 +1214,7 @@ authorization/recovery and usability evidence beyond fixture and synthesized-spe
 
 ### Record a Task clip
 
-With Device developer loop and Walkthroughs enabled, a person can record a
+With Walkthroughs enabled, a person can record a
 Device clip from the Device pane, and a Task-bound agent can use
 `device_record_to_task`. The clip records its host, device and app observed at
 the start. The agent holds the input lease through recording and publication;

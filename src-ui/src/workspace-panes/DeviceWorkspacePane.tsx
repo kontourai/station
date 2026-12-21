@@ -120,6 +120,7 @@ import {
 } from './devicePaneStateStorage';
 import { type PaneMenuItem, PaneOverflowMenu } from './PaneOverflowMenu';
 import './DeviceWorkspacePane.css';
+import { graduatedOn } from '../hooks/useGraduatedFeature';
 
 // The Tools drawer and the accessibility overlay (#1971) load on first use:
 // most device sessions never open them.
@@ -1047,19 +1048,15 @@ function DeviceStage({
   const narrow = useNarrowViewport();
   const [captureError, setCaptureError] = useState(false);
   const previews = useFeaturePreviewsQuery(requestScope.apiBase);
-  // Graduated on 2026-12-21. A Station from before then still lists each
-  // preview and refuses its requests while it is off.
-  const graduated = (id: string) =>
-    previews.data !== undefined &&
-    !previews.data.some((preview) => preview.id === id && !preview.enabled);
-  const deviceLoopEnabled = graduated('device-developer-loop');
+  // Graduated on 2026-12-21; an older Station may list either preview off.
+  const deviceLoopEnabled = graduatedOn(previews.data, 'device-developer-loop');
   const canRecord =
     !!projectSlug &&
     deviceLoopEnabled &&
     previews.data?.some(
       (preview) => preview.id === 'walkthroughs' && preview.enabled,
     ) === true;
-  const experienceEnabled = graduated('browser-experience');
+  const experienceEnabled = graduatedOn(previews.data, 'browser-experience');
   const [pickingTask, setPickingTask] = useState(false);
   const [recording, setRecording] = useState<{
     taskId: string;

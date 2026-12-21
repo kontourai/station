@@ -142,6 +142,18 @@ const PERSONAL_HOST_GRADUATED_PREVIEWS = [
     description:
       'Now part of Station, so it stays on. Browser annotation, recording and network diagnostics.',
   },
+  {
+    id: 'device-developer-loop',
+    label: 'Device developer loop',
+    description:
+      'Now part of Station, so it stays on. App logs, Device clips and agent-open auto-float.',
+  },
+  {
+    id: 'device-lab',
+    label: 'Device lab',
+    description:
+      'Now part of Station, so it stays on. Reserve disposable devices from the Device pane.',
+  },
 ].map((entry) => ({ ...entry, enabled: true, graduated: true }) as const);
 
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */

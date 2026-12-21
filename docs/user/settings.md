@@ -664,9 +664,6 @@ removed, or kept for a stated reason
 | `plugin-operational-contributions` | Plugin operational contributions | Enables operator discovery of consented Automation triggers and Orbit agent templates. Custom Chat-App delivery requires an embedding host that supplies `chatChannelAdapters`. | Catalog reads inspect installed package bytes. Custom delivery sends messages to a bound external channel. Operator UI and routes for channel binding, identity linking, and kill switches are pending. Turning the preview off stops new sends. |
 | `visual-assistance` | Visual assistance | [Ask about a screen](https://github.com/kontourai/station/blob/main/docs/guides/visual-assistance.md), get a pointer or prepare a chat draft. | Off by default. Ask and Guide send the pictures and question to the Station model and may use credits. Draft adds attachments for review before Send. |
 | `walkthroughs` | Walkthroughs | Imports narrated recordings and enables Task-bound Browser and Device clips. | One-time consented media/speech tool download; CPU use; recordings may contain private information. |
-| `device-access-chat-approval` | Device access requests in chat | Lets an agent ask the Station operator in chat to allow agent control of simulators and emulators. | Approval enables agent device control and installs the pinned agent-device version from npm. Requests expire after ten minutes. |
-| `device-lab` | Device lab | Lets Projects reserve disposable devices and use approved provider accounts from the Device pane. | Local devices use disk space and memory. Remote runs can incur charges. Turning it off cancels reservations and keeps cleanup available. |
-| `device-developer-loop` | Device developer loop | Enables app-filtered logs, Device clips and agent-open auto-float. | Device clips also require Walkthroughs; logs and recordings may contain private information. |
 | `station-voice` | Station Voice | Adds Talk to eligible chats, reply playback, voice previews and speech management in Customize → Providers. | Audio or reply text may leave the device. Calls can submit messages and use the chat’s normal allowance. Automatic sending requires a choice on each call. |
 | `local-speech` | Local speech | Offers Station (local) in Voice → Speech-to-text: record a message, then transcribe it on this Station. | One-time consented tool/model download; English batch dictation only; microphone permission; shares one recognizer and a bounded wait queue with Walkthroughs. |
 | `stale-project-checkout` | Stale checkout warning | Warns in a Project's Workspace settings, and in `get_project` for agents, when the Project's checkout is far behind its upstream branch. | Reads local git refs (cached for ten seconds); never fetches or updates the checkout. |
@@ -1331,8 +1328,7 @@ Browser's **⋯ › Browser settings…** opens it on that Browser's Project.
   With it on, `/settings?view=advanced&highlight=device-setup` scrolls to
   this row.
 
-With **Device access requests in chat** enabled in Feature previews, an agent
-can call `request_device_agent_access` to ask for access. In chat, the Station
+An agent can call `request_device_agent_access` to ask for access. In chat, the Station
 operator can choose **Allow and install** to turn on agent device access and
 install the displayed version of `agent-device` from npm. The operator can
 also choose **Decline** or leave the request to expire after ten minutes.

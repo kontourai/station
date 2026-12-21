@@ -11834,7 +11834,7 @@ re-derives a bound operator caller each time. Owners:
 
 ### Device lab
 
-On a personal host, the **Device lab** preview offers
+On a personal host, **Device lab** (formerly a Feature Preview) offers
 `GET /api/mobile-devices/toolchain/lab?projectSlug=...` for account labels,
 remaining minutes, queue positions and reservations. Each slot can include
 `usage.dailyMinutes` and `usage.projects` with today's requested minutes by
@@ -11862,7 +11862,7 @@ with `slot` and `reservation` returns a no-store binary AVCC stream for
 Simlock and Expo iOS. Scope it to the reserving Project. The host rechecks
 authority during streaming and ends access on revocation or expiry.
 The AWS launch response contains a sensitive interactive URL.
-See [provider requirements](browser-and-devices.md#device-lab-preview).
+See [provider requirements](browser-and-devices.md#device-lab).
 
 ### Private operational outcomes
 

@@ -2346,7 +2346,6 @@ export function configureRuntimeRoutes(
     | undefined;
   let deviceLoopEnabled = () => false;
   let accessProposals: DeviceAccessProposals | undefined;
-  let accessProposalsEnabled = () => false;
   let deviceHostRegistry: DeviceHostRegistry | undefined;
   let remoteDeviceHosts: RemoteDeviceHostServices | undefined;
   let browserProjectAuthorizer: BrowserProjectAuthorizer | undefined;
@@ -6006,20 +6005,9 @@ export function configureRuntimeRoutes(
   // Mobile devices (#1969 snapshots, #1970 live sessions, toolchain and
   // shares): personal operator hosts only, never a shared tenant.
   if (isPersonalHost) {
-    const labPreview = context.featurePreviews.bind({
-      id: 'device-lab',
-      label: 'Device lab',
-      description:
-        'Reserve disposable devices and use approved provider accounts from the Device pane. Remote runs can incur charges.',
-    });
-    const deviceLoopPreview = context.featurePreviews.bind({
-      id: 'device-developer-loop',
-      label: 'Device developer loop',
-      description:
-        'Try app diagnostics and Task evidence for simulators and emulators.',
-    });
-    deviceLoopEnabled = () =>
-      deviceLoopPreview.select({ enabled: () => true, disabled: () => false });
+    // App-filtered logs, Device clips and agent-open auto-float (graduated
+    // from the `device-developer-loop` preview on 2026-12-21).
+    deviceLoopEnabled = () => true;
     // The device helper address resolves through the settings registry —
     // this Station's stored config, then the STATION_MOBILE_DEVICE_HUB_URL
     // environment variable — instead of a direct env read, so the Settings
@@ -6071,14 +6059,6 @@ export function configureRuntimeRoutes(
         : {}),
     });
     deviceToolchainService = devices;
-    const accessPreview = context.featurePreviews.bind({
-      id: 'device-access-chat-approval',
-      label: 'Device access requests in chat',
-      description:
-        'Let agents ask the Station operator to allow device control.',
-    });
-    accessProposalsEnabled = () =>
-      accessPreview.select({ enabled: () => true, disabled: () => false });
     // D12: devices belong to the operator; admins/owners of a Project use
     // only the devices the operator shared with it. The membership authority
     // is declared further down; these closures read it per request.
@@ -6267,7 +6247,8 @@ export function configureRuntimeRoutes(
       const sessions = deviceSessions;
       deviceLab = new DeviceLab(
         context.configLoader.getProjectHomeDir(),
-        () => labPreview.select({ enabled: () => true, disabled: () => false }),
+        // Graduated from the `device-lab` preview on 2026-12-21.
+        () => true,
         labDriver(deviceHost, sessions, !configuredDeviceHubUrl),
         (id) => context.projectService.listProjects().some((p) => p.id === id),
       );
@@ -6313,7 +6294,6 @@ export function configureRuntimeRoutes(
           deviceLoopEnabled,
           agentAccessEnabled: () => devices.agentAccessEnabled(),
           accessProposals,
-          accessProposalsEnabled,
           isInternalRequest: isStationInternalRequest,
           resolveCaller: (request) =>
             resolveStationControlCallerForRequest(
@@ -11842,7 +11822,7 @@ export function configureRuntimeRoutes(
       createDeviceToolchainRoutes({
         ...(deviceLab ? { lab: deviceLab } : {}),
         service: deviceToolchainService!,
-        ...(accessProposals ? { accessProposals, accessProposalsEnabled } : {}),
+        ...(accessProposals ? { accessProposals } : {}),
         access: deviceShareAccess!,
         shares: deviceShareStore!,
         ...(deviceHostRegistry

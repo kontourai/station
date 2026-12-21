@@ -256,7 +256,7 @@ describe('feature preview routes', () => {
     ]);
   });
 
-  test('previews retired on 2026-12-21 read as on for older clients, cannot be changed, and Browser entries appear only on a personal host', async () => {
+  test('previews retired on 2026-12-21 read as on for older clients, cannot be changed, and Browser and Device entries appear only on a personal host', async () => {
     const registry = registryWithConsumer();
     const read = async (personalHost: boolean) =>
       (
@@ -278,7 +278,12 @@ describe('feature preview routes', () => {
       'attention-snooze',
       'conversation-resolution',
     ];
-    const personal = ['browser-experience', 'browser-artifacts'];
+    const personal = [
+      'browser-experience',
+      'browser-artifacts',
+      'device-developer-loop',
+      'device-lab',
+    ];
     const hosted = await read(false);
     for (const id of everywhere)
       expect(hosted).toContainEqual(

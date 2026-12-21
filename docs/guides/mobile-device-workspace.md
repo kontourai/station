@@ -3,7 +3,7 @@
 The Device pane shows an iOS simulator or Android emulator running on one of
 your Station's device hosts. You and authorized Agents can watch and use the
 same screen. To reserve a USB test phone or a cloud device, use the
-[Device lab preview](#reserve-a-fresh-device). Its viewer is for people
+[Device lab](#reserve-a-fresh-device). Its viewer is for people
 with Project administration access.
 
 Limits, refusal codes, the single-frame API and evidence live in the
@@ -70,8 +70,7 @@ hosts**; the section is for the operator and is hidden otherwise. See
    [viewing a live surface](../reference/browser-and-devices.md#viewing-a-live-surface-zoom-full-screen-and-the-chat-floater).
 
 **Capture** offers **Save screenshot** and **Record to Task**. Recording setup
-opens Feature previews; it needs a Project, **Device developer loop** and
-**Walkthroughs**. **⋯** holds **Logs**, **Apps**, **Device settings**,
+opens Feature previews; it needs a Project and **Walkthroughs**. **⋯** holds **Logs**, **Apps**, **Device settings**,
 **Recents** (Android), **Float over chat** and
 **Close**; managers also see **Power off** and **End for everyone**, last.
 
@@ -119,8 +118,7 @@ for the full rules.
 
 A regular share lets several Projects use the same screen, apps and data.
 Only one person or Agent drives at a time. For a clean device between
-Projects, turn on **Device lab** under **Settings → Advanced → Feature
-previews** on a personal Station.
+Projects, use **Device lab** on a personal Station.
 
 1. In **Device → Device lab → Providers**, the operator allows **Local**,
    **USB phone** or a remote service. Allowing an integration saves no credentials.
@@ -159,12 +157,12 @@ Choose **This Station** as the operator to see which Projects requested them.
 A Project sees its own requests and the shared balance. The allowance resets
 at midnight UTC. Failed starts and early returns still use the minutes requested.
 
-See [provider requirements and limits](../reference/browser-and-devices.md#device-lab-preview)
+See [provider requirements and limits](../reference/browser-and-devices.md#device-lab)
 for account setup, cleanup and the differences between interactive and test runs.
 
 ## Install and run an app
 
-Turn on the **Device developer loop** preview, then open **⋯ → Apps**:
+Open **⋯ → Apps**:
 
 1. Pick an iOS `.app` from the Project workspace, upload a ZIP containing one
    `.app`, or give an Android APK path or upload.
@@ -253,12 +251,12 @@ Start outside immersive mode on a full device display.
 
 - **Capture → Save screenshot** downloads a PNG.
 - **Capture → Record to Task** saves a clip of up to 30 seconds to a Task. It needs the
-  **Device developer loop** and **Walkthroughs** previews.
+  **Walkthroughs** preview.
 - **⋯ → Logs** samples recent logs for one running app.
 
 ## Install and inspect an app
 
-With **Device developer loop** enabled, the Tools drawer accepts an iOS
+The Tools drawer accepts an iOS
 simulator `.app` under the Project workspace, a ZIP containing one `.app`, or
 an Android APK upload or Project-relative path. The workspace root and each
 path component must be free of symlinks; use the canonical Project path (on
@@ -294,7 +292,7 @@ selected app's bounded log sample, screenshot, device identity, available instal
 receipt and session history. If the app has stopped, the bundle records that state instead of refusing the capture. Log samples pass through secret redaction, but the screenshot and logs may still contain private data.
 If publication cannot be confirmed, check the Task before retrying.
 
-With the preview on and a chat floater available, closing the Device tab or
+With a chat floater available, closing the Device tab or
 hiding its visible region requests a float for that host. Choosing **Close**
 in the device controls dismisses the view without requesting a float.
 The floater still checks current access and session availability.

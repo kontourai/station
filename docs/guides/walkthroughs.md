@@ -45,8 +45,7 @@ import list.
 
 - **Browser:** choose **Capture → Record**, then **Add to Task clips**. See
   [Record a Task walkthrough](browser-workspace.md#record-a-task-walkthrough).
-- **Device:** choose **Capture → Record to Task** with the **Device developer loop** preview
-  on. See [Device recording](mobile-device-workspace.md#capture-a-device-screen-to-a-task).
+- **Device:** choose **Capture → Record to Task**. See [Device recording](mobile-device-workspace.md#capture-a-device-screen-to-a-task).
 - **Agents:** a Task-bound Session can call `browser_record_to_task` or
   `device_record_to_task`.
 

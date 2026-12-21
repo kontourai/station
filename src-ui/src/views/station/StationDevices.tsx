@@ -35,6 +35,7 @@ import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useThisStationName } from '../../hooks/useActiveStationName';
+import { graduatedOn } from '../../hooks/useGraduatedFeature';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClientsRefusal';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
@@ -911,8 +912,7 @@ function ConversationMcpSetup({ local }: { local: boolean }) {
   if (
     !enabled ||
     previews.isError ||
-    !previews.data ||
-    previews.data.some((p) => p.id === mcpSurface.id && !p.enabled)
+    !graduatedOn(previews.data, mcpSurface.id)
   )
     return null;
   return (

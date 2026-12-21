@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { TimeGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
+import { graduatedOn } from '../../hooks/useGraduatedFeature';
 
 const loadLab = () => import('./DeviceLab');
 export function DeviceLabEntry({
@@ -17,8 +18,8 @@ export function DeviceLabEntry({
 }) {
   const previews = useFeaturePreviewsQuery(scope.apiBase);
   const [open, setOpen] = useState(false);
-  if (!previews.data?.some((p) => p.id === 'device-lab' && p.enabled))
-    return null;
+  // Graduated on 2026-12-21; an older Station may list its preview off.
+  if (!graduatedOn(previews.data, 'device-lab')) return null;
   return (
     <>
       <Button size="sm" onClick={() => setOpen(true)}>

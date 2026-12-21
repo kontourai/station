@@ -95,7 +95,6 @@ function harness(
   let active = true;
   let enabled = true;
   let loopEnabled = true;
-  let accessPreview = false;
   let operator = options.operator === true;
   let operatorDevice = options.operatorDevice === true;
   let principalId = 'admin';
@@ -374,7 +373,6 @@ function harness(
   const proposalOptions = proposals
     ? {
         accessProposals: proposals,
-        accessProposalsEnabled: () => accessPreview,
       }
     : {};
   const routes = createDeviceAgentRoutes({
@@ -538,9 +536,6 @@ function harness(
   });
   return {
     run,
-    setAccessPreview: (value = true) => {
-      accessPreview = value;
-    },
     decideAccess: (
       id: string,
       credential: string,
@@ -873,13 +868,13 @@ test('human takeover aborts an in-flight app action and cannot report success', 
   expect(aborted).toBe(true);
 });
 
-test('record-to-task validates its preview, bounds, binding and recorder availability', async () => {
+test('record-to-task validates its developer loop, bounds, binding and recorder availability', async () => {
   const h = harness();
   const body = { deviceSessionId: 'session', durationMs: 1000 };
   h.setLoopEnabled(false);
   expect(await (await h.raw('record-to-task', body)).json()).toMatchObject({
     ok: false,
-    code: 'feature_preview_disabled',
+    code: 'unavailable',
   });
   h.setLoopEnabled(true);
   for (const invalid of [
@@ -904,7 +899,7 @@ test('record-to-task validates its preview, bounds, binding and recorder availab
   }
 });
 
-test('device logs refuse an off preview and suppress output when it is disabled during sampling', async () => {
+test('device logs refuse without the developer loop and suppress output when it goes away during sampling', async () => {
   const h = harness();
   const id = await h.open();
   h.setLoopEnabled(false);
@@ -915,7 +910,7 @@ test('device logs refuse an off preview and suppress output when it is disabled 
         appId: 'com.example.app',
       }),
     ),
-  ).toMatchObject({ ok: false, code: 'feature_preview_disabled' });
+  ).toMatchObject({ ok: false, code: 'unavailable' });
   expect(h.localTools.logs).not.toHaveBeenCalled();
   h.setLoopEnabled(true);
   h.localTools.logs.mockImplementationOnce(async (target, appId) => {
@@ -2042,13 +2037,6 @@ test('device access requests require operator consent and report approval, decli
       ),
     );
 
-  expect(await request()).toMatchObject({
-    ok: false,
-    code: 'feature_preview_disabled',
-    previewId: 'device-access-chat-approval',
-    settingsPath: '/settings?view=feature-previews&highlight=feature-previews',
-  });
-  h.setAccessPreview();
   expect(parsed(await h.run('device_list'))).toMatchObject({
     ok: false,
     code: 'agent-access-disabled',
@@ -2117,7 +2105,6 @@ async function accessApprovalHarness(
   });
   disposals.push(() => service.shutdown());
   const h = harness('sdk-in-process', { consentService: service });
-  h.setAccessPreview();
   const request = async (proposalId?: string) =>
     parsed(
       await h.run(
@@ -2154,31 +2141,6 @@ test('a Station agent holding operator credentials cannot approve a device acces
   expect(await request(pending.id)).toEqual({
     ok: false,
     code: 'proposal-unavailable',
-  });
-  expect(runInstall).not.toHaveBeenCalled();
-});
-
-test('turning the preview off with a pending request refuses its decision and installs nothing', async () => {
-  const { h, service, runInstall, request } = await accessApprovalHarness();
-  const pending = (await request()).proposal;
-  h.setAccessPreview(false);
-
-  const decided = await h.decideAccess(pending.id, 'operator', 'approve');
-  expect(decided.status).toBe(404);
-  expect(await readJson(decided)).toEqual({
-    success: false,
-    code: 'unavailable',
-  });
-  expect((await h.readAccessProposal(pending.id, 'operator')).status).toBe(404);
-  expect(await request(pending.id)).toMatchObject({
-    ok: false,
-    code: 'feature_preview_disabled',
-    previewId: 'device-access-chat-approval',
-  });
-  expect(service.agentAccessEnabled()).toBe(false);
-  expect(parsed(await h.run('device_list'))).toMatchObject({
-    ok: false,
-    code: 'agent-access-disabled',
   });
   expect(runInstall).not.toHaveBeenCalled();
 });
