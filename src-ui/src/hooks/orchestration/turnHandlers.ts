@@ -27,6 +27,7 @@ import {
 import {
   isStationRestartContinuationTurn,
   isTurnInterruptedContinuationTurn,
+  turnAbortDisplayText,
 } from '@kontourai/station-shared/conversation-message';
 import {
   outboundStationIdentity,
@@ -549,6 +550,7 @@ export function handleTurnAbortedEvent(
     });
     return;
   }
+  const reason = turnAbortDisplayText(event.reason);
   chatStore.updateChat(chatKey, {
     ...settledApprovals,
     // A late provider abort revokes a previously committed same-turn answer.
@@ -584,7 +586,7 @@ export function handleTurnAbortedEvent(
     // abort) owns the user-visible copy. Stamping its reason as the chat's
     // error would leave a permanent error bar under a banner that already
     // says the turn was interrupted.
-    ...(event.recoveryTerminal === true ? {} : { error: event.reason }),
+    ...(event.recoveryTerminal === true ? {} : { error: reason }),
     orchestrationStatus: 'aborted',
     orchestrationTurnOpen: false,
     openTurnId: undefined,
@@ -607,7 +609,7 @@ export function handleTurnAbortedEvent(
     provider: event.provider,
     kind: 'aborted',
     providerTurn: isProviderTriggeredTurn(event),
-    reason: event.reason,
+    reason,
   });
 }
 

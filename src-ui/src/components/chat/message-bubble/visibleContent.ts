@@ -1,4 +1,5 @@
 import { isSupportedTurnProvenanceEnvelope } from '@kontourai/station-contracts/turn-provenance';
+import { turnAbortDisplayText } from '@kontourai/station-shared/conversation-message';
 import { EXTENSION_TRANSCRIPT_MARKER_PART_TYPE } from '@kontourai/station-shared/extension-transcript-markers';
 import {
   FORCED_STOP_REASON,
@@ -146,7 +147,7 @@ export function endedTurnStopDetail(
   msg: Pick<ChatMessage, 'turnEnded' | 'turnEndedReason' | 'turnStoppedBy'>,
 ): { text: string; title?: string } | undefined {
   if (msg.turnEnded !== 'aborted') return;
-  const reason = msg.turnEndedReason?.trim();
+  const reason = turnAbortDisplayText(msg.turnEndedReason?.trim());
   const by = stoppedBy(msg, reason);
   if (by === 'person') return;
   const text =

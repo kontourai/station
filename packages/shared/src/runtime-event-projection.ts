@@ -29,6 +29,7 @@ import {
   isStationRestartContinuationTurn,
   isTurnInterruptedContinuationTurn,
   type MessagePart,
+  turnAbortDisplayText,
 } from './conversation-message.js';
 import {
   CLAUDE_TRANSCRIPT_NAMESPACE,
@@ -1957,7 +1958,10 @@ function createRuntimeMessageProjection(
           !ev.recoveryTerminal &&
           !(options.markEndedTurns && parts.length === 0)
         )
-          parts.push({ type: 'text', text: `_${ev.reason}_` });
+          parts.push({
+            type: 'text',
+            text: `_${turnAbortDisplayText(ev.reason)}_`,
+          });
         const initiator = stopInitiators.get(
           turnKey(ev.threadId, ev.turnId) ?? '',
         );

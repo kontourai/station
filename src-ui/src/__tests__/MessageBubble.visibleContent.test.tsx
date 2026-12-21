@@ -203,6 +203,27 @@ describe('settled assistant rows with no answer text', () => {
     ).toBeNull();
     stopped.unmount();
 
+    const cut = renderSettledRow(
+      {
+        role: 'assistant',
+        content: '',
+        contentParts: [],
+        turnId: 'turn-cut',
+        turnEnded: 'aborted',
+        turnEndedReason: 'stream_ended_without_finish',
+      },
+      true,
+    );
+    expect(
+      screen.getByText(
+        'The response ended early. Check the work before continuing.',
+      ),
+    ).toBeTruthy();
+    expect(cut.container.innerHTML).not.toContain(
+      'stream_ended_without_finish',
+    );
+    cut.unmount();
+
     const stalled = renderSettledRow(
       {
         role: 'assistant',
