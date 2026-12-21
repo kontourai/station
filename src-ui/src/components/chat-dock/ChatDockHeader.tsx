@@ -4,15 +4,12 @@ import { createPortal } from 'react-dom';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { toastStore } from '../../contexts/ToastContext';
 import { useFoldSplit } from '../../hooks/useFoldSplit';
-import {
-  useShortcutDisplay,
-  useShortcutDisplayLookup,
-} from '../../hooks/useKeyboardShortcut';
+import { useShortcutDisplayLookup } from '../../hooks/useKeyboardShortcut';
 import type { DockMode } from '../../types';
 import { isSessionWorkActive } from '../../utils/execution';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
-import { SettingsGlyph } from '../icons/Glyph';
+import { ArrowLeftGlyph, SettingsGlyph, SidebarGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { NewChatAction } from '../NewChatAction';
 import {
@@ -192,10 +189,7 @@ export function ChatDockHeader({
   const isDockOpen = regionVisible;
   const childCovered = useIsChildChatCovered();
   const slots = useRegionChromeSlots();
-  // One hook for a variable number of per-session rows: `useShortcutDisplay`
-  // is a hook and cannot be called inside the activity map.
   const shortcutDisplay = useShortcutDisplayLookup();
-  const openShortcut = useShortcutDisplay('dock.openConversation');
   const workingActions: DockMoreAction[] = [];
   for (const [index, session] of (chatControls?.sessions ?? []).entries()) {
     if (!isSessionWorkActive(session)) continue;
@@ -273,7 +267,7 @@ export function ChatDockHeader({
             label: withShortcutHint(
               'Open chat…',
               'dock.openConversation',
-              () => openShortcut,
+              shortcutDisplay,
             ),
             onSelect: () => workspaceControls.onOpenConversation(),
           },
@@ -395,27 +389,7 @@ export function ChatDockHeader({
         data-unread={unreadCount > 0 ? '' : undefined}
         onClick={workspaceControls.onToggleInbox}
       >
-        <svg
-          aria-hidden="true"
-          width="16"
-          height="16"
-          viewBox="0 0 16 16"
-          fill="none"
-        >
-          <rect
-            x="2"
-            y="2"
-            width="12"
-            height="12"
-            rx="2"
-            stroke="currentColor"
-          />
-          <path d="M6 2v12" stroke="currentColor" />
-          <path
-            d={workspaceControls.isInboxOpen ? 'm10 6-2 2 2 2' : 'm9 6 2 2-2 2'}
-            stroke="currentColor"
-          />
-        </svg>
+        {workspaceControls.isInboxOpen ? <ArrowLeftGlyph /> : <SidebarGlyph />}
         {workingCount > 0 ? (
           <span className="chat-dock__inbox-working" aria-hidden="true">
             {workingCount}
@@ -462,9 +436,7 @@ export function ChatDockHeader({
         <NewChatAction
           iconOnly
           className="chat-dock__collapsed-new"
-          title={withShortcutHint('New chat', 'dock.newChat', () =>
-            shortcutDisplay('dock.newChat'),
-          )}
+          title={withShortcutHint('New chat', 'dock.newChat', shortcutDisplay)}
           onClick={(event) => {
             event.stopPropagation();
             chatControls.onNewChat();
