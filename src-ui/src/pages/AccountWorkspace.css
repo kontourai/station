@@ -221,6 +221,7 @@
   border-color: transparent;
 }
 .account-customize summary {
+  padding-inline-end: var(--k-space-1);
   font-weight: 500;
   font-size: var(--k-text-sm);
   min-height: 44px;
@@ -240,11 +241,16 @@
 .account-customize__display {
   padding-block: var(--k-space-3);
   border-block: 1px solid var(--k-line);
+  margin-block: var(--k-space-4);
   column-gap: var(--k-space-5);
 }
 .account-customize .account-line > input {
   min-inline-size: 0;
-  flex: 1 1 10rem;
+  flex: 1 1 8rem;
+}
+.account-customize .account-line + .account-line:not(:has(input)) {
+  margin-block-start: var(--k-space-3);
+  justify-content: space-between;
 }
 .account-customize .cb {
   min-block-size: 44px;

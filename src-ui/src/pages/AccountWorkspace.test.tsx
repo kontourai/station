@@ -214,7 +214,14 @@ test('daily views filter, compare, persist and restore without exposing operator
   expect(spaced).toBeTruthy();
   fireEvent.click(screen.getByLabelText('Compact rows'));
   expect(preview()).not.toEqual(spaced);
-  expect(screen.getByRole('img', { name: /Input tokens by day/ })).toBeTruthy();
+  expect(
+    screen
+      .getAllByRole('img', { name: /Input tokens by day/ })
+      .map((el) => el.getAttribute('aria-label')),
+  ).toEqual([
+    'Input tokens by day, 0 of 30 days recorded',
+    'Input tokens by day, 1 of 30 days recorded',
+  ]);
   fireEvent.click(screen.getByLabelText('Show bars'));
   expect(screen.queryByRole('img', { name: /Input tokens by day/ })).toBeNull();
   expect(screen.getByText('71')).toBeTruthy();
