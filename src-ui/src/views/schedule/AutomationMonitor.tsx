@@ -5,12 +5,14 @@ import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { PageSection } from '../../components/PageSection';
 import { localTime } from '../../components/scheduler/JobDetail';
 import { ErrorState } from '../../components/state';
-import { useNavigation } from '../../contexts/NavigationContext';
+import {
+  isPlainLeftClick,
+  useNavigation,
+} from '../../contexts/NavigationContext';
 import {
   useResolveIndeterminateJobMonitor,
   useRestartJobMonitor,
 } from '../../hooks/useScheduler';
-import { isPlainLeftClick } from '../../utils/attentionOpen';
 
 function monitorTime(ms: number) {
   if (ms > 0 && ms % 60000 === 0) return `${(ms / 60000).toLocaleString()} min`;

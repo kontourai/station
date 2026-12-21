@@ -87,7 +87,8 @@ vi.mock('../contexts/ProjectsContext', () => ({
     projects: [{ id: 'project-1', slug: 'notes', name: 'Notes API' }],
   }),
 }));
-vi.mock('../contexts/NavigationContext', () => ({
+vi.mock('../contexts/NavigationContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/NavigationContext')>()),
   useNavigation: () => ({ navigate, updateParams: vi.fn() }),
   useNavigationOptional: () => ({ navigate }),
 }));
