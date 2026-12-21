@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { Locator } from '@playwright/test';
+import { PNG } from 'pngjs';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
@@ -387,9 +388,10 @@ test.each([1440, 390, 320])(
         expect(
           await page.getByText('Default account', { exact: true }).count(),
         ).toBe(1);
-        await limits
-          .getByRole('meter', { name: 'Weekly limit: 69% left' })
-          .waitFor();
+        const weekly = limits.getByRole('meter', {
+          name: 'Weekly limit: 69% left',
+        });
+        await weekly.waitFor();
         expect(
           await limits
             .getByRole('meter')
@@ -405,6 +407,20 @@ test.each([1440, 390, 320])(
         await limits.evaluate((node) =>
           node.scrollIntoView({ block: 'center' }),
         );
+        // The native track can report full height while painting a half-height fill.
+        const bar = PNG.sync.read(await weekly.screenshot());
+        const pixel = (x: number, y: number) => {
+          const offset =
+            4 *
+            (Math.floor(y * bar.height) * bar.width +
+              Math.floor(x * bar.width));
+          return bar.data.readUInt32BE(offset);
+        };
+        const fill = pixel(0.25, 0.5);
+        expect.soft(pixel(0.25, 0.2)).toBe(fill);
+        expect.soft(pixel(0.25, 0.8)).toBe(fill);
+        expect.soft(pixel(0.66, 0.5)).toBe(fill);
+        expect.soft(pixel(0.72, 0.5)).not.toBe(fill);
         await capture('provider-allowances');
         const settings = await page.evaluate(() => {
           const root = document.documentElement;

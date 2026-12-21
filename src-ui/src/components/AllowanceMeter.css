@@ -17,12 +17,15 @@
     background-color: var(--allowance-track);
     overflow: hidden;
   }
-  /* Chromium centers the bar in the middle row of a three-row grid. */
+  /* Chromium normally insets the bar to half the meter height. */
   .allowance-meter::-webkit-meter-inner-element {
     display: block;
+    height: 100%;
   }
   .allowance-meter::-webkit-meter-bar {
     height: 100%;
+    min-height: 100%;
+    margin: 0;
     border: none;
     background: transparent;
   }
