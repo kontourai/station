@@ -1,19 +1,16 @@
-import type { ApiRequestScope } from '@kontourai/station-sdk/client';
-import {
-  createContext,
-  type ReactNode,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import type { StationConnection } from '../../connections/station-connection';
 import type { ChatLiveUsage } from '../../contexts/active-chats-state';
 import { useStats } from '../../contexts/StatsContext';
 import { Button } from '../Button';
 import { ChatDetailsIntentContext } from '../chat-dock/chatDetailsIntent';
 import { LazyBoundary } from '../LazyBoundary';
-import type { ChatUsageAccountBinding } from './ChatUsageAccount';
+import {
+  ChatUsageContext,
+  type ChatUsageSource,
+  type ContextMeter,
+  type ContextPercentageSource,
+} from './sharedChatUsage';
 import { formatReportedCost, getContextWindowColor } from './utils';
 import './ContextPercentage.css';
 
@@ -21,29 +18,6 @@ const loadContextUsagePopover = () =>
   import('./ContextUsagePopover').then((module) => ({
     default: module.ContextUsagePopover,
   }));
-
-/** What the context share of one conversation is derived from. */
-export interface ContextPercentageSource {
-  agentSlug: string;
-  conversationId: string;
-  apiBase: string;
-  messageCount?: number;
-  /** A current provider observation can update the meter before refetch. */
-  liveUsage?: Pick<
-    ChatLiveUsage,
-    'contextTokens' | 'contextWindowTokens' | 'contextPercent' | 'reportedCost'
-  >;
-}
-
-interface ChatUsageSource extends ContextPercentageSource {
-  scope?: ApiRequestScope;
-  account?: ChatUsageAccountBinding;
-  threadId?: string;
-  engineName?: string;
-  modelLabel?: { id: string; name: string };
-  poll?: boolean;
-  showContextCache?: boolean;
-}
 
 interface ContextPercentageProps extends ContextPercentageSource {
   onClick?: () => void;
@@ -93,14 +67,7 @@ function useContextMeter(
    * keeps the last figure, as on main.
    */
   awaitingHidesFigure = false,
-): {
-  percentage: number | null;
-  reportedCost: ChatLiveUsage['reportedCost'] | undefined;
-  stats: ReturnType<typeof useStats>['stats'];
-  loading: boolean;
-  error: ReturnType<typeof useStats>['error'];
-  refetch: ReturnType<typeof useStats>['refetch'];
-} {
+): ContextMeter {
   const { stats, refetch, loading, error } = useStats(
     agentSlug,
     conversationId,
@@ -136,12 +103,6 @@ function useContextMeter(
   return { percentage, reportedCost, stats, loading, error, refetch };
 }
 
-const ChatUsageContext = createContext<{
-  source: ChatUsageSource;
-  meter: ReturnType<typeof useContextMeter>;
-  readTarget: StationConnection | null;
-} | null>(null);
-
 export function SharedChatUsage({
   source,
   readTarget,
@@ -167,10 +128,6 @@ export function SharedChatUsage({
       {children}
     </ChatUsageContext.Provider>
   );
-}
-
-export function useSharedChatUsage() {
-  return useContext(ChatUsageContext);
 }
 
 /** The live engine-reported cost, in the engine's unit, for the meter's label. */

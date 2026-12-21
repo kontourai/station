@@ -3679,8 +3679,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     () => openDetailsAt({}),
     sessionContextAvailable && isPaneOpen && !readerCovered,
   );
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Details belongs to the opening chat and authority
+  // Details belongs to the chat and authority that opened it: a new owner
+  // closes the sheet.
+  const sheetOwnerRef = useRef(detailsOwner);
   useEffect(() => {
+    if (sheetOwnerRef.current === detailsOwner) return;
+    sheetOwnerRef.current = detailsOwner;
     setIsSessionContextSheetOpen(false);
   }, [detailsOwner]);
   const composerFocusPhase = activeSession

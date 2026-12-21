@@ -13,11 +13,11 @@ import {
   ACCOUNT_UNBOUND,
   useChatAccountUsage,
 } from '../conversation-stats/ChatUsageAccount';
-import { useSharedChatUsage } from '../conversation-stats/ContextPercentage';
 import {
   type EngineMcpReconnect,
   EngineMcpStatusPanel,
 } from '../conversation-stats/EngineMcpStatusPanel';
+import { useSharedChatUsage } from '../conversation-stats/sharedChatUsage';
 import { InlineLink } from '../InlineLink';
 import { CopyGlyph } from '../icons/Glyph';
 import { PageRow } from '../PageRow';

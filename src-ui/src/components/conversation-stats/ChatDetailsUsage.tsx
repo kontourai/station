@@ -8,7 +8,7 @@ import { LazyBoundary } from '../LazyBoundary';
 import { Empty, ErrorState, Skeleton, SkeletonList } from '../state';
 import { ACCOUNT_UNBOUND, ChatUsageAccount } from './ChatUsageAccount';
 import { ChatContextMeter } from './ChatUsageContext';
-import { useSharedChatUsage } from './ContextPercentage';
+import { useSharedChatUsage } from './sharedChatUsage';
 
 const loadConversationUsage = () =>
   import('./ConversationUsage').then((module) => ({

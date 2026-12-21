@@ -10,6 +10,8 @@ export type ChatCommandIdentity = {
 type MenuAction = OverflowAction & { palette?: false };
 
 type ChatCommandsSnapshot = {
+  /** What the rows show; a change republishes them (see `rowSignature`). */
+  revision: string;
   identity: ChatCommandIdentity;
   rows: readonly MenuAction[];
 };
@@ -86,10 +88,10 @@ export function usePublishThisChatCommands(
   latestIdentity.current = identity;
   const identityKey = identity?.key;
   const signature = rowSignature(rows);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `signature` stands for the rows' content; the rows themselves are read from the ref
   useLayoutEffect(() => {
     if (identityKey === undefined) return;
     const next: ChatCommandsSnapshot = {
+      revision: signature,
       identity: {
         key: identityKey,
         isCurrent: () =>

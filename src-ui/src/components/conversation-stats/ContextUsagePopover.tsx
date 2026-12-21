@@ -14,8 +14,8 @@ import {
   tightestWindow,
   useChatAccountUsage,
 } from './ChatUsageAccount';
-import { useSharedChatUsage } from './ContextPercentage';
 import { ContextUsedMeter } from './ContextUsedMeter';
+import { useSharedChatUsage } from './sharedChatUsage';
 
 export function ContextUsagePopover({
   stats,

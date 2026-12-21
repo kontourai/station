@@ -89,7 +89,7 @@ vi.mock('../ChatDetailsWork', () => ({
 }));
 vi.mock('../../conversation-stats/ChatDetailsUsage', async () => {
   const { useSharedChatUsage } = await import(
-    '../../conversation-stats/ContextPercentage'
+    '../../conversation-stats/sharedChatUsage'
   );
   return {
     ChatDetailsUsage: () => {
