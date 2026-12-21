@@ -93,8 +93,10 @@ meter {
   accent-color: var(--meter-fill);
 }
 
+/* Chromium paints the bar in the middle of three grid rows. Leave
+   WebKit’s non-grid layout intact while removing Chromium’s insets. */
 meter::-webkit-meter-inner-element {
-  display: block;
+  grid-template-rows: 0 1fr 0;
 }
 
 meter::-webkit-meter-bar {

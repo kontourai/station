@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import type { Plugin } from 'esbuild';
+import { PNG } from 'pngjs';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { deviceSettingsStub } from './device-settings-browser-fixture';
@@ -175,6 +176,27 @@ test('context and allowance bars share a track height and keep the low allowance
       expect(context.height).toBe(weekly.height);
       expect(daily.height).toBe(weekly.height);
       expect(daily.fill).not.toBe(weekly.fill);
+      // Chromium can paint a half-height fill inside a full-height meter.
+      // All three fixtures fill at least 10% and leave the far end empty.
+      for (const meter of await meters.all()) {
+        const { width, height, data } = PNG.sync.read(
+          await meter.screenshot({ scale: 'css', animations: 'disabled' }),
+        );
+        expect(height).toBeGreaterThan(2);
+        const filled = Math.floor(width * 0.05);
+        const track = width - filled - 1;
+        for (let y = 1; y < height - 1; y++) {
+          const start = (y * width + filled) * 4;
+          const end = (y * width + track) * 4;
+          const contrast = [0, 1, 2].map((channel) =>
+            Math.abs(data[start + channel] - data[end + channel]),
+          );
+          expect(
+            Math.max(...contrast),
+            `${theme} meter row ${y}`,
+          ).toBeGreaterThan(20);
+        }
+      }
     }
     expect(errors).toEqual([]);
   } finally {
