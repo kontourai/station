@@ -1572,7 +1572,6 @@ export class StationRuntime {
     }
   };
   /** Bound during composition, then selected at the fleet-routing branch. */
-  private fleetConsumerProbesPreview!: FeaturePreviewSelector;
   private providerFailoverPreview?: FeaturePreviewSelector;
   private readonly providerFailoverEnabled = () =>
     this.providerFailoverPreview?.select({
@@ -2420,7 +2419,7 @@ export class StationRuntime {
             'Review exact published price observations separately from engine costs and account billing.',
         });
       }
-      this.bindFleetConsumerProbesPreview();
+      this.composeFleetConsumerProbesSetting();
       if (
         !isHostedTenantExecutionRequired() &&
         !loadHostedTenantRegistryFromEnvironment()
@@ -4519,6 +4518,26 @@ export class StationRuntime {
   }
 
   /**
+   * Previews retired into default-off settings on 2026-12-21: a saved "on"
+   * turns its setting on once, at startup. A failure leaves the setting off
+   * until a later start carries it.
+   */
+  private async liftRetiredPreviewSettings(projectHomeDir: string) {
+    for (const [previewId, settingKey] of RETIRED_PREVIEW_SETTINGS)
+      await liftRetiredPreviewChoice(
+        projectHomeDir,
+        this.configLoader,
+        previewId,
+        settingKey,
+      ).catch((error: unknown) => {
+        this.logger.warn(
+          'Could not carry a retired preview choice into its setting.',
+          { error, previewId, settingKey },
+        );
+      });
+  }
+
+  /**
    * The `durableStationAgent` setting (was the `durable-station-agent`
    * preview), read at every turn start and recovery. Its catalog entry
    * follows the setting for clients that read it.
@@ -5490,21 +5509,7 @@ export class StationRuntime {
                 { error },
               );
             });
-            // Previews retired into default-off settings on 2026-12-21: a
-            // saved "on" turns its setting on once. A failure leaves the
-            // setting off until a later start carries it.
-            for (const [previewId, settingKey] of RETIRED_PREVIEW_SETTINGS)
-              await liftRetiredPreviewChoice(
-                projectHomeDir,
-                this.configLoader,
-                previewId,
-                settingKey,
-              ).catch((error: unknown) => {
-                this.logger.warn(
-                  'Could not carry a retired preview choice into its setting.',
-                  { error, previewId, settingKey },
-                );
-              });
+            await this.liftRetiredPreviewSettings(projectHomeDir);
           },
           startHealthChecks: () => this.startHealthChecks(),
           // archive#208: assign appConfig/framework/modelCatalog as soon as they're
@@ -6957,34 +6962,34 @@ export class StationRuntime {
    * single candidate. It is held here, for the life of the runtime, so
    * `observe()` can actually answer.
    *
-   * `undefined` — no probing at all — unless the operator enables the
-   * runtime-consumed Feature Preview. Its consumer is bound during runtime
-   * composition so the UI can expose it before fleet routing first runs.
+   * `undefined` — no probing at all — unless the operator turns on the
+   * `fleetConsumerProbes` setting (was the `fleet-consumer-probes` preview),
+   * read at every routing decision.
    */
   private fleetProbes(): FleetProbeService | undefined {
-    return this.fleetConsumerProbesPreview.select({
-      enabled: () => {
-        this.fleetProbeService ??= new FleetProbeService({
-          logger: this.logger,
-        });
-        return this.fleetProbeService;
-      },
-      disabled: () => undefined,
-    });
+    if (!this.fleetConsumerProbesEnabled()) return undefined;
+    this.fleetProbeService ??= new FleetProbeService({ logger: this.logger });
+    return this.fleetProbeService;
   }
 
-  /**
-   * The composition-time binding for the fleet routing consumer. Keeping the
-   * definition beside the selector it supplies means this preview exists only
-   * while this runtime consumer is built into Station.
-   */
-  private bindFleetConsumerProbesPreview(): void {
-    this.fleetConsumerProbesPreview = this.featurePreviews.bind({
-      id: 'fleet-consumer-probes',
-      label: 'Fleet consumer probes',
-      description:
-        'Probe a peer-contributed model before routing work to it. This can spend a completion on another Station.',
-    });
+  private fleetConsumerProbesEnabled(): boolean {
+    return retiredPreviewSetting(
+      () => this.configLoader.readAppConfigSync(),
+      'fleetConsumerProbes',
+    )();
+  }
+
+  /** The catalog entry clients read for the retired preview. */
+  private composeFleetConsumerProbesSetting(): void {
+    keepRetiredPreviewSetting(
+      this.featurePreviews,
+      {
+        id: 'fleet-consumer-probes',
+        label: 'Fleet consumer probes',
+        settingsPlace: 'Agent runs',
+      },
+      () => this.fleetConsumerProbesEnabled(),
+    );
   }
 
   /**
