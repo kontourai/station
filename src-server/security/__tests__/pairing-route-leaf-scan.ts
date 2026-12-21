@@ -195,11 +195,21 @@ function buildLocalAliasMap(source: string): Map<string, string> {
   return map;
 }
 
-/** Extracts a named function declaration's body using TypeScript AST locations. */
-function extractFunctionBody(
+/**
+ * Finds the first `function functionName` declaration that has a body, using
+ * TypeScript AST locations. Bodyless overload signatures are skipped, so an
+ * overloaded function resolves to its implementation.
+ */
+function findFunctionImplementation(
   source: string,
   functionName: string,
-): string | undefined {
+):
+  | {
+      readonly sourceFile: ts.SourceFile;
+      readonly declaration: ts.FunctionDeclaration;
+      readonly body: ts.Block;
+    }
+  | undefined {
   const sourceFile = ts.createSourceFile(
     'pairing-route-function.ts',
     source,
@@ -207,55 +217,50 @@ function extractFunctionBody(
     true,
     ts.ScriptKind.TS,
   );
-  let body: ts.Block | undefined;
+  let found:
+    | { readonly declaration: ts.FunctionDeclaration; readonly body: ts.Block }
+    | undefined;
   const visit = (node: ts.Node): void => {
     if (
-      !body &&
+      !found &&
       ts.isFunctionDeclaration(node) &&
       node.name?.text === functionName &&
       node.body
     ) {
-      body = node.body;
+      found = { declaration: node, body: node.body };
       return;
     }
     ts.forEachChild(node, visit);
   };
   visit(sourceFile);
-  return body ? source.slice(body.getStart(sourceFile), body.end) : undefined;
+  return found ? { sourceFile, ...found } : undefined;
+}
+
+/** Extracts a named function declaration's body using TypeScript AST locations. */
+function extractFunctionBody(
+  source: string,
+  functionName: string,
+): string | undefined {
+  const found = findFunctionImplementation(source, functionName);
+  return found
+    ? source.slice(found.body.getStart(found.sourceFile), found.body.end)
+    : undefined;
 }
 
 /**
- * Returns a named function declaration's body and first parameter name, or
- * undefined when it has no body or its first parameter is not a plain name.
+ * A registrar's implementation body and the name of its first parameter (the
+ * app it registers on), or undefined when it has no implementation or that
+ * parameter is not a plain name.
  */
 function extractRegistrar(
   source: string,
   functionName: string,
 ): { readonly body: string; readonly appVar: string } | undefined {
-  const sourceFile = ts.createSourceFile(
-    'pairing-route-registrar.ts',
-    source,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TS,
-  );
-  let found: ts.FunctionDeclaration | undefined;
-  const visit = (node: ts.Node): void => {
-    if (
-      !found &&
-      ts.isFunctionDeclaration(node) &&
-      node.name?.text === functionName
-    ) {
-      found = node;
-      return;
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceFile);
-  const appParam = found?.parameters[0]?.name;
-  if (!found?.body || !appParam || !ts.isIdentifier(appParam)) return undefined;
+  const found = findFunctionImplementation(source, functionName);
+  const appParam = found?.declaration.parameters[0]?.name;
+  if (!found || !appParam || !ts.isIdentifier(appParam)) return undefined;
   return {
-    body: source.slice(found.body.getStart(sourceFile), found.body.end),
+    body: source.slice(found.body.getStart(found.sourceFile), found.body.end),
     appVar: appParam.text,
   };
 }
@@ -423,6 +428,8 @@ function parseLeafRoutes(
   readonly leafCallCount: number;
   readonly parsedLeafCallCount: number;
   readonly leaves: ParsedLeafRoute[];
+  /** Followed top-level registrar calls; only collected for `context.app`. */
+  readonly followedRegistrarCalls: string[];
 } {
   const sourceFile = ts.createSourceFile(
     'pairing-route-leaf-body.ts',
@@ -433,10 +440,21 @@ function parseLeafRoutes(
   );
   const supportedMethods = new Set([...HTTP_METHODS, 'all']);
   const leaves: ParsedLeafRoute[] = [];
+  const followedRegistrarCalls: string[] = [];
+  const collectRegistrars = appVar === 'context.app';
   let leafCallCount = 0;
   let parsedLeafCallCount = 0;
 
   const visit = (node: ts.Node): void => {
+    if (
+      collectRegistrars &&
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      FOLLOWED_TOP_LEVEL_REGISTRARS.has(node.expression.text) &&
+      node.arguments[0]?.getText(sourceFile) === appVar
+    ) {
+      followedRegistrarCalls.push(node.expression.text);
+    }
     if (
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
@@ -474,7 +492,7 @@ function parseLeafRoutes(
   };
   visit(sourceFile);
 
-  return { leafCallCount, parsedLeafCallCount, leaves };
+  return { leafCallCount, parsedLeafCallCount, leaves, followedRegistrarCalls };
 }
 
 /**
@@ -554,12 +572,8 @@ function scanBody(
   body = unrollSimpleForLoops(body);
   const escapedAppVar = escapeRegExp(appVar);
   const importMap = buildImportMap(sourceFile, fileSource);
-  const { leafCallCount, parsedLeafCallCount, leaves } = parseLeafRoutes(
-    body,
-    appVar,
-    fileSource,
-    importMap,
-  );
+  const { leafCallCount, parsedLeafCallCount, leaves, followedRegistrarCalls } =
+    parseLeafRoutes(body, appVar, fileSource, importMap);
   if (parsedLeafCallCount < leafCallCount) {
     throw new Error(
       `pairing-route-leaf-scan: parsed ${parsedLeafCallCount} of ${leafCallCount} ` +
@@ -618,6 +632,34 @@ function scanBody(
     );
   }
 
+  // Named top-level registrars handed `context.app` (docblock point 6),
+  // walked at this same base with the registrar's own app parameter.
+  for (const ident of followedRegistrarCalls) {
+    const targetFile = importMap.get(ident) ?? sourceFile;
+    const key = `${targetFile}::${ident}::${base}`;
+    if (state.visited.has(key)) continue;
+    state.visited.add(key);
+    const targetSource =
+      targetFile === sourceFile ? fileSource : readSource(targetFile);
+    const registrar = extractRegistrar(targetSource, ident);
+    if (!registrar) {
+      throw new Error(
+        `pairing-route-leaf-scan: "${ident}(${appVar}, ...)" in ${sourceFile} is a followed ` +
+          `top-level registrar, but ${targetFile} declares no implementation of "${ident}" ` +
+          'with a named first parameter. Its leaves would be outside the pairing-scope guard.',
+      );
+    }
+    scanBody(
+      registrar.body,
+      targetFile,
+      targetSource,
+      registrar.appVar,
+      base,
+      state,
+      depth + 1,
+    );
+  }
+
   // Composition-helper pattern (archive#1131): only
   // fires for a bare (dot-free) appVar that this exact file genuinely binds
   // via `const <appVar> = new Hono(...)` — see the module docblock's point 5
@@ -668,67 +710,6 @@ function scanBody(
 }
 
 /**
- * Walks each executable `name(context.app, ...)` call in the entry body whose
- * callee is in `FOLLOWED_TOP_LEVEL_REGISTRARS`, at the root base. Throws when
- * such a call cannot be resolved to a declaration with a named app parameter.
- */
-function scanFollowedTopLevelRegistrars(
-  body: string,
-  sourceFile: string,
-  fileSource: string,
-  state: ScanState,
-): void {
-  const parsed = ts.createSourceFile(
-    'pairing-route-entry-body.ts',
-    body,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TS,
-  );
-  const calls: string[] = [];
-  const visit = (node: ts.Node): void => {
-    if (
-      ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      FOLLOWED_TOP_LEVEL_REGISTRARS.has(node.expression.text) &&
-      node.arguments[0]?.getText(parsed) === 'context.app'
-    ) {
-      calls.push(node.expression.text);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(parsed);
-  if (calls.length === 0) return;
-
-  const importMap = buildImportMap(sourceFile, fileSource);
-  for (const ident of calls) {
-    const targetFile = importMap.get(ident) ?? sourceFile;
-    const key = `${targetFile}::${ident}::`;
-    if (state.visited.has(key)) continue;
-    state.visited.add(key);
-    const targetSource =
-      targetFile === sourceFile ? fileSource : readSource(targetFile);
-    const registrar = extractRegistrar(targetSource, ident);
-    if (!registrar) {
-      throw new Error(
-        `pairing-route-leaf-scan: "${ident}(context.app, ...)" in ${sourceFile} is a followed ` +
-          `top-level registrar, but ${targetFile} declares no function "${ident}" with a body ` +
-          'and a named first parameter. Its leaves would be outside the pairing-scope guard.',
-      );
-    }
-    scanBody(
-      registrar.body,
-      targetFile,
-      targetSource,
-      registrar.appVar,
-      '',
-      state,
-      1,
-    );
-  }
-}
-
-/**
  * Walks `configureRuntimeRoutes` (or `entryFunction`, for a fixture) in
  * `runtimeRoutesPath` and returns every authenticated HTTP leaf reachable
  * through the `context.app.route(...)` / `context.app.<method>(...)`
@@ -749,6 +730,5 @@ export function scanRegisteredLeafRoutes(
   }
   const state: ScanState = { leaves: [], visited: new Set() };
   scanBody(body, runtimeRoutesPath, source, 'context.app', '', state, 0);
-  scanFollowedTopLevelRegistrars(body, runtimeRoutesPath, source, state);
   return state.leaves;
 }
