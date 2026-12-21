@@ -6,6 +6,13 @@ import {
   seedActiveChats,
   seedOrchestrationRoutes,
 } from './helpers/orchestration';
+import {
+  FULL_SCREEN_ERROR_SELECTOR,
+  fullScreenLoaderLabel,
+  PROJECT_LAYOUT_READINESS_TIMEOUT_MS,
+  SETTLED_ERROR_STATE_SELECTOR,
+  waitForRouteViewTarget,
+} from './helpers/route-view-readiness';
 import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
 
 test.describe('Orchestration Execution Settings', () => {
@@ -40,9 +47,21 @@ test.describe('Orchestration Execution Settings', () => {
       (response) => new URL(response.url()).pathname === '/api/system/status',
     );
     await page.goto('/projects/dev/layouts/code?chat=conv-1');
-    await status;
+    expect((await status).ok()).toBe(true);
 
-    // The status was read and the dock is up.
+    // System status can arrive before the Project layout mounts its Chat bar.
+    await waitForRouteViewTarget(
+      {
+        viewName: 'The active chat on the Project layout',
+        target: page.getByRole('region', { name: 'Chat dock' }),
+        failures: [
+          page.locator(FULL_SCREEN_ERROR_SELECTOR),
+          page.locator(SETTLED_ERROR_STATE_SELECTOR),
+        ],
+        pending: [fullScreenLoaderLabel(page, 'layout')],
+      },
+      PROJECT_LAYOUT_READINESS_TIMEOUT_MS,
+    );
     const dockActions = page.getByRole('button', { name: 'More dock actions' });
     await expect(dockActions).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
