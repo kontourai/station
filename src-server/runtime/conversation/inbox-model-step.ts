@@ -1,8 +1,8 @@
 import { currentAgentTurn } from '@kontourai/agent-runtime';
-import type { Memory } from '@voltagent/core';
 import {
   type ModelMessage,
   type PrepareStepFunction,
+  type UIMessage,
   wrapLanguageModel,
 } from 'ai';
 import { z } from 'zod';
@@ -70,11 +70,24 @@ function withInsertedSteers(
   return messages;
 }
 
+/**
+ * Where a dispatched steer is stored: the turn's conversation store (the
+ * VoltAgent engine's `Memory`, or the AI SDK engine's staged store), so the
+ * next turn's history carries it. Only this one method is used.
+ */
+export interface InboxSteerMemory {
+  addMessages(
+    messages: UIMessage[],
+    userId: string,
+    conversationId: string,
+  ): Promise<unknown>;
+}
+
 /** prepareStep observes settled tools; the model wrapper acknowledges accepted dispatch. */
 export function createInboxStepPreparation(
   previous?: PrepareStepFunction,
   context?: {
-    memory: Memory | false | undefined;
+    memory: InboxSteerMemory | false | undefined;
     userId?: string;
     conversationId?: string;
   },

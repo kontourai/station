@@ -149,6 +149,43 @@ describe('a tool denial ends the turn', () => {
     expect(await result.finishReason).toBe(TOOL_DENIED_FINISH_REASON);
   });
 
+  /**
+   * A deliberate difference from VoltAgent: its `onEnd` receives no output
+   * when a denial aborts the turn, so it records nothing (#5390). This loop
+   * ends a denied turn with a real `finish`, and the tokens the denied step
+   * spent are counted.
+   */
+  test('a denied turn still records the usage its model step spent, once', async () => {
+    const model = scriptedModel([toolCallStep('probe')]);
+    const afterInvocation = vi.fn(async () => {});
+    const endInvocation = vi.fn();
+    const agent = await tempAgent(model, {
+      tools: [probeTool(async () => 'EFFECT')],
+      hooks: {
+        beforeToolCall: async () =>
+          stationDenial({ toolName: 'probe', predicate: 'is blocked.' }),
+        afterInvocation,
+        endInvocation,
+      },
+    });
+    const result = await agent.streamText('Run the probe.', {
+      userId: 'owner',
+      conversationId: 'denied-usage',
+    });
+    await drain(result.fullStream);
+    expect(afterInvocation).toHaveBeenCalledTimes(1);
+    expect(afterInvocation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        usage: { promptTokens: 3, completionTokens: 2, totalTokens: 5 },
+        toolCallCount: 1,
+      }),
+    );
+    expect(afterInvocation).not.toHaveBeenCalledWith(
+      expect.objectContaining({ error: expect.anything() }),
+    );
+    expect(endInvocation).toHaveBeenCalledTimes(1);
+  });
+
   test('without a denial the same script runs both steps', async () => {
     const model = scriptedModel([toolCallStep('probe'), textStep('Done.')]);
     const agent = await tempAgent(model, {

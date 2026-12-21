@@ -27,7 +27,9 @@ import {
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
 import { installManagedEngineLimits } from '../../../security/managed-engine-limits.js';
+import { registerPostToolInbox } from '../../../services/orchestration/post-tool-inbox.js';
 import { stationDenial } from '../../agents/denial-message.js';
+import { runWithAuthorizedTurnCorrelation } from '../../conversation/authorized-turn-correlation.js';
 import type {
   IAgent,
   IAgentHooks,
@@ -68,6 +70,8 @@ const DIVERGENCES: Readonly<Record<string, Readonly<Record<string, string>>>> =
     'a denial ends the turn, which finishes as tool-denied': {
       strands: STRANDS_GAPS,
     },
+    'a steer delivered after a tool result reaches the next model call and the next turn’s history, stored once':
+      { strands: STRANDS_GAPS },
   };
 
 const ENGINE = 'assistant';
@@ -103,6 +107,8 @@ function scriptedModel(
   options: {
     toolSteps?: number;
     beforeCall?: (call: LanguageModelV3CallOptions) => Promise<void>;
+    /** A mid-turn steer: a user message that does not start a new turn. */
+    steerText?: string;
   } = {},
 ) {
   const calls: LanguageModelV3CallOptions[] = [];
@@ -128,8 +134,13 @@ function scriptedModel(
       // Each turn is scripted on its own: tool results after its last user
       // message, and its call ids named after that message.
       let lastUser = call.prompt.length - 1;
-      while (lastUser >= 0 && call.prompt[lastUser]?.role !== 'user')
-        lastUser--;
+      const startsTurn = (index: number) =>
+        call.prompt[index]?.role === 'user' &&
+        !(
+          options.steerText &&
+          JSON.stringify(call.prompt[index]).includes(options.steerText)
+        );
+      while (lastUser >= 0 && !startsTurn(lastUser)) lastUser--;
       const results = call.prompt
         .slice(lastUser + 1)
         .filter((message) => message.role === 'tool').length;
@@ -511,5 +522,81 @@ matrix(
       'NEXT_QUESTION',
     ])
       expect(prompt).toContain(text);
+  },
+);
+
+matrix(
+  'a steer delivered after a tool result reaches the next model call and the next turn’s history, stored once',
+  async (engine) => {
+    const storage = await conversationStore('station-matrix-steer-');
+    const steer = 'STEER_TEXT from the person';
+    const { model, calls } = scriptedModel({ toolSteps: 1, steerText: steer });
+    const correlation = {
+      accountId: 'owner',
+      sessionId: 'conversation',
+      turnId: 'turn-1',
+      correlationId: 'matrix-steer',
+    };
+    let offered = false;
+    const placed: string[] = [];
+    // The post-tool inbox contract `thread-inbox.ts` implements: offer the
+    // steer once, and on dispatch store it before marking it placed.
+    const unregister = registerPostToolInbox({
+      owns: (sessionId, turnId) =>
+        sessionId === correlation.sessionId && turnId === correlation.turnId,
+      deliver: (_sessionId, _turnId, inject) => {
+        if (offered) return;
+        offered = true;
+        inject({
+          key: 'steer-1',
+          text: steer,
+          canDispatch: () => true,
+          onNotDispatched: () => {},
+          onUnconfirmed: () => {},
+          onDispatched: async (persistMemory) => {
+            await persistMemory();
+            placed.push('steer-1');
+          },
+        });
+      },
+    });
+    try {
+      const agent = await agentFor(engine, model, {
+        memoryAdapter: storage,
+        tools: [probe()],
+        hooks: { beforeToolCall: async () => true },
+      });
+      await runWithAuthorizedTurnCorrelation(correlation, async () => {
+        const result = await agent.streamText('FIRST_QUESTION', turn);
+        await drain(result);
+        await result.text;
+      });
+    } finally {
+      unregister();
+    }
+    // (a) The model call after the tool result reads the steer.
+    expect(JSON.stringify(calls[0]?.prompt)).not.toContain(steer);
+    expect(JSON.stringify(calls[1]?.prompt)).toContain(steer);
+    expect(placed).toEqual(['steer-1']);
+    // (b) It is stored once, under its inbox identity.
+    const stored = await storage.getMessages('owner', 'conversation');
+    expect(
+      stored.filter((message) => JSON.stringify(message).includes(steer)),
+    ).toEqual([
+      expect.objectContaining({
+        id: 'inbox-steer:conversation:steer-1',
+        role: 'user',
+        parts: [{ type: 'text', text: steer }],
+      }),
+    ]);
+    // (c) The next turn's history carries it.
+    const next = scriptedModel();
+    const reader = await agentFor(engine, next.model, {
+      memoryAdapter: storage,
+    });
+    const second = await reader.streamText('NEXT_QUESTION', turn);
+    await drain(second);
+    await second.text;
+    expect(JSON.stringify(next.calls[0]?.prompt)).toContain(steer);
   },
 );

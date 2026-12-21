@@ -982,8 +982,11 @@ async function runStationLoop(
     );
     const turnContextTokens = inspect ? Math.ceil(composed.addedLength / 4) : 0;
     let promptTokens: ConversationPromptTokenBreakdown | undefined;
+    // A dispatched steer is stored through this turn's staged store, so the
+    // next turn's history carries it (in a durable turn, it is staged with
+    // the response and flushed after the terminal summary).
     const prepare = createInboxStepPreparation(call.prepareStep, {
-      memory: undefined,
+      memory: target?.memory,
       userId: call.userId,
       conversationId: call.conversationId,
     });
