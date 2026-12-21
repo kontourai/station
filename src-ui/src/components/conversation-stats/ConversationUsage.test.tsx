@@ -2,6 +2,8 @@
 import type { ThreadUsageTree } from '@kontourai/station-contracts/thread-usage-tree';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, test } from 'vitest';
+import { setShowEstimatedCosts } from '../../lib/cost-formatting';
+import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { ConversationUsage } from './ConversationUsage';
 
 test('chat Usage exposes the same cache split and child totals in the chart and tables', () => {
@@ -158,4 +160,36 @@ test('engine changes keep each engine’s own cache-inclusive interpretation', (
   expect(table.getByRole('row', { name: 'Codex 790' })).toBeTruthy();
   expect(screen.getByText('Reported by engine')).toBeTruthy();
   expect(screen.queryByText('1,055')).toBeNull();
+});
+
+test('hidden estimates stay distinct from zero reported cost in the chat summary', () => {
+  const previous = deviceSettingsStore.get('showEstimatedCosts');
+  const stats = { modelId: 'sonnet', turns: 2, toolCalls: 0, estimatedCost: 0 };
+  try {
+    setShowEstimatedCosts(false);
+    const { rerender } = render(
+      <ConversationUsage stats={stats} retryTree={() => {}} />,
+    );
+    expect(screen.getByText('Cost').nextElementSibling?.textContent).toBe(
+      'Estimates hidden',
+    );
+    expect(screen.queryByText('Cost per turn')).toBeNull();
+    rerender(
+      <ConversationUsage
+        stats={{
+          ...stats,
+          measurement: { source: 'engine-events', provider: 'codex' },
+        }}
+        retryTree={() => {}}
+      />,
+    );
+    expect(screen.getByText('Cost').nextElementSibling?.textContent).toBe(
+      '$0.0000',
+    );
+    expect(
+      screen.getByText('Cost per turn').nextElementSibling?.textContent,
+    ).toBe('$0.0000');
+  } finally {
+    act(() => setShowEstimatedCosts(previous));
+  }
 });

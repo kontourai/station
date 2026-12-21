@@ -4,14 +4,14 @@
   place-items: center;
   flex: 0 0 auto;
   /* Keep the rounded 100% inside the stroke as text scales. */
-  inline-size: max(var(--st-touch), 3.75em);
-  block-size: max(var(--st-touch), 3.75em);
+  --meter-size: max(var(--st-touch), 3.75 * var(--k-text-sm));
+  inline-size: var(--meter-size);
+  block-size: var(--meter-size);
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
   color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
   font-variant-numeric: tabular-nums;
 }
 .context-meter__ring {
@@ -34,6 +34,7 @@
 }
 .context-meter__value {
   position: relative;
+  font-size: var(--k-text-sm);
 }
 .context-meter:focus-visible {
   outline: 2px solid var(--k-focus);

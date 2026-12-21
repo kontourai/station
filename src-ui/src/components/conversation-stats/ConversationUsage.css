@@ -11,9 +11,89 @@
   margin: 0;
 }
 
+.conversation-usage__counts,
+.conversation-usage__summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--k-space-2);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.conversation-usage__counts dt,
+.conversation-usage__summary dt {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.conversation-usage__summary dd {
+  margin: 0;
+  font-size: var(--k-text-lg);
+  font-weight: 600;
+}
+
+.conversation-usage__costs {
+  grid-column: 1 / -1;
+}
+
+.conversation-usage__costs dd {
+  font-size: var(--k-text-sm);
+}
+
+.conversation-usage__counts > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--k-space-1);
+}
+
+.conversation-usage__counts dd {
+  margin: 0;
+  font-weight: 600;
+  font-size: var(--k-text-sm);
+}
+
 .conversation-usage summary {
-  align-content: center;
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-1);
   cursor: pointer;
+  list-style: none;
+}
+
+.conversation-usage summary::-webkit-details-marker {
+  display: none;
+}
+
+.conversation-usage summary svg {
+  flex: none;
+  color: var(--k-text-muted);
+}
+
+.conversation-usage details:not([open]) > summary svg {
+  transform: rotate(-90deg);
+}
+
+.conversation-usage__model {
+  border-block-start: 1px solid var(--k-line);
+}
+
+.conversation-usage__model summary span {
+  margin-inline-start: auto;
+  padding-inline-start: var(--k-space-2);
+  color: var(--k-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.conversation-usage__model textarea {
+  inline-size: 100%;
+  field-sizing: content;
+  max-block-size: 10lh;
+  resize: none;
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
 }
 
 .conversation-usage summary,
@@ -21,11 +101,13 @@
   min-block-size: var(--st-touch);
 }
 
+.conversation-usage__display .button {
+  flex: 1;
+}
+
 .conversation-usage__display [aria-pressed="true"] {
   border-color: var(--st-accent);
   background: var(--st-hover);
-  box-shadow: inset 0 -2px var(--st-accent);
-  font-weight: 600;
 }
 
 .conversation-usage__display {
@@ -45,6 +127,13 @@
 .conversation-usage .usage-chart__mark .usage-chart__track {
   grid-column: 1 / -1;
   grid-row: 2;
+}
+
+.conversation-usage__split + dl dt .usage-chart__bar {
+  display: inline-block;
+  inline-size: var(--k-space-2);
+  block-size: var(--k-space-2);
+  margin-inline-end: var(--k-space-1);
 }
 
 .conversation-usage .usage-chart__bar[data-color="1"] {

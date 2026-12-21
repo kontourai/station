@@ -170,6 +170,35 @@ test('large text keeps a full ring and long model usage readable in a narrow pan
     const panel = page.getByRole('main');
     const fits = () => panel.evaluate((el) => el.scrollWidth <= el.clientWidth);
     expect.soft(await fits()).toBe(true);
+    const model = page.locator('summary').filter({ hasText: 'Model' });
+    const id = 'local-model-' + 'abcdef1234567890'.repeat(8);
+    const name = model.getByText(id);
+    expect(
+      await name.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return (
+          el.scrollWidth > el.clientWidth &&
+          style.textOverflow === 'ellipsis' &&
+          style.whiteSpace === 'nowrap'
+        );
+      }),
+    ).toBe(true);
+    expect((await model.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await model.tap();
+    const fullId = page.getByRole('textbox', { name: 'Model ID' });
+    expect(await fullId.inputValue()).toBe(id);
+    await model.press('Tab');
+    expect(
+      await fullId.evaluate((el: HTMLTextAreaElement) => [
+        el === document.activeElement,
+        el.readOnly,
+        el.selectionStart,
+        el.selectionEnd,
+      ]),
+    ).toEqual([true, true, 0, id.length]);
+    expect(await fits()).toBe(true);
+    await model.press('Space');
+    expect(await fullId.isVisible()).toBe(false);
     await page.getByRole('button', { name: 'Table' }).tap();
     const split = page.getByRole('table', { name: 'Token split' });
     const tokens = split.getByRole('cell', { name: '10,240,000' });
