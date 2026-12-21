@@ -5882,6 +5882,14 @@ reject with `StationHttpError` on a non-2xx response or when the success
 envelope omits `data`. A refused response cannot confirm
 a decision even if its body claims success.
 
+When readiness setup returns `no-cli`, the Project needs a local
+`@kontourai/veritas` executable even if it already has a `.veritas/` folder.
+The optional `command` is an installation suggestion for the Project's
+package manager. The Readiness pane offers **Copy command** and, for a
+matching Project with terminal access, **Open project terminal**. Opening
+the terminal runs no installation. After installing, choose **Retry setup**
+and confirm. Station uses the local CLI and preserves an existing workspace.
+
 `TrustBundleSourceVM` distinguishes `workspace`, `station-home` and
 `veritas-evidence`. The [report service](../../src-server/services/evidence/trust-bundle-service.ts)
 resolves the first matching ID in inventory order, checking the workspace,

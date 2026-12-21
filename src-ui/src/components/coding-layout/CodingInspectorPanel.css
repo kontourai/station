@@ -21,40 +21,11 @@
   justify-content: center;
 }
 
-/* The copy-command fallback's "why" — muted so the command stays the focus. */
 .coding-inspector__cta-note {
   margin: 0;
   color: var(--text-secondary);
   font-size: var(--k-text-sm);
   line-height: 1.5;
-}
-
-.coding-inspector__cta-action {
-  min-height: var(--touch-target-min, 0px);
-  border: 1px solid var(--accent-primary);
-  background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
-  color: var(--text-primary);
-  border-radius: 999px;
-  padding: 6px 14px;
-  font-size: var(--st-body);
-  cursor: pointer;
-}
-
-.coding-inspector__cta-action:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent-primary) 22%, transparent);
-}
-
-.coding-inspector__cta-action:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* archive#3341: the refused-clipboard colour, paired with this button's own
-   class. This stylesheet is injected as its own chunk AFTER the entry sheet, so
-   a bare `.copy-affordance--failed` there loses the same-specificity tie. */
-.coding-inspector__cta-action.copy-affordance--failed {
-  border-color: var(--status-error);
-  color: var(--status-error);
 }
 
 .coding-inspector__cta-link {
@@ -70,19 +41,6 @@
 
 .coding-inspector__cta-link:hover {
   color: var(--text-primary);
-}
-
-.coding-inspector__cta-command {
-  display: block;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--bg-primary);
-  border: 1px solid var(--border-primary);
-  color: var(--text-primary);
-  font-family: var(--font-mono);
-  font-size: var(--k-text-sm);
-  overflow-wrap: anywhere;
-  hyphens: none;
 }
 
 .coding-inspector__cta-error {

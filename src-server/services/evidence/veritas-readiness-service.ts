@@ -42,6 +42,7 @@ import {
 } from '../../telemetry/metrics.js';
 import { childProcessEnvironment } from '../../utils/child-process-environment.js';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
+import { readPackageScripts } from '../terminal/terminal-command-programs.js';
 import {
   remapGeneratedArtifactReference,
   workspaceRelativePath,
@@ -368,24 +369,26 @@ export class VeritasReadinessService {
 
   /**
    * Scaffold a Veritas workspace via `veritas init --root <cwd> --non-interactive`.
-   * Safe + idempotent: if `.veritas/` is already present we short-circuit to
-   * `already-initialized` without shelling out. If no veritas CLI is resolvable
-   * from the workspace we report `no-cli` so the caller can degrade to a
-   * copyable command + docs link rather than faking a one-click. Never throws
-   * for the not-configured cases — only a hard CLI failure throws (VeritasCliError).
+   * A local CLI is also required to read an existing workspace. Offer the
+   * Project's install command when it is missing, never a temporary npx run.
    */
   async initWorkspace(cwd: string): Promise<ReadinessInitResult> {
-    if (existsSync(join(cwd, '.veritas'))) {
-      veritasReadinessInits.add(1, { outcome: 'already-initialized' });
-      return { outcome: 'already-initialized' };
-    }
     const cliPath = resolveVeritasBin(cwd);
     if (!cliPath) {
       veritasReadinessInits.add(1, { outcome: 'no-cli' });
+      const { packageManager } = await readPackageScripts(cwd);
+      const install = packageManager === 'npm' ? 'install' : 'add';
+      const root =
+        packageManager === 'pnpm' &&
+        existsSync(join(cwd, 'pnpm-workspace.yaml'));
       return {
         outcome: 'no-cli',
-        command: 'npx veritas init --non-interactive',
+        command: `${packageManager} ${install} ${root ? '-w ' : ''}-D @kontourai/veritas`,
       };
+    }
+    if (existsSync(join(cwd, '.veritas'))) {
+      veritasReadinessInits.add(1, { outcome: 'already-initialized' });
+      return { outcome: 'already-initialized' };
     }
     const args = ['init', '--root', cwd, '--non-interactive'];
     let result: VeritasCliResult;

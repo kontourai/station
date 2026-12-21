@@ -215,14 +215,17 @@ describe('veritas readiness routes', () => {
     const service = createMockService({
       initWorkspace: vi
         .fn()
-        .mockResolvedValue({ outcome: 'no-cli', command: 'npx veritas init' }),
+        .mockResolvedValue({
+          outcome: 'no-cli',
+          command: 'npm install -D @kontourai/veritas',
+        }),
     });
     const { app } = createApp(service);
     const body = await readJson(
       await post(app, '/api/projects/dev/readiness/init'),
     );
     expect(body.data.outcome).toBe('no-cli');
-    expect(body.data.command).toContain('veritas init');
+    expect(body.data.command).toBe('npm install -D @kontourai/veritas');
   });
 
   test('POST /init maps a CLI failure to 502', async () => {

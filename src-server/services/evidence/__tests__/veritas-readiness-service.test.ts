@@ -272,8 +272,41 @@ describe('VeritasReadinessService.initWorkspace', () => {
     const service = new VeritasReadinessService({ runCli });
     const result = await service.initWorkspace(cwd);
     expect(result.outcome).toBe('no-cli');
-    expect(result.command).toContain('veritas init');
+    expect(result.command).toBe('npm install -D @kontourai/veritas');
     expect(runCli).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['pnpm@11.25.0', 'pnpm add -D'],
+    ['yarn@4.2.0', 'yarn add -D'],
+    ['bun@1.2.0', 'bun add -D'],
+    ['unexpected', 'npm install -D'],
+  ])(
+    'an existing .veritas without a CLI needs a local install (%s)',
+    async (packageManager, install) => {
+      const cwd = makeWorkspace({ cliBin: false, record: null });
+      writeFileSync(
+        join(cwd, 'package.json'),
+        JSON.stringify({ packageManager }),
+      );
+      const runCli = stubRunner({ stdout: '' });
+      const service = new VeritasReadinessService({ runCli });
+      expect(await service.initWorkspace(cwd)).toEqual({
+        outcome: 'no-cli',
+        command: `${install} @kontourai/veritas`,
+      });
+      expect(runCli).not.toHaveBeenCalled();
+    },
+  );
+
+  test('the pnpm workspace root needs explicit root installation', async () => {
+    const cwd = makeWorkspace({ cliBin: false, record: null });
+    writeFileSync(join(cwd, 'pnpm-lock.yaml'), '');
+    writeFileSync(join(cwd, 'pnpm-workspace.yaml'), 'packages: []');
+    expect(await new VeritasReadinessService().initWorkspace(cwd)).toEqual({
+      outcome: 'no-cli',
+      command: 'pnpm add -w -D @kontourai/veritas',
+    });
   });
 
   test('a non-zero init exit surfaces a VeritasCliError', async () => {
@@ -642,14 +675,22 @@ describe.skipIf(!process.env.VERITAS_READINESS_E2E_BIN)(
         ],
         { cwd },
       );
+      const service = new VeritasReadinessService();
+      expect(await service.initWorkspace(cwd)).toEqual({
+        outcome: 'no-cli',
+        command: 'npm install -D @kontourai/veritas',
+      });
+      expect(existsSync(join(cwd, '.veritas'))).toBe(false);
       const binDir = join(cwd, 'node_modules', '.bin');
       mkdirSync(binDir, { recursive: true });
       symlinkSync(
         resolve(bin),
         join(binDir, process.platform === 'win32' ? 'veritas.cmd' : 'veritas'),
       );
-      const service = new VeritasReadinessService();
       expect(await service.initWorkspace(cwd)).toEqual({ outcome: 'created' });
+      expect(await service.initWorkspace(cwd)).toEqual({
+        outcome: 'already-initialized',
+      });
       execGitSync(['add', '-A'], { cwd });
 
       const snapshot = await service.getReadiness(cwd);

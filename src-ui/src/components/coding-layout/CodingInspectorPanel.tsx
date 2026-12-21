@@ -1,22 +1,27 @@
-import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   type ReadinessInitResultVM,
   useInitFlowMutation,
   useInitReadinessMutation,
 } from '@kontourai/station-sdk';
-import { useEffect, useState } from 'react';
-import { copyToClipboard } from '../../lib/clipboard';
+import { type ReactNode, useState } from 'react';
+import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
+import { useShowSurface } from '../../contexts/useShowSurface';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { viewerTerminalAuthority } from '../../workspace-panes/relatedTerminalSessions';
+import { useDockProject } from '../../workspace-panes/useDockProject';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import {
   type WorkflowPlanArtifact,
   WorkflowPlanPanel,
 } from '../flow/WorkflowPlanPanel';
+import { FolderGlyph, TerminalGlyph } from '../icons/Glyph';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { ReadinessPanel } from '../readiness/ReadinessPanel';
 import { Empty } from '../state';
+import { TerminalCommandCard } from '../TerminalCommandCard';
 import { TrustPanel } from '../trust/TrustPanel';
+import { requestProjectShell } from './terminalShellRequest';
 import './CodingInspectorPanel.css';
 
 const FLOW_DOCS_URL = 'https://kontourai.io/flow';
@@ -38,8 +43,7 @@ function SetupCta({
   pending,
   error,
   docsUrl,
-  command,
-  commandNote,
+  children,
 }: {
   label: string;
   helper?: string;
@@ -52,72 +56,25 @@ function SetupCta({
   pending?: boolean;
   error?: string | null;
   docsUrl: string;
-  /** When set, show a copyable command instead of a one-click action. */
-  command?: string;
-  /**
-   * Why the copy-command fallback exists instead of the one-click action, so
-   * the bare command does not read as an instruction to leave the app for a
-   * terminal the reader may not have open.
-   */
-  commandNote?: string;
+  children?: ReactNode;
 }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>(
-    'idle',
-  );
-  useEffect(() => {
-    if (copyState === 'idle') return;
-    const t = window.setTimeout(() => setCopyState('idle'), 1500);
-    return () => window.clearTimeout(t);
-  }, [copyState]);
 
   return (
     <div className="coding-inspector__cta">
-      {command && (
-        <>
-          {commandNote && (
-            <p className="coding-inspector__cta-note">{commandNote}</p>
-          )}
-          <code className="coding-inspector__cta-command">{command}</code>
-        </>
-      )}
+      {children}
       <ActionRow
         overflowLabel="More setup actions"
         primary={
-          command ? (
-            <button
-              type="button"
-              className={`coding-inspector__cta-action${
-                copyState === 'failed' ? ' copy-affordance--failed' : ''
-              }`}
-              title={
-                copyState === 'failed'
-                  ? `${currentDeviceNoun().sentenceStart} refused clipboard access — select the command above to copy it manually.`
-                  : undefined
-              }
-              onClick={() => {
-                void copyToClipboard(command).then((copied) => {
-                  setCopyState(copied ? 'copied' : 'failed');
-                });
-              }}
+          confirmation && (
+            <Button
+              variant="primary"
+              onClick={() => setConfirmOpen(true)}
+              pending={pending}
+              pendingLabel="Working…"
             >
-              {copyState === 'copied'
-                ? 'Copied'
-                : copyState === 'failed'
-                  ? "Can't copy"
-                  : 'Copy command'}
-            </button>
-          ) : (
-            confirmation && (
-              <Button
-                variant="primary"
-                onClick={() => setConfirmOpen(true)}
-                pending={pending}
-                pendingLabel="Working…"
-              >
-                {label}
-              </Button>
-            )
+              {label}
+            </Button>
           )
         }
         secondary={
@@ -127,7 +84,7 @@ function SetupCta({
             target="_blank"
             rel="noreferrer"
           >
-            {command ? 'Docs' : (helper ?? 'Learn more')}
+            {helper ?? 'Learn more'}
           </a>
         }
       />
@@ -208,10 +165,73 @@ export function WorkflowPlanInspectorContent({
   );
 }
 
+function VeritasInstall({
+  projectId,
+  projectSlug,
+  command,
+}: {
+  projectId: string;
+  projectSlug: string;
+  command?: string;
+}) {
+  const dock = useDockProject();
+  const { observation } = useAuthorityPersistence();
+  const showSurface = useShowSurface();
+  const canOpen =
+    !dock.pending &&
+    dock.projectId === projectId &&
+    dock.projectSlug === projectSlug &&
+    viewerTerminalAuthority(observation) === 'operate';
+  // Older hosts suggested a temporary, unscoped npx package.
+  const install =
+    command &&
+    /^(npm install|pnpm add( -w)?|yarn add|bun add) -D @kontourai\/veritas$/.test(
+      command,
+    );
+  return (
+    <>
+      <p className="coding-inspector__cta-note">
+        {install
+          ? 'Install Veritas in the project, then retry setup.'
+          : 'Add @kontourai/veritas as a development dependency in this project, then retry setup.'}
+      </p>
+      {install && (
+        <TerminalCommandCard
+          label={
+            <>
+              <FolderGlyph /> {projectSlug}
+            </>
+          }
+          command={command}
+          action={
+            canOpen ? (
+              <Button
+                variant="ghost"
+                aria-label="Open project terminal"
+                title="Open project terminal"
+                onClick={() => {
+                  requestProjectShell(projectSlug);
+                  showSurface('coding:terminal', undefined, {
+                    region: 'bottom',
+                  });
+                }}
+              >
+                <TerminalGlyph />
+              </Button>
+            ) : undefined
+          }
+        />
+      )}
+    </>
+  );
+}
+
 export function ReadinessInspectorContent({
   projectSlug,
+  projectId,
 }: {
   projectSlug: string;
+  projectId: string;
 }) {
   const initReadiness = useInitReadinessMutation(projectSlug);
   const result = initReadiness.data as ReadinessInitResultVM | undefined;
@@ -220,33 +240,31 @@ export function ReadinessInspectorContent({
   return (
     <ReadinessPanel
       projectSlug={projectSlug}
-      renderSetup={() =>
-        noCli ? (
-          <SetupCta
-            key={projectSlug}
-            label="Set up readiness"
-            docsUrl={VERITAS_DOCS_URL}
-            command={result?.command ?? 'npx veritas init --non-interactive'}
-            commandNote="The Veritas CLI isn't installed here. Run this in the project; it downloads the CLI and writes a .veritas/ folder."
-          />
-        ) : (
-          <SetupCta
-            key={projectSlug}
-            label="Set up readiness"
-            helper="What is Veritas?"
-            docsUrl={VERITAS_DOCS_URL}
-            pending={initReadiness.isPending}
-            error={setupError(initReadiness.error, 'set up readiness')}
-            confirmation={{
-              title: 'Set up merge readiness?',
-              message:
-                'Runs `veritas init`, which writes a .veritas/ folder to your project.',
-              confirmLabel: 'Set up',
-              onConfirm: () => initReadiness.mutate(),
-            }}
-          />
-        )
-      }
+      renderSetup={() => (
+        <SetupCta
+          key={projectSlug}
+          label={noCli ? 'Retry setup' : 'Set up readiness'}
+          helper={noCli ? 'Docs' : 'What is Veritas?'}
+          docsUrl={VERITAS_DOCS_URL}
+          pending={initReadiness.isPending}
+          error={setupError(initReadiness.error, 'set up readiness')}
+          confirmation={{
+            title: 'Set up merge readiness?',
+            message:
+              'Runs `veritas init` if the project needs a .veritas/ folder.',
+            confirmLabel: 'Set up',
+            onConfirm: () => initReadiness.mutate(),
+          }}
+        >
+          {noCli && (
+            <VeritasInstall
+              projectId={projectId}
+              projectSlug={projectSlug}
+              command={result.command}
+            />
+          )}
+        </SetupCta>
+      )}
     />
   );
 }

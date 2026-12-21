@@ -354,25 +354,41 @@ test.describe('Review stack — setup CTA (not configured)', () => {
   }) => {
     await page.setViewportSize({ width: 320, height: 700 });
     await seedCommonRoutes(page, { withChat: false });
-    await seedInspectorConfig(page, {
-      readiness: { configured: false, reason: 'no-veritas-dir' },
-    });
-    const command = 'npx veritas init --non-interactive';
+    const command = 'pnpm add -w -D @kontourai/veritas';
+    const readiness = { configured: false, reason: 'no-veritas-dir' };
+    await seedInspectorConfig(page, { readiness });
+    let writes = 0;
     await page.route('**/api/projects/dev/readiness/init', (route) => {
       expect(route.request().method()).toBe('POST');
+      writes++;
+      if (writes === 2) Object.assign(readiness, READINESS_SNAPSHOT);
       return route.fulfill({
-        json: { success: true, data: { outcome: 'no-cli', command } },
+        json: {
+          success: true,
+          data:
+            writes === 1
+              ? { outcome: 'no-cli', command }
+              : { outcome: 'created' },
+        },
       });
     });
     await openReviewStack(page);
     await selectCodingPane(page, 'Readiness');
     await page.getByRole('button', { name: 'Set up readiness' }).click();
     await page.getByRole('button', { name: 'Set up', exact: true }).click();
-    await expect(page.getByText(command, { exact: true })).toBeVisible();
+    const code = page.getByText(command, { exact: true });
+    await expect(code).toBeVisible();
+    expect(await contrastRatio(code)).toBeGreaterThanOrEqual(4.5);
+    expect(
+      await code.evaluate(
+        (e) => e.parentElement!.scrollWidth - e.parentElement!.clientWidth,
+      ),
+    ).toBe(0);
     const panel = page.getByRole('region', { name: 'Merge readiness' });
     for (const control of [
       panel.getByRole('link', { name: 'Docs' }),
       panel.getByRole('button', { name: 'Copy command' }),
+      panel.getByRole('button', { name: 'Retry setup' }),
     ]) {
       await expect(control).toBeVisible();
       const box = await control.boundingBox();
@@ -380,6 +396,12 @@ test.describe('Review stack — setup CTA (not configured)', () => {
         MIN_TOUCH_TARGET_PX,
       );
     }
+    expect(writes).toBe(1);
+    await panel.getByRole('button', { name: 'Retry setup' }).click();
+    await page.getByRole('button', { name: 'Set up', exact: true }).click();
+    await expect(panel.getByText('npm test', { exact: true })).toBeVisible();
+    expect(writes).toBe(2);
+    await expect(code).toHaveCount(0);
   });
 });
 
