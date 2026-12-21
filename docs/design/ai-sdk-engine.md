@@ -198,10 +198,11 @@ before.
 
 The journal is only active inside a durable turn. Outside one,
 `currentAgentTurn()` is undefined and the proxy writes straight through
-(durable-agent-memory.ts, lines 94–95), and `durable-station-agent` is a
-Feature Preview ([station-runtime.ts](../../src-server/runtime/bootstrap/station-runtime.ts),
-lines 5266–5271). An engine that relied on the journal would lose
-conversation history whenever that preview is off. The journal also records
+(durable-agent-memory.ts, lines 94–95), and the journal is the default-off
+`durableStationAgent` setting
+([station-runtime.ts](../../src-server/runtime/bootstrap/station-runtime.ts)).
+An engine that relied on the journal would lose conversation history whenever
+that setting is off. The journal also records
 model tapes and entries, not the stored `UIMessage` form the UI and
 `getMessages` read.
 

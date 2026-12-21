@@ -116,7 +116,7 @@ windows do not establish bounded disk usage. Current host authorization and
 callback quiescence still govern effects and explicit cancellation.
 
 Station also adopts the root's separately versioned agent-turn journal behind
-the off-by-default **Crash-durable Station Agent** preview. The
+the off-by-default **Crash-durable Station Agent** setting. The
 [owner](../../../src-server/runtime/agents/durable-agent-owner.ts) fences
 recovery; [recovery composition](../../../src-server/runtime/agents/durable-agent-recovery.ts)
 reinstates current Session authorization, native authority, approval wait and

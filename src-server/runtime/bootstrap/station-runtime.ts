@@ -255,6 +255,10 @@ import {
 } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   liftChatServerLogApprovalChoice,
+  keepRetiredPreviewSetting,
+  liftRetiredPreviewChoice,
+  RETIRED_PREVIEW_SETTINGS,
+  retiredPreviewSetting,
   settleRetiredLanListenerChoice,
   settleRetiredPreviewChoice,
 } from '../../services/feature-previews/retired-preview-choices.js';
@@ -1161,13 +1165,8 @@ export class StationRuntime {
     toolFamiliesEnabled: () => true,
     resolveBoundToolPolicy: (input) =>
       this.resolveExternalPreToolPolicy(input, 'authentic'),
-    boundToolsEpoch: () =>
-      this.featurePreviews.generation('codex-bound-browser-device-tools'),
-    boundToolsEnabled: () =>
-      this.codexBoundToolsPreview?.select({
-        enabled: () => true,
-        disabled: () => false,
-      }) ?? false,
+    boundToolsEpoch: () => this.codexBoundToolsEpoch(),
+    boundToolsEnabled: () => this.codexBoundToolsEnabled(),
     createBoundTools: (input) =>
       createCodexBoundToolServer({
         ...input,
@@ -1589,7 +1588,32 @@ export class StationRuntime {
   private personalLanListeners = false;
   /** #6048: Connect a device's reachability fix; false in a hosted runtime. */
   private hostReachability = false;
-  private codexBoundToolsPreview?: FeaturePreviewSelector;
+  /** Never set on a hosted runtime, which offers no bound channel. */
+  private servesCodexBoundTools = false;
+  private codexBoundToolsSeen = { value: false, epoch: 0 };
+  /** The `codexBoundTools` setting (was a Feature Preview), read now. */
+  private codexBoundToolsEnabled(): boolean {
+    return (
+      this.servesCodexBoundTools &&
+      retiredPreviewSetting(
+        () => this.configLoader.readAppConfigSync(),
+        'codexBoundTools',
+      )()
+    );
+  }
+  /**
+   * Advances whenever a read finds the setting changed, so a binding made
+   * before a change is retired even if the setting is back on.
+   */
+  private codexBoundToolsEpoch(): number {
+    const value = this.codexBoundToolsEnabled();
+    if (value !== this.codexBoundToolsSeen.value)
+      this.codexBoundToolsSeen = {
+        value,
+        epoch: this.codexBoundToolsSeen.epoch + 1,
+      };
+    return this.codexBoundToolsSeen.epoch;
+  }
   private coordinatorSessionPreview?: FeaturePreviewSelector;
   /** #6067: default orchestration tools; never bound on a hosted Station. */
   private stationDefaultToolsPreview?: FeaturePreviewSelector;
@@ -2434,12 +2458,16 @@ export class StationRuntime {
         !isHostedTenantExecutionRequired() &&
         !loadHostedTenantRegistryFromEnvironment()
       ) {
-        this.codexBoundToolsPreview = this.featurePreviews.bind({
-          id: 'codex-bound-browser-device-tools',
-          label: 'Codex browser and device tools',
-          description:
-            'Let Codex Sessions use authorized browser and device tools through a bound channel. New Sessions also get Station Control there instead of a header token, adding about 110 KB of tool definitions to each thread.',
-        });
+        this.servesCodexBoundTools = true;
+        keepRetiredPreviewSetting(
+          this.featurePreviews,
+          {
+            id: 'codex-bound-browser-device-tools',
+            label: 'Codex browser and device tools',
+            settingsPlace: 'Agent runs',
+          },
+          () => this.codexBoundToolsEnabled(),
+        );
       }
       // Journal consumers wire after the quarantine notice: the runtime must
       // report a recorded corruption before anything asks the store for more
@@ -4491,6 +4519,28 @@ export class StationRuntime {
   }
 
   /**
+   * The `durableStationAgent` setting (was the `durable-station-agent`
+   * preview), read at every turn start and recovery. Its catalog entry
+   * follows the setting for clients that read it.
+   */
+  private durableStationAgentEnabled(): () => boolean {
+    const enabled = retiredPreviewSetting(
+      () => this.configLoader.readAppConfigSync(),
+      'durableStationAgent',
+    );
+    keepRetiredPreviewSetting(
+      this.featurePreviews,
+      {
+        id: 'durable-station-agent',
+        label: 'Crash-durable Station Agent',
+        settingsPlace: 'Agent runs',
+      },
+      enabled,
+    );
+    return enabled;
+  }
+
+  /**
    * Wi-Fi connections graduated into `lanListenerEnabled` on 2026-12-21.
    * The retired `lan-listener` preview kept the listener closed while it was
    * off, so a home without a saved "on" turns the setting off once before
@@ -5299,11 +5349,7 @@ export class StationRuntime {
               : undefined,
           pluginGatewaySource: this.pluginGatewaySource,
           resolvePluginGateways: this.resolvePluginGateways,
-          codexBoundToolsEnabled: () =>
-            this.codexBoundToolsPreview?.select({
-              enabled: () => true,
-              disabled: () => false,
-            }) ?? false,
+          codexBoundToolsEnabled: () => this.codexBoundToolsEnabled(),
           // The adapter's own admission question, so the families line in
           // the instructions and the credential's listing agree.
           codexToolFamiliesAdmitted: (threadId, eligible) =>
@@ -5343,12 +5389,7 @@ export class StationRuntime {
               return undefined;
             }
           },
-          durableAgentPreview: this.featurePreviews.bind({
-            id: 'durable-station-agent',
-            label: 'Crash-durable Station Agent',
-            description:
-              'Keep Station Agent text turns running after disconnect and resume recorded model and tool steps after restart. Stop still cancels.',
-          }),
+          durableAgentEnabled: this.durableStationAgentEnabled(),
           credentialProfileRecoveryAdapter:
             this.connectionService.createCredentialProfileRecoveryAdapter(
               credentialRecoveryRuntimeConnectionId,
@@ -5449,6 +5490,21 @@ export class StationRuntime {
                 { error },
               );
             });
+            // Previews retired into default-off settings on 2026-12-21: a
+            // saved "on" turns its setting on once. A failure leaves the
+            // setting off until a later start carries it.
+            for (const [previewId, settingKey] of RETIRED_PREVIEW_SETTINGS)
+              await liftRetiredPreviewChoice(
+                projectHomeDir,
+                this.configLoader,
+                previewId,
+                settingKey,
+              ).catch((error: unknown) => {
+                this.logger.warn(
+                  'Could not carry a retired preview choice into its setting.',
+                  { error, previewId, settingKey },
+                );
+              });
           },
           startHealthChecks: () => this.startHealthChecks(),
           // archive#208: assign appConfig/framework/modelCatalog as soon as they're

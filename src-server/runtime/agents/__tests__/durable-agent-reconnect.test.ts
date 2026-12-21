@@ -197,7 +197,7 @@ it('a client reconnects through GET events and receives the detached durable Sta
     owner,
     adapter,
     orchestration: service,
-    preview: { select: (branches) => branches.enabled() },
+    enabled: () => true,
     approvalRegistry: ctx.approvalRegistry,
     agentSpecs: ctx.agentSpecs,
     toolNameMapping: ctx.toolNameMapping,

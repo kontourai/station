@@ -907,9 +907,10 @@ Known limits, recorded so they are not rediscovered:
   had a call waiting; the ones still on a chat are closed when they are
   answered or when that chat's default tools next ask.
 - **A Codex credential can be in process.** With the
-  `codex-bound-browser-device-tools` preview on, Codex is `bound` and its
+  `codexBoundTools` setting on (it replaced the
+  `codex-bound-browser-device-tools` preview), Codex is `bound` and its
   chats are asked as Claude Code's are. The Agent row cannot see that
-  preview and describes Codex as a header-credential engine.
+  setting and describes Codex as a header-credential engine.
 
 Why an Agent cannot attach Station Control (#6104) was not recorded when the
 rule was made. The reason below is **inferred**, not sourced: Station Control

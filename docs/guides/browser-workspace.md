@@ -59,7 +59,7 @@ The chip beside the address bar shows who is driving: **Agent** or **You**.
   `html_render` instead, where those tools are available.
 
 Codex Agents get the same tools when the **Codex browser and device tools**
-Feature Preview is on. See
+setting is on (**Settings → General → Agent runs**, off by default). See
 [Agent tools and approvals](../reference/browser-and-devices.md#agent-authority-and-human-input)
 for the full rules.
 

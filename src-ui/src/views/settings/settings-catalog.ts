@@ -706,6 +706,28 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['java jdk java_home android avdmanager emulator'],
     configKeys: ['javaHomePath'],
   },
+  // Retired Feature Previews that became settings (2026-12-21).
+  {
+    id: 'dynamic-route-publications',
+    title: 'Dynamic HTTPS routes',
+    section: 'host-runtime',
+    keywords: ['tailscale', 'approval origin', 'nearby', 'routes', 'https'],
+    configKeys: ['dynamicRoutePublications'],
+  },
+  {
+    id: 'local-v1-gateway',
+    title: 'Local API gateway',
+    section: 'host-runtime',
+    keywords: ['openai', 'anthropic', 'v1', 'inference', 'gateway', 'api'],
+    configKeys: ['localV1Gateway'],
+  },
+  {
+    id: 'member-passkeys',
+    title: 'Member passkeys',
+    section: 'host-runtime',
+    keywords: ['passkey', 'webauthn', 'sign in', 'accounts', 'members'],
+    configKeys: ['memberPasskeys'],
+  },
   // ── Sources (#2182) ─────────────────────────────────────────────────────
   // Where this Station gets agents, skills, plugins and layouts from. All
   // three were previously scattered through one undifferentiated card, so
@@ -962,6 +984,41 @@ const SETTINGS_CATALOG_SOURCE = [
     title: 'Review guide instructions',
     section: 'agent-runs',
     configKeys: ['reviewGuideInstructions'],
+  },
+  // Retired Feature Previews that became settings (2026-12-21).
+  {
+    id: 'codex-bound-browser-device-tools',
+    title: 'Codex browser and device tools',
+    section: 'agent-runs',
+    keywords: [
+      'codex',
+      'browser',
+      'device',
+      'bound channel',
+      'station control',
+    ],
+    configKeys: ['codexBoundTools'],
+  },
+  {
+    id: 'durable-station-agent',
+    title: 'Crash-durable Station Agent',
+    section: 'agent-runs',
+    keywords: ['durable', 'restart', 'resume', 'journal', 'disconnect'],
+    configKeys: ['durableStationAgent'],
+  },
+  {
+    id: 'peer-delegation-recovery',
+    title: 'Remote delegation recovery',
+    section: 'agent-runs',
+    keywords: ['paired station', 'delegation', 'recover', 'restart'],
+    configKeys: ['peerDelegationRecovery'],
+  },
+  {
+    id: 'fleet-consumer-probes',
+    title: 'Check fleet models before use',
+    section: 'agent-runs',
+    keywords: ['fleet', 'probe', 'peer model', 'contributed model'],
+    configKeys: ['fleetConsumerProbes'],
   },
   // ── Chat (#2144 decision 2) ──────────────────────────────────────────────
   // These two MOVED here from 'appearance'. Their ids are unchanged, so every

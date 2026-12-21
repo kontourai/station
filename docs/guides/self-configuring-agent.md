@@ -1396,9 +1396,8 @@ Delivery depends on the engine:
   replaces the transcript with a fresh native session, Station prepares the
   guidance using the current Agent setting and sends it on the next turn.
   Delivery depends on the replacement engine receiving `station-control`.
-- Codex gets device guidance only while the `codex-bound-browser-device-tools`
-  preview is on and the bound channel offers `device_open`. With that preview
-  on, a Codex Session whose Station Control is not coordinator-derived is told
+- Codex gets device guidance only while the `codexBoundTools` setting is on
+  and the bound channel offers `device_open`. With that setting on, a Codex Session whose Station Control is not coordinator-derived is told
   the `bound` catalog its bound channel carries; otherwise the
   `delegated-custody` subset.
 - Claude is told to load the tools it names with ToolSearch only when the

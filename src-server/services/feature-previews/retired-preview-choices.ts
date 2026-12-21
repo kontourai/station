@@ -8,7 +8,10 @@
  */
 
 import type { AppConfig } from '@kontourai/station-contracts/config';
-import { featurePreviewStateStore } from './feature-preview-registry.js';
+import {
+  type FeaturePreviewRegistry,
+  featurePreviewStateStore,
+} from './feature-preview-registry.js';
 
 /**
  * Carries the retired `chat-server-log-approval` preview (owner decision
@@ -138,9 +141,59 @@ export function settleRetiredLanListenerChoice(
   );
 }
 
+/**
+ * Previews retired into default-off settings on 2026-12-21, each with the
+ * setting that carries its saved choice ({@link liftRetiredPreviewChoice}).
+ */
+export const RETIRED_PREVIEW_SETTINGS = [
+  ['codex-bound-browser-device-tools', 'codexBoundTools'],
+  ['durable-station-agent', 'durableStationAgent'],
+  ['peer-delegation-recovery', 'peerDelegationRecovery'],
+  ['fleet-consumer-probes', 'fleetConsumerProbes'],
+  ['dynamic-route-publications', 'dynamicRoutePublications'],
+  ['local-v1-gateway', 'localV1Gateway'],
+  ['member-passkeys', 'memberPasskeys'],
+] as const satisfies readonly (readonly [string, RetiredPreviewSettingKey])[];
+
 /** Boolean app settings that replaced a retired Feature Preview. */
 export type RetiredPreviewSettingKey = {
   [K in keyof AppConfig]-?: NonNullable<AppConfig[K]> extends boolean
     ? K
     : never;
 }[keyof AppConfig];
+
+/**
+ * A retired preview's setting, read now from `readAppConfig` (the effective
+ * config, read synchronously). Unreadable configuration reads as off.
+ */
+export function retiredPreviewSetting(
+  readAppConfig: () => Readonly<AppConfig>,
+  settingKey: RetiredPreviewSettingKey,
+): () => boolean {
+  return () => {
+    try {
+      return readAppConfig()[settingKey] === true;
+    } catch {
+      return false;
+    }
+  };
+}
+
+/**
+ * Keeps a retired preview in the catalog, read from the setting that replaced
+ * it, on a Station that serves the feature: clients released before the
+ * setting show the feature only while the catalog lists the preview as on,
+ * and current Settings shows the setting only where the entry appears.
+ */
+export function keepRetiredPreviewSetting(
+  registry: Pick<FeaturePreviewRegistry, 'keepGraduated'>,
+  entry: { id: string; label: string; settingsPlace: string },
+  enabled: () => boolean,
+): void {
+  registry.keepGraduated({
+    id: entry.id,
+    label: entry.label,
+    description: `Now a setting in Settings → ${entry.settingsPlace}. This switch can no longer be changed.`,
+    enabled,
+  });
+}

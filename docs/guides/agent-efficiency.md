@@ -84,7 +84,7 @@ Claude tool search needs no Station preview switch.
 Codex built-in Control and Knowledge credentials travel in private thread
 JSON-RPC configuration as HTTP headers. They stay outside spawn argv and retain
 **delegated-custody** assurance. With the **Codex browser and device tools**
-preview on, a new Codex Session's Control tools travel on its bound
+setting on, a new Codex Session's Control tools travel on its bound
 `dynamicTools` channel instead: no header token, the full catalog on every
 thread, and no family loading. Only Station's in-process credential supplies
 bound assurance; private delivery does not itself authorize browser or device
@@ -104,7 +104,7 @@ all of these hold:
   older, pre-release `0.167.0`, unreadable or unrecognised version keeps the
   static catalog;
 - Station Control travels on the header-token path. The bound catalog of the
-  **Codex browser and device tools** preview never has families. A
+  **Codex browser and device tools** setting never has families. A
   coordinator-derived Control server is on the header path, has a per-Session
   credential like any other, and is admitted;
 - the Session is not an adopted fork of a thread Station did not start.

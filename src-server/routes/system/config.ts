@@ -172,6 +172,16 @@ const STATION_SAFETY_KEYS = [
   // storage that every device of the chat can fetch.
   'chatHostImages',
   'chatServerLogApproval',
+  // Retired Feature Previews that became settings (2026-12-21): each spends
+  // credits, sends data off this Station, widens access or gives agents
+  // tools, so only the operator in person may change one.
+  'codexBoundTools',
+  'durableStationAgent',
+  'peerDelegationRecovery',
+  'fleetConsumerProbes',
+  'dynamicRoutePublications',
+  'localV1Gateway',
+  'memberPasskeys',
 ] satisfies readonly (keyof AppConfig)[];
 
 /**

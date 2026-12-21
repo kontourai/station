@@ -442,6 +442,33 @@
       "configKey": "javaHomePath"
     },
     {
+      "id": "dynamic-route-publications",
+      "label": "Dynamic HTTPS routes",
+      "help": "Station finds its Tailscale app and approval addresses live and names the app address in Nearby discovery.",
+      "scope": "station",
+      "section": "host-runtime",
+      "route": "/settings?view=host-runtime&highlight=dynamic-route-publications",
+      "configKey": "dynamicRoutePublications"
+    },
+    {
+      "id": "local-v1-gateway",
+      "label": "Local API gateway",
+      "help": "Clients on this computer with an inference credential can call your configured models in OpenAI or Anthropic format.",
+      "scope": "station",
+      "section": "host-runtime",
+      "route": "/settings?view=host-runtime&highlight=local-v1-gateway",
+      "configKey": "localV1Gateway"
+    },
+    {
+      "id": "member-passkeys",
+      "label": "Member passkeys",
+      "help": "Invited people with Station accounts can create an account, sign in and recover with a passkey.",
+      "scope": "station",
+      "section": "host-runtime",
+      "route": "/settings?view=host-runtime&highlight=member-passkeys",
+      "configKey": "memberPasskeys"
+    },
+    {
       "id": "registry-url",
       "label": "Registry URL",
       "help": "After a restart, Apps › Discover and the agent and skill catalogues load from here.",
@@ -744,6 +771,42 @@
       "section": "agent-runs",
       "route": "/settings?view=agent-runs&highlight=review-guide-instructions",
       "configKey": "reviewGuideInstructions"
+    },
+    {
+      "id": "codex-bound-browser-device-tools",
+      "label": "Codex browser and device tools",
+      "help": "New Codex Sessions can use Station browser and device tools, and get Station Control on the same channel.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=codex-bound-browser-device-tools",
+      "configKey": "codexBoundTools"
+    },
+    {
+      "id": "durable-station-agent",
+      "label": "Crash-durable Station Agent",
+      "help": "Station Agent text turns keep running after a disconnect and resume their recorded steps after a restart.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=durable-station-agent",
+      "configKey": "durableStationAgent"
+    },
+    {
+      "id": "peer-delegation-recovery",
+      "label": "Remote delegation recovery",
+      "help": "Requests sent to a paired Station are tracked, and an accepted result is recovered after a restart.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=peer-delegation-recovery",
+      "configKey": "peerDelegationRecovery"
+    },
+    {
+      "id": "fleet-consumer-probes",
+      "label": "Check fleet models before use",
+      "help": "Station sends a test request to a model another Station contributes before routing work to it.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=fleet-consumer-probes",
+      "configKey": "fleetConsumerProbes"
     },
     {
       "id": "chat-font-size",

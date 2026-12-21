@@ -416,6 +416,41 @@
       "default": false,
       "description": "Let agents on a personal Station ask in their active chat to read the server logs; the owner approves each request. Default off. A standing diagnostics-session grant is separate and unaffected."
     },
+    "codexBoundTools": {
+      "type": "boolean",
+      "default": false,
+      "description": "New Codex Sessions get authorized browser and device tools, and Station Control, through a bound channel. Default off. Replaced the codex-bound-browser-device-tools Feature Preview."
+    },
+    "durableStationAgent": {
+      "type": "boolean",
+      "default": false,
+      "description": "Station Agent text turns keep running after a disconnect and resume recorded steps after a restart. Default off. Replaced the durable-station-agent Feature Preview."
+    },
+    "peerDelegationRecovery": {
+      "type": "boolean",
+      "default": false,
+      "description": "Track portable requests sent to a paired Station and recover the accepted result after a restart. Default off. Replaced the peer-delegation-recovery Feature Preview."
+    },
+    "fleetConsumerProbes": {
+      "type": "boolean",
+      "default": false,
+      "description": "Send a test request to a peer-contributed model before routing work to it. Default off. Replaced the fleet-consumer-probes Feature Preview."
+    },
+    "dynamicRoutePublications": {
+      "type": "boolean",
+      "default": false,
+      "description": "Discover Tailscale app and approval origins live and include the app origin in Nearby discovery. Default off. Replaced the dynamic-route-publications Feature Preview."
+    },
+    "localV1Gateway": {
+      "type": "boolean",
+      "default": false,
+      "description": "Serve configured model routes to inference-scoped loopback clients. Default off. Replaced the local-v1-gateway Feature Preview."
+    },
+    "memberPasskeys": {
+      "type": "boolean",
+      "default": false,
+      "description": "Invited people with Station accounts can create an account, sign in and recover with a passkey. Default off. Replaced the member-passkeys Feature Preview."
+    },
     "mcpUiHost": {
       "type": "boolean",
       "description": "Render resolved MCP tool UIs in a sandboxed iframe (MCP Apps host). Default on."

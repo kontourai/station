@@ -220,7 +220,7 @@ export interface InitializeRuntimeDeps {
     | undefined
   >;
   resolvePluginGateways?: import('../../services/plugins/plugin-tool-gateway.js').ResolvePluginGateways;
-  /** `codex-bound-browser-device-tools` Feature Preview, read per Session start. */
+  /** The `codexBoundTools` setting (Codex browser and device tools), read per Session start. */
   codexBoundToolsEnabled?: () => boolean;
   /** #2376 slice 3: `CodexAdapter.toolFamiliesAdmitted`, read per Session start. */
   codexToolFamiliesAdmitted?: (
@@ -313,7 +313,8 @@ export interface InitializeRuntimeDeps {
   projectSessionContext?: ProjectSessionContextSource;
   /** #5068: a Project's coordinator effort, while its preview is on. */
   projectCoordinatorEffort?: (projectSlug: string) => string | undefined;
-  durableAgentPreview?: FeaturePreviewSelector;
+  /** The `durableStationAgent` setting; absent where Station does not offer it. */
+  durableAgentEnabled?: () => boolean;
   credentialProfileRecoveryAdapter?: CredentialProfileRecoveryAdapter;
   usageAggregator?: UsageAggregator;
   /** archive#3245: lifetime analytics' read of the orchestration substrate. */
@@ -1017,12 +1018,12 @@ export async function initializeRuntime(
   )
     deps.skillService.enableExperienceExecution?.();
 
-  if (deps.durableAgentPreview)
+  if (deps.durableAgentEnabled)
     configureDurableAgentRecovery({
       owner: durableOwner,
       adapter: stationAgentAdapter,
       orchestration: orchestrationService,
-      preview: deps.durableAgentPreview,
+      enabled: deps.durableAgentEnabled,
       conversationIdentity: (sessionId) =>
         orchestrationEventStore.conversationForSession(sessionId)
           ?.conversationId ?? sessionId,

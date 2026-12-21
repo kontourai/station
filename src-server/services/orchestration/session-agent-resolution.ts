@@ -137,7 +137,7 @@ interface SessionAgentResolverOptions {
     threadId: string,
     eligible?: boolean,
   ) => Promise<boolean>;
-  /** The `codex-bound-browser-device-tools` preview (Codex browser/device tools). */
+  /** The `codexBoundTools` setting (Codex browser and device tools). */
   codexBoundToolsEnabled?: () => boolean;
   /**
    * #6067: the Station-wide switch for the default orchestration tools (the

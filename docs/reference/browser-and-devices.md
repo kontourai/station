@@ -186,7 +186,7 @@ is reserved: Station refuses to create or change a catalog tool server named
 `station-browser`, whether a person, a registry install or a plugin supplies
 it. One stored before the id was reserved still loads as itself, with a
 warning in the log, and the Project policy checks it like any other tool
-server; it can be deleted, or re-created under another id. With the **Codex browser and device tools** Feature Preview enabled, a
+server; it can be deleted, or re-created under another id. With the **Codex browser and device tools** setting (`codexBoundTools`) on, a
 Codex Agent can receive the same registrations through its Session's dynamic
 tool stream; a new Session whose Agent has Station Control also gets that whole
 catalog there, at `bound`, and no header token. On resume, Station accepts
@@ -981,9 +981,9 @@ session, capture and accessibility services with the same ownership ledger and
 lease; host removal or replacement invalidates existing grants. Agent shutdown
 is not included.
 
-Claude's in-process tools and the preview Codex dynamic-tool channel can carry
-bound assurance. Codex requires the **Codex browser and device tools** Feature
-Preview and an Agent with the built-in Station Control source. ACP
+Claude's in-process tools and the Codex dynamic-tool channel can carry
+bound assurance. Codex requires the **Codex browser and device tools** setting
+and an Agent with the built-in Station Control source. ACP
 `http-header-token` calls remain `caller-not-bound`; a stdio connection with no
 verified caller is refused as `caller-required`. Tool visibility grants no authority. The separate toolchain
 **Agent access** setting is the explicit operator opt-in for both managed

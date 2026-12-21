@@ -643,10 +643,8 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     const off = await start('preview-off');
     expect(off.dynamicTools).toBeUndefined();
     await adapter.stopSession('preview-off');
-    await subject.featurePreviews.setEnabled(
-      'codex-bound-browser-device-tools',
-      true,
-    );
+    // Off by default; the setting that replaced the preview turns it on.
+    await subject.configLoader.updateAppConfig({ codexBoundTools: true });
     const policy = vi.spyOn(subject, 'resolveExternalPreToolPolicy');
     const dispatch = vi.spyOn(subject, 'codexToolDispatch');
     const enabled = await start('preview-on');
@@ -694,13 +692,9 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     });
     await runtime.initialize();
     const hosted = runtime as any;
-    expect(hosted.codexBoundToolsPreview).toBeUndefined();
-    await expect(
-      hosted.featurePreviews.setEnabled(
-        'codex-bound-browser-device-tools',
-        true,
-      ),
-    ).rejects.toBeInstanceOf(FeaturePreviewNotOfferedError);
+    // A hosted runtime never offers the bound channel, whatever the setting.
+    await hosted.configLoader.updateAppConfig({ codexBoundTools: true });
+    expect(hosted.codexBoundToolsEnabled()).toBe(false);
     adapter = hosted.codexAdapter;
     adapter.processFactory = () => child;
     const hostedStart = await start('hosted');
@@ -907,10 +901,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     await runtime.initialize();
     await routeMocks.routesConfigured;
     const subject = runtime as any;
-    await subject.featurePreviews.setEnabled(
-      'codex-bound-browser-device-tools',
-      true,
-    );
+    await subject.configLoader.updateAppConfig({ codexBoundTools: true });
     const adapter = subject.codexAdapter;
     const child = new FakeCodexProcess();
     const spawned = vi.fn(() => child);
