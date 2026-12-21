@@ -1,0 +1,7 @@
+{
+  "revision": "3b2909b71b6e741a40d465a7f53f284393e1df3f",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Added the Computer access operator and agent routes; checked paths, exact bodies, operator/person/terminal:operate gating and internal-only agent routes against computer-access.ts, computer-agent.ts, runtime-routes.ts and pairing-route-scopes.ts. Other sections unchanged.","inputs":["docs/reference/api.md","scripts/cli-mcp-parity.json","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]}
+  ]
+}
