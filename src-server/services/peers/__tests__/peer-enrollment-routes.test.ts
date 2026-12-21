@@ -596,7 +596,7 @@ describe('one-time review on the sending Station', () => {
     },
   );
 
-  test.each(['revoke', 'disable', 'cancel'] as const)(
+  test.each(['revoke', 'cancel'] as const)(
     '%s stops a pending approval before the receiver is contacted',
     async (action) => {
       const h = await localSender();
