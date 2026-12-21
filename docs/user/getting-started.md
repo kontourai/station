@@ -1773,8 +1773,7 @@ original scope.
 
 #### Reference a pull request
 
-With the **Pull request references** preview on (Settings → Advanced →
-Feature previews), type `#` in a project chat's reply to pick a pull request.
+Type `#` in a project chat's reply to pick a pull request.
 The pull requests linked to this chat come first, then the repository's
 recent ones. Type words to search titles (on GitLab, only the recent list), or a number such as `#4242` to find
 an older pull request. Arrow keys move through the list; Enter or Tab

@@ -149,8 +149,8 @@ word at the caret anywhere in the draft, including after an opening bracket or
 quote, but not inside a word such as an email address. `/` opens only for the
 message's first word, because a command runs as the whole message; with text
 after that word, choosing a command replaces the word and keeps the text.
-`#` opens a pull request menu only while the Pull request references
-preview is on (otherwise it stays text). Moving the
+`#` opens a pull request menu in a chat on its own host (elsewhere it stays
+text). Moving the
 caret out of the word closes its list, and a word longer than 256 characters
 is treated as pasted text. One
 [ranking rule](../../src-ui/src/components/AutocompleteSelector.tsx) orders commands,

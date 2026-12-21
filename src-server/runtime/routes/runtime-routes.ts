@@ -14246,15 +14246,7 @@ export function configureRuntimeRoutes(
       {
         guides: reviewGuides,
         workspaceEnabled: pullRequestWorkspaceEnabled,
-        references: {
-          preview: context.featurePreviews.bind({
-            id: 'pull-request-references',
-            label: 'Pull request references',
-            description:
-              "Type # in a chat reply to find a pull request, add a link to it and link it to the chat. Each search reads the repository's forge.",
-          }),
-          reads: new PullRequestReferenceReads(),
-        },
+        references: { reads: new PullRequestReferenceReads() },
         linkOpened: async (request, thread, identity, actor) => {
           const conversationId = conversationIdForResolution(thread) ?? thread;
           await conversationPullRequestLinks.link(

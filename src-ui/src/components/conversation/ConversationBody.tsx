@@ -901,12 +901,9 @@ function LiveConversationBody({
   // server's own refusal still stands.
   const callerAccess = conversationAccessFor(activeSession, station);
   const callerMayContinue = callerAccess?.continue !== false;
-  // The composer's `#` menu: this host's own chat in a Project, while the
-  // Pull request references preview is on. Absent, `#` stays text.
-  // The composer's `#` menu: this host's own chat, while the Pull request
-  // references preview is on. The composer builds its target.
+  // The composer's `#` menu: this host's own chat in a Project. Absent, `#`
+  // stays text. The composer builds its target.
   const pullRequestConversationId =
-    visibilityFlags.has('pull-request-references') &&
     callerMayContinue &&
     !activeSession.replay &&
     (!station || station.routeKind === 'host')

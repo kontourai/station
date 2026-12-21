@@ -2943,9 +2943,10 @@ separately from creation. If the link failed, link the PR that was created.
 
 ### Pull request references
 
-`GET /api/pull-requests/references` serves the composer's `#` menu while the
-`pull-request-references` Feature Preview is on; off, it answers the typed
-`feature_preview_disabled` 404. It takes `project` and optional `thread`, like
+`GET /api/pull-requests/references` serves the composer's `#` menu. A host
+released before the `pull-request-references` Feature Preview graduated
+(2026-12-21) answers the typed `feature_preview_disabled` 404 while that
+preview is off. It takes `project` and optional `thread`, like
 `/context`, and at most one of `q` (1–100 characters, searched by the
 provider) or `ref` (a pull request number). With neither it lists up to 50
 recent pull requests in any state; `q` returns up to 20 matches; `ref` returns

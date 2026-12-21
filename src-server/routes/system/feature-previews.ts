@@ -87,6 +87,14 @@ const TRANSITIONAL_PREVIEWS = [
     enabled: true,
     transitional: true,
   },
+  {
+    id: 'pull-request-references',
+    label: 'Pull request references',
+    description:
+      'Now part of Station, so it stays on. Type # in a chat reply to reference a pull request.',
+    enabled: true,
+    transitional: true,
+  },
 ] as const;
 
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */

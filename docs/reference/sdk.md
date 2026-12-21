@@ -7634,8 +7634,9 @@ it changes nothing in what the read returns (see the [API reference](api.md#keep
 `getPullRequestReferences(apiBase, { project, thread?, search?, ref? },
 options?)` reads the composer's `#` menu list for the repository a Project's
 checkout (or the Session's worktree) resolves to: recent pull requests, a
-search, or one number. A Station with the Pull request references preview
-off rejects it with `StationHttpError` code `feature_preview_disabled`.
+search, or one number. A Station released before the Pull request references
+preview graduated (2026-12-21) rejects it with `StationHttpError` code
+`feature_preview_disabled` while that preview is off.
 
 The [client](../../packages/sdk/src/client/conversation-pull-request-links.ts)
 and [route/store boundary](../../src-server/routes/pull-requests/conversation-pull-request-links.ts)
