@@ -258,7 +258,7 @@ export function ActionOverflowMenu({
    * what is shown (WCAG 2.5.3). A direct caller must keep that true: the word
    * has to appear in `label`.
    */
-  triggerText?: string;
+  triggerText?: React.ReactNode;
   triggerGlyph?: React.ReactNode;
   triggerVariant?: 'primary' | 'secondary';
   /**

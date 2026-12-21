@@ -228,7 +228,7 @@ test.each([false, true])(
     ).toBeTruthy();
     expect(await screen.findByText(/\$0\.9600 est\./)).toBeTruthy();
     const account = within(
-      screen.getByRole('region', { name: 'Account limits' }),
+      await screen.findByRole('region', { name: 'Account limits' }),
     );
     if (restricted) {
       expect(
@@ -320,7 +320,7 @@ test.each([false, true])(
         .getByRole('meter', { name: 'Instructions and tools' })
         .getAttribute('value'),
     ).toBe('60');
-    expect(screen.getByText('Amazon Bedrock · Work')).toBeTruthy();
+    expect(await screen.findByText('Amazon Bedrock · Work')).toBeTruthy();
     expect(screen.getByText('Pay per use. No allowance to show.')).toBeTruthy();
     expect(await screen.findByText('$0.9600 est.')).toBeTruthy();
     expect(

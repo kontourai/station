@@ -12,13 +12,15 @@ import { useStats } from '../../contexts/StatsContext';
 import { Button } from '../Button';
 import { LazyBoundary } from '../LazyBoundary';
 import { Empty, ErrorState, Skeleton, SkeletonList } from '../state';
-import {
-  ChatUsageAccount,
-  type ChatUsageAccountBinding,
-} from './ChatUsageAccount';
+import type { ChatUsageAccountBinding } from './ChatUsageAccount';
 import { ChatContextMeter } from './ChatUsageContext';
 import { formatReportedCost, getContextWindowColor } from './utils';
 import './ContextPercentage.css';
+
+const loadUsageAccount = () =>
+  import('./ChatUsageAccount').then((module) => ({
+    default: module.ChatUsageAccount,
+  }));
 
 const loadConversationUsage = () =>
   import('./ConversationUsage').then((module) => ({
@@ -277,7 +279,16 @@ export function ChatDetailsUsage() {
           }
         />
       )}
-      {account && scope && <ChatUsageAccount binding={account} scope={scope} />}
+      {account && scope && (
+        <LazyBoundary
+          load={loadUsageAccount}
+          shareAcrossMounts
+          pending={
+            <Skeleton variant="line" aria-label="Reading account limits" />
+          }
+          componentProps={{ binding: account, scope }}
+        />
+      )}
       {reportsStats ? (
         <LazyBoundary
           load={loadConversationUsage}

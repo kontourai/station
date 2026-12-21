@@ -1,11 +1,18 @@
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { MS_PER_DAY } from '@kontourai/station-contracts/time';
-import { Select } from '@kontourai/ui/react';
+import { Input } from '@kontourai/ui/react';
 import { useState } from 'react';
+import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
-import { Checkbox } from '../components/Checkbox';
-import { SettingsGlyph } from '../components/icons/Glyph';
+import { ChoiceMenu } from '../components/ChoiceMenu';
+import {
+  CalendarGlyph,
+  ChartGlyph,
+  SettingsGlyph,
+  TrashGlyph,
+} from '../components/icons/Glyph';
 import { SectionLayoutEditor } from '../components/SectionLayoutEditor';
+import { SectionPreview } from '../components/SectionPreview';
 import { ErrorState } from '../components/state';
 import {
   periodRange,
@@ -142,23 +149,20 @@ export function LayoutEditor({
   return (
     <>
       <div className="account-filters">
-        <label htmlFor="usage-window">
-          Period (UTC){' '}
-          <Select
-            id="usage-window"
-            value={layout.period}
-            onChange={(e) =>
-              patch({ period: e.target.value as Layout['period'] })
-            }
-          >
-            {USAGE_PERIOD_OPTIONS.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-            <option value="custom">Custom</option>
-          </Select>
-        </label>
+        <ChoiceMenu<Layout['period']>
+          label="Period (UTC)"
+          icon={<CalendarGlyph />}
+          value={layout.period}
+          options={[...USAGE_PERIOD_OPTIONS, { id: 'custom', label: 'Custom' }]}
+          onChange={(period) => patch({ period })}
+        />
+        <ChoiceMenu<Layout['metric']>
+          label="Daily metric"
+          icon={<ChartGlyph />}
+          value={layout.metric}
+          options={metrics.map((metric) => ({ id: metric, label: metric }))}
+          onChange={(metric) => patch({ metric })}
+        />
         {layout.period === 'custom' &&
           (['from', 'to'] as const).map((key) => (
             <label key={key}>
@@ -170,90 +174,102 @@ export function LayoutEditor({
               />
             </label>
           ))}
-        <label htmlFor="usage-daily-metric">
-          Daily metric{' '}
-          <Select
-            id="usage-daily-metric"
-            value={layout.metric}
-            onChange={(e) =>
-              patch({ metric: e.target.value as Layout['metric'] })
-            }
-          >
-            {metrics.map((m) => (
-              <option key={m}>{m}</option>
-            ))}
-          </Select>
-        </label>
       </div>
       <details className="profile-card account-customize">
         <summary>
           <SettingsGlyph />
           Customize and save views
         </summary>
-        <SectionLayoutEditor
-          items={order}
-          describe={(widget) => ({
-            id: widget,
-            label: widget,
-            shown: !hidden.includes(widget),
-            preview: previews[widget],
-          })}
-          onReorder={(order) => patch({ order })}
-          onToggle={(widget, shown) =>
-            patch({
-              hidden: shown
-                ? hidden.filter((item) => item !== widget)
-                : [...hidden, widget],
-            })
-          }
-        />
-        <div className="account-line account-customize__display">
-          <Checkbox
-            checked={layout.compact}
-            onChange={(compact) => patch({ compact })}
-          >
-            Compact rows
-          </Checkbox>
-          <Checkbox checked={layout.bars} onChange={(bars) => patch({ bars })}>
-            Show bars
-          </Checkbox>
-          <Button variant="ghost" onClick={() => change(defaults())}>
-            Restore defaults
-          </Button>
-        </div>
-        <div className="account-line">
-          <input
-            aria-label="View name"
-            placeholder="View name"
-            maxLength={64}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-          <Button
-            disabled={
-              !name.trim() ||
-              (!bounds(layout) && layout.period !== 'all') ||
-              views.some((v) => v.name === name.trim())
-            }
-            onClick={() => persist('save', { name: name.trim(), layout })}
-          >
-            Save view
-          </Button>
-        </div>
-        {views.map((view) => (
-          <div className="account-line" key={view.name}>
-            <Button variant="ghost" onClick={() => change(view.layout)}>
-              {view.name}
-            </Button>
-            <Button
-              variant="ghost"
-              aria-label={`Delete ${view.name}`}
-              onClick={() => persist('delete', view)}
-            >
-              Delete
-            </Button>
+        <div className="account-customize__body">
+          <div className="account-customize__group">
+            <h3>Sections</h3>
+            <SectionLayoutEditor
+              items={order}
+              describe={(widget) => ({
+                id: widget,
+                label: widget,
+                shown: !hidden.includes(widget),
+                preview: previews[widget],
+              })}
+              onReorder={(order) => patch({ order })}
+              onToggle={(widget, shown) =>
+                patch({
+                  hidden: shown
+                    ? hidden.filter((item) => item !== widget)
+                    : [...hidden, widget],
+                })
+              }
+            />
           </div>
-        ))}
+          <div className="account-customize__group">
+            <h3>Display</h3>
+            <div className="account-customize__display">
+              <Button
+                variant="ghost"
+                aria-pressed={layout.compact}
+                onClick={() => patch({ compact: !layout.compact })}
+              >
+                <SectionPreview preview={previews['Daily records']} />
+                Compact rows
+              </Button>
+              <Button
+                variant="ghost"
+                aria-pressed={layout.bars}
+                onClick={() => patch({ bars: !layout.bars })}
+              >
+                <SectionPreview preview={previews.Summary} />
+                Show bars
+              </Button>
+            </div>
+          </div>
+          <div className="account-customize__group">
+            <h3>Saved views</h3>
+            {views.map((view) => (
+              <div className="account-customize__saved" key={view.name}>
+                <Button variant="ghost" onClick={() => change(view.layout)}>
+                  {view.name}
+                </Button>
+                <Button
+                  variant="ghost"
+                  aria-label={`Delete ${view.name}`}
+                  title={`Delete ${view.name}`}
+                  onClick={() => persist('delete', view)}
+                >
+                  <TrashGlyph />
+                </Button>
+              </div>
+            ))}
+            <Input
+              aria-label="View name"
+              placeholder="View name"
+              maxLength={64}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <ActionRow
+              align="end"
+              overflowLabel="View actions"
+              secondary={
+                <Button variant="ghost" onClick={() => change(defaults())}>
+                  Restore defaults
+                </Button>
+              }
+              primary={
+                <Button
+                  variant="primary"
+                  disabled={
+                    !name.trim() ||
+                    (!bounds(layout) && layout.period !== 'all') ||
+                    views.some((v) => v.name === name.trim())
+                  }
+                  onClick={() => persist('save', { name: name.trim(), layout })}
+                >
+                  Save view
+                </Button>
+              }
+            />
+          </div>
+        </div>
         {error && <ErrorState variant="compact" title={error} />}
       </details>
     </>

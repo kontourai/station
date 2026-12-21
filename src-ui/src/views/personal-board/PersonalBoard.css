@@ -177,8 +177,7 @@
   font-size: var(--k-text-sm);
 }
 .personal-board-workspace input:where(:not([type="radio"], [type="checkbox"])),
-.personal-board-workspace textarea,
-.personal-board-workspace select {
+.personal-board-workspace textarea {
   width: 100%;
   min-height: 44px;
   padding: var(--k-space-2) var(--k-space-3);
@@ -188,14 +187,13 @@
   color: var(--k-text);
   font: inherit;
 }
-.personal-board__section-editor .cb {
-  min-block-size: var(--touch-target-min, var(--st-control-h));
-}
-
 .personal-board__section-editor .segmented {
   width: 100%;
 }
-.personal-board__section-actions,
+.personal-board__section-actions {
+  display: flex;
+  justify-content: flex-end;
+}
 .personal-board__proposal,
 .personal-board__notice {
   display: flex;

@@ -88,7 +88,7 @@ test('the phone inspector keeps its picker and close target clear of system bars
     expect((await customize.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await customize.tap();
     const group = dialog.getByRole('group', { name: 'Details sections' });
-    const checks = group.getByRole('checkbox', { name: 'Checks' });
+    const checks = group.getByRole('switch', { name: 'Checks' });
     const move = group.getByRole('button', { name: 'Reorder Checks' });
     for (const control of [checks, move]) {
       const bounds = (await control.boundingBox())!;

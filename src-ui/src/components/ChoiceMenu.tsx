@@ -1,0 +1,43 @@
+import type { ReactNode } from 'react';
+import { ActionOverflowMenu } from './ActionOverflowMenu';
+import { ArrowDownGlyph } from './icons/Glyph';
+import './ChoiceMenu.css';
+
+/** A short, single-choice list. Keep the active value visible when closed. */
+export function ChoiceMenu<T extends string>({
+  label,
+  value,
+  options,
+  icon,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly { id: T; label: string }[];
+  icon?: ReactNode;
+  onChange: (value: T) => void;
+}) {
+  const current = options.find((option) => option.id === value)?.label ?? value;
+  return (
+    <ActionOverflowMenu
+      label={`${label}, ${current}`}
+      menuLabel={label}
+      triggerClassName="choice-trigger choice-menu"
+      triggerText={
+        <>
+          {icon}
+          <span>{current}</span>
+        </>
+      }
+      triggerGlyph={<ArrowDownGlyph className="choice-caret" />}
+      actions={options.map((option) => ({
+        key: option.id,
+        label: option.label,
+        exclusive: true,
+        checked: option.id === value,
+        onSelect: () => onChange(option.id),
+      }))}
+      showIndicators
+    />
+  );
+}

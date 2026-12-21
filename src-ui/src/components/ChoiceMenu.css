@@ -1,0 +1,24 @@
+button.choice-trigger.choice-menu {
+  min-block-size: 44px;
+  block-size: auto;
+  padding-inline: var(--k-space-3);
+  max-inline-size: 100%;
+  gap: var(--k-space-2);
+  border-color: transparent;
+  border-radius: var(--st-radius-pill);
+  background: var(--st-hover);
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+button.choice-trigger.choice-menu:is(:hover, [aria-expanded="true"]) {
+  border-color: var(--st-line-strong);
+}
+.choice-menu > svg {
+  flex: none;
+  inline-size: var(--k-space-4);
+  block-size: var(--k-space-4);
+  color: var(--st-link);
+}
+.choice-menu > span:last-child {
+  margin-inline-start: auto;
+}

@@ -1,9 +1,10 @@
 import type { PersonalBoardSection } from '@kontourai/station-contracts/personal-board';
 import { useId } from 'react';
 import { Button } from '../../components/Button';
-import { Checkbox } from '../../components/Checkbox';
 import { SectionPreview } from '../../components/SectionPreview';
 import { SegmentedChoice } from '../../components/SegmentedChoice';
+import { Toggle } from '../../components/Toggle';
+import { BoardProjectChoice } from './BoardProjectChoice';
 
 export function BoardSectionEditor({
   section,
@@ -43,42 +44,17 @@ export function BoardSectionEditor({
         value={section.width}
         onChange={(width) => onChange({ ...section, width })}
       />
-      {'projectSlug' in section ||
-      ['tasks', 'attention', 'recent-work'].includes(section.kind) ? (
-        <label>
-          Project
-          <select
-            value={'projectSlug' in section ? (section.projectSlug ?? '') : ''}
-            onChange={(event) => {
-              if (
-                section.kind === 'tasks' ||
-                section.kind === 'attention' ||
-                section.kind === 'recent-work'
-              )
-                onChange({
-                  ...section,
-                  projectSlug: event.target.value || undefined,
-                });
-            }}
-          >
-            <option value="">All available Projects</option>
-            {'projectSlug' in section &&
-              section.projectSlug &&
-              !projects.some(
-                (project) => project.slug === section.projectSlug,
-              ) && (
-                <option value={section.projectSlug}>
-                  Selected Project unavailable
-                </option>
-              )}
-            {projects.map((project) => (
-              <option key={project.slug} value={project.slug}>
-                {project.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
+      {(section.kind === 'tasks' ||
+        section.kind === 'attention' ||
+        section.kind === 'recent-work') && (
+        <BoardProjectChoice
+          projects={projects}
+          value={section.projectSlug ?? ''}
+          onChange={(slug) =>
+            onChange({ ...section, projectSlug: slug || undefined })
+          }
+        />
+      )}
       {'limit' in section && (
         <label>
           Items to show
@@ -94,14 +70,14 @@ export function BoardSectionEditor({
         </label>
       )}
       {section.kind === 'tasks' && (
-        <Checkbox
+        <Toggle
           checked={section.includeCompleted ?? false}
           onChange={(includeCompleted) =>
             onChange({ ...section, includeCompleted })
           }
         >
           Include completed tasks
-        </Checkbox>
+        </Toggle>
       )}
       {section.kind === 'note' && (
         <label>

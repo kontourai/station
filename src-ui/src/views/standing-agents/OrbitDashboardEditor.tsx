@@ -6,6 +6,7 @@ import {
 } from '@kontourai/station-contracts/standing-agents';
 import { Field } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
+import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { SectionLayoutEditor } from '../../components/SectionLayoutEditor';
 import { ErrorState } from '../../components/state';
@@ -174,18 +175,24 @@ export function OrbitDashboardEditor({
           description={describeStationFailure(update.error).body}
         />
       ) : null}
-      <div className="orbit-panel-line">
-        <Button
-          variant="primary"
-          type="submit"
-          disabled={!valid || update.isPending}
-        >
-          Save dashboard
-        </Button>
-        <Button type="button" disabled={update.isPending} onClick={cancel}>
-          Cancel
-        </Button>
-      </div>
+      <ActionRow
+        align="end"
+        overflowLabel="Dashboard actions"
+        primary={
+          <Button
+            variant="primary"
+            type="submit"
+            disabled={!valid || update.isPending}
+          >
+            Save dashboard
+          </Button>
+        }
+        secondary={
+          <Button type="button" disabled={update.isPending} onClick={cancel}>
+            Cancel
+          </Button>
+        }
+      />
     </form>
   );
 }

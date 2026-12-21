@@ -1,6 +1,5 @@
 import { Fragment, type ReactNode, useState } from 'react';
 import { Button } from './Button';
-import { Checkbox } from './Checkbox';
 import { DisclosureToggle } from './DisclosureToggle';
 import { GripGlyph } from './icons/GripGlyph';
 import {
@@ -8,6 +7,7 @@ import {
   useProjectListReorder,
 } from './project-sidebar/useProjectListReorder';
 import { SectionPreview, type SectionSketch } from './SectionPreview';
+import { Toggle } from './Toggle';
 import './SectionLayoutEditor.css';
 
 interface SectionView {
@@ -72,27 +72,6 @@ export function SectionLayoutEditor<T>({
               data-drop={dropEdge}
               data-hidden={!shown || undefined}
             >
-              {editor ? (
-                <DisclosureToggle
-                  aria-label={`Edit ${label}`}
-                  expanded={editor.expanded}
-                  onToggle={editor.toggle}
-                >
-                  {content}
-                </DisclosureToggle>
-              ) : onToggle ? (
-                <Checkbox
-                  checked={shown}
-                  onChange={(value) => {
-                    setPicked(null);
-                    onToggle(item, value);
-                  }}
-                >
-                  {content}
-                </Checkbox>
-              ) : (
-                content
-              )}
               {movable && items.length > 1 && (
                 <Button
                   {...handleProps}
@@ -115,6 +94,28 @@ export function SectionLayoutEditor<T>({
                 >
                   {from < 0 ? <GripGlyph /> : index + 1}
                 </Button>
+              )}
+              {editor ? (
+                <DisclosureToggle
+                  aria-label={`Edit ${label}`}
+                  expanded={editor.expanded}
+                  onToggle={editor.toggle}
+                >
+                  {content}
+                </DisclosureToggle>
+              ) : onToggle ? (
+                <Toggle
+                  label={label}
+                  checked={shown}
+                  onChange={(value) => {
+                    setPicked(null);
+                    onToggle(item, value);
+                  }}
+                >
+                  {content}
+                </Toggle>
+              ) : (
+                content
               )}
             </div>
             {editor?.expanded && editor.content}

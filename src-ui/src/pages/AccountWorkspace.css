@@ -180,7 +180,8 @@
   text-align: start;
 }
 .account-links svg,
-.account-customize svg:not(.section-layout__preview) {
+.account-customize__saved svg,
+.account-customize summary svg {
   width: 18px;
   height: 18px;
 }
@@ -200,9 +201,13 @@
   gap: var(--k-space-3);
 }
 .account-filters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-  gap: var(--k-space-3);
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+.account-filters > * {
+  flex: 1 1 auto;
 }
 .account-filters label {
   display: grid;
@@ -216,9 +221,9 @@
   width: 100%;
 }
 .account-workspace .account-customize {
-  padding: 0 var(--k-space-3);
-  background: var(--account-wash);
-  border-color: transparent;
+  padding: 0 var(--k-space-4);
+  background: var(--k-panel);
+  border-color: var(--k-line);
 }
 .account-customize summary {
   padding-inline-end: var(--k-space-1);
@@ -238,33 +243,102 @@
 .account-customize[open] summary::after {
   transform: rotate(225deg);
 }
-.account-customize__display {
-  padding-block: var(--k-space-3);
-  border-block: 1px solid var(--k-line);
-  margin-block: var(--k-space-4);
-  column-gap: var(--k-space-5);
+
+.account-sort h2 {
+  margin-inline-end: auto;
 }
-.account-customize .account-line > input {
-  min-inline-size: 0;
-  flex: 1 1 8rem;
+.account-workspace .account-customize[open] {
+  padding-block: var(--k-space-2) var(--k-space-5);
+  gap: var(--k-space-2);
 }
-.account-customize .account-line + .account-line:not(:has(input)) {
+.account-customize__body {
+  container-type: inline-size;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
   margin-block-start: var(--k-space-3);
+  gap: var(--k-space-5);
+}
+.account-customize__group {
+  align-content: start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-3);
+}
+.account-customize__group h3 {
+  margin: 0;
+  font-size: var(--k-text-sm);
+  color: var(--k-text-muted);
+  font-weight: 600;
+}
+.account-customize__group + .account-customize__group {
+  border-block-start: 1px solid var(--k-line);
+  padding-block-start: var(--k-space-5);
+}
+@container (min-width: 36rem) {
+  .account-filters > .choice-menu {
+    flex-grow: 0;
+  }
+}
+@container (min-width: 54rem) {
+  .account-customize__body > .account-customize__group {
+    grid-row: 1;
+    border: 0;
+    padding-block: 0;
+    margin-block: 0;
+  }
+  .account-customize__body
+    > .account-customize__group
+    + .account-customize__group {
+    padding-inline-start: var(--k-space-5);
+    border-inline-start: 1px solid var(--k-line);
+  }
+}
+.account-customize__display {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--k-space-3);
+}
+.account-customize__display .button {
+  flex-direction: column;
+  padding: var(--k-space-3) var(--k-space-1);
+  block-size: auto;
+  background: var(--st-hover);
+  border: 1px solid transparent;
+  border-radius: var(--st-radius-card);
+  gap: var(--k-space-2);
+}
+.account-customize__display .button[aria-pressed="true"] {
+  color: var(--account-ink);
+  background: var(--account-wash);
+  border-color: var(--account-ink);
+}
+.account-customize__display .button .section-layout__preview {
+  inline-size: var(--st-control-h-lg, 2.5rem);
+  block-size: auto;
+  background: transparent;
+  color: inherit;
+}
+.account-customize__saved {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
 }
-.account-customize .cb {
-  min-block-size: 44px;
+.account-customize__saved .button:first-child {
+  color: var(--st-link);
+  justify-content: flex-start;
+  text-align: start;
+  padding-inline: var(--k-space-2);
 }
-.account-customize button {
-  min-width: 44px;
-  min-height: 44px;
-  max-width: 100%;
+.account-customize .button {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  max-inline-size: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.account-workspace .account-customize[open] {
-  padding: var(--k-space-2) var(--k-space-4) var(--k-space-4);
-  gap: var(--k-space-4);
+.account-customize .control {
+  inline-size: 100%;
+  min-inline-size: 0;
 }
 .account-strip {
   margin: 0;

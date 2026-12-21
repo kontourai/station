@@ -1,5 +1,6 @@
 import type { PersonalBoardDefinition } from '@kontourai/station-contracts/personal-board';
 import { useState } from 'react';
+import { BoardProjectChoice } from './BoardProjectChoice';
 import { BOARD_TEMPLATES, boardFromTemplate } from './board-templates';
 export function BoardSetup({
   name,
@@ -13,20 +14,12 @@ export function BoardSetup({
   const [projectSlug, setProjectSlug] = useState('');
   return (
     <section className="personal-board__setup">
-      <label>
-        Project for a Project watch
-        <select
-          value={projectSlug}
-          onChange={(event) => setProjectSlug(event.target.value)}
-        >
-          <option value="">Choose a Project</option>
-          {projects.map((project) => (
-            <option key={project.slug} value={project.slug}>
-              {project.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <BoardProjectChoice
+        setup
+        projects={projects}
+        value={projectSlug}
+        onChange={setProjectSlug}
+      />
       <div className="personal-board__templates">
         {BOARD_TEMPLATES.map((template) => (
           <button

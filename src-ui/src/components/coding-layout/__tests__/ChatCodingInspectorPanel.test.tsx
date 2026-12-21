@@ -415,7 +415,7 @@ test('Details shows the active execution, lineage, child-inclusive usage, provid
   ).toBe('62');
   expect(screen.queryByRole('region', { name: 'Checks' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Checks' }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Checks' }));
   const checks = within(screen.getByRole('region', { name: 'Checks' }));
   expect(
     await checks.findByText(
@@ -482,8 +482,8 @@ test('one inspector picker switches between chat sections, including Setup and D
 test('section visibility and order survive closing and reopening the inspector', () => {
   const first = mount();
   fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Lineage' }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Checks' }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Lineage' }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Checks' }));
   fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder Checks' }), {
     key: 'ArrowUp',
   });

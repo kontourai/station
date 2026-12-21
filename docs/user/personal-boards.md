@@ -48,7 +48,9 @@ the navigation drawer first; on the collapsed rail, expand the sidebar first).
 watch asks you to choose an available Project first.
 
 If the Project list cannot load, choose **Retry Projects**. Retrying keeps your
-Board draft and its selected Project filters.
+Board draft and its selected Project filters. If a saved Project is no longer
+available, its filter shows **Selected Project unavailable**. Choose another
+Project or **All available Projects** to change the filter.
 
 In the sidebar, a failed **Apps** read shows one row with **Retry**. The row
 offers no Retry when the failure is a refusal that trying again cannot change
