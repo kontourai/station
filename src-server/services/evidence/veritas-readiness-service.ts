@@ -40,6 +40,7 @@ import {
   veritasReadinessInits,
   veritasReadinessRuns,
 } from '../../telemetry/metrics.js';
+import { childProcessEnvironment } from '../../utils/child-process-environment.js';
 import {
   remapGeneratedArtifactReference,
   resolveGeneratedArtifactReference,
@@ -219,6 +220,8 @@ function defaultRunCli(timeoutMs: number): VeritasCliRunner {
     new Promise<VeritasCliResult>((resolvePromise, rejectPromise) => {
       const child = spawn(binPath, args, {
         cwd,
+        // A project's own CLI: no Station credential or supervisor setting.
+        env: childProcessEnvironment(),
         windowsHide: true,
         shell: process.platform === 'win32',
       });
