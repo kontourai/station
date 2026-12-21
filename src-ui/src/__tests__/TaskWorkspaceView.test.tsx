@@ -39,10 +39,32 @@ import {
 } from './fixtures/coding-diff-process';
 import { installCodeViewViewport } from './helpers/code-view-viewport';
 
-vi.mock('../views/task-workspace/TaskRelationships', () => ({
-  TaskRelationships: ({ kind }: { kind: string }) =>
-    kind === 'work-chats' ? <section aria-label="Linked chats" /> : null,
-}));
+vi.mock('../views/task-workspace/TaskRelationships', async (importOriginal) => {
+  const original =
+    await importOriginal<
+      typeof import('../views/task-workspace/TaskRelationships')
+    >();
+  return {
+    ...original,
+    TaskRelationships: (
+      props: Parameters<typeof original.TaskRelationships>[0],
+    ) =>
+      props.kind === 'work-chats' ? (
+        <section aria-label="Linked chats" />
+      ) : (
+        <original.TaskRelationships {...props} />
+      ),
+  };
+});
+vi.mock(
+  '@kontourai/station-sdk/task-relationships',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@kontourai/station-sdk/task-relationships')
+    >()),
+    useTaskChildrenQuery: () => ({ isSuccess: true, data: { children: [] } }),
+  }),
+);
 vi.mock('../views/task-workspace/TaskWriteBackSection', () => ({
   TaskWriteBackSection: ({ canSend }: { canSend?: boolean }) => (
     <div data-testid="task-write-back-section" data-send={canSend} />
@@ -913,6 +935,25 @@ describe('TaskWorkspaceView', () => {
       ).toBeNull();
       expect(useTaskWorkItemQuery).not.toHaveBeenCalled();
     });
+  });
+
+  test('a subtask title survives Task views and still guards leaving from Plan', () => {
+    render(<TaskWorkspaceView taskId="task-alpha" />);
+    const title = () =>
+      screen.getByRole<HTMLInputElement>('textbox', { name: 'Subtask title' });
+    fireEvent.change(title(), { target: { value: 'Check the release notes' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    expect(title().value).toBe('Check the release notes');
+    fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
+    act(() => navigationStore.navigate('/tasks/other'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    expect(title().value).toBe('Check the release notes');
+    act(() => navigationStore.navigate('/tasks/other'));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(window.location.pathname).toBe('/tasks/other');
   });
 
   test('opens on Overview and preserves the live plan draft across Task views', () => {

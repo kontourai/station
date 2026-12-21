@@ -78,8 +78,13 @@ Activity, Linked chats and any subtasks. **Chat** opens the shared discussion.
 **Linked chats** opens Agent conversations with their own access rules.
 **Plan** also shows the linked tracker item, Task memory and, for a done Task,
 lessons for the Project. **Details** contains identity, workspace metadata,
-Basis, references and inspection. Subtask completion leaves the parent's
-status for its owner to decide.
+Basis, references and inspection.
+
+To add a subtask, enter a title under **Details → Subtasks** and select
+**Add subtask**. You can switch Task views while you write. **Overview** and
+**Details** share the draft until you submit it or discard it. If Station
+cannot confirm creation, use **Retry creation** to repeat the same request.
+Completing a subtask leaves the parent's status for its owner to decide.
 
 With **Task capabilities** enabled in **Settings → Advanced → Feature previews**,
 Details includes the capability and evidence path. Open **Inspect Project
