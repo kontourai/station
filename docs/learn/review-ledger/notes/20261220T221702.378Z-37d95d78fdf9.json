@@ -1,0 +1,7 @@
+{
+  "revision": "9390e273ff23d680611d143ccc54fdbabff0d5cb",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Added that Station asks Claude Code 2.1.94+ for summarized thinking so reasoning rows have text; older or unreadable versions start without the flag and show no Claude reasoning. Verified live: headlines and the live caption rendered from a real Claude Opus 5.5 turn.","inputs":["docs/design/chat-composer.md"]}
+  ]
+}

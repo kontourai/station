@@ -20,6 +20,8 @@ export type SettingsSectionId =
   | 'plugin-visibility'
   // Configuration the Browser and Device panes keep out of their chrome.
   | 'browser-devices'
+  // An operator-approved native window for one Agent session (Cua Driver).
+  | 'computer-access'
   // #1973: machines this Station runs simulators and emulators on over SSH.
   | 'device-hosts'
   | 'host-runtime'
@@ -161,6 +163,13 @@ export const SETTINGS_SECTIONS = [
     title: 'Browser & devices',
     group: 'this-station',
     synonyms: ['simulator', 'emulator', 'web browser'],
+  },
+  // Operator-only: approves Agent use of the operator's own desktop windows.
+  {
+    id: 'computer-access',
+    title: 'Computer access',
+    group: 'this-station',
+    synonyms: ['computer use', 'desktop', 'window', 'cua'],
   },
   // #1973: operator-only, like plugin visibility: the hosts are machines
   // Station reaches with the operator's own ssh keys.
@@ -572,6 +581,13 @@ const SETTINGS_CATALOG_SOURCE = [
     // Hidden for the first release: shown only with Developer tools on.
     conditional: 'developer',
     keywords: ['simulator emulator hub agent device access share project'],
+  },
+  {
+    id: 'computer-access',
+    title: 'Computer access',
+    section: 'computer-access',
+    conditional: 'operator',
+    keywords: ['computer use desktop window agent cua driver approve'],
   },
   {
     id: 'device-hosts',

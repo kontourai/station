@@ -4776,13 +4776,20 @@ additive within schema version 1 and omitted only when none is available.
 read model reads since the server process first read it: `since`,
 `observedAt`, and `byPurpose`, keyed by the caller's declared purpose (a
 closed vocabulary such as `session-list`, `sse-snapshot` or `attention`), with
-`reads`, `threadScopedReads`, `totalMs`/`maxTotalMs`, `buildMs`/`maxBuildMs`
-(the synchronous fold), `threadsConsidered`, and the event store cache's
+`reads`, `threadScopedReads`, `joinedReads` (reads that received a copy of a
+build another read with the same authority and scope ran, whose build time
+and thread counts are recorded once), `totalMs`/`maxTotalMs`,
+`buildMs`/`maxBuildMs` (the synchronous fold), `threadsConsidered`, and the
+event store cache's
 `projectionRefolded`/`projectionReused` and `countRefreshed`/`countReused`
 thread counts. It holds counts and durations only, never a session, user or
-thread identity. The same numbers are exported as the
-`station.orchestration.session_read_model.reads`, `.duration` and `.threads`
-OpenTelemetry metrics.
+thread identity. The OpenTelemetry metrics record each read separately rather
+than these totals. `station.orchestration.session_read_model.reads` counts
+reads by purpose and `all` or `threads` scope. `.duration` records each read's
+total and build time, and `.threads` records its thread counts. A joined read
+records zero build time and zero threads considered, with no cache outcomes.
+No metric dimension separates joined reads, so `joinedReads` appears only in
+the diagnostics totals.
 When logging is not enabled,
 the payload explicitly contains:
 

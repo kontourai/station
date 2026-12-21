@@ -1207,8 +1207,9 @@ Where a Station's own engine already runs chats, Home keeps its usual
 arrangement instead.
 
 With engines installed but none signed in, **Start** reads **Sign in and start**.
-It opens that engine's sign-in, keeps your message in the field while you sign
-in, and sends it on that engine once it can run. That engine also becomes the
+You can cancel while the sign-in window loads. Switching Stations during that
+step closes the window and keeps your draft. If you finish signing in, Station
+sends your message on the selected engine once it can run. That engine also becomes the
 default for new chats, as the line under the message says, unless Station
 already has one. The message is sent only to what you asked for: if, once you are
 signed in, that engine is on a different connection or Station, the page is now
@@ -1803,8 +1804,9 @@ no supported forge. Each search reads the repository through the host's
 Select text in an answer and choose **Cite** to quote it in your reply. With a
 mouse, **Cite** appears beside the selection. In the Station phone apps it is
 in the selection menu, next to Copy. In a phone browser, **Cite selection**
-appears above the message box. The quote appears where your cursor was, as a
-chip, and you can keep typing around it. A reply can cite up to 16 passages.
+appears above the message box. The quote appears where your cursor was as a
+numbered marker, such as “1, with a chip above the message box showing the
+quoted words, and the cursor stays after it so you can keep typing. A reply can cite up to 16 passages.
 
 With the **Citations** preview on (Settings → Advanced → Feature previews),
 you can also cite your own messages, tool output and text in a visual reply,

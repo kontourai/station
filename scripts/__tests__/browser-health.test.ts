@@ -31,11 +31,16 @@ async function failedRequest(
 
 test('browser health recognizes a cancelled WebKit read and Chromium abort', async () => {
   (await failedRequest('webkit', 'GET', 'fetch', 'cancelled'))();
+  (await failedRequest('webkit', 'GET', 'fetch', 'Load request cancelled'))();
   (await failedRequest('chromium', 'GET', 'fetch', 'net::ERR_ABORTED'))();
 });
 
 test.each([
   ['chromium', 'GET', 'fetch', 'cancelled'],
+  ['chromium', 'GET', 'fetch', 'Load request cancelled'],
+  ['webkit', 'POST', 'fetch', 'Load request cancelled'],
+  ['webkit', 'GET', 'script', 'Load request cancelled'],
+  ['webkit', 'GET', 'fetch', 'Connection terminated unexpectedly'],
   ['webkit', 'POST', 'fetch', 'cancelled'],
   ['webkit', 'GET', 'script', 'cancelled'],
   ['webkit', 'GET', 'fetch', 'connection refused'],

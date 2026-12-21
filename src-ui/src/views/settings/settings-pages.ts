@@ -43,6 +43,7 @@ export const SETTINGS_PAGES = [
       'feature-previews',
       'github-automations',
       'browser-devices',
+      'computer-access',
       'device-hosts',
       'host-runtime',
       'sources',
