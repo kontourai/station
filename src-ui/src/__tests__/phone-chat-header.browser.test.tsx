@@ -1014,7 +1014,18 @@ function coveredBarControls(page: Page) {
       // A notice that shows whole: the stack is not squeezed to nothing.
       whole: notices.filter((notice) => notice.whole).length,
       stackBottom: Math.round(stack.bottom),
+      stackTop: Math.round(stack.top),
+      // The furthest the stack may grow: its top plus its resolved cap.
+      stackReach: Math.round(
+        stack.top +
+          Number.parseFloat(
+            getComputedStyle(
+              document.querySelector('.notification-container')!,
+            ).maxHeight,
+          ),
+      ),
       barTop: Math.round(bar.getBoundingClientRect().top),
+      barBottom: Math.round(bar.getBoundingClientRect().bottom),
     };
   });
 }
@@ -1040,6 +1051,16 @@ test.each([
           { region: 'bottom', dock: 'half', height: 420 },
           width > 768 ? 96 : 140,
         ],
+        // On a computer, as high as the page's floor lets the dock go.
+        ...(width > 768
+          ? ([
+              [
+                'at the page floor under a Project bar',
+                { region: 'bottom', dock: 'half', height: 720 },
+                96,
+              ],
+            ] as [string, Record<string, unknown>, number?][])
+          : []),
         // Dragged to within 40px of the toolbar.
         ['dragged high', { region: 'bottom', dock: 'half', height: 760 }],
         ['full screen', { region: 'bottom', dock: 'full' }],
@@ -1065,6 +1086,15 @@ test.each([
           `${name}: ${JSON.stringify(found)}`,
         ).toBeGreaterThan(0);
         expect(found.covered, `${name}: ${JSON.stringify(found)}`).toEqual([]);
+        if (projectBarEdge !== undefined) {
+          // However many notices arrive, the room the stack may fill ends
+          // above the dock's bar, or the stack starts under it.
+          expect(
+            found.stackReach <= found.barTop + 0.5 ||
+              found.stackTop >= found.barBottom - 0.5,
+            `${name}: ${JSON.stringify(found)}`,
+          ).toBe(true);
+        }
         await page.screenshot({
           path: resolve(out, `notices-${name.replace(/ /g, '-')}-${width}.png`),
         });

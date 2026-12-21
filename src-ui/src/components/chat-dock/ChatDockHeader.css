@@ -78,17 +78,25 @@
   :has(.chat-workspace-pane--fullscreen)
 ) {
   /* On a computer an open dock's row never takes the page's floor
-     (`--dock-page-floor`, index.css), however far up it is dragged. */
-  --notice-dock-room: max(
-    calc(
-      100dvh -
-      max(
-        calc(var(--app-toolbar-height, 46px) + var(--safe-top, 0px)),
-        var(--notification-project-bar-edge, 0px)
-      ) -
-      var(--dock-bottom-clearance, 0px)
-    ),
-    var(--dock-page-floor, 0px)
+     (`--dock-page-floor`, index.css), however far up it is dragged. The
+     room is measured under the toolbar, then loses what a Project's bar
+     below the toolbar takes (`--notification-project-bar-edge`). */
+  --notice-dock-room: calc(
+    max(
+      calc(
+        100dvh -
+        var(--app-toolbar-height, 46px) -
+        var(--safe-top, 0px) -
+        var(--dock-bottom-clearance, 0px)
+      ),
+      var(--dock-page-floor, 0px)
+    ) -
+    max(
+      0px,
+      var(--notification-project-bar-edge, 0px) -
+      var(--app-toolbar-height, 46px) -
+      var(--safe-top, 0px)
+    )
   );
   --notice-chat-bar-clearance: clamp(
     0px,
