@@ -1476,7 +1476,6 @@ type HonoApp = StationHttpApp;
  */
 function hostReachabilityRouteOptions(
   context: ConfigureRuntimeRoutesContext,
-  preview: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector,
   localClientsOnly: boolean,
 ): StationReachabilityRouteOptions {
   const ingress = publicIngressOriginResolver(context.port);
@@ -1497,7 +1496,6 @@ function hostReachabilityRouteOptions(
     environmentId,
   });
   return {
-    preview,
     localClientsOnly: () => localClientsOnly,
     apiPort: context.port,
     routes: async () => (await resolveRoutes()).routes,
@@ -1604,8 +1602,8 @@ export interface ConfigureRuntimeRoutesContext {
   accountSharing?: () => import('../../routes/system/account-sharing-routes.js').AccountSharingRuntimeState;
   /** #4305: the Feature Preview that offers that route. */
   accountSharingPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
-  /** #6048: the Feature Preview behind Connect a device's reachability fix. */
-  hostReachabilityPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
+  /** #6048: serve Connect a device's reachability fix; never on a hosted runtime. */
+  hostReachability?: boolean;
   applicationSessions?: ApplicationSessionService;
   nativeRelayEnrollment?: NativeRelayEnrollmentService;
   nativeSurfaceRegistry?: NativeSurfaceRegistry;
@@ -4306,11 +4304,10 @@ export function configureRuntimeRoutes(
             .environmentId,
         runner: createTailscaleRunner(),
       },
-      ...(context.hostReachabilityPreview
+      ...(context.hostReachability
         ? {
             reachability: hostReachabilityRouteOptions(
               context,
-              context.hostReachabilityPreview,
               localClientsOnly,
             ),
           }

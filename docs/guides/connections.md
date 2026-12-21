@@ -3526,9 +3526,7 @@ computer, best first; loopback is never offered. The desktop app's local
 Station listens on `127.0.0.1` only, so until something such as Tailscale Serve
 points at it there is no such address.
 
-When there is none and **Reachable from Connect a device**
-(`host-reachability`) is on in **Settings → Advanced → Feature previews**, the
-panel reads
+When there is none on a personal Station, the panel reads
 `GET /api/pairing/reachability` and shows why, with the one action that fixes
 it, instead of a blank address field:
 
@@ -3590,9 +3588,9 @@ To undo it, choose **More options → Stop sharing on my tailnet** while the cod
 shows that address. That calls `POST /api/pairing/reachability/tailnet/remove`
 with the origin, which runs `tailscale serve --https=<port> off` only when the
 listener at that origin serves this Station alone. From a shell, the same
-command removes it. Removal stays available after the preview is turned off,
-with the same authority, so a mapping made while it was on can still be
-undone. Pairing still decides who may use the Station; Serve makes
+command removes it. Only the operator on this computer can publish or remove,
+and a managed policy without remote clients refuses both. Station never turns
+on Funnel and never changes a Serve listener another app uses. Pairing still decides who may use the Station; Serve makes
 its API reachable from every device on the tailnet.
 
 `station environment offer --tailscale` configures Serve through its own

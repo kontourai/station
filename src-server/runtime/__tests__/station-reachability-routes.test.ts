@@ -1,7 +1,7 @@
 /**
  * #6048 slice 3: the reachability routes through the real pairing host
  * routes and HTTP boundary — who may make this Station reachable on the
- * tailnet, the Feature Preview gate, the managed-policy refusal, and that a
+ * tailnet, the managed-policy refusal, and that a
  * refused request never runs Tailscale.
  */
 import { mkdirSync } from 'node:fs';
@@ -33,7 +33,6 @@ import type {
   StationEndpointProbe,
   TailscaleRunResult,
 } from '../../services/connections/tailscale-serve-exposure.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import { DevicePairingService } from '../../services/ssh/device-pairing-service.js';
 import {
@@ -87,12 +86,6 @@ type TestBindings = HttpBindings & {
 
 const makeTempDir = trackTempDirs();
 
-function preview(enabled: () => boolean): FeaturePreviewSelector {
-  return {
-    select: ({ enabled: on, disabled: off }) => (enabled() ? on() : off()),
-  } as FeaturePreviewSelector;
-}
-
 function fakeTailscale(options: { offFails?: boolean; status?: string } = {}) {
   let serveJson = SERVE_JSON;
   const calls: string[][] = [];
@@ -130,7 +123,6 @@ function fakeTailscale(options: { offFails?: boolean; status?: string } = {}) {
 
 function createHarness(
   options: {
-    previewEnabled?: () => boolean;
     localClientsOnly?: boolean;
     offFails?: boolean;
     probe?: (
@@ -222,7 +214,6 @@ function createHarness(
         : isRuntimeRequestPrincipalCurrent(request, security);
     },
     reachability: {
-      preview: preview(options.previewEnabled ?? (() => true)),
       localClientsOnly: () => options.localClientsOnly === true,
       apiPort: API_PORT,
       routes: async () => [],
@@ -504,38 +495,12 @@ describe('reachability routes', () => {
     expect(h.tailscale.calls).toEqual([]);
   });
 
-  test('with the preview off, reading and publishing answer the typed refusal and run nothing', async () => {
-    let enabled = false;
-    const h = createHarness({ previewEnabled: () => enabled });
-    for (const reply of [
-      await h.request(STATION_REACHABILITY_PATH, {
-        headers: { Authorization: `Bearer ${MASTER_CREDENTIAL}` },
-      }),
-      await h.post(STATION_TAILNET_PUBLISH_PATH, MASTER_CREDENTIAL),
-    ]) {
-      expect(reply.status).toBe(404);
-      expect(await reply.json()).toMatchObject({
-        success: false,
-        code: 'feature_preview_disabled',
-        previewId: 'host-reachability',
-      });
-    }
-    expect(h.tailscale.calls).toEqual([]);
-    // A choice change after composition applies to the next request.
-    enabled = true;
-    expect(
-      (await h.post(STATION_TAILNET_PUBLISH_PATH, MASTER_CREDENTIAL)).status,
-    ).toBe(201);
-  });
-
-  test('turning the preview off still lets the operator undo a mapping, and no one else', async () => {
-    let enabled = true;
-    const h = createHarness({ previewEnabled: () => enabled });
+  test('only the operator can undo a mapping', async () => {
+    const h = createHarness();
     const phone = await pairRemoteManager(h);
     expect(
       (await h.post(STATION_TAILNET_PUBLISH_PATH, MASTER_CREDENTIAL)).status,
     ).toBe(201);
-    enabled = false;
     const origin = `https://${HOST}:8444`;
 
     h.tailscale.calls.length = 0;
