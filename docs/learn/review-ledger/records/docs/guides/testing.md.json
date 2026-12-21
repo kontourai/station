@@ -380,7 +380,11 @@
 
     "scripts/__tests__/engine-compatibility.test.ts",
 
-    "scripts/__tests__/selection-accuracy.test.ts"
+    "scripts/__tests__/selection-accuracy.test.ts",
+
+    "scripts/ui-glyph-coverage-ratchet.mjs",
+
+    "scripts/lib/ui-glyph-coverage.mjs"
   ],
 
   "checks": [
