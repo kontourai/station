@@ -33,13 +33,13 @@ import {
  * CLI-only installs never take this path: it requires the explicit
  * `--os-backend=smappservice` flag and an app executable.
  */
-export const SMAPPSERVICE_BACKEND = 'smappservice';
+const SMAPPSERVICE_BACKEND = 'smappservice';
 
 /** The argument the app's executable recognizes before Tauri starts. */
-export const REGISTRATION_HELPER_FLAG = '--station-service-registration';
+const REGISTRATION_HELPER_FLAG = '--station-service-registration';
 
 /** Exit codes of the app's registration call. Mirrored in `os_service.rs`. */
-export const REGISTRATION_EXIT = {
+const REGISTRATION_EXIT = {
   enabled: 0,
   failed: 1,
   requiresApproval: 2,
@@ -48,7 +48,7 @@ export const REGISTRATION_EXIT = {
   unsupported: 5,
 } as const;
 
-export const LAUNCH_RECORD_VERSION = 1;
+const LAUNCH_RECORD_VERSION = 1;
 
 export interface DesktopOsBackend {
   osBackend: typeof SMAPPSERVICE_BACKEND;
@@ -179,7 +179,7 @@ export function validManifestOsBackend(manifest: {
   );
 }
 
-export function smAppServiceLabel(instanceId: string): string {
+function smAppServiceLabel(instanceId: string): string {
   return `io.kontourai.station.${instanceId}`;
 }
 

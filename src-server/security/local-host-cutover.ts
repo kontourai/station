@@ -28,11 +28,11 @@ import {
 } from '../services/notifications/private-json-file.js';
 import { isRecord } from '../utils/is-record.js';
 
-export const LOCAL_HOST_CUTOVER_FILE = 'local-host-cutover.json';
+const LOCAL_HOST_CUTOVER_FILE = 'local-host-cutover.json';
 const MAX_FILE_BYTES = 1024;
 const LABEL = 'Local host cutover';
 
-export function localHostCutoverPath(homeDir: string): string {
+function localHostCutoverPath(homeDir: string): string {
   return join(homeDir, 'security', LOCAL_HOST_CUTOVER_FILE);
 }
 

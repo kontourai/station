@@ -14,7 +14,7 @@ import { Toggle } from '../Toggle';
 import '@kontourai/station-sdk/choice-tile.css';
 import './LocalStationLifetime.css';
 
-export const LIFETIME_LABELS: Record<LifecycleMode, string> = {
+const LIFETIME_LABELS: Record<LifecycleMode, string> = {
   background: 'Keep Station running when you close the app',
   'app-only': 'Only while the app is open',
 };
@@ -30,7 +30,7 @@ const LIFETIME_NOTES: Record<LifecycleMode, string> = {
  * otherwise it stays visible but disabled so a person already in background
  * mode can switch back.
  */
-export function LifetimeChoice({
+function LifetimeChoice({
   legend,
   value,
   view,

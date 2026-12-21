@@ -54,7 +54,7 @@ export interface DesktopLifecycleView {
 }
 
 const COMMAND = 'desktop_lifecycle';
-export const LIFECYCLE_EVENT = 'station://desktop-lifecycle';
+const LIFECYCLE_EVENT = 'station://desktop-lifecycle';
 
 const MODES = new Set(['app-only', 'background']);
 const AGENTS = new Set([
@@ -68,9 +68,7 @@ const AGENTS = new Set([
 const optionalString = (value: unknown) =>
   value === null || value === undefined || typeof value === 'string';
 
-export function parseLifecycleView(
-  value: unknown,
-): DesktopLifecycleView | null {
+function parseLifecycleView(value: unknown): DesktopLifecycleView | null {
   if (!value || typeof value !== 'object') return null;
   const view = value as Record<string, unknown>;
   if (
