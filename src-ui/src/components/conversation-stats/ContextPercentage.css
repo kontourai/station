@@ -1,10 +1,11 @@
-.context-meter {
+.button.context-meter {
   position: relative;
   display: inline-grid;
   place-items: center;
   flex: 0 0 auto;
-  inline-size: 44px;
-  block-size: 44px;
+  /* Keep the rounded 100% inside the stroke as text scales. */
+  inline-size: max(var(--st-touch), 3.75em);
+  block-size: max(var(--st-touch), 3.75em);
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -15,8 +16,8 @@
 }
 .context-meter__ring {
   position: absolute;
-  inline-size: 40px;
-  block-size: 40px;
+  inline-size: 100%;
+  block-size: 100%;
   transform: rotate(-90deg);
 }
 .context-meter__track,
@@ -33,7 +34,6 @@
 }
 .context-meter__value {
   position: relative;
-  font-size: var(--k-text-sm);
 }
 .context-meter:focus-visible {
   outline: 2px solid var(--k-focus);
@@ -44,27 +44,25 @@
   gap: var(--k-space-1);
 }
 
-.chat-details-usage__totals {
-  display: flex;
-  align-items: center;
-  gap: var(--k-space-2);
-}
-
 .chat-details-usage__context meter {
   inline-size: 100%;
 }
 
 .chat-details-usage__totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7em), 1fr));
+  gap: var(--k-space-2);
   margin: 0;
 }
 
-.chat-details-usage__totals div {
-  flex: 1;
+.chat-details-usage__totals dt {
+  color: var(--k-text-muted);
 }
 
 .chat-details-usage__totals dd {
   margin: 0;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .context-cache-rows {

@@ -21,6 +21,7 @@ import {
   useShowEstimatedCosts,
 } from '../../lib/cost-formatting';
 import { Button } from '../Button';
+import { ChartGlyph, glyph } from '../icons/Glyph';
 import { pairedStationName } from '../StationRunLabel';
 import { ErrorState, SkeletonBlock } from '../state';
 import { UsageViewChart } from '../usage-stats/UsageViewChart';
@@ -30,6 +31,8 @@ import {
   perTurnCostUsd,
 } from './utils';
 import './ConversationUsage.css';
+
+const TableGlyph = glyph('M2 3h12v10H2zM2 6.5h12M2 10h12M7 6.5V13');
 
 function flatten(node: ThreadUsageNode): ThreadUsageNode[] {
   return [node, ...node.children.flatMap(flatten)];
@@ -204,7 +207,7 @@ export function ConversationUsage({
             aria-pressed={!table}
             onClick={() => setTable(false)}
           >
-            Chart
+            <ChartGlyph /> Chart
           </Button>
           <Button
             size="sm"
@@ -212,7 +215,7 @@ export function ConversationUsage({
             aria-pressed={table}
             onClick={() => setTable(true)}
           >
-            Table
+            <TableGlyph /> Table
           </Button>
         </fieldset>
       )}

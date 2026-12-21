@@ -1,11 +1,31 @@
 .conversation-usage {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
   gap: var(--k-space-2);
 }
 
 .conversation-usage h4,
 .conversation-usage p {
   margin: 0;
+}
+
+.conversation-usage summary {
+  align-content: center;
+  cursor: pointer;
+}
+
+.conversation-usage summary,
+.conversation-usage__display .button {
+  min-block-size: var(--st-touch);
+}
+
+.conversation-usage__display [aria-pressed="true"] {
+  border-color: var(--st-accent);
+  background: var(--st-hover);
+  box-shadow: inset 0 -2px var(--st-accent);
+  font-weight: 600;
 }
 
 .conversation-usage__display {
@@ -27,8 +47,14 @@
 .conversation-usage__table td {
   padding: var(--k-space-1);
   border-bottom: 1px solid var(--k-line);
-  overflow-wrap: anywhere;
   text-align: start;
+}
+
+.conversation-usage__table tr > :nth-child(2),
+.conversation-usage__table tfoot td {
+  overflow-wrap: normal;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
 }
 
 .conversation-usage__missing {
