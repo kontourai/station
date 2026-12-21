@@ -14,21 +14,19 @@
     appearance: none;
     border: 0;
     border-radius: var(--k-radius-sm);
-    background:
-      linear-gradient(
-        to right,
-        var(--allowance-fill) var(--allowance-left),
-        transparent var(--allowance-left)
-      ),
-      var(--allowance-track);
+    background-color: var(--allowance-track);
     overflow: hidden;
   }
-  /* Chromium insets the fill to half the track height. Paint the entire
-     track above and keep the native rendering in forced colors. */
+  /* Chromium defaults to a bar half the height of its track. */
   .allowance-meter::-webkit-meter-bar {
-    opacity: 0;
+    height: 100%;
+    border: none;
+    background: transparent;
+  }
+  .allowance-meter::-webkit-meter-optimum-value {
+    background: var(--allowance-fill);
   }
   .allowance-meter::-moz-meter-bar {
-    background: transparent;
+    background: var(--allowance-fill);
   }
 }

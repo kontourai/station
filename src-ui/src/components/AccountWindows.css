@@ -38,13 +38,8 @@
 .account-windows .allowance-meter {
   grid-column: 1 / -1;
   block-size: var(--k-space-4);
-  --allowance-track:
-    repeating-linear-gradient(
-      135deg,
-      var(--k-line) 0 var(--k-border-thin),
-      transparent var(--k-border-thin) var(--k-space-2)
-    ),
-    color-mix(in srgb, var(--allowance-fill) 8%, transparent);
+  --allowance-track: color-mix(in srgb, var(--allowance-fill) 8%, transparent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpath d='M-1 1L1 -1M0 10L10 0M9 11L11 9' stroke='gray' stroke-opacity='.32'/%3E%3C/svg%3E");
 }
 @container (min-width: 28rem) {
   .account-windows > li {
