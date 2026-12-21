@@ -62,11 +62,17 @@ async function mockScheduleRunsApi(
     if (await fulfillStationShellRead(route)) return;
     await rejectUnexpectedFixtureRequest(route);
   });
+  // The mocked connection owns these origin-root reads too. Sending its
+  // fixture credential to the real host returned 401 and remounted the
+  // shell just after the reader opened Run output.
   await page.route(
     (url) =>
-      ['/integrations', '/acp/connections', '/acp/registry'].includes(
-        url.pathname,
-      ),
+      [
+        '/notifications',
+        '/integrations',
+        '/acp/connections',
+        '/acp/registry',
+      ].includes(url.pathname),
     (route) =>
       route.request().method() === 'GET'
         ? route.fulfill({ json: { success: true, data: [] } })
@@ -88,13 +94,24 @@ async function mockScheduleRunsApi(
         })
       : rejectUnexpectedFixtureRequest(route),
   );
-  await page.route('**/scheduler/events', (route) =>
-    route.request().method() === 'GET'
-      ? route.fulfill({
-          contentType: 'text/event-stream',
-          body: ': no scheduler events in this history fixture\n\n',
-        })
-      : rejectUnexpectedFixtureRequest(route),
+  await page.route(
+    (url) => url.pathname === '/config/app',
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            json: { success: true, data: { defaultModel: 'test-model' } },
+          })
+        : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route(
+    (url) => ['/events', '/scheduler/events'].includes(url.pathname),
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            contentType: 'text/event-stream',
+            body: ': no live events in this history fixture\n\n',
+          })
+        : rejectUnexpectedFixtureRequest(route),
   );
   const job = {
     name: 'daily-report',
