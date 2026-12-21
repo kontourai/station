@@ -3372,6 +3372,19 @@ told; every other caller, including a read-only paired credential, gets the
 listing without it. Absent means unknown, never "not a repository", and a
 listing wider than 500 folders marks only its first 500.
 
+### `useCodingFilesQuery(location, apiBase?, config?)`
+
+Reads the file tree for a Project and its working directory. The hook requires
+both `projectSlug` and `workingDir` before it runs. Its fetcher,
+`fetchCodingFiles(location, apiBase?)`, returns an array of file and folder
+entries. An empty array means the folder has no entries. A missing or invalid
+list rejects the read. HTTP errors preserve the status and Station error code,
+including `403 outside-project` for a folder outside the permitted checkout.
+
+The file tree, `useCodingFileContentQuery` and `useCodingDiffQuery` cache each
+Project and explicit API base separately, even when the folder path matches.
+Folder refreshes after a write still cover all views of that folder.
+
 ### `useGitCheckoutMutation(location)`
 
 Takes the same `{ projectSlug, workingDir }` location as the git reads.

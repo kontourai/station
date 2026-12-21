@@ -566,6 +566,14 @@ test.describe('Coding stack — phone (390px)', () => {
     const file = tree.getByRole('button', { name: 'app.ts', exact: true });
     await expect(file).toBeVisible();
     await expect(drillInPage(page)).toHaveCSS('transform', 'none');
+    const tool = page.getByRole('button', {
+      name: 'Switch tool, current: Files',
+    });
+    const label = tool.getByText('Files', { exact: true });
+    await expect(label).toBeVisible();
+    expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    );
     for (const row of [folder, file]) {
       const box = (await row.boundingBox())!;
       expect(box.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
