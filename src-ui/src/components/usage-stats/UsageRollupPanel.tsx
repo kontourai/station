@@ -15,7 +15,7 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { formatCost, useShowEstimatedCosts } from '../../lib/cost-formatting';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
-import { CheckGlyph, InfoGlyph } from '../icons/Glyph';
+import { CheckGlyph } from '../icons/Glyph';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import './UsageRollupPanel.css';
 import { StatusChip } from '../StatusChip';
@@ -154,7 +154,6 @@ export function UsageRollupPanel() {
           disabled={!data}
           onClick={() => setShowCoverage(true)}
         >
-          <InfoGlyph />
           {error
             ? 'Coverage unavailable'
             : !scope?.isCurrent()
