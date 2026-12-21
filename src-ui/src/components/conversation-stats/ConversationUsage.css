@@ -78,11 +78,15 @@
   border-block-start: 1px solid var(--k-line);
 }
 
+.conversation-usage__model summary {
+  white-space: nowrap;
+}
+
 .conversation-usage__model summary span {
+  min-inline-size: 0;
   margin-inline-start: auto;
   padding-inline-start: var(--k-space-2);
   color: var(--k-text-muted);
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -127,6 +131,15 @@
 .conversation-usage .usage-chart__mark .usage-chart__track {
   grid-column: 1 / -1;
   grid-row: 2;
+}
+
+.conversation-usage__split {
+  border-radius: var(--k-radius-sm);
+  overflow: hidden;
+}
+
+.conversation-usage__split .usage-chart__bar {
+  border-radius: 0;
 }
 
 .conversation-usage__split + dl dt .usage-chart__bar {
