@@ -1543,7 +1543,8 @@ export class StationRuntime {
           threadId: input.threadId,
         }),
     });
-  private localV1GatewayPreview?: FeaturePreviewSelector;
+  /** The `localV1Gateway` setting; never set on a hosted runtime. */
+  private localV1GatewayEnabled?: () => boolean;
   private lspCodeIntelligence?: { pool: LspPoolService };
   private readonly stationAgentPromptPolicy?: ConstructorParameters<
     typeof VoltAgentFramework
@@ -2332,12 +2333,19 @@ export class StationRuntime {
               'Let external engines call installed plugin tools approved for unattended use through Station. Calls can run plugin code or contact outside services.',
           });
         }
-        this.localV1GatewayPreview = this.featurePreviews.bind({
-          id: 'local-v1-gateway',
-          label: 'Local API gateway',
-          description:
-            'Serve configured model routes to scoped clients on this host. Requests can spend provider credits.',
-        });
+        this.localV1GatewayEnabled = retiredPreviewSetting(
+          () => this.configLoader.readAppConfigSync(),
+          'localV1Gateway',
+        );
+        keepRetiredPreviewSetting(
+          this.featurePreviews,
+          {
+            id: 'local-v1-gateway',
+            label: 'Local API gateway',
+            settingsPlace: 'Advanced → Host options',
+          },
+          this.localV1GatewayEnabled,
+        );
         this.lspCodeIntelligence = {
           pool: new LspPoolService(process.env.STATION_LSP_SERVERS),
         };
@@ -6544,7 +6552,7 @@ export class StationRuntime {
       pluginBrowserRecovery: this.pluginBrowserRecovery,
       pluginOperationalContributions: this.pluginOperationalContributions,
       pluginGatewaySource: this.pluginGatewaySource,
-      localV1GatewayPreview: this.localV1GatewayPreview,
+      localV1GatewayEnabled: this.localV1GatewayEnabled,
       providerFailoverEnabled: this.providerFailoverEnabled,
       stationAgentPromptPolicy: this.stationAgentPromptPolicy,
       timers: this.timers,

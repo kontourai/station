@@ -1804,7 +1804,8 @@ export interface ConfigureRuntimeRoutesContext {
     | import('../../services/plugins/plugin-tool-gateway.js').PluginGatewaySource
     | undefined
   >;
-  localV1GatewayPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
+  /** The `localV1Gateway` setting; absent where the gateway is not served. */
+  localV1GatewayEnabled?: () => boolean;
   providerFailoverEnabled?: () => boolean;
   stationAgentPromptPolicy?: import('../bootstrap/runtime-initialize.js').InitializeRuntimeDeps['stationAgentPromptPolicy'];
   timers?: NodeJS.Timeout[];
@@ -16307,11 +16308,11 @@ export function configureRuntimeRoutes(
       },
     }),
   );
-  if (isPersonalHost && context.localV1GatewayPreview) {
+  if (isPersonalHost && context.localV1GatewayEnabled) {
     context.app.route(
       '/v1',
       createLocalV1GatewayRoutes(
-        context.localV1GatewayPreview,
+        context.localV1GatewayEnabled,
         new LocalV1Gateway(
           context.providerService,
           () => context.configLoader.loadAppConfig(),

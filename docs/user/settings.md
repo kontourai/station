@@ -629,6 +629,11 @@ person can change them, and a hosted Station does not show them.
   loopback-only Station (the desktop app) with nearby discovery on advertises
   only that one app address, which shows its tailnet name on the local
   network. See [HTTPS deployment](https://github.com/kontourai/station/blob/main/docs/guides/deployment.md#reaching-the-consent-origin-over-https).
+- **Local API gateway** (**Settings → Advanced → Host options**): clients on
+  this personal Station that hold an inference-scoped credential can call
+  configured models with text requests in OpenAI or Anthropic format. It needs
+  a direct loopback connection, and requests can spend provider credits. See
+  [Gateway setup](https://github.com/kontourai/station/blob/main/docs/reference/local-v1-gateway.md#local-api-gateway).
 
 ## Feature previews
 
@@ -658,7 +663,6 @@ removed, or kept for a stated reason
 
 | ID | Name | What turning it on does | Notable cost/risk |
 | --- | --- | --- | --- |
-| `local-v1-gateway` | Local API gateway | Lets authenticated clients on this personal Station call configured models using text requests in OpenAI or Anthropic format. [Gateway setup](https://github.com/kontourai/station/blob/main/docs/reference/local-v1-gateway.md#local-api-gateway). | Off by default. Requires an inference-scoped credential and a direct loopback connection. Requests can spend provider credits. |
 | `setup-bundles` | Portable setup bundles | Lets the personal Station operator export, preview and import selected setup with the Station CLI. | Off by default. Import skips existing records unless the operator requests an overwrite. Imported schedules start disabled. See [Setup Bundles](https://github.com/kontourai/station/blob/main/docs/reference/cli.md#setup-bundle). |
 | `html-reply-choices` | Visual reply actions | Shows agent-declared choices and artifact actions beneath [visual replies](html-replies.md). Choosing fills the reply draft. | Off by default. Board pins still need access to the original conversation. Keeping a Task output uses Task storage. |
 | `pinned-local-host` | Private connection for the Station app | Adds an encrypted listener that accepts connections from this computer only, for the Station app and CLI. Its certificate is signed by a key kept in your Station home, so a client that checks the key knows it reached this Station and not another program using its port. A client signs in by proving it can write to your Station home; the credential it receives works only on this listener and appears under Devices with access, where you can remove it. See [how the app trusts a local Station](https://github.com/kontourai/station/blob/main/docs/design/local-host-trust.md). | Off by default. Uses one more local port. Once the home has an identity, turning this off stops the private listener and blocks new sign-ins through `station open`. [Restore the private connection even if signed out](https://github.com/kontourai/station/blob/main/docs/reference/cli.md#open). Any program running as you can still read your Station home, so this does not protect against software you run. A credential unused for 90 days stops working until the client connects again. |

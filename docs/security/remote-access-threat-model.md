@@ -2363,7 +2363,7 @@ machines have GPUs.
 
 ### Local model gateway and language servers
 
-The `local-v1-gateway` preview admits the three exact model gateway paths
+The default-off `localV1Gateway` setting admits the three exact model gateway paths
 through runtime HTTP admission. All require a current `inference:invoke`
 bearer grant, a directly connected loopback socket, and a loopback Host.
 Forwarding evidence, cookie-only authentication, internal attestation, and

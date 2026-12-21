@@ -1,8 +1,10 @@
 # Local model gateway and LSP code intelligence
 
-Both are personal-Station features. The local API gateway is a Feature
-Preview, off by default; enable it in **Settings → Advanced → Feature
-previews**. LSP code intelligence is available wherever the operator
+Both are personal-Station features. The local API gateway is the
+**Local API gateway** setting (`localV1Gateway`), off by default; turn it on
+in **Settings → Advanced → Host options**. Only the operator in person can
+change it, and a home whose saved `local-v1-gateway` preview choice was on
+starts with it on. LSP code intelligence is available wherever the operator
 configures a language server; it graduated from a Feature Preview on
 2026-12-21.
 
@@ -22,7 +24,7 @@ the credential and scope before it reads a request body.
 | `POST /v1/chat/completions` | Accepts text messages, temperature and an output-token limit. Supports a buffered response or OpenAI SSE with `stream: true`. |
 | `POST /v1/messages` | Accepts text messages, optional system text, temperature and `max_tokens`. Supports a buffered response or Anthropic SSE with `stream: true`. |
 
-The preview supports one assistant answer with text input and output. Clients
+The gateway supports one assistant answer with text input and output. Clients
 sending images, tools or unsupported request options receive an invalid-request
 error. A request body is limited to 1 MiB, and generation is limited to four
 concurrent requests, 32,768 requested output tokens, 2 MiB of generated text,
@@ -33,8 +35,8 @@ Station uses the chosen connection's stored provider credentials. Monitoring
 records the route ID, completion reason and reported input and output token
 counts. Unknown counts stay unknown. Request and response text, bearer
 credentials, and upstream error details stay out of the gateway's observations.
-Turning the preview off refuses new gateway requests with
-`404 feature_preview_disabled`. Already admitted requests can finish.
+Turning the setting off refuses new gateway requests with `404` and
+`code: "setting_disabled"`. Already admitted requests can finish.
 
 ## LSP code intelligence
 
@@ -77,8 +79,9 @@ limit. Station asks idle servers to shut down after one minute and tears down
 the owned process tree if needed. Existing servers retire on idle or Station
 shutdown. Servers use host CPU and memory.
 
-## Preview qualification
+## Evidence still to collect
 
-The intended promotion evidence includes SDK interoperability, live provider
-usage and cancellation checks, and process lifecycle and confinement checks
-against supported language servers on each personal-host platform.
+Neither feature has yet been checked for SDK interoperability, live provider
+usage and cancellation, or process lifecycle and confinement against
+supported language servers on each personal-host platform. Both left their
+Feature Previews on 2026-12-21 by owner decision, not on that evidence.
