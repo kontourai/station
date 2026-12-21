@@ -1,0 +1,7 @@
+{
+  "revision": "63669b236d1a331c3ad9db685fe6d7c3c77c1678",
+
+  "notes": [
+    {"path":"docs/user/work-board.md","note":"Checked the Project Files entry in Getting Started and the Work Board controls, list-first touch layout, focus order, removal and Undo against SpatialBoardPins.tsx and tests/work-board.spec.ts. Keeping a focused pin raised during a primary mouse press fixes a missed Remove click in WebKit. Pin identity, permissions, revision guards, layout and recovery instructions remain accurate. Verified the failing and corrected click at 390 px and touch toggles at 1280 and 390 px.","inputs":["src-ui/src/workspace-panes/SpatialBoardPins.tsx"]}
+  ]
+}
