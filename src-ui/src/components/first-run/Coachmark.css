@@ -34,7 +34,7 @@
 
 .first-run-coachmark__progress {
   font-size: var(--st-meta);
-  color: var(--text-secondary);
+  color: var(--k-text-muted);
 }
 
 .first-run-coachmark__title {
@@ -47,7 +47,7 @@
   margin: 0 0 var(--k-space-3);
   font-size: var(--st-body);
   line-height: 1.5;
-  color: var(--text-secondary);
+  color: var(--k-text-muted);
 }
 
 .first-run-coachmark__actions {
@@ -58,6 +58,7 @@
 }
 
 .first-run-coachmark__actions button {
+  min-width: 44px;
   min-height: 44px;
 }
 

@@ -13,6 +13,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../Button';
+import { ArrowLeftGlyph } from '../icons/Glyph';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import { FIRST_RUN_ANCHOR_ATTRIBUTE } from './tour-steps';
 import './Coachmark.css';
@@ -251,8 +252,8 @@ export function Coachmark({
           Skip
         </Button>
         {stepNumber > 1 && (
-          <Button variant="ghost" onClick={onBack}>
-            Back
+          <Button variant="ghost" aria-label="Back" onClick={onBack}>
+            <ArrowLeftGlyph />
           </Button>
         )}
         <Button variant="primary" onClick={onNext}>
