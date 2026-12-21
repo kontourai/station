@@ -2,6 +2,8 @@ import type { Translation } from './language';
 
 export default {
   messages: {
+    'theme.light': 'التبديل إلى الوضع الفاتح',
+    'theme.dark': 'التبديل إلى الوضع الداكن',
     'route.loading': 'جارٍ تحميل العرض',
     'route.pending.title': 'يستغرق تحميل هذا العرض وقتًا أطول من المعتاد.',
     'route.pending.connectionTitle': 'تحقق من اتصالك بـ Station.',
@@ -58,6 +60,15 @@ export default {
     filter: 'تصفية الإعدادات',
     clear: 'مسح البحث',
     noMatches: 'لا توجد إعدادات تطابق «{query}».',
+    openAppearance: 'فتح المظهر',
+    chooseAccent: 'اختيار لون التمييز',
+    reset: 'إعادة ضبط',
+    resetTextSize: 'إعادة ضبط حجم النص',
+    accountLabel: 'الحساب',
+    deviceLabel: 'هذا الجهاز',
+    accountHint: 'يُحفظ في حسابك على Station الحالية.',
+    deviceHint: 'يُحفظ على هذا الجهاز فقط.',
+    stationHint: 'يُحفظ في Station المتصلة.',
     themeHelp: 'اختر الألوان والخطوط وكثافة العرض في المظهر.',
     sizeHelp: 'غيّر حجم النص في Station بالكامل.',
     hapticHelp:

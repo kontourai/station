@@ -1,5 +1,7 @@
-/** The default message catalog (route shell and citations). */
+/** The default message catalog (shell and citations). */
 export const enUSCatalog = {
+  'theme.light': 'Switch to light mode',
+  'theme.dark': 'Switch to dark mode',
   'route.loading': 'Loading view',
   'route.pending.title': 'This view is taking longer to load.',
   'route.pending.connectionTitle': 'Check your Station connection.',

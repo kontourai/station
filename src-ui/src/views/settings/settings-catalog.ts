@@ -1301,6 +1301,15 @@ export type SettingsCatalogId = (typeof SETTINGS_CATALOG_SOURCE)[number]['id'];
 type SettingsLocale = Pick<LocaleContextValue, 'locale' | 'translation'>;
 
 const SETTINGS_MESSAGES = {
+  openAppearance: 'Open Appearance',
+  chooseAccent: 'Choose accent',
+  reset: 'Reset',
+  resetTextSize: 'Reset text size',
+  accountLabel: 'Account',
+  deviceLabel: 'This device',
+  accountHint: 'Saved to your account on this Station.',
+  deviceHint: 'Saved only on this device.',
+  stationHint: 'Saved on the connected Station.',
   themeHelp: 'Choose colors, fonts and density in Appearance.',
   sizeHelp: 'Scales text across Station.',
   hapticHelp:

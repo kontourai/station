@@ -2,6 +2,8 @@ import type { Translation } from './language';
 
 export default {
   messages: {
+    'theme.light': 'ライトモードに切り替える',
+    'theme.dark': 'ダークモードに切り替える',
     'route.loading': 'ビューを読み込み中',
     'route.pending.title': '読み込みに時間がかかっています。',
     'route.pending.connectionTitle': 'Station への接続を確認してください。',
@@ -59,6 +61,15 @@ export default {
     filter: '設定を絞り込む',
     clear: '検索をクリア',
     noMatches: '「{query}」に一致する設定はありません。',
+    openAppearance: '外観を開く',
+    chooseAccent: 'アクセントカラーを選択',
+    reset: 'リセット',
+    resetTextSize: '文字サイズをリセット',
+    accountLabel: 'アカウント',
+    deviceLabel: 'このデバイス',
+    accountHint: 'この Station のアカウントに保存されます。',
+    deviceHint: 'このデバイスにのみ保存されます。',
+    stationHint: '接続中の Station に保存されます。',
     themeHelp: '外観で色、フォント、表示密度を選択できます。',
     sizeHelp: 'Station 全体の文字サイズを変更します。',
     hapticHelp:

@@ -2,6 +2,8 @@ import type { Translation } from './language';
 
 export default {
   messages: {
+    'theme.light': 'Cambiar al modo claro',
+    'theme.dark': 'Cambiar al modo oscuro',
     'route.loading': 'Cargando vista',
     'route.pending.title': 'Esta vista está tardando en cargar.',
     'route.pending.connectionTitle': 'Comprueba tu conexión a Station.',
@@ -61,6 +63,15 @@ export default {
     filter: 'Filtrar ajustes',
     clear: 'Borrar búsqueda',
     noMatches: 'Ningún ajuste coincide con «{query}».',
+    openAppearance: 'Abrir Apariencia',
+    chooseAccent: 'Elegir color',
+    reset: 'Restablecer',
+    resetTextSize: 'Restablecer el tamaño del texto',
+    accountLabel: 'Cuenta',
+    deviceLabel: 'Este dispositivo',
+    accountHint: 'Se guarda en tu cuenta de esta Station.',
+    deviceHint: 'Se guarda solo en este dispositivo.',
+    stationHint: 'Se guarda en la Station conectada.',
     themeHelp: 'Elige colores, fuentes y densidad en Apariencia.',
     sizeHelp: 'Ajusta el tamaño del texto en toda la aplicación.',
     hapticHelp:

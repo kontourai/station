@@ -89,6 +89,7 @@ describe('i18n foundation', () => {
         'app-shell/RouteViewBoundary.tsx',
         'components/chat/CitationSelectionToolbar.tsx',
         'components/chat/CitationPill.tsx',
+        'components/header/ThemeToggle.tsx',
       ].map((path) => readFile(resolve('src-ui/src', path), 'utf8')),
     );
     const calls = routeShell.flatMap((source) =>

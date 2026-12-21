@@ -1,5 +1,7 @@
 import { Button } from '../../components/Button';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { useLocale } from '../../i18n/LocaleContext';
+import { formatSettingsMessage } from './settings-catalog';
 
 /**
  * Color theme, flavor and accent moved to the Appearance page. Settings keeps
@@ -7,22 +9,21 @@ import { useNavigation } from '../../contexts/NavigationContext';
  * the palette's Settings targets and recorded `highlight=` links still land
  * on something that answers them.
  */
-const labels = {
-  theme: 'Open Appearance',
-  accent: 'Choose accent',
-};
-
 export function OpenAppearanceButton({
   section,
 }: {
-  section: keyof typeof labels;
+  section: 'theme' | 'accent';
 }) {
+  const locale = useLocale();
   const { navigate } = useNavigation();
   const path =
     section === 'theme' ? '/appearance' : `/appearance?section=${section}`;
   return (
-    <Button size="sm" onClick={() => navigate(path)}>
-      {labels[section]}
+    <Button {...locale.textProps} size="sm" onClick={() => navigate(path)}>
+      {formatSettingsMessage(
+        section === 'theme' ? 'openAppearance' : 'chooseAccent',
+        locale,
+      )}
     </Button>
   );
 }
