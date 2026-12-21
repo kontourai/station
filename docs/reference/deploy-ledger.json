@@ -1,5 +1,110 @@
 [
   {
+    "timestampUtc": "2026-12-21T03:27:56Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261221",
+    "sha": "0512e9553f49b619eb4b748ff83474a7556904f8",
+    "artifactBuiltAt": "2026-12-21T02:46:47.683Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/50715898295",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 50715898295)"
+    ],
+    "changelog": {
+      "previousSha": "a0d5f8c99b2b6df828086a18c1c2fcb42796ddf5",
+      "groups": {
+        "feat": [
+          "[#6782](https://github.com/kontourai/station/pull/6782) feat(chat): show Claude's summarized thinking and word OpenCode's execute"
+        ],
+        "fix": [
+          "[#6789](https://github.com/kontourai/station/pull/6789) fix(chat): show a cited passage once and raise the keyboard after Cite"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#6774](https://github.com/kontourai/station/pull/6774) test(ui): verify current approval, contrast and image controls",
+          "[#6773](https://github.com/kontourai/station/pull/6773) test(ui): wait for the preview catalog before counting enabled switches",
+          "[#6772](https://github.com/kontourai/station/pull/6772) test(ui): reach the real shell and reset dialog in accessibility checks"
+        ]
+      },
+      "note": null,
+      "commitCount": 5
+    }
+  },
+  {
+    "timestampUtc": "2026-12-21T03:27:56Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261221",
+    "sha": "0512e9553f49b619eb4b748ff83474a7556904f8",
+    "artifactBuiltAt": "2026-12-21T02:47:00.069Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/50715898295",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 50715898295)"
+    ],
+    "changelog": {
+      "previousSha": "a0d5f8c99b2b6df828086a18c1c2fcb42796ddf5",
+      "groups": {
+        "feat": [
+          "[#6782](https://github.com/kontourai/station/pull/6782) feat(chat): show Claude's summarized thinking and word OpenCode's execute"
+        ],
+        "fix": [
+          "[#6789](https://github.com/kontourai/station/pull/6789) fix(chat): show a cited passage once and raise the keyboard after Cite"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#6774](https://github.com/kontourai/station/pull/6774) test(ui): verify current approval, contrast and image controls",
+          "[#6773](https://github.com/kontourai/station/pull/6773) test(ui): wait for the preview catalog before counting enabled switches",
+          "[#6772](https://github.com/kontourai/station/pull/6772) test(ui): reach the real shell and reset dialog in accessibility checks"
+        ]
+      },
+      "note": null,
+      "commitCount": 5
+    }
+  },
+  {
+    "timestampUtc": "2026-12-21T02:48:16Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261221.50715898295",
+    "sha": "0512e9553f49b619eb4b748ff83474a7556904f8",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/50715898295",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261221.50715898295 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "a0d5f8c99b2b6df828086a18c1c2fcb42796ddf5",
+      "groups": {
+        "feat": [
+          "[#6782](https://github.com/kontourai/station/pull/6782) feat(chat): show Claude's summarized thinking and word OpenCode's execute"
+        ],
+        "fix": [
+          "[#6789](https://github.com/kontourai/station/pull/6789) fix(chat): show a cited passage once and raise the keyboard after Cite"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#6774](https://github.com/kontourai/station/pull/6774) test(ui): verify current approval, contrast and image controls",
+          "[#6773](https://github.com/kontourai/station/pull/6773) test(ui): wait for the preview catalog before counting enabled switches",
+          "[#6772](https://github.com/kontourai/station/pull/6772) test(ui): reach the real shell and reset dialog in accessibility checks"
+        ]
+      },
+      "note": null,
+      "commitCount": 5
+    }
+  },
+  {
     "timestampUtc": "2026-12-20T19:46:13Z",
     "channel": "nightly-desktop",
     "version": "0.2.0-nightly.20261220.1",
