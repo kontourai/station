@@ -1,5 +1,6 @@
 import {
   type AgentHostAdapter,
+  createAiSdkAdapter,
   createInProcessHostAdapter,
   createStrandsAdapter,
   createVoltAgentAdapter,
@@ -13,7 +14,7 @@ import type {
   ToolCallContext,
 } from '../types.js';
 
-type StationFrameworkKind = 'strands' | 'voltagent';
+type StationFrameworkKind = 'ai-sdk' | 'strands' | 'voltagent';
 
 const unavailableInstall = Object.freeze({
   skill: 'unavailable',
@@ -60,9 +61,11 @@ export function createStationFrameworkConduitAdapter(
       outcome,
   };
   const host =
-    framework === 'strands'
-      ? createStrandsAdapter(bridge)
-      : createVoltAgentAdapter(bridge);
+    framework === 'ai-sdk'
+      ? createAiSdkAdapter(bridge)
+      : framework === 'strands'
+        ? createStrandsAdapter(bridge)
+        : createVoltAgentAdapter(bridge);
 
   return createInProcessHostAdapter({
     id: `station-${framework}`,

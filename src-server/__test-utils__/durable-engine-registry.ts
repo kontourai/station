@@ -14,6 +14,7 @@ import { durableLanguageModel } from '@kontourai/agent-runtime';
 import { VercelModel } from '@strands-agents/sdk/models/vercel';
 import { createTool, ToolDeniedError } from '@voltagent/core';
 import { z } from 'zod';
+import { AiSdkFramework } from '../runtime/frameworks/ai-sdk-adapter.js';
 import { StrandsFramework } from '../runtime/frameworks/strands-adapter.js';
 import { durableStrandsModel } from '../runtime/frameworks/strands-durable-model.js';
 import { VoltAgentFramework } from '../runtime/frameworks/voltagent-adapter.js';
@@ -96,5 +97,15 @@ export const durableEngines: readonly DurableEngine[] = [
     },
     // Every Strands tool is a `FunctionTool` whose callback Station owns, so
     // no `ITool` escapes durable decoration.
+  },
+  {
+    id: 'ai-sdk',
+    // The adapter journals a raw AI SDK model itself, as VoltAgent's does.
+    bind: (model) => ({
+      createAgent: (options) =>
+        new AiSdkFramework().createTempAgent({ ...options, model }),
+    }),
+    // Every `ITool` is wrapped in a Station `tool()`, so no undecoratable
+    // tool exists on this engine.
   },
 ];

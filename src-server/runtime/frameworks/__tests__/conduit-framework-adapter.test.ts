@@ -47,7 +47,9 @@ describe('Station Conduit framework projection', () => {
     },
   );
 
-  it.each(['strands', 'voltagent'] as const)(
+  // The AI SDK engine (#6820) projects its hooks through the same seam; its
+  // conformance row and per-phase influence land with step 4e.
+  it.each(['ai-sdk', 'strands', 'voltagent'] as const)(
     'declares the IAgentHooks lifecycle for %s, with stop approximated rather than native',
     (framework) => {
       // An honesty label, not an implementation detail: Conduit's
@@ -104,7 +106,22 @@ describe('Station Conduit framework projection', () => {
     },
   );
 
-  it.each(['strands', 'voltagent'] as const)(
+  it.each(['ai-sdk', 'strands', 'voltagent'] as const)(
+    'allows a tool call Station allows for %s',
+    async (framework) => {
+      const hooks = conformAgentHooks(framework, {
+        beforeToolCall: vi.fn().mockResolvedValue(true),
+      });
+      await expect(
+        hooks?.beforeToolCall?.(
+          { toolName: 'read', toolCallId: 'call', toolArgs: {} },
+          { agentSlug: 'agent', conversationId: 'conversation' },
+        ),
+      ).resolves.toBe(true);
+    },
+  );
+
+  it.each(['ai-sdk', 'strands', 'voltagent'] as const)(
     'preserves Station hook ownership for %s',
     async (framework) => {
       const beforeToolCall = vi.fn().mockResolvedValue(false);
