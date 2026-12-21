@@ -186,7 +186,6 @@ function Dispatch({ parts }: { parts: ChatContentPart[] }) {
       messageKey="shared-dispatch"
       chatFontSize={14}
       showReasoning={false}
-      hasAnswerText={false}
       renderToolCall={(part, index) => <div key={index}>{part.toolCallId}</div>}
     />
   );
