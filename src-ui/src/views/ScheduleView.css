@@ -289,7 +289,7 @@ fieldset.schedule-mode-editor__presets {
 }
 .cron-editor__field {
   display: flex;
-  flex: 1 0 max(5em, 4.75rem);
+  flex: 1 0 max(4.75em, 4.75rem);
   flex-direction: column;
   min-width: var(--st-touch);
   cursor: pointer;
@@ -377,6 +377,11 @@ fieldset.schedule-mode-editor__presets {
 
   .schedule-mode-editor__time-row input[type="datetime-local"] {
     max-width: 100%;
+  }
+
+  /* Keep the number and unit together when the label needs its own row. */
+  .schedule-mode-editor__time-row label[for="schedule-interval"] {
+    flex-basis: 100%;
   }
 
   /* Keep whole words together as the user enlarges the text. */
