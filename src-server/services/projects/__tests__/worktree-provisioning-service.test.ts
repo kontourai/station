@@ -28,6 +28,7 @@ import {
   WorktreeProvisioningService,
   WorktreeRepositoryConfigError,
 } from '../worktree-provisioning-service.js';
+import { markerFilter } from './fixtures/git-marker-filter.js';
 
 vi.mock('../../../telemetry/metrics.js', () => ({
   worktreeCleanupTotal: { add: vi.fn() },
@@ -53,6 +54,7 @@ function createRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'station-worktree-test-'));
   tmpRoots.push(dir);
   git(dir, ['init']);
+  git(dir, ['config', 'core.autocrlf', 'false']);
   git(dir, ['config', 'user.email', 'test@example.com']);
   git(dir, ['config', 'user.name', 'Station Test']);
   writeFileSync(join(dir, 'README.md'), '# test\n');
@@ -888,11 +890,7 @@ describe('repository-defined programs (#2411)', () => {
     git(repoPath, ['commit', '-m', 'attributes']);
     const marker = `${repoPath}.smudge-ran`;
     tmpRoots.push(marker);
-    git(repoPath, [
-      'config',
-      'filter.marker.smudge',
-      `sh -c 'touch "${marker}"; cat'`,
-    ]);
+    git(repoPath, ['config', 'filter.marker.smudge', markerFilter(marker)]);
     const service = new WorktreeProvisioningService();
 
     const provisioning = service.provision({
@@ -954,14 +952,18 @@ describe('repository-defined programs (#2411)', () => {
     git(repoPath, ['add', '.gitattributes', 'payload.txt']);
     git(repoPath, ['commit', '-m', 'attributes']);
     const marker = `${repoPath}.smudge-ran`;
-    const program = `${repoPath}.smudge.sh`;
-    tmpRoots.push(marker, program);
-    writeFileSync(program, `#!/bin/sh\ntouch '${marker}'\ncat\n`, {
-      mode: 0o755,
-    });
     const configPath = join(repoPath, '.git', 'config');
-    const clean = readFileSync(configPath, 'utf-8');
-    const planted = `${clean}[filter "marker"]\n\tsmudge = ${program}\n`;
+    const alternate = join(repoPath, '.git', 'config-with-filter');
+    tmpRoots.push(marker);
+    writeFileSync(alternate, readFileSync(configPath));
+    git(repoPath, [
+      'config',
+      '--file',
+      alternate,
+      'filter.marker.smudge',
+      markerFilter(marker),
+    ]);
+    const planted = readFileSync(alternate, 'utf8');
     // The real runner, with the repository's config rewritten in place
     // just before `worktree add` starts: after the judgement, before git.
     const runner: GitCommandRunner = {
