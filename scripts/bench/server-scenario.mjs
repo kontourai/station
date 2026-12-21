@@ -176,6 +176,7 @@ async function streamWhileReading({
   observed,
   call,
   readList,
+  identityProbe,
 }) {
   const writer = new Worker(seedPath, {
     env,
@@ -205,6 +206,7 @@ async function streamWhileReading({
           return committed;
         },
         observed,
+        identityProbe,
       ),
     );
     const result = await exit;
@@ -231,8 +233,16 @@ async function streamWhileReading({
 }
 
 // Launch the reads first so a fast handshake cannot finish before the batch starts.
-// Each round settles before the next one, with at most three HTTP requests.
-async function concurrentReads(call, readList, busy, append, observed = {}) {
+// Each round settles before the next one, with at most three HTTP requests,
+// or four when an identity probe is enabled.
+async function concurrentReads(
+  call,
+  readList,
+  busy,
+  append,
+  observed = {},
+  identityProbe,
+) {
   observed.contract ??= await tsImport(
     '@kontourai/station-contracts/environment-security',
     import.meta.url,
@@ -240,6 +250,7 @@ async function concurrentReads(call, readList, busy, append, observed = {}) {
   const { PUBLIC_STATION_HANDSHAKE_PATH, parsePublicStationHandshake } =
     observed.contract;
   const samples = [];
+  const identitySamples = [];
   async function handshake() {
     const start = performance.now();
     const { json } = await call(
@@ -279,27 +290,33 @@ async function concurrentReads(call, readList, busy, append, observed = {}) {
       readWindow(`perf-session-${1 + (i % busy.histories)}`),
       i % 10 === 0 ? readList() : undefined,
       handshake(),
+      identityProbe?.(identitySamples),
       append?.(i),
     ]);
   }
   assert.equal(samples.length, busy.rounds);
   observed.samples?.push(...samples);
+  if (identityProbe) {
+    assert.equal(identitySamples.length, busy.rounds, 'missing identity reads');
+    observed.identitySamples?.push(...identitySamples);
+  }
   return {
     windowReads: busy.rounds,
     listReads: Math.ceil(busy.rounds / 10),
     handshakeMs: handshakeSummary(samples),
+    ...(identityProbe ? { identityMs: handshakeSummary(identitySamples) } : {}),
   };
 }
 
 /**
- * @typedef {{ elapsedMs: number, cpuMs: number, requests: number, rssBytes: number, sampleSettlementMs: number, eventLoopDelayMs: { samples: number, stallsOverOneSecond: number, stallsPerHour?: number|null, p50: number|null, p99: number|null, max: number|null }, latencyMs?: number, eventCount?: number, imageCount?: number, sessionCount?: number, hasMore?: boolean, childProcessCount?: number, windowReads?: number, listReads?: number, handshakeMs?: { samples: number, p50: number, p99: number, max: number } }} ScenarioPhase
+ * @typedef {{ elapsedMs: number, cpuMs: number, requests: number, rssBytes: number, sampleSettlementMs: number, eventLoopDelayMs: { samples: number, stallsOverOneSecond: number, stallsPerHour?: number|null, p50: number|null, p99: number|null, max: number|null }, latencyMs?: number, eventCount?: number, imageCount?: number, sessionCount?: number, hasMore?: boolean, childProcessCount?: number, windowReads?: number, listReads?: number, handshakeMs?: { samples: number, p50: number, p99: number, max: number }, identityMs?: { samples: number, p50: number, p99: number, max: number } }} ScenarioPhase
  * @typedef {Record<string, Record<string, number>>} ReadCounters
- * @typedef {{ outcome: string, setup: { buildTimeoutMs: number, seedTimeoutMs: number, seedTimeoutOverridden: boolean }, seedMs: number, readCounters?: {beforeIdle: ReadCounters, afterIdle: ReadCounters, beforeConcurrent: ReadCounters, afterConcurrent: ReadCounters, afterStreaming: ReadCounters, afterSustained?: ReadCounters}, sustained?: {requestedMs: number, observedMs: number, completedBatches: number, pendingBatch: number|null}, spawnToReadyMs: number, spawnToBootMs: number, fixture: { sessions: number, events: number, totalEvents: number, images: number }, phases: Record<string, ScenarioPhase>, cleanup: { settled: boolean } }} ServerScenarioReceipt
+ * @typedef {{ outcome: string, runId: string, sourceRevision: string, serverBundleSha256?: string, workload: { sessions: number, turns: number, images: number, idleMs: number, busy?: { histories: number, turns: number, rounds: number }, engine: string, turnDispatch: boolean, identityProbe: boolean, stream?: { writer: string, deltas: number, threadId: string } }, setup: { buildTimeoutMs: number, seedTimeoutMs: number, seedTimeoutOverridden: boolean }, identity?: { instanceId: string, bootId: string, sha: string }, seedMs: number, readCounters?: {beforeIdle: ReadCounters, afterIdle: ReadCounters, beforeConcurrent: ReadCounters, afterConcurrent: ReadCounters, afterStreaming: ReadCounters, afterSustained?: ReadCounters}, sustained?: {requestedMs: number, observedMs: number, completedBatches: number, pendingBatch: number|null}, spawnToReadyMs: number, spawnToBootMs: number, fixture: { sessions: number, events: number, totalEvents: number, images: number }, phases: Record<string, ScenarioPhase>, cleanup: { settled: boolean } }} ServerScenarioReceipt
  */
 
 /**
  * A failed HTTP read or incomplete fixture never becomes a timing sample.
- * @param {{ root?: string, out?: string, sessions?: number, turns?: number, images?: number, idleMs?: number, streamMs?: number, seedTimeoutMs?: number, busy?: { histories: number, turns: number, rounds: number }, allowDirty?: boolean }} options
+ * @param {{ root?: string, out?: string, sessions?: number, turns?: number, images?: number, idleMs?: number, streamMs?: number, seedTimeoutMs?: number, identity?: boolean, busy?: { histories: number, turns: number, rounds: number }, allowDirty?: boolean }} options
  * @returns {Promise<ServerScenarioReceipt>}
  */
 export async function runServerScenario({
@@ -311,6 +328,7 @@ export async function runServerScenario({
   idleMs = 60_000,
   streamMs,
   seedTimeoutMs,
+  identity = false,
   busy,
   allowDirty = false,
 } = {}) {
@@ -340,6 +358,8 @@ export async function runServerScenario({
         seedTimeoutMs <= MAX_SEED_TIMEOUT_MS),
     'invalid seed timeout',
   );
+  assert(typeof identity === 'boolean', 'invalid identity option');
+  assert(!identity || busy, '--identity requires --busy');
   if (busy) {
     const { histories, turns, rounds } = busy;
     for (const [name, value] of Object.entries({ histories, turns, rounds }))
@@ -386,6 +406,10 @@ export async function runServerScenario({
     STATION_EXTERNAL_CLAUDE_SOURCE_ROOT: join(scratch, 'claude'),
     STATION_EXTERNAL_OPENCODE_SOURCE_ROOT: join(scratch, 'opencode'),
     STATION_EXTERNAL_GROK_SOURCE_ROOT: join(scratch, 'grok'),
+    // The identity route answers only with a boot id. The CLI normally
+    // assigns one; this direct spawn sets it only for the opt-in probe so
+    // the default workload's environment is unchanged.
+    ...(identity ? { STATION_BOOT_ID: `perf-boot-${runId}` } : {}),
   };
   for (const path of [
     home,
@@ -441,6 +465,7 @@ export async function runServerScenario({
       busy,
       engine: 'deterministic-canonical-event-tape',
       turnDispatch: false,
+      identityProbe: identity,
       ...(busy
         ? {
             stream: {
@@ -473,6 +498,12 @@ export async function runServerScenario({
       startup:
         'spawn to structured listening handshake; excludes build and seed',
       latency: 'HTTP round trip through full JSON body parse',
+      ...(identity
+        ? {
+            identity:
+              'authenticated GET /api/system/identity beside each handshake; every sample must name the expected instance, boot and source revision',
+          }
+        : {}),
       childCount: 'all descendants from ps snapshot; excludes server itself',
     },
     phases: {},
@@ -750,6 +781,28 @@ export async function runServerScenario({
         responseBytes: boot.bytes,
       };
     });
+    let identityProbe;
+    if (identity) {
+      const expected = {
+        instanceId: env.STATION_INSTANCE_ID,
+        bootId: env.STATION_BOOT_ID,
+        sha,
+      };
+      const readIdentity = async () => {
+        const start = performance.now();
+        const { json } = await call('/api/system/identity');
+        const elapsed = performance.now() - start;
+        assert.equal(json.instanceId, expected.instanceId, 'identity instance');
+        assert.equal(json.bootId, expected.bootId, 'identity boot');
+        assert.equal(json.sha, expected.sha, 'identity source revision');
+        return elapsed;
+      };
+      await readIdentity();
+      receipt.identity = expected;
+      identityProbe = async (samples) => {
+        samples.push(await readIdentity());
+      };
+    }
     const seedStart = performance.now();
     const seedOutput = await command(
       root,
@@ -834,7 +887,7 @@ export async function runServerScenario({
     if (busy) {
       receipt.readCounters.beforeConcurrent = await readCounters(call);
       await phase('concurrentReads', () =>
-        concurrentReads(call, readList, busy),
+        concurrentReads(call, readList, busy, undefined, {}, identityProbe),
       );
       receipt.readCounters.afterConcurrent = await readCounters(call);
       const stream = {
@@ -845,6 +898,7 @@ export async function runServerScenario({
         signal: controller.signal,
         call,
         readList,
+        identityProbe,
       };
       await streamWhileReading({
         ...stream,
@@ -864,6 +918,7 @@ export async function runServerScenario({
                 measure: (action) => action(),
               }),
             () => probe('sample'),
+            { identity },
           ),
         );
         receipt.readCounters.afterSustained = await readCounters(call);
@@ -955,6 +1010,8 @@ if (invokedDirectly(import.meta.url)) {
   await runServerScenario({
     idleMs: scenarioDuration(args['idle-seconds'], 'idle-seconds'),
     streamMs: scenarioDuration(args['stream-seconds'], 'stream-seconds'),
+    // A bare flag; any value (`--identity=yes`) is refused as invalid.
+    identity: args.identity ?? false,
     seedTimeoutMs: scenarioDuration(
       args['seed-timeout-seconds'],
       'seed-timeout-seconds',
