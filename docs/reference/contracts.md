@@ -45,7 +45,7 @@ again or continue without it. See [paired chat handoff](../design/chat-composer.
 
 `@kontourai/station-contracts/delegation-group` defines the
 [CLI Session group view](../../packages/contracts/src/delegation-group.ts)
-for the personal Session groups preview. It describes reserved member starts,
+for personal Session groups. It describes reserved member starts,
 observed Session state and Flow lineage. The dispatch allowance bounds
 reservations. The optional `contextSync` receipt identifies an operation, its
 content hash, and each member's observed disposition. The sync operation returns

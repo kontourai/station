@@ -9915,12 +9915,6 @@ export function configureRuntimeRoutes(
         ? {
             cliSessionGroups: {
               home: context.configLoader.getProjectHomeDir(),
-              preview: context.featurePreviews.bind({
-                id: 'cli-session-groups',
-                label: 'Session groups',
-                description:
-                  'Create, run and inspect groups of Tasks for local external engines. Running a group can spend provider credits.',
-              }),
             },
           }
         : {}),

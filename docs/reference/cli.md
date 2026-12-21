@@ -3035,7 +3035,7 @@ station voice delete-session <id> [--api-base=<url>]
 
 ### `group`
 
-The **Session groups** preview on a personal Station supports the following commands.
+A personal Station supports the following **Session groups** commands.
 
 ```sh
 station group session-create --file=group.json

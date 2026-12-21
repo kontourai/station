@@ -6,7 +6,6 @@ import type {
 } from '@kontourai/station-contracts/delegation-group';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
-import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
 import { createOrchestrationRoutes } from '../orchestration.js';
@@ -30,12 +29,6 @@ function fixture() {
     setLevel: vi.fn(),
     getLevel: vi.fn(() => 'info' as const),
   };
-  const registry = new FeaturePreviewRegistry(home, logger);
-  const preview = registry.bind({
-    id: 'cli-session-groups',
-    label: 'Session groups',
-    description: 'Create and inspect Session groups.',
-  });
   const eventBus = new EventBus();
   const service = new OrchestrationService({
     adapterRegistry: { register() {}, get: () => undefined, list: () => [] },
@@ -49,7 +42,7 @@ function fixture() {
   let checkCurrent = (_request: Request) => {};
   const delegateTask = vi.fn();
   const app = createOrchestrationRoutes(service, {
-    cliSessionGroups: { home, preview },
+    cliSessionGroups: { home },
     eventBus,
     logger,
     getUserId: () => 'owner',
@@ -94,8 +87,6 @@ function fixture() {
     create,
     delegateTask,
     root,
-    setPreview: (enabled: boolean) =>
-      registry.setEnabled('cli-session-groups', enabled),
     revoke: () => {
       current = false;
     },
@@ -105,12 +96,8 @@ function fixture() {
   };
 }
 
-test('the live preview gates durable group creation and keeps reads bound to the creating credential', async () => {
+test('group creation is durable and reads stay bound to the creating credential', async () => {
   const f = fixture();
-  expect((await f.create()).status).toBe(404);
-  expect(existsSync(f.root)).toBe(false);
-
-  await f.setPreview(true);
   const created = await f.create();
   expect(created.status).toBe(200);
   const { data } = (await created.json()) as { data: CliSessionGroupView };
@@ -129,15 +116,11 @@ test('the live preview gates durable group creation and keeps reads bound to the
   expect(owned.status).toBe(200);
   expect(await owned.text()).not.toContain(f.body.members[0].prompt);
   expect((await read('credential-two')).status).toBe(404);
-
-  await f.setPreview(false);
-  expect((await read('credential-one')).status).toBe(404);
   expect(f.delegateTask).not.toHaveBeenCalled();
 });
 
 test('revoking the creating credential during body collection refuses the durable write', async () => {
   const f = fixture();
-  await f.setPreview(true);
   const body = new ReadableStream<Uint8Array>(
     {
       pull(controller) {
@@ -168,7 +151,6 @@ test('revoking the creating credential during body collection refuses the durabl
 
 test('#5846: a request the client abandons is refused as aborted, not as an authority failure', async () => {
   const f = fixture();
-  await f.setPreview(true);
   const controller = new AbortController();
   // The credential stays current throughout; only the client goes away, once
   // the route has started (its first currency check).
@@ -198,7 +180,6 @@ test('group listing pages only the current credential’s retained groups', asyn
       headers: { 'fixture-credential': 'credential-one' },
     });
   expect((await list()).status).toBe(404);
-  await f.setPreview(true);
 
   const create = async (operationId: string, credential?: string) => {
     const response = await f.create(operationId, credential);
@@ -237,7 +218,6 @@ test('group listing pages only the current credential’s retained groups', asyn
 
 test('revoking the credential at cancellation publication leaves the prior group record', async () => {
   const f = fixture();
-  await f.setPreview(true);
   const created = await f.create();
   expect(created.status).toBe(200);
   const { data } = (await created.json()) as { data: CliSessionGroupView };

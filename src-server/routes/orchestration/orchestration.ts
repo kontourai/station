@@ -2764,7 +2764,7 @@ export function createOrchestrationRoutes(
     /** Bounded caller-bound MCP App occurrences for session inventory. */
     sessionInventoryAppRead?: SessionInventoryAppReadModule;
     callerBindingForRequest?: (request: Request) => string | undefined;
-    cliSessionGroups?: { home: string; preview: FeaturePreviewSelector };
+    cliSessionGroups?: { home: string };
     /**
      * Immutable deployment registry supplied by runtime wiring. Its presence,
      * rather than any request field, selects hosted authorization semantics.
@@ -6391,12 +6391,6 @@ export function createOrchestrationRoutes(
   const groupConfiguration = deps.cliSessionGroups;
   if (groupConfiguration) {
     let groups: CliSessionGroups<z.infer<typeof groupTaskSchema>> | undefined;
-    const previewEnabled = () =>
-      groupConfiguration.preview.select({
-        enabled: () => true,
-        disabled: () => false,
-      });
-
     function withoutSyncReceipt({
       contextSync: _receipt,
       ...view
@@ -6416,14 +6410,10 @@ export function createOrchestrationRoutes(
     ): Promise<Response> => {
       c.header('Cache-Control', 'private, no-store');
       try {
-        if (!previewEnabled())
-          return c.json({ success: false, code: 'group_unavailable' }, 404);
         const request = c.req.raw;
         const binding = deps.callerBindingForRequest?.(request);
         const { userId } = resolveActorPrincipal(deps, c);
         const assertStopCurrent = () => {
-          if (!previewEnabled())
-            throw new CliSessionGroupUnavailable('group_unavailable');
           if (
             !binding ||
             !userId ||

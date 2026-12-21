@@ -1318,7 +1318,7 @@ before handing out the observation. Member briefs and private source details
 stay with the preparation owner.
 
 The [CLI Session group owner](../../../src-server/services/orchestration/cli-session-group.ts)
-is reachable through the personal Station's **Session groups** preview. It
+is reachable through the personal Station's **Session groups**. It
 captures the plan before acquiring the storage lock and reserves each member
 start before invoking authorized Task dispatch. Flow owns dependency readiness
 and claims. Station checks the creating credential and exact reserved Session
@@ -1326,10 +1326,10 @@ and first-turn IDs at the provider boundaries. A missing receipt leaves the
 reservation occupied. Cancel targets an accepted initial turn and checks
 authority again before interruption or escalation. A zero dispatch allowance
 closes admission at creation. The allowance counts reserved member starts.
-Dollar, token, and physical-attempt caps are unavailable in this preview.
+Dollar, token, and physical-attempt caps are unavailable.
 
 The [retained activation owner](../../../src-server/services/orchestration/orchestration-service.ts)
-serves context sync through the personal Station's Session groups preview.
+serves context sync through the personal Station's Session groups.
 The group journal reserves one operation and checks each completed member
 before admitting an attempt. The retained owner waits for the previous process
 exit and resumes the same persistent personal Claude Session with wildcard
