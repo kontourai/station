@@ -5,7 +5,6 @@
  */
 
 import {
-  ConnectionManagerModal,
   clearPendingExchange,
   connectionFailureCopy,
   loadPendingExchange,
@@ -16,7 +15,6 @@ import {
   useConnections,
 } from '@kontourai/station-connect';
 import { pairingStateCopy } from '@kontourai/station-contracts/pairing-copy';
-import { authenticatedFetch } from '@kontourai/station-sdk';
 import {
   type ReactNode,
   useCallback,
@@ -31,13 +29,10 @@ import {
   BANNER_PRIORITY,
   bannerStore,
 } from '../contexts/banner-store';
-import { navigationStore } from '../contexts/navigation-store';
 import { useToast } from '../contexts/ToastContext';
-import { useConnectionLabel } from '../hooks/useActiveStationName';
 import { useManagedRemoteClientsLimit } from '../hooks/useManagedRemoteClientsRefusal';
 import { usePairingDeepLink } from '../hooks/usePairingDeepLink';
 import { useSystemStatus } from '../hooks/useSystemStatus';
-import { checkHostCompatibility } from '../lib/compatibilityLoader';
 import {
   CONNECTION_SETUP_RETURN_EVENT,
   consumePendingConnectionsModal,
@@ -46,12 +41,7 @@ import {
   type OpenConnectionsModalDetail,
   openConnectionsModal,
 } from '../lib/connectionModalEvents';
-import {
-  checkServerHealth,
-  checkServerHealthDetailed,
-  probeServerConnection,
-} from '../lib/serverHealth';
-import { hasLocalStationForProfile } from '../platform/client-origin-surface';
+import { checkServerHealth, probeServerConnection } from '../lib/serverHealth';
 import type { DesktopSetupState } from '../platform/native/desktopSetup';
 import { triggerHaptic } from '../platform/native/haptics';
 import { primeNativeNotifications } from '../platform/native/notify';
@@ -64,7 +54,6 @@ import {
   useBundledServerStatus,
 } from '../platform/useBundledServerStatus';
 import { LazyBoundary } from './LazyBoundary';
-import { ManagedRemoteClientsNote } from './managed/ManagedRemoteClientsNote';
 
 type ConnectionModalMode =
   | 'list'
@@ -75,24 +64,12 @@ type ConnectionModalMode =
   | 'devices'
   | 'pair-host';
 
-/** Only a desktop Reconnect action needs the native provisioning command. */
-async function reconnectLocalService() {
-  const service = await import('../platform/native/localServiceReconnect');
-  return service.reconnectLocalService();
-}
-
 function pairingSucceeded() {
   triggerHaptic('success');
   void primeNativeNotifications();
 }
 
-const loadStationExtensionsAccess = () =>
-  import('./registry/StationExtensionsAccess').then((module) => ({
-    default: module.StationExtensionsAccess,
-  }));
-
-const loadNativeRelayRouteSetupFooter = () =>
-  import('./first-run/NativeRelayRouteSetupFooter');
+const loadOnboardingConnections = () => import('./OnboardingConnections');
 
 const loadDesktopConnectionStartup = () =>
   import('./first-run/DesktopConnectionStartup');
@@ -206,7 +183,6 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   // #4519: the connected Station's policy allows no remote clients, so its
   // pairing panel explains that instead of offering a code.
   const remoteClientsLimit = useManagedRemoteClientsLimit(readStatus);
-  const connectionLabel = useConnectionLabel();
   const [pairingPayload, setPairingPayload] = useState<string | undefined>();
   const [pairingLinkError, setPairingLinkError] = useState<
     string | undefined
@@ -801,118 +777,72 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           pending={null}
         />
       ) : null}
-      <ConnectionManagerModal
-        key={focusRequestId}
-        connectionLabel={connectionLabel}
-        isOpen={showModal && !focusedPairingChangedStation}
-        focusRequestId={focusRequestId}
-        onClose={closeConnectionModal}
-        checkHealth={checkServerHealthDetailed}
-        activeHealth={
-          activeConnection
-            ? {
-                connectionId: activeConnection.id,
-                status: activeHealth.status,
-                reason: activeHealth.reason,
-              }
-            : undefined
-        }
-        guardConnectionChange={(proceed) =>
-          navigationStore.runNavigationGuards(proceed)
-        }
-        checkCompatibility={checkHostCompatibility}
-        pairingClientChannel={pairingAppChannel(
-          profile,
-          systemStatus?.build?.channel,
-        )}
-        onConnectStation={() => {
-          // A ready installation only offers restart. Pending approvals
-          // cover desktop setup, so keep the remote form reachable there too.
-          const offerLocal =
-            !effectivePendingExchange &&
-            (setup === 'welcome' || setup === 'skipped' || localServiceOffered);
-          openConnectionsModal({
-            mode: offerLocal ? 'desktop-setup' : 'connect-station',
-          });
-        }}
-        initialPanel={connectionModalMode}
-        pairingRefusal={
-          remoteClientsLimit ? (
-            <ManagedRemoteClientsNote summary={remoteClientsLimit} />
-          ) : undefined
-        }
-        renderConnectionDetails={(connection) =>
-          connection.id === activeConnection?.id ? (
-            <LazyBoundary
-              load={loadStationExtensionsAccess}
-              componentProps={{}}
-              pending={null}
-              surface={{ id: 'station-extensions', label: 'extension access' }}
-            />
-          ) : null
-        }
-        listFooterContent={
-          profile.isTauri ? (
-            <LazyBoundary
-              load={loadNativeRelayRouteSetupFooter}
-              componentProps={{}}
-              pending={null}
-            />
-          ) : undefined
-        }
-        initialPairingPayload={pairingPayload}
-        pairingLinkError={pairingLinkError}
-        onPairingReviewDismissed={() => {
-          setPairingPayload(undefined);
-          setPairingLinkError(undefined);
-        }}
-        originIsStation={!profile.isTauri}
-        hasLocalStation={!setup && hasLocalStationForProfile(profile)}
-        hostAppName={
-          profile.isTauri ? profile.productName || 'Station' : undefined
-        }
-        allowManualCredentials={!profile.isDesktop}
-        authenticatedRequest={
-          profile.isDesktop ? authenticatedFetch : undefined
-        }
-        onReconnectLocalService={
-          profile.isDesktop ? reconnectLocalService : undefined
-        }
-        onRestartInjectedConnection={
-          // Ownership, not just "this build supervises a bundled server".
-          // The banner stopped offering a Restart it cannot honour; without
-          // this the banner's ONLY remaining action routes the user to the
-          // connection list, which renders the same dead Restart on a row
-          // labelled "Not running" — the exact framing archive#3079 objected to.
-          // Same predicate HeaderActions already uses.
-          profile.supervisesBundledServer &&
-          bundledStatus?.ownership === 'sidecar'
-            ? handleRestartBundledServer
-            : undefined
-        }
-        localStationOwnerId={
-          bundledStatus?.ownership === 'sidecar'
-            ? (bundledStatus.instanceId ?? undefined)
-            : undefined
-        }
-        onPairingSucceeded={pairingSucceeded}
-        mismatchedRequestId={mismatchedRequestId}
-        onApprovalPending={(pending) => {
-          setMismatchedRequestId(undefined);
-          awaitApproval(pending);
-          setPairingPayload(undefined);
-          // The manager stays open on its waiting view as the reconciler polls.
-          modalAwaitingRequestIdRef.current = pending.requestId;
-        }}
-        onApprovalCancelled={(pending) => {
-          if (modalAwaitingRequestIdRef.current === pending.requestId)
-            modalAwaitingRequestIdRef.current = null;
-          // Retiring the shell's copy unmounts the reconciler, aborting its
-          // flight; without this it would keep claiming a request the person
-          // abandoned. An exchange already in flight stays held, as on any abort.
-          retireRequest(pending.requestId);
-        }}
-      />
+      {showModal && !focusedPairingChangedStation && (
+        <LazyBoundary
+          key={focusRequestId}
+          load={loadOnboardingConnections}
+          pending={null}
+          surface={{ id: 'connections', label: 'Stations' }}
+          componentProps={{
+            focusRequestId,
+            onClose: closeConnectionModal,
+            activeHealth: activeConnection
+              ? {
+                  connectionId: activeConnection.id,
+                  status: activeHealth.status,
+                  reason: activeHealth.reason,
+                }
+              : undefined,
+            pairingClientChannel: pairingAppChannel(
+              profile,
+              systemStatus?.build?.channel,
+            ),
+            onConnectStation: () => {
+              const offerLocal =
+                !effectivePendingExchange &&
+                (setup === 'welcome' ||
+                  setup === 'skipped' ||
+                  localServiceOffered);
+              openConnectionsModal({
+                mode: offerLocal ? 'desktop-setup' : 'connect-station',
+              });
+            },
+            initialPanel: connectionModalMode,
+            remoteClientsLimit,
+            initialPairingPayload: pairingPayload,
+            pairingLinkError,
+            onPairingReviewDismissed: () => {
+              setPairingPayload(undefined);
+              setPairingLinkError(undefined);
+            },
+            setupActive: !!setup,
+            // Only the desktop that owns the sidecar can restart it.
+            onRestartInjectedConnection:
+              profile.supervisesBundledServer &&
+              bundledStatus?.ownership === 'sidecar'
+                ? handleRestartBundledServer
+                : undefined,
+            localStationOwnerId:
+              bundledStatus?.ownership === 'sidecar'
+                ? (bundledStatus.instanceId ?? undefined)
+                : undefined,
+            onPairingSucceeded: pairingSucceeded,
+            mismatchedRequestId,
+            onApprovalPending: (pending: PendingPairingExchange) => {
+              setMismatchedRequestId(undefined);
+              awaitApproval(pending);
+              setPairingPayload(undefined);
+              modalAwaitingRequestIdRef.current = pending.requestId;
+            },
+            onApprovalCancelled: (pending: PendingPairingExchange) => {
+              if (modalAwaitingRequestIdRef.current === pending.requestId)
+                modalAwaitingRequestIdRef.current = null;
+              // Unmount the reconciler so it stops claiming the abandoned request.
+              retireRequest(pending.requestId);
+            },
+          }}
+        />
+      )}
     </>
   );
 }

@@ -589,6 +589,7 @@ describe('OnboardingGate', () => {
   beforeEach(() => {
     vi.mocked(invokeTauri).mockReset();
     reconnectLocal = undefined;
+    renderHostConnectionDetails = undefined;
     localServiceOffer = null;
     connectLocalServiceMock.mockReset();
     connectLocalServiceMock.mockResolvedValue('this-computer');
@@ -1002,7 +1003,9 @@ describe('OnboardingGate', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(setup).toHaveBeenLastCalledWith('desktop_setup', { action: 'skip' });
     act(() => openConnectionsModal({ mode: 'list' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Connect a Station' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Connect a Station' }),
+    );
     const install = await screen.findByRole('button', {
       name: 'Set up on this computer',
     });
@@ -1019,7 +1022,9 @@ describe('OnboardingGate', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Later' }));
     act(() => openConnectionsModal({ mode: 'list' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Connect a Station' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Connect a Station' }),
+    );
     expect(
       await screen.findByRole('button', { name: 'Submit Station request' }),
     ).toBeTruthy();
@@ -1093,7 +1098,9 @@ describe('OnboardingGate', () => {
     expect(connectLocalServiceMock).not.toHaveBeenCalled();
 
     act(() => openConnectionsModal({ mode: 'list' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Connect a Station' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Connect a Station' }),
+    );
     const use = await screen.findByRole('button', {
       name: 'Use the Station already running on this computer',
     });
@@ -1138,7 +1145,7 @@ describe('OnboardingGate', () => {
     );
     await screen.findByRole('button', { name: 'Set up on this computer' });
     act(() => openConnectionsModal({ mode: 'list' }));
-    fireEvent.click(screen.getByTestId('cm-approval-pending'));
+    fireEvent.click(await screen.findByTestId('cm-approval-pending'));
     const pending = expect.objectContaining({
       message: expect.stringContaining('Waiting for approval on Notes'),
     });
@@ -1191,7 +1198,7 @@ describe('OnboardingGate', () => {
     });
   });
 
-  test('keeps one connection modal owner above the app shell', () => {
+  test('keeps one connection modal owner above the app shell', async () => {
     currentStatus = chatReadyStatus();
     render(
       <OnboardingGate>
@@ -1201,7 +1208,7 @@ describe('OnboardingGate', () => {
 
     fireEvent(window, new CustomEvent(OPEN_CONNECTIONS_MODAL_EVENT));
 
-    expect(screen.getByText('Connection manager: list')).toBeTruthy();
+    expect(await screen.findByText('Connection manager: list')).toBeTruthy();
   });
 
   test('extension management belongs only to the current saved Station row', async () => {
@@ -1234,6 +1241,7 @@ describe('OnboardingGate', () => {
       </OnboardingGate>,
     );
     fireEvent(window, new Event(OPEN_CONNECTIONS_MODAL_EVENT));
+    await screen.findByTestId('connection-manager');
     if (!renderHostConnectionDetails)
       throw new Error('Station details callback missing');
     expect(renderHostConnectionDetails(other)).toBeNull();
@@ -1294,7 +1302,7 @@ describe('OnboardingGate', () => {
     ['a development desktop build', true, 'dev', 'nightly', 'stable'],
   ] as const)(
     'Connect a device makes links for the app that matches %s (#6048)',
-    (_name, isTauri, channel, buildChannel, expected) => {
+    async (_name, isTauri, channel, buildChannel, expected) => {
       currentStatus = {
         ...chatReadyStatus(),
         build: buildChannel ? { channel: buildChannel } : undefined,
@@ -1311,12 +1319,13 @@ describe('OnboardingGate', () => {
         </OnboardingGate>,
       );
       expect(
-        screen.getByTestId('connection-manager-pairing-channel').textContent,
+        (await screen.findByTestId('connection-manager-pairing-channel'))
+          .textContent,
       ).toBe(expected);
     },
   );
 
-  test('consumes a connection request emitted before the deferred owner mounts', () => {
+  test('consumes a connection request emitted before the deferred owner mounts', async () => {
     currentStatus = chatReadyStatus();
     openConnectionsModal({ mode: 'pair-device' });
 
@@ -1326,7 +1335,9 @@ describe('OnboardingGate', () => {
       </OnboardingGate>,
     );
 
-    expect(screen.getByText('Connection manager: pair-device')).toBeTruthy();
+    expect(
+      await screen.findByText('Connection manager: pair-device'),
+    ).toBeTruthy();
   });
 
   test.each([true, false])(
@@ -1453,7 +1464,7 @@ describe('OnboardingGate', () => {
     }
   });
 
-  test('keeps a reviewed pairing offer open with a rejected link remedy', () => {
+  test('keeps a reviewed pairing offer open with a rejected link remedy', async () => {
     render(
       <OnboardingGate>
         <div>App</div>
@@ -1470,7 +1481,9 @@ describe('OnboardingGate', () => {
       pairingHook?.onError(rejectedMessage);
     });
 
-    expect(screen.getByText('Connection manager: pair-device')).toBeTruthy();
+    expect(
+      await screen.findByText('Connection manager: pair-device'),
+    ).toBeTruthy();
     expect(
       screen.getByTestId('connection-manager-pairing-payload').textContent,
     ).toBe(acceptedPayload);
@@ -1495,7 +1508,7 @@ describe('OnboardingGate', () => {
     expect(toastMocks.showToast).toHaveBeenCalledWith(rejectedMessage);
   });
 
-  test('keeps a base-scan modal rejection inside the dialog', () => {
+  test('keeps a base-scan modal rejection inside the dialog', async () => {
     currentStatus = chatReadyStatus();
     openConnectionsModal({ mode: 'pair-device' });
     render(
@@ -1507,14 +1520,16 @@ describe('OnboardingGate', () => {
     const rejectedMessage = `This Station pairing link is malformed. ${PAIRING_LINK_REMEDY}`;
     act(() => pairingDeepLinkHookMock.options?.onError(rejectedMessage));
 
-    expect(screen.getByText('Connection manager: pair-device')).toBeTruthy();
+    expect(
+      await screen.findByText('Connection manager: pair-device'),
+    ).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toContain(
       PAIRING_LINK_REMEDY,
     );
     expect(toastMocks.showToast).not.toHaveBeenCalled();
   });
 
-  test('routes a rejected link to the surface opening in the same turn', () => {
+  test('routes a rejected link to the surface opening in the same turn', async () => {
     currentStatus = chatReadyStatus();
     render(<OnboardingGate>Workspace</OnboardingGate>);
     const reject = () =>
@@ -1523,7 +1538,7 @@ describe('OnboardingGate', () => {
       openConnectionsModal({ mode: 'pair-device' });
       reject();
     });
-    expect(screen.getByRole('alert').textContent).toContain(
+    expect((await screen.findByRole('alert')).textContent).toContain(
       PAIRING_LINK_REMEDY,
     );
     expect(toastMocks.showToast).not.toHaveBeenCalled();
@@ -1775,7 +1790,9 @@ describe('OnboardingGate', () => {
         .textContent,
     ).toMatch(/Request access to reconnect to Tailnet Station/i);
     fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
-    expect(screen.getByText('Connection manager: request-access')).toBeTruthy();
+    expect(
+      await screen.findByText('Connection manager: request-access'),
+    ).toBeTruthy();
   });
 
   test('keeps the connected shell mounted while a newly selected connection needs credentials', async () => {
@@ -1824,7 +1841,7 @@ describe('OnboardingGate', () => {
     expect(screen.queryByText('Station')).toBeNull();
   });
 
-  test('preserves shell and modal identity across loading and credential repair states', () => {
+  test('preserves shell and modal identity across loading and credential repair states', async () => {
     currentStatus = chatReadyStatus();
     const { rerender } = render(
       <OnboardingGate>
@@ -1833,7 +1850,7 @@ describe('OnboardingGate', () => {
     );
     fireEvent(window, new Event(OPEN_CONNECTIONS_MODAL_EVENT));
     const shellNode = screen.getByTestId('app-shell-node');
-    const modalNode = screen.getByTestId('connection-manager');
+    const modalNode = await screen.findByTestId('connection-manager');
 
     currentStatus = null;
     isLoading = true;
@@ -1856,7 +1873,7 @@ describe('OnboardingGate', () => {
     expect(screen.getByTestId('connection-manager')).toBe(modalNode);
   });
 
-  test('wires the local-server Restart handler into the steady-state modal on a supervising desktop', () => {
+  test('wires the local-server Restart handler into the steady-state modal on a supervising desktop', async () => {
     // The catch-all modal (reached once connected / after a remote pairs) is
     // exactly the PR's headline scenario: paired remote → local server later
     // fails. It must carry the restart affordance too.
@@ -1907,7 +1924,7 @@ describe('OnboardingGate', () => {
     );
     fireEvent(window, new Event(OPEN_CONNECTIONS_MODAL_EVENT));
 
-    const restart = screen.getByTestId('cm-restart-injected');
+    const restart = await screen.findByTestId('cm-restart-injected');
     fireEvent.click(restart);
     expect(restartBundledServerMock).toHaveBeenCalledTimes(1);
     // A restart that genuinely reached the host and succeeded has nothing to
@@ -1967,7 +1984,7 @@ describe('OnboardingGate', () => {
     );
     fireEvent(window, new Event(OPEN_CONNECTIONS_MODAL_EVENT));
 
-    const restart = screen.getByTestId('cm-restart-injected');
+    const restart = await screen.findByTestId('cm-restart-injected');
     fireEvent.click(restart);
 
     await waitFor(() =>
@@ -2056,7 +2073,7 @@ describe('OnboardingGate', () => {
           </OnboardingGate>,
         );
         fireEvent(window, new Event(OPEN_CONNECTIONS_MODAL_EVENT));
-        fireEvent.click(screen.getByTestId('cm-restart-injected'));
+        fireEvent.click(await screen.findByTestId('cm-restart-injected'));
 
         await waitFor(() =>
           expect(toastMocks.upsertToast).toHaveBeenCalledTimes(1),
@@ -2156,7 +2173,7 @@ describe('OnboardingGate', () => {
     },
   );
 
-  test('withholds the modal Restart handler when the sidecar does not own the home', () => {
+  test('withholds the modal Restart handler when the sidecar does not own the home', async () => {
     // The negative the gate exists for, and the one nothing asserted: a
     // service-owned (or unowned) home refuses restart_bundled_server, so
     // offering the control routes the user to a button that does nothing.
@@ -2201,11 +2218,11 @@ describe('OnboardingGate', () => {
     );
     fireEvent(window, new Event(OPEN_CONNECTIONS_MODAL_EVENT));
 
-    expect(screen.getByTestId('connection-manager')).toBeTruthy();
+    expect(await screen.findByTestId('connection-manager')).toBeTruthy();
     expect(screen.queryByTestId('cm-restart-injected')).toBeNull();
   });
 
-  test('does not pass a restart handler to the steady-state modal when the desktop does not supervise', () => {
+  test('does not pass a restart handler to the steady-state modal when the desktop does not supervise', async () => {
     // Web/mobile parity: no bundled server, so nothing to restart from here.
     currentStatus = chatReadyStatus();
 
@@ -2216,11 +2233,11 @@ describe('OnboardingGate', () => {
     );
     fireEvent(window, new Event(OPEN_CONNECTIONS_MODAL_EVENT));
 
-    expect(screen.getByTestId('connection-manager')).toBeTruthy();
+    expect(await screen.findByTestId('connection-manager')).toBeTruthy();
     expect(screen.queryByTestId('cm-restart-injected')).toBeNull();
   });
 
-  test('closing Station details preserves the credential repair action until the condition clears', () => {
+  test('closing Station details preserves the credential repair action until the condition clears', async () => {
     currentStatus = null;
     credentialState = 'required';
     render(
@@ -2240,7 +2257,9 @@ describe('OnboardingGate', () => {
     ).toBeNull();
     act(openStationDetails);
     fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
-    expect(screen.getByText('Connection manager: request-access')).toBeTruthy();
+    expect(
+      await screen.findByText('Connection manager: request-access'),
+    ).toBeTruthy();
   });
 
   test('keeps initial credential repair in Station details while the shell stays mounted', async () => {
@@ -2260,7 +2279,9 @@ describe('OnboardingGate', () => {
         .textContent,
     ).toMatch(/Request access to reconnect to Tailnet Station/);
     fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
-    expect(screen.getByText('Connection manager: request-access')).toBeTruthy();
+    expect(
+      await screen.findByText('Connection manager: request-access'),
+    ).toBeTruthy();
   });
 
   test('withholds the fresh mobile shell and launches QR pairing through the welcome boundary', async () => {
@@ -2287,7 +2308,9 @@ describe('OnboardingGate', () => {
       'Connect to your Station',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Scan a QR code' }));
-    expect(screen.getByText('Connection manager: pair-device')).toBeTruthy();
+    expect(
+      await screen.findByText('Connection manager: pair-device'),
+    ).toBeTruthy();
   });
 
   test('keeps the fresh mobile QR action stable across shell rerenders', async () => {
@@ -2333,7 +2356,9 @@ describe('OnboardingGate', () => {
       expect.objectContaining({ id: BANNER_IDS.deviceConnection }),
     );
     fireEvent.click(connect);
-    expect(screen.getByText('Connection manager: pair-device')).toBeTruthy();
+    expect(
+      await screen.findByText('Connection manager: pair-device'),
+    ).toBeTruthy();
   });
 
   test('keeps the mobile shell available for a saved host that is offline before first success', () => {
@@ -2828,7 +2853,7 @@ describe('OnboardingGate', () => {
     ).toMatch(/Request access to reconnect to Tailnet Station/);
   });
 
-  test('keeps the web shell and connection manager reachable when the initial endpoint is unavailable', () => {
+  test('keeps the web shell and connection manager reachable when the initial endpoint is unavailable', async () => {
     currentStatus = null;
     isLoading = true;
     const onSettingsAction = vi.fn();
@@ -2844,7 +2869,7 @@ describe('OnboardingGate', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open Settings' }));
     expect(onSettingsAction).toHaveBeenCalledOnce();
     fireEvent(window, new Event(OPEN_CONNECTIONS_MODAL_EVENT));
-    expect(screen.getByTestId('connection-manager')).toBeTruthy();
+    expect(await screen.findByTestId('connection-manager')).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: 'Set up a broker route' }),
     ).toBeNull();
@@ -2925,7 +2950,9 @@ describe('OnboardingGate', () => {
 
     expect(screen.queryByText('App')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Scan a QR code' }));
-    expect(screen.getByText('Connection manager: pair-device')).toBeTruthy();
+    expect(
+      await screen.findByText('Connection manager: pair-device'),
+    ).toBeTruthy();
   });
 
   describe('an approval request keeps polling while Stations is open', () => {
@@ -3153,7 +3180,7 @@ describe('OnboardingGate', () => {
           fireEvent.click(
             screen.getByRole('button', { name: 'Manage Stations' }),
           );
-          expect(screen.getByTestId('connection-manager')).toBeTruthy();
+          expect(await screen.findByTestId('connection-manager')).toBeTruthy();
         } else {
           expect(
             screen.getByText('No additional Station notices.'),
@@ -3190,7 +3217,7 @@ describe('OnboardingGate', () => {
           name: 'Manage Stations',
         }),
       );
-      expect(screen.getByText('Connection manager: list')).toBeTruthy();
+      expect(await screen.findByText('Connection manager: list')).toBeTruthy();
     });
 
     /**
@@ -3305,7 +3332,7 @@ describe('OnboardingGate', () => {
         fireEvent.click(
           screen.getByRole('button', { name: 'Manage Stations' }),
         );
-        expect(screen.getByTestId('connection-manager')).toBeTruthy();
+        expect(await screen.findByTestId('connection-manager')).toBeTruthy();
       },
     );
 
@@ -3349,10 +3376,10 @@ describe('OnboardingGate', () => {
   });
 
   describe('local self-authorization (station#1715)', () => {
-    test('web pairing has no native reconnect action', () => {
+    test('web pairing has no native reconnect action', async () => {
       render(<OnboardingGate>Workspace</OnboardingGate>);
       act(() => openConnectionsModal({ mode: 'pair-host' }));
-      expect(screen.getByTestId('connection-manager')).toBeTruthy();
+      expect(await screen.findByTestId('connection-manager')).toBeTruthy();
       expect(reconnectLocal).toBeUndefined();
     });
 
