@@ -625,9 +625,16 @@ test.each([1440, 390, 320])(
         await dialog
           .getByRole('button', { name: 'Change', exact: true })
           .click();
-        await dialog
-          .getByText("Use the engine's account", { exact: true })
-          .waitFor({ state: 'attached' });
+        const account = dialog.getByLabel('Account', { exact: true });
+        await account.waitFor();
+        expect(await account.textContent()).toBe("Uses the engine's account");
+        expect(
+          await account.evaluate(
+            (field) =>
+              field.tagName === 'OUTPUT' &&
+              field.scrollWidth <= field.clientWidth,
+          ),
+        ).toBe(true);
         await capture('new-agent-change');
         await copy.click();
         const copySelect = dialog.getByRole('combobox', {

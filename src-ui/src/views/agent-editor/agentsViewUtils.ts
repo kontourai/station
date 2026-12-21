@@ -418,9 +418,7 @@ function buildExecutionPayload(form: AgentFormData, creating = false) {
         }),
     runtimeOptions,
     modelOptions,
-    // archive#3530: nothing in this editor sets this, but this object is an
-    // explicit whitelist — omitting it DELETES a pinned account on any
-    // unrelated save.
+    // Execution is replaced as a unit. Preserve the pin across unrelated edits.
     credentialProfileRef: form.execution.credentialProfileRef || undefined,
     // #2436: whitelisted like the pin above, or an unrelated save deletes it.
     approvalMode: form.execution.approvalMode || undefined,

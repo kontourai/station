@@ -45,6 +45,11 @@ editable while Station checks readiness. For an external engine, Station
 also checks that its connection is ready. If a check fails, select **Retry**.
 Once the Agent is ready, choose **Chat** to start a conversation.
 
+For an external engine, **Runs on** shows the account selection when
+available. An Agent without a saved selection follows the engine. If a
+previously selected account is missing, select **Use the engine's account**
+and save to clear the old selection. This changes only this Agent.
+
 Choosing an ACP engine keeps your own Agent editable. You can switch back
 under **Runs on**, duplicate the Agent or delete it. The ready-made Agent
 created by that ACP connection stays read-only.
