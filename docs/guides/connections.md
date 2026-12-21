@@ -1006,8 +1006,9 @@ the address and key. The local operator can inspect debug logs for details.
 
 - **Subscriptions** are sign-ins an engine owns: Claude Code, Codex and Muse Code. Station
   reads what is left on each account and draws one bar per account. Accounts are never added
-  together, because two accounts are two allowances. Each bar is the account's tightest
-  provider-reported window ("5-hour limit" or "Weekly limit"), with its reset time. When
+  together. The summary shows the account-wide limit with the least remaining
+  allowance and its reset time when reported. Limits for individual models and
+  features appear on the subscription page. When
   Station cannot read an allowance, the row says so and draws no bar. A subscription row opens
   its own page, where the account is chosen. Only an engine whose sign-in Station verified
   is listed. An engine set to connect through a saved provider's key shares its sign-in check
@@ -1016,7 +1017,8 @@ the address and key. The local operator can inspect debug logs for details.
   fails for any other reason, the page says "Accounts could not be loaded." and "Station could
   not ask <engines> who is signed in." (naming each engine whose read failed) with **Retry**. It
   does not say nothing is signed in, and the count is hidden until the read answers. The Customize list and a
-  subscription's own page read these accounts; the sidebar and other pages make no account request. A
+  subscription's own page read these accounts. Home and the Agent overview show
+  a weekly percentage only when the provider reports an account-wide week. A
   refresh that fails shows words ("Limits could not be loaded.", "Accounts could not be loaded.") instead of
   the earlier numbers, an account whose sign-in could not be checked reads "Status unavailable",
   and a long account label is cut with an ellipsis.
@@ -1034,9 +1036,14 @@ the address and key. The local operator can inspect debug logs for details.
 
 Each provider has a page of its own. Opening a provider row moves focus to the
 **Providers** breadcrumb. Browser Back returns focus to the row you opened.
-A subscription's page lists each account with both
-provider-reported windows and their reset times, one bar per window and never a total, tags the
-account the engine is using, and offers **Use for <engine>** on another one after a
+A subscription's page shows each limit the provider reports for each account.
+The solid part of a bar shows what remains. The hatched part shows what was
+used. The countdown uses the provider’s reset time. A missing or elapsed
+reset time does not imply a refill. These percentages describe an allowance
+and do not measure tokens or cost.
+
+Station tags the account the engine is using and offers **Use for <engine>**
+on another one after a
 confirmation that it changes every chat on that engine. **When an account runs out** is **Ask me**
 unless you choose **Automatically**, and the page says the engine reports the numbers and
 Station does not estimate them. A proxy's page says what is left is not visible to Station and

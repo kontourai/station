@@ -29,6 +29,7 @@ const state: {
   capability: string;
   automatic: boolean | undefined;
   accountsError: boolean;
+  usageError: boolean;
 } = {
   accounts: [],
   usage: {},
@@ -36,6 +37,7 @@ const state: {
   capability: 'restart_resume',
   automatic: false,
   accountsError: false,
+  usageError: false,
 };
 
 const device = vi.hoisted(() => ({
@@ -78,7 +80,9 @@ vi.mock('@kontourai/station-sdk', () => ({
 
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
   useEngineAccountsQuery: () => ({
-    data: state.accountsError ? undefined : { accounts: state.accounts },
+    data: state.accountsError
+      ? undefined
+      : { accounts: state.accounts, activeProfileRef: state.active },
     isLoading: false,
     isError: state.accountsError,
     error: Object.assign(new Error('refused'), { status: 403 }),
@@ -87,7 +91,7 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
   useEngineAccountUsageQuery: (_engine: string, ref: string | null) => ({
     data: state.usage[String(ref)],
     isLoading: false,
-    isError: false,
+    isError: state.usageError,
   }),
 }));
 
@@ -153,6 +157,7 @@ beforeEach(() => {
   state.capability = 'restart_resume';
   state.automatic = false;
   state.accountsError = false;
+  state.usageError = false;
 });
 
 function account(name: string) {
@@ -171,6 +176,79 @@ describe('a subscription provider’s page', () => {
     expect(personal.getByText('62% left')).toBeTruthy();
     expect(personal.getByText(/^Resets /)).toBeTruthy();
     expect(personal.getByText(/Max plan/)).toBeTruthy();
+  });
+
+  test('distinguishes an exhausted window, a fractional balance and missing or elapsed resets', () => {
+    state.usage.personal = {
+      status: 'ok',
+      windows: [
+        {
+          id: 'session',
+          label: 'Session',
+          usedPercent: 100,
+          resetsAt: '2020-01-01T00:00:00Z',
+        },
+        { id: 'week', label: 'Weekly', usedPercent: 99.75 },
+        { id: 'low', label: 'Low', usedPercent: 99.999 },
+        { id: 'high', label: 'High', usedPercent: 0.001 },
+      ],
+    };
+    render(<SubscriptionPage engineId="claude" />);
+    const personal = within(account('Personal Max'));
+    expect(
+      personal
+        .getByRole('meter', { name: 'Session: 0% left' })
+        .getAttribute('value'),
+    ).toBe('0');
+    expect(
+      personal
+        .getByRole('meter', { name: 'Weekly: 0.25% left' })
+        .getAttribute('value'),
+    ).toBe('0.25');
+    expect(
+      personal.getByRole('meter', { name: 'Low: <0.01% left' }),
+    ).toBeTruthy();
+    expect(
+      personal.getByRole('meter', { name: 'High: >99.99% left' }),
+    ).toBeTruthy();
+    expect(personal.getByText('Reset time passed')).toBeTruthy();
+    expect(personal.getAllByText('No reset time reported')).toHaveLength(3);
+  });
+
+  test.each(['signed out', 'failed refresh'])(
+    'a %s account hides the cached plan and limits',
+    (reason) => {
+      const view = render(<SubscriptionPage engineId="claude" />);
+      expect(
+        within(account('Personal Max')).getByText(/Max plan/),
+      ).toBeTruthy();
+      if (reason === 'signed out')
+        state.accounts[0].authState = 'unauthenticated';
+      else state.usageError = true;
+      view.rerender(<SubscriptionPage engineId="claude" />);
+      const personal = within(account('Personal Max'));
+      expect(personal.queryByText(/Max plan/)).toBeNull();
+      expect(personal.queryByRole('meter')).toBeNull();
+      expect(
+        personal.getByText(
+          reason === 'signed out'
+            ? 'Signed out'
+            : 'Limits could not be loaded.',
+        ),
+      ).toBeTruthy();
+    },
+  );
+
+  test('missing active profile never marks the default account as in use or repeats its name', () => {
+    state.active = undefined;
+    state.accounts.unshift({
+      ref: null,
+      label: 'Default account',
+      authState: 'authenticated',
+    });
+    render(<SubscriptionPage engineId="claude" />);
+    expect(screen.getAllByText('Default account')).toHaveLength(1);
+    expect(screen.queryByText('In use by Claude Code')).toBeNull();
   });
 
   test('every window an account reports is drawn, however many there are', () => {

@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react';
+import { allowancePercent } from '../lib/accountAllowance';
 import './AllowanceMeter.css';
 
 /**
@@ -22,7 +24,8 @@ export function AllowanceMeter({
       min={0}
       max={100}
       value={left}
-      aria-label={`${label}: ${leftText ?? `${left}% left`}`}
+      style={{ '--allowance-left': `${left}%` } as CSSProperties}
+      aria-label={`${label}: ${leftText ?? `${allowancePercent(left)} left`}`}
     />
   );
 }

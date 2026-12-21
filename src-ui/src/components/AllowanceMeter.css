@@ -1,33 +1,34 @@
 .allowance-meter {
+  --allowance-fill: var(--k-positive);
+  --allowance-track: var(--k-line-strong);
   inline-size: 100%;
   block-size: var(--k-space-2);
-  accent-color: var(--k-positive);
+  accent-color: var(--allowance-fill);
 }
 .allowance-meter--low {
-  accent-color: var(--k-caution);
+  --allowance-fill: var(--k-caution);
 }
 
-/* The native meter paints its own bar; give it the page's track and the tone
-   of the state, so it reads the same in both themes. */
-.allowance-meter::-webkit-meter-bar {
-  border: 0;
-  border-radius: var(--k-radius-pill, 999px);
-  background: var(--k-line-strong);
-}
-.allowance-meter::-webkit-meter-optimum-value,
-.allowance-meter::-webkit-meter-suboptimum-value,
-.allowance-meter::-webkit-meter-even-less-good-value {
-  border-radius: var(--k-radius-pill, 999px);
-  background: var(--k-positive);
-}
-.allowance-meter--low::-webkit-meter-optimum-value,
-.allowance-meter--low::-webkit-meter-suboptimum-value,
-.allowance-meter--low::-webkit-meter-even-less-good-value {
-  background: var(--k-caution);
-}
-.allowance-meter::-moz-meter-bar {
-  background: var(--k-positive);
-}
-.allowance-meter--low::-moz-meter-bar {
-  background: var(--k-caution);
+@media (forced-colors: none) {
+  .allowance-meter {
+    appearance: none;
+    border: 0;
+    border-radius: var(--k-radius-sm);
+    background:
+      linear-gradient(
+        to right,
+        var(--allowance-fill) var(--allowance-left),
+        transparent var(--allowance-left)
+      ),
+      var(--allowance-track);
+    overflow: hidden;
+  }
+  /* Chromium insets the fill to half the track height. Paint the entire
+     track above and keep the native rendering in forced colors. */
+  .allowance-meter::-webkit-meter-bar {
+    opacity: 0;
+  }
+  .allowance-meter::-moz-meter-bar {
+    background: transparent;
+  }
 }

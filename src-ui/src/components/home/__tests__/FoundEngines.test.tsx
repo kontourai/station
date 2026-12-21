@@ -35,11 +35,13 @@ const sdk = vi.hoisted(() => ({
     > => ({ observed: false }),
   ),
   add: vi.fn(),
+  current: true,
   usageWindows: undefined as
     | Array<{
         id: string;
         label: string;
         usedPercent: number;
+        scope?: 'account';
         durationSeconds?: number;
       }>
     | undefined,
@@ -103,7 +105,13 @@ vi.mock('@kontourai/station-sdk', async () => {
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
   useEngineAccountsQuery: (id: string) => {
     sdk.usageEngines.push(id);
-    return { data: { activeProfileRef: null }, isSuccess: true };
+    return {
+      data: {
+        activeProfileRef: null,
+        accounts: [{ ref: null, authState: 'authenticated' }],
+      },
+      isSuccess: true,
+    };
   },
   useEngineAccountUsageQuery: () => ({
     data: sdk.usageWindows
@@ -118,6 +126,7 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
+    isCurrent: () => sdk.current,
     apiBase: 'http://station.test',
     authorityKey: 'a',
   }),
@@ -312,6 +321,7 @@ beforeEach(() => {
   sdk.recordFails = false;
   sdk.holdRecord = false;
   sdk.releaseRecord = null;
+  sdk.current = true;
   sdk.add.mockReset();
   sdk.refetch.mockReset();
 });
@@ -332,10 +342,10 @@ describe('Home — what Station found', () => {
     ];
     sdk.usageWindows = [
       {
-        id: 'weekly',
+        id: 'seven-day',
+        scope: 'account',
         label: 'Weekly',
         usedPercent: 38,
-        durationSeconds: 604_800,
       },
     ];
     sdk.config = {
@@ -509,6 +519,35 @@ describe('Home — what Station found', () => {
     expect(sdk.add).toHaveBeenCalledTimes(1);
     expect(sdk.add.mock.calls[0][0]).toBe('kiro');
   });
+
+  test.each(['success', 'stale success', 'stale failure'])(
+    'Home Add only refreshes or reports errors for the initiating account (%s)',
+    (outcome) => {
+      sdk.detected = [
+        {
+          engineId: 'kiro',
+          name: 'Kiro CLI',
+          detected: true,
+          ready: false,
+          source: null,
+          reason: 'not_connected',
+          registryEntryId: 'kiro',
+        } satisfies ExternalEngineReadinessProjection,
+      ];
+      render(<Harness />);
+      fireEvent.click(screen.getByRole('button', { name: 'Add Kiro CLI' }));
+      expect(sdk.add).toHaveBeenCalledOnce();
+      const callbacks = sdk.add.mock.calls[0][1];
+      sdk.current = outcome === 'success';
+      act(() => {
+        if (outcome === 'stale failure')
+          callbacks.onError(new Error('old account'));
+        else callbacks.onSuccess();
+      });
+      expect(sdk.refetch).toHaveBeenCalledTimes(outcome === 'success' ? 1 : 0);
+      expect(screen.queryByRole('alert')).toBeNull();
+    },
+  );
 
   // What the status route sends for a built-in engine whose program is on the
   // computer and signed out while Station has no connection for it (the

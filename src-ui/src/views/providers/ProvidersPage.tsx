@@ -34,6 +34,7 @@ import { Tag } from '../../components/Tag';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
+import { allowancePercent } from '../../lib/accountAllowance';
 import { joinNames } from '../../utils/joinNames';
 import {
   deriveConnectionHealth,
@@ -122,7 +123,7 @@ function AccountAllowance({
         <>
           <AllowanceMeter left={allowance.left} label={allowance.windowLabel} />
           <span className="provider-account__left">
-            {allowance.left}% left{reset ? ` · ${reset}` : ''}
+            {allowancePercent(allowance.left)} left{reset ? ` · ${reset}` : ''}
           </span>
         </>
       ) : (

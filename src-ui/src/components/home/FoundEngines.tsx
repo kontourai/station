@@ -1,13 +1,11 @@
-import {
-  useConnectAndMaterializeEngineMutation,
-  useEngineConnectionsQuery,
-} from '@kontourai/station-sdk';
+import { useEngineConnectionsQuery } from '@kontourai/station-sdk';
 import {
   useEngineAccountsQuery,
   useEngineAccountUsageQuery,
 } from '@kontourai/station-sdk/engine-accounts';
 import { useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useAddFoundEngine } from '../../hooks/useAddFoundEngine';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { useNewChatDefaultEngineId } from '../../hooks/useNewChatDefaultEngineId';
 import {
@@ -15,7 +13,10 @@ import {
   useEngineRecheck,
   useSystemStatus,
 } from '../../hooks/useSystemStatus';
-import { describeEngineSetupFailure } from '../../utils/stationFailure';
+import {
+  allowancePercent,
+  weeklyAllowanceLeft,
+} from '../../lib/accountAllowance';
 import { Button } from '../Button';
 import { hostLabel } from '../host-action/host-action-copy';
 import { AgentIcon } from '../icons/AgentIcon';
@@ -34,7 +35,6 @@ import {
   buildFoundEngines,
   type FoundEngine,
   foundEnginesLede,
-  weeklyAllowanceLeft,
 } from './found-engines';
 import './FoundEngines.css';
 import './HomeSlotNarrow.css';
@@ -104,22 +104,28 @@ function AllowanceLeft({
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 }) {
   const accounts = useEngineAccountsQuery(row.id, scope, true);
+  const active = accounts.isSuccess
+    ? accounts.data.accounts.find(
+        (item) => item.ref === accounts.data.activeProfileRef,
+      )
+    : undefined;
+  const signedIn = active?.authState === 'authenticated';
   const usage = useEngineAccountUsageQuery(
     row.id,
-    accounts.data?.activeProfileRef ?? null,
+    active?.ref ?? null,
     scope,
-    accounts.isSuccess,
+    signedIn,
   );
   const left =
-    usage.data?.status === 'ok'
+    signedIn && !usage.isError && usage.data?.status === 'ok'
       ? weeklyAllowanceLeft(usage.data.windows)
       : undefined;
   // The allowance is read with the subscription sign-in credential (an API
   // key cannot answer it), so a successful read is what names the subscription.
   return left === undefined ? null : (
     <p className="home-found__detail">
-      Signed in with your {row.subscription} subscription · {left}% of this week
-      left
+      Signed in with your {row.subscription} subscription ·{' '}
+      {allowancePercent(left)} of this week left
     </p>
   );
 }
@@ -231,10 +237,11 @@ export function FoundEngines({
     failed: boolean;
   };
 }) {
-  const add = useConnectAndMaterializeEngineMutation();
+  const { add, addingId, addError } = useAddFoundEngine(
+    found.hostName,
+    found.refetch,
+  );
   const firstRun = useFirstRunStart();
-  const [addingId, setAddingId] = useState<string | null>(null);
-  const [addError, setAddError] = useState<string | null>(null);
   const choice = useNewChatDefaultChoices();
   const [changingDefault, setChangingDefault] = useState(false);
   const sentence = useNewChatDefaultSentence();
@@ -282,20 +289,10 @@ export function FoundEngines({
               // With nothing verified signed in, an engine Station cannot check
               // is offered as a way to start; otherwise the pill says so.
               onUse={offerUse ? () => firstRun.chooseEngine(row) : undefined}
-              adding={addingId === row.id}
+              adding={addingId === row.registryEntryId}
               onAdd={() => {
                 if (row.addOnEnginePage) return onSetUpEngine(row.id);
-                if (!row.registryEntryId || addingId) return;
-                setAddingId(row.id);
-                setAddError(null);
-                add.mutate(row.registryEntryId, {
-                  onSuccess: () => found.refetch(),
-                  onError: (error) =>
-                    setAddError(
-                      `${row.name} couldn't be added. ${describeEngineSetupFailure(error, found.hostName)}`,
-                    ),
-                  onSettled: () => setAddingId(null),
-                });
+                if (row.registryEntryId) add(row.registryEntryId, row.name);
               }}
             />
           ))}

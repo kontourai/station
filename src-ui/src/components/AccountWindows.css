@@ -1,31 +1,69 @@
-/* Both windows side by side while they fit; one column of full-width bars when
-   they do not. */
 .account-windows {
+  container-type: inline-size;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: var(--k-space-4);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-3);
   margin: 0;
   padding: 0;
   list-style: none;
+  font-variant-numeric: tabular-nums;
 }
 .account-windows > li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--k-space-1) var(--k-space-3);
-  font-size: var(--k-text-sm);
+  align-items: center;
+  gap: var(--k-space-2) var(--k-space-3);
+  padding: var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  overflow-wrap: anywhere;
 }
 .account-windows__label {
-  color: var(--k-text);
+  font-weight: var(--st-w-medium);
 }
 .account-windows__left {
+  font-size: var(--k-text-lg);
   color: var(--k-text);
-  font-weight: 600;
 }
 .account-windows__reset {
+  grid-column: 1 / -1;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
-.account-windows .allowance-meter,
-.account-windows__reset {
+.account-windows__reset time {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+}
+.account-windows .allowance-meter {
   grid-column: 1 / -1;
+  block-size: var(--k-space-4);
+  --allowance-track:
+    repeating-linear-gradient(
+      135deg,
+      var(--k-line) 0 var(--k-border-thin),
+      transparent var(--k-border-thin) var(--k-space-2)
+    ),
+    color-mix(in srgb, var(--allowance-fill) 8%, transparent);
+}
+@container (min-width: 28rem) {
+  .account-windows > li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+    gap: var(--k-space-1) var(--k-space-5);
+    padding: var(--k-space-4);
+  }
+  .account-windows__left {
+    grid-column: 1;
+    font-size: var(--k-text-xl);
+  }
+  .account-windows .allowance-meter {
+    grid-column: 2;
+    grid-row: 2;
+    block-size: var(--k-space-6);
+  }
+  .account-windows__reset {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
 }

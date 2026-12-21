@@ -70,26 +70,27 @@ function AccountCard({
     scope,
     signedIn,
   );
-  const data = usage.data;
+  const data = signedIn && !usage.isError ? usage.data : undefined;
+  const plan = [
+    data?.planLabel,
+    account.ref === null && account.label !== 'Default account'
+      ? 'Default account'
+      : undefined,
+    signedIn
+      ? undefined
+      : account.authState === 'unknown'
+        ? 'Status unavailable'
+        : 'Signed out',
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <li className="subscription-account">
       <div className="subscription-account__head">
         <div className="subscription-account__who">
           <span className="subscription-account__name">{account.label}</span>
           {inUse && <Tag>{`In use by ${engineName}`}</Tag>}
-          <span className="subscription-account__plan">
-            {[
-              data?.planLabel,
-              account.ref === null ? 'Default account' : undefined,
-              !signedIn
-                ? account.authState === 'unknown'
-                  ? 'Status unavailable'
-                  : 'Signed out'
-                : undefined,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </span>
+          {plan && <span className="subscription-account__plan">{plan}</span>}
         </div>
         {!inUse && canSwitch && account.ref !== null && signedIn && (
           <Button
@@ -191,7 +192,7 @@ export function SubscriptionPage({ engineId }: { engineId: string }) {
       />
     );
 
-  const active = recovery.data?.application.activeProfileRef;
+  const active = accounts.data?.activeProfileRef;
   const canSwitch =
     !recovery.isError &&
     recovery.data?.application.capability === 'restart_resume';
@@ -244,9 +245,7 @@ export function SubscriptionPage({ engineId }: { engineId: string }) {
                     engineId={engineId}
                     engineName={through}
                     account={account}
-                    inUse={
-                      active ? account.ref === active : account.ref === null
-                    }
+                    inUse={account.ref === active}
                     canSwitch={canSwitch}
                     switching={
                       apply.isPending && apply.variables?.ref === account.ref

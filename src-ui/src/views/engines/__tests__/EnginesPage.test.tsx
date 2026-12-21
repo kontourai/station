@@ -28,6 +28,7 @@ const state = vi.hoisted(() => ({
   detected: [] as unknown[],
   unregistered: [] as unknown[],
   acp: [] as unknown[],
+  failedRead: '' as string,
   accounts: {} as Record<string, unknown>,
   usage: {} as Record<string, unknown>,
   defaultId: undefined as string | undefined,
@@ -105,11 +106,13 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
   useEngineAccountsQuery: (id: string) => ({
     data: state.accounts[id],
+    isError: state.failedRead === 'accounts',
     isLoading: false,
-    isSuccess: id in state.accounts,
+    isSuccess: id in state.accounts && state.failedRead !== 'accounts',
   }),
   useEngineAccountUsageQuery: (id: string) => ({
     data: state.usage[id],
+    isError: state.failedRead === 'usage',
     isLoading: false,
   }),
 }));
@@ -203,6 +206,7 @@ describe('EnginesPage', () => {
       detected: [FOUND],
       unregistered: [],
       acp: [],
+      failedRead: '',
       accounts: {
         claude: {
           activeProfileRef: 'personal',
@@ -219,7 +223,14 @@ describe('EnginesPage', () => {
       usage: {
         claude: {
           status: 'ok',
-          windows: [{ id: 'weekly', label: 'Weekly limit', usedPercent: 38 }],
+          windows: [
+            {
+              id: 'weekly',
+              scope: 'account',
+              label: 'Weekly limit',
+              usedPercent: 38,
+            },
+          ],
         },
       },
       defaultId: 'claude',
@@ -326,6 +337,43 @@ describe('EnginesPage', () => {
       'href',
       expect.stringContaining('/customize/engines/claude'),
     );
+  });
+
+  test.each(['accounts', 'usage'])(
+    'a failed %s refresh cannot present a cached allowance',
+    (read) => {
+      state.failedRead = read;
+      render(<EnginesPage />);
+      expect(screen.queryByText(/% left/)).toBeNull();
+      if (read === 'accounts')
+        expect(screen.queryByText(/Personal Max/)).toBeNull();
+    },
+  );
+
+  test('a missing active profile never borrows the first account or its allowance', () => {
+    state.accounts.claude = {
+      activeProfileRef: 'missing',
+      accounts: [{ ref: 'personal', label: 'Personal Max' }],
+    };
+    render(<EnginesPage />);
+    expect(screen.queryByText(/Personal Max/)).toBeNull();
+    expect(screen.queryByText(/% left/)).toBeNull();
+  });
+
+  test('an exhausted reported window shows zero left', () => {
+    state.usage.claude = {
+      status: 'ok',
+      windows: [
+        {
+          id: 'weekly',
+          scope: 'account',
+          label: 'Weekly limit',
+          usedPercent: 100,
+        },
+      ],
+    };
+    render(<EnginesPage />);
+    expect(screen.getByText('0% left')).toBeTruthy();
   });
 
   test('an engine with no readable allowance shows no meter', () => {
