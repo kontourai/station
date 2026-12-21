@@ -59,7 +59,7 @@ export const VISUAL_VIEWPORT_BOTTOM_INSET_VAR =
  * visible area starts at the layout viewport's top (Android, desktop, iOS with
  * no keyboard).
  */
-export const VISUAL_VIEWPORT_TOP_VAR = '--visual-viewport-top';
+const VISUAL_VIEWPORT_TOP_VAR = '--visual-viewport-top';
 
 /**
  * Install the document-scoped publisher of the bottom inset and the top
