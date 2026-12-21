@@ -1,38 +1,3 @@
-import { describeStationFailure } from '../../utils/stationFailure';
-/**
- * D7 — the SSH computer creator (audit CI-R1, CI-R14, CI-R19).
- *
- * Before this, "Add computer → Run work on another computer over SSH" opened
- * `SshEnvironmentSetupModal`, which in a browser was a dead end ("available
- * in the Station desktop app") and on desktop created a *saved connection*
- * with an SSH forward — never an SSH environment profile. `GET
- * /api/environments/ssh` therefore stayed empty on every platform, so the
- * only way to populate a first-class Connections section was an agent tool
- * or curl. This is the missing creator.
- *
- * Three rules it keeps:
- *
- * - **Nothing is claimed that the server did not observe.** "Test connection"
- *   calls `POST /api/environments/ssh/probe`, and the sentence rendered on
- *   success or failure is the server's own `summary`/`action` from the
- *   readiness-evidence shape — not a string composed here. CI-R14's defect
- *   was a free-text action line that named neither cause nor next step.
- * - **Save follows a real observation.** The primary action stays disabled
- *   until a probe actually reached the computer, and says why.
- * - **One dialog chrome.** The shared `Dialog` (backdrop, centring, focus
- *   containment, Escape, mobile sheet geometry) — CI-R19 was this flow
- *   floating uncentred with no scrim while its own chooser dimmed the page.
- *
- * Field scope, deliberately (deviation from the lane design's "host · user ·
- * auth · port", disclosed): a saved SSH environment carries a host, a remote
- * project path and the remote Station port — and nothing else. User, port
- * and authentication come from the operator's resolvable SSH config, which
- * is what OpenSSH itself will use at connect time. Collecting them here
- * would be collecting values Station discards. Instead the probe REPORTS
- * them (`resolved`), so the user still sees the user/port/auth this computer
- * will connect as — derived, not typed.
- */
-
 import {
   type SshReachabilityEvidence,
   useCreateSshEnvironmentMutation,
@@ -42,9 +7,11 @@ import {
 import { useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
+import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { HostAction } from '../../components/host-action/HostAction';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { copyToClipboard } from '../../lib/clipboard';
+import { describeStationFailure } from '../../utils/stationFailure';
 import './SshComputerCreatorDialog.css';
 
 const AUTH_LABEL: Record<
@@ -62,6 +29,25 @@ interface SshComputerCreatorDialogProps {
   returnFocusTarget?: HTMLElement | null;
 }
 
+function sshFailure(cause: unknown, refusal: string) {
+  const failure = describeStationFailure(
+    cause,
+    undefined,
+    undefined,
+    undefined,
+    {
+      kind: 'write',
+      refusal,
+    },
+  );
+  return failure.unexplained ? `Could not ${refusal}.` : failure.body;
+}
+
+/**
+ * The Station server resolves the SSH user, port and key. Show the server's
+ * probe evidence and require a successful test of the current host to save.
+ * The optional Station port is independent of the SSH port.
+ */
 export function SshComputerCreatorDialog({
   onClose,
   returnFocusTarget,
@@ -73,6 +59,7 @@ export function SshComputerCreatorDialog({
   const create = useCreateSshEnvironmentMutation();
   const [host, setHost] = useState('');
   const [projectPath, setProjectPath] = useState('~');
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [stationPort, setStationPort] = useState('');
   const [name, setName] = useState('');
   const [evidence, setEvidence] = useState<SshReachabilityEvidence | null>(
@@ -108,7 +95,7 @@ export function SshComputerCreatorDialog({
       if (revision === probeRevision.current) setEvidence(result);
     } catch (cause) {
       if (revision === probeRevision.current)
-        setFailure(describeStationFailure(cause).body);
+        setFailure(sshFailure(cause, 'test this connection'));
     }
   }
 
@@ -123,7 +110,7 @@ export function SshComputerCreatorDialog({
       });
       onClose();
     } catch (cause) {
-      setFailure(describeStationFailure(cause).body);
+      setFailure(sshFailure(cause, 'save the SSH computer'));
     }
   }
 
@@ -142,9 +129,8 @@ export function SshComputerCreatorDialog({
 
   return (
     <Dialog
-      eyebrow="Add a computer"
-      title="Run work on another computer over SSH"
-      subtitle="Station signs in over SSH and runs delegated tasks there, using that computer's own agents and files."
+      panelClassName="ssh-computer-dialog"
+      title="Add SSH computer"
       closeLabel="Close SSH computer setup"
       onClose={onClose}
       returnFocusTarget={returnFocusTarget}
@@ -153,6 +139,7 @@ export function SshComputerCreatorDialog({
         <>
           <Button onClick={onClose}>Cancel</Button>
           <Button
+            variant={reachable ? 'secondary' : 'primary'}
             onClick={() => void test()}
             disabled={!trimmedHost || probe.isPending || create.isPending}
             pending={probe.isPending}
@@ -161,7 +148,7 @@ export function SshComputerCreatorDialog({
             Test connection
           </Button>
           <Button
-            variant="primary"
+            variant={reachable ? 'primary' : 'secondary'}
             onClick={() => void save()}
             disabled={!reachable || invalidPort || create.isPending}
             pending={create.isPending}
@@ -187,9 +174,8 @@ export function SshComputerCreatorDialog({
             onChange={(event) => editHost(event.target.value)}
           />
           <span className="editor-hint">
-            A host from the SSH config on the computer Station runs on, or an
-            address Station can reach. The user, port and key come from that SSH
-            config — the test below reports which ones it used.
+            Enter an address or a host from Station’s SSH config. The user, port
+            and key come from that SSH config.
           </span>
         </label>
         <datalist id={`${fieldId}-hosts`}>
@@ -214,35 +200,50 @@ export function SshComputerCreatorDialog({
           />
         </label>
 
-        <label className="editor-field" htmlFor={`${fieldId}-name`}>
-          <span className="editor-label">
-            Name <span className="editor-hint">optional</span>
-          </span>
-          <input
-            id={`${fieldId}-name`}
-            className="editor-input"
-            value={name}
-            placeholder="Build box"
-            onChange={(event) => setName(event.target.value)}
-          />
-        </label>
+        <DisclosureToggle
+          expanded={optionsOpen}
+          onToggle={() => setOptionsOpen(!optionsOpen)}
+          controls={`${fieldId}-options`}
+        >
+          Name and Station port
+        </DisclosureToggle>
+        <div
+          id={`${fieldId}-options`}
+          hidden={!optionsOpen}
+          className="ssh-computer-creator__options"
+        >
+          <label className="editor-field" htmlFor={`${fieldId}-name`}>
+            <span className="editor-label">
+              Name <span className="editor-hint">optional</span>
+            </span>
+            <input
+              id={`${fieldId}-name`}
+              className="editor-input"
+              value={name}
+              placeholder="Build box"
+              onChange={(event) => setName(event.target.value)}
+            />
+          </label>
 
-        <label className="editor-field" htmlFor={`${fieldId}-port`}>
-          <span className="editor-label">
-            Station port on that computer{' '}
-            <span className="editor-hint">optional · defaults to 3141</span>
-          </span>
-          <input
-            id={`${fieldId}-port`}
-            className="editor-input"
-            value={stationPort}
-            inputMode="numeric"
-            placeholder="3141"
-            aria-invalid={invalidPort}
-            aria-describedby={invalidPort ? `${fieldId}-port-error` : undefined}
-            onChange={(event) => setStationPort(event.target.value)}
-          />
-        </label>
+          <label className="editor-field" htmlFor={`${fieldId}-port`}>
+            <span className="editor-label">
+              Station port on that computer{' '}
+              <span className="editor-hint">optional · defaults to 3141</span>
+            </span>
+            <input
+              id={`${fieldId}-port`}
+              className="editor-input"
+              value={stationPort}
+              inputMode="numeric"
+              placeholder="3141"
+              aria-invalid={invalidPort}
+              aria-describedby={
+                invalidPort ? `${fieldId}-port-error` : undefined
+              }
+              onChange={(event) => setStationPort(event.target.value)}
+            />
+          </label>
+        </div>
         {invalidPort && (
           <span
             id={`${fieldId}-port-error`}
@@ -323,8 +324,7 @@ export function SshComputerCreatorDialog({
         )}
         {!evidence && (
           <p className="editor-hint" role="status">
-            Test the connection before saving — Station only saves a computer it
-            has reached.
+            Test the connection before saving.
           </p>
         )}
         {failure && (

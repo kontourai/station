@@ -197,7 +197,7 @@ describe('AddMachineModal', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: 'Run work on another computer over SSH',
+        name: 'Add SSH computer',
       }),
     ).toBeTruthy();
     // The shared surface, not the old bespoke uncentred panel with no scrim.

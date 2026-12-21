@@ -123,9 +123,7 @@ describe('SshComputerCreatorDialog', () => {
     const save = screen.getByRole('button', { name: 'Save computer' });
     expect((save as HTMLButtonElement).disabled).toBe(true);
     expect(
-      screen.getByText(
-        /Test the connection before saving — Station only saves a computer it has reached\./,
-      ),
+      screen.getByText(/Test the connection before saving\./),
     ).toBeTruthy();
   });
 
@@ -200,6 +198,9 @@ describe('SshComputerCreatorDialog', () => {
     fireEvent.change(screen.getByLabelText(/Project folder/), {
       target: { value: '/home/dev/project' },
     });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Name and Station port' }),
+    );
     fireEvent.change(screen.getByLabelText(/Station port/), {
       target: { value: '3141' },
     });
@@ -380,6 +381,9 @@ describe('SshComputerCreatorDialog', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Test connection' }));
     await screen.findByText('Reached');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Name and Station port' }),
+    );
     const port = screen.getByLabelText(/Station port/);
     const save = screen.getByRole('button', { name: 'Save computer' });
     for (const value of ['-1234', '0', '65536', '12.34']) {

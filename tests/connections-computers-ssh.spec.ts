@@ -128,7 +128,7 @@ test.describe('Add a computer — SSH branch', () => {
     await delegateOption.click();
 
     const dialog = page.getByRole('dialog', {
-      name: 'Run work on another computer over SSH',
+      name: 'Add SSH computer',
     });
     await expect(dialog).toBeVisible();
 
@@ -138,9 +138,7 @@ test.describe('Add a computer — SSH branch', () => {
     // Before any probe: Save is disabled and the dialog says why.
     await expect(saveButton).toBeDisabled();
     await expect(
-      dialog.getByText(
-        'Test the connection before saving — Station only saves a computer it has reached.',
-      ),
+      dialog.getByText('Test the connection before saving.'),
     ).toBeVisible();
 
     await dialog.getByPlaceholder('box-b, or 192.168.1.20').fill('box-b');
@@ -160,6 +158,11 @@ test.describe('Add a computer — SSH branch', () => {
     await expect(successStatus).toContainText(PROBE_SUCCESS.summary);
     await expect(saveButton).toBeEnabled();
 
+    const options = dialog.getByRole('button', {
+      name: 'Name and Station port',
+    });
+    await expect(options).toHaveAttribute('aria-expanded', 'false');
+    await options.click();
     const port = dialog.getByLabel(/Station port on that computer/);
     await port.fill('-1234');
     await expect(port).toHaveValue('-1234');
@@ -167,6 +170,14 @@ test.describe('Add a computer — SSH branch', () => {
       'Enter a port from 1 to 65535 or leave it blank.',
     );
     await expect(saveButton).toBeDisabled();
+    await options.click();
+    await expect(port).toBeHidden();
+    await expect(
+      dialog.getByText('Enter a port from 1 to 65535 or leave it blank.'),
+    ).toBeVisible();
+    await expect(saveButton).toBeDisabled();
+    await options.click();
+    await expect(port).toHaveValue('-1234');
     await port.fill('45001');
     await expect(saveButton).toBeEnabled();
     await saveButton.click();
@@ -207,7 +218,7 @@ test.describe('Add a computer — SSH branch at 390x844', () => {
       .click();
 
     const dialog = page.getByRole('dialog', {
-      name: 'Run work on another computer over SSH',
+      name: 'Add SSH computer',
     });
     await expect(dialog).toBeVisible();
     const saveButton = dialog.getByRole('button', { name: 'Save computer' });
@@ -228,7 +239,12 @@ test.describe('Add a computer — SSH branch at 390x844', () => {
 
     // At this width the footer wraps and the port field needs to scroll.
     await page.setViewportSize({ width: 360, height: 800 });
-    await dialog.getByPlaceholder('Build box').focus();
+    const options = dialog.getByRole('button', {
+      name: 'Name and Station port',
+    });
+    await options.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByPlaceholder('Build box')).toBeFocused();
     await page.keyboard.press('Tab');
     const port = dialog.getByLabel(/Station port on that computer/);
     await expect(port).toBeFocused();

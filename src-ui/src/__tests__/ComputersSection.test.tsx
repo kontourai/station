@@ -324,6 +324,29 @@ describe('ComputersSection', () => {
     expect(mocks.connect).toHaveBeenCalledWith('ssh-env-1');
   });
 
+  test('finishing a second computer does not unlock a pending connection', async () => {
+    sshState.data = [
+      sshView(),
+      sshView({ id: 'ssh-env-2', name: 'Build box', hostAlias: 'build-box' }),
+    ];
+    let finish!: () => void;
+    mocks.connect.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    render(<ComputersSection />);
+    const [first, second] = screen.getAllByRole('button', { name: 'Connect' });
+    fireEvent.click(first!);
+    fireEvent.click(second!);
+    await waitFor(() => expect(second).toHaveProperty('disabled', false));
+    expect(first).toHaveProperty('disabled', true);
+    fireEvent.click(first!);
+    expect(mocks.connect.mock.calls).toEqual([['ssh-env-1'], ['ssh-env-2']]);
+    await act(async () => finish());
+    expect(first).toHaveProperty('disabled', false);
+  });
+
   test('a verified folder still explains automatic reconnect after restart', () => {
     sshState.data = [
       sshView({
@@ -391,11 +414,32 @@ describe('ComputersSection', () => {
   test('an SSH computer can be removed — a creator without a remover is a dead end', async () => {
     sshState.data = [sshView()];
     render(<ComputersSection />);
+    fireEvent.click(screen.getByText('Manage computer'));
     fireEvent.click(
       screen.getByRole('button', { name: 'Remove this computer' }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith('ssh-env-1'));
+  });
+
+  test('a failed removal stays in the confirmation and can be retried there', async () => {
+    sshState.data = [sshView()];
+    mocks.remove.mockRejectedValueOnce(new Error('Failed to fetch'));
+    render(<ComputersSection />);
+    fireEvent.click(screen.getByText('Manage computer'));
+    const open = screen.getByRole('button', { name: 'Remove this computer' });
+    fireEvent.click(open);
+    const dialog = within(screen.getByRole('alertdialog'));
+    const confirm = dialog.getByRole('button', { name: 'Remove' });
+    fireEvent.click(confirm);
+    expect((await dialog.findByRole('alert')).textContent).toContain(
+      'Could not reach Station',
+    );
+    expect(mocks.remove).toHaveBeenCalledTimes(1);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(mocks.remove.mock.calls).toEqual([['ssh-env-1'], ['ssh-env-1']]);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   test('does not expose this Station loopback SSH tunnel as a mobile endpoint', () => {
@@ -445,6 +489,7 @@ describe('ComputersSection', () => {
       .closest('.connections-computers__row')!;
     expect(row.textContent).toContain('Multiple SSH');
     expect(row.textContent).not.toContain('Ready');
+    fireEvent.click(within(row as HTMLElement).getByText('Manage computer'));
     fireEvent.click(
       within(row as HTMLElement).getByRole('button', {
         name: 'Remove this computer',

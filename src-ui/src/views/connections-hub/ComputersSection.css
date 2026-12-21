@@ -1,17 +1,11 @@
-/*
- * Computers section. Deliberately small: the row geometry, its responsive
- * behaviour and its tap targets all come from `.page-row` in page-layout.css
- * (the shared primitive), so nothing here is a layout or a media query — only
- * the section's own chip/state/note tokens.
- */
-
 .connections-computers {
   display: flex;
   flex-direction: column;
 }
 
+.connections-computers__manage > summary,
 .relay-route-profiles__setup > summary {
-  min-height: 44px;
+  min-height: var(--st-touch);
   padding: var(--k-space-3) 0;
   color: var(--k-text-muted);
   font-family: var(--k-font-ui);
@@ -63,23 +57,12 @@
   color: var(--k-negative);
 }
 
-/* A link-weight control inside the row body, deliberately subordinate to the
-   row's single action-cell control. It carries the shared `.tap-target`
-   primitive for its 44px touch floor rather than a media query of its own. */
-.connections-computers__remove {
-  align-self: flex-start;
-  justify-content: flex-start;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: var(--k-text-sm);
-  color: var(--k-text-faint);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.connections-computers__remove:hover {
-  color: var(--k-text);
+@media (max-width: 768px), (pointer: coarse) {
+  .connections-computers .button,
+  .connections-computers__confirm .button {
+    min-width: var(--st-touch);
+    min-height: var(--st-touch);
+  }
 }
 
 .relay-route-profiles {

@@ -93,7 +93,7 @@ test.describe('SSH execution environments', () => {
       name: /Run work on another computer over SSH/,
     });
     const dialog = page.getByRole('dialog', {
-      name: 'Run work on another computer over SSH',
+      name: 'Add SSH computer',
     });
     await addComputer.focus();
     await page.keyboard.press('Enter');
@@ -132,53 +132,127 @@ test.describe('SSH execution environments', () => {
     ).toBe(true);
   });
 
-  test.describe('on a phone', () => {
-    test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
-
-    test('Stop and Resume each act once on the saved computer across reload', async ({
-      page,
-    }) => {
-      const actions = await seedRoutes(page, environment());
-      await page.goto('/connections/computers');
-      await expect(
-        page.getByRole('heading', { name: 'Computers', level: 1, exact: true }),
-      ).toBeVisible();
-      const row = page
-        .locator('.connections-computers__row')
-        .filter({ hasText: 'Home media' });
-      const state = row.locator('.connections-computers__state');
-      await expect(row).toHaveCount(1);
-      await expect(row).toContainText('home-media');
-      await expect(state).toHaveText('Ready');
-      await expect(
-        page.getByRole('button', { name: 'Add computer', exact: true }),
-      ).toBeVisible();
-      await expect(page.getByText(connected.localUrl)).toHaveCount(0);
-      await expect(
-        row.locator('.page-row__control').getByRole('button'),
-      ).toHaveCount(1);
-      await expect(
-        row.getByRole('button', { name: 'Remove this computer' }),
-      ).toBeVisible();
-      const stop = row.getByRole('button', { name: 'Stop', exact: true });
-      expect((await stop.boundingBox())?.height).toBeGreaterThanOrEqual(
-        MIN_TOUCH_TARGET_PX,
-      );
-      await stop.tap();
-      await expect(state).toHaveText('Stopped');
-      await page.reload();
-      await expect(state).toHaveText('Stopped');
-      await expect(row).toContainText(
-        'Starting a Task here reconnects automatically.',
-      );
-      const resume = row.getByRole('button', { name: 'Resume', exact: true });
-      expect((await resume.boundingBox())?.height).toBeGreaterThanOrEqual(
-        MIN_TOUCH_TARGET_PX,
-      );
-      await resume.tap();
-      await expect(state).toHaveText('Ready');
-      await expect(stop).toBeEnabled();
-      expect(actions).toEqual(['disconnect', 'connect']);
-    });
+  test('a denied removal names the refused change and keeps the computer', async ({
+    page,
+  }) => {
+    const target = environment();
+    await seedRoutes(page, target);
+    let attempts = 0;
+    await page.route(
+      `**/api/environments/ssh/${target.profile.id}`,
+      async (route) => {
+        if (route.request().method() !== 'DELETE')
+          return rejectUnexpectedFixtureRequest(route);
+        attempts++;
+        await route.fulfill({
+          status: 403,
+          json: { success: false, error: 'Internal refusal detail' },
+        });
+      },
+    );
+    await page.goto('/connections/computers');
+    const row = page
+      .locator('.connections-computers__row')
+      .filter({ hasText: target.profile.name });
+    await row.getByText('Manage computer', { exact: true }).click();
+    const remove = row.getByRole('button', { name: 'Remove this computer' });
+    await remove.click();
+    const dialog = page.getByRole('alertdialog', { name: 'Remove computer?' });
+    await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect(dialog.getByRole('alert')).toHaveText(
+      'Station refused to remove the selected computer.',
+    );
+    await page.keyboard.press('Escape');
+    await expect(remove).toBeFocused();
+    await expect(row.getByRole('button', { name: 'Stop' })).toBeEnabled();
+    expect(attempts).toBe(1);
   });
+
+  for (const width of [390, 1440]) {
+    test.describe(`touch at ${width}px`, () => {
+      test.use({
+        hasTouch: true,
+        viewport: { width, height: width === 390 ? 844 : 900 },
+      });
+
+      test('Stop and Resume each act once on the saved computer across reload', async ({
+        page,
+      }) => {
+        const actions = await seedRoutes(page, environment());
+        await page.goto('/connections/computers');
+        await expect(
+          page.getByRole('heading', {
+            name: 'Computers',
+            level: 1,
+            exact: true,
+          }),
+        ).toBeVisible();
+        const row = page
+          .locator('.connections-computers__row')
+          .filter({ hasText: 'Home media' });
+        const state = row.locator('.connections-computers__state');
+        await expect(row).toHaveCount(1);
+        await expect(row).toContainText('home-media');
+        await expect(state).toHaveText('Ready');
+        await expect(
+          page.getByRole('button', { name: 'Add computer', exact: true }),
+        ).toBeVisible();
+        await expect(page.getByText(connected.localUrl)).toHaveCount(0);
+        await expect(
+          row.locator('.page-row__control').getByRole('button'),
+        ).toHaveCount(1);
+        const manage = row.getByText('Manage computer', { exact: true });
+        await manage.tap();
+        const remove = row.getByRole('button', {
+          name: 'Remove this computer',
+        });
+        await remove.tap();
+        const confirmation = page.getByRole('alertdialog', {
+          name: 'Remove computer?',
+        });
+        const cancel = confirmation.getByRole('button', { name: 'Cancel' });
+        await expect(cancel).toBeFocused();
+        await cancel.tap();
+        await expect(confirmation).toHaveCount(0);
+        await manage.tap();
+        const stop = row.getByRole('button', { name: 'Stop', exact: true });
+        expect((await stop.boundingBox())?.height).toBeGreaterThanOrEqual(
+          MIN_TOUCH_TARGET_PX,
+        );
+        await stop.tap();
+        await expect(state).toHaveText('Stopped');
+        await page.reload();
+        await expect(state).toHaveText('Stopped');
+        await expect(row).toContainText(
+          'Starting a Task here reconnects automatically.',
+        );
+        const resume = row.getByRole('button', { name: 'Resume', exact: true });
+        expect((await resume.boundingBox())?.height).toBeGreaterThanOrEqual(
+          MIN_TOUCH_TARGET_PX,
+        );
+        await resume.tap();
+        await expect(state).toHaveText('Ready');
+        await expect(stop).toBeEnabled();
+        expect(actions).toEqual(['disconnect', 'connect']);
+        await page
+          .getByRole('button', { name: 'Add computer', exact: true })
+          .tap();
+        await page
+          .getByRole('button', {
+            name: /Run work on another computer over SSH/,
+          })
+          .tap();
+        const dialog = page.getByRole('dialog', {
+          name: 'Add SSH computer',
+        });
+        for (const name of ['Cancel', 'Test connection', 'Save computer']) {
+          const button = dialog.getByRole('button', { name, exact: true });
+          await expect(button).toBeInViewport();
+          expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(
+            MIN_TOUCH_TARGET_PX,
+          );
+        }
+      });
+    });
+  }
 });

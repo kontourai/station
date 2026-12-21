@@ -212,9 +212,10 @@ offers neither the list nor the reader.
 In **Add computer → Run work on another computer over SSH**, enter the host
 and choose **Test connection**. Station uses the server computer's OpenSSH
 configuration for the user, SSH port and key. Editing the host requires a
-fresh test. **Save computer** records the host, remote project folder and
-optional Station port (1–65535). The test checks SSH access only. Saving a
-computer grants no Task access.
+fresh test. Enter the remote project folder. Expand **Name and Station port**
+to set a display name or a custom Station port (1–65535). Choose **Save
+computer** after a successful test. The test checks SSH access only.
+Saving a computer grants no Task access.
 
 **Connect** checks the Station and project folder. If the Station requires
 application authentication, use an enrolled Station connection. The SSH
@@ -231,8 +232,10 @@ doesn't switch the Task to a direct peer connection.
 
 A Task selects a Station by its identity. If several SSH entries lead to
 the same Station, Station cannot tell which folder you intended. Open
-**Computers**, compare the folders and use **Remove this computer** on
-each extra entry. This leaves the remote files alone. The
+**Computers**, compare the folders and choose **Manage computer → Remove this computer**
+on each extra entry. This leaves the remote files alone. If Station refuses
+removal, the confirmation says so. You can cancel and check your access
+or retry there after a connection failure. The
 [Task launcher](../../src-ui/src/components/chat-dock/DelegationLauncher.tsx)
 checks the saved entry again before sending. If it has disappeared or
 changed, your draft stays open so you can review the destination.

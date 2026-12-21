@@ -116,7 +116,7 @@ async function openSshTrustEvidence(page: Page, baseURL: string) {
     .getByRole('button', { name: /Run work on another computer over SSH/ })
     .click();
   const dialog = page.getByRole('dialog', {
-    name: 'Run work on another computer over SSH',
+    name: 'Add SSH computer',
   });
   await expect(dialog).toBeVisible();
   await dialog.getByPlaceholder('box-b, or 192.168.1.20').fill('box-b');
