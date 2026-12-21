@@ -570,7 +570,9 @@ for (const width of [1280, 390]) {
       await page
         .getByLabel('Note', { exact: true })
         .fill('Review pending decisions before starting new work.');
-      await page.getByRole('button', { name: 'Move Note up' }).click();
+      await page.getByText('Arrange sections', { exact: true }).click();
+      await page.getByRole('button', { name: 'Reorder Note' }).click();
+      await page.getByRole('button', { name: 'Move to position 3' }).click();
       await page.getByRole('button', { name: 'Preview', exact: true }).click();
       await expect(
         page.getByRole('heading', { name: 'Morning desk' }),

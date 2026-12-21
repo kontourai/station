@@ -5,6 +5,14 @@
   gap: var(--k-space-2);
 }
 
+.chat-inspector__panel--usage > .conversation-usage {
+  gap: var(--k-space-5);
+}
+
+.chat-inspector__panel--usage .conversation-usage {
+  line-height: var(--st-leading);
+}
+
 .conversation-usage h4,
 .conversation-usage p {
   margin: 0;
@@ -58,7 +66,7 @@
 
 .conversation-usage__table th,
 .conversation-usage__table td {
-  padding: var(--k-space-1);
+  padding: var(--k-space-2) var(--k-space-1);
   border-bottom: 1px solid var(--k-line);
   overflow-wrap: anywhere;
   text-align: start;

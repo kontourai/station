@@ -7,6 +7,7 @@ import {
 import { Field } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
+import { SectionLayoutEditor } from '../../components/SectionLayoutEditor';
 import { ErrorState } from '../../components/state';
 import { describeStationFailure } from '../../utils/stationFailure';
 import {
@@ -41,11 +42,12 @@ export function OrbitDashboardEditor({
     onDirty(JSON.stringify(next) !== JSON.stringify(initial));
   };
   const valid = isOrbitDashboard(value);
-  const move = (index: number) => {
-    const next = sections.slice();
-    next.splice(index - 1, 0, ...next.splice(index, 1));
-    change({ ...value, sections: next });
-  };
+  const previews = {
+    reply: 'text',
+    pullRequests: 'checklist',
+    runs: 'timeline',
+    schedule: 'schedule',
+  } as const;
   return (
     <form
       className="orbit-panel-editor content-stack"
@@ -73,41 +75,33 @@ export function OrbitDashboardEditor({
       ) : null}
       <fieldset disabled={update.isPending} className="content-stack">
         <legend>Cards</legend>
-        {[
-          ...sections,
-          ...ORBIT_SECTIONS.filter((key) => !sections.includes(key)),
-        ].map((key, index) => {
-          const checked = sections.includes(key);
-          return (
-            <div className="orbit-panel-line" key={key}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() =>
-                    change({
-                      ...value,
-                      sections: checked
-                        ? sections.filter((item) => item !== key)
-                        : [...sections, key],
-                    })
-                  }
-                />
-                {sectionNames[key]}
-              </label>
-              {checked && index > 0 ? (
-                <Button
-                  variant="ghost"
-                  type="button"
-                  aria-label={`Move ${sectionNames[key]} up`}
-                  onClick={() => move(index)}
-                >
-                  Move up
-                </Button>
-              ) : null}
-            </div>
-          );
-        })}
+        <SectionLayoutEditor
+          items={[
+            ...sections,
+            ...ORBIT_SECTIONS.filter((key) => !sections.includes(key)),
+          ]}
+          describe={(key) => ({
+            id: key,
+            label: sectionNames[key],
+            preview: previews[key],
+            shown: sections.includes(key),
+            movable: sections.includes(key) && sections.length > 1,
+          })}
+          onToggle={(key, shown) =>
+            change({
+              ...value,
+              sections: shown
+                ? [...sections, key]
+                : sections.filter((item) => item !== key),
+            })
+          }
+          onReorder={(order) =>
+            change({
+              ...value,
+              sections: order.filter((key) => sections.includes(key)),
+            })
+          }
+        />
       </fieldset>
       <fieldset disabled={update.isPending} className="content-stack">
         <legend>Shortcuts</legend>

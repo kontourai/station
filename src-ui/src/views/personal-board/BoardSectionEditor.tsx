@@ -1,21 +1,16 @@
 import type { PersonalBoardSection } from '@kontourai/station-contracts/personal-board';
 import { Button } from '../../components/Button';
+import { SectionPreview } from '../../components/SectionLayoutEditor';
 
 export function BoardSectionEditor({
   section,
   onChange,
-  onMove,
   onRemove,
-  first,
-  last,
   projects,
 }: {
   section: PersonalBoardSection;
   onChange: (section: PersonalBoardSection) => void;
-  onMove: (direction: -1 | 1) => void;
   onRemove: () => void;
-  first: boolean;
-  last: boolean;
   projects: { slug: string; name: string }[];
 }) {
   return (
@@ -32,7 +27,10 @@ export function BoardSectionEditor({
         />
       </label>
       <label>
-        Width
+        <span className="section-layout__label">
+          <SectionPreview preview={section.width} />
+          Width
+        </span>
         <select
           value={section.width}
           onChange={(event) =>
@@ -189,24 +187,6 @@ export function BoardSectionEditor({
         </div>
       )}
       <div className="personal-board__section-actions">
-        <div>
-          <Button
-            size="sm"
-            disabled={first}
-            aria-label={`Move ${section.title} up`}
-            onClick={() => onMove(-1)}
-          >
-            Move up
-          </Button>
-          <Button
-            size="sm"
-            disabled={last}
-            aria-label={`Move ${section.title} down`}
-            onClick={() => onMove(1)}
-          >
-            Move down
-          </Button>
-        </div>
         <Button size="sm" onClick={onRemove}>
           Remove section
         </Button>

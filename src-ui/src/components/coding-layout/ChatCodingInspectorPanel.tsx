@@ -163,6 +163,7 @@ export function ChatInspectorPanel({
         data={data}
         details={details}
         history={history}
+        onOpenUsage={() => onSelect('usage')}
         checkout={
           project
             ? { projectSlug: project.slug, workingDir: project.workingDir }

@@ -43,7 +43,7 @@
 }
 
 .chat-inspector__panel--usage {
-  padding: var(--k-space-3);
+  padding: var(--k-space-4);
 }
 
 .session-context-sheet-overlay[data-sheet] .chat-inspector {
@@ -61,8 +61,8 @@
 
 .chat-inspector__details {
   display: grid;
-  gap: var(--k-space-3);
-  padding: var(--k-space-3);
+  gap: var(--k-space-5);
+  padding: var(--k-space-4);
   font-size: var(--k-text-sm);
   overflow-wrap: anywhere;
 }
@@ -83,11 +83,15 @@
 
 .chat-inspector__details > section + section {
   border-block-start: 1px solid var(--k-line);
-  padding-block-start: var(--k-space-3);
+  padding-block-start: var(--k-space-5);
 }
 
 .chat-inspector__details :is(h3, p, dd) {
   margin: 0;
+}
+
+.chat-inspector__details > section {
+  gap: var(--k-space-3);
 }
 
 .chat-inspector__facts > div {
@@ -109,7 +113,7 @@
 .chat-inspector__checkout {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--k-space-1) var(--k-space-2);
+  gap: var(--k-space-2);
   margin: 0;
   padding-block-start: var(--k-space-1);
 }
@@ -130,42 +134,8 @@
   gap: var(--k-space-1);
 }
 
-.chat-inspector__section-option {
-  display: flex;
-  align-items: center;
-  gap: var(--k-space-1);
-}
-
-.chat-inspector__details :is(.button--small, .disclosure-toggle, .cb) {
+.chat-inspector__details :is(.button--small, .disclosure-toggle) {
   min-block-size: var(--touch-target-min, var(--st-control-h-sm));
-}
-
-.chat-inspector__section-option[data-active] {
-  background: var(--st-hover);
-  border-radius: var(--k-radius-sm);
-}
-
-.chat-inspector__section-option[data-drop="top"] {
-  box-shadow: inset 0 2px var(--st-accent);
-}
-
-.chat-inspector__section-option[data-drop="bottom"] {
-  box-shadow: inset 0 -2px var(--st-accent);
-}
-
-.chat-inspector__section-option .button:active {
-  cursor: grabbing;
-}
-
-.chat-inspector__section-option .button {
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-  min-inline-size: var(--touch-target-min, var(--st-control-h-sm));
-}
-
-.chat-inspector__section-option label {
-  flex: 1;
 }
 
 /* The reader is absent for an empty chat or an unavailable transcript. */
@@ -174,7 +144,7 @@
 }
 
 .chat-inspector__panel--usage > .chat-inspector__history {
-  margin-block-start: var(--k-space-3);
+  margin-block-start: var(--k-space-5);
 }
 
 .chat-inspector__history {

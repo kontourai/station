@@ -387,6 +387,7 @@ export function ChatInspectorDetails({
   data,
   details,
   history,
+  onOpenUsage,
   onOpenChanges,
   checkout,
 }: {
@@ -394,6 +395,7 @@ export function ChatInspectorDetails({
   data: ChatInspectorData;
   details: SessionContextCardProps;
   history: ReturnType<typeof useChatInspectorLineage>;
+  onOpenUsage: () => void;
   onOpenChanges: () => void;
 }) {
   const preferences = useChatInspectorCustomization();
@@ -402,6 +404,7 @@ export function ChatInspectorDetails({
       conversationId={data.conversationId}
       apiBase={data.apiBase}
       station={data.station}
+      onOpenUsage={onOpenUsage}
       weeklyRemaining={weeklyRemaining}
     />
   );

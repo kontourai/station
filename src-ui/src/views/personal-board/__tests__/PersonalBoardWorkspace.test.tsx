@@ -97,7 +97,10 @@ test('template sections can be edited, reordered and previewed before the exact 
   fireEvent.change(screen.getByLabelText('Note'), {
     target: { value: 'Review the release before lunch.' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Move Note up' }));
+  fireEvent.click(screen.getByText('Arrange sections'));
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder Note' }), {
+    key: 'ArrowUp',
+  });
   fireEvent.click(screen.getByRole('button', { name: /^Preview$/ }));
   expect(state.mutate).not.toHaveBeenCalled();
   expect(screen.getByRole('heading', { name: 'My morning' })).toBeTruthy();

@@ -360,3 +360,18 @@ test('a shortcut clicked while the visible dock is opening reaches the ready com
   );
   expect(writes).toHaveLength(0);
 });
+
+test('reordering visible cards updates the draft and saves only the chosen cards', async () => {
+  const writes = await open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Customize' }));
+  fireEvent.click(screen.getByLabelText('Next run'));
+  fireEvent.click(screen.getByRole('button', { name: 'Reorder Next run' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Move to position 1' }));
+  expect(writes).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Save dashboard' }));
+  await waitFor(() =>
+    expect(writes).toEqual([
+      { dashboard: { sections: ['schedule', 'reply'], shortcuts: [] } },
+    ]),
+  );
+});

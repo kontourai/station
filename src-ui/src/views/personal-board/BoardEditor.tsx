@@ -1,5 +1,6 @@
 import type { PersonalBoardDefinition } from '@kontourai/station-contracts/personal-board';
 import { Button } from '../../components/Button';
+import { SectionLayoutEditor } from '../../components/SectionLayoutEditor';
 import { BoardSectionEditor } from './BoardSectionEditor';
 import { newBoardSection, SECTION_KINDS } from './board-templates';
 
@@ -45,12 +46,24 @@ export function BoardEditor({
             />
           </label>
         </div>
-        {definition.sections.map((section, index) => (
+        {definition.sections.length > 1 && (
+          <details className="personal-board__arrange">
+            <summary>Arrange sections</summary>
+            <SectionLayoutEditor
+              items={definition.sections}
+              describe={(section) => ({
+                id: section.id,
+                label: section.title || section.kind,
+                preview: section.width,
+              })}
+              onReorder={(sections) => update({ ...definition, sections })}
+            />
+          </details>
+        )}
+        {definition.sections.map((section) => (
           <BoardSectionEditor
             key={section.id}
             section={section}
-            first={index === 0}
-            last={index === definition.sections.length - 1}
             projects={projects}
             onChange={(next) =>
               update({
@@ -68,14 +81,6 @@ export function BoardEditor({
                 ),
               })
             }
-            onMove={(direction) => {
-              const sections = [...definition.sections];
-              [sections[index], sections[index + direction]] = [
-                sections[index + direction],
-                sections[index],
-              ];
-              update({ ...definition, sections });
-            }}
           />
         ))}
         <div className="personal-board__add">

@@ -89,7 +89,7 @@
     appearance: none;
     block-size: var(--k-space-2);
     border: 0;
-    border-radius: var(--k-radius-pill, 999px);
+    border-radius: var(--st-radius-pill);
     background: transparent;
     accent-color: var(--meter-fill);
   }
@@ -103,14 +103,14 @@
     min-height: 100%;
     margin: 0;
     border: 0;
-    border-radius: var(--k-radius-pill, 999px);
+    border-radius: var(--st-radius-pill);
     background: var(--k-line-strong);
   }
 
   meter::-webkit-meter-optimum-value,
   meter::-webkit-meter-suboptimum-value,
   meter::-webkit-meter-even-less-good-value {
-    border-radius: var(--k-radius-pill, 999px);
+    border-radius: var(--st-radius-pill);
     background: var(--meter-fill);
   }
 
@@ -121,7 +121,7 @@
   }
 
   meter::-moz-meter-bar {
-    border-radius: var(--k-radius-pill, 999px);
+    border-radius: var(--st-radius-pill);
     background: var(--meter-fill);
   }
 }

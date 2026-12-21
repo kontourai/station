@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { devicePaneStorage } from '../../workspace-panes/devicePaneStateStorage';
-import { Button } from '../Button';
-import { Checkbox } from '../Checkbox';
 import { DisclosureToggle } from '../DisclosureToggle';
-import { GripGlyph } from '../icons/GripGlyph';
-import {
-  reorderedItems,
-  useProjectListReorder,
-} from '../project-sidebar/useProjectListReorder';
+import { SectionLayoutEditor } from '../SectionLayoutEditor';
 
+const previews = {
+  running: 'identity',
+  lineage: 'timeline',
+  usage: 'meter',
+  checks: 'checklist',
+} as const;
 const STORAGE_KEY = 'station.chat-inspector.sections';
 export const detailLabels = {
   running: 'Now running',
@@ -72,88 +72,32 @@ export function ChatInspectorCustomization({
   storageFailed,
 }: ReturnType<typeof useChatInspectorCustomization>) {
   const [open, setOpen] = useState(false);
-  const [picked, setPicked] = useState<number | null>(null);
-  const choose = (index: number) => {
-    if (picked === null) setPicked(index);
-    else {
-      if (picked !== index) save(reorderedItems(sections, picked, index));
-      setPicked(null);
-    }
-  };
-  const { rowReorderProps, announcement } = useProjectListReorder(
-    sections,
-    (next) => {
-      setPicked(null);
-      save(next);
-    },
-    { labelFor: ({ id }) => detailLabels[id], onPress: choose },
-  );
 
   return (
     <div className="chat-inspector__customization">
-      <DisclosureToggle
-        expanded={open}
-        onToggle={() => {
-          setOpen(!open);
-          setPicked(null);
-        }}
-      >
+      <DisclosureToggle expanded={open} onToggle={() => setOpen(!open)}>
         Customize
       </DisclosureToggle>
       {open && (
         <fieldset className="chat-inspector__section-picker">
           <legend className="sr-only">Details sections</legend>
-          {sections.map(({ id, shown }, index) => {
-            const { registerRow, dragging, dropEdge, handleProps } =
-              rowReorderProps(index);
-            return (
-              <div
-                className="chat-inspector__section-option"
-                key={id}
-                ref={registerRow}
-                data-active={dragging || picked === index || undefined}
-                data-drop={dropEdge}
-              >
-                <Checkbox
-                  checked={shown}
-                  onChange={(checked) =>
-                    save(
-                      sections.map((section) =>
-                        section.id === id ? { id, shown: checked } : section,
-                      ),
-                    )
-                  }
-                >
-                  {detailLabels[id]}
-                </Checkbox>
-                <Button
-                  {...handleProps}
-                  size="sm"
-                  variant="ghost"
-                  aria-label={
-                    picked === null
-                      ? `Reorder ${detailLabels[id]}`
-                      : picked === index
-                        ? 'Cancel move'
-                        : `Move to position ${index + 1}`
-                  }
-                  title="Drag to reorder or tap to choose a position"
-                  onClick={(event) => {
-                    // Pointer capture can suppress the browser click. Pointer
-                    // up owns those presses, click owns keyboard and AT.
-                    if (!event.detail) choose(index);
-                  }}
-                >
-                  {picked === null ? <GripGlyph /> : index + 1}
-                </Button>
-              </div>
-            );
-          })}
-          <span role="status" className="sr-only">
-            {picked === null
-              ? announcement
-              : `Choose a position for ${detailLabels[sections[picked].id]}.`}
-          </span>
+          <SectionLayoutEditor
+            items={sections}
+            describe={({ id, shown }) => ({
+              id,
+              shown,
+              label: detailLabels[id],
+              preview: previews[id],
+            })}
+            onReorder={save}
+            onToggle={({ id }, shown) =>
+              save(
+                sections.map((section) =>
+                  section.id === id ? { id, shown } : section,
+                ),
+              )
+            }
+          />
           {storageFailed && (
             <p role="status">Couldn’t save these choices on this device.</p>
           )}

@@ -59,7 +59,9 @@ a refresh fails after the Apps were already listed, the list stays and a quiet
 note offers **Refresh**.
 
 Use **Edit Board** to change its name and description, add or remove sections,
-move sections up or down, and choose half or full width. Live sections can show
+and choose half or full width. Open **Arrange sections** to see the order and
+widths. Drag a grip to move a section, tap it and choose a position, or focus it
+and use the arrow keys. Live sections can show
 Tasks, items that need you, recent Station work, or available Projects. New
 attention sections start with the title **Needs you**. You can edit the title.
 Task, attention and recent-work sections can filter by Project; list sections have an

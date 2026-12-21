@@ -41,7 +41,7 @@
 }
 .chat-details-usage__context {
   display: grid;
-  gap: var(--k-space-1);
+  gap: var(--k-space-2);
 }
 
 .chat-details-usage__totals {

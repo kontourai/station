@@ -31,7 +31,6 @@
   font-size: var(--k-text-sm);
 }
 .personal-board__toolbar > div,
-.personal-board__section-actions > div,
 .personal-board__add > div {
   display: flex;
   flex-wrap: wrap;
@@ -158,6 +157,16 @@
   display: grid;
   gap: var(--k-space-3);
 }
+.personal-board__arrange {
+  margin-block-start: var(--k-space-4);
+}
+
+.personal-board__arrange summary {
+  cursor: pointer;
+  padding-block: var(--k-space-3);
+  min-block-size: var(--touch-target-min, var(--st-control-h));
+}
+
 .personal-board__section-editor {
   margin: var(--k-space-4) 0;
   padding: var(--k-space-4);
