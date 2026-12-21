@@ -390,6 +390,8 @@ test('workspace search and Global find restore the selected historical message',
 });
 
 const projectSearchTest = fixtureTest.extend<{ slug: string }>({
+  // WebKit can bypass the mocked search responses on a worker-controlled page.
+  serviceWorkers: 'block',
   slug: async ({ page, baseURL }, use) => {
     const slug = `search-fixture-${randomUUID().slice(0, 8)}`;
     const headers = { Origin: baseURL! };
