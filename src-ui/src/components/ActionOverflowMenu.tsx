@@ -377,8 +377,11 @@ export function ActionOverflowMenu({
     // `scrollHeight` is the content's height even while `max-height` clips it.
     const natural = menu.scrollHeight + (box.height - menu.clientHeight);
     const fold = getFoldGeometry();
-    let top = 0;
-    let bottom = window.innerHeight;
+    const styles = getComputedStyle(document.documentElement);
+    const inset = (side: string) =>
+      Number.parseFloat(styles.getPropertyValue(`--safe-${side}`)) || 0;
+    let top = inset('top');
+    let bottom = window.innerHeight - inset('bottom');
     if (fold?.posture === 'folded' && fold.axis === 'horizontal') {
       const { y, height } = fold.hinge;
       if (anchor.top + anchor.height / 2 < y + height / 2) bottom = y;
@@ -396,25 +399,26 @@ export function ActionOverflowMenu({
           top: `${anchor.bottom + MENU_GAP_PX}px`,
           maxHeight: `${Math.max(roomBelow, MENU_ROW_PX)}px`,
         };
+    let start = inset('left') + VIEWPORT_GUTTER_PX;
+    let end = window.innerWidth - inset('right') - VIEWPORT_GUTTER_PX;
     if (fold?.posture === 'folded' && fold.axis === 'vertical') {
       const { x, width } = fold.hinge;
-      const leftSide = anchor.left + anchor.width / 2 < x + width / 2;
-      const start = (leftSide ? 0 : x + width) + VIEWPORT_GUTTER_PX;
-      const end = (leftSide ? x : window.innerWidth) - VIEWPORT_GUTTER_PX;
-      next.minWidth = 0;
-      next.maxWidth = end - start;
-      next.left = Math.max(
-        start,
-        Math.min(anchor.right - box.width, end - box.width),
-      );
-      setPosition(next);
-      return;
+      if (anchor.left + anchor.width / 2 < x + width / 2)
+        end = Math.min(end, x - VIEWPORT_GUTTER_PX);
+      else start = Math.max(start, x + width + VIEWPORT_GUTTER_PX);
     }
-    const maxLeft = window.innerWidth - VIEWPORT_GUTTER_PX - box.width;
-    if (anchor.right - box.width >= VIEWPORT_GUTTER_PX) {
+    if (
+      start > VIEWPORT_GUTTER_PX ||
+      end < window.innerWidth - VIEWPORT_GUTTER_PX ||
+      box.width > end - start
+    ) {
+      next.minWidth = 0;
+      next.maxWidth = Math.max(0, end - start);
+    }
+    if (anchor.right - box.width >= start && anchor.right <= end) {
       next.right = `${window.innerWidth - anchor.right}px`;
     } else {
-      next.left = `${Math.max(VIEWPORT_GUTTER_PX, Math.min(anchor.left, maxLeft))}px`;
+      next.left = Math.max(start, Math.min(anchor.left, end - box.width));
     }
     setPosition((current) =>
       JSON.stringify(current) === JSON.stringify(next) ? current : next,

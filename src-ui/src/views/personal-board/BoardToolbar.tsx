@@ -47,7 +47,7 @@ export function BoardToolbar({
         <Button
           variant="ghost"
           aria-label="Refresh Board"
-          title="Refresh Board"
+          title="Refresh this Board"
           onClick={actions.refresh}
         >
           <RefreshGlyph />

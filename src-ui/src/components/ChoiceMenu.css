@@ -19,6 +19,10 @@ button.choice-trigger.choice-menu:is(:hover, [aria-expanded="true"]) {
   block-size: var(--k-space-4);
   color: var(--st-link);
 }
+button.choice-menu > span:not([aria-hidden]) {
+  color: inherit;
+  font: inherit;
+}
 .choice-menu > span:last-child {
   margin-inline-start: auto;
 }

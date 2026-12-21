@@ -687,21 +687,20 @@ test('the Chats inspector opens Changes and clears the prior chip on a failed ro
   await act(async () => {
     await vi.dynamicImportSettled();
   });
-  expect(screen.queryByRole('combobox', { name: 'Chat inspector' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: /^Chat inspector, / }),
+  ).toBeNull();
   const list = await screen.findByRole('complementary', { name: 'Chats' });
   const workspace = list.closest('.chat-dock__workspace');
   expect(workspace?.contains(screen.getByTestId('reader'))).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'More' }));
   fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
-  const picker = await screen.findByRole('combobox', {
-    name: 'Chat inspector',
-  });
   expect(
-    within(picker).getByRole('option', { name: 'Details', selected: true }),
+    await screen.findByRole('button', { name: 'Chat inspector, Details' }),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Changes: 1 file' }));
   expect(
-    within(picker).getByRole('option', { name: 'Changes (1)', selected: true }),
+    screen.getByRole('button', { name: 'Chat inspector, Changes (1)' }),
   ).toBeTruthy();
 
   fetchConversationById.mockResolvedValue(null);
@@ -721,25 +720,26 @@ test.each([false, true])(
         await vi.dynamicImportSettled();
       });
       expect(
-        screen.queryByRole('combobox', { name: 'Chat inspector' }),
+        screen.queryByRole('button', { name: /^Chat inspector, / }),
       ).toBeNull();
     } else {
       expect(
-        await screen.findByRole('option', { name: 'Details', selected: true }),
+        await screen.findByRole('button', { name: 'Chat inspector, Details' }),
       ).toBeTruthy();
     }
     act(() => navigationStore.navigate('/usage/conversation-original'));
-    const picker = within(
-      await screen.findByRole('combobox', { name: 'Chat inspector' }),
-    );
+    const picker = await screen.findByRole('button', {
+      name: 'Chat inspector, Usage',
+    });
+    fireEvent.click(picker);
     expect(
-      await picker.findByRole('option', { name: 'Usage', selected: true }),
-    ).toBeTruthy();
-    expect(Boolean(picker.queryByRole('option', { name: 'Delegated' }))).toBe(
-      chatWorkspace,
+      Boolean(screen.queryByRole('menuitemradio', { name: 'Delegated' })),
+    ).toBe(chatWorkspace);
+    fireEvent.click(
+      screen.getByRole('menuitemradio', { name: 'Usage', checked: true }),
     );
     const tab = within(screen.getByRole('region', { name: 'Usage' }));
-    expect(tab.getByText('1,200')).toBeTruthy();
+    expect(await tab.findByText('1,200')).toBeTruthy();
     expect(tab.getByText('Tool calls').nextElementSibling?.textContent).toBe(
       '4',
     );

@@ -54,7 +54,7 @@
   flex: 1;
 }
 
-.chat-inspector .chat-inspector__picker {
+.chat-inspector > .responsive-dialog-header .choice-menu {
   inline-size: 100%;
   min-block-size: var(--touch-target-min);
 }
@@ -170,11 +170,6 @@
 .chat-inspector__history-heading {
   justify-content: space-between;
   flex-wrap: wrap;
-}
-
-.chat-inspector__history-heading select {
-  min-block-size: var(--touch-target-min, var(--st-control-h-sm));
-  inline-size: auto;
 }
 
 .chat-inspector__history h4,

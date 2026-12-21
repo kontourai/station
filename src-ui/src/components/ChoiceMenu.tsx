@@ -13,11 +13,12 @@ export function ChoiceMenu<T extends string>({
 }: {
   label: string;
   value: T;
-  options: readonly { id: T; label: string }[];
+  options: readonly { id: T; label: string; icon?: ReactNode }[];
   icon?: ReactNode;
   onChange: (value: T) => void;
 }) {
-  const current = options.find((option) => option.id === value)?.label ?? value;
+  const selected = options.find((option) => option.id === value);
+  const current = selected?.label ?? value;
   return (
     <ActionOverflowMenu
       label={`${label}, ${current}`}
@@ -25,7 +26,7 @@ export function ChoiceMenu<T extends string>({
       triggerClassName="choice-trigger choice-menu"
       triggerText={
         <>
-          {icon}
+          {selected?.icon ?? icon}
           <span>{current}</span>
         </>
       }
@@ -33,6 +34,7 @@ export function ChoiceMenu<T extends string>({
       actions={options.map((option) => ({
         key: option.id,
         label: option.label,
+        glyph: option.icon,
         exclusive: true,
         checked: option.id === value,
         onSelect: () => onChange(option.id),

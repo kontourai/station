@@ -1,9 +1,9 @@
-import { Select } from '@kontourai/ui/react';
 import { useQuery } from '@tanstack/react-query';
 import { type RefObject, useContext, useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useProject } from '../../contexts/ProjectsContext';
 import { Button } from '../Button';
+import { ChoiceMenu } from '../ChoiceMenu';
 import type { ChatTurnPatchTarget } from '../chat/ChatTurnPatchContext';
 import { SubagentTranscriptCard } from '../chat/SubagentTranscriptCard';
 import { foldTranscriptChildren } from '../chat/transcriptChildProjection';
@@ -14,6 +14,16 @@ import {
 import { ConversationConnectionProvider } from '../conversation/ConversationConnectionContext';
 import { WorkMountContext } from '../conversation/SessionReaderBinding';
 import { ChatDetailsUsage } from '../conversation-stats/ContextPercentage';
+import {
+  AgentGlyph,
+  BranchGlyph,
+  ChartGlyph,
+  DashboardGlyph,
+  FolderGlyph,
+  InfoGlyph,
+  SettingsGlyph,
+  TerminalGlyph,
+} from '../icons/Glyph';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -33,17 +43,41 @@ import { TerminalPanel } from './TerminalPanel';
 import { useTerminalSessionStore } from './terminalSessionStore';
 import './ChatCodingInspectorPanel.css';
 
-const detailsTab = { key: 'details', label: 'Details' } as const;
-const usageTab = { key: 'usage', label: 'Usage' } as const;
-const workTab = { key: 'work', label: 'Work' } as const;
-const filesTab = { key: 'files', label: 'Files' } as const;
-const changesTab = { key: 'changes', label: 'Changes' } as const;
-const terminalTab = { key: 'terminal', label: 'Terminal' } as const;
+const detailsTab = {
+  key: 'details',
+  label: 'Details',
+  icon: <InfoGlyph />,
+} as const;
+const usageTab = {
+  key: 'usage',
+  label: 'Usage',
+  icon: <ChartGlyph />,
+} as const;
+const workTab = {
+  key: 'work',
+  label: 'Work',
+  icon: <DashboardGlyph />,
+} as const;
+const filesTab = {
+  key: 'files',
+  label: 'Files',
+  icon: <FolderGlyph />,
+} as const;
+const changesTab = {
+  key: 'changes',
+  label: 'Changes',
+  icon: <BranchGlyph />,
+} as const;
+const terminalTab = {
+  key: 'terminal',
+  label: 'Terminal',
+  icon: <TerminalGlyph />,
+} as const;
 const classicTabs = [detailsTab, usageTab, changesTab, filesTab, terminalTab];
 const workspaceTabs = [
-  { key: 'setup', label: 'Setup' },
+  { key: 'setup', label: 'Setup', icon: <SettingsGlyph /> },
   usageTab,
-  { key: 'delegated', label: 'Delegated' },
+  { key: 'delegated', label: 'Delegated', icon: <AgentGlyph /> },
   filesTab,
   changesTab,
   terminalTab,
@@ -267,27 +301,21 @@ export function ChatInspectorPanel({
         onFileSelect={(intent) => setFilePath(intent.path)}
       />
     );
-  function selectTab(key: string) {
-    const selected = tabs.find((entry) => entry.key === key);
-    if (selected) onSelect(selected.key);
-  }
   const content = (
     <>
       <ResponsiveDialogHeader
         title={
-          <Select
-            className="chat-inspector__picker"
-            aria-label="Chat inspector"
+          <ChoiceMenu<ChatInspectorTab>
+            label="Chat inspector"
             value={tab}
-            onChange={(event) => selectTab(event.target.value)}
-          >
-            {tabs.map((item) => (
-              <option key={item.key} value={item.key}>
-                {item.label}
-                {'count' in item ? ` (${item.count})` : ''}
-              </option>
-            ))}
-          </Select>
+            onChange={onSelect}
+            options={tabs.map((item) => ({
+              id: item.key,
+              icon: item.icon,
+              label:
+                'count' in item ? `${item.label} (${item.count})` : item.label,
+            }))}
+          />
         }
         closeLabel="Close inspector"
         onClose={onClose}

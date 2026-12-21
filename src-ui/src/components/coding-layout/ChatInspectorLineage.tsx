@@ -8,10 +8,10 @@ import {
   type ApiRequestScope,
   fetchOrchestrationConversationEventWindow,
 } from '@kontourai/station-sdk';
-import { Select } from '@kontourai/ui/react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../Button';
+import { ChoiceMenu } from '../ChoiceMenu';
 import { foldTranscriptChildren } from '../chat/transcriptChildProjection';
 import { BrandIcon } from '../icons/BrandIcon';
 import { EngineGlyph } from '../icons/Glyph';
@@ -182,21 +182,19 @@ function SessionHistory({
       <div className="chat-inspector__history-heading">
         <h4>Engine history</h4>
         {pages > 1 && (
-          <Select
-            aria-label="Sessions"
-            value={active}
-            onChange={(event) => setPage(Number(event.target.value))}
-          >
-            {Array.from({ length: pages }, (_, index) => {
+          <ChoiceMenu
+            label="Sessions"
+            value={String(active)}
+            onChange={(value) => setPage(Number(value))}
+            options={Array.from({ length: pages }, (_, index) => {
               const last = count - index * pageSize;
               const first = Math.max(1, last - pageSize + 1);
-              return (
-                <option key={index} value={index}>
-                  {first === last ? first : `${first}–${last}`} of {count}
-                </option>
-              );
+              return {
+                id: String(index),
+                label: `${first === last ? first : `${first}–${last}`} of ${count}`,
+              };
             })}
-          </Select>
+          />
         )}
       </div>
       <ol reversed start={end} aria-live="polite">

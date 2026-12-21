@@ -40,11 +40,14 @@ test('the phone inspector keeps its picker and close target clear of system bars
         '--safe-top:56px;--safe-bottom:32px;--safe-right:12px;--safe-left:12px;--st-font-scale:1.25';
     });
     const dialog = page.getByRole('dialog', { name: 'This chat' });
-    const picker = dialog.getByRole('combobox', { name: 'Chat inspector' });
+    const picker = dialog.getByRole('button', { name: /^Chat inspector, / });
     const close = dialog.getByRole('button', { name: 'Close inspector' });
     await picker.waitFor();
     expect(await dialog.getByRole('tablist').count()).toBe(0);
-    expect(await picker.locator('option').allTextContents()).toEqual([
+    await picker.press('Enter');
+    const options = page.getByRole('menuitemradio');
+    await options.first().waitFor();
+    expect(await options.allTextContents()).toEqual([
       'Details',
       'Work',
       'Setup',
@@ -54,6 +57,23 @@ test('the phone inspector keeps its picker and close target clear of system bars
       'Changes',
       'Terminal',
     ]);
+    const bounds = (await page
+      .getByRole('menu', { name: /^Chat inspector/ })
+      .boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(12);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(390 - 12);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(640 - 32);
+    await page.keyboard.press('Escape');
+    await options.first().waitFor({ state: 'hidden' });
+    expect(await picker.evaluate((el) => el === document.activeElement)).toBe(
+      true,
+    );
+    async function choose(label: string) {
+      await picker.tap();
+      await page
+        .getByRole('menuitemradio', { name: label, exact: true })
+        .tap({ timeout: 4000 });
+    }
     const initial = (await close.boundingBox())!;
     const field = (await picker.boundingBox())!;
     expect(field.height).toBeGreaterThanOrEqual(44);
@@ -63,7 +83,7 @@ test('the phone inspector keeps its picker and close target clear of system bars
       0,
     );
     for (const label of ['Details', 'Usage', 'Terminal', 'Details']) {
-      await picker.selectOption({ label });
+      await choose(label);
       const panel = dialog
         .getByRole('region', { name: label, exact: true })
         .first();
@@ -82,8 +102,8 @@ test('the phone inspector keeps its picker and close target clear of system bars
     const usage = dialog.getByRole('button', { name: 'View usage' });
     expect((await usage.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await usage.tap();
-    expect(await picker.inputValue()).toBe('usage');
-    await picker.selectOption({ label: 'Details' });
+    expect(await picker.textContent()).toBe('Usage');
+    await choose('Details');
     const customize = dialog.getByRole('button', { name: 'Customize' });
     expect((await customize.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await customize.tap();
@@ -132,8 +152,8 @@ test('the phone inspector keeps its picker and close target clear of system bars
     await move.tap();
     await group.getByRole('button', { name: 'Move to position 3' }).tap();
     expect(await checks.isChecked()).toBe(true);
-    await picker.selectOption({ label: 'Usage' });
-    await picker.selectOption({ label: 'Details' });
+    await choose('Usage');
+    await choose('Details');
     await dialog.getByRole('region', { name: 'Checks' }).waitFor();
     expect(
       await dialog.getByRole('heading', { level: 3 }).allTextContents(),

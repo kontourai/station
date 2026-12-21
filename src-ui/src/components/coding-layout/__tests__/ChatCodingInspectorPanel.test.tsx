@@ -430,33 +430,39 @@ test('Details shows the active execution, lineage, child-inclusive usage, provid
   ).toBe('https://github.com/org/project/pull/57');
 });
 
+function openSections() {
+  fireEvent.click(screen.getByRole('button', { name: /^Chat inspector, / }));
+  return within(screen.getByRole('menu', { name: /^Chat inspector/ }));
+}
+
 function selectSection(value: string) {
-  fireEvent.change(screen.getByRole('combobox', { name: 'Chat inspector' }), {
-    target: { value },
-  });
+  const picker = openSections();
+  fireEvent.click(
+    picker.getByRole('menuitemradio', {
+      name: new RegExp(`^${value}\\b`, 'i'),
+    }),
+  );
 }
 
 test('one inspector picker switches between chat sections, including Setup and Delegated', async () => {
   mount('conv', 'claude');
-  const picker = within(
-    screen.getByRole('combobox', { name: 'Chat inspector' }),
-  );
-  expect(picker.getAllByRole('option').map((item) => item.textContent)).toEqual(
-    [
-      'Details',
-      'Setup',
-      'Usage',
-      'Delegated',
-      'Files',
-      'Changes (2)',
-      'Terminal',
-    ],
-  );
+  const picker = openSections();
+  expect(
+    picker.getAllByRole('menuitemradio').map((item) => item.textContent),
+  ).toEqual([
+    'Details',
+    'Setup',
+    'Usage',
+    'Delegated',
+    'Files',
+    'Changes (2)',
+    'Terminal',
+  ]);
   expect(screen.queryByRole('tablist')).toBeNull();
   expect(
-    picker.getByRole('option', { name: 'Details', selected: true }),
+    picker.getByRole('menuitemradio', { name: 'Details', checked: true }),
   ).toBeTruthy();
-  selectSection('setup');
+  fireEvent.click(picker.getByRole('menuitemradio', { name: 'Setup' }));
   const setup = within(screen.getByRole('region', { name: 'Setup' }));
   expect(setup.getByText('Personal Max')).toBeTruthy();
   expect(setup.getByText('Linear')).toBeTruthy();
@@ -574,10 +580,8 @@ test.each([
 
 test('the Changes option has no count when the checkout is clean', () => {
   mount('conv', 'codex', true, []);
-  const picker = within(
-    screen.getByRole('combobox', { name: 'Chat inspector' }),
-  );
-  expect(picker.getByRole('option', { name: 'Changes' })).toBeTruthy();
+  const picker = openSections();
+  expect(picker.getByRole('menuitemradio', { name: 'Changes' })).toBeTruthy();
 });
 
 test('engine history preserves returns, unknown sessions and earlier pages in Details and Usage', async () => {
@@ -596,13 +600,15 @@ test('engine history preserves returns, unknown sessions and earlier pages in De
     ).toContain('Codex');
     expect(history.getByText('Unknown engine')).toBeTruthy();
     expect(history.getByText('Claude Code')).toBeTruthy();
-    const picker = history.getByRole('combobox', { name: 'Sessions' });
-    fireEvent.change(picker, { target: { value: '1' } });
+    const picker = history.getByRole('button', { name: 'Sessions, 2–4 of 4' });
+    fireEvent.click(picker);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: '1 of 4' }));
     expect(history.getAllByRole('listitem')).toHaveLength(1);
     expect(history.getByText('Original')).toBeTruthy();
     expect(history.getByText('Codex')).toBeTruthy();
     expect(history.queryByRole('listitem', { current: 'step' })).toBeNull();
-    fireEvent.change(picker, { target: { value: '0' } });
+    fireEvent.click(picker);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: '2–4 of 4' }));
     expect(history.getByText('Release agent · GPT-5')).toBeTruthy();
   }
 });
