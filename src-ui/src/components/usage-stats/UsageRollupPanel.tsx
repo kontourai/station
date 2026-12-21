@@ -32,6 +32,8 @@ import './UsageRollupPanel.css';
 import { StatusChip } from '../StatusChip';
 import { EstimatedCostsSetting } from './EstimatedCostsSetting';
 
+const emptyPageLabel = 'This page has no usage records';
+
 type Days = 7 | 14 | 30;
 const groups = [
   'provider',
@@ -287,7 +289,10 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
           }
         />
       ) : emptyWindow ? (
-        <Empty variant="compact" label="No usage reported for this window" />
+        <Empty
+          variant="compact"
+          label="Usage was not reported for this period"
+        />
       ) : (
         <>
           {rows.length > 0 && (
@@ -433,7 +438,7 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
                 <DocumentGlyph /> View receipts ({receipts.length})
               </Button>
             ) : (
-              <span>No receipts on this page</span>
+              <span>{emptyPageLabel}</span>
             )}
             {cursor && (
               <Button variant="secondary" onClick={() => setCursor(undefined)}>
@@ -462,7 +467,7 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
             coverage does not rule out recorded usage.
           </p>
           {!isLoading && !error && coverage.length === 0 && (
-            <Empty label="No source coverage reported for this window" />
+            <Empty label="Sources did not report coverage for this period" />
           )}
           {error && <p>Coverage could not be refreshed.</p>}
           {isLoading && <SkeletonBlock count={1} label="Loading coverage" />}
@@ -479,7 +484,7 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
             Receipts show engine usage. Check your provider account for charges.
           </p>
           {!receipts.length && (
-            <Empty variant="compact" label="No receipts on this page" />
+            <Empty variant="compact" label={emptyPageLabel} />
           )}
           {receipts.map((receipt) => (
             <UsageReceiptRecord

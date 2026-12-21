@@ -197,7 +197,7 @@ describe('UsageRollupPanel (station#4135)', () => {
       ).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Coverage unknown' }));
       expect(
-        screen.getByText('No source coverage reported for this window'),
+        screen.getByText('Sources did not report coverage for this period'),
       ).toBeTruthy();
     } finally {
       result.data.coverage = savedCoverage;
@@ -222,7 +222,7 @@ describe('UsageRollupPanel (station#4135)', () => {
         screen.queryByRole('button', { name: 'Tokens & costs' }),
       ).toBeNull();
       expect(
-        screen.getByText('No usage reported for this window'),
+        screen.getByText('Usage was not reported for this period'),
       ).toBeTruthy();
       expect(
         screen.getByRole('button', { name: 'Coverage incomplete' }),
@@ -240,7 +240,7 @@ describe('UsageRollupPanel (station#4135)', () => {
       render(<UsageRollupPanel />);
       fireEvent.click(screen.getByRole('button', { name: 'Tokens & costs' }));
       expect(screen.getByText('Mixed: 1.0000 USD, 2.0000 EUR')).toBeTruthy();
-      expect(screen.getByText('No receipts on this page')).toBeTruthy();
+      expect(screen.getByText('This page has no usage records')).toBeTruthy();
       expect(
         screen.queryByRole('button', { name: /View receipts/ }),
       ).toBeNull();
