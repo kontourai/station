@@ -465,11 +465,12 @@ async function approveReceiverDevice(
 }
 
 for (const viewport of [
+  { width: 320, height: 568 },
   { width: 390, height: 844 },
   { width: 1440, height: 900 },
 ]) {
   test.describe(`Saved Stations at ${viewport.width}px`, () => {
-    const hasTouch = viewport.width === 390;
+    const hasTouch = viewport.width < 768;
     test.use({ viewport, hasTouch });
 
     test('saved Station actions stay above the next row and return focus', async ({
@@ -491,6 +492,13 @@ for (const viewport of [
       const list = page.locator('.station-saved .station-connect-list');
       const row = list.locator('.station-connect-row').first();
       await expect(row).toContainText('Current · Connected');
+      if (viewport.width === 320) {
+        await page.evaluate(() => {
+          const root = document.documentElement;
+          root.dataset.density = 'compact';
+          root.style.setProperty('--st-font-scale', '1.25');
+        });
+      }
       await expect(
         list.getByRole('button', { name: 'More actions for Offline' }),
       ).toBeEnabled();

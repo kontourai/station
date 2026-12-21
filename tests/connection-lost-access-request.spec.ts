@@ -253,7 +253,80 @@ test.describe('a paired connection that lost access (station#3850)', () => {
           rowRequest,
           'a paired connection that lost access must offer its own row a way back',
         ).toBeVisible({ timeout: 15_000 });
+        await expect(dialog.getByText('Current · Needs access')).toBeVisible();
+        await expect(
+          dialog.getByRole('img', { name: 'needs pairing' }),
+        ).toBeVisible();
         if (mobile) {
+          // Changing only the type scale on this revoked session avoids
+          // spending another live pairing request for the layout comparison.
+          const labels = [
+            rowRequest,
+            dialog.getByRole('button', { name: 'Connect a Station' }),
+            dialog.getByRole('heading', { name: 'Stations', exact: true }),
+          ];
+          const measure = async (scale: string) => {
+            await page.evaluate((value) => {
+              const root = document.documentElement;
+              root.dataset.density = 'compact';
+              root.style.setProperty('--st-font-scale', value);
+            }, scale);
+            return Promise.all(
+              labels.map((label) =>
+                label.evaluate((el) =>
+                  parseFloat(getComputedStyle(el).fontSize),
+                ),
+              ),
+            );
+          };
+          const small = await measure('0.9');
+          const large = await measure('1.25');
+          for (const [index, size] of large.entries()) {
+            expect(size).toBeGreaterThan(small[index]! * 1.3);
+          }
+          for (const width of [320, 390]) {
+            await page.setViewportSize({
+              width,
+              height: width === 320 ? 568 : 844,
+            });
+            await expect(rowRequest).toBeInViewport({ ratio: 0.99 });
+            for (const [name, count] of [
+              ['Connect to another Station', 3],
+              ['Manage access to this Station', 2],
+            ] as const) {
+              const actions = dialog
+                .getByRole('region', { name })
+                .getByRole('button');
+              await expect(actions).toHaveCount(count);
+              const bounds = await actions.evaluateAll((buttons) =>
+                buttons.map((button) => {
+                  const { x, y, width, height } =
+                    button.getBoundingClientRect();
+                  return {
+                    x,
+                    y,
+                    width,
+                    height,
+                    overflow: button.scrollWidth - button.clientWidth,
+                  };
+                }),
+              );
+              for (const [index, button] of bounds.entries()) {
+                expect(button.y).toBe(bounds[0]!.y);
+                expect(button.x).toBeGreaterThanOrEqual(
+                  index ? bounds[index - 1]!.x + bounds[index - 1]!.width : 0,
+                );
+                expect(button.x + button.width).toBeLessThanOrEqual(width);
+                expect(
+                  Math.min(button.width, button.height),
+                ).toBeGreaterThanOrEqual(44);
+                expect(button.overflow).toBe(0);
+              }
+            }
+            expect(
+              await dialog.evaluate((el) => el.scrollWidth - el.clientWidth),
+            ).toBe(0);
+          }
           // The touch floor applies where there is touch. Measured on the same
           // control at 1280: 32px, which is a mouse target and correct there.
           const rowBox = await rowRequest.boundingBox();

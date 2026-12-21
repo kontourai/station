@@ -395,9 +395,10 @@ Project access administration still requires Project IAM. See the
 ## Saved Station addresses
 
 Open **Stations you can open** on the Station page and add one with **Open
-another Station**, or choose **Connect a Station** in the Stations dialog; a
-phone with no saved
-Station also offers **Enter Station address** on its welcome screen, beside
+another Station**. In the Stations dialog, **Connect to another computer** groups
+**Connect a Station**, **Scan a QR code** and **Enter a pairing code**. To invite
+another device or review existing devices, use the access section headed with
+the Station’s name. A phone with no saved Station also offers **Enter Station address** on its welcome screen, beside
 **Enter a pairing code**, with **Find nearby Stations** and **Manage Stations**
 under **More ways to connect**. Enter its address, a pairing code,
 or scan a QR code. Scanning is offered only where the browser has a camera
@@ -660,7 +661,10 @@ The page checks saved Stations when it opens and keeps the current Station's
 status up to date. In the dialog, inactive rows show **Not checked** until
 you choose **Check reachability**. Connections with valid saved access do
 not prompt for another access request. A rejected or missing credential
-still offers the appropriate access remedy.
+shows **Needs access** on the current Station even if it responds. Choose
+**Request access** to restore access on this device. If the Station identity
+changed, check the address before choosing **Connect again**. Use **Connect
+a device** to invite a different device.
 
 Use an HTTPS address when connecting another device. An HTTP address requires
 **Allow an unencrypted connection** before requesting access, including a
