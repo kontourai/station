@@ -604,6 +604,24 @@ describe('PathAutocomplete', () => {
     expect(screen.queryByText('prototype')).toBeNull();
   });
 
+  test('Escape dismisses pending suggestions once and keeps focus inside the dialog', () => {
+    browseMock.mockReturnValue({ data: undefined });
+    render(
+      <div role="dialog" aria-label="Choose folder">
+        <ControlledPathAutocomplete initial="/tmp/pro" />
+      </div>,
+    );
+    const input = screen.getByRole('textbox');
+    act(() => input.focus());
+    expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(false);
+    expect(document.activeElement).toBe(input);
+    expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(true);
+    fireEvent.change(input, { target: { value: '/tmp/new' } });
+    expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(false);
+    fireEvent.change(input, { target: { value: '' } });
+    expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(true);
+  });
+
   test('Escape before browse resolves keeps late suggestions dismissed', () => {
     let entries: Array<{ name: string; isDirectory: boolean }> = [];
     browseMock.mockImplementation(() => ({

@@ -10,6 +10,32 @@ const demoDir = fileURLToPath(
   new URL('../examples/demo-layout', import.meta.url),
 );
 
+test('Escape dismisses path suggestions then closes the installer and returns focus', async ({
+  page,
+}) => {
+  await page.goto('/apps/library');
+  const trigger = page.getByRole('button', {
+    name: 'Install plugin',
+    exact: true,
+  });
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', {
+    name: 'Install Plugin',
+    exact: true,
+  });
+  const source = dialog.getByRole('textbox', { name: 'Plugin source' });
+  await source.fill(demoDir);
+  const suggestion = dialog.getByRole('button', { name: /demo-layout/ });
+  await expect(suggestion).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(suggestion).toBeHidden();
+  await expect(source).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
 test.describe('Plugin Preview Modal (UI)', () => {
   // biome-ignore lint/correctness/noEmptyPattern: Playwright requires fixture destructuring before testInfo.
   test.beforeAll(({}, testInfo) => {
