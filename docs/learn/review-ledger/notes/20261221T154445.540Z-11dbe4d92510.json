@@ -1,0 +1,21 @@
+{
+  "revision": "404105d3ce73d25b4d67179c6b9dc06a2daf5be7",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Checked the scope badge and Settings message changes. Account, Station and device badges use the same scope values and overrides. Only their display names and hints change.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/settings/SettingsScopeBadge.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked the additional Appearance and scope translations. They keep the documented settings owners and controls, including the link to the Appearance page.","inputs":["docs/design/settings-launch-triage.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Inspected ThemeToggle. The translated accessible name and tooltip preserve its button, shortcut, glyph and touch sizing.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/header/ThemeToggle.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked that ThemeToggle still writes the resolved data-theme on layout and toggles through the settings facade. Only its presentation depends on the locale.","inputs":["docs/guides/theming.md","src-ui/src/components/header/ThemeToggle.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the ThemeToggle edit. Localized labels use UI context and leave the server configuration and adapter boundaries untouched.","inputs":["docs/patterns/backend.md","src-ui/src/components/header/ThemeToggle.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the two new theme messages and catalog test call sites. The button uses the active language for its title and accessible name and keeps the shortcut hint.","inputs":["docs/patterns/frontend.md","src-ui/src/components/header/ThemeToggle.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the new Settings message keys for scope badges and Appearance actions. The target inventory and preferences ownership stay unchanged.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked Appearance labels, the Open Appearance link and text-size percentages. Verified the Spanish palette jump and localized controls in Chromium at 390 and 1440 pixels. Default English instructions still apply.","inputs":["docs/user/settings.md","src-ui/src/views/settings/settings-catalog.ts"]}
+  ]
+}
