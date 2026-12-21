@@ -247,10 +247,10 @@ with its feature. A new rule should have real consumers and one style owner.
   the control shrink. Hosts add placement spacing; borders, focus, typography
   and control height stay with the shared control contract. The global input
   recipe honors the shell's 44px mobile target floor.
-- `Field` and `Select` from `@kontourai/ui/react` own labels, hints, control
-  geometry, and the select chevron. The select retains native keyboard and
-  mobile behavior. Do not add a bare select with separate border, padding,
-  and caret rules when this published control fits.
+- Use `Field` for form labels and hints. The kit's `Select` still opens a
+  native picker. For new shell controls use a shared choice menu or a visual
+  segmented control. Use a searchable picker for long lists. Check focus
+  return, keyboard navigation and the selected value after reopening.
 
 These patterns remove duplicated presentation without making status or
 authority decisions globally. For example, a header can show a verified
