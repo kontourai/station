@@ -212,7 +212,13 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
       row.estimatedCostBuckets?.length ||
       row.pricingStatus === 'partial',
   );
-  const neverReported = !isLoading && !error && coverage.length === 0;
+  const receipts = data?.receipts ?? [];
+  const emptyWindow =
+    !rows.length &&
+    !data?.taskOutcomes?.length &&
+    !receipts.length &&
+    !cursor &&
+    !data?.nextCursor;
 
   return (
     <section className="usage-rollup" aria-label="Usage across Stations">
@@ -226,6 +232,8 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
               ? 'usage-rollup__coverage usage-rollup__coverage--gap'
               : 'usage-rollup__coverage'
           }
+          aria-haspopup="dialog"
+          disabled={!data}
           onClick={() => setShowCoverage(true)}
         >
           {!isLoading &&
@@ -237,8 +245,8 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
               ? 'Connection required'
               : isLoading
                 ? 'Loading coverage'
-                : neverReported
-                  ? 'Usage never reported'
+                : coverage.length === 0
+                  ? 'Coverage unknown'
                   : hasGap
                     ? 'Coverage incomplete'
                     : 'Coverage complete'}
@@ -277,73 +285,82 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
             </Button>
           }
         />
+      ) : emptyWindow ? (
+        <Empty variant="compact" label="No usage reported for this window" />
       ) : (
         <>
-          <ReportedTokens rows={rows} group={groupBy} />
-          <TokenCostDetails hasCost={hasCost}>
-            <EstimatedCostsSetting />
-            {showEstimates && rows.length > 0 && !hasEstimate && (
-              <p>Estimates need matching rates and token counts.</p>
-            )}
-            <UsageTable
-              label="Tokens & costs"
-              key={JSON.stringify([scopeKey, groupBy, days])}
-              rows={rows}
-              rowKey={(row) => row.key}
-              heading={{
-                label: groupLabels[groupBy],
-                cell: (row) =>
-                  row.key.startsWith(`${groupBy}:`) ? (
-                    groupBy === 'provider' ? (
-                      <UsageProvider
-                        provider={row.key.slice(groupBy.length + 1)}
-                      />
-                    ) : (
-                      row.key.slice(groupBy.length + 1)
-                    )
-                  ) : (
-                    row.key
-                  ),
-              }}
-              columns={[
-                { label: 'Input', cell: (row) => tokens(row.inputTokens) },
-                { label: 'Output', cell: (row) => tokens(row.outputTokens) },
-                {
-                  label: 'Cache read',
-                  hidden: !rows.some(
-                    (row) => row.cacheReadTokens !== undefined,
-                  ),
-                  cell: (row) => tokens(row.cacheReadTokens),
-                },
-                {
-                  label: 'Cache write',
-                  hidden: !rows.some(
-                    (row) => row.cacheWriteTokens !== undefined,
-                  ),
-                  cell: (row) => tokens(row.cacheWriteTokens),
-                },
-                {
-                  label: 'Reasoning',
-                  hidden: !rows.some(
-                    (row) => row.reasoningTokens !== undefined,
-                  ),
-                  cell: (row) => tokens(row.reasoningTokens),
-                },
-                {
-                  label: 'Reported cost',
-                  hidden: !hasCost,
-                  cell: (row) =>
-                    cost(row.reportedCost, row.reportedCostBuckets),
-                },
-                {
-                  label: 'Estimate',
-                  wide: true,
-                  hidden: !showEstimates || !hasEstimate,
-                  cell: (row) => estimateLabel(row, showEstimates),
-                },
-              ]}
-            />
-          </TokenCostDetails>
+          {rows.length > 0 && (
+            <>
+              <ReportedTokens rows={rows} group={groupBy} />
+              <TokenCostDetails hasCost={hasCost}>
+                <EstimatedCostsSetting />
+                {showEstimates && rows.length > 0 && !hasEstimate && (
+                  <p>Estimates need matching rates and token counts.</p>
+                )}
+                <UsageTable
+                  label="Tokens & costs"
+                  key={JSON.stringify([scopeKey, groupBy, days])}
+                  rows={rows}
+                  rowKey={(row) => row.key}
+                  heading={{
+                    label: groupLabels[groupBy],
+                    cell: (row) =>
+                      row.key.startsWith(`${groupBy}:`) ? (
+                        groupBy === 'provider' ? (
+                          <UsageProvider
+                            provider={row.key.slice(groupBy.length + 1)}
+                          />
+                        ) : (
+                          row.key.slice(groupBy.length + 1)
+                        )
+                      ) : (
+                        row.key
+                      ),
+                  }}
+                  columns={[
+                    { label: 'Input', cell: (row) => tokens(row.inputTokens) },
+                    {
+                      label: 'Output',
+                      cell: (row) => tokens(row.outputTokens),
+                    },
+                    {
+                      label: 'Cache read',
+                      hidden: !rows.some(
+                        (row) => row.cacheReadTokens !== undefined,
+                      ),
+                      cell: (row) => tokens(row.cacheReadTokens),
+                    },
+                    {
+                      label: 'Cache write',
+                      hidden: !rows.some(
+                        (row) => row.cacheWriteTokens !== undefined,
+                      ),
+                      cell: (row) => tokens(row.cacheWriteTokens),
+                    },
+                    {
+                      label: 'Reasoning',
+                      hidden: !rows.some(
+                        (row) => row.reasoningTokens !== undefined,
+                      ),
+                      cell: (row) => tokens(row.reasoningTokens),
+                    },
+                    {
+                      label: 'Reported cost',
+                      hidden: !hasCost,
+                      cell: (row) =>
+                        cost(row.reportedCost, row.reportedCostBuckets),
+                    },
+                    {
+                      label: 'Estimate',
+                      wide: true,
+                      hidden: !showEstimates || !hasEstimate,
+                      cell: (row) => estimateLabel(row, showEstimates),
+                    },
+                  ]}
+                />
+              </TokenCostDetails>
+            </>
+          )}
           {!!data?.taskOutcomes?.length && (
             <section aria-labelledby="usage-task-outcomes-title">
               <h4 id="usage-task-outcomes-title">
@@ -404,10 +421,16 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
             </section>
           )}
           <div className="usage-rollup__footer">
-            {!!data?.receipts?.length && (
-              <Button variant="secondary" onClick={() => setShowReceipts(true)}>
-                <DocumentGlyph /> View receipts ({data.receipts.length})
+            {receipts.length ? (
+              <Button
+                variant="secondary"
+                aria-haspopup="dialog"
+                onClick={() => setShowReceipts(true)}
+              >
+                <DocumentGlyph /> View receipts ({receipts.length})
               </Button>
+            ) : (
+              <span>No receipts on this page</span>
             )}
             {cursor && (
               <Button variant="secondary" onClick={() => setCursor(undefined)}>
@@ -432,18 +455,18 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
           onClose={() => setShowCoverage(false)}
         >
           <p>
-            Counts and freshness cover only what each provider reported. Gaps
-            mean usage wasn't reported.
+            Counts and freshness reflect what each source reported. Missing
+            coverage does not rule out recorded usage.
           </p>
           {!isLoading && !error && coverage.length === 0 && (
-            <Empty label="Usage not reported for this window" />
+            <Empty label="No source coverage reported for this window" />
           )}
           {error && <p>Coverage could not be refreshed.</p>}
           {isLoading && <SkeletonBlock count={1} label="Loading coverage" />}
           <CoverageRecords coverage={coverage} />
         </Dialog>
       )}
-      {showReceipts && !error && (
+      {showReceipts && data && (
         <Dialog
           title="Usage receipts"
           closeLabel="Close usage receipts"
@@ -452,7 +475,10 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
           <p>
             Receipts show engine usage. Check your provider account for charges.
           </p>
-          {(data?.receipts ?? []).map((receipt) => (
+          {!receipts.length && (
+            <Empty variant="compact" label="No receipts on this page" />
+          )}
+          {receipts.map((receipt) => (
             <UsageReceiptRecord
               key={JSON.stringify([receipt.stationId, receipt.id])}
               receipt={receipt}

@@ -46,8 +46,10 @@
 .usage-rollup__comparison .usage-views__legend {
   font-size: var(--st-body);
 }
-.usage-rollup__footer:empty {
-  display: none;
+.usage-rollup__footer > span {
+  margin-inline-end: auto;
+  color: var(--st-text-muted);
+  font-size: var(--st-body);
 }
 .usage-rollup__footer {
   justify-content: flex-end;

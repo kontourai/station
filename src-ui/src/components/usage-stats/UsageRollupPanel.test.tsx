@@ -187,19 +187,69 @@ describe('UsageRollupPanel (station#4135)', () => {
     ).toBe('/tasks/task%20one');
   });
 
-  test('calls an empty coverage result never reported instead of zero usage', () => {
+  test('missing coverage does not deny usage already reported in the window', () => {
     const savedCoverage = result.data.coverage;
     result.data.coverage = [];
     try {
       render(<UsageRollupPanel />);
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Usage never reported' }),
-      );
       expect(
-        screen.getByText('Usage not reported for this window'),
+        screen.getByRole('button', { name: 'Codex 20 tokens' }),
+      ).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Coverage unknown' }));
+      expect(
+        screen.getByText('No source coverage reported for this window'),
       ).toBeTruthy();
     } finally {
       result.data.coverage = savedCoverage;
+    }
+  });
+
+  test('an empty window offers neither an empty table nor a blank receipt dialog', () => {
+    const saved = result.data;
+    result.data = {
+      ...saved,
+      rows: [],
+      receipts: [],
+      taskOutcomes: [],
+    };
+    try {
+      render(<UsageRollupPanel />);
+      expect(
+        screen.queryByRole('button', { name: /View receipts/ }),
+      ).toBeNull();
+      expect(screen.queryByRole('table')).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Tokens & costs' }),
+      ).toBeNull();
+      expect(
+        screen.getByText('No usage reported for this window'),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: 'Coverage incomplete' }),
+      ).toBeTruthy();
+    } finally {
+      result.data = saved;
+    }
+  });
+
+  test('an empty receipt page keeps the full-window totals and paging controls', () => {
+    const saved = result.data;
+    const page = { ...saved, receipts: [], nextCursor: 'next' };
+    result.data = page;
+    try {
+      render(<UsageRollupPanel />);
+      fireEvent.click(screen.getByRole('button', { name: 'Tokens & costs' }));
+      expect(screen.getByText('Mixed: 1.0000 USD, 2.0000 EUR')).toBeTruthy();
+      expect(screen.getByText('No receipts on this page')).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: /View receipts/ }),
+      ).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Next receipts' }));
+      expect(screen.getByRole('button', { name: 'First page' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('radio', { name: '7 days' }));
+      expect(screen.queryByRole('button', { name: 'First page' })).toBeNull();
+    } finally {
+      result.data = saved;
     }
   });
 
