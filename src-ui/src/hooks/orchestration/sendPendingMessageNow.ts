@@ -5,7 +5,7 @@ import {
   liveTurnTarget,
   serverTurnLive,
 } from '../../utils/conversation-activity';
-import { userFacingErrorMessage } from '../../utils/errorText';
+import { describeStationFailure } from '../../utils/stationFailure';
 import {
   drainQueuedMessageOnTurnCompleted,
   resumePendingSendNowOnTurnTerminal,
@@ -157,7 +157,7 @@ export async function sendPendingMessageNow(
     chatStore.addEphemeralMessage(threadId, {
       role: 'system',
       endsWhen: 'dismissed',
-      content: `Stop was not confirmed. Your message is still pending: ${userFacingErrorMessage(error)}`,
+      content: `Stop was not confirmed. Your message is still pending: ${describeStationFailure(error).body}`,
     });
   } finally {
     chatStore.updateChat(threadId, { queueSendNowPending: false });
