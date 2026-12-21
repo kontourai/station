@@ -21,29 +21,28 @@ export function savedStationName(connectionId: string): string | undefined {
 
 const REFUSALS: Record<string, string> = {
   'credential-current':
-    'This app still has access to the Station on this computer, so there is nothing to reconnect.',
+    'This app still has access to the local Station, so there is nothing to reconnect.',
   'environment-changed':
-    'The Station on this computer is no longer the one this entry was connected to. Remove this entry, then connect again.',
+    'The local Station is no longer the one this entry was connected to. Remove this entry, then connect again.',
   'not-host-enrolled':
-    'This saved Station is not one the app connected to on this computer.',
+    'This saved Station is not a local Station the app connected to.',
   'not-allowed': 'Reconnect from the main Station window.',
   unrevoked:
     'Reconnecting failed, and Station couldn’t remove the new connection. Remove the newest Station app entry from Devices, then try again.',
   'host-too-old':
-    'The Station on this computer is too old for this. Run “station upgrade” in a terminal, then try again.',
+    'The local Station is too old for this. Run “station upgrade” in a terminal, then try again.',
   'home-unsafe':
-    'Other accounts can change this computer’s Station folder, so Station won’t connect. Run “station doctor”.',
+    'Other accounts can change the local Station’s folder, so Station won’t connect. Run “station doctor”.',
   'identity-mismatch':
     'Something else answered, and Station sent it nothing. Run “station service stop”, then “station service start”.',
-  unreachable:
-    'The Station on this computer isn’t responding. Start it, then try again.',
+  unreachable: 'The local Station isn’t responding. Start it, then try again.',
   'preview-disabled':
     'App connections are off on this Station. Run “station open”, then turn on Private connection in Feature previews.',
   'enrollment-expired': 'Reconnecting took too long. Try again.',
   'enrollment-limited':
     'Too many connection attempts. Wait a minute, then try again.',
   'enrollment-refused':
-    'The Station on this computer refused the connection. Run “station doctor” in a terminal to check it.',
+    'The local Station refused the connection. Run “station doctor” in a terminal to check it.',
 };
 
 function field(error: unknown, name: 'code' | 'message'): string {

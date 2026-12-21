@@ -52,7 +52,7 @@ const REPLACEMENT_WRITE_FAILURE =
  * enrolls afresh.
  */
 const REPLACEMENT_PUBLISH_FAILURE =
-  'Station could not finish saving access to the Station on this computer. Relaunch Station to try again.';
+  'Station could not finish saving access to the local Station. Relaunch Station to try again.';
 
 /**
  * #6019: this computer's Station took the local-host cutover, so it accepts

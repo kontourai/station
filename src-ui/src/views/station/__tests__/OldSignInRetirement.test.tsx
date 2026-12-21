@@ -11,7 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const STATION = 'https://127.0.0.1:41000';
 const OTHER_STATION = 'https://127.0.0.1:42000';
 const UPDATE =
-  'This Station cannot retire the old sign-in yet. Update Station on this computer, then try again.';
+  'This Station cannot retire the old sign-in yet. Update this Station where it runs, then try again.';
 
 const state = vi.hoisted(() => ({
   pinned: true,
@@ -185,11 +185,11 @@ it.each([
   [
     // An older Station without the cutover route, or without device proofs.
     new StationHttpError(404, undefined),
-    'This Station cannot retire the old sign-in yet. Update Station on this computer, then try again.',
+    'This Station cannot retire the old sign-in yet. Update this Station where it runs, then try again.',
   ],
   [
     Object.assign(new Error('old'), { code: 'pinned_decision_unsupported' }),
-    'This Station cannot retire the old sign-in yet. Update Station on this computer, then try again.',
+    'This Station cannot retire the old sign-in yet. Update this Station where it runs, then try again.',
   ],
   [
     new StationHttpError(409, 'pinned_local_host_required'),

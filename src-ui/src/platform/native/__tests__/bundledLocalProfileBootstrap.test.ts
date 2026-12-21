@@ -622,7 +622,7 @@ describe('bundled local profile bootstrap', () => {
       }),
     ).resolves.toEqual({
       recoveryError:
-        'Station could not finish saving access to the Station on this computer. Relaunch Station to try again.',
+        'Station could not finish saving access to the local Station. Relaunch Station to try again.',
     });
     expect(repository.authorizeActiveConnection).not.toHaveBeenCalled();
   });

@@ -117,7 +117,8 @@ export async function desktopLifecycle(
   const value = await invokeTauri<unknown>(COMMAND, { action });
   if (value === null || value === undefined) return null;
   const view = parseLifecycleView(value);
-  if (!view) throw 'Station could not read how long it runs on this computer.';
+  if (!view)
+    throw 'Station could not read how long the local Station keeps running.';
   return view;
 }
 

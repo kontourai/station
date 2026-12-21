@@ -118,7 +118,7 @@ const UNCERTAIN_CODES = new Set([
  * another way.
  */
 const UPDATE_REMEDY =
-  'This Station cannot retire the old sign-in yet. Update Station on this computer, then try again.';
+  'This Station cannot retire the old sign-in yet. Update this Station where it runs, then try again.';
 
 function unsupported(error: unknown): boolean {
   return (
