@@ -1233,3 +1233,93 @@
     background-image: none;
   }
 }
+
+/* Keep one table and its column headers across pane sizes. Narrow cells
+   repeat their column label visually, with wide values on their own line. */
+.page-data-table {
+  container: page-data-table / inline-size;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.page-data-table__pages {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--k-space-2);
+  font-variant-numeric: tabular-nums;
+}
+.page-data-table__pages button {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+}
+.page-data-table table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--st-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--k-text);
+}
+.page-data-table caption {
+  margin-block-end: var(--k-space-2);
+  font-weight: var(--st-w-strong);
+  text-align: start;
+}
+.page-data-table :is(th, td) {
+  padding: var(--k-space-2);
+  border-block-end: var(--k-border-thin) solid var(--k-line);
+  text-align: end;
+  vertical-align: top;
+}
+.page-data-table th:first-child {
+  text-align: start;
+}
+.page-data-table thead,
+.page-data-table [data-label] {
+  color: var(--k-text-muted);
+}
+.page-data-table [data-label] {
+  display: none;
+}
+
+@container page-data-table (max-width: 48rem) {
+  .page-data-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .page-data-table :is(table, caption, tbody) {
+    display: block;
+  }
+  .page-data-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--k-space-3) var(--k-space-4);
+    padding-block: var(--k-space-4);
+    border-block-end: var(--k-border-thin) solid var(--k-line);
+  }
+  .page-data-table :is(th, td) {
+    padding: 0;
+    border: 0;
+    text-align: start;
+  }
+  .page-data-table tbody th,
+  .page-data-table td[data-wide] {
+    grid-column: 1 / -1;
+  }
+  .page-data-table tbody th {
+    font-size: var(--st-prose);
+  }
+  .page-data-table td {
+    display: grid;
+    align-content: start;
+    gap: var(--k-space-1);
+  }
+  .page-data-table [data-label] {
+    display: block;
+  }
+  .page-data-table [data-label]::before {
+    content: attr(data-label);
+  }
+}

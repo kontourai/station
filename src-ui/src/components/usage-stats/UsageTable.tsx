@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { Button } from '../Button';
 import { ArrowLeftGlyph, ArrowRightGlyph } from '../icons/Glyph';
-import './UsageTable.css';
+import '../../views/page-layout.css';
 
 const pageSize = 5;
 
@@ -34,9 +34,9 @@ export function UsageTable<Row>({
   const start = current * pageSize;
   const visible = columns.filter((column) => !column.hidden);
   return (
-    <div className="usage-table">
+    <div className="page-data-table">
       {last > 0 && (
-        <div className="usage-table__pages">
+        <div className="page-data-table__pages">
           <span aria-live="polite">
             {start + 1}–{Math.min(rows.length, start + pageSize)} of{' '}
             {rows.length}
