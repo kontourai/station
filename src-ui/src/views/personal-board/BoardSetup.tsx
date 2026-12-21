@@ -25,7 +25,10 @@ export function BoardSetup({
           <button
             key={template.id}
             type="button"
-            disabled={template.id === 'project' && !projectSlug}
+            disabled={
+              template.id === 'project' &&
+              !projects.some((project) => project.slug === projectSlug)
+            }
             onClick={() =>
               onChoose(
                 boardFromTemplate(

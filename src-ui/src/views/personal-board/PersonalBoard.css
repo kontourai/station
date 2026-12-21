@@ -16,7 +16,7 @@
 .personal-board__toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: var(--k-space-3);
   max-width: 100%;
@@ -26,13 +26,17 @@
 .personal-board-workspace .personal-board__retry-projects.button {
   min-height: 44px;
 }
-.personal-board__toolbar span {
+.personal-board__toolbar > button {
+  min-width: 44px;
+}
+.personal-board__toolbar > div:first-child > span {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
-.personal-board__toolbar > div,
+.personal-board__toolbar > div:first-child,
 .personal-board__add > div {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: var(--k-space-2);
 }

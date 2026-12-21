@@ -8478,9 +8478,10 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     inset: calc(-1 * var(--k-space-2)) 0 0;
   }
 
-  /* Flush under the toolbar there is no page above to reach into. */
+  /* At rest, the collapsed dock shares its edge with interactive page
+     content. Keep the resize target inside the band, as under the toolbar. */
   .app__main
-    > .chat-dock--bottom.is-maximized:not(.is-dragging)
+    > .chat-dock--bottom:is(.is-collapsed, .is-maximized):not(.is-dragging)
     > .chat-dock__resize-handle::before {
     inset: 0;
   }

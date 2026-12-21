@@ -122,6 +122,25 @@ test('template sections can be edited, reordered and previewed before the exact 
   ]);
 });
 
+test('Project watch waits for the selected Project to be available after a failed refresh', () => {
+  const { rerender } = render(<PersonalBoardWorkspace slug="daily" />);
+  const watch = () =>
+    screen.getByRole<HTMLButtonElement>('button', { name: /^Project watch/ });
+  fireEvent.click(screen.getByRole('button', { name: /Choose a Project/ }));
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Demo' }));
+  expect(watch().disabled).toBe(false);
+  state.projectsError = true;
+  rerender(<PersonalBoardWorkspace slug="daily" />);
+  expect(screen.getByText('Selected Project unavailable')).toBeTruthy();
+  expect(watch().disabled).toBe(true);
+  state.projectsError = false;
+  rerender(<PersonalBoardWorkspace slug="daily" />);
+  expect(
+    screen.getByRole('button', { name: 'Project for a Project watch, Demo' }),
+  ).toBeTruthy();
+  expect(watch().disabled).toBe(false);
+});
+
 test('Retry Projects reloads the project list and preserves the board draft', () => {
   const { rerender } = render(<PersonalBoardWorkspace slug="daily" />);
   fireEvent.click(screen.getByRole('button', { name: /Daily brief/ }));

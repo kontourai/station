@@ -1,4 +1,6 @@
+import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import { NewChatGlyph, RefreshGlyph } from '../../components/icons/Glyph';
 
 export function BoardToolbar({
   edit,
@@ -22,33 +24,52 @@ export function BoardToolbar({
     edit: () => void;
   };
 }) {
+  const chat = (
+    <Button variant={saved ? 'secondary' : 'primary'} onClick={actions.chat}>
+      <NewChatGlyph />
+      Build with chat
+    </Button>
+  );
   return (
     <div className="personal-board__toolbar">
-      <div>
-        <span>
-          {edit
-            ? edit.preview
-              ? 'Preview · not saved'
-              : 'Editing Board'
-            : 'Your workspace, across Projects'}
-        </span>
-        {edit ? (
-          <Button disabled={edit.pending} onClick={actions.cancel}>
+      {edit ? (
+        <div>
+          <span>{edit.preview ? 'Preview · not saved' : 'Editing Board'}</span>
+          <Button
+            variant="ghost"
+            disabled={edit.pending}
+            onClick={actions.cancel}
+          >
             Cancel
           </Button>
-        ) : (
-          <Button onClick={actions.refresh}>Refresh Board</Button>
-        )}
-      </div>
-      <div>
-        {edit ? (
-          <>
+        </div>
+      ) : (
+        <Button
+          variant="ghost"
+          aria-label="Refresh Board"
+          title="Refresh Board"
+          onClick={actions.refresh}
+        >
+          <RefreshGlyph />
+        </Button>
+      )}
+      <ActionRow
+        align="end"
+        overflowLabel="Board actions"
+        secondary={
+          edit ? (
             <Button
               disabled={edit.pending || !edit.valid}
               onClick={actions.preview}
             >
               {edit.preview ? 'Keep editing' : 'Preview'}
             </Button>
+          ) : saved ? (
+            chat
+          ) : null
+        }
+        primary={
+          edit ? (
             <Button
               variant="primary"
               pending={edit.pending}
@@ -57,18 +78,15 @@ export function BoardToolbar({
             >
               {edit.proposal ? 'Apply Board' : 'Save Board'}
             </Button>
-          </>
-        ) : (
-          <>
-            <Button onClick={actions.chat}>Build with chat</Button>
-            {saved && (
-              <Button variant="primary" onClick={actions.edit}>
-                Edit Board
-              </Button>
-            )}
-          </>
-        )}
-      </div>
+          ) : saved ? (
+            <Button variant="primary" onClick={actions.edit}>
+              Edit Board
+            </Button>
+          ) : (
+            chat
+          )
+        }
+      />
     </div>
   );
 }
