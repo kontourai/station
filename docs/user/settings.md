@@ -357,10 +357,28 @@ own automations. See
 
 ### Open Factory
 
+Station reads the workflow from each Project’s checkout. Opening a Project
+grants nothing. These previews support a subset of [Open Factory Spec
+0.2.0](https://github.com/warpdotdev/open-factory-spec/blob/b1eb020dfc8de1c475c6bfdc8d2a9b6274370785/SPEC.md)
+on personal Stations. Warp runtime files using `v1alpha1` have a different schema.
+
+| Operation | What Station supports | Where it stops |
+| --- | --- | --- |
+| Inspect | Read the checkout and show workers, stages, handoffs, gates and requested access. | Shared components stay unresolved. Inspection grants no access. |
+| Author or export | Edit a reviewed benchmark case from a done Task and download its suite and task files. | Author the Blueprint in the repository. Station has no Blueprint editor. |
+| Rehearse | Walk one inline foreman’s unconditional stages and record Git change facts and human answers. | Prompts stay inert. A rehearsal cannot satisfy a Task requirement. |
+| Run | Map the foreman to a saved Project Agent on local Ollama. Version 1 sends bounded text and records stage results. | No tools, repository execution, external providers or automatic checks. The host refuses requirements it cannot enforce. |
+| Require review | An operator can require a matching local review and human answers before Task dispatch and resume. | Existing Sessions, direct Git operations and forge rules remain outside that policy. |
+| Compare models | Replay a pinned benchmark in separate worktrees and compare reported data and human verdicts. | Worktrees share Git history. A benchmark result cannot approve a workflow. |
+
+The upstream proposals for [command checks](https://github.com/warpdotdev/open-factory-spec/issues/2)
+and [linking benchmarks to active configurations](https://github.com/warpdotdev/open-factory-spec/issues/4)
+are separate from this support. Flow owns evidence verdicts. A model response
+cannot replace a human decision or a required check.
+
 With the **Open Factory inspection** preview on (`open-factory-inspection`),
 Project settings gain a **Factory** section for a Project whose checkout
-declares an [Open Factory Spec 0.2.0](https://github.com/warpdotdev/open-factory-spec/blob/b1eb020dfc8de1c475c6bfdc8d2a9b6274370785/SPEC.md)
-`factory.yaml`. Only the Project's operator can inspect it; anyone else is
+declares a `factory.yaml`. Only the Project's operator can inspect it; anyone else is
 refused as if the Project did not exist. Nothing is read until you choose **Inspect factory.yaml**, and each
 **Inspect again** reads the checkout again.
 

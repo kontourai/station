@@ -486,7 +486,7 @@ export class OpenFactoryRunService {
         updatedAt: now,
         request: grant.request,
         local: evaluation.preview.local,
-        checkoutDigest: digestOfValue(evaluation.checkoutRoot),
+        checkoutDigest: evaluation.checkoutDigest,
         subjectCreatedAt: evaluation.subject?.createdAt,
         reviewDigest: grant.reviewDigest,
         definition: evaluation.preview.definition,

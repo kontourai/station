@@ -16,7 +16,10 @@ import {
   type OpenFactoryRunPreview,
   type OpenFactoryRunPreviewRequest,
 } from '@kontourai/station-contracts/open-factory-run';
-import { currentFactorySource } from '../projects/project-open-factory.js';
+import {
+  currentFactorySource,
+  resolveFactoryCheckoutRoot,
+} from '../projects/project-open-factory.js';
 import { githubRepositoryFromRemote } from '../remote-task-engines/repository.js';
 import {
   LOCAL_HOST,
@@ -74,6 +77,7 @@ interface Evaluation {
   subject?: ReturnType<typeof taskBrief>;
   files?: ReadonlyMap<string, Uint8Array>;
   checkoutRoot: string;
+  checkoutDigest: string;
   preview: OpenFactoryRunPreview;
   bound: BoundRequest;
   plan: OpenFactoryPlan | null;
@@ -120,8 +124,15 @@ export async function evaluateFactoryRun(
   const project = deps.projects.find(request.projectId);
   if (!project)
     refusal('open_factory_project_not_found', 'Project not found.', 404);
-  const root = project.checkoutRoot;
-  if (!root)
+  const configuredRoot = project.checkoutRoot;
+  // The hardened status reader requires a physical Project root. Bind that
+  // same directory to every local Git read and the grant, including on macOS
+  // where /var and /tmp are aliases. Rehearsals keep their original binding.
+  const root =
+    configuredRoot && request.local
+      ? await resolveFactoryCheckoutRoot(configuredRoot)
+      : configuredRoot;
+  if (!root || !configuredRoot)
     refusal(
       'open_factory_checkout_unavailable',
       'The Project has no local checkout folder.',
@@ -388,7 +399,8 @@ export async function evaluateFactoryRun(
   const automations = result?.inspection.inventory?.automations ?? [];
   return {
     bound,
-    checkoutRoot: root,
+    checkoutRoot: configuredRoot,
+    checkoutDigest: digestOfValue(root),
     binding,
     subject,
     files: snapshot?.files,

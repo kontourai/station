@@ -13,6 +13,7 @@ import {
   mkdirSync,
   readFileSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -1476,6 +1477,42 @@ describe('isolated local Blueprint execution', () => {
     } finally {
       events.close();
     }
+  }, 120000);
+  test('review through a checkout alias binds its physical folder even for identical commits', async () => {
+    const { repo } = fixtureRepository(FACTORY, false);
+    const parent = temp('factory-alias-');
+    const copy = join(parent, 'copy');
+    cpSync(repo, copy, { recursive: true });
+    const alias = join(parent, 'checkout');
+    symlinkSync(repo, alias, 'junction');
+    const { resolveAgent, turns } = engine();
+    const s = station(alias, { resolveAgent });
+    await s.enable();
+    const request = previewRequest(null, { mapping, local });
+    const preview = await ok<OpenFactoryRunPreview>(
+      await call(s.app, 'POST', '/preview', request),
+    );
+    expect(preview.status, JSON.stringify(preview.diagnostics)).toBe('ready');
+    const grant = await ok<OpenFactoryRunGrantView>(
+      await call(s.app, 'POST', '/grants', {
+        ...request,
+        reviewDigest: preview.reviewDigest,
+      }),
+      201,
+    );
+    unlinkSync(alias);
+    symlinkSync(copy, alias, 'junction');
+    await refused(
+      await call(s.app, 'POST', '/runs', {
+        grantId: grant.id,
+        reviewDigest: grant.reviewDigest,
+        idempotencyKey: 'retargeted-checkout',
+      }),
+      409,
+      'open_factory_definition_changed',
+    );
+    expect(turns).toHaveLength(0);
+    expect(s.taskGraph.listTasks()).toEqual([]);
   }, 120000);
   test('a repository with external diff commands cannot prove a clean definition and starts no model', async () => {
     const { repo, marker } = fixtureRepository();
