@@ -8140,7 +8140,9 @@ function factoryRehearsalScreens(): Screen[] {
             const section = page.locator('#section-open-factory-runs');
             if (mode === 'off') {
               await expect(
-                page.getByText('Factory runs is off', { exact: true }),
+                page.getByText('The Factory runs preview is off', {
+                  exact: true,
+                }),
               ).toBeVisible();
               await expect(section).toHaveCount(0);
               await expect(
