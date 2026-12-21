@@ -334,6 +334,10 @@ export function ChatDockHeader({
                 );
             },
           },
+        ]
+      : []),
+    ...(inventory
+      ? [
           {
             key: 'browse-turns',
             label: 'Browse turns',
