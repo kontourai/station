@@ -25,3 +25,16 @@ export function UsageDetails({
     </div>
   );
 }
+
+export function TokenCostDetails({ children }: { children: ReactNode }) {
+  return (
+    <UsageDetails label="Tokens & costs">
+      <p>A dash (—) means not reported. Engine costs can be partial.</p>
+      {children}
+      <p>
+        Check your provider account for actual charges, subscription fees and
+        quota use.
+      </p>
+    </UsageDetails>
+  );
+}

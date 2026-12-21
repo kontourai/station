@@ -66,6 +66,7 @@ test('operator breakdown preserves measured zero, unknown attribution, and hides
   const view = render(<StationUsagePanel explorer />);
   fireEvent.click(screen.getByRole('button', { name: 'View station usage' }));
   fireEvent.click(screen.getByText('Tokens & costs'));
+  expect(screen.getByText(/Check your provider account/)).toBeTruthy();
   const provider = screen.getByRole('row', { name: /^codex/ });
   expect(
     within(provider)

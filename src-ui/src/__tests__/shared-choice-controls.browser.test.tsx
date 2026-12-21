@@ -84,6 +84,23 @@ test('Usage compares the selected period and group, keeping missing values and e
     await browserExpect(page.getByRole('tooltip')).toContainText(
       'Input not reported · Output 0',
     );
+    await button('Tokens & costs').tap();
+    const estimateSwitch = page.getByRole('switch', {
+      name: 'Show estimated costs',
+    });
+    if (!(await estimateSwitch.isChecked())) await estimateSwitch.tap();
+    await browserExpect(
+      page.getByText(/Estimates need matching rates/),
+    ).toBeVisible();
+    await browserExpect(
+      page.getByRole('columnheader', { name: 'Estimate' }),
+    ).toHaveCount(0);
+    await browserExpect(page.getByText('Not configured')).toHaveCount(0);
+    await estimateSwitch.tap();
+    await browserExpect(
+      page.getByText(/Estimates need matching rates/),
+    ).toHaveCount(0);
+    await button('Tokens & costs').tap();
     await button('Group, Provider').tap();
     await page.getByRole('menuitemradio', { name: 'Model' }).tap();
     const chart = page.getByRole('list', { name: 'Reported tokens by model' });

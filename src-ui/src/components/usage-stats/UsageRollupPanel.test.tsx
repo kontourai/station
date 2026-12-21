@@ -251,9 +251,13 @@ test('keeps Task workflow state, retail equivalent, engine cost and unknown acco
     screen.getByText(/Result quality is not independently evaluated/),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Tokens & costs' }));
-  expect(screen.getByText('Account charges')).toBeTruthy();
-  expect(screen.getByText('Subscription fee allocation')).toBeTruthy();
-  expect(screen.getByText('Quota consumption')).toBeTruthy();
+  expect(
+    screen.getByText(
+      /Check your provider account for actual charges, subscription fees and quota use/,
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText('Subscription fee allocation')).toBeNull();
+  expect(screen.queryByText('Not configured')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'View receipts (1)' }));
   const receipts = within(
     screen.getByRole('dialog', { name: 'Usage receipts' }),

@@ -13,7 +13,7 @@ import {
 import { Button } from '../Button';
 import { ChoiceMenu } from '../ChoiceMenu';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
-import { UsageDetails } from './UsageDetails';
+import { TokenCostDetails, UsageDetails } from './UsageDetails';
 import { UsageTable } from './UsageTable';
 import './UsageRollupPanel.css';
 import './StationUsagePanel.css';
@@ -239,7 +239,7 @@ export function StationUsagePanel({
                 }
               />
             )}
-            <UsageDetails label="Tokens & costs">
+            <TokenCostDetails>
               <UsageTable
                 key={JSON.stringify([group, search, sort])}
                 label="Tokens & costs"
@@ -296,7 +296,7 @@ export function StationUsagePanel({
                   },
                 ]}
               />
-            </UsageDetails>
+            </TokenCostDetails>
             <UsageDetails label="Coverage & sources">
               <p>
                 Counts saved chats and engine sessions only, with fleet usage
@@ -304,9 +304,8 @@ export function StationUsagePanel({
                 embeddings aren't included.
               </p>
               <p>
-                A dash (—) means not reported. Context size isn't token use, and
-                dates are UTC. Usage without a recorded person stays unassigned.
-                Costs are partial totals and estimates, not a bill.
+                Context size isn't token use, and dates are UTC. Usage without a
+                recorded person stays unassigned.
               </p>
               <dl className="station-usage__sources">
                 <div>

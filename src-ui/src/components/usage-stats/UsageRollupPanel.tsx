@@ -11,7 +11,7 @@ import { Dialog } from '../Dialog';
 import { BrandIcon } from '../icons/BrandIcon';
 import { CheckGlyph, DocumentGlyph, WarningGlyph } from '../icons/Glyph';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
-import { UsageDetails } from './UsageDetails';
+import { TokenCostDetails } from './UsageDetails';
 import { UsagePeriod } from './UsagePeriod';
 import {
   CoverageRecords,
@@ -203,6 +203,12 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
   const coverage = error ? [] : (data?.coverage ?? []);
   const hasGap =
     coverage.length === 0 || coverage.some((item) => item.state !== 'complete');
+  const hasEstimate = data?.rows.some(
+    (row) =>
+      row.estimatedCost ||
+      row.estimatedCostBuckets?.length ||
+      row.pricingStatus === 'partial',
+  );
   const neverReported = !isLoading && !error && coverage.length === 0;
 
   return (
@@ -271,9 +277,14 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
       ) : (
         <>
           <ReportedTokens rows={data?.rows ?? []} group={groupBy} />
-          <UsageDetails label="Tokens & costs">
+          <TokenCostDetails>
             <EstimatedCostsSetting />
-            <p>A dash (—) means not reported.</p>
+            {showEstimates && !!data?.rows.length && !hasEstimate && (
+              <p>
+                Estimates need matching rates and token counts. None were
+                available for this selection.
+              </p>
+            )}
             <UsageTable
               label="Tokens & costs"
               key={JSON.stringify([scopeKey, groupBy, days])}
@@ -317,30 +328,13 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
                 {
                   label: 'Estimate',
                   wide: true,
-                  hidden: !showEstimates,
+                  hidden: !showEstimates || !hasEstimate,
                   cell: (row) => estimateLabel(row, showEstimates),
                 },
               ]}
             />
             <p>Compaction details show summary tokens separately.</p>
-            <dl className="usage-values">
-              <div>
-                <dt>Account charges</dt>
-                <dd>Not reported</dd>
-              </div>
-              <div>
-                <dt>Subscription fee allocation</dt>
-                <dd>Not configured</dd>
-              </div>
-              <div>
-                <dt>Quota consumption</dt>
-                <dd>Not reported</dd>
-              </div>
-            </dl>
-            {!data?.taskOutcomes?.length && (
-              <small>Task outcomes not reported in this usage window</small>
-            )}
-          </UsageDetails>
+          </TokenCostDetails>
           {!!data?.taskOutcomes?.length && (
             <section aria-labelledby="usage-task-outcomes-title">
               <h4 id="usage-task-outcomes-title">
