@@ -287,7 +287,7 @@ test.describe('Inbox with persisted Station updates', () => {
           // A synthetic approval has no verified request to act on.
           await expect(details.getByText('Needs approval')).toBeVisible();
           await expect(
-            details.getByRole('button', { name: /^(Allow|Approve once)$/ }),
+            details.getByRole('button', { name: /^(Allow|Allow once)$/ }),
           ).toHaveCount(0);
           await expect
             .poll(() =>
@@ -444,7 +444,7 @@ test.describe('Inbox with persisted Station updates', () => {
 
 async function allowAfterReading(scope: Page | Locator) {
   const approval = scope.getByRole('button', {
-    name: 'Approve once',
+    name: 'Allow once',
     exact: true,
   });
   const expand = scope.getByRole('button', { name: 'Show all', exact: true });
@@ -489,7 +489,7 @@ for (const viewport of [
       await page.goto('/inbox');
       const request = page.getByTestId('exact-request-inline');
       const approve = request.getByRole('button', {
-        name: 'Approve once',
+        name: 'Allow once',
         exact: true,
       });
       await expect(approve).toBeHidden();

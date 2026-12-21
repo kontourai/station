@@ -874,7 +874,15 @@
 
     "src-server/routes/knowledge/knowledge-record-routes.ts",
 
-    "src-server/services/knowledge/source-graph.ts"
+    "src-server/services/knowledge/source-graph.ts",
+
+    "src-server/services/projects/project-lifecycle-service.ts",
+
+    "src-server/services/projects/__tests__/project-lifecycle-service.test.ts",
+
+    "src-server/routes/projects/__tests__/project-lifecycle.routes.test.ts",
+
+    "src-server/runtime/routes/__tests__/project-lifecycle.library.test.ts"
   ],
 
   "checks": [

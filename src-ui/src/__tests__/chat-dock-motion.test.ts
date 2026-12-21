@@ -3,8 +3,8 @@ import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 /**
- * archive#3309 motion polish. The dock's chrome, its inbox panel and its
- * background-tasks sheet all animate now, and every one of them has to satisfy
+ * archive#3309 motion polish. The dock's chrome and its inbox panel animate
+ * now, and each of them has to satisfy
  * two contracts that a passing render cannot show you: the motion grammar
  * (`docs/design/motion.md` — token durations/easings, never literals, never
  * `transition: all`).
@@ -41,13 +41,11 @@ function rulesFor(scope: string, selector: string): string[] {
 
 const indexCss = read('index.css');
 const inboxCss = read('components', 'chat-dock', 'ChatDockInboxPanel.css');
-const sheetCss = read('components', 'chat-dock', 'BackgroundTasksSheet.css');
 
 const ANIMATED: Array<[label: string, source: string, selector: string]> = [
   ['dock header Open/New pair', indexCss, '.chat-dock__tab-actions'],
   ['inbox panel entrance', inboxCss, '.chat-dock-inbox'],
   ['inbox panel exit', inboxCss, '.chat-dock-inbox--exiting'],
-  ['background tasks sheet', sheetCss, '.background-tasks-sheet-panel'],
 ];
 
 describe('station#3309 chat dock motion', () => {
@@ -75,7 +73,6 @@ describe('station#3309 chat dock motion', () => {
       ['chat-dock-chrome-enter', indexCss],
       ['chat-dock-inbox-enter', inboxCss],
       ['chat-dock-inbox-exit', inboxCss],
-      ['background-tasks-sheet-enter', sheetCss],
     ] as const) {
       expect(source, `missing @keyframes ${keyframe}`).toContain(
         `@keyframes ${keyframe}`,

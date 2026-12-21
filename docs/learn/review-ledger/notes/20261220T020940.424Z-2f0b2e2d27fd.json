@@ -1,0 +1,7 @@
+{
+  "revision": "c21bc22ed70f70cc0a9b4434c729c94b9a57adba",
+
+  "notes": [
+    {"path":"docs/user/concepts.md","note":"Last known conversation rows already say the status is muted without a pulsing indicator or running clock. InboxRowStatusGlyph now stays still unless the status tone is active, so a Last known Working row keeps the Working mark and does not turn. InboxOpenChatStatusConsistency asserts data-animate false on that row.","inputs":["docs/user/concepts.md","src-ui/src/__tests__/InboxOpenChatStatusConsistency.test.tsx"]}
+  ]
+}

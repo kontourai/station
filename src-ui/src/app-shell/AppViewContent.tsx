@@ -119,19 +119,9 @@ const ProfilePage = lazy(() =>
     default: module.ProfilePage,
   })),
 );
-const ProjectPage = lazy(() =>
-  import('../views/ProjectPage').then((module) => ({
-    default: module.ProjectPage,
-  })),
-);
 const WorkspaceProjectRoute = lazy(() =>
   import('./WorkspaceProjectRoute').then((module) => ({
     default: module.WorkspaceProjectRoute,
-  })),
-);
-const ProjectFlowConsoleView = lazy(() =>
-  import('../views/ProjectFlowConsoleView').then((module) => ({
-    default: module.ProjectFlowConsoleView,
   })),
 );
 const ProviderSettingsView = lazy(() =>
@@ -157,11 +147,6 @@ const ScheduleView = preloadableLazy(() =>
 const AutomationPage = lazy(() =>
   import('../views/schedule/AutomationPage').then((module) => ({
     default: module.AutomationPage,
-  })),
-);
-const ConsoleBoardView = lazy(() =>
-  import('../views/ConsoleBoardView').then((module) => ({
-    default: module.ConsoleBoardView,
   })),
 );
 const SettingsView = preloadableLazy(() =>
@@ -222,7 +207,6 @@ interface AppViewContentProps {
   onReturnToOutlet: () => void;
   onSettingsSaved: () => void;
   projectsLoading?: boolean;
-  routeProjectName?: string;
   homeContinuation?: Extract<
     NavigationView,
     { type: 'layout' } | { type: 'project' }
@@ -367,7 +351,6 @@ function AppViewContentBody({
   onReturnToOutlet,
   onSettingsSaved,
   projectsLoading,
-  routeProjectName,
   homeContinuation,
 }: AppViewContentProps) {
   if (currentView.type === 'home') {
@@ -523,28 +506,22 @@ function AppViewContentBody({
       />
     );
   }
-  if (currentView.type === 'project-edit') {
-    return (
-      <ProjectAdminRoute
-        route={currentView}
-        onReturnToOutlet={onReturnToOutlet}
-      />
-    );
-  }
   if (
+    currentView.type === 'project' ||
+    currentView.type === 'project-files' ||
+    currentView.type === 'project-edit' ||
     currentView.type === 'chats' ||
     currentView.type === 'layout' ||
-    currentView.type === 'workspace-pane'
+    currentView.type === 'workspace-pane' ||
+    currentView.type === 'project-session-board' ||
+    currentView.type === 'project-flow-console'
   ) {
     return (
       <WorkspaceProjectRoute
         route={currentView}
-        projectName={routeProjectName}
+        onReturnToOutlet={onReturnToOutlet}
       />
     );
-  }
-  if (currentView.type === 'project') {
-    return <ProjectPage slug={currentView.slug} />;
   }
   if (currentView.type === 'task') {
     return <TaskWorkspaceView taskId={currentView.taskId} />;
@@ -556,17 +533,6 @@ function AppViewContentBody({
     // No `WorkspacePaneHostActionsFrame`: that frame is project-scoped and
     // takes a required `projectSlug`, which a Board has none of.
     return <PersonalBoardView boardSlug={currentView.boardSlug} />;
-  }
-  if (currentView.type === 'project-session-board') {
-    return <ConsoleBoardView projectSlug={currentView.slug} />;
-  }
-  if (currentView.type === 'project-flow-console') {
-    return (
-      <ProjectFlowConsoleView
-        projectSlug={currentView.slug}
-        runId={currentView.runId}
-      />
-    );
   }
   if (currentView.type === 'settings') {
     return (

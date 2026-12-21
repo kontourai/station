@@ -33,6 +33,7 @@ import {
   resolveViewFromPath,
 } from './app-shell/routing';
 import { useScrollRestoration } from './app-shell/useScrollRestoration';
+import { CommandPaletteHost } from './components/CommandPaletteHost';
 import { TaskShapingHost } from './components/chat/DeferredTaskShapingHost';
 import { ChatAuthRecoveryProvider } from './components/chat-dock/ChatAuthRecoveryContext';
 import {
@@ -98,17 +99,6 @@ const loadShortcutsCheatsheet = () =>
     default: module.ShortcutsCheatsheet,
   }));
 
-/**
- * The command palette is an overlay, not first-paint content. Keep its command
- * catalog and search implementation out of the entry chunk while still
- * mounting it at startup so its global shortcut and event listener remain
- * available as soon as the small lazy chunk resolves.
- *
- * archive#2652: the guided first run rides this SAME boundary
- * rather than adding its own — a second lazy boundary cost the entry chunk 131
- * gzip bytes of chunk-registration metadata, far more than the feature's own
- * eager bytes. See `DeferredAppOverlays`.
- */
 const loadHomeRouteHostFailure = () =>
   import('./app-shell/HomeRouteHostFailure');
 
@@ -364,13 +354,14 @@ function App({
   // A `/?project=<name>` deep-link from the `station` launcher (archive#1986) pre-
   // selects a project. Read the selector once at mount (the launcher opens a
   // fresh page with it); an empty value is treated as absent.
-  const requestedProject = useMemo(
-    () =>
+  const requestedProject = useMemo(() => {
+    if (window.location.pathname !== '/') return null;
+    return (
       new URLSearchParams(window.location.search).get(
         PROJECT_SELECT_QUERY_KEY,
-      ) || null,
-    [],
-  );
+      ) || null
+    );
+  }, []);
   // Match the selector against the loaded projects by slug or display name. A
   // matched deep-link is preferred over the persisted `lastProject`; no match
   // falls through to the normal first-project auto-select (never an error).
@@ -488,32 +479,52 @@ function App({
   const [homeSurfaceSettledFor, setHomeSurfaceSettledFor] = useState<
     string | null
   >(null);
-  if (homeSurface.status !== 'pending') {
-    const settledFor =
+  useEffect(() => {
+    if (homeSurface.status === 'pending') return;
+    setHomeSurfaceSettledFor(
       homeSurface.status === 'resolved' || homeSurface.status === 'empty'
         ? homeSurfaceIdentity
-        : null;
-    if (settledFor !== homeSurfaceSettledFor)
-      setHomeSurfaceSettledFor(settledFor);
-  }
+        : null,
+    );
+  }, [homeSurface.status, homeSurfaceIdentity]);
   const homeSurfaceSettled = homeSurfaceSettledFor === homeSurfaceIdentity;
 
   const chatsPreviewPending =
     currentView.type === 'chats' &&
     !currentView.usage &&
     visibility.previewsLoading;
-  // The live pathname, except while an opt-in page transition holds the
-  // outgoing page for capture (`renderedLocationPathname`).
+  const chatsUnavailable =
+    currentView.type === 'chats' &&
+    !currentView.usage &&
+    !chatWorkspace.enabled &&
+    !chatsPreviewPending;
+  let dockProjectSlug = chatsUnavailable
+    ? new URLSearchParams(window.location.search).get(PROJECT_SELECT_QUERY_KEY)
+    : null;
+  if (dockProjectSlug === '.' || dockProjectSlug === '..')
+    dockProjectSlug = null;
+  const dockChatId = chatsUnavailable ? currentView.chatId : undefined;
+  useEffect(() => {
+    if (dockProjectSlug)
+      navigate(
+        `/projects/${encodeURIComponent(dockProjectSlug)}`,
+        {
+          dock: 'open',
+          maximize: null,
+          ...(dockChatId && { chat: dockChatId }),
+        },
+        { replace: true },
+      );
+  }, [dockChatId, dockProjectSlug, navigate]);
   const routePathname = renderedLocationPathname();
   const displayCurrentView: NavigationView =
     routePathname === '/'
       ? { type: 'home' }
-      : currentView.type === 'chats' &&
-          !currentView.usage &&
-          !chatWorkspace.enabled &&
-          !chatsPreviewPending
-        ? { type: 'not-found', path: routePathname }
-        : currentView;
+      : dockProjectSlug
+        ? { type: 'project', slug: dockProjectSlug }
+        : chatsUnavailable
+          ? { type: 'not-found', path: routePathname }
+          : currentView;
   const isPanePopOut =
     isSecondaryWindow && displayCurrentView.type === 'workspace-pane';
   const selectedLayoutProjectSlug =
@@ -714,37 +725,31 @@ function App({
   // removed rather than that it was closed (#2414): the Home branches below
   // swap this view for other states of the same URL, and a dialog taken down
   // by that swap must not travel history on its way out.
-  const routedView = chatsPreviewPending ? (
-    <HomeRoutePendingSkeleton />
-  ) : (
-    <DialogHistoryHostBoundary>
-      <AppViewContent
-        currentView={displayCurrentView}
-        stationUnavailable={
-          connectionStatus === 'error' || connectionStatus === 'idle'
-        }
-        agents={agents}
-        apiBase={API_BASE}
-        availableModels={availableModels}
-        defaultModel={appConfig?.defaultModel}
-        onNavigate={navigateToView}
-        onShowHome={showHome}
-        onReturnToOutlet={returnToOutlet}
-        onSettingsSaved={handleSettingsSaved}
-        projectsLoading={projectsLoading}
-        routeProjectName={
-          'projectSlug' in displayCurrentView
-            ? projects.find(
-                (project) => project.slug === displayCurrentView.projectSlug,
-              )?.name
-            : undefined
-        }
-        homeContinuation={
-          homeSurface.status === 'resolved' ? homeSurface.target : null
-        }
-      />
-    </DialogHistoryHostBoundary>
-  );
+  const routedView =
+    chatsPreviewPending || dockProjectSlug ? (
+      <HomeRoutePendingSkeleton />
+    ) : (
+      <DialogHistoryHostBoundary>
+        <AppViewContent
+          currentView={displayCurrentView}
+          stationUnavailable={
+            connectionStatus === 'error' || connectionStatus === 'idle'
+          }
+          agents={agents}
+          apiBase={API_BASE}
+          availableModels={availableModels}
+          defaultModel={appConfig?.defaultModel}
+          onNavigate={navigateToView}
+          onShowHome={showHome}
+          onReturnToOutlet={returnToOutlet}
+          onSettingsSaved={handleSettingsSaved}
+          projectsLoading={projectsLoading}
+          homeContinuation={
+            homeSurface.status === 'resolved' ? homeSurface.target : null
+          }
+        />
+      </DialogHistoryHostBoundary>
+    );
   // The Home branches of the route outlet, byte-for-byte what `/` rendered
   // before `main` became choosable (#928 C2a): rendered by the Home region
   // shell through `MainRegionSurface`, which is where a null or `home`
@@ -921,11 +926,14 @@ function App({
 
                   {showAmbientChatDock && <RegionShells />}
                   {!isPanePopOut && (
-                    <LazyBoundary
-                      load={loadDeferredAppOverlays}
-                      componentProps={{}}
-                      pending={null}
-                    />
+                    <>
+                      <CommandPaletteHost />
+                      <LazyBoundary
+                        load={loadDeferredAppOverlays}
+                        componentProps={{}}
+                        pending={null}
+                      />
+                    </>
                   )}
                   <NativeContextMenuGuard />
                   {/* Single floating voice affordance: the S2S pill. The separate STT

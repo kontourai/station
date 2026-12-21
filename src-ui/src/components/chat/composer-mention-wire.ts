@@ -1,7 +1,13 @@
+import { StationUiError } from '../../utils/StationUiError';
 import {
   canonicalSessionReferenceUrl,
+  citationAnchorDisplayEnd,
+  composerDisplayValue,
   hasComposerTokens,
+  insertComposerCitationAnchor,
+  MAX_COMPOSER_CITATIONS,
   MAX_PULL_REQUEST_REFERENCES,
+  parseComposerCitationAnchors,
   parseComposerMentions,
   parseComposerPullRequestReferences,
   parseComposerSessionReferences,
@@ -129,5 +135,30 @@ export function expandComposerMentions(
       sessionReferenceReadInstruction(
         references.map((reference) => reference.conversationId),
       ),
+  };
+}
+
+/**
+ * The draft with a citation's anchor at the composer's caret, and the
+ * display offset just after it. The caret counts only while the textarea
+ * shows this draft (`shown`); otherwise the anchor goes at the end. Loaded
+ * with the rest of the send-time token code, not at startup.
+ */
+export function insertCitationAnchor(
+  value: string,
+  composer: { shown: string; caret: number } | null,
+  citation: { id: string; text: string },
+): { value: string; caretAfter: number | null } {
+  const anchors = parseComposerCitationAnchors(value);
+  if (anchors.length >= MAX_COMPOSER_CITATIONS)
+    throw new StationUiError(
+      `A reply can cite at most ${MAX_COMPOSER_CITATIONS} passages. Remove one to add another.`,
+    );
+  const display = composerDisplayValue(value);
+  const caret = composer?.shown === display ? composer.caret : display.length;
+  const next = insertComposerCitationAnchor(value, caret, citation.id);
+  return {
+    value: next,
+    caretAfter: citationAnchorDisplayEnd(next, citation.id),
   };
 }

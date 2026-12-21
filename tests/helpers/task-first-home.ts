@@ -419,6 +419,60 @@ export async function mockTaskFirstHome(
       });
       return;
     }
+    // The delegation launcher asks whether this person may review a Station
+    // enrollment (useTaskConnectionAccess, #6324). This fixture's person is
+    // not the operator and has the Local task connections preview off, which
+    // the real route answers with its preview-disabled refusal
+    // (peer-credential-routes.ts, feature-preview-refusal.ts).
+    if (
+      path === '/api/environments/peers/enrollments' &&
+      route.request().method() === 'GET'
+    ) {
+      await route.fulfill({
+        status: 404,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: false,
+          error:
+            'Enable Local task connections in Settings → Advanced → Feature previews.',
+          code: 'feature_preview_disabled',
+          previewId: 'owner-task-connections',
+          settingsPath:
+            '/settings?view=feature-previews&highlight=feature-previews',
+        }),
+      });
+      return;
+    }
+    // A Project's Overview start form reads the chosen engine's accounts to
+    // show who a chat would run as. This fixture's Codex connection is
+    // signed in with its default account.
+    if (
+      path === '/api/connections/agent/codex/accounts' &&
+      route.request().method() === 'GET'
+    ) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: true,
+          data: {
+            engine: 'codex',
+            activeProfileRef: null,
+            allowed: { signIn: true },
+            accounts: [
+              {
+                ref: null,
+                label: 'Default account',
+                authState: 'authenticated',
+                login: 'device-code',
+                signInAllowed: true,
+              },
+            ],
+          },
+        }),
+      });
+      return;
+    }
     // The New chat draft reads the skill-experience inventory (#3201). This
     // fixture installs none, which the route answers with an empty inventory.
     if (

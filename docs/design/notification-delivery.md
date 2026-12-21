@@ -50,8 +50,10 @@ the first is in the card's **⋯** menu. Two cards show on a desktop and one on 
 phone; the rest wait behind one overflow row (**{n} more · View all**, with
 **Dismiss all**). A repeat reads `{message} ×3`. See
 [troubleshoot with an agent](troubleshoot-in-app.md).
-On touch, a sideways swipe dismisses a transient toast. Approval and pairing
-cards keep their explicit dismiss. When the phone Inbox is open, it reserves
+On touch, a sideways swipe dismisses a transient toast, and an approval card
+in the approval queue while no decision on it is in flight: the alert goes,
+and the request stays open in its chat. Pairing cards keep their explicit
+dismiss. When the phone Inbox is open, it reserves
 space for the displayed notification stack so the scope and search controls
 stay reachable. Taller stacks and the Inbox list scroll independently.
 
@@ -294,23 +296,15 @@ another chat, or none, leaves the phone's alert in place and gets its own.
 Attention and failed keep surface-wide focus, and so does a surface whose
 client does not report what it shows.
 
-### Per-Project settings (#5072, `project-overview` preview)
+### Project notification scope (#5072)
 
-Turn-completion records and approval-inbox requests name the session's local
-Project: `source.projectId` on the turn envelope, and `metadata.projectId` on
-the approval record, which `deliveryEnvelopeFor` lifts onto its legacy system
-source. The id is the one the session recorded at its start, resolved by the
-same session-record resolver station-control callers use. With the
-`project-overview` Feature Preview on, the policy applies that Project's
-`perProject` level to those two subsystems only: `attention-only` lets needs-input
-or approval (`attention`) and `failed` through and keeps finished turns in the
-inbox, and `off` interrupts no surface. The global agent level and every other
-system subsystem are unaffected, and the in-app record is always written. A focus
-report may also carry `viewingProjectId`. A focused surface showing that Project
-then counts as watching that Project's `done` and `info` records, as if it showed
-the session. With the preview off, the router plans these records as if they
-named no Project. That keeps an earlier inbox **Mute this project**, which writes
-the same `perProject` level, from silently muting turn and approval alerts.
+Finished-chat and approval alerts follow the Station delivery settings.
+Their records still carry the session's local Project for attribution and routing.
+Project levels saved during the Overview preview remain in preferences and
+apply to agent notifications. The inbox action **Mute agent notifications
+from this project** sets the Project's agent notification level to Off.
+A focused surface showing that Project counts as watching its `done` and
+`info` agent notifications, as if it showed the session.
 
 ## Approval actions in the running client
 
@@ -325,11 +319,14 @@ decision IDs without the request body or grant labels. Station marks the
 requests its own log reader creates. Only the owner in chat receives their
 decision buttons. Other viewers and notifications get Open.
 
-The in-app approval toast sends the selected decision and opens its originating
+The in-app approval toast sends the selected decision and answers in place:
+the request settles in its chat without taking the person there. The card's
+body, or its **Review** (or **Open**) action, opens the originating
 conversation. Inbox and bell rows bind a decision to the current viewer and the
-inspected request event. A confirmed decision stays in the row with an **Open
-chat** link. A positive decision requires the complete command or tool
-arguments to be visible. Forms and requests without complete, safely
+inspected request event, and offer the session grants the engine and the viewer
+allow beside **Allow once** and **Deny**. A confirmed decision stays in the row
+with an **Open chat** link. A positive decision requires the complete command or
+tool arguments to be visible. Forms and requests without complete, safely
 displayable evidence use their existing chat review path. A stored Activity
 link still opens the session reader in Chat. Native push carries links to
 Station surfaces and uses the existing background delivery rules.

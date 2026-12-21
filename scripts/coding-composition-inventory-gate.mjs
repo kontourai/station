@@ -85,31 +85,19 @@ const expectedDependencies = new Map(
       'pane-declaration',
     'src-server/telemetry/metrics.ts': 'operation-receipt',
     'src-ui/src/app-shell/ProjectLayoutRenderer.tsx': 'aggregate-host',
+    'src-ui/src/app-shell/ChatsRoute.tsx': 'navigation',
     // #1446: the aggregate host's dispatch decision (which renderer a
     // project layout reaches — the Coding host, a registry entry, or the
     // declared-tabs view) extracted into a pure module so `App.tsx` can read
     // the same derivation without importing the host or its renderers. It
     // renders nothing and grants nothing; it is the host's own branch table.
     'src-ui/src/app-shell/project-layout-kind.ts': 'aggregate-host',
-    // #2995: built-in Coding's own composition inside the generic stack host
-    // — the Coding occurrence gate, Files/Diff/Terminal and the evidence
-    // panes through their Workspace Composition controls, and their receipt
-    // trackers — split out of `ProjectLayoutRenderer.tsx`. Part of the
-    // built-in host like it: it composes Coding's panes, granted only to the
-    // built-in record, and runs nothing itself. Leaves with Coding (#3009).
-    'src-ui/src/app-shell/builtinCodingStack.tsx': 'aggregate-host',
     // `LayoutWorkspacePane.tsx` was declared here (#2157, `navigation`) for
     // refusing to dock the built-in Coding host. Since #2995 it refuses the
     // generic `stack` kind — any layout declaring `presentation: 'stack'` —
     // for the same reason (a stack is a whole pane host keyed on the main
     // region's `(projectId, layoutId)`), and names no Coding kind, host or
     // pane. It no longer depends on Coding, so it is not declared.
-    'src-ui/src/app-shell/codingFileCompositionTelemetry.ts':
-      'operation-receipt',
-    'src-ui/src/app-shell/codingDiffCompositionTelemetry.ts':
-      'operation-receipt',
-    'src-ui/src/app-shell/codingEvidenceCompositionTelemetry.ts':
-      'operation-receipt',
     // Arrived with #3158/#3115 (f6aa6568d) without an inventory entry, which
     // left `origin/main` red on this gate for every branch that gated after
     // it. `presentation`, not `operation-receipt`: it is the user-facing
@@ -123,14 +111,13 @@ const expectedDependencies = new Map(
     // ChatDock owns the layout switch. Phone replies suppress the menu
     // shortcut when the header offers that same project handoff.
     'src-ui/src/components/chat/ChatInputArea.tsx': 'chat-handoff',
-    'src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx': 'chat-handoff',
     'src-ui/src/components/chat-dock/ChatWorkspaceHeader.tsx': 'chat-handoff',
     'src-ui/src/components/chat-dock/ComposerActionsMenu.tsx': 'chat-handoff',
-    // The composer’s bounded file mention picker reads the project-scoped
-    // Coding file-search projection through the SDK. It renders no Coding
+    // The composer’s `@` menu reads the project-scoped Coding file-search
+    // projection through the SDK for its Files group. It renders no Coding
     // pane and grants no workspace authority; classify the dependency at the
     // chat handoff seam so the inventory remains explicit.
-    'src-ui/src/components/chat/FileMentionAutocomplete.tsx': 'chat-handoff',
+    'src-ui/src/components/chat/MentionAutocomplete.tsx': 'chat-handoff',
     // The transcript renders the Session's checkpoint patch read-only
     // with the same viewer used by Coding and pull request review.
     'src-ui/src/components/chat/TurnChanges.tsx': 'presentation',
@@ -242,17 +229,12 @@ const expectedDependencies = new Map(
     'src-ui/src/components/coding-layout/utils.ts': 'presentation',
     'src-ui/src/components/modals/NewChatModal.tsx': 'chat-handoff',
     // Selects a decorative icon by Layout type; it mounts no Coding pane.
-    'src-ui/src/components/project-sidebar/ProjectLayoutChips.tsx':
+    'src-ui/src/components/project-sidebar/ProjectSidebarViewRows.tsx':
+      'presentation',
+    // Orders the coding descriptors in the view picker. Placement still uses the catalog.
+    'src-ui/src/workspace-panes/ProjectWorkspacePaneCatalog.tsx':
       'presentation',
     'src-ui/src/index.css': 'presentation',
-    // #890: ProjectPage is the navigation composition seam that chooses a
-    // host before opening a layout-bound Workspace Pane. Every renderer in
-    // the current closed requirement set reads Coding layout configuration,
-    // so that coupling is intentional rather than a generic-host claim.
-    // Generalizing it requires a versioned WorkspacePaneDescriptor field for
-    // accepted layout types AND retained-LayoutTab/parser adaptation checks;
-    // a UI-only field would make contributed routing metadata unverifiable.
-    'src-ui/src/views/ProjectPage.tsx': 'navigation',
     // Home's Continue/work rows open a chat where it lives: the view model
     // reads the project's layout list and, when one is a Coding layout and
     // the device does not fold every region into one, navigates to it after
@@ -285,6 +267,8 @@ const expectedDependencies = new Map(
       'pane-contract',
     'src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx':
       'private-import',
+    // Gives the admitted Terminal pane a bounded frame on its own route.
+    'src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx': 'direct-route',
     'src-ui/src/workspace-panes/workspacePaneDirectRoute.ts': 'direct-route',
     // #765 F4: the tile-glyph map for the workspace-pane cards. The semantic
     // scan sees it because it names the Coding pane renderer names; it is

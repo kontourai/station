@@ -158,7 +158,6 @@ function renderCommittedRow() {
       agents={[]}
       chatFontSize={14}
       showReasoning={false}
-      showToolDetails={false}
       onCopy={() => {}}
     />,
   );

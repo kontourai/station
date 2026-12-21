@@ -453,7 +453,7 @@ export function ConnectStationDialog({
         sessionStorage.removeItem(completedKey);
     } catch {
       setError(
-        'Task connection saved. Reopen this browser to clear the old request.',
+        'Task connection saved. Close and reopen Station to clear the old request.',
       );
     }
   }, [completedKey, observed?.id, scope]);
@@ -604,12 +604,16 @@ export function ConnectStationDialog({
           ? 'This device keeps its access. The receiving Station decides whether to accept work.'
           : intent.projectName
             ? `Keep ${intent.projectName} and its draft here while connecting another Station.`
-            : 'Choose a destination, then approve each kind of access separately.'
+            : intent.peerOnly
+              ? 'Ask the receiving Station’s operator to approve task access.'
+              : 'Choose a destination, then approve each kind of access separately.'
       }
       footer={
-        <Button onClick={close}>
-          {intent.setupRequestId ? 'Return to task' : 'Done'}
-        </Button>
+        (intent.setupRequestId || destination) && (
+          <Button onClick={close}>
+            {intent.setupRequestId ? 'Return to task' : 'Done'}
+          </Button>
+        )
       }
     >
       <div className="connect-station-setup">
@@ -736,7 +740,7 @@ export function ConnectStationDialog({
               </>
             ) : (
               <label className="editor-field">
-                Station address
+                <span className="sr-only">Station address</span>
                 <input
                   className="editor-input"
                   value={address}

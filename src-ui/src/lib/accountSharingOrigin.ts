@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   isLoopbackOrUnspecifiedUrl,
   isSharingOrigin,
@@ -16,5 +17,7 @@ export function isLoopbackOrigin(origin: string): boolean {
 /** Used only after the cross-device sharing check has failed. */
 export function sharingAddressIssue(origin?: string): string {
   if (!origin) return 'Set up sharing';
-  return isLoopbackOrigin(origin) ? 'This computer only' : 'HTTPS required';
+  return isLoopbackOrigin(origin)
+    ? `${currentDeviceNoun().stationComputerStart} only`
+    : 'HTTPS required';
 }

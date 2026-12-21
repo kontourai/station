@@ -60,7 +60,7 @@ vi.mock('../hooks/useExecutionStationCatalog', () => ({
         id: 'asleep',
         name: 'Asleep',
         kind: 'paired',
-        unavailableReason: 'Unreachable',
+        readiness: { status: 'unreachable' },
       },
     ],
   }),

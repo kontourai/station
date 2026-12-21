@@ -12,6 +12,7 @@ import { NewProjectRepositorySource } from '../../components/modals/NewProjectRe
 import { StationPath } from '../../components/StationPath';
 import { SkeletonBlock } from '../../components/state';
 import { errorText } from '../../utils/errorText';
+import { projectIdentityReadRetry } from './ProjectRepositorySources';
 
 export function ProjectRepositoryAttachment({
   slug,
@@ -27,6 +28,7 @@ export function ProjectRepositoryAttachment({
   const identity = useProjectIdentityQuery(slug, {
     requestScope: authority,
     expectedProjectId: projectId,
+    retry: projectIdentityReadRetry,
   });
   const client = useQueryClient();
   const [selection, setSelection] = useState<{

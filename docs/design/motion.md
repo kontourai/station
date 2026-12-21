@@ -11,7 +11,13 @@
 Station motion communicates state and spatial relationships. It is not a
 decoration layer. Components consume the semantic tokens in `tokens.css`; new
 hard-coded durations/easings and `transition: all` are rejected by
-`motion-contract:ratchet`.
+`motion-contract:ratchet`. Keyframe names share one document-wide namespace,
+so the ratchet also rejects an animation that plays a name no stylesheet
+declares (it never runs) and a name declared in two stylesheets (the last one
+loaded wins everywhere). The kit's stylesheets count as declarations.
+Feature keyframes carry a feature prefix (`agent-status-pulse`, not
+`pulse`). The host's generic `spin` stays in `index.css` because plugin
+stylesheets use it.
 
 The three duration steps read the shared kit's tokens: `--motion-fast`,
 `--motion-base` and `--motion-slow` are `--k-dur-fast`, `--k-dur` and
@@ -43,9 +49,13 @@ history is the same: a transcript row the conversation already had
 an arriving turn enters. Revealed action icons have one bounded arrival. These effects
 communicate placement, not command success. No stagger delays or repeated motion
 are added, and reduced motion keeps the final row and action states visible.
-Needs you stays still in Home, Inbox and the chat pill. Working uses the same
-orbit mark across surfaces. The orbit moves in the live chat pill, Task board
-and Workflow plan. Rows and chips draw its resting frame.
+Needs you stays still in Home, Inbox and the chat pill, including the pill's
+**Needs approval · Review**. Working uses the same
+orbit mark across surfaces, and the orbit moves wherever it is drawn: the live
+chat pill, Task board, Workflow plan, Inbox and Home rows, status chips,
+delegated work cards and Automation runs. A still ring with a dot reads as a
+stalled spinner, so no surface draws Working at rest. Lists keep the Done mark
+still: its one-shot settle plays only in the chat pill.
 
 The Notification inbox preview uses the **Motion** choice in Appearance.
 System gives alerts a short entrance, a gentle count change and a checkmark
@@ -139,8 +149,10 @@ Declaring an `--ease-in` token does not make a use of it legal.
 
 A hover rule that translates or scales is wrapped in
 `@media (hover: hover) and (pointer: fine)`, so a tap cannot leave the
-control moved. The scroll-to-bottom button is gated that way. Color and
-background hovers are not movement and may stay.
+control moved. Color and background hovers are not movement and may stay;
+the scroll-to-bottom button's hover is one of those. It fades and scales in
+as it appears and out as it leaves, on the fast duration token, so Reduced
+motion shows and removes it at once.
 
 ## Property contract
 
@@ -149,6 +161,28 @@ box-shadow, and background-color are allowed for bounded state feedback.
 Do not animate layout properties per frame (`width`, `height`, positional
 insets, margin, padding) during direct manipulation. Never use
 `transition: all`.
+
+A shell's first layout correction is where it starts, not a resize. The chat
+dock mounts at the height it was given and corrects to the level it rests on
+(a phone's Half, measured against the viewport). While Chat's chunk is still
+loading (`.chat-pane-loading` inside the dock panel), `index.css` turns the
+dock's height transition off, so that correction applies in one frame
+instead of growing the dock in front of the reader. Later resizes animate as
+before. With the Chat workspace preview on (App marks the shell
+`data-chat-workspace`), the dock bar's title cluster also holds the 44px
+minimum of the Chat workspace header that arrives with the chunk, so the bar
+does not grow when Chat loads (#5771). Without the preview that header does
+not render and the title is not held. Until Chat's code arrives the region
+bar shows its own controls, and its Expand button takes the 28px height of
+the icon buttons beside it (44px at touch widths), so swapping them for
+Chat's does not change the header's height or move the open dock below it.
+[ChatDockLoadingHeight.test.tsx](../../src-ui/src/app-shell/__tests__/ChatDockLoadingHeight.test.tsx)
+compares the collapsed dock's loading and settled heights under the preview.
+The phone reopen case in
+[boot-stability.spec.ts](../../tests/boot-stability.spec.ts) bounds the
+layout shift of the dock, its chat workspace, the transcript and the composer,
+and a desktop case delays Chat's code to bound the dock's shift when the
+region bar's controls are replaced.
 
 The global `prefers-reduced-motion: reduce` rule makes state changes effectively
 instant, disables repeated animation, and preserves the final visible status.

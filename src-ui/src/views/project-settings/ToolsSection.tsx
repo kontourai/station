@@ -171,7 +171,7 @@ export function ToolsSection({
       )}
       {adding && (
         <Dialog
-          title="Project tools"
+          title="Tools"
           closeLabel="Close Project tools"
           onClose={() => setAdding(false)}
           footer={<Button onClick={() => setAdding(false)}>Done</Button>}

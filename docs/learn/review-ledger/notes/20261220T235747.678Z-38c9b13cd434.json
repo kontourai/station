@@ -1,0 +1,15 @@
+{
+  "revision": "4deaf1aa32c76c915204d21da8bb6b161e5957d1",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Only addition: the ./computer-access subpath export; existing subpaths unchanged. contracts.md documents the new entry.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only addition: the ./computer-access subpath export; existing subpaths unchanged. contracts.md documents the new entry.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only addition: the ./computer-access subpath export; existing subpaths unchanged. contracts.md documents the new entry.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Only addition: the ./computer-access subpath export; existing subpaths unchanged. contracts.md documents the new entry.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/README.md","note":"Only addition: the ./computer-access subpath export; existing subpaths unchanged. contracts.md documents the new entry.","inputs":["packages/contracts/package.json#/exports"]}
+  ]
+}

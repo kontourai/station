@@ -21,8 +21,7 @@ const controls = (fullToolbar = false): Plugin => ({
       'ComposerStopButton',
       'SessionModelPicker',
       'PortableDraftsMenu',
-      'FileMentionAutocomplete',
-      'SessionReferencePicker',
+      'MentionAutocomplete',
       'ComposerAttachmentStrip',
       'SlashCommandSelector',
       'ModelCatalogUnavailableState',
@@ -238,7 +237,7 @@ test('the narrow Chat workspace composer keeps Agent & model and Send in separat
     const send = row.getByRole('button', { name: 'Send', exact: true });
     // The one-row phone bar (#6559): `+` leads the bar and holds Attach and
     // the draft actions, so the controls row keeps Mic, Agent & model and Send.
-    await row.getByRole('button', { name: 'Speak message' }).waitFor();
+    await row.getByRole('button', { name: 'Dictate message' }).waitFor();
     await page
       .locator('.chat-input__phone-leading')
       .getByRole('button', { name: 'Composer actions' })

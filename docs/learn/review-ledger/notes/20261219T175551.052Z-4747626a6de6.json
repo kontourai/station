@@ -1,0 +1,7 @@
+{
+  "revision": "881e054ab060d28a4e158087c3f6e712dd2f44f6",
+
+  "notes": [
+    {"path":"packages/contracts/AGENTS.md","note":"Re-checked: the contracts reference addition is a pure helper module paragraph; the AGENTS rules (pure, environment-free helpers, one implementation) still hold for engine-tool-phrases.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}

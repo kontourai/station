@@ -1,0 +1,23 @@
+{
+  "revision": "3a5ee5b62d8978995fad5ffe9eb72c89005576bd",
+
+  "notes": [
+    {"path":"AGENTS.md","note":"The default for UI, documentation and reports now prioritizes outcomes and visual hierarchy. Checked the issue map and the root and scoped instruction routes. The governance block is unchanged.","inputs":["AGENTS.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The UI review now checks whether people can identify status and the next action, understand icon buttons and read chart data without relying on color. Reviewed the copy and responsive guidance. The shared controls, pane package boundary and browser checks are unchanged.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":".agents/skills/troubleshoot-report-intake/SKILL.md","note":"Checked the archive convention against Troubleshoot intake, the Claude imports, repository routes and verification guides. The presentation advice leaves issue numbering, handoff, tooling and publication rules intact.","inputs":["AGENTS.md"]},
+
+    {"path":"CLAUDE.md","note":"Checked the archive convention against Troubleshoot intake, the Claude imports, repository routes and verification guides. The presentation advice leaves issue numbering, handoff, tooling and publication rules intact.","inputs":["AGENTS.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the archive convention against Troubleshoot intake, the Claude imports, repository routes and verification guides. The presentation advice leaves issue numbering, handoff, tooling and publication rules intact.","inputs":["AGENTS.md"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Checked the archive convention against Troubleshoot intake, the Claude imports, repository routes and verification guides. The presentation advice leaves issue numbering, handoff, tooling and publication rules intact.","inputs":["AGENTS.md"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the Claude import, pane design, theming and frontend patterns. The UI review guidance retains the published package boundary, interaction owners and contrast expectations. It introduces no new component or dependency.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the Claude import, pane design, theming and frontend patterns. The UI review guidance retains the published package boundary, interaction owners and contrast expectations. It introduces no new component or dependency.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"src-ui/CLAUDE.md","note":"Reviewed the Claude import, pane design, theming and frontend patterns. The UI review guidance retains the published package boundary, interaction owners and contrast expectations. It introduces no new component or dependency.","inputs":["src-ui/AGENTS.md"]}
+  ]
+}

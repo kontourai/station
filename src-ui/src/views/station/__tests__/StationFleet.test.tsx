@@ -7,6 +7,7 @@ import {
 } from '@kontourai/station-contracts/contribution';
 import {
   _setApiBase,
+  peerCredentialQueries,
   setClientCredentialResolver,
 } from '@kontourai/station-sdk';
 import { chromium } from '@playwright/test';
@@ -226,7 +227,7 @@ function renderRoute(path: string) {
     );
   };
   const view = render(route(path));
-  return { ...view, go: (path: string) => view.rerender(route(path)) };
+  return { ...view, client, go: (path: string) => view.rerender(route(path)) };
 }
 
 beforeEach(() => {
@@ -527,9 +528,7 @@ test('a direct Fleet URL waits for the preview catalog and replaces the route wh
   expect(
     screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
   ).toBe('page');
-  expect(
-    screen.queryByRole('link', { name: 'Stations (Execution hosts)' }),
-  ).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Fleet' })).toBeNull();
   expect(screen.queryByRole('region', { name: 'Execution hosts' })).toBeNull();
   expect(
     within(screen.getByRole('navigation', { name: 'Station' })).getByRole(
@@ -546,9 +545,7 @@ test('a direct Fleet URL waits for the preview catalog and replaces the route wh
 
   state.phone = true;
   view.go('/station');
-  expect(
-    screen.queryByRole('link', { name: 'Stations (Execution hosts)' }),
-  ).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Fleet' })).toBeNull();
   expect(
     screen.getByRole('link', { name: /Devices with access/ }),
   ).toBeTruthy();
@@ -565,8 +562,10 @@ test.each(['/station/other-stations', '/station/fleet'])(
     renderRoute(path);
     const connect = await screen.findByRole('button', {
       name: 'Connect for tasks',
+      description: 'Studio Mac to Another Station',
     });
-    expect(screen.getByText('Send work from Studio Mac')).toBeTruthy();
+    const setup = within(screen.getByRole('region', { name: 'Add Station' }));
+    expect(setup.getByText('This device')).toBeTruthy();
     expect(
       screen
         .getByRole('link', { name: 'Open another Station' })
@@ -587,11 +586,27 @@ test('Other Stations shows task permission independently of a responding address
   state.offlinePeer = 'online';
   renderRoute('/station/other-stations');
   await screen.findByText('Linux Studio');
-  expect(screen.getAllByText(/Reachable/)).toHaveLength(3);
+  expect(screen.getAllByText(/Online/)).toHaveLength(3);
   expect(screen.getAllByText('Read-only')).toHaveLength(2);
   expect(screen.getAllByText('Task access saved')).toHaveLength(1);
   expect(screen.queryByText('Task access granted')).toBeNull();
   expect(screen.queryByText('Can send work')).toBeNull();
+});
+
+test('Other Stations retires a cached Online badge while a refresh is pending', async () => {
+  const view = renderRoute('/station/other-stations');
+  await screen.findByText('Linux Studio');
+  expect(screen.getAllByText('Online').length).toBeGreaterThan(0);
+  const key = peerCredentialQueries.list(state.scope).queryKey;
+  state.peerFetch.mockImplementation(() => new Promise(() => {}));
+  view.client.setQueryData(key, view.client.getQueryData(key), {
+    updatedAt: Date.now() - 60_000,
+  });
+  void view.client.invalidateQueries({ queryKey: key });
+  await screen.findAllByText('Not checked');
+  expect(screen.queryByText('Online')).toBeNull();
+  expect(screen.getByText('Unreachable')).toBeTruthy();
+  await view.client.cancelQueries({ queryKey: key });
 });
 
 test('Other Stations explains a changed identity and never assumes an older host is online', async () => {
@@ -618,9 +633,9 @@ test('Other Stations explains a changed identity and never assumes an older host
   state.enabled = true;
   const view = renderRoute('/station/other-stations');
   await screen.findByText(/a different Station answers/);
-  expect(screen.getByText('Unconfirmed')).toBeTruthy();
+  expect(screen.getByText('Not checked')).toBeTruthy();
   expect(screen.getByText('No task access')).toBeTruthy();
-  expect(screen.queryByText(/Reachable/)).toBeNull();
+  expect(screen.queryByText(/Online/)).toBeNull();
   view.go('/station/fleet');
   const card = within(await screen.findByRole('article', { name: 'Studio' }));
   expect(card.getByText('Identity changed')).toBeTruthy();
@@ -655,9 +670,9 @@ test('a fresh direct check updates the shared inventory while task access stays 
     screen.getByRole('region', { name: 'Station connections' }),
   );
   expect(
-    graph.getByRole('button', { name: /Remote VPS.*Offline.*Read-only/ }),
+    graph.getByRole('button', { name: /Remote VPS.*Unreachable.*Read-only/ }),
   ).toBeTruthy();
-  expect(card.getByText('Offline')).toBeTruthy();
+  expect(card.getByText('Unreachable')).toBeTruthy();
   fireEvent.click(card.getByRole('button', { name: 'Connection details' }));
   expect(state.checkPeer).not.toHaveBeenCalled();
   fireEvent.click(card.getByRole('button', { name: 'Check connection' }));
@@ -667,11 +682,11 @@ test('a fresh direct check updates the shared inventory while task access stays 
     ),
   ).toBe(true);
   release();
-  await card.findByText('Reachable');
+  await card.findByText('Online');
   await card.findByText('Connection checked');
   expect(
     graph.getByRole('button', {
-      name: /Remote VPS.*Reachable.*Local address.*Read-only/,
+      name: /Remote VPS.*Online.*Local address.*Read-only/,
     }),
   ).toBeTruthy();
   expect(card.getByText('Read-only')).toBeTruthy();
@@ -703,7 +718,7 @@ test.each([
     fireEvent.click(card.getByRole('button', { name: 'Connection details' }));
     fireEvent.click(card.getByRole('button', { name: 'Check connection' }));
     await card.findByText(message);
-    expect(card.getByText('Offline')).toBeTruthy();
+    expect(card.getByText('Unreachable')).toBeTruthy();
     expect(
       card
         .getByRole('button', { name: 'Check connection' })
@@ -782,7 +797,7 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   const view = renderRoute('/station');
   const fleetLink = within(
     screen.getByRole('navigation', { name: 'Station' }),
-  ).getByRole('link', { name: 'Stations (Execution hosts)' });
+  ).getByRole('link', { name: 'Fleet' });
   fireEvent.click(fleetLink);
   expect(state.navigate).toHaveBeenCalledWith('/station/fleet');
   view.go(fleetLink.getAttribute('href')!);
@@ -836,7 +851,7 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   const peer = await within(fleet).findByRole('article', {
     name: 'Linux Studio',
   });
-  expect(within(peer).getByText('Reachable')).toBeTruthy();
+  expect(within(peer).getByText('Online')).toBeTruthy();
   expect(within(peer).getByText('Task access saved')).toBeTruthy();
   expect(within(peer).getByText('Tailscale HTTPS')).toBeTruthy();
   fireEvent.click(within(fleet).getByRole('button', { name: 'Graph' }));
@@ -846,7 +861,7 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   expect(within(graph).getByText('This device')).toBeTruthy();
   fireEvent.click(
     within(graph).getByRole('button', {
-      name: /Linux Studio.*Reachable.*Tailscale HTTPS.*Task access saved/,
+      name: /Linux Studio.*Online.*Tailscale HTTPS.*Task access saved/,
     }),
   );
   expect(document.activeElement).toBe(peer);
@@ -878,7 +893,7 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   expect(within(peer).queryByText('0')).toBeNull();
 
   const offline = within(fleet).getByRole('article', { name: 'Remote VPS' });
-  expect(within(offline).getByText('Offline')).toBeTruthy();
+  expect(within(offline).getByText('Unreachable')).toBeTruthy();
   expect(within(offline).getByText('Local address')).toBeTruthy();
   expect(within(offline).queryByText('This computer')).toBeNull();
   fireEvent.click(
@@ -952,11 +967,11 @@ test('the connection map moves focus to a host without switching Stations or tre
     screen.getByRole('region', { name: 'Station connections' }),
   );
   const link = await map.findByRole('button', {
-    name: /Linux Studio.*Reachable.*Tailscale HTTPS.*Task access saved/,
+    name: /Linux Studio.*Online.*Tailscale HTTPS.*Task access saved/,
   });
   expect(
     map.getByRole('button', {
-      name: /Remote VPS.*Offline.*Local address.*Read-only/,
+      name: /Remote VPS.*Unreachable.*Local address.*Read-only/,
     }),
   ).toBeTruthy();
   expect(
@@ -1088,8 +1103,9 @@ test('switching people on one Station hides the previous inventory before the ne
   expect(screen.queryByText('Linux Studio')).toBeNull();
 });
 
-test('a host device sees the storage and inventory its Station returns without gaining enrollment rights', async () => {
+test('a phone with inventory access can reach device setup without gaining task enrollment rights', async () => {
   state.enabled = true;
+  state.phone = true;
   state.operator = false;
   state.scopes = ['access:manage'];
   state.offlinePeer = 'online';
@@ -1111,6 +1127,11 @@ test('a host device sees the storage and inventory its Station returns without g
   expect(
     screen.queryByRole('button', { name: 'Connect for tasks' }),
   ).toBeNull();
+  const setup = within(screen.getByRole('region', { name: 'Add Station' }));
+  await setup.findByText(/Ask the owner to set this up on/);
+  fireEvent.click(setup.getByRole('link', { name: 'Open another Station' }));
+  expect(state.navigate).toHaveBeenCalledWith('/station/saved');
+  expect(consumePendingConnectionsModal()).toBeNull();
 });
 
 test('a non-owner sees the owner-only note without making a peer credentials request', async () => {
@@ -1169,7 +1190,7 @@ test.skipIf(!browserAvailable)(
     state.phone = true;
     const view = renderRoute('/station');
     const fleetLink = screen.getByRole('link', {
-      name: 'Stations (Execution hosts)',
+      name: 'Fleet',
     });
     expect(
       screen.getByRole('link', { name: /Devices with access/ }),
@@ -1220,20 +1241,32 @@ test.skipIf(!browserAvailable)(
             await page.setContent(
               `<!doctype html><html data-theme="${theme}"><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style></head><body>${markup}</body></html>`,
             );
-            const setup = page.getByRole('button', {
-              name: 'Connect for tasks',
-            });
-            await setup.focus();
-            expect(
-              await setup.evaluate(
-                (node) =>
-                  node === document.activeElement &&
-                  node.getBoundingClientRect().right <= window.innerWidth,
-              ),
-            ).toBe(true);
+            const setup = page.getByRole('region', { name: 'Add Station' });
+            for (const choice of [
+              setup.getByRole('link', { name: 'Open another Station' }),
+              setup.getByRole('button', { name: 'Connect for tasks' }),
+            ]) {
+              await choice.focus();
+              expect(
+                await choice.evaluate((node) => {
+                  const { left, right, top, height, width } =
+                    node.getBoundingClientRect();
+                  return (
+                    node === document.activeElement &&
+                    left >= 0 &&
+                    right <= window.innerWidth &&
+                    height >= 44 &&
+                    document.elementFromPoint(
+                      left + width / 2,
+                      top + height / 2,
+                    ) === node
+                  );
+                }),
+              ).toBe(true);
+            }
             if (name === 'station-fleet') {
               const destination = page.getByRole('button', {
-                name: /Linux Studio.*Reachable/,
+                name: /Linux Studio.*Online/,
               });
               await destination.focus();
               expect(
@@ -1268,9 +1301,6 @@ test.skipIf(!browserAvailable)(
                 .first();
               expect(
                 (await disclosure.boundingBox())?.height,
-              ).toBeGreaterThanOrEqual(44);
-              expect(
-                (await setup.boundingBox())?.height,
               ).toBeGreaterThanOrEqual(44);
             }
             expect(

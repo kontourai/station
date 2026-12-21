@@ -128,6 +128,8 @@
 
     "src-ui/src/__tests__/has-invalidation-scope.test.ts",
 
+    "src-ui/src/lib/settled-height.ts",
+
     "src-ui/src/views/page-layout.css",
 
     "src-ui/src/__tests__/scroll-browser-fixture.ts",

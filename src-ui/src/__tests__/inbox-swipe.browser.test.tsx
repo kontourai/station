@@ -1204,7 +1204,7 @@ test.each([false, true])(
       if (mobile) {
         const cdp = await page.context().newCDPSession(page);
         await swipe(cdp, page, -140, 0, {
-          name: 'Open task Review the release plan and choose a runner',
+          name: /^Open task Review the release plan and choose a runner\b/,
         });
         const tray = page.locator('.inbox-row__swipe-actions');
         await expectBrowser(tray.getByText('Snooze')).toBeVisible();

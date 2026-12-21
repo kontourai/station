@@ -1,0 +1,7 @@
+{
+  "revision": "881e054ab060d28a4e158087c3f6e712dd2f44f6",
+
+  "notes": [
+    {"path":"docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","note":"Re-checked the trusted-producer pin claims: runtime-events.ts only adds optional display-only toolTitle/toolServerTitle to ToolStartedEvent; no producer identity, pin or authorization field changed.","inputs":["docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","packages/contracts/src/runtime-events.ts"]}
+  ]
+}

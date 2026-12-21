@@ -1,0 +1,19 @@
+{
+  "revision": "790cb7bb1733eacf2bb831614799185a3b186168",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"First-paint refactor: citation composition, selectors and anchor insertion now load lazily (quote-composition.ts, composer-mention-wire insertCitationAnchor, citation-model for the draft store); ConversationBody awaits the async insert. No user-visible behavior change; this page's claims about this source remain accurate.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"First-paint refactor: citation composition, selectors and anchor insertion now load lazily (quote-composition.ts, composer-mention-wire insertCitationAnchor, citation-model for the draft store); ConversationBody awaits the async insert. No user-visible behavior change; this page's claims about this source remain accurate.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"First-paint refactor: citation composition, selectors and anchor insertion now load lazily (quote-composition.ts, composer-mention-wire insertCitationAnchor, citation-model for the draft store); ConversationBody awaits the async insert. No user-visible behavior change; this page's claims about this source remain accurate.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"First-paint refactor: citation composition, selectors and anchor insertion now load lazily (quote-composition.ts, composer-mention-wire insertCitationAnchor, citation-model for the draft store); ConversationBody awaits the async insert. No user-visible behavior change; this page's claims about this source remain accurate.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"First-paint refactor: citation composition, selectors and anchor insertion now load lazily (quote-composition.ts, composer-mention-wire insertCitationAnchor, citation-model for the draft store); ConversationBody awaits the async insert. No user-visible behavior change; this page's claims about this source remain accurate.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"First-paint refactor: citation composition, selectors and anchor insertion now load lazily (quote-composition.ts, composer-mention-wire insertCitationAnchor, citation-model for the draft store); ConversationBody awaits the async insert. No user-visible behavior change; this page's claims about this source remain accurate.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"First-paint refactor: citation composition, selectors and anchor insertion now load lazily (quote-composition.ts, composer-mention-wire insertCitationAnchor, citation-model for the draft store); ConversationBody awaits the async insert. No user-visible behavior change; this page's claims about this source remain accurate.","inputs":["src-ui/src/hooks/useChatInput.ts"]}
+  ]
+}

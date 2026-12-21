@@ -1,0 +1,11 @@
+{
+  "revision": "464dd2b33d5f852936230dc0a759786e274be186",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"api.md changed only in the isolated repairs section (a grant from before the preview was last turned off is refused and revoked on the next tick). Citing pages' claims about other API families are unaffected.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"api.md changed only in the isolated repairs section (a grant from before the preview was last turned off is refused and revoked on the next tick). Citing pages' claims about other API families are unaffected.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"api.md changed only in the isolated repairs section (a grant from before the preview was last turned off is refused and revoked on the next tick). Citing pages' claims about other API families are unaffected.","inputs":["docs/reference/api.md"]}
+  ]
+}

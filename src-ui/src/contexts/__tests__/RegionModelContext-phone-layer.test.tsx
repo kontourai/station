@@ -1169,7 +1169,7 @@ describe('fragment navigation in the phone chat reader', () => {
   );
 
   test('Back and Forward keep the reader over a Project Settings fragment and section push', async () => {
-    const projectSettings = '/projects/example/edit';
+    const projectSettings = '/projects/example/settings';
     act(() => navigationStore.navigate(projectSettings, { dock: 'open' }));
     await openReader(true);
     act(() => screen.getByRole('link', { name: 'Jump to workspace' }).click());

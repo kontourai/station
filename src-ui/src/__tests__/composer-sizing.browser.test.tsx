@@ -33,8 +33,7 @@ const controls: Plugin = {
       'ComposerIconAction',
       'ComposerStopButton',
       'PortableDraftsMenu',
-      'FileMentionAutocomplete',
-      'SessionReferencePicker',
+      'MentionAutocomplete',
       'ComposerAttachmentStrip',
       'FileAttachmentInput',
       'SlashCommandSelector',
@@ -109,9 +108,10 @@ const composerFixture = `
           className="chat-dock__session-failure"
         />}
         <div id="transcript" className="chat-messages" style={{flex:'1 1 0',minHeight:0,overflow:'auto',overflowAnchor:'none'}}><div style={{height:3000}}>Transcript</div></div>
+        <ScrollToBottomButton shown onClick={noop} corner/>
         <output aria-label="Sent message" hidden={!sent}>{sent}</output>
         <output aria-label="Model selection focus" hidden={!selection}>{selection}</output>
-        <ChatInputArea sendFailureNotice={window.sendFailureNotice} activity={<><AgentScheduleNotes conversationId="fixture" refreshKey="settled"/><ScrollToBottomButton onClick={noop}/></>} agentSlug="station" sessionId="fixture" input={input} textareaRef={textareaRef} attachments={[]} disabled={false} turnInFlight={!!busy} busyFollowUp={busy} busySteeringKind="native" busySteeringUnavailableReason={busy==='queue' ? 'The engine is finishing this turn.' : undefined} onQueueFollowUp={busy ? async()=>{setSent('queue');setInput('')} : undefined} modelSupportsAttachments={false} fontSize={14} dockHeight={600} apiBase="http://station.test" canModelSelect={models.length>0} availableModels={phoneBoard ? [opus] : models} modelFavoriteCatalog={phoneBoard ? [opus, ...otherModels] : undefined} agentLabel={phoneBoard ? 'Coder' : undefined} executionEngineLabel={phoneBoard ? 'Claude Code' : undefined} modelAgentChoices={phoneBoard ? {agents,onSelect:noop} : undefined} modelAgentSlug={phoneBoard ? 'coder-0' : undefined} currentModel={models.length ? model : undefined} currentModelSource={window.composerFixtureReset ? 'session override' : undefined} acpSessionModes={modes} acpCurrentModeId={sessionMode} onAcpSessionModeChange={setSessionMode} modelQuery={pickerOpen ? '' : null} commandQuery={null} slashCommands={[]} onInputChange={setInput} onSend={async(intent)=>{setSent(intent??input);setInput('')}} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={(choice)=>{setSelection(document.activeElement===textareaRef.current ? 'draft focused' : 'draft blurred');setModel(choice.id);setPickerOpen(false)}} onModelReset={noop} onModelClose={()=>setPickerOpen(false)} onModelOpen={()=>setPickerOpen(true)} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={()=>setPickerOpen(false)}/>
+        <ChatInputArea sendFailureNotice={window.sendFailureNotice} activity={<AgentScheduleNotes conversationId="fixture" refreshKey="settled"/>} agentSlug="station" sessionId="fixture" input={input} textareaRef={textareaRef} attachments={[]} disabled={false} turnInFlight={!!busy} busyFollowUp={busy} busySteeringKind="native" busySteeringUnavailableReason={busy==='queue' ? 'The engine is finishing this turn.' : undefined} onQueueFollowUp={busy ? async()=>{setSent('queue');setInput('')} : undefined} modelSupportsAttachments={false} fontSize={14} dockHeight={600} apiBase="http://station.test" canModelSelect={models.length>0} availableModels={phoneBoard ? [opus] : models} modelFavoriteCatalog={phoneBoard ? [opus, ...otherModels] : undefined} agentLabel={phoneBoard ? 'Coder' : undefined} executionEngineLabel={phoneBoard ? 'Claude Code' : undefined} modelAgentChoices={phoneBoard ? {agents,onSelect:noop} : undefined} modelAgentSlug={phoneBoard ? 'coder-0' : undefined} currentModel={models.length ? model : undefined} currentModelSource={window.composerFixtureReset ? 'session override' : undefined} acpSessionModes={modes} acpCurrentModeId={sessionMode} onAcpSessionModeChange={setSessionMode} modelQuery={pickerOpen ? '' : null} commandQuery={null} slashCommands={[]} onInputChange={setInput} onSend={async(intent)=>{setSent(intent??input);setInput('')}} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={(choice)=>{setSelection(document.activeElement===textareaRef.current ? 'draft focused' : 'draft blurred');setModel(choice.id);setPickerOpen(false)}} onModelReset={noop} onModelClose={()=>setPickerOpen(false)} onModelOpen={()=>setPickerOpen(true)} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={()=>setPickerOpen(false)}/>
         </div>
       </ChatWorkspacePreviewContext.Provider>;
     }
@@ -258,7 +258,7 @@ test.each([
 test.each([
   {
     needsApproval: false,
-    name: 'scheduled check-back shares the activity row with Scroll to bottom',
+    name: 'scheduled check-back keeps its row under Scroll to bottom',
   },
   {
     needsApproval: true,
@@ -326,9 +326,14 @@ test.each([
           const scroll = (await page
             .getByRole('button', { name: 'Scroll to bottom' })
             .boundingBox())!;
-          expect(scroll.y).toBeLessThan(noteBox.y + noteBox.height);
-          expect(scroll.y + scroll.height).toBeGreaterThan(noteBox.y);
-          expect(scroll.x).toBeGreaterThan(noteBox.x + noteBox.width);
+          // The note has the composer's row; the control floats in the
+          // transcript's corner above it and takes none of that row.
+          const log = (await page.locator('#transcript').boundingBox())!;
+          expect(scroll.y + scroll.height).toBeLessThanOrEqual(noteBox.y);
+          expect(scroll.y + scroll.height).toBeLessThanOrEqual(
+            log.y + log.height,
+          );
+          expect(scroll.y).toBeGreaterThanOrEqual(log.y);
         }
         expect(
           await page.evaluate(

@@ -138,6 +138,13 @@
       "configKey": "logLevel"
     },
     {
+      "id": "project-sharing",
+      "label": "Project sharing with local accounts",
+      "scope": "station",
+      "section": "system",
+      "route": "/settings?view=system&highlight=project-sharing"
+    },
+    {
       "id": "local-accounts",
       "label": "Accounts and sign-in",
       "help": "Set up sign-in for invited people and manage their accounts.",
@@ -297,6 +304,13 @@
       "scope": "station",
       "section": "browser-devices",
       "route": "/settings?view=browser-devices&highlight=device-setup"
+    },
+    {
+      "id": "computer-access",
+      "label": "Computer access",
+      "scope": "station",
+      "section": "computer-access",
+      "route": "/settings?view=computer-access&highlight=computer-access"
     },
     {
       "id": "device-hosts",
@@ -793,24 +807,6 @@
       "section": "chat",
       "route": "/settings?view=chat&highlight=smooth-answer-reveal",
       "configKey": "featureSettings"
-    },
-    {
-      "id": "chat-show-reasoning",
-      "label": "Show reasoning",
-      "help": "Chat messages in your interface include the model’s reasoning steps.",
-      "scope": "account",
-      "section": "chat",
-      "route": "/settings?view=chat&highlight=chat-show-reasoning",
-      "configKey": "chatShowReasoning"
-    },
-    {
-      "id": "chat-show-tool-details",
-      "label": "Show tool details",
-      "help": "Tool calls in chat in your interface can be expanded to read their arguments and results.",
-      "scope": "account",
-      "section": "chat",
-      "route": "/settings?view=chat&highlight=chat-show-tool-details",
-      "configKey": "chatShowToolDetails"
     },
     {
       "id": "show-estimated-costs",

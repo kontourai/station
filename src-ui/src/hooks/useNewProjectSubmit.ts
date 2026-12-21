@@ -7,6 +7,7 @@ import {
 } from '@kontourai/station-sdk';
 import { type FormEvent, useEffect, useRef } from 'react';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import { toastStore } from '../contexts/ToastContext';
 import {
   bindProjectContinuation,
   PROJECT_CONTINUATION_PARAM,
@@ -14,6 +15,7 @@ import {
 } from '../lib/continue-in-project';
 import { userFacingErrorMessage } from '../utils/errorText';
 import { describeStationFailure } from '../utils/stationFailure';
+import { useIsMobile } from './useIsMobile';
 import { useProjectCreationRecovery } from './useProjectCreationRecovery';
 import { useProjectDraftState } from './useProjectDraftState';
 
@@ -86,10 +88,15 @@ interface UseNewProjectSubmitOptions {
     name: string;
     slug: string;
   }) => Promise<ProjectNameConflict | null>;
+  /**
+   * Opens the created Project. Resolves `true` when the destination does not
+   * itself say the Project exists (a chat draft, a settings section), so a
+   * "Project created" toast confirms it there.
+   */
   onComplete: (
     slug: string,
     startIntent?: ProjectStartIntent,
-  ) => void | Promise<void>;
+  ) => boolean | undefined | Promise<boolean | undefined>;
 }
 
 function wasCreating(creating: boolean, error: unknown): boolean {
@@ -121,6 +128,7 @@ export function useNewProjectSubmit({
   verifySlugAvailability,
   onComplete,
 }: UseNewProjectSubmitOptions) {
+  const phone = useIsMobile();
   const authority = useHostRequestAuthorityScope();
   const recoveryKey =
     authority &&
@@ -342,9 +350,14 @@ export function useNewProjectSubmit({
       if (authority && project.continuationId && project.id)
         bindProjectContinuation(authority, project.continuationId, project.id);
 
-      if (project.startIntent && project.startIntent !== 'workspace')
-        await onComplete(project.slug, project.startIntent);
-      else await onComplete(project.slug);
+      const announce =
+        project.startIntent && project.startIntent !== 'workspace'
+          ? await onComplete(project.slug, project.startIntent)
+          : await onComplete(project.slug);
+      // The Overview's ready card is its confirmation; a toast there, or on a
+      // phone, would sit on the cards' actions.
+      if (announce && !phone)
+        toastStore.show('Project created', undefined, 6000);
       if (project.creationRequestId) recovery.clear(project.creationRequestId);
       setCreatedProject(null);
       return true;

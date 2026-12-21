@@ -195,7 +195,6 @@ function TranscriptHarness({ session }: { session: ChatSession }) {
       suppressStreamingRow={transcript.openTurnProjected}
       fontSize={13}
       showReasoning={false}
-      showToolDetails={false}
     />
   );
 }
@@ -238,7 +237,9 @@ function rowFor(details: HTMLElement, labelStart: string): HTMLElement {
     .getAllByText((content, element) =>
       Boolean(
         element?.classList.contains('tool-call__label') &&
-          content.startsWith(labelStart),
+          // The whole label: a described command shows its command in a
+          // nested, quieter span.
+          (element.textContent ?? content).startsWith(labelStart),
       ),
     )
     .at(0);

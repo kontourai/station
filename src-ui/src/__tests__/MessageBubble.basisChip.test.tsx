@@ -184,7 +184,6 @@ function renderTranscript(
           agents={[]}
           chatFontSize={14}
           showReasoning={false}
-          showToolDetails={false}
           onCopy={() => {}}
         />
       )),
@@ -252,7 +251,6 @@ describe('MessageBubble answer Basis chip', () => {
           agents={[]}
           chatFontSize={14}
           showReasoning={false}
-          showToolDetails={false}
           onCopy={() => {}}
         />
       );

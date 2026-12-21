@@ -29,6 +29,13 @@ export {
   resolveProjectLayoutRendererKind,
 } from '@kontourai/station-contracts/layout';
 
+// Retained Coding layouts still own identity for layout-bound workspace panes.
+export function findWorkspacePaneHostLayout(
+  layouts: readonly { slug: string; type?: string }[] | undefined,
+) {
+  return layouts?.find((layout) => layout.type === 'coding');
+}
+
 /**
  * The layout's declaration, as the shell reads it: the contracts reader
  * (`layoutPresentationDeclaration`), which owns the withheld and legacy

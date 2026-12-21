@@ -24,7 +24,7 @@ import{PreviewProvider}from'./src-ui/src/contexts/PreviewContext';
 const scope={apiBase:'http://station.test',authorityKey:'owner-a',isCurrent:()=>true};
 setClientCredentialResolver(()=>({origin:scope.apiBase,requestAuthority:scope}));
 const base={attachments:[],disabled:false,turnInFlight:false,modelSupportsAttachments:true,fontSize:14,dockHeight:500,canModelSelect:false,availableModels:[],modelQuery:null,commandQuery:null,slashCommands:[],onCancel:()=>{},onClearInput:()=>{},onRemoveAttachment:()=>{},onClearAttachments:()=>{},onModelSelect:()=>{},onModelReset:()=>{},onModelClose:()=>{},onModelOpen:()=>{},onModelRuntimeOptionChange:()=>{},onApprovalModeChange:()=>{},onCommandSelect:async()=>{},onCommandClose:()=>{},onHistoryUp:()=>{},onHistoryDown:()=>{},updateFromInput:()=>{},closeAll:()=>{}};
-function App(){const[drafts,setDrafts]=useState({one:'',two:'second draft'});const[session,setSession]=useState('one');const input=drafts[session];const ref=createRef();const change=value=>setDrafts(old=>({...old,[session]:value}));return <main><nav><button onClick={()=>setSession('one')}>First chat</button><button onClick={()=>setSession('two')}>Second chat</button></nav><ChatInputArea {...base} sessionId={session} input={input} textareaRef={ref} workingDirectory="/repo/project" mentionProjectSlug="project" mentionRequestScope={scope} mentionAuthority="station-stable" onInputChange={change} onSend={async()=>{}} /></main>}
+function App(){const[drafts,setDrafts]=useState({one:'',two:'second draft'});const[session,setSession]=useState('one');const input=drafts[session];const ref=createRef();const change=value=>setDrafts(old=>({...old,[session]:value}));return <main><nav><button onClick={()=>setSession('one')}>First chat</button><button onClick={()=>setSession('two')}>Second chat</button></nav><ChatInputArea {...base} sessionId={session} activeConversationId={'conversation-'+session} input={input} textareaRef={ref} {...(location.hash==='#no-project'?{}:{workingDirectory:'/repo/project',mentionProjectSlug:'project'})} mentionRequestScope={scope} mentionAuthority="station-stable" onInputChange={change} onSend={async()=>{}} /></main>}
 createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><PreviewProvider><App/></PreviewProvider></QueryClientProvider>);`,
       },
       bundle: true,
@@ -44,7 +44,7 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
     await build({
       stdin: {
         contents:
-          '@import "./src-ui/src/index.css";@import "./src-ui/src/components/chat/chat.css";@import "./src-ui/src/components/control-surfaces.css";main{margin-top:280px}',
+          '@import "./src-ui/src/index.css";@import "./src-ui/src/components/chat/chat.css";@import "./src-ui/src/components/control-surfaces.css";@import "./src-ui/src/components/chat/MentionAutocomplete.css";@import "./src-ui/src/components/chat/ComposerMentionChips.css";main{margin-top:280px}',
         resolveDir: ROOT,
         loader: 'css',
       },
@@ -65,10 +65,41 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
   ).outputFiles[0].text;
 });
 
-async function mount(page: Page) {
+const eligible = { eligible: true, visibility: 'personal-private' };
+const hostedRefusal = {
+  eligible: false,
+  reason: 'destination-visibility-unavailable',
+};
+
+async function mount(
+  page: Page,
+  {
+    chats = [],
+    hash = '',
+  }: {
+    /** The conversation inventory the `@` menu's Chats group reads. */
+    chats?: Array<Record<string, unknown>>;
+    hash?: string;
+  } = {},
+) {
   await page.route(
     'http://station.test/api/**',
     rejectUnexpectedFixtureRequest,
+  );
+  await page.route(/^http:\/\/station\.test\/api\/conversations\?/, (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        data: { items: chats, hasMore: false },
+      }),
+    }),
+  );
+  await page.route('http://station.test/api/conversations/search**', (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: [], instances: [] }),
+    }),
   );
   const alpha = { name: 'alpha.ts', path: 'src/alpha.ts', type: 'file' };
   const folder = {
@@ -94,7 +125,7 @@ async function mount(page: Page) {
   await page.route('http://station.test/', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' }),
   );
-  await page.goto('http://station.test/');
+  await page.goto(`http://station.test/${hash}`);
   await page.addStyleTag({ content: stylesheet });
   await page.addScriptTag({ content: script });
 }
@@ -108,7 +139,7 @@ test('keyboard-selects a scoped mention and preserves it across mounted chat swi
   await composer.click();
   await composer.pressSequentially('Review @src');
   await expect(
-    page.getByRole('listbox', { name: 'Files and folders' }),
+    page.getByRole('listbox', { name: 'Mention a file or chat' }),
   ).toBeVisible();
   await composer.press('ArrowDown');
   await composer.press('ArrowDown');
@@ -140,7 +171,7 @@ test('the mention picker opens above a phone composer without being clipped', as
   await expect(options).toHaveCount(3);
   // It opens above the composer capsule, not inside it pushing the input down.
   const listBox = await page
-    .getByRole('listbox', { name: 'Files and folders' })
+    .getByRole('listbox', { name: 'Mention a file or chat' })
     .boundingBox();
   const capsuleBox = await page.locator('.chat-input__capsule').boundingBox();
   expect(listBox && capsuleBox).toBeTruthy();
@@ -166,7 +197,7 @@ test('pressing inside the mention list keeps it open, and refocusing reopens it 
   await page.setViewportSize({ width: 390, height: 844 });
   await mount(page);
   const composer = page.getByRole('textbox');
-  const list = page.getByRole('listbox', { name: 'Files and folders' });
+  const list = page.getByRole('listbox', { name: 'Mention a file or chat' });
   await composer.click();
   await composer.pressSequentially('Review @src');
   await expect(list).toBeVisible();
@@ -187,7 +218,7 @@ test('a click refocus reopens the mention list only when the caret lands in the 
   await page.setViewportSize({ width: 390, height: 844 });
   await mount(page);
   const composer = page.getByRole('textbox');
-  const list = page.getByRole('listbox', { name: 'Files and folders' });
+  const list = page.getByRole('listbox', { name: 'Mention a file or chat' });
   const away = page.getByRole('button', { name: 'First chat' });
   await composer.click();
   await composer.pressSequentially('@src');
@@ -219,4 +250,112 @@ test('a click refocus reopens the mention list only when the caret lands in the 
       ),
   );
   await expect(list).toHaveCount(0);
+});
+
+const earlierWork = {
+  id: 'earlier-conversation',
+  title: 'Earlier work on the release checklist',
+  projectSlug: 'other-project',
+  updatedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+  referenceEligibility: eligible,
+};
+
+for (const width of [390, 1440])
+  for (const theme of ['light', 'dark'] as const)
+    test(`#6606: @ lists Files and Chats, keyboard-selects a chat, and its chip opens or removes it at ${width}px ${theme}`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 844 });
+      await mount(page, { chats: [earlierWork] });
+      await page.evaluate(
+        (value) => document.documentElement.setAttribute('data-theme', value),
+        theme,
+      );
+      const composer = page.getByRole('textbox');
+      await composer.click();
+      await composer.pressSequentially('See @');
+      const menu = page.getByRole('listbox', {
+        name: 'Mention a file or chat',
+      });
+      const files = menu.getByRole('group', { name: 'Files' });
+      const chats = menu.getByRole('group', { name: 'Chats' });
+      await expect(files.getByRole('option')).toHaveCount(3);
+      const chat = chats.getByRole('option', { name: /Earlier work/ });
+      await expect(chat).toBeVisible();
+      await expect(chat).toContainText('other-project · 3h ago');
+      const box = (await chat.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(40);
+      await page.screenshot({
+        path: testInfo.outputPath(`mention-menu-${width}-${theme}.png`),
+        fullPage: true,
+      });
+      for (let step = 0; step < 3; step += 1) await composer.press('ArrowDown');
+      await expect(chat).toHaveAttribute('aria-selected', 'true');
+      await composer.press('Enter');
+      await expect(composer).toHaveValue(
+        'See ↗Earlier work on the release checklist ',
+      );
+      await expect(composer).toBeFocused();
+      const chips = page.getByRole('list', { name: 'Composer references' });
+      const open = chips.getByRole('link', {
+        name: 'Open chat Earlier work on the release checklist',
+      });
+      await expect(open).toHaveAttribute(
+        'href',
+        '/?surface=chat&session=earlier-conversation',
+      );
+      const remove = chips.getByRole('button', {
+        name: 'Remove chat Earlier work on the release checklist',
+      });
+      for (const control of [open, remove]) {
+        const controlBox = (await control.boundingBox())!;
+        expect(controlBox.height).toBeGreaterThanOrEqual(44);
+        expect(controlBox.width).toBeGreaterThanOrEqual(44);
+      }
+      await page.screenshot({
+        path: testInfo.outputPath(`mention-chip-${width}-${theme}.png`),
+        fullPage: true,
+      });
+      await remove.click();
+      await expect(composer).toHaveValue('See  ');
+      await expect(chips).toHaveCount(0);
+    });
+
+test('#6606: a chat with no project folder gets the Chats group alone', async ({
+  page,
+}) => {
+  // Desktop width: the phone composer's placeholder stays one line and does
+  // not name `@`.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await mount(page, { chats: [earlierWork], hash: '#no-project' });
+  const composer = page.getByRole('textbox');
+  await expect(composer).toHaveAttribute(
+    'placeholder',
+    'Type a message — @ to mention, / for commands…',
+  );
+  await composer.click();
+  await composer.pressSequentially('@release');
+  const menu = page.getByRole('listbox', { name: 'Chats' });
+  await expect(
+    menu.getByRole('option', { name: /Earlier work/ }),
+  ).toBeVisible();
+  await expect(menu.getByRole('group', { name: 'Files' })).toHaveCount(0);
+  await composer.press('Enter');
+  await expect(composer).toHaveValue('↗Earlier work on the release checklist ');
+});
+
+test('#6606: a Station that marks every chat ineligible (hosted) offers files only', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mount(page, {
+    chats: [{ ...earlierWork, referenceEligibility: hostedRefusal }],
+  });
+  const composer = page.getByRole('textbox');
+  await composer.click();
+  await composer.pressSequentially('@');
+  const menu = page.getByRole('listbox', { name: 'Files and folders' });
+  await expect(menu.getByRole('option')).toHaveCount(3);
+  await expect(page.getByRole('group', { name: 'Chats' })).toHaveCount(0);
+  await expect(page.getByText(/Earlier work/)).toHaveCount(0);
 });

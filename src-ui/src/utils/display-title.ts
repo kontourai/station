@@ -1,3 +1,5 @@
+import { automationRunPromptName } from '@kontourai/station-contracts/conversation-title';
+
 /**
  * The ambient context prefix a sent prompt may carry (the timezone context
  * provider's `[Timezone: America/Denver]`), stripped before the prompt is
@@ -19,7 +21,8 @@ const SYSTEM_EVENT_MARKER = /^\s*\[SYSTEM_EVENT\]/;
 /** A chat title from a sent prompt; empty when the prompt names nothing. */
 export function displayTitleFromPrompt(prompt: string): string {
   if (SYSTEM_EVENT_MARKER.test(prompt)) return '';
-  return prompt
+  // An Automation run's framed prompt is titled by the automation it names.
+  return (automationRunPromptName(prompt) ?? prompt)
     .replace(AMBIENT_PREAMBLE, '')
     .replace(/\s+/g, ' ')
     .trim()

@@ -1,0 +1,7 @@
+{
+  "revision": "ce6fce865638765bc1a578f2e566de9e6bc99a42",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Merged #6606's @ chats copy with main's file facts (#6603/#6621): checked MentionAutocomplete.tsx keeps the host's file order and shows Files then Chats with disabled chat rows and visible reasons; chatMentionCandidates.ts ranks chat titles before message-search hits. Dropped the deleted FileMentionAutocomplete.tsx and SessionReferencePicker.tsx sources for their replacements. The # section from #6626 is unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/chat/FileMentionAutocomplete.tsx","src-ui/src/components/chat/SessionReferencePicker.tsx","src-ui/src/components/chat/composer-mentions.ts","src-ui/src/components/chat/chat.css","src-ui/src/components/chat/MentionAutocomplete.tsx","src-ui/src/components/chat/chatMentionCandidates.ts"]}
+  ]
+}

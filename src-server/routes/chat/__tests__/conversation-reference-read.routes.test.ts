@@ -245,7 +245,8 @@ describe('read_conversation admission', () => {
   test('the link the composer sends today admits a referenced chat in another Project (#5900)', async () => {
     // `conversationReferenceUrl` is the helper the composer's wire format
     // calls (`composer-mention-wire.ts`), so this is the exact link a person
-    // sends from "Reference chat…" or by dropping a chat on the composer.
+    // sends by choosing a chat from the `@` menu or dropping one on the
+    // composer.
     const link = `[Earlier](${conversationReferenceUrl('S1')})`;
     expect(link).toBe('[Earlier](/?surface=chat&session=S1)');
     const read = app(AGENT, [

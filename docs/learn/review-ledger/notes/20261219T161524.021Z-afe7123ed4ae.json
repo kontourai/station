@@ -1,0 +1,7 @@
+{
+  "revision": "22dbcd77f6dff466d656112d48fee8416f12290f",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"Re-checked the session-detail pane claims against MutableSessionDetail.tsx: currentActivity now reads the running tool's phrase (or 'Using <name>' when none applies); pane relationships, reads and navigation are unchanged.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/session-detail/MutableSessionDetail.tsx"]}
+  ]
+}

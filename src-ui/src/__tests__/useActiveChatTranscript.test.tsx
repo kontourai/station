@@ -1,7 +1,10 @@
 /** @vitest-environment jsdom */
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
-import { TURN_INTERRUPTED_MESSAGE } from '@kontourai/station-shared/runtime-event-projection';
+import {
+  TURN_INTERRUPTED_CONTINUE_PROMPT,
+  TURN_INTERRUPTED_MESSAGE,
+} from '@kontourai/station-shared/runtime-event-projection';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -74,13 +77,17 @@ import {
   recordSequencedLiveEvent,
   resetSequencedLiveEventsForTests,
 } from '../hooks/orchestration/sequencedLiveEvents';
+import { setStreamConnectionState } from '../hooks/orchestration/streamConnectionState';
 import {
   clearTranscriptWindowCache,
   readTranscriptWindow,
   transcriptWindowCacheKey,
 } from '../hooks/orchestration/transcriptWindowCache';
 import { handleTurnStartedEvent } from '../hooks/orchestration/turnHandlers';
-import { useActiveChatTranscript } from '../hooks/orchestration/useActiveChatTranscript';
+import {
+  HISTORY_TRANSPORT_RETRY_DELAYS_MS,
+  useActiveChatTranscript,
+} from '../hooks/orchestration/useActiveChatTranscript';
 import { buildOutgoingUserMessage } from '../hooks/useActiveChatSessions.helpers';
 
 const baseSession = {
@@ -2337,6 +2344,85 @@ describe('useActiveChatTranscript', () => {
       ['user', 'And now?', undefined],
     ]);
   });
+
+  test.each([
+    // Station's own restart reason: the continuation's marker says both.
+    [TURN_INTERRUPTED_MESSAGE, false],
+    // A reason Station does not write keeps its own row, with its text.
+    ['The host lost power.', true],
+  ])(
+    'an interruption notice folds into the Continue turn recorded right after it (%s)',
+    async (reason, noticeKept) => {
+      fetchWindow.mockResolvedValueOnce({
+        protocolVersion: 1,
+        watermark: 6,
+        hasMore: false,
+        events: [
+          event('e1', 'turn.started', {
+            turnId: 'turn-1',
+            prompt: 'Fix the build',
+          }),
+          event('e2', 'content.text-delta', {
+            turnId: 'turn-1',
+            delta: 'Half an answer',
+          }),
+          event('e3', 'session.state-changed', {
+            sessionId: 'thread-1',
+            from: 'running',
+            to: 'awaiting-approval',
+            reason,
+            sessionState: 'needs_input',
+            transitionReason: 'runtime_exit',
+            transitionSource: 'system_recovery',
+            interruptedTurnBoundary: {
+              boundaryId: 'boundary-1',
+              priorState: 'accepted',
+              providerTurnId: 'turn-1',
+              ownerId: 'owner-1',
+              boundaryCreatedAt: '2026-08-09T00:00:01.000Z',
+              boundaryUpdatedAt: '2026-08-09T00:00:01.000Z',
+            },
+          }),
+          event('e4', 'turn.started', {
+            turnId: 'turn-2',
+            prompt: TURN_INTERRUPTED_CONTINUE_PROMPT,
+            clientTurnId: 'continue-interrupted:boundary-1',
+            clientOrigin: {
+              version: 1,
+              actor: { kind: 'operator' },
+              reported: { surface: 'unknown' },
+            },
+          }),
+          event('e5', 'content.text-delta', {
+            turnId: 'turn-2',
+            delta: 'Nothing was pushed twice.',
+          }),
+          event('e6', 'turn.completed', { turnId: 'turn-2' }),
+        ],
+      });
+
+      const { result } = renderHook(() =>
+        useActiveChatTranscript(`http://fold-${noticeKept}.test`, baseSession),
+      );
+      await waitFor(() => expect(result.current.settled).toBe(true));
+      expect(
+        result.current.messages.map((message) => [
+          message.role,
+          message.content?.includes('[TURN_INTERRUPTED]')
+            ? 'notice'
+            : message.turnInterruptedContinuation
+              ? 'continue'
+              : message.content,
+        ]),
+      ).toEqual([
+        ['user', 'Fix the build'],
+        ['assistant', 'Half an answer'],
+        ...(noticeKept ? [['user', 'notice']] : []),
+        ['user', 'continue'],
+        ['assistant', 'Nothing was pushed twice.'],
+      ]);
+    },
+  );
 
   test('a row without a usable time keeps its place after the row before it', async () => {
     fetchWindow.mockResolvedValueOnce({
@@ -6666,5 +6752,174 @@ describe("useActiveChatTranscript: Station's continuation after a restart (#4512
       undefined,
     ]);
     view.unmount();
+  });
+});
+
+/*
+ * One failed read used to be reported at once and then stand: the window
+ * re-reads only on a history revision, so nothing asked again while the
+ * event stream reconnected, and the failure stayed over rows the stream was
+ * keeping current. `recovering` says a re-read is still coming, and callers
+ * report the failure only once it is false.
+ */
+describe('useActiveChatTranscript: a failed read is re-read before it is reported', () => {
+  const held = {
+    protocolVersion: 1,
+    watermark: 2,
+    hasMore: false,
+    events: [
+      event('e1', 'turn.started', { turnId: 't1', prompt: 'Held question' }),
+      event('e2', 'turn.completed', {
+        turnId: 't1',
+        outputText: 'Held answer',
+      }),
+    ],
+  };
+  const unreachable = () => new TypeError('Failed to fetch');
+  const refused = () =>
+    Object.assign(new Error('Service unavailable'), { status: 503 });
+  const settle = () => act(async () => vi.advanceTimersByTimeAsync(0));
+  const rows = (result: { current: { messages: { content: string }[] } }) =>
+    result.current.messages.map((message) => message.content);
+
+  beforeEach(() => {
+    resetSequencedLiveEventsForTests();
+    vi.clearAllMocks();
+    fetchWindow.mockReset();
+    recoveryBudget.clear();
+    fetchCapability.mockResolvedValue(true);
+    fetchConversationWindow.mockImplementation((...args: unknown[]) =>
+      fetchWindow(...args),
+    );
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test('a read that could not reach Station is read again, and nothing is reported while it is', async () => {
+    fetchWindow.mockRejectedValueOnce(unreachable()).mockResolvedValue(held);
+    const { result, unmount } = renderHook(() =>
+      useActiveChatTranscript('http://reread-once.test', baseSession),
+    );
+    await settle();
+    expect(result.current.error).toBeTruthy();
+    expect(result.current.recovering).toBe(true);
+    expect(fetchWindow).toHaveBeenCalledTimes(1);
+
+    await act(async () =>
+      vi.advanceTimersByTimeAsync(HISTORY_TRANSPORT_RETRY_DELAYS_MS[0]!),
+    );
+    expect(fetchWindow).toHaveBeenCalledTimes(2);
+    // The read that landed leaves no failure behind.
+    expect(result.current.error).toBeUndefined();
+    expect(result.current.recovering).toBe(false);
+    expect(rows(result)).toEqual(['Held question', 'Held answer']);
+    unmount();
+  });
+
+  test('re-reads stop after the ladder, and only then is the failure to be reported', async () => {
+    fetchWindow.mockImplementation(async () => {
+      throw unreachable();
+    });
+    const { result, unmount } = renderHook(() =>
+      useActiveChatTranscript('http://reread-spent.test', baseSession),
+    );
+    await settle();
+    for (const [index, delay] of HISTORY_TRANSPORT_RETRY_DELAYS_MS.entries()) {
+      expect(result.current.recovering).toBe(true);
+      await act(async () => vi.advanceTimersByTimeAsync(delay));
+      expect(fetchWindow).toHaveBeenCalledTimes(index + 2);
+    }
+    expect(result.current.error).toBeTruthy();
+    expect(result.current.recovering).toBe(false);
+
+    await act(async () => vi.advanceTimersByTimeAsync(10 * 60_000));
+    expect(fetchWindow).toHaveBeenCalledTimes(
+      HISTORY_TRANSPORT_RETRY_DELAYS_MS.length + 1,
+    );
+    unmount();
+  });
+
+  test('a failure Station answered with is reported at once while the stream is live: no re-read is coming', async () => {
+    const apiBase = 'http://reread-none.test';
+    setStreamConnectionState(apiBase, 'caught-up');
+    fetchWindow.mockImplementation(async () => {
+      throw refused();
+    });
+    const { result, unmount } = renderHook(() =>
+      useActiveChatTranscript(apiBase, baseSession),
+    );
+    await settle();
+    expect(result.current.error).toBeTruthy();
+    expect(result.current.recovering).toBe(false);
+    await act(async () => vi.advanceTimersByTimeAsync(10 * 60_000));
+    expect(fetchWindow).toHaveBeenCalledTimes(1);
+    unmount();
+  });
+
+  test('a refresh that failed while the stream reconnects keeps its rows, and is read again when the stream delivers', async () => {
+    const apiBase = 'http://reread-stream.test';
+    setStreamConnectionState(apiBase, 'caught-up');
+    fetchWindow.mockResolvedValueOnce(held);
+    const { result, unmount } = renderHook(() =>
+      useActiveChatTranscript(apiBase, baseSession),
+    );
+    await settle();
+    expect(rows(result)).toEqual(['Held question', 'Held answer']);
+
+    act(() => {
+      setStreamConnectionState(apiBase, 'interrupted');
+    });
+    fetchWindow.mockRejectedValueOnce(refused());
+    await act(async () => result.current.reload());
+    expect(result.current.error).toBeTruthy();
+    expect(result.current.recovering).toBe(true);
+    expect(rows(result)).toEqual(['Held question', 'Held answer']);
+    // Nothing is read while the stream is down: the reconnect is the retry.
+    await act(async () => vi.advanceTimersByTimeAsync(10 * 60_000));
+    expect(fetchWindow).toHaveBeenCalledTimes(2);
+    expect(result.current.recovering).toBe(true);
+
+    fetchWindow.mockResolvedValueOnce(held);
+    await act(async () => {
+      setStreamConnectionState(apiBase, 'receiving');
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(fetchWindow).toHaveBeenCalledTimes(3);
+    expect(result.current.error).toBeUndefined();
+    expect(result.current.recovering).toBe(false);
+    expect(rows(result)).toEqual(['Held question', 'Held answer']);
+    unmount();
+  });
+
+  test('a reconnect whose re-reads are refused too gives up once the stream has caught up', async () => {
+    const apiBase = 'http://reread-refused.test';
+    setStreamConnectionState(apiBase, 'interrupted');
+    fetchWindow.mockImplementation(async () => {
+      throw refused();
+    });
+    const { result, unmount } = renderHook(() =>
+      useActiveChatTranscript(apiBase, baseSession),
+    );
+    await settle();
+    expect(result.current.recovering).toBe(true);
+
+    await act(async () => {
+      setStreamConnectionState(apiBase, 'receiving');
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(fetchWindow).toHaveBeenCalledTimes(2);
+    // Still catching up: the read at caught-up is still to come.
+    expect(result.current.recovering).toBe(true);
+
+    await act(async () => {
+      setStreamConnectionState(apiBase, 'caught-up');
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(fetchWindow).toHaveBeenCalledTimes(3);
+    expect(result.current.error).toBeTruthy();
+    expect(result.current.recovering).toBe(false);
+    unmount();
   });
 });

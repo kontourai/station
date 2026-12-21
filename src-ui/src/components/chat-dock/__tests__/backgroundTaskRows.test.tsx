@@ -673,7 +673,7 @@ test('on a peer Station a card reads that Station and never invokes host-only ch
       }),
     ],
   });
-  expect(screen.getAllByText('Via Receiver')).toHaveLength(2);
+  expect(screen.getAllByText('Receiver')).toHaveLength(2);
   const stops = screen.getAllByRole('button', { name: 'Stop' });
   expect(stops).toHaveLength(2);
   for (const stop of stops) {

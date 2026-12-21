@@ -94,7 +94,9 @@
 
     "src-ui/src/app-shell/route-view-transition-start.ts",
 
-    "src-ui/src/lib/component-motion.ts"
+    "src-ui/src/lib/component-motion.ts",
+
+    "src-server/services/computer/computer-access-service.ts"
   ],
 
   "checks": []

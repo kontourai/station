@@ -1,0 +1,7 @@
+{
+  "revision": "ea16206a1802b14b6d4d8a4583f395445a9f73ce",
+
+  "notes": [
+    {"path":"docs/guides/visual-assistance.md","note":"Checked: ComposerActionsMenu.tsx only draws the Mention row's @ hint with Keycap instead of a raw kbd; Ask about a screen from + is unchanged.","inputs":["docs/guides/visual-assistance.md","src-ui/src/components/chat-dock/ComposerActionsMenu.tsx"]}
+  ]
+}

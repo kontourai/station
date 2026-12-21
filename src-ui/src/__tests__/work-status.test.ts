@@ -15,6 +15,7 @@ import {
   createDefaultChatState,
 } from '../contexts/active-chats-state';
 import { formatDuration } from '../utils/relativeTime';
+import { loadToolNameWords } from '../utils/tool-name-words';
 import { partitionHomeWorkItems } from '../views/home/home-lane-model';
 import { loadHomeTaskStatus } from '../views/home/home-task-status-loader';
 import {
@@ -194,6 +195,28 @@ describe('the status ladder, from real server summaries', () => {
       lane: 'running',
       line: 'Working · Bash · 1m 12s',
     });
+  });
+
+  it('names an engine built-in or another server’s running tool in words', async () => {
+    // The phrase tables load after first paint.
+    await loadToolNameWords();
+    const running = (name: string) => {
+      const activity = RUNNING_TOOL.conversationActivity!;
+      return statusOf({
+        ...RUNNING_TOOL,
+        conversationActivity: {
+          ...activity,
+          runningTools: activity.runningTools!.map((tool) => ({
+            ...tool,
+            name,
+          })),
+        },
+      }).line;
+    };
+    expect(running('TodoWrite')).toBe('Working · Updating the plan · 1m 12s');
+    expect(running('mcp__github__create_issue')).toBe(
+      'Working · Creating issue · 1m 12s',
+    );
   });
 
   it('counts reported child work ahead of the tool line', () => {
@@ -813,6 +836,9 @@ describe('status facts for chat, task and merged rows', () => {
         agentLabel: 'Task',
         taskSessionId: undefined,
       });
+      // The fact Home shows to tell Tasks named alike apart.
+      expect(row.facts?.taskCreatedAt).toBe(task.createdAt);
+      expect(task.createdAt).toBeTruthy();
       expect(workStatus(row.item, NOW, row.facts)).toMatchObject({
         line,
         lane,

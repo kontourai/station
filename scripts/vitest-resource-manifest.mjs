@@ -372,6 +372,17 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // `.github/workflows/bubblewrap-kernel.yml` installs bubblewrap and fails
   // unless the legs pinned in scripts/required-test-profiles.json passed.
   'src-server/security/confinement/__tests__/bubblewrap.process.test.ts',
+  // #6019 S4: an in-process pinned-host Station (real TLS listener and
+  // enrollment routes) and real children under the production confinement
+  // for this host (Seatbelt or bubblewrap), each bounded by a deadline and
+  // an output cap; skips loudly where neither applies.
+  'src-server/security/confinement/__tests__/host-trust-confinement.process.test.ts',
+  // #6019 S3: real children (an environment-dumping script) started through
+  // production spawn sites (git, in-process PTY and command terminals, the
+  // vended bash tool, stdio MCP, the Claude and Codex engine spawns, a
+  // Project's Veritas CLI, the plugin draft build worker), with a runtime
+  // launch tracer patched over child_process and worker_threads for each case.
+  'src-server/security/__tests__/spawn-environment-absence.process.test.ts',
   // The stale-session reaper case spawns one short-lived Node child to obtain
   // a pid that has exited.
   'src-server/security/confinement/__tests__/seatbelt.test.ts',
@@ -798,6 +809,11 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // suite's fixture ledger, with the real docs-freshness decision script,
   // the real check and the real record command. Bounded single-shot children.
   'scripts/__tests__/prepush-docs-freshness.process.test.ts',
+  // #6676: runs the real pre-push hook through `git push` over an SSH remote
+  // address whose `ssh` is a local stand-in that hangs up on an idle client,
+  // with the real pass-record steps and the checks stubbed. Bounded
+  // single-shot children; one push waits 3 s on purpose.
+  'scripts/__tests__/prepush-pass-record.process.test.ts',
   // #3101 slice F: runs the fixture policy's real main() as a child process
   // against a small real Git graph (merge base versus main's tip).
   'scripts/__tests__/test-fixture-policy.process.test.ts',
@@ -1840,6 +1856,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-ui/src/__tests__/local-restart-notice.browser.test.tsx',
   // Owns Chromium to render Project brief, memory, models and usage (#5062).
   'src-ui/src/__tests__/project-coordination-settings.browser.test.tsx',
+  'src-ui/src/__tests__/TaskProjectLayouts.browser.test.tsx',
   // Owns Chromium and a local HTTP fixture for SW offline reload and real IndexedDB.
   'src-ui/src/__tests__/offline-reading.browser.test.ts',
   // Owns Chromium and a local HTTP fixture for strict-durability IndexedDB custody.
@@ -1978,6 +1995,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-ui/src/__tests__/ChatDockHeaderMoreMenu.layering.test.tsx',
   // Chromium renders the routed Agent surfaces and measures the phone controls.
   'src-ui/src/__tests__/first-release-s1.browser.test.tsx',
+  // #6067: Chromium mounts the Agent editor's Tools tab over the server's own
+  // Station tools read, to walk the row and measure its phone targets.
+  'src-server/routes/agents/__tests__/agent-station-tools.browser.test.ts',
   // Chromium hit-testing of the framed mobile detail sheet between a fixed
   // toolbar and dock.
   'src-ui/src/__tests__/SplitPaneLayout.mobileSheet-geometry.test.tsx',

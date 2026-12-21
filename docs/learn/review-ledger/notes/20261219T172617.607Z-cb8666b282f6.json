@@ -1,0 +1,7 @@
+{
+  "revision": "a83bceaa75a4251c9e964c3e44767c82f51349af",
+
+  "notes": [
+    {"path":"docs/reference/config.md","note":"Locality sentence: the browser purpose mints only the launcher UI-bootstrap token (host-enrollment-routes.ts browser branch, UiBootstrapCapabilities.mint('launcher')).","inputs":["docs/reference/config.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

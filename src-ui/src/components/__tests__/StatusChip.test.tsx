@@ -26,11 +26,11 @@ describe('StatusChip', () => {
     },
   );
 
-  test('shows the static work mark in place of the tone dot', () => {
+  test('shows the moving work mark in place of the tone dot', () => {
     render(<StatusChip workStatus="Working">Working</StatusChip>);
     const chip = screen.getByText('Working');
     const mark = chip.querySelector('[data-kind="working"]');
-    expect(mark?.getAttribute('data-animate')).toBe('false');
+    expect(mark?.getAttribute('data-animate')).toBe('true');
     expect(mark?.getAttribute('aria-hidden')).toBe('true');
     expect(chip.querySelector('.status-pill__dot')).toBeNull();
   });

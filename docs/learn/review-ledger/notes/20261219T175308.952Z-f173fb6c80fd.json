@@ -1,0 +1,7 @@
+{
+  "revision": "881e054ab060d28a4e158087c3f6e712dd2f44f6",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Re-checked glossary entries citing the contracts reference: the added contracts paragraph documents engine display names and ToolSearch folding; the Working status example remains accurate.","inputs":["docs/glossary.md","docs/reference/contracts.md"]}
+  ]
+}

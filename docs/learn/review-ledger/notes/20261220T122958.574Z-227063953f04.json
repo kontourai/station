@@ -1,0 +1,7 @@
+{
+  "revision": "bc1bcf594674a5b5840e37d8726e7a494f7597ac",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"The api.md change adds Library uploads to what DELETE /api/projects/:slug removes and the preview counts, and says a conflicting Delete keeps them. Checked this guide's api.md references; its deletion mentions are about artifact storage and slices, not Project deletion, so nothing changes.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]}
+  ]
+}

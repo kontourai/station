@@ -1,0 +1,7 @@
+{
+  "revision": "750ef280965afba1e12485355a2cfec9bd28d93a",
+
+  "notes": [
+    {"path":"docs/user/html-replies.md","note":"Added citing visual reply text after interaction (gesture-gated in the proxy and HtmlReply) and the iOS tap-first note from the iOS 27.2 simulator run; other claims unchanged.","inputs":["docs/user/html-replies.md","src-ui/src/components/chat/HtmlReply.tsx","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

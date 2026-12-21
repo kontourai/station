@@ -52,6 +52,9 @@ vi.mock('../components/modals/UserDetailModal', () => ({
   UserDetailModal: () => null,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
+  useFeaturePreviewsQuery: () => ({
+    data: [{ id: 'station-fleet-dashboard', enabled: true }],
+  }),
   AuthStatusBadge: () => <p>Signed in</p>,
 }));
 vi.mock('../components/monitoring/InsightsDashboard', () => ({
@@ -156,6 +159,15 @@ test('project administration stays independent of Station management and withdra
   expect(screen.queryByText('Pending tool decisions')).toBeNull();
   expect(screen.getByText('Project rights')).toBeTruthy();
 });
+test('delegated runs are available without granting operator access', () => {
+  open('?section=usage');
+  click('Delegated runs');
+  expect(
+    screen.getByText('Connect to this Station to view delegated runs.'),
+  ).toBeTruthy();
+  expect(screen.queryByText('Across Stations')).toBeNull();
+});
+
 test('daily views filter, compare, persist and restore without exposing operator pages', () => {
   const page = open('?section=usage');
   expect(screen.queryByText('Breakdown')).toBeNull();

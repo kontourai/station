@@ -1,0 +1,7 @@
+{
+  "revision": "941de1bca618b6a87da16805cfecc9b387ab2142",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Removed the retired sheet's overlay, panel, header, footer, section toggle and entrance keyframes (BackgroundTasksSheet.tsx was deleted in #5718); the row and section rules the Agents pane renders are unchanged. placement.md already records the sheet as retired.","inputs":["src-ui/src/components/chat-dock/BackgroundTasksSheet.css"]}
+  ]
+}

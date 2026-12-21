@@ -27,6 +27,7 @@ import { agentMessageInput, stationTurnOrigin } from './agent-message-frame.js';
 import {
   type ConversationMessage,
   isStationRestartContinuationTurn,
+  isTurnInterruptedContinuationTurn,
   type MessagePart,
 } from './conversation-message.js';
 import {
@@ -149,7 +150,9 @@ export const TURN_COMPLETED_AFTER_INTERRUPTION_CODE =
 
 /**
  * What the chat's Continue sends after a restart interrupted a turn: an
- * ordinary turn from the person, in the same conversation.
+ * ordinary turn in the same conversation. The words are Station's, so the
+ * transcript shows the turn as a note (`turnInterruptedContinuation`), not
+ * as a message the person typed.
  */
 export const TURN_INTERRUPTED_CONTINUE_PROMPT =
   "Station restarted while you were working and your last turn was cut off. Before you continue, check what already happened: run `git status` and `git log` in the working directory, check the state of the Task's pull request and issue if this work has them, and look for background processes you started. Do not repeat a push, a pull request, a comment or any other action outside this working directory until you have confirmed it did not already happen. Then continue from where you stopped.";
@@ -1335,6 +1338,13 @@ function createRuntimeMessageProjection(
               stationRestartContinuation: true,
             };
           }
+          if (isTurnInterruptedContinuationTurn(ev)) {
+            const row = messages[messages.length - 1]!;
+            row.metadata = {
+              ...row.metadata,
+              turnInterruptedContinuation: true,
+            };
+          }
           userRowSender = undefined;
         }
         break;
@@ -1425,6 +1435,10 @@ function createRuntimeMessageProjection(
             // Same upsert-by-call-id rule as the ordinary path below.
             if (ev.toolName !== undefined) lateExisting.toolName = ev.toolName;
             if (ev.toolKind !== undefined) lateExisting.toolKind = ev.toolKind;
+            if (ev.toolTitle !== undefined)
+              lateExisting.toolTitle = ev.toolTitle;
+            if (ev.toolServerTitle !== undefined)
+              lateExisting.toolServerTitle = ev.toolServerTitle;
             if (ev.arguments !== undefined) lateExisting.args = ev.arguments;
             if (ev.spilledContent) lateExisting.contentThreadId = ev.threadId;
             markLateBoundContent(lateExisting);
@@ -1436,6 +1450,10 @@ function createRuntimeMessageProjection(
             toolCallId: ev.toolCallId,
             toolName: ev.toolName,
             ...(ev.toolKind !== undefined ? { toolKind: ev.toolKind } : {}),
+            ...(ev.toolTitle !== undefined ? { toolTitle: ev.toolTitle } : {}),
+            ...(ev.toolServerTitle !== undefined
+              ? { toolServerTitle: ev.toolServerTitle }
+              : {}),
             args: ev.arguments,
             state: 'call',
             ...(ev.spilledContent ? { contentThreadId: ev.threadId } : {}),
@@ -1459,6 +1477,9 @@ function createRuntimeMessageProjection(
         if (existing) {
           if (ev.toolName !== undefined) existing.toolName = ev.toolName;
           if (ev.toolKind !== undefined) existing.toolKind = ev.toolKind;
+          if (ev.toolTitle !== undefined) existing.toolTitle = ev.toolTitle;
+          if (ev.toolServerTitle !== undefined)
+            existing.toolServerTitle = ev.toolServerTitle;
           if (ev.arguments !== undefined) existing.args = ev.arguments;
           if (ev.spilledContent) existing.contentThreadId = ev.threadId;
           markLateBoundContent(existing);
@@ -1471,6 +1492,10 @@ function createRuntimeMessageProjection(
           toolCallId: ev.toolCallId,
           toolName: ev.toolName,
           ...(ev.toolKind !== undefined ? { toolKind: ev.toolKind } : {}),
+          ...(ev.toolTitle !== undefined ? { toolTitle: ev.toolTitle } : {}),
+          ...(ev.toolServerTitle !== undefined
+            ? { toolServerTitle: ev.toolServerTitle }
+            : {}),
           args: ev.arguments,
           purpose: ev.purpose,
           state: 'call',

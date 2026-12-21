@@ -1,0 +1,7 @@
+{
+  "revision": "6750300631588c52e9d8838791810437a3f72fa8",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Rechecked the citations row after preview gating moved the native item and pill behind the preview: off means answers only from the floating Cite button without comments, as stated.","inputs":["docs/user/settings.md","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/chat/MessageBubble.tsx"]}
+  ]
+}

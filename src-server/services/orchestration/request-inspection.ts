@@ -17,7 +17,11 @@ import {
   isCardAnsweredRequestEvent,
 } from '@kontourai/station-shared/input-request';
 import { redactSecrets } from '@kontourai/station-shared/redaction';
-import { toolRequestFromPayload } from '@kontourai/station-shared/tool-request-preview';
+import {
+  toolRequestDisplayName,
+  toolRequestFromPayload,
+  toolRequestPreviewFromPayload,
+} from '@kontourai/station-shared/tool-request-preview';
 import { approvalContentBinding } from './event-content-spill.js';
 import type { EventStore } from './event-store.js';
 import { presentOpenRequest } from './request-presentation.js';
@@ -240,6 +244,11 @@ export function inspectRequestEvent(
       return unavailable();
     }
   }
+  // One bounded line each, the same reading the toast and card use.
+  const toolName = toolRequestDisplayName(
+    toolRequestFromPayload(event.payload).toolName,
+  );
+  const preview = toolRequestPreviewFromPayload(event.payload);
   return {
     state: 'open',
     reference,
@@ -247,21 +256,19 @@ export function inspectRequestEvent(
     provider: event.provider,
     requestType: event.requestType as 'approval' | 'permission',
     ...presentOpenRequest(event),
+    ...(toolName ? { toolName } : {}),
+    ...(preview ? { preview } : {}),
     ...(decisionBody ? { decisionBody } : {}),
     ...(event.guardianReason ? { guardianReason: event.guardianReason } : {}),
     openedAt: event.createdAt,
+    // Every choice the engine offers this viewer, session grants included
+    // (owner-chat-only ones were removed above). `cancel` is not a person's
+    // choice here.
     ...(allowedDecisions
       ? {
-          allowedDecisions: allowedDecisions
-            .filter(
-              (choice) =>
-                choice.decision === 'accept' || choice.decision === 'decline',
-            )
-            .map((choice) =>
-              choice.decision === 'accept'
-                ? { ...choice, label: 'Approve once' }
-                : choice,
-            ),
+          allowedDecisions: allowedDecisions.filter(
+            (choice) => choice.decision !== 'cancel',
+          ),
         }
       : {}),
     ...(allowedDecisions &&

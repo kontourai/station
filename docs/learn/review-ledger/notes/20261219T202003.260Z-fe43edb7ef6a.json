@@ -1,0 +1,7 @@
+{
+  "revision": "0caa328e5ab67a6cfd351dbe7e1ec845347fb136",
+
+  "notes": [
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked the ExactRequestInline.css change: only .exact-request__glyph and .exact-request__preview (the folded Chats-row summary line) move from 11px to the 12px label size. The capture shows the Inbox exact-approval row, which uses neither rule, so the image stays accurate.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/components/attention/ExactRequestInline.css"]}
+  ]
+}

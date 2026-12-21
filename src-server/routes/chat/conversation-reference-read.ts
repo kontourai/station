@@ -3,8 +3,8 @@
  * bounded, read-only transcript read behind the station-control
  * `read_conversation` tool.
  *
- * A person who references another conversation in a message (the composer's
- * "Reference chat…" action, or dropping a chat on the composer) sends a
+ * A person who references another conversation in a message (choosing a
+ * chat from the composer's `@` menu, or dropping a chat on the composer) sends a
  * link, `[label](/?surface=chat&session=<id>)`, built by
  * `conversationReferenceUrl` in `@kontourai/station-contracts/conversation-reference`
  * (`src-ui/src/components/chat/composer-mention-wire.ts`). Messages sent

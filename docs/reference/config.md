@@ -11,15 +11,18 @@ For usage context, see [docs/guides/agent-configuration.md](../guides/agent-conf
 
 ## Project brief and models
 
-With the `project-coordination` Feature Preview on,
-[ProjectConfig](../../packages/contracts/src/project.ts) also carries the
-Project brief and models (#5062, #5068): `goal` (one line, at most 200
-characters), `instructions` (at most 16,000 characters), `coordinatorEffort`
-(`low`, `medium` or `high`, for the Project's own chats; a new Project starts at
-`medium`), and `taskProviderId`, `taskModel` and `taskEffort` for Tasks it
-dispatches. `PUT /api/projects/:slug` drops each on `null` or blank text.
-`instructionsMigratedAt` records the one-time copy of legacy `project-rules.md`
-into `instructions`. See
+[ProjectConfig](../../packages/contracts/src/project.ts) holds `goal` (one line,
+up to 200 characters) and `instructions` (up to 16,000 characters). Every new
+Project Session can receive these fields. The operator saves them in
+**Project settings → General → Instructions for agents**. When the operator
+saves **Copy them here** or **Dismiss**, `legacyRulesResolution` records that
+choice. Older records can also carry `instructionsMigratedAt`. A creation-time
+stamp alone does not end legacy rules delivery.
+
+Saved `coordinatorEffort`, `taskProviderId`, `taskModel` and `taskEffort`
+choices apply with the `project-coordination` preview on. Clear these values in
+**Project settings → Chat defaults**. `PUT /api/projects/:slug` clears these
+fields and the brief fields on `null` or blank text. See
 [Project settings](../user/settings.md#project-brief-memory-and-models).
 
 ## Project tool defaults
@@ -479,7 +482,8 @@ or [owner-device standing](../security/remote-access-threat-model.md#owner-devic
 not from a caller-supplied query or the socket address alone. That locality is
 minted through local-grant secret possession or a qualifying same-machine
 UI-bootstrap exchange. With the `pinned-local-host` Feature Preview,
-[host enrollment](api.md#enroll-a-local-client-preview) mints it too. Pairing codes, access requests, operator credentials,
+[host enrollment](api.md#enroll-a-local-client-preview) mints it too; its
+`browser` purpose mints only the UI-bootstrap token. Pairing codes, access requests, operator credentials,
 and remote browser bootstrap do not by themselves earn it. UI-bootstrap keeps
 its distinct mint kind and does not gain the consent broker's local-grant
 approval authority.

@@ -4,7 +4,10 @@ import type {
   TelemetryTierChoices,
 } from '@kontourai/station-contracts/product-telemetry';
 import { PRODUCT_TELEMETRY_ACKNOWLEDGEMENT_PROTOCOL } from '@kontourai/station-contracts/product-telemetry';
-import type { ProjectMetadata } from '@kontourai/station-contracts/project';
+import type {
+  ProjectConfig,
+  ProjectMetadata,
+} from '@kontourai/station-contracts/project';
 import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
 import { SAFE_MODE_PATH } from '../app-shell/shellBootAdmission';
 import { useStationRoutesPreview } from '../components/connections/useStationRoutes';
@@ -32,6 +35,7 @@ import {
 import {
   PROJECT_OVERRIDABLE_APP_SETTING_KEYS,
   type ProjectOverridableAppSettingKey,
+  type ProjectSettingsOverrides,
 } from '@kontourai/station-contracts/project-settings-overrides';
 import {
   authenticatedFetch,
@@ -109,6 +113,7 @@ import { AgentDefaultsSection } from './settings/AgentDefaultsSection';
 import { AnswerSharesSection } from './settings/AnswerSharesSection';
 import { AutomationsSection } from './settings/AutomationsSection';
 import { BrowserDevicesSection } from './settings/BrowserDevicesSection';
+import { ComputerAccessSection } from './settings/ComputerAccessSection';
 import { DeviceHostsSection } from './settings/DeviceHostsSection';
 import {
   DIAGNOSTICS_SHARING_WARNING,
@@ -209,29 +214,6 @@ function fullAccessRefusal(reason: unknown): string | undefined {
 
 export const SETTINGS_SAVE_DEADLINE_MS = 30_000;
 
-/**
- * How long the save path waits for the saved project's record to be re-read
- * before clearing the override draft anyway.
- *
- * The write has already landed when this runs, so the wait only decides what
- * the row shows next. It is its own, much shorter deadline rather than a
- * second use of the save deadline above, and it must have one at all because
- * it runs AFTER the save deadline's race has been decided — a refetch that
- * never settles would otherwise leave `Save` spinning with nothing left to
- * wait for.
- *
- * What the timeout costs, stated honestly: when the refetch is merely SLOW
- * the draft clears against a record this page has not re-read, and the
- * stale value shows until it lands. A FAILED refetch does not go through the
- * timeout at all — `invalidateQueries` resolves once its refetches settle,
- * errors included — but it leaves the same picture: the row goes on showing
- * the pre-save value with no pill and no error, and this page will not say
- * the save happened until something else refetches the project. That is
- * still the better outcome against a Save button that never releases, but
- * it is a real gap, not a flicker.
- */
-const SETTINGS_OVERRIDE_REFETCH_DEADLINE_MS = 3_000;
-
 export interface SettingsViewProps {
   onBack: () => void;
   onSaved?: () => void;
@@ -326,6 +308,12 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     previews.data?.some(
       ({ id, enabled }) => id === 'settings-overview' && enabled,
     ) === true;
+  // The System sharing row renders only while its Feature Preview is on.
+  const projectSharingSetting =
+    previews.data?.some(
+      ({ id, enabled }) => id === 'project-sharing-setting' && enabled,
+    ) === true;
+  const previewsPending = previews.data === undefined && previews.isPending;
   // Older hosts always report workload status but refuse writes while the
   // former preview is off. Drop this check when those hosts age out.
   const budgetEditorAvailable =
@@ -363,15 +351,25 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const projectList: { slug: string; name?: string }[] = Array.isArray(projects)
     ? projects
     : [];
-  const { data: selectedProject } = useScopedProjectQuery(
-    selectedProjectSlug ?? '',
-    {
+  const { data: selectedProject, dataUpdatedAt: projectReadAt } =
+    useScopedProjectQuery(selectedProjectSlug ?? '', {
       enabled: Boolean(selectedProjectSlug),
-    },
-  );
-  const savedOverrides = savedOverridesFor(
-    selectedProjectSlug ? selectedProject : undefined,
-  );
+      refetchOnMount: true,
+    });
+  // The PUT returns the saved Project. Use it only for the exact snapshot
+  // we edited. A successful read may reuse the same object, so compare its
+  // fetch generation too.
+  const [confirmed, setConfirmed] = useState<{
+    snapshot: ProjectConfig;
+    readAt: number;
+    overrides: ProjectSettingsOverrides;
+  }>();
+  const savedOverrides =
+    confirmed &&
+    confirmed.snapshot === selectedProject &&
+    confirmed.readAt === projectReadAt
+      ? confirmed.overrides
+      : savedOverridesFor(selectedProjectSlug ? selectedProject : undefined);
   const updateProject = useUpdateProjectMutation();
   // Asking the SAME route for more provenance, not for different values: the
   // response body stays this Station's config and only the attribution gains
@@ -397,10 +395,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     featureSettings,
     developerToolsEnabled,
     confirmConversationDelete,
-    // #2144 decision 2: these five had a device-settings contract row and no
+    // #2144 decision 2: these had a device-settings contract row and no
     // Settings row, so the in-chat gear was the only place to change them.
-    chatShowReasoning,
-    chatShowToolDetails,
     showEstimatedCosts,
     chatDockAutoHide,
     dockSlotPlacement,
@@ -573,6 +569,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         experimentalTrustEnabled: developerFeatures.trust,
         experimentalStationRoutesEnabled: stationRoutesEnabled,
         chatWorkspaceEnabled: chatWorkspace,
+        projectSharingSettingEnabled: projectSharingSetting,
       })
     : null;
   const matches =
@@ -620,10 +617,15 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     const entry = SETTINGS_CATALOG.find(
       (candidate) => candidate.id === highlight,
     );
+    // Wait for the previews answer before calling a preview row unavailable.
+    if (entry?.conditional === 'project-sharing-setting' && previewsPending)
+      return;
     if (
       !highlight ||
       !entry ||
-      (entry.conditional === 'chat-workspace' && !chatWorkspace)
+      (entry.conditional === 'chat-workspace' && !chatWorkspace) ||
+      (entry.conditional === 'project-sharing-setting' &&
+        !projectSharingSetting)
     ) {
       if (highlight) {
         const url = new URL(window.location.href);
@@ -783,6 +785,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     developerFeatures.trust,
     stationRoutesEnabled,
     chatWorkspace,
+    previewsPending,
+    projectSharingSetting,
   ]);
 
   // Reconciling the server snapshot with the form is a question about *time*,
@@ -1065,13 +1069,17 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     // BOTH model fields on a project that had set them.
     // Pinned once: the whole settle path below refers to the project this
     // save was for, not to whatever the selector holds by the time it lands.
-    const overrideSlug =
+    const overrideTarget =
       selectedProjectSlug && overrideDirty && selectedProject !== undefined
-        ? selectedProjectSlug
+        ? {
+            slug: selectedProjectSlug,
+            snapshot: selectedProject,
+            readAt: projectReadAt,
+          }
         : undefined;
-    const overrideWrite = overrideSlug
+    const overrideWrite = overrideTarget
       ? updateProject.mutateAsync({
-          slug: overrideSlug,
+          slug: overrideTarget.slug,
           ...buildProjectOverrideUpdate(overrideDelta, savedOverrides),
         })
       : undefined;
@@ -1130,35 +1138,22 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         invalidate(['config']);
         onSaved?.();
       }
-      // The project write settles on its own: it is a different document on a
-      // different route, so it succeeding or failing says nothing about the
-      // Station config write and must not silence or absorb its message.
-      // Keyed on `overrideSlug`, which is defined exactly when
-      // `overrideWrite` is — and unlike it, still carries the project's name.
-      if (overrideSlug && overrideOutcome.status === 'fulfilled') {
-        // Await the project record's refetch BEFORE clearing the draft: the
-        // row falls back to `savedOverrides` the instant the draft goes, and
-        // that read is stale until this settles, so clearing first shows the
-        // pre-save value back at the person who just changed it. Bounded —
-        // see `SETTINGS_OVERRIDE_REFETCH_DEADLINE_MS` for what expiry costs.
-        let refetchTimer: ReturnType<typeof setTimeout> | undefined;
-        try {
-          await Promise.race([
-            invalidate(['projects', overrideSlug]),
-            new Promise<void>((resolve) => {
-              refetchTimer = setTimeout(
-                resolve,
-                SETTINGS_OVERRIDE_REFETCH_DEADLINE_MS,
-              );
-            }),
-          ]);
-        } finally {
-          if (refetchTimer !== undefined) clearTimeout(refetchTimer);
-        }
-        setOverrideDraft({});
-        // The provenance the page renders is computed from the project record
-        // that just changed, so the badges are stale until it is re-read.
-        invalidate(['config']);
+      if (overrideTarget && overrideOutcome.status === 'fulfilled') {
+        const saved: ProjectConfig = overrideOutcome.value;
+        setConfirmed({
+          snapshot: overrideTarget.snapshot,
+          readAt: overrideTarget.readAt,
+          overrides: savedOverridesFor(saved),
+        });
+        // An edit made during the request belongs to the next save.
+        setOverrideDraft((current) => {
+          const remaining = { ...current };
+          for (const key of PROJECT_OVERRIDABLE_APP_SETTING_KEYS) {
+            if (remaining[key] === overrideDraft[key]) delete remaining[key];
+          }
+          return remaining;
+        });
+        void invalidate(['config', 'provenance', overrideTarget.slug]);
       }
       const overrideFailed =
         overrideWrite !== undefined && overrideOutcome.status === 'rejected';
@@ -1397,6 +1392,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           </label>
           <Select
             id="settings-project-scope"
+            disabled={isSplitSaving}
             className="editor-select"
             value={selectedProjectSlug ?? ''}
             onChange={(event) => selectProject(event.target.value || null)}
@@ -1495,6 +1491,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         for a caller the route refuses as a non-operator. */}
           {sectionVisible('plugin-visibility') && <PluginVisibilitySection />}
           {sectionVisible('browser-devices') && <BrowserDevicesSection />}
+          {/* Operator-only; renders nothing for a caller the routes refuse. */}
+          {sectionVisible('computer-access') && <ComputerAccessSection />}
           {/* #1973: SSH device hosts. Operator-only (the same gate as
         plugin visibility); the panel itself is lazy-loaded. */}
           {sectionVisible('device-hosts') && developerToolsEnabled && (
@@ -1592,7 +1590,17 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   );
                 }}
                 savedTelemetryChoices={savedConfig.telemetryTier}
-                telemetryStatusError={telemetryStatus.isError}
+                telemetryStatusError={
+                  telemetryStatus.isError
+                    ? {
+                        retry: () =>
+                          void telemetryStatus.refetch({
+                            cancelRefetch: false,
+                          }),
+                        retrying: telemetryStatus.isFetching,
+                      }
+                    : undefined
+                }
                 telemetryAdvanced={
                   <>
                     <PageRow
@@ -1935,32 +1943,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 }
               />
               <PageRow
-                {...settingsRow('chat-show-reasoning')}
-                description="Show the model’s reasoning when available."
-                control={
-                  <Toggle
-                    checked={chatShowReasoning}
-                    onChange={(checked) =>
-                      setDeviceSetting('chatShowReasoning', checked)
-                    }
-                    label={settingsRow('chat-show-reasoning').title}
-                  />
-                }
-              />
-              <PageRow
-                {...settingsRow('chat-show-tool-details')}
-                description="Expand tool calls to see arguments and results."
-                control={
-                  <Toggle
-                    checked={chatShowToolDetails}
-                    onChange={(checked) =>
-                      setDeviceSetting('chatShowToolDetails', checked)
-                    }
-                    label={settingsRow('chat-show-tool-details').title}
-                  />
-                }
-              />
-              <PageRow
                 {...settingsRow('show-estimated-costs')}
                 description="Show costs marked est. on this device."
                 control={
@@ -2172,6 +2154,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           <button
             type="button"
             className="settings__save-pill-discard"
+            disabled={isSplitSaving}
             onClick={() => {
               setConfig(savedConfig);
               setTelemetryFeedback({});

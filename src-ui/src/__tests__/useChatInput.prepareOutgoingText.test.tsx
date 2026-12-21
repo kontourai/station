@@ -202,4 +202,67 @@ describe('prepareOutgoingText', () => {
     );
     expect(send).not.toHaveBeenCalled();
   });
+  test('citing inserts an anchor at the caret and the send carries the citation block', async () => {
+    const { result } = renderChatInput();
+    act(() => result.current.handleInputChange('Explain this please'));
+    const textarea = document.createElement('textarea');
+    textarea.value = 'Explain this please';
+    textarea.setSelectionRange('Explain this'.length, 'Explain this'.length);
+    (
+      result.current.textareaRef as { current: HTMLTextAreaElement | null }
+    ).current = textarea;
+    const citation = {
+      version: 2 as const,
+      kind: 'citation' as const,
+      id: 'cite01abc',
+      origin: 'http://station.test',
+      source: 'message' as const,
+      sessionId: CHAT,
+      messageId: 'message-1',
+      text: 'the quoted answer',
+      prefix: '',
+      suffix: '',
+      start: 0,
+      comment: 'shorter please',
+    };
+    await act(async () => {
+      await result.current.insertCitation(citation);
+    });
+    expect(activeChatsStore.getSnapshot()[CHAT]?.input).toBe(
+      'Explain this @[q:1|cite01abc] please',
+    );
+    expect(chatDraftsStore.getQuotes(CHAT)).toEqual([citation]);
+    let prepared: Awaited<
+      ReturnType<typeof result.current.prepareOutgoingText>
+    > = null;
+    await act(async () => {
+      prepared = await result.current.prepareOutgoingText(
+        activeChatsStore.getSnapshot()[CHAT]?.input,
+      );
+    });
+    const text = (prepared as unknown as PreparedOutgoingText).text;
+    expect(
+      text.startsWith('Explain this [quote 1](#station-cite=1) please'),
+    ).toBe(true);
+    expect(text).toContain('<station_citations>');
+    expect(text).toContain('"comment":"shorter please"');
+    expect(text).not.toContain('station.test');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  test('an anchor whose citation is gone refuses the send with a reason', async () => {
+    const { result } = renderChatInput();
+    let prepared: Awaited<
+      ReturnType<typeof result.current.prepareOutgoingText>
+    > = null;
+    await act(async () => {
+      prepared = await result.current.prepareOutgoingText(
+        'see @[q:lost|zzzzzz1] now',
+      );
+    });
+    expect(prepared).toEqual({
+      refused:
+        'A quote in this reply lost its source. Remove it and cite the text again.',
+    });
+  });
 });

@@ -360,7 +360,7 @@ describe('host enrollment requests', () => {
       { id: '../../security/host-identity.key' },
       { id: app.id.toUpperCase() },
       { clientId: 'not-a-uuid' },
-      { purpose: 'browser' },
+      { purpose: 'admin' },
       { deviceName: '' },
       { deviceName: 'two\nlines' },
       { deviceName: 'x'.repeat(65) },

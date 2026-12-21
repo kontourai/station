@@ -72,7 +72,6 @@ function renderSettledRow(msg: ChatMessage, showReasoning: boolean) {
         agents={[]}
         chatFontSize={14}
         showReasoning={showReasoning}
-        showToolDetails={false}
         onCopy={() => {}}
         anchorKey="row-1"
       />
@@ -83,15 +82,18 @@ function renderSettledRow(msg: ChatMessage, showReasoning: boolean) {
 describe('settled assistant rows with no answer text', () => {
   test('a reasoning-only row keeps a collapsed Reasoning disclosure instead of an empty card', () => {
     const { container } = renderSettledRow(projectedReasoningOnlyRow(), true);
+    // Closed, it leads with the step's headline; the body stays hidden.
     const disclosure = screen.getByRole('button', {
-      name: /^Reasoning · 6 words/,
+      name: /^Reasoning: .* · 6 words$/u,
     });
     expect(disclosure.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByText(THOUGHT)).toBeNull();
+    expect(document.querySelector('.reasoning-section__body')).toBeNull();
     expect(container.querySelector('.message.assistant')).not.toBeNull();
 
     fireEvent.click(disclosure);
-    expect(screen.getByText(THOUGHT)).toBeTruthy();
+    expect(
+      document.querySelector('.reasoning-section__body')?.textContent,
+    ).toBe(THOUGHT);
   });
 
   test('with reasoning hidden by the reader, the row draws no bubble at all', () => {
@@ -126,7 +128,7 @@ describe('settled assistant rows with no answer text', () => {
       true,
     );
     expect(screen.getByText('The answer.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Reasoning ·/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Reasoning\b/u })).toBeNull();
   });
 
   test('an empty user row still renders its bubble', () => {

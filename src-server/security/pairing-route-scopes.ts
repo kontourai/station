@@ -1644,6 +1644,25 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
       origin: 'explicit',
     }),
   ),
+  // Computer access: every route describes or drives the operator's own
+  // desktop windows, reads included, so all need the terminal authority;
+  // the routes additionally require the operator in person.
+  {
+    id: '/api/computer-access:terminal-operate',
+    method: '*',
+    prefix: '/api/computer-access',
+    scope: PAIRING_SCOPE_TERMINAL_OPERATE,
+    origin: 'explicit',
+  },
+  // Computer tools' REST side: only Station's internal requests with a
+  // bound operator caller are admitted; paired credentials are refused.
+  {
+    id: '/api/computer-agent:terminal-operate',
+    method: '*',
+    prefix: '/api/computer-agent',
+    scope: PAIRING_SCOPE_TERMINAL_OPERATE,
+    origin: 'explicit',
+  },
   // Device tools' REST side: only internal requests with bound, opted-in
   // callers are admitted. Paired credentials need terminal authority even
   // to reach the route, which then refuses them as non-internal.
@@ -4881,6 +4900,9 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'POST', path: '/agents/:slug/mcp-prompts/run' },
     { method: 'POST', path: '/agents/:slug/invoke' },
     { method: 'POST', path: '/agents/:slug/invoke/stream' },
+    // #6067: what a new chat on this Agent gets from the Station tools
+    // server. It reads the Agent's own configuration, like the tools read.
+    { method: 'GET', path: '/agents/:slug/station-tools' },
     { method: 'GET', path: '/agents/:slug/tools' },
     { method: 'POST', path: '/agents/:slug/tools' },
     { method: 'DELETE', path: '/agents/:slug/tools/:toolId' },
@@ -5669,8 +5691,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/projects/:slug/working-configuration' },
     { method: 'PUT', path: '/api/projects/:slug/working-configuration' },
     // #5067: the Project Library. Files this Station keeps for the Project
-    // (its Library folder and its Tasks' kept outputs), behind the
-    // `project-library` preview and the current Project operator. Upload and
+    // (its Library folder and its Tasks' kept outputs) are operator-only. Upload and
     // remove write only inside the Project's Library folder; no command,
     // model call or other-Station data. Reads take the read tier, writes the
     // operate tier, as their family does.

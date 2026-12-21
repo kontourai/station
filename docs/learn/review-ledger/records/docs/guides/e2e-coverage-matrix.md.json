@@ -106,7 +106,9 @@
 
     "tests/home-font-swap.spec.ts",
 
-    "tests/route-view-transitions.spec.ts"
+    "tests/route-view-transitions.spec.ts",
+
+    "tests/boot-stability.spec.ts"
   ],
 
   "checks": [

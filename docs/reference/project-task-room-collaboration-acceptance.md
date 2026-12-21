@@ -145,8 +145,8 @@ The case supplies a selectable agent through a discovery fixture and blocks
 delegation. It checks the decision in both themes at 390 and 1440 pixels.
 It does not exercise provider delivery or an invited member's compute access.
 
-The workspace opens on **Overview**. **Conversation**, **Work chats**, **Plan**
-and **Details** remain directly accessible. The selected view is retained in
+The workspace opens on **Overview**. **Chat**, **Plan** and **Details** remain directly
+accessible. **Linked chats** on Overview opens authorized Agent conversations. The selected view is retained in
 the URL through authority re-verification; protected pane state is recreated
 for the current authority and Task incarnation.
 

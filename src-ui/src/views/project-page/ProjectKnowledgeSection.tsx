@@ -9,9 +9,11 @@ import {
   useKnowledgeDocContentQuery,
   useKnowledgeScanMutation,
   useKnowledgeSearchQuery,
+  useMigratePreIndexKnowledgeMutation,
 } from '@kontourai/station-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '../../components/Button';
 import {
   AttachmentGlyph,
   CheckGlyph,
@@ -112,6 +114,7 @@ export function ProjectKnowledgeSection({
   const deleteMutation = useKnowledgeDeleteMutation(slug);
   const bulkDeleteMutation = useKnowledgeBulkDeleteMutation(slug);
   const scanMutation = useKnowledgeScanMutation(slug);
+  const migrate = useMigratePreIndexKnowledgeMutation();
   const searchStatus = useGlobalKnowledgeStatusQuery();
 
   useEffect(() => {
@@ -236,9 +239,6 @@ export function ProjectKnowledgeSection({
     <div className="project-page__knowledge">
       <div className="project-page__knowledge-header">
         <div className="project-page__knowledge-title-row">
-          <span className="project-page__section-label">
-            Knowledge & Documents
-          </span>
           <div className="project-page__knowledge-actions">
             {selectedDocs.size > 0 && (
               <button
@@ -265,7 +265,7 @@ export function ProjectKnowledgeSection({
                 }}
                 disabled={scanMutation.isPending}
               >
-                {scanMutation.isPending ? '⟳ Scanning…' : '⟳ Index directory'}
+                {scanMutation.isPending ? '⟳ Scanning…' : 'Index directory'}
               </button>
             )}
           </div>
@@ -281,6 +281,32 @@ export function ProjectKnowledgeSection({
       </div>
 
       <ProjectKnowledgeStores slug={slug} projectId={projectId} />
+      {!docsError && docs.length > 0 && (
+        <details>
+          <summary>Migrate existing knowledge</summary>
+          <p>
+            Copy records into a project Knowledge store and build its index.
+            Source documents stay in place.
+          </p>
+          <Button
+            pending={migrate.isPending}
+            onClick={() => migrate.mutate({ projectSlug: slug })}
+          >
+            Migrate this project's existing knowledge
+          </Button>
+          {migrate.isError && (
+            <ErrorState variant="compact" title="Couldn't migrate knowledge" />
+          )}
+          {migrate.data && (
+            <p role="status">
+              Migrated {plural(migrate.data.documentsMigrated, 'document')}.
+              {migrate.data.namespaceResults.some(
+                ({ status }) => status === 'error',
+              ) && ' Some document categories could not be migrated.'}
+            </p>
+          )}
+        </details>
+      )}
 
       {docsError && (
         <ErrorState
@@ -411,7 +437,7 @@ export function ProjectKnowledgeSection({
       )}
 
       <ProjectKnowledgeDocGroup
-        title="Uploaded Documents"
+        title="Documents"
         icon={<AttachmentGlyph />}
         docs={uploadDocs}
         open={uploadOpen}
@@ -457,10 +483,10 @@ export function ProjectKnowledgeSection({
                 ? 'Uploading…'
                 : dragOver
                   ? 'Drop files here'
-                  : 'Drop files here or click to browse'}
+                  : 'Add documents'}
             </span>
             <span className="project-page__dropzone-hint">
-              .md .txt .json .ts .py .yaml and more
+              {' · .md .txt .json .ts .py .yaml and more'}
             </span>
           </button>
           {uploadFailures.length > 0 && (

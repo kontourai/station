@@ -78,6 +78,7 @@ vi.mock('../bootstrap/station-http-server.js', () => ({
 
 vi.mock('../../routes/operations/voice.js', () => ({
   attachVoiceWebSocket: vi.fn(),
+  pinnedVoiceUpgrade: vi.fn(() => () => undefined),
 }));
 
 vi.mock('../../providers/llm/bedrock.js', async (importOriginal) => ({

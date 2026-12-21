@@ -421,6 +421,278 @@ covers saved on, saved off and no saved choice. The
 [approval integration tests](../../src-server/services/orchestration/__tests__/claude-inline-approval.integration.test.ts)
 cover card expiry after 60 seconds and a restart asking again.
 
+## Browser experience stays in preview
+
+The December 19 review found no new defect. The December 18 tests from #6601
+already cover turning the preview off mid-operation. In the
+[registry test](../../src-server/services/browser/__tests__/browser-session-registry.test.ts),
+turning it off refuses zoom and appearance, drops zoom on the next viewport
+change and drops both when the tab reopens. The
+[route test](../../src-server/routes/__tests__/browser.routes.test.ts) refuses
+zoom before it has any effect. The
+[live view test](../../src-server/runtime/routes/__tests__/runtime-routes-live-surface.test.ts)
+shows agent actions following the switch off, on and off for every viewer.
+The [pane test](../../src-ui/src/workspace-panes/browser-pane/__tests__/BrowserPane.test.tsx)
+keeps tab shortcuts reserved while it is off.
+
+A tab that is open when the preview is turned off keeps its chosen appearance
+until it reopens, and keeps its zoom until the next viewport change. The
+registry test records this as intended. The last fix on the gated path was the
+Float control on phones in #6573 on December 17, 2026, so the earliest
+qualification date is January 16, 2027, a day after the
+[review](../../config/feature-previews/browser-experience.json) on January 15.
+Still owed: a live off, on and off comparison covering keyboard, touch,
+permission loss and tab recovery with recording off.
+
+## Context compaction rechecks the preview before spending
+
+The December 19 review found that a manual or automatic compaction admitted
+while the preview was on still generated a paid summary if the preview was
+turned off while the request observed its conversation. That step can wait on
+the model inventory. The boundary was then refused, but the generation had
+already run. A policy change observed the same way was still saved, so turning
+the preview back on would start automatic compaction under a policy saved
+while it was off. Both now recheck the preview after observing.
+
+The [service tests](../../src-server/services/orchestration/__tests__/context-compaction.test.ts)
+now cover the preview off before a request, which observes, generates and
+stores nothing, and the preview turned off during observation, which generates
+no summary and saves no policy. A later request starts fresh. Before this
+change no server test exercised the disabled path. The
+[slash command test](../../src-ui/src/__tests__/useSlashCommands.test.ts)
+offers Station compact only with the preview on. A summary boundary that was
+already reserved still applies at the next cold start after the preview is
+turned off.
+
+The [next review](../../config/feature-previews/context-compaction.json)
+moves from January 15 to January 18. Generation spends model credits, so
+graduating it needs an owner decision on consent. Still owed: a live
+comparison with the actual token cost and unknown capacity, and a check that a
+person can see and cancel a reserved summary with the preview off.
+
+## Open and Settled inbox rechecks the preview before writing
+
+The December 19 review found that a settle, snooze or hide admitted while the
+preview was on still wrote if the preview was turned off while the route read
+the request body and checked conversation access. Each write now rereads the
+preview after those reads and answers `feature_preview_disabled`.
+
+The [route tests](../../src-server/routes/chat/__tests__/conversation-work-state.test.ts)
+cover the preview off before a request and turned off during the access check,
+for all three writes, with nothing written. The
+[inbox test](../../src-ui/src/__tests__/inbox-hide-and-window.test.tsx)
+keeps today's local dismissal with the preview off, and the
+[CLI test](../../packages/cli/src/__tests__/conversation-settle-command.test.ts)
+reports a Station with the preview off. Settle when merged reads both previews
+once per decision and awaits nothing before its write.
+
+Snooze sync landed on December 13 and Task request review on December 15, so
+the feature is still changing. The
+[next review](../../config/feature-previews/conversation-resolution.json)
+moves from January 15 to January 18. Still owed: two devices, Task auto-close,
+reopening, and off and on state preservation on a real Station.
+
+## Conversation database retention stays in preview
+
+The December 19 review found no defect, and nothing has been fixed since the
+preview landed on November 29. Turning it off stops new moves on the next pass
+and kills a running compaction within a quarter second. Archived conversations
+stay readable, and a new message restores one whatever the switch says.
+
+The [retention tests](../../src-server/services/orchestration/__tests__/conversation-retention.test.ts)
+already covered waiting for opt-in and a process killed before the hot commit.
+A new test turns the preview on, off and on again. Nothing moves while it is
+off, the archived conversation stays readable throughout, and moves resume
+once it is back on. No test covers the compaction kill when the preview turns
+off. The [January 13 review](../../config/feature-previews/conversation-retention.json)
+stands. Still owed: measured disk use and a decision on whether this becomes a
+setting.
+
+## Learning lifecycle review stays in preview
+
+The December 19 review found no defect. Every read, Task brief and owner
+transaction rechecks the preview, and a Task brief placed after guidance is
+withdrawn is refused. Before this review no test exercised turning the preview
+off after a lesson was active.
+
+A new [runtime test](../../src-server/runtime/__tests__/learning-review-runtime.test.ts)
+activates a lesson and then turns the preview off while a retirement is in
+progress. The retirement is refused, new Tasks get no guidance and the
+published lessons route answers 404. Turning the preview on again restores the
+same active lesson. Removing the preview recheck from the authority check makes
+the retirement succeed, so the test exercises that check.
+
+Lesson publication and handoffs changed through December 17. The last fix was
+copy in #4890 on November 16. The
+[January 15 review](../../config/feature-previews/learning-lifecycle-review.json)
+stands. Approval changes future Task guidance, so graduation needs an owner
+decision. Still owed: a live approval, publication, retirement and rollback
+across a fresh Task, and a check on Windows, where the preview stays off.
+
+## Reviewed tariff sources rechecks the preview before writing
+
+The December 19 review found that a tariff review waiting on the file lock
+still wrote after the preview was turned off. The review rechecks authority
+under the lock, and that check now rereads the preview too, answering
+`feature_preview_disabled` before anything is written.
+
+The [route tests](../../src-server/analytics/__tests__/reviewed-tariff-routes.test.ts)
+now cover reads and reviews refused with the preview off, before
+authorization, and a review already waiting on the lock refused when the
+preview turns off, with nothing written once it is back on. Before this change
+no test exercised the disabled path. Usage capture rereads the preview after
+loading reviewed rates and falls back to the default capture when it is off.
+No test covers that fallback yet.
+
+Nothing had been fixed since the preview landed on October 31. The
+[next review](../../config/feature-previews/reviewed-usage-tariffs.json) moves
+from January 15 to January 18. Still owed: a live off, on and off comparison
+of review and capture, frozen historical snapshots, and an owner decision on
+whether this becomes an operator setting.
+
+## GitHub automation Tasks stays in preview
+
+The December 19 review found no defect. With nothing running, a tick while the
+preview is off reads no ledger and starts nothing, and pending intents wait.
+With work in flight, the next tick interrupts a
+running Task's turn, records a `preview-disabled` revocation and ends a run
+that is waiting for an answer. Turn admission checks the rule's authority again
+before each automation turn, so a turn being prepared when the switch goes off
+is refused. The last fix on the action runtime was #6409 on December 13, so the
+earliest qualification date is January 12. The January 15 review stands.
+
+The [runtime tests](../../src-server/services/automation/__tests__/automation-actions-runtime.test.ts)
+“turning the actions preview off ends a waiting run on the next tick”,
+“actual engine-start capacity refusal retains one pending intent/Task and
+consumes no attempt until admitted” and “controller recovery enforces retained
+Automation authority before polling or tick even with the preview disabled”
+cover the disabled path. No test names an ordinary running Task, without steps,
+being interrupted when the switch goes off, and no live off, on and off
+comparison is recorded. The proposal is still a setting, because starting a
+Task spends provider credits beyond observing a source. That needs the owner's
+choice.
+
+## Isolated GitHub repairs stays in preview
+
+The December 19 review found that turning the preview off did not end a
+publication grant the operator had already given. A grant lasts 15 minutes, so
+turning the preview off and back on within that time let the operator publish
+the draft without granting again. Each grant is now tied to the preview choice
+it was given under. Publication refuses a grant from an earlier choice, and
+every tick revokes an unused grant the current choice no longer covers. The
+run goes back to review. A running repair already stopped within a second of
+the switch going off. The [next review](../../config/feature-previews/isolated-github-repairs.json)
+moves from January 15 to January 18.
+
+The [controller tests](../../src-server/services/automation/__tests__/repair-controller.test.ts)
+now use the real preview switch. “turning the preview off ends an unconsumed
+publication grant; turning it back on publishes nothing until the operator
+grants again” and “a grant held while the preview is off is revoked by the next
+tick, before it is turned back on” cover the change. “refuses authority result
+before a proposal or publication credential can exist” covers the switch going
+off during a run. Revocation, cancellation and audit stay available while the
+preview is off. The proposal is still a setting, with consent to publish kept separate.
+A live comparison with Docker and a real repository is still owed.
+
+## Project sharing setting stays in preview
+
+The December 19 review found no defect. While the preview is off, the operator
+routes refuse to read or change the setting and stage nothing. Approving a
+review opened before the switch went off is also refused. A choice that is
+already committed, or one set by deployment variables, keeps working, so
+turning the preview off signs no one out. The Settings section disappears
+while the preview is off.
+
+#6391 fixed the section on December 14 so that it waits for sign-in setup to
+finish saving after the restart. That makes January 13 the earliest
+qualification date, so the preview cannot graduate today. The January 15
+review stands. If no further fix lands, it can graduate then, with an enabled,
+graduated catalog entry so older clients keep showing the section.
+
+The [route tests](../../src-server/routes/system/__tests__/account-sharing-routes.test.ts)
+“with the Feature Preview off, both routes refuse with the preview envelope and
+nothing is staged” and “turning the Feature Preview off after review was
+requested refuses approval” cover the off path. The same file covers refusing
+members, deployment locks, supervised handoff and rollback. The
+[section tests](../../src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx)
+cover the hidden section and the server's refusal. A live supervised apply and
+rollback on an isolated Station is still owed.
+
+## Project supervision stays in preview
+
+The December 19 review found no defect. Supervision needs both this preview
+and Coordinator chat. With either off, the route refuses and reconciliation
+observes nothing. A wake already waiting in the coordinator's inbox is
+checked again when the inbox places it, so turning the preview off refuses it
+and nothing is sent. Turning the preview back on resumes active supervisions
+within their saved wake and stop limits. No fix has landed on supervision
+since it was introduced. The last change was #5932, a feature, on December 6.
+The January 15 review stands.
+
+The [runtime test](../../src-server/runtime/__tests__/context-efficiency-runtime.test.ts)
+“project supervision also needs the coordinator-session preview, and its route
+names that preview” covers the route and reconciliation with the preview off.
+The [controls test](../../src-ui/src/__tests__/ContextEfficiencyControls.test.tsx)
+“supervision is not offered while the coordinator-session preview is off”
+covers the interface. No test covers the inbox refusing a queued wake after
+the switch goes off. The proposal is still a separate opt-in under Coordinator
+chat, because each wake can spend credits. That needs the owner's choice.
+
+## Task collaboration stays in preview
+
+The December 19 review found no defect. The preview has no server gate. It
+controls audience review before sharing, member names, Agent profiles and team
+invitations in the interface. With it off, a member's name shows as Teammate
+and the invitation choice disappears. An invitation already open closes when
+the switch goes off. The sharing dialog then shares with one **Share Task**
+click, without the separate audience review. #6358 last fixed the gated sharing control on December 14.
+The January 15 review stands.
+
+The [composer test](../../src-ui/src/__tests__/TaskRoomComposer.test.tsx)
+“only the preview in a readable, writable Task offers team invitations” and the
+[conversation test](../../src-ui/src/__tests__/ProjectTaskRoomConversation.test.tsx)
+“reveals a member author name when Task collaboration is enabled” cover both
+states. Sharing across two devices and losing membership with the preview off
+are still owed.
+
+## Delegation grants stays in preview
+
+The December 19 review found no defect. While the preview is off, Station
+reads no grants. A new child inherits nothing, and a running child's next turn
+is refused with “Delegation grant expired or was revoked”. A turn already
+running finishes under the access it started with, as it does after an
+operator revokes the grant. The grants stay saved, so turning the preview back
+on restores them, including for children that are still running. #6652 changed
+the Codex sandbox that applies a grant's Git paths on December 18, which makes
+January 17 the earliest qualification date. The January 13 review stands.
+
+The [route test](../../src-server/routes/system/__tests__/delegation-grants.test.ts)
+“an operator can create and revoke a grant only with the preview enabled”
+covers the settings. The [confinement test](../../src-server/services/orchestration/__tests__/confinement-start.test.ts)
+“a standing full-access child cannot inherit again or send another turn after
+%s” covers revocation and a corrupt file, but not turning the preview off. No
+test drives a running child through that switch. The proposal is still an
+explicit setting, which needs the owner's choice.
+
+## Member passkeys stays in preview
+
+The December 19 review found no defect. Every passkey request checks the
+preview. While it is off, the sign-in page offers no passkey operations, each
+passkey route refuses, and saved passkeys stay stored but cannot sign in. A
+session that began with a passkey is an ordinary account session and lasts
+until it ends or is revoked. The last fix on this path was #4555 on November
+5. #4779 and #6358 later changed only button labels. The January 15 review
+stands.
+
+The [passkey test](../../src-server/services/identity/__tests__/local-account-passkeys.test.ts)
+“with the member-passkeys preview off nothing is offered or answered; the
+choice applies without a restart” covers off, on and off again. The
+[startup test](../../src-server/runtime/__tests__/runtime-cold-start-custom-agent.test.ts)
+“stored sharing passes the live member-passkey preview into the actual account
+provider” covers the live switch. The proposal is still a setting, because
+changing the sign-in hostname orphans passkeys. Enrollment and recovery on real
+platforms are still owed.
+
 ## Original December 16 assessment
 
 The tables below preserve the original January dates and proposals for
@@ -441,8 +713,8 @@ comparison. Use the current records linked above when scheduling reviews.
 | `conversation-retention` | 13 | Setting | Moving event history into SQLite changes storage and compaction work. | Verify interrupted archive, retrieval and recovery after restart and measure disk use. |
 | `browser-experience` | 15 | Qualify | Pane shortcuts and placement use existing Browser and Device controls. | Test keyboard, touch, permission loss and tab recovery while recording stays off. |
 | `chat-apps` | 15 | Hold | Task Details checks this flag for write-back history. The advertised Tools status gate was not found in that path. | Trace Customize status reads on and off, then reconcile the label and the real consumer. |
-| `context-compaction` | 15 | Setting | Threshold compaction can spend credits and omit live tool and approval state. | Verify consent, unknown capacity, recovery and the actual token cost. |
-| `conversation-resolution` | 15 | Hold | Explicit settlement changes grouping and switches chat snoozes between sync and local state. | Exercise two devices, Task auto-close, reopening and off/on state preservation. |
+| `context-compaction` | 18 (was 15) | Setting | Threshold compaction can spend credits and omit live tool and approval state. | Verify consent, unknown capacity, recovery and the actual token cost. |
+| `conversation-resolution` | 18 (was 15) | Hold | Explicit settlement changes grouping and switches chat snoozes between sync and local state. | Exercise two devices, Task auto-close, reopening and off/on state preservation. |
 | `prompt-links` | 19 | Qualify | A link pre-fills a draft and requires an explicit Start. | Verify invalid links, unauthorized Projects, existing drafts and no automatic send. |
 | `global-find` | 20 | Qualify | The command palette switches between Project and cross-Project search. | Verify keyboard focus, search scope and access removal for Tasks and messages. |
 | `apps-library` | 22 | Qualify | The personal launcher uses existing Board permissions. | Verify finding and editing an owned layout as a member and confirm inaccessible layouts stay hidden. |
@@ -454,7 +726,7 @@ comparison. Use the current records linked above when scheduling reviews.
 | `paired-station-chats` | 22 | Hold | The selected Station supplies permissions, history and provider credits. | Exercise lost pairing, reconnection, approvals and retained unsent drafts. |
 | `pane-apps` | 22 | Combine | Pane and layout installation both produce personal Boards in Apps. | Review with Apps library and verify duplicate adds, edited Boards and plugin uninstall. |
 | `side-chats` | 22 | Hold | The first reply re-reads parent context and the menu depends on Chat workspace. | Test both workspace layouts, parent access loss, long history cost and return navigation. |
-| `chat-station-tools` | 23 | Setting | Adding tools changes a shared Agent across chats. | Check ownership, failed tool connection, new chats and explicit removal across engines. |
+| `station-default-tools` | 23 | Hold | Off by default while its review findings are open (`docs/decisions/html-replies.md`). On, each chat a person starts gets a bounded set of Station tools, held to that list per engine. It replaced `chat-station-tools` on December 18. | Check a delegated child, an agent-started chat and each opt-out on Claude, Codex and one ACP engine, and compare context cost on and off. |
 | `html-reply-choices` | 23 | Qualify | Choices fill a draft. Board and Task actions retain separate permissions. | Verify no automatic send, malformed replies, expired access and failed saves. |
 | `hidden-warnings` | 24 | Qualify | Dismissals are scoped to a person, Station and device until a warning changes. | Check changed warnings return and dismissals do not cross accounts. |
 | `send-and-start-another` | 24 | Qualify | The dock retains draft text until Station accepts the first send. | Check failure recovery, duplicate sends and preserved setup without enabling several-model execution. |
@@ -482,7 +754,7 @@ comparison. Use the current records linked above when scheduling reviews.
 | `pull-request-workspace` | 10 | Qualify | The pane adds search, side-by-side review and linking. #6422 changed check navigation. | Check phone and desktop layouts with feedback disabled and confirm old linked PRs reopen. |
 | `task-resume` | 12 | Qualify | Live missing-Task probe returned 404 off and 403 on, also after restart. It did not exercise an eligible Task. | Verify the 14-day boundary, refusal of canceled Tasks and operator-only access. |
 | `github-automation-actions` | 15 | Setting | Starting durable Tasks spends credits beyond the permission to observe a source. | Keep execution grants separate and verify that disabling dispatch stops matching rules. |
-| `isolated-github-repairs` | 15 | Setting | Docker repair runs and draft publication require distinct permissions. | Validate independent publication consent and audit, cleanup and cancellation after disablement. |
+| `isolated-github-repairs` | 18 (was 15) | Setting | Docker repair runs and draft publication require distinct permissions. | Validate independent publication consent and audit, cleanup and cancellation after disablement. |
 | `project-sharing-setting` | 15 | Qualify | Live operator read and update were refused off. On, the control exposed disabled sharing, rejected an unoffered origin and kept sharing disabled after restart. | Verify supervised apply and rollback, environment overrides and member refusal before removing the extra switch. |
 | `project-supervision` | 15 | Setting | Supervision requires Coordinator chat and can queue paid turns for Task checkpoints. | Keep a separate opt-in under Coordinator chat and verify wake limits and replay deduplication. |
 | `stale-project-checkout` | 15 | Qualify | Live Git comparison returned typed 404 off, 200 at 51 commits behind on and after restart, then 404 off. Local refs stayed unchanged. | Review #6258’s December 12 upstream pinning and warning changes, then verify shared-member refusal and older clients. |
@@ -532,7 +804,7 @@ comparison. Use the current records linked above when scheduling reviews.
 | `storage-report` | 13 | Hold | Live Diagnostics returned 404/200/404 with a populated report. The daily sampler and Station Control tool are separate entry points. | Verify no scan or saved sample when disabled, including at restart, and test the direct Station Control refusal and disk cost. |
 | `learning-lifecycle-review` | 15 | Hold | An owner decision changes future Task guidance on personal POSIX hosts. | Trace approval, published guidance, retirement and rollback across a fresh Task. Check unsupported hosts. |
 | `member-passkeys` | 15 | Setting | Changing the sign-in hostname can orphan passkeys and switching off disables login with saved keys. | Verify enrollment, recovery after hostname changes and fallback login on real platforms. |
-| `reviewed-usage-tariffs` | 15 | Setting | Live local-grant reads returned 404/200/404, with no configuration saved. A separate bearer credential received 403. Runtime pricing capture uses this API configuration. | Verify reviewed capture and frozen historical snapshots. Check operator use before considering removal. |
+| `reviewed-usage-tariffs` | 18 (was 15) | Setting | Live local-grant reads returned 404/200/404, with no configuration saved. A separate bearer credential received 403. Runtime pricing capture uses this API configuration. | Verify reviewed capture and frozen historical snapshots. Check operator use before considering removal. |
 | `autopilot-mode` | 22 | Setting | Arming removes routine prompts across a chat tree or operator chats. Turning the preview on alone is not consent. | Verify expiry, restart, revocation and policy denials. Keep arming explicit and time limited. |
 | `codex-bound-browser-device-tools` | 22 | Setting | Bound sessions can access private screens. #6379 fixed pending approvals after a bound call ended on December 13. | Verify approval cleanup and stale bindings on browser and device. Keep opt-in and recheck stability on January 12 or later. |
 | `durable-station-agent` | 22 | Hold | Journaling stores model and tool steps locally and can increase turn latency. | Compare latency and disk use, then interrupt a turn and check replay, uncertain requests and pending approvals. |

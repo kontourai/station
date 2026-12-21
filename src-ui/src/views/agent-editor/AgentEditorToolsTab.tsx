@@ -1,7 +1,14 @@
+import {
+  type AgentStationToolsView,
+  STATION_ORCHESTRATION_SERVER_ID,
+} from '@kontourai/station-contracts/agent';
 import type { AgentEngineValidationFinding } from '@kontourai/station-contracts/agent-validation';
 import type { ToolLibrarySource } from '@kontourai/station-contracts/tool-library';
 import { useIntegrationsQuery } from '@kontourai/station-sdk';
-import { useToolLibrary } from '@kontourai/station-sdk/tool-library';
+import {
+  useAgentStationTools,
+  useToolLibrary,
+} from '@kontourai/station-sdk/tool-library';
 import {
   mcpToolApprovalKey,
   mcpToolApprovalPrefixes,
@@ -9,7 +16,7 @@ import {
   selectedMcpTools,
 } from '@kontourai/station-shared/mcp-tool-selection';
 import { Select } from '@kontourai/ui/react';
-import { useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
 import { Dialog } from '../../components/Dialog';
@@ -19,13 +26,23 @@ import { PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
 import { StatusChip } from '../../components/StatusChip';
+import { ErrorState, SkeletonList } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
 import { useConfig } from '../../contexts/ConfigContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import type { Tool } from '../../types';
 import { toolServerStatus } from '../integrations/toolServerStatus';
+import { AgentStationToolsRow } from './AgentStationToolsRow';
 import { AgentToolApproval } from './AgentToolApproval';
 import { AgentToolPicker } from './AgentToolPicker';
+import {
+  addStationTools,
+  attachedServerIds,
+  removeStationTools,
+  stationToolsAttached,
+  stationToolsDraft,
+  withStationToolsServer,
+} from './stationTools';
 import {
   StationToolLibraryProvider,
   useToolLibraryClient,
@@ -78,6 +95,34 @@ function ToolsTab({
   const { data: catalogue } = useToolLibrary(client, form.project || undefined);
   const { data: integrations = [] } = useIntegrationsQuery();
   const stationDefault = useConfig()?.defaultApprovalMode;
+  // #6067: the Station's answer for the form as it stands. While a newer
+  // answer loads, the last one for this Agent stays on screen.
+  const stationRead = useAgentStationTools(
+    client,
+    form.slug,
+    stationToolsDraft(form),
+  );
+  const lastStation = useRef<
+    { slug: string; view: AgentStationToolsView } | undefined
+  >(undefined);
+  if (stationRead.data)
+    lastStation.current = { slug: form.slug, view: stationRead.data };
+  const station =
+    stationRead.data === null
+      ? undefined
+      : (stationRead.data ??
+        (lastStation.current?.slug === form.slug
+          ? lastStation.current.view
+          : undefined));
+  const stationAttached = stationToolsAttached(form);
+  // Every edit of the tool list counts Station tools among the Agent's
+  // servers, so adding or narrowing another server leaves its selection.
+  const setToolsForm: typeof setForm = (action) =>
+    setForm((current) =>
+      withStationToolsServer(current, (draft) =>
+        typeof action === 'function' ? action(draft) : action,
+      ),
+    );
   const [showAdd, setShowAdd] = useState(false);
   const [choosing, setChoosing] = useState<string>();
   const [confirming, setConfirming] = useState<{
@@ -95,8 +140,24 @@ function ToolsTab({
   const statusFor = (source: ToolLibrarySource) =>
     toolServerStatus(integrationFor(source.id) ?? { enabled: source.enabled });
   const canAsk = engineId === 'station' || engineId === 'claude';
+  const stationCandidate: ToolLibrarySource[] =
+    station && !stationAttached && !locked
+      ? [
+          {
+            id: STATION_ORCHESTRATION_SERVER_ID,
+            kind: 'integration',
+            name: station.label,
+            from: 'Station',
+            installed: true,
+            enabled: true,
+            permitted: true,
+            operatorOnly: false,
+            tools: [],
+          },
+        ]
+      : [];
   const candidates =
-    catalogue?.canManageAgents && canAsk
+    catalogue?.canManageAgents && canAsk && !disabled
       ? sources.filter(
           (source) =>
             source.permitted &&
@@ -108,26 +169,40 @@ function ToolsTab({
                 form.toolsOriginal?.mcpServerInstances?.[source.id]),
         )
       : [];
-  const catalogs = Object.fromEntries(
-    sources.map((source) => [
-      source.id,
-      source.tools
-        .filter((tool) => !tool.disabled)
-        .map((tool) => ({
-          ...tool,
-          id: `${source.id}_${tool.name}`,
-          toolName: tool.name,
-        })),
-    ]),
-  );
+  const stationTools: Tool[] = (station?.catalog ?? []).map((tool) => ({
+    id: `${STATION_ORCHESTRATION_SERVER_ID}_${tool.name}`,
+    name: tool.name,
+    toolName: tool.name,
+    description: tool.description,
+  }));
+  const catalogs: Record<string, Tool[]> = {
+    ...Object.fromEntries(
+      sources.map((source) => [
+        source.id,
+        source.tools
+          .filter((tool) => !tool.disabled)
+          .map((tool) => ({
+            ...tool,
+            id: `${source.id}_${tool.name}`,
+            toolName: tool.name,
+          })),
+      ]),
+    ),
+    ...(station ? { [STATION_ORCHESTRATION_SERVER_ID]: stationTools } : {}),
+  };
   function closePicker() {
     setShowAdd(false);
     onCloseAdd?.();
   }
   function attach(source: ToolLibrarySource) {
+    if (source.id === STATION_ORCHESTRATION_SERVER_ID) {
+      setForm(addStationTools);
+      closePicker();
+      return;
+    }
     if (!source.instanceId) return;
     const instanceId = source.instanceId;
-    setForm((current) => {
+    setToolsForm((current) => {
       const selected = selectIntegrationTools(
         current,
         source.id,
@@ -200,7 +275,7 @@ function ToolsTab({
   return (
     <div className="content-stack">
       {finding && <p role="status">{finding.message}</p>}
-      {!mobile && !disabled && canAsk && (
+      {!mobile && ((!disabled && canAsk) || stationCandidate.length > 0) && (
         <div>
           <Button onClick={() => setShowAdd(true)}>Add tool server</Button>
         </div>
@@ -211,6 +286,31 @@ function ToolsTab({
         </p>
       )}
       <PageGroupList>
+        {station && stationAttached ? (
+          <AgentStationToolsRow
+            view={station}
+            mobile={mobile}
+            locked={locked}
+            stale={stationRead.isFetching}
+            onChoose={() => setChoosing(STATION_ORCHESTRATION_SERVER_ID)}
+            onRemove={() => setForm(removeStationTools)}
+          />
+        ) : stationRead.isPending && form.slug && stationAttached ? (
+          <SkeletonList count={1} label="Loading Station tools" />
+        ) : null}
+        {stationRead.isError && stationAttached && (
+          <ErrorState
+            variant="compact"
+            title={
+              station
+                ? "Couldn't refresh Station tools"
+                : "Couldn't load Station tools"
+            }
+            action={
+              <Button onClick={() => void stationRead.refetch()}>Retry</Button>
+            }
+          />
+        )}
         {authoredIds.map((id) => {
           const source = getSource(id);
           const integration = integrationFor(id);
@@ -303,7 +403,7 @@ function ToolsTab({
                 disabled={disabled}
                 aria-label={`Remove ${name}`}
                 onClick={() =>
-                  setForm((current) => removeIntegration(current, id))
+                  setToolsForm((current) => removeIntegration(current, id))
                 }
               >
                 Remove
@@ -412,23 +512,42 @@ function ToolsTab({
           Add and sign in to servers in Customize › Tools
         </InlineLink>
       </p>
-      {(showAdd || adding) && !disabled && canAsk && (
-        <AgentToolPicker
-          sources={candidates}
-          statusFor={statusFor}
-          onAdd={attach}
-          onClose={closePicker}
-        />
-      )}
+      {(showAdd || adding) &&
+        ((!disabled && canAsk) || stationCandidate.length > 0) && (
+          <AgentToolPicker
+            sources={[...stationCandidate, ...candidates]}
+            statusFor={(source) =>
+              source.id === STATION_ORCHESTRATION_SERVER_ID && station
+                ? station.status
+                : statusFor(source)
+            }
+            onAdd={attach}
+            onClose={closePicker}
+          />
+        )}
       {selectedSource && (
         <ChooseTools
           source={selectedSource}
           tools={catalogs[selectedSource.id] ?? []}
           catalogs={catalogs}
           form={form}
-          setForm={setForm}
+          setForm={setToolsForm}
           engineId={engineId}
           onClose={() => setChoosing(undefined)}
+        />
+      )}
+      {choosing === STATION_ORCHESTRATION_SERVER_ID && station && (
+        <ChooseTools
+          source={{ id: STATION_ORCHESTRATION_SERVER_ID, name: station.label }}
+          tools={stationTools}
+          catalogs={catalogs}
+          form={form}
+          setForm={setToolsForm}
+          engineId={engineId}
+          onClose={() => setChoosing(undefined)}
+          control={(tool) =>
+            station.catalog.find((entry) => entry.name === tool.name)?.approval
+          }
         />
       )}
       <ConfirmModal
@@ -463,12 +582,15 @@ function ChooseTools({
   setForm,
   engineId,
   onClose,
+  control,
 }: Pick<Props, 'form' | 'setForm'> & {
-  source: ToolLibrarySource;
+  source: Pick<ToolLibrarySource, 'id' | 'name'>;
   tools: Tool[];
   catalogs: Record<string, Tool[]>;
   engineId: string;
   onClose: () => void;
+  /** What stands beside a tool in place of its approval choice. */
+  control?: (tool: Tool) => ReactNode;
 }) {
   const id = source.id;
   const selected = selectedMcpTools(
@@ -479,7 +601,7 @@ function ChooseTools({
       !form.tools.available.length
       ? ['*']
       : form.tools.available,
-    form.tools.mcpServers,
+    attachedServerIds(form),
   );
   const keys = tools.map((tool) => getIntegrationToolKey(id, tool));
   const active =
@@ -533,15 +655,19 @@ function ChooseTools({
               }
               description={tool.description}
               control={
-                <AgentToolApproval
-                  form={form}
-                  setForm={setForm}
-                  integrationId={id}
-                  tool={tool}
-                  tools={tools}
-                  engineId={engineId}
-                  disabled={!active.includes(key)}
-                />
+                control ? (
+                  <span>{control(tool)}</span>
+                ) : (
+                  <AgentToolApproval
+                    form={form}
+                    setForm={setForm}
+                    integrationId={id}
+                    tool={tool}
+                    tools={tools}
+                    engineId={engineId}
+                    disabled={!active.includes(key)}
+                  />
+                )
               }
             />
           );

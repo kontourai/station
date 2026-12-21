@@ -372,7 +372,6 @@ function TranscriptHarness({ session }: { session: ChatSession }) {
       suppressStreamingRow={transcript.openTurnProjected}
       fontSize={13}
       showReasoning={false}
-      showToolDetails={false}
     />
   );
 }
@@ -433,7 +432,6 @@ function renderTranscript(session = chatSession(), streamingShell = false) {
                 }
                 fontSize={13}
                 showReasoning={false}
-                showToolDetails={false}
               />
             ) : (
               <TranscriptHarness session={session} />

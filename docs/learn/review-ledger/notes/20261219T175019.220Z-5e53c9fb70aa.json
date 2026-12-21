@@ -1,0 +1,7 @@
+{
+  "revision": "881e054ab060d28a4e158087c3f6e712dd2f44f6",
+
+  "notes": [
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Re-checked runtime event descriptions: runtime-events.ts only adds optional display-only toolTitle/toolServerTitle to ToolStartedEvent; event lifecycle, persistence and delivery claims unchanged.","inputs":["docs/architecture/modules/runtime-and-infra.md","packages/contracts/src/runtime-events.ts"]}
+  ]
+}

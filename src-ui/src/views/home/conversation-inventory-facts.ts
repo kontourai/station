@@ -11,8 +11,8 @@ import { type HomeWorkItem, isTerminalLifecycle } from './home-view-model';
  * Layers the conversation inventory's per-conversation facts onto work items:
  * the rendered version (`conversationUpdatedAt`), the person's last view
  * (`acknowledgedAt`), the server's read state (`unread`, `readVersion`), the
- * recorded finish time (`terminalAt`) and the engines the conversation ran on
- * (`executionProviders`).
+ * recorded finish time (`terminalAt`), the engines the conversation ran on
+ * (`executionProviders`) and the Automation that owns it (`automation`).
  *
  * The ONE mapping for every surface that reads the inventory — the chat dock
  * inbox and Home used to carry two copies of it. These facts are

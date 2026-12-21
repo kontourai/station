@@ -174,6 +174,9 @@ test.describe('Paired-device chat round trip', () => {
           FIXTURE_REPLY,
           broadcast
             ? (stream, body) => {
+                // Station acknowledges dispatch when the model stream opens.
+                // Flush headers before either client waits for the receipt.
+                stream.text('');
                 streams.push(stream);
                 streamRequests.push(body as ModelRequest);
               }
@@ -406,6 +409,8 @@ test.describe('Paired-device chat round trip', () => {
             const peerTranscript = peer.getByRole('log', {
               name: 'Conversation transcript',
             });
+            // The dock opens before the saved conversation finishes loading.
+            await expect(hostTranscript).toBeVisible({ timeout: 30_000 });
             await expect(hostTranscript).toContainText(
               'Confirm the paired-device round trip.',
             );
@@ -639,7 +644,7 @@ test.describe('Paired-device chat round trip', () => {
             await checkDictationRetry(
               peer,
               dock.getByRole('textbox', { name: 'Message', exact: true }),
-              dock.getByRole('button', { name: 'Speak message' }),
+              dock.getByRole('button', { name: 'Dictate message' }),
             );
           }
           browserHealth.assertHealthy();

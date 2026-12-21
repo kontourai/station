@@ -4,12 +4,12 @@
     {
       "path": "docs/learn/media/project-with-task.png",
       "kind": "image",
-      "digest": "2656b05c26270500ca9f4ce69e357b3700c11fb4cafec834da6c3a2a9e352769",
+      "digest": "ea02c71782f018706cd1003a9653ffac8c4e247dbccc36dd525f9b456dfad6fe",
       "alt": "A Project Tasks view with one saved Task in Backlog.",
       "caption": "A saved Task in the Project backlog.",
       "scenario": "Create durable work",
-      "evidence": "Isolated built Station server and UI. Created the sample Project and Task through the shipped HTTP APIs, opened Tasks, expanded Backlog and observed the stored Task. Captured at 1440px in dark theme. Used a synthetic Station name and substituted the account display name in the browser status response. This frame records saved work and navigation. Dispatch and external providers were outside the capture.",
-      "capturedRevision": "1ccb28c8e27632b52a3a98fc0be8fd6e06916c93",
+      "evidence": "Isolated Station dev instance (start --watch, temporary home) at 61f5a2371d in Playwright Chromium on macOS. Created the sample Project and Task through the shipped HTTP APIs, opened Tasks, expanded Backlog and observed the stored Task. Captured at 1440x900 in dark theme. A synthetic Station name is saved in the instance; the account display name was substituted in the browser's status response. This frame records saved work and navigation. Dispatch and external providers were outside the capture.",
+      "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
       "documents": [
         "docs/guides/starter-work.md",
         "docs/learn/walkthroughs.md",
@@ -19,12 +19,12 @@
     {
       "path": "docs/learn/media/shared-task-document.png",
       "kind": "image",
-      "digest": "00ee5b4ead68558eef9e0621aeddbd7e32e0e79bdfd6ff1b02ba0c3caf600458",
-      "alt": "A Task Plan tab displaying a saved shared plan.",
-      "caption": "The Plan tab displays the shared document after autosave and reload.",
+      "digest": "0ad3e150c7108fbbba92f0cda1fbb2a923b67591676a5c180af908d1af8c7e8c",
+      "alt": "A Task Plan tab displaying a saved Brief above Task memory.",
+      "caption": "The Plan tab displays the Brief after autosave and reload.",
       "scenario": "Autosave a shared brief",
-      "evidence": "Actual isolated production server/UI built from clean 5bd968d773dafdec23f9bd7223b1505c11d435c3. Sample Task plan typed through the live UI, awaited Saved, then reloaded and reopened on Plan. Screenshot inspected at 1440px, dark theme. Other sidebar entries are synthetic isolated-home fixtures. This frame does not qualify concurrent editing, membership revocation, provider execution, native, hosted or release behavior.",
-      "capturedRevision": "5bd968d773dafdec23f9bd7223b1505c11d435c3",
+      "evidence": "Isolated Station dev instance (start --watch, temporary home) at 61f5a2371d in Playwright Chromium on macOS. Sample Task brief typed through the live UI and autosaved, then the page was reloaded and reopened on Plan, where the saved Brief is read back. Screenshot inspected at 1440x1032, dark theme. The sidebar Project is the isolated home's sample; the presence avatar shows the capture account's initials; the account display name was substituted in the browser's status response. This frame does not qualify concurrent editing, membership revocation, provider execution, native, hosted or release behavior.",
+      "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
       "documents": [
         "docs/guides/starter-work.md",
         "docs/learn/walkthroughs.md",
@@ -34,12 +34,12 @@
     {
       "path": "docs/learn/media/connections-models.png",
       "kind": "image",
-      "digest": "d5afa9e77700e58c166dcb20fd37b40a376c8a840c1918cf9a9c2dace6e2d1e4",
+      "digest": "f6644a8d698b9364c622987aa23774ae395028c59189ddcaba606716f3cc3994",
       "alt": "Provider details for an example local connection.",
       "caption": "Inspect the address and check status for a saved local provider.",
       "scenario": "Customize \u2192 Providers \u2192 saved provider",
-      "evidence": "Mounted Station browser UI at 1440 \u00d7 900 in dark theme with sample API responses. Ready is fixture data, and Last check reads Not checked. No provider request or credential entry.",
-      "capturedRevision": "e08bc99c524cba3458cda8bf0b3339db540fdaae",
+      "evidence": "Isolated Station dev instance (start --watch, temporary home) at 61f5a2371d in Playwright Chromium on macOS, 1440x900 in dark theme with the default River valley appearance. The saved provider is a real Ollama-type connection to a scripted local server on the capture host (two example models, loopback only), so Ready and the Last check time come from Station's own check of that address. No model ran and no credential was entered. A synthetic Station name is saved in the instance; the account display name was substituted in the browser's status response.",
+      "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
       "documents": [
         "docs/guides/connections.md",
         "docs/learn/walkthroughs.md",
@@ -49,12 +49,12 @@
     {
       "path": "docs/learn/media/inspect-request.png",
       "kind": "image",
-      "digest": "f30a8263d3898f2dfe5bb41129f64f79e16ce1d96ec52373892863e7825d6e79",
-      "alt": "A request inspector shows the tool scope and Approve once and Deny controls.",
-      "caption": "Inspect a request before answering it.",
-      "scenario": "Notifications \u2192 Inspect request",
-      "evidence": "Isolated built Station UI with real Hono, OrchestrationService and SQLite behind a controlled fixture. Opened the fixture request through Notifications and checked Deny, Approve once and Close. Used a synthetic Station name and substituted the account display name in the browser status response. The capture stops before any decision.",
-      "capturedRevision": "1ccb28c8e27632b52a3a98fc0be8fd6e06916c93",
+      "digest": "c84c44ad06766b3ed08f392eb5eada40dab73d7115e9553e17534ea574e454b2",
+      "alt": "An Inbox row shows a pending fixture_read approval with its full arguments, who asked and when, and Deny, Allow once and the Allow for this session menu.",
+      "caption": "Read an exact approval in the Inbox before answering it.",
+      "scenario": "Inbox \u2192 All \u2192 exact approval \u2192 Details",
+      "evidence": "Isolated built Station UI with real Hono, OrchestrationService and SQLite behind the exact-request fixture, at 1440 \u00d7 900 in dark theme. Opened the Inbox, expanded Details and checked Deny, Allow once and the Allow for this session menu. Used a synthetic Station name and account alias in the browser status responses. The capture stops before any decision; the fixture recorded zero effects.",
+      "capturedRevision": "f8f89667e8dc4f7273416f5d6a3bc974ca15de6e",
       "documents": [
         "docs/guides/starter-work.md",
         "docs/learn/walkthroughs.md",
@@ -64,12 +64,12 @@
     {
       "path": "docs/learn/media/inspect-request.webm",
       "kind": "video",
-      "digest": "bdf4dbecd307362832a96034579945b6577cf8bf5140051c5ae45384bf76815b",
-      "alt": "Open the request inspector, expand Request identity and close it without deciding.",
-      "caption": "Open Inspect request, expand Request identity, then Close. No decision is made.",
-      "scenario": "Notifications \u2192 Inspect request",
-      "evidence": "9.92-second silent Chromium recording from an isolated built Station UI and the exact-request fixture. The clip opens Notifications, inspects the fixture request, expands its identity and closes it. The fixture recorded zero effects. Used a synthetic Station name and substituted the account display name in the browser status response.",
-      "capturedRevision": "1ccb28c8e27632b52a3a98fc0be8fd6e06916c93",
+      "digest": "f6a8fde1aba288655c7dce27c70ce5661ab5d1700b879f709c0b73c3dde62027",
+      "alt": "Open an exact approval in the Inbox, expand its Details, point at the session choices and hide Details without deciding.",
+      "caption": "Read the request in the Inbox, open Details, then hide them. No decision is made.",
+      "scenario": "Inbox \u2192 All \u2192 exact approval",
+      "evidence": "8.68-second silent Chromium recording from an isolated built Station UI and the exact-request fixture. The clip shows the Inbox row, expands Details, points at the Allow for this session menu and hides Details. The fixture recorded zero effects. Used a synthetic Station name and account alias in the browser status responses.",
+      "capturedRevision": "f8f89667e8dc4f7273416f5d6a3bc974ca15de6e",
       "documents": [
         "docs/user/getting-started.md",
         "docs/guides/starter-work.md"
@@ -78,12 +78,12 @@
     {
       "path": "docs/learn/media/connections-tour.webm",
       "kind": "video",
-      "digest": "fd2bdecdba2f3005c8de6a63665ae3a553b8ba9582d36748cd20338d39750cb2",
+      "digest": "e231add056302202bad9f8686060a9f0436746c854ed206dfb357415af6718c4",
       "alt": "Browse Providers, inspect an example provider and open Engines.",
       "caption": "View the Providers list, a saved local provider and the Engines overview.",
       "scenario": "Customize \u2192 Providers and Engines",
-      "evidence": "5.8-second silent Chromium recording of mounted Station UI at 1440 \u00d7 900 in dark theme with sample API responses. The Engines overview has no connected engines. No setup, provider check, sign-in or inference.",
-      "capturedRevision": "e08bc99c524cba3458cda8bf0b3339db540fdaae",
+      "evidence": "5.8-second silent Chromium recording (VP9, 1440x900, dark theme) of the isolated Station dev instance at 61f5a2371d: the Providers list, the saved local provider and the Engines overview. The provider is a scripted local server on the capture host. The engine list and the host's found-engine list were answered empty in the browser, so the Engines overview has no connected engines. Trimmed to the journey with ffmpeg. No setup, provider check, sign-in or inference. A synthetic Station name is saved in the instance; the account display name was substituted in the browser's status response.",
+      "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
       "documents": [
         "docs/guides/connections.md",
         "docs/learn/walkthroughs.md"
@@ -92,12 +92,12 @@
     {
       "path": "docs/learn/media/repository-knowledge.png",
       "kind": "image",
-      "digest": "ff36a01d202fd05e8face22117d8c73f9051f52ebaaa965c910a8164d235e8a2",
-      "alt": "Knowledge Library shows 1656 repository records, 3278 links and the selected KnowledgeStoreProvider canonical record.",
+      "digest": "e418824dbe4e924f40e757a9c7898d08e8ff32d6242099428ccf3a4d997f3180",
+      "alt": "Knowledge Library shows 4373 repository records, 8428 links and the selected KnowledgeStoreProvider canonical record.",
       "caption": "Browse the repository-derived record graph and resolve canonical detail.",
       "scenario": "Knowledge Library \u2192 selected repository record",
-      "evidence": "Actual installed Knowledge Library example plugin (npm run build --prefix examples/knowledge-library, installed through the Plugins page) on an isolated Station built from 171fcbe0c: own home, instance rem-capture-kl, ports 43621/43631. Fresh export of this revision's atlas, module map and review ledger (input digest 1024718b7c30) imported through the public SDK (createKnowledgeRoot, then the example ingest --apply) into a new project root; the first apply stopped after 1656 confirmed creates before its final readback and the identical rerun created nothing and verified 1656 canonical records/3278 links. No graph/detail API fixture. Actual deep selection of KnowledgeStoreProvider; measured at 1440\u00d71000 with no horizontal overflow (document width 1440). Only user.name changed to Sample User, by rewriting that field in the browser's /api/auth/status response. Host was heavily loaded, so the plugin registry needed Retry extensions before the pane loaded; keyboard return and a next selection were not re-run for this capture. No provider, embedding/index or native proof. Repository content is an explicitly derived snapshot at 171fcbe0c; matching source hashes are not semantic approval. Historical navigation chrome: captured before the Quiet tree workspace map. This illustrates the stated central feature, not current sidebar/header appearance.",
-      "capturedRevision": "171fcbe0cdcb2a4266aa71ae737baf757b4436dd",
+      "evidence": "Actual installed Knowledge Library example plugin (npm run build --prefix examples/knowledge-library, installed through the Apps page's Install plugin dialog, its layout then added to the Project) on an isolated Station dev instance (start --watch, temporary home, instance pcp-knowledge, ports 4761/4766, every detected engine turned off) run from a detached worktree of committed code at ac9558c3ff. That revision's atlas, module map and review ledger were exported (input digest a1236dca09e5) and imported through the public SDK (createKnowledgeRoot, then the example ingest --apply) into a new project root: the first apply stopped at its 15-minute deadline after 3545 confirmed creates, and the identical rerun created the remaining 828, added the links and verified 4373 canonical records/8428 links. The shipped exporter refuses this revision because its limit is 2500 records, so the export and the import ran from scratch copies of the example with only that record limit raised to 6000. No graph/detail API fixture. Actual deep selection of KnowledgeStoreProvider, measured at 1440\u00d71000 in dark theme in Playwright Chromium on macOS with no horizontal overflow (document width 1440) and no page errors. A synthetic Station name is saved in the instance; host and account names were substituted in the browser's reads. Keyboard return and a next selection were not re-run for this capture. No provider, embedding/index or native proof. Repository content is an explicitly derived snapshot at ac9558c3ff; matching source hashes are not semantic approval.",
+      "capturedRevision": "ac9558c3ff9f96fc145e057fe36a157c6c915248",
       "documents": [
         "docs/guides/knowledge.md",
         "examples/knowledge-library/README.md"
@@ -106,12 +106,12 @@
     {
       "path": "docs/learn/media/repository-knowledge-narrow.png",
       "kind": "image",
-      "digest": "ee41b771796dce8d021bab23f63db99bd9e5ad283ebf37e7c35699dfc78b46c2",
-      "alt": "Knowledge Library shows 1656 repository records, 3278 links and the selected KnowledgeStoreProvider canonical record, its title wrapped at the word boundary.",
+      "digest": "dc1ea382cdcb8cd04753a7e9b0c33445a16c39dc004e295bc1da63344b164181",
+      "alt": "Knowledge Library shows 4373 repository records, 8428 links and the selected KnowledgeStoreProvider canonical record, its title wrapped at the word boundary.",
       "caption": "Browse the repository-derived record graph and resolve canonical detail at a narrow browser width.",
       "scenario": "Knowledge Library \u2192 narrow layout",
-      "evidence": "Actual installed Knowledge Library example plugin on an isolated Station built from 4e900230b (this change's branch): own home, instance rem-capture-kl, ports 43621/43631, the same home and imported project root as the 171fcbe0c capture (1656 canonical records/3278 links imported through the public SDK from that revision's atlas, module map and review ledger, input digest 1024718b7c30). The plugin bundle takes the SDK from the host, so the record heading is this revision's KnowledgeRecall. No graph/detail API fixture. Actual deep selection of KnowledgeStoreProvider, measured at 390\u00d7844 with no horizontal overflow (document width 390); the record heading wraps as KnowledgeStore / Provider. Only user.name changed to Sample User, by rewriting that field in the browser's /api/auth/status response. Keyboard return and a next selection were not re-run for this capture. No provider, embedding/index or native proof. Repository content is an explicitly derived snapshot at 171fcbe0c; matching source hashes are not semantic approval. Historical navigation chrome: captured before the Quiet tree workspace map. This illustrates the stated central feature, not current sidebar/header appearance.",
-      "capturedRevision": "4e900230beb9023bec9a2a8e21cc82327d7139e2",
+      "evidence": "Actual installed Knowledge Library example plugin (npm run build --prefix examples/knowledge-library, installed through the Apps page's Install plugin dialog, its layout then added to the Project) on an isolated Station dev instance (start --watch, temporary home, instance pcp-knowledge, ports 4761/4766, every detected engine turned off) run from a detached worktree of committed code at ac9558c3ff. That revision's atlas, module map and review ledger were exported (input digest a1236dca09e5) and imported through the public SDK (createKnowledgeRoot, then the example ingest --apply) into a new project root: the first apply stopped at its 15-minute deadline after 3545 confirmed creates, and the identical rerun created the remaining 828, added the links and verified 4373 canonical records/8428 links. The shipped exporter refuses this revision because its limit is 2500 records, so the export and the import ran from scratch copies of the example with only that record limit raised to 6000. No graph/detail API fixture. Actual deep selection of KnowledgeStoreProvider, measured at 390\u00d7844 with touch in dark theme in Playwright Chromium on macOS with no horizontal overflow (document width 390) and no page errors; the record heading wraps as KnowledgeStore / Provider, and the phone page veil sits under the page's content. A synthetic Station name is saved in the instance; host and account names were substituted in the browser's reads. Keyboard return and a next selection were not re-run for this capture. No provider, embedding/index or native proof. Repository content is an explicitly derived snapshot at ac9558c3ff; matching source hashes are not semantic approval.",
+      "capturedRevision": "ac9558c3ff9f96fc145e057fe36a157c6c915248",
       "documents": [
         "docs/guides/knowledge.md",
         "examples/knowledge-library/README.md"
@@ -133,12 +133,12 @@
     {
       "path": "docs/learn/media/new-chat-start-after.png",
       "kind": "image",
-      "digest": "a1b54b7a701fa0ba86c54a1cdce5f34c62c0b00aeb5aaba19f66d0b7cf33e7d5",
-      "alt": "new-chat start controls after the composer redesign at phone width.",
-      "caption": "New-Chat start controls, after the redesign.",
+      "digest": "39f7c93ea7a577db13687c5b2ca0eb17da5cbb7c54ac1fa771741a20afddce8a",
+      "alt": "New chat start controls at phone width: the prompt over one row holding Attach, Dictate, Agent and model, and Start.",
+      "caption": "New-Chat start controls now: one control row.",
       "scenario": "Compare shared chat and Project start controls",
-      "evidence": "Actual collaborative browser at 390x844 in light theme, same isolated sample Project/home. Development preview captured after c9a03dc150. Later atomic draft protection and custom Agent purpose changes do not change this pictured resting layout. No task submitted, provider inference, paired receiver, native shell or release qualification. Retained historical composer-redesign comparison; later account approval defaults and startup permission summaries are not shown or verified by this image.",
-      "capturedRevision": "c9a03dc1502729ac4368dab0ae7222b59b486a4e",
+      "evidence": "Isolated Station dev instance (start --watch, temporary home) at 61f5a2371d in Playwright Chromium on macOS at 390x844 (2x device scale, touch), light theme, default River valley appearance. The phone New chat screen at rest: Attach, Dictate, Agent & model and Start share one control row under the prompt. The model named is a scripted local provider on the capture host; the real engines were turned off in the isolated home. A synthetic Station name is saved in the instance; host and account names were substituted in the browser's reads. No task submitted, provider inference, paired receiver, native shell or release qualification. This is the current New chat screen; the Before frame beside it stays the c5f0c9ec70 baseline.",
+      "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
       "documents": [
         "docs/design/chat-composer.md"
       ]
@@ -161,7 +161,7 @@
       "kind": "image",
       "digest": "9189c65ad2389f014d2c28a662b70ff638805ab9b8373163d7e48f6ec72e6a49",
       "alt": "project start controls after the composer redesign at phone width.",
-      "caption": "Project start controls, after the redesign.",
+      "caption": "Project start controls after the redesign (historical: the Project page no longer has a start composer).",
       "scenario": "Compare shared chat and Project start controls",
       "evidence": "Actual collaborative browser at 390x844 in light theme, same isolated sample Project/home. Development preview captured after c9a03dc150. Later atomic draft protection and custom Agent purpose changes do not change this pictured resting layout. No task submitted, provider inference, paired receiver, native shell or release qualification. Retained historical composer-redesign comparison; later account approval defaults and startup permission summaries are not shown or verified by this image.",
       "capturedRevision": "c9a03dc1502729ac4368dab0ae7222b59b486a4e",
@@ -497,12 +497,12 @@
     {
       "path": "docs/learn/media/session-goals-after-390-dark.png",
       "kind": "image",
-      "digest": "443e3bd59fdffdf3df8e0d22505ecfe7feb38506ad8d22274cbb705d25f3d880",
+      "digest": "231323fcf86e50d7eaa895664e06860e3596d50f328c659dbe0435e29d630fda",
       "alt": "Chat settings after the Session Goal control, 390px dark theme.",
       "caption": "Session Goal component comparison: after, 390px, dark.",
       "scenario": "Session Goal component layout",
-      "evidence": "Station dev instance from this revision on Windows Playwright Chromium (390x844, reduced motion): the real Chat settings phone sheet opened from Chat actions, with the session-goals preview on. The Goal read, conversation and session record are route fixtures (an engine-owned paused goal); no live engine. The shared sheet drag handle is present; no horizontal overflow or page errors. Presentation evidence only: no native shell, hosted, activation or release qualification.",
-      "capturedRevision": "7ded38332c5a6a5b6e38144bb8f12431e5176287",
+      "evidence": "Isolated Station dev instance (start --watch, own temporary home, instance pcp-capture, ports 4500/4510) at 66420fc16b in Playwright Chromium on macOS, started with HOME and PATH that held no engine CLI, so no engine was detected and no Keychain credential was read (390x844, touch, reduced motion, dark theme): the real Chat settings phone sheet opened from Chat actions on a chat in the isolated home, with the session-goals preview on. The Goal read is a route fixture (an engine-owned paused goal); the conversation and session are the isolated home's own, run on the scripted local model (scripts/dev-scripted-model.mjs, scripted-showcase) through an Ollama connection, with no live engine. A synthetic Station name is saved in the instance; host and account names were substituted in the browser's reads. The sheet title uses the shared 22px phone title (measured), and the shared sheet drag handle is present; no horizontal overflow (document width 390) or page errors. Presentation evidence only: no native shell, hosted, activation or release qualification.",
+      "capturedRevision": "66420fc16b067c14d016aad6e1b652f99dd49bd4",
       "documents": [
         "docs/user/settings.md"
       ]
@@ -510,12 +510,12 @@
     {
       "path": "docs/learn/media/session-goals-after-390-light.png",
       "kind": "image",
-      "digest": "d23867bd061cfced1c27497d2a7a5e3baef46805fe6755f039ecd54a63992507",
+      "digest": "3635d5af6d1cdb6d55b031a254041bf84ffc6e266b067d9479699cc0e76e0907",
       "alt": "Chat settings after the Session Goal control, 390px light theme.",
       "caption": "Session Goal component comparison: after, 390px, light.",
       "scenario": "Session Goal component layout",
-      "evidence": "Station dev instance from this revision on Windows Playwright Chromium (390x844, reduced motion): the real Chat settings phone sheet opened from Chat actions, with the session-goals preview on. The Goal read, conversation and session record are route fixtures (an engine-owned paused goal); no live engine. The shared sheet drag handle is present; no horizontal overflow or page errors. Presentation evidence only: no native shell, hosted, activation or release qualification.",
-      "capturedRevision": "7ded38332c5a6a5b6e38144bb8f12431e5176287",
+      "evidence": "Isolated Station dev instance (start --watch, own temporary home, instance pcp-capture, ports 4500/4510) at 66420fc16b in Playwright Chromium on macOS, started with HOME and PATH that held no engine CLI, so no engine was detected and no Keychain credential was read (390x844, touch, reduced motion, light theme): the real Chat settings phone sheet opened from Chat actions on a chat in the isolated home, with the session-goals preview on. The Goal read is a route fixture (an engine-owned paused goal); the conversation and session are the isolated home's own, run on the scripted local model (scripts/dev-scripted-model.mjs, scripted-showcase) through an Ollama connection, with no live engine. A synthetic Station name is saved in the instance; host and account names were substituted in the browser's reads. The sheet title uses the shared 22px phone title (measured), and the shared sheet drag handle is present; no horizontal overflow (document width 390) or page errors. Presentation evidence only: no native shell, hosted, activation or release qualification.",
+      "capturedRevision": "66420fc16b067c14d016aad6e1b652f99dd49bd4",
       "documents": [
         "docs/user/settings.md"
       ]
@@ -523,12 +523,12 @@
     {
       "path": "docs/learn/media/session-goals-after-1440-dark.png",
       "kind": "image",
-      "digest": "caf25ad04192c00cd1f0cfeb68d42acaec1072e7b90f8c21245c1af152923251",
+      "digest": "58c422c42912d7f4a53d81e826fe898910d0a4f83abde57f9321db1c6afde187",
       "alt": "Chat settings after the Session Goal control, 1440px dark theme.",
       "caption": "Session Goal component comparison: after, 1440px, dark.",
       "scenario": "Session Goal component layout",
-      "evidence": "Controlled Chromium component render using actual ChatSettingsPanel and styles at e4673c154e93f4eca46c55d5b805a5aacc1d696a; panel and Goal control from captured revision. SDK/context observations are fixtures; unused Replay controls stubbed. Finite animations/fonts awaited, no JS errors or horizontal overflow; all four widths/themes inspected. No running Station, live engine, native shell, hosted, activation or release qualification.",
-      "capturedRevision": "e4673c154e93f4eca46c55d5b805a5aacc1d696a",
+      "evidence": "Isolated Station dev instance (start --watch, own temporary home, instance pcp-capture, ports 4500/4510) at 66420fc16b in Playwright Chromium on macOS, started with HOME and PATH that held no engine CLI, so no engine was detected and no Keychain credential was read (1440x1000, dark theme, default River valley scene at 65%): the real Chat settings dialog opened from the dock's Chat settings button on a full-height dock over Home, with the session-goals preview on. The Goal read is a route fixture (an engine-owned paused goal); the conversation and session are the isolated home's own, run on the scripted local model (scripts/dev-scripted-model.mjs, scripted-showcase) through an Ollama connection, with no live engine. A synthetic Station name is saved in the instance; host and account names were substituted in the browser's reads. Behind the dialog the dock's chat list stands on 72% of the panel over the scene and the inline details column on the whole panel. No horizontal overflow (document width 1440) or page errors. Presentation evidence only: no native shell, hosted, activation or release qualification.",
+      "capturedRevision": "66420fc16b067c14d016aad6e1b652f99dd49bd4",
       "documents": [
         "docs/user/settings.md"
       ]
@@ -536,12 +536,12 @@
     {
       "path": "docs/learn/media/session-goals-after-1440-light.png",
       "kind": "image",
-      "digest": "f6481aafc04c0f7957e1a29101684464c76ee8084b85ca81fd7abfe0fc1bbd95",
+      "digest": "9375b4cf099e319c3cb982801a88420e06b1fa438f08254bc83e5ad24f759247",
       "alt": "Chat settings after the Session Goal control, 1440px light theme.",
       "caption": "Session Goal component comparison: after, 1440px, light.",
       "scenario": "Session Goal component layout",
-      "evidence": "Controlled Chromium component render using actual ChatSettingsPanel and styles at e4673c154e93f4eca46c55d5b805a5aacc1d696a; panel and Goal control from captured revision. SDK/context observations are fixtures; unused Replay controls stubbed. Finite animations/fonts awaited, no JS errors or horizontal overflow; all four widths/themes inspected. No running Station, live engine, native shell, hosted, activation or release qualification.",
-      "capturedRevision": "e4673c154e93f4eca46c55d5b805a5aacc1d696a",
+      "evidence": "Isolated Station dev instance (start --watch, own temporary home, instance pcp-capture, ports 4500/4510) at 66420fc16b in Playwright Chromium on macOS, started with HOME and PATH that held no engine CLI, so no engine was detected and no Keychain credential was read (1440x1000, light theme, default River valley scene at 65%): the real Chat settings dialog opened from the dock's Chat settings button on a full-height dock over Home, with the session-goals preview on. The Goal read is a route fixture (an engine-owned paused goal); the conversation and session are the isolated home's own, run on the scripted local model (scripts/dev-scripted-model.mjs, scripted-showcase) through an Ollama connection, with no live engine. A synthetic Station name is saved in the instance; host and account names were substituted in the browser's reads. Behind the dialog the dock's chat list stands on 72% of the panel over the scene and the inline details column on the whole panel. No horizontal overflow (document width 1440) or page errors. Presentation evidence only: no native shell, hosted, activation or release qualification.",
+      "capturedRevision": "66420fc16b067c14d016aad6e1b652f99dd49bd4",
       "documents": [
         "docs/user/settings.md"
       ]
@@ -549,12 +549,12 @@
     {
       "path": "docs/learn/media/agent-efficiency-learning-390-light.png",
       "kind": "image",
-      "digest": "3669d9ea4f4569f917fad426bc5dbbd6aac4a131e9d182b16175f2e568202410",
+      "digest": "82ac4874bafd90d533167daf0f85ba063e5d3de84c2da1ddb1c70e0858721dd1",
       "alt": "Source inspector and copied learning proposal before and after a protected read refusal.",
       "caption": "Captured component access-state comparison; source content closes on refusal.",
       "scenario": "Bounded agent work review",
-      "evidence": "Local-file Chromium render of the captured components/CSS with controlled canonical owner DTOs; source bytes match committed 4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514. Inspected 390/1440 widths and both themes without horizontal overflow/page errors. Learning comparison panels compose granted/refused states of the SAME component, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
-      "capturedRevision": "4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514",
+      "evidence": "Chromium render from a temporary Playwright harness run on committed code at 73175be942 (a detached worktree of the branch head; the harness is not in the repository). It bundles the real LearningReviewPanel and LearningRecordReviewButton with index.css and their own stylesheets using esbuild, with useSurfaceVisibilityFlags stubbed so the learning-lifecycle-review preview is on, and mounts the panel above one Task standing decision record. The real SDK client's requests are answered in the test process by the real Project learning-review routes and LearningReviewService over the component tests' owner fixture (src-server/__test-utils__/learning-review-fixture.ts) and a fixed source text. Each row is one page. Left: the dialog open (Inspect source on the Keep evidence learning in row one, Review as learning on the record in row two). Right: the same page after the route's authorize refuses and every query is refetched, which closes the dialog. The four frames (390x844 with touch, or 1440x1100) are composed two by two under plain labels. UTC clock, reduced motion, bundled fonts loaded, no horizontal overflow or page errors. The panels compose granted and refused states of the SAME components, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
+      "capturedRevision": "73175be9428a3b4c81d95a83c748fb301516f959",
       "documents": [
         "docs/guides/agent-efficiency.md"
       ]
@@ -562,12 +562,12 @@
     {
       "path": "docs/learn/media/agent-efficiency-learning-390-dark.png",
       "kind": "image",
-      "digest": "4a9e2c5bebdcfa6befb44f25db5fca80ae366296535d2c39b1ae7082cafff6c3",
+      "digest": "e6804ebaeb4b48896e0c634e028c0455a5f10cb755f0901caa425f8b590481d1",
       "alt": "Source inspector and copied learning proposal before and after a protected read refusal.",
       "caption": "Captured component access-state comparison; source content closes on refusal.",
       "scenario": "Bounded agent work review",
-      "evidence": "Local-file Chromium render of the captured components/CSS with controlled canonical owner DTOs; source bytes match committed 4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514. Inspected 390/1440 widths and both themes without horizontal overflow/page errors. Learning comparison panels compose granted/refused states of the SAME component, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
-      "capturedRevision": "4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514",
+      "evidence": "Chromium render from a temporary Playwright harness run on committed code at 73175be942 (a detached worktree of the branch head; the harness is not in the repository). It bundles the real LearningReviewPanel and LearningRecordReviewButton with index.css and their own stylesheets using esbuild, with useSurfaceVisibilityFlags stubbed so the learning-lifecycle-review preview is on, and mounts the panel above one Task standing decision record. The real SDK client's requests are answered in the test process by the real Project learning-review routes and LearningReviewService over the component tests' owner fixture (src-server/__test-utils__/learning-review-fixture.ts) and a fixed source text. Each row is one page. Left: the dialog open (Inspect source on the Keep evidence learning in row one, Review as learning on the record in row two). Right: the same page after the route's authorize refuses and every query is refetched, which closes the dialog. The four frames (390x844 with touch, or 1440x1100) are composed two by two under plain labels. UTC clock, reduced motion, bundled fonts loaded, no horizontal overflow or page errors. The panels compose granted and refused states of the SAME components, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
+      "capturedRevision": "73175be9428a3b4c81d95a83c748fb301516f959",
       "documents": [
         "docs/guides/agent-efficiency.md"
       ]
@@ -575,12 +575,12 @@
     {
       "path": "docs/learn/media/agent-efficiency-learning-1440-light.png",
       "kind": "image",
-      "digest": "67ee0c9b9c8f5c0fc071e8675c380718e455c5ad5bd63cbe29838f5e1b434d5f",
+      "digest": "970d51e35aaf07b7a37f9f6cca11818fa1f1504cc7ddfe945e7b259ddb06d0e5",
       "alt": "Source inspector and copied learning proposal before and after a protected read refusal.",
       "caption": "Captured component access-state comparison; source content closes on refusal.",
       "scenario": "Bounded agent work review",
-      "evidence": "Local-file Chromium render of the captured components/CSS with controlled canonical owner DTOs; source bytes match committed 4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514. Inspected 390/1440 widths and both themes without horizontal overflow/page errors. Learning comparison panels compose granted/refused states of the SAME component, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
-      "capturedRevision": "4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514",
+      "evidence": "Chromium render from a temporary Playwright harness run on committed code at 73175be942 (a detached worktree of the branch head; the harness is not in the repository). It bundles the real LearningReviewPanel and LearningRecordReviewButton with index.css and their own stylesheets using esbuild, with useSurfaceVisibilityFlags stubbed so the learning-lifecycle-review preview is on, and mounts the panel above one Task standing decision record. The real SDK client's requests are answered in the test process by the real Project learning-review routes and LearningReviewService over the component tests' owner fixture (src-server/__test-utils__/learning-review-fixture.ts) and a fixed source text. Each row is one page. Left: the dialog open (Inspect source on the Keep evidence learning in row one, Review as learning on the record in row two). Right: the same page after the route's authorize refuses and every query is refetched, which closes the dialog. The four frames (390x844 with touch, or 1440x1100) are composed two by two under plain labels. UTC clock, reduced motion, bundled fonts loaded, no horizontal overflow or page errors. The panels compose granted and refused states of the SAME components, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
+      "capturedRevision": "73175be9428a3b4c81d95a83c748fb301516f959",
       "documents": [
         "docs/guides/agent-efficiency.md"
       ]
@@ -588,12 +588,12 @@
     {
       "path": "docs/learn/media/agent-efficiency-learning-1440-dark.png",
       "kind": "image",
-      "digest": "c953aa47dff4dce4f52cec25e34e68c123c67bd917b507e4f3a224e4ebe576cf",
+      "digest": "58e8d1d5ef787c2ce5f7e9d3e90635db966200d0ee182fbdde21c1bd64691635",
       "alt": "Source inspector and copied learning proposal before and after a protected read refusal.",
       "caption": "Captured component access-state comparison; source content closes on refusal.",
       "scenario": "Bounded agent work review",
-      "evidence": "Local-file Chromium render of the captured components/CSS with controlled canonical owner DTOs; source bytes match committed 4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514. Inspected 390/1440 widths and both themes without horizontal overflow/page errors. Learning comparison panels compose granted/refused states of the SAME component, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
-      "capturedRevision": "4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514",
+      "evidence": "Chromium render from a temporary Playwright harness run on committed code at 73175be942 (a detached worktree of the branch head; the harness is not in the repository). It bundles the real LearningReviewPanel and LearningRecordReviewButton with index.css and their own stylesheets using esbuild, with useSurfaceVisibilityFlags stubbed so the learning-lifecycle-review preview is on, and mounts the panel above one Task standing decision record. The real SDK client's requests are answered in the test process by the real Project learning-review routes and LearningReviewService over the component tests' owner fixture (src-server/__test-utils__/learning-review-fixture.ts) and a fixed source text. Each row is one page. Left: the dialog open (Inspect source on the Keep evidence learning in row one, Review as learning on the record in row two). Right: the same page after the route's authorize refuses and every query is refetched, which closes the dialog. The four frames (390x844 with touch, or 1440x1100) are composed two by two under plain labels. UTC clock, reduced motion, bundled fonts loaded, no horizontal overflow or page errors. The panels compose granted and refused states of the SAME components, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
+      "capturedRevision": "73175be9428a3b4c81d95a83c748fb301516f959",
       "documents": [
         "docs/guides/agent-efficiency.md"
       ]
@@ -719,12 +719,12 @@
     {
       "path": "docs/learn/media/updates-after-390-dark.png",
       "kind": "image",
-      "digest": "ca44b8b8988a19e8de7c13fb5d37e607df44216670c65ef94168ccc5aeaf7786",
+      "digest": "5d103fb6ecb55c56a382e8d8c1a96d0c517881f8533666cf4d2684b42abdcebd",
       "alt": "Compact server card and Release notes entry in Updates.",
       "caption": "Compact server card and Release notes entry in Updates.",
       "scenario": "Updates: status hierarchy and changelogs",
-      "evidence": "Current production components and styles in the controlled server-older-banner Chromium fixture (tests/server-older-banner.spec.ts), recaptured at 4c376bcc680d after the Updates cleanup: a compact server card, one Release notes fold with a version picker, Copy diagnostics and Update settings. The 38 server-older-banner tests passed in Playwright Chromium on macOS and these PNGs were inspected. GitHub responses, update state and connection identity are controlled; the harness renders a web profile, so no desktop app row appears. No horizontal overflow or page errors; history selection and keyboard focus retained. Presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
-      "capturedRevision": "4c376bcc680d1a2990f1ddb2b55a125f5fb31cf4",
+      "evidence": "Current production components and styles in the controlled server-older-banner Chromium harness, recaptured at 61f5a2371d: on a phone the Updates dialog is a bottom sheet with a drag handle and the sheet title; on desktop the title shares the close button's centre line. Run from a scratch copy of tests/server-older-banner.spec.ts that passes UpdatesPanel the web-profile desktopRead it now requires; the committed spec omits that prop, so its updates and history learning-media tests fail at this revision. The four copied learning-media tests passed in Playwright Chromium on macOS and these PNGs were inspected. GitHub responses, update state and connection identity are controlled; the harness renders a web profile, so no desktop app row appears, and it leaves the bundled fonts out, so text is in the fallback face. No horizontal overflow or page errors; history selection and keyboard focus retained. Presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
+      "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
       "documents": [
         "docs/guides/nightly.md",
         "docs/patterns/frontend.md"
@@ -747,12 +747,12 @@
     {
       "path": "docs/learn/media/updates-after-1440-light.png",
       "kind": "image",
-      "digest": "3e96df911b4cce6b639260d4e797816c54081f87c53cf1f44812d110b128a1b8",
+      "digest": "7d20649da92cf9044868ddf28707f716d8359ad3940888247ea1ae013840297c",
       "alt": "Compact server card and Release notes entry in Updates.",
       "caption": "Compact server card and Release notes entry in Updates.",
       "scenario": "Updates: status hierarchy and changelogs",
-      "evidence": "Current production components and styles in the controlled server-older-banner Chromium fixture (tests/server-older-banner.spec.ts), recaptured at 4c376bcc680d after the Updates cleanup: a compact server card, one Release notes fold with a version picker, Copy diagnostics and Update settings. The 38 server-older-banner tests passed in Playwright Chromium on macOS and these PNGs were inspected. GitHub responses, update state and connection identity are controlled; the harness renders a web profile, so no desktop app row appears. No horizontal overflow or page errors; history selection and keyboard focus retained. Presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
-      "capturedRevision": "4c376bcc680d1a2990f1ddb2b55a125f5fb31cf4",
+      "evidence": "Current production components and styles in the controlled server-older-banner Chromium harness, recaptured at 61f5a2371d: on a phone the Updates dialog is a bottom sheet with a drag handle and the sheet title; on desktop the title shares the close button's centre line. Run from a scratch copy of tests/server-older-banner.spec.ts that passes UpdatesPanel the web-profile desktopRead it now requires; the committed spec omits that prop, so its updates and history learning-media tests fail at this revision. The four copied learning-media tests passed in Playwright Chromium on macOS and these PNGs were inspected. GitHub responses, update state and connection identity are controlled; the harness renders a web profile, so no desktop app row appears, and it leaves the bundled fonts out, so text is in the fallback face. No horizontal overflow or page errors; history selection and keyboard focus retained. Presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
+      "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
       "documents": [
         "docs/guides/nightly.md",
         "docs/patterns/frontend.md"
@@ -761,12 +761,12 @@
     {
       "path": "docs/learn/media/updates-history-after-390-dark.png",
       "kind": "image",
-      "digest": "c3c212bee1325ec7a277c7092854a69272f77784c12f89fd279dd6f4107e28aa",
+      "digest": "33c75c5fc5df57caa50a4d9f499d2bc98fab716dcce0c5bc1a85450e040ae740",
       "alt": "An earlier release chosen in the Release notes version picker.",
       "caption": "An earlier release chosen in the Release notes version picker.",
       "scenario": "Updates: status hierarchy and changelogs",
-      "evidence": "Current production components and styles in the controlled server-older-banner Chromium fixture (tests/server-older-banner.spec.ts), recaptured at 4c376bcc680d after the Updates cleanup: a compact server card, one Release notes fold with a version picker, Copy diagnostics and Update settings. The 38 server-older-banner tests passed in Playwright Chromium on macOS and these PNGs were inspected. GitHub responses, update state and connection identity are controlled; the harness renders a web profile, so no desktop app row appears. No horizontal overflow or page errors; history selection and keyboard focus retained. Presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
-      "capturedRevision": "4c376bcc680d1a2990f1ddb2b55a125f5fb31cf4",
+      "evidence": "Current production components and styles in the controlled server-older-banner Chromium harness, recaptured at 61f5a2371d: on a phone the Updates dialog is a bottom sheet with a drag handle and the sheet title; on desktop the title shares the close button's centre line. Run from a scratch copy of tests/server-older-banner.spec.ts that passes UpdatesPanel the web-profile desktopRead it now requires; the committed spec omits that prop, so its updates and history learning-media tests fail at this revision. The four copied learning-media tests passed in Playwright Chromium on macOS and these PNGs were inspected. GitHub responses, update state and connection identity are controlled; the harness renders a web profile, so no desktop app row appears, and it leaves the bundled fonts out, so text is in the fallback face. No horizontal overflow or page errors; history selection and keyboard focus retained. Presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
+      "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
       "documents": [
         "docs/guides/nightly.md",
         "docs/patterns/frontend.md"
@@ -775,12 +775,12 @@
     {
       "path": "docs/learn/media/updates-notes-after-390-light.png",
       "kind": "image",
-      "digest": "94db8e9e539be5db805f273e0ff66b9b42680b6d524d9367c541802ace0819a3",
+      "digest": "d81e893558a6957d31bf7334f1ad2ae9c02ecb08ce02d0f77c9bd7e4bc353863",
       "alt": "Installed server release notes in the what\u2019s new dialog.",
       "caption": "Installed server release notes in the what\u2019s new dialog.",
       "scenario": "Updates: status hierarchy and changelogs",
-      "evidence": "The centered release-notes panel as it was before the shared Dialog layout, in the controlled server-older-banner Chromium fixture, recaptured at 148f721c5cb1 (the phone sheet drag handle is now on for every dismissible phone sheet). The four learning-media tests passed in Playwright Chromium on Windows and these PNGs were inspected. GitHub responses, update state and connection identity are controlled. No horizontal overflow or page errors; history selection and keyboard focus retained. This is presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
-      "capturedRevision": "148f721c5cb17a6b5d762e75aae30482fdf2f86a",
+      "evidence": "The what's new dialog in the controlled server-older-banner Chromium harness, recaptured at 61f5a2371d: on a phone it is a bottom sheet with a drag handle and the sheet title. Run from a scratch copy of tests/server-older-banner.spec.ts that gives WhatsNewDialog the title its caller PostUpdateChangelog builds (Home server updated to 0.1.11-nightly.246303); the committed spec passes none, so its own frame has an empty header. The copied learning-media test passed in Playwright Chromium on macOS and this PNG was inspected. GitHub responses, update state and connection identity are controlled; the harness leaves the bundled fonts out, so text is in the fallback face. No horizontal overflow or page errors. This is presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
+      "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
       "documents": [
         "docs/guides/nightly.md",
         "docs/patterns/frontend.md"
@@ -802,12 +802,12 @@
     {
       "path": "docs/learn/media/child-tool-text-after-390-dark.png",
       "kind": "image",
-      "digest": "f8332dfe9670e56fafb49688d5b3a6cee31c0751f0d3352cf8e14796782c4ef5",
+      "digest": "e34d96ef42cb7e99114528ad01e19055e84640b7afba14935db66e22dcb5a1d0",
       "alt": "Child tool result after the missing-text fix at 390px in dark theme.",
       "caption": "After the fix: the reader labels the text unavailable.",
       "scenario": "Read a child transcript with missing tool text",
-      "evidence": "Station dev instance from this revision on Windows Playwright Chromium, using tests/child-transcript-chat.spec.ts's child transcript fixture (a settled Codex subagent whose last tool result has no text) through route fixtures. The turn's tool rows fold into one summary; its call list is opened and the empty result expanded to show its label. No horizontal overflow or page errors. Fixture data only: no live provider, native shell or physical device.",
-      "capturedRevision": "7ded38332c5a6a5b6e38144bb8f12431e5176287",
+      "evidence": "Isolated Station dev instance (start --watch, temporary home) at 61f5a2371d in Playwright Chromium on macOS, full-screen chat at 390x844 in dark theme, using tests/child-transcript-chat.spec.ts's child transcript fixture (a settled Codex subagent whose last tool result has no text) through route fixtures, from a scratch copy of that spec's seed. The turn's tool rows fold into one summary; the summary is opened in place and the empty result expanded to show its label. The call list no longer opens in a dialog. Default River valley appearance. No horizontal overflow or page errors. Fixture data only: no live provider, native shell or physical device.",
+      "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
       "documents": [
         "docs/user/getting-started.md"
       ]
@@ -828,12 +828,12 @@
     {
       "path": "docs/learn/media/child-tool-text-after-1440-light.png",
       "kind": "image",
-      "digest": "dfaf0eb0213997356618db605a0ea57ff323f88429495be387b0000d10389221",
+      "digest": "a724ba6a0016dcee57a3608ccc5677ec6f7107bf750716fc4c1ead0e75c1da5d",
       "alt": "Child tool result after the missing-text fix at 1440px in light theme.",
       "caption": "After the fix: the reader labels the text unavailable.",
       "scenario": "Read a child transcript with missing tool text",
-      "evidence": "Station dev instance from this revision on Windows Playwright Chromium, using tests/child-transcript-chat.spec.ts's child transcript fixture (a settled Codex subagent whose last tool result has no text) through route fixtures. The turn's tool rows fold into one summary; its call list is opened and the empty result expanded to show its label. No horizontal overflow or page errors. Fixture data only: no live provider, native shell or physical device.",
-      "capturedRevision": "7ded38332c5a6a5b6e38144bb8f12431e5176287",
+      "evidence": "Isolated Station dev instance (start --watch, own temporary home, instance pcp-capture, ports 4500/4510) at 66420fc16b in Playwright Chromium on macOS, started with HOME and PATH that held no engine CLI, so no engine was detected and no Keychain credential was read, full-height dock at 1440x1000 in light theme, using tests/child-transcript-chat.spec.ts's child transcript fixture (a settled Codex subagent whose last tool result has no text) through route fixtures, from a scratch copy of that spec's seed outside the committed tests. The turn's tool rows fold into one summary; the summary is opened in place and the empty result expanded to show its label. The call list no longer opens in a dialog. Default River valley appearance: the dock's chat list stands on 72% of the panel over the scene. No horizontal overflow (document width 1440) or page errors. Fixture data only: no live provider, native shell or physical device.",
+      "capturedRevision": "66420fc16b067c14d016aad6e1b652f99dd49bd4",
       "documents": [
         "docs/user/getting-started.md"
       ]

@@ -1,0 +1,81 @@
+{
+  "revision": "39a514606935cc128dfd4e99678c351fceefaeb0",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the source startup instructions and CLI reference link. Start still announces its home on standard output. The new stream rule covers the four local home commands in JSON mode.","inputs":["README.md","docs/reference/cli.md","packages/cli/src/cli.ts","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Checked service run and its runtime claim. The change only separates home command receipts from their target announcements. Service launch and its lease are unchanged.","inputs":["deploy/public-ingress/README.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Checked the historical playbook migration command and distribution boundary. The home dispatch change leaves doctor and migration flags alone.","inputs":["docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","packages/cli/src/cli.ts"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Checked upgrade, service and release channel claims. The home JSON output change leaves version selection, upgrade and channel ownership intact.","inputs":["docs/adr/0020-distribution-two-trains-channels-as-pointers.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Corrected the old registry caveat against homeReset, assertStationHomeInactive and the supervised-only and corrupt-registry tests for #2849. Checked the link to reset conditions. A no-op reset was exercised in an isolated home.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the StationHomeArchive and startup owner links. Sharing the home target resolution and JSON stream selection moves no module boundary.","inputs":["docs/architecture/module-map.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked the archive and recovery observer descriptions against dispatch and lifecycle. The new real CLI drill covers separate receipt and announcement streams. Recovery inspection still skips home announcement and bootstrap.","inputs":["docs/architecture/modules/runtime-and-infra.md","packages/cli/src/__tests__/home-recovery-plan.test.ts","packages/cli/src/cli.ts","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/cli-product.md","note":"Checked client distribution and the proposed stdout handshake. The local home JSON change leaves startup, packaged admission and port discovery alone.","inputs":["docs/design/cli-product.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked headless triage, forwarded agent output and redaction. The selected-home notice moves only for home JSON commands. Triage output and approvals are unchanged.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md","packages/cli/src/cli.ts"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Checked the launcher and per-home registry distinction. The four local home commands still resolve the same directory and inactivity checks. No registry format changed.","inputs":["docs/design/instance-registry.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked operator authority and loopback transport. The home announcement change does not modify device grants, authentication or the API client.","inputs":["docs/design/operator-device-access.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"Checked the scope of the recorded OAuth and ingress experiments. This CLI output change does not alter protocol behavior or qualify a later stage.","inputs":["docs/design/outside-agent-mcp-r3-evidence.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Checked supervisor startup, control and handshake descriptions. Only JSON output for local home operations changed. Start continues writing its announcement on the same stream.","inputs":["docs/design/process-supervisor.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"Checked the skill receipt reader and client distribution guidance. Home JSON formatting does not affect skill actions, receipt formats or path validation.","inputs":["docs/guides/authoring-skill-experiences.md","packages/cli/src/cli.ts"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Checked CLI scaffolding and development server commands. Both use their existing dispatch paths outside the four home operations.","inputs":["docs/guides/build-your-first-plugin.md","packages/cli/src/cli.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the offline deployment drill against the actual backup and restore invocations. Each command now emits one JSON receipt on stdout and reports the target on stderr. Source inactivity and no authority transfer still apply.","inputs":["docs/guides/deployment.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the explicit recovery-plan call and database backup constraints. Recovery-plan keeps its own parser and has no home announcement. The offline lease requirements are unchanged.","inputs":["docs/guides/development.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the CLI links for MCP setup and local conversation access. Their sections and authority requirements are unchanged by the home output contract.","inputs":["docs/guides/integrating-station.md","docs/reference/cli.md"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Checked media download exclusion and restored consent requirements. Backup and restore send the same receipts, with announcements separated for JSON callers. Media commands are unaffected.","inputs":["docs/guides/local-speech.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked native release and CLI publication receipts. No build, distribution or release authorization code changed in the home output fix.","inputs":["docs/guides/native-releases.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the explicit proof instance startup and shutdown commands. Their selectors and human-readable output are unchanged. No physical proof is inferred.","inputs":["docs/guides/native-shell-verification.md","packages/cli/src/cli.ts","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/nightly.md","note":"Checked Nightly version and receipt recovery instructions. Home verification and archival output does not change registry publication or release receipts.","inputs":["docs/guides/nightly.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked server and UI port selection and service channel routing. The shared home options keep both validated port values and the existing instance selector.","inputs":["docs/guides/release-channel-ports.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked CLI sign-in and media setup for walkthroughs. Home JSON receipts do not affect those commands or the walkthrough runner.","inputs":["docs/guides/walkthroughs.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked API boundaries for lifecycle and status. This local home command change introduces no HTTP route or API schema change.","inputs":["docs/reference/api.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Documented standard output and error separation for home verify, backup, restore and reset. Parsed the complete output from each source command in an isolated recovery drill, confirmed two healthy stores and a compatible reset no-op, and checked human output.","inputs":["docs/reference/cli.md","packages/cli/src/cli.ts","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked home resolution and startup environment variables. Explicit home, base and environment source labels are retained. Safe mode and transport defaults are unchanged.","inputs":["docs/reference/env-vars.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked production UI proxy transport and OAuth helper behavior. The JSON home notice does not change proxy headers, endpoints or client parsing.","inputs":["docs/reference/outside-agent-oauth.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked usage CLI values and consent paths. Shared JSON options are confined to home dispatch and leave telemetry settings, delivery and withdrawal alone.","inputs":["docs/reference/usage-telemetry.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked fresh recovery provenance and the boundary around pre-revocation state. Restore still issues a recovery receipt without transferring authority. The stream split changes no credential or access rule.","inputs":["docs/security/remote-access-threat-model.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the distinction between one inactive home and an update candidate. JSON output does not change the backup or restoration scope or the startup sign-in link.","inputs":["docs/user/getting-started.md","packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked reset conditions and the doctor recovery path. JSON mode preserves target disclosure on stderr and compatible no-op behavior. No confirmation requirement changed.","inputs":["docs/user/native-recovery.md","packages/cli/src/cli.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked checkpoint review and restore commands. Their Session-level operations are separate from home restore and use unchanged command dispatch.","inputs":["docs/user/workspace-checkpoints.md","packages/cli/src/cli.ts"]},
+
+    {"path":"examples/getting-started-starter/README.md","note":"Checked active-local Station discovery and registry selection in the starter. Home target options are confined to local home commands.","inputs":["examples/getting-started-starter/README.md","packages/cli/src/cli.ts"]},
+
+    {"path":"examples/rich-skill-experience/README.md","note":"Checked the plugin build example and source revision requirement. The home output change leaves the plugin command and artifact unchanged.","inputs":["examples/rich-skill-experience/README.md","packages/cli/src/cli.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Checked client command admission, chat JSON and triage stdout handling. The source home receipt fix adds no client capability and changes none of those streams.","inputs":["packages/cli/README.md","docs/reference/cli.md","packages/cli/src/cli.ts"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Checked the read-only triage instructions for doctor and target. They keep their own output contracts and no home action was added.","inputs":["packages/shared/src/troubleshoot-playbook.md","packages/cli/src/cli.ts"]},
+
+    {"path":"packages/supervisor/README.md","note":"Checked CLI startup and supervisor channel ownership. Home JSON output does not affect launch, generation handoff or supervisor communication.","inputs":["packages/supervisor/README.md","packages/cli/src/commands/lifecycle.ts"]}
+  ]
+}

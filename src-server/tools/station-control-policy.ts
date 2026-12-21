@@ -365,7 +365,20 @@ const DEVICE_AGENT = {
   routes: [post('/api/device-agent/:operation')],
 } as const satisfies StationControlToolPolicy;
 
+/**
+ * Computer access: the operator's own sessions only, re-derived and
+ * re-checked by the route on every call (`computer-agent.ts`).
+ */
+const COMPUTER_AGENT = {
+  ...DEVICE_AGENT,
+  routes: [post('/api/computer-agent/:operation')],
+} as const satisfies StationControlToolPolicy;
+
 export const STATION_CONTROL_TOOL_POLICY = {
+  computer_request_access: COMPUTER_AGENT,
+  computer_status: COMPUTER_AGENT,
+  computer_screenshot: COMPUTER_AGENT,
+  computer_act: COMPUTER_AGENT,
   request_device_agent_access: {
     ...DEVICE_AGENT,
     routes: [post('/api/device-agent/request-access')],
@@ -1443,6 +1456,48 @@ export const STATION_CONTROL_OUT_OF_SCOPE_REASONS = [
   'remote',
   /** A wake-up names, or belongs to, a conversation that is not the caller's own. */
   'other-conversation',
+  /**
+   * #6067: a chat's default tools asked for work that needs the person's
+   * go-ahead (outside the chat's own Project and folder, the reserved Station
+   * Agent a Project named, or an Agent set to ask first). Station put the
+   * question on the chat and nobody has answered it yet.
+   */
+  'default-tools-needs-approval',
+  /** #6067: the person answered that question with no. */
+  'default-tools-declined',
+  /** #6067: Station could not put that question on the chat. */
+  'default-tools-approval-unavailable',
+  /**
+   * #6067: a chat's default tools, on an engine whose credential is a header
+   * token, aimed outside the chat's own Project and folder. That credential
+   * is held to the chat's own scope, with or without the person's approval.
+   */
+  'default-tools-own-project',
+  /**
+   * #6067: a chat's default tools named the reserved Station Agent, which
+   * holds Station Control, where no Project's Agent list names it.
+   */
+  'default-tools-agent',
+  /**
+   * #6067: a chat's default tools named no place to work, and Station has no
+   * folder on record for the chat to start the task beside.
+   */
+  'default-tools-no-folder',
+  /**
+   * The Agent a delegation names is not available in the Project (or the
+   * global space) the task would run in: another Project owns it, or the
+   * Project's Agent list leaves it out (`agentAvailableInProject`).
+   */
+  'agent-unavailable',
+  /** #6067: a chat's default tools named a chat it did not start. */
+  'default-tools-conversation',
+  /**
+   * #6067: what a chat's default tools asked to start is no longer what
+   * Station decided on: the owner's access, the Project's Agent list or the
+   * chat's own Agent setting changed while the person was being asked, or
+   * before the engine started.
+   */
+  'default-tools-changed',
 ] as const;
 export type StationControlOutOfScopeReason =
   (typeof STATION_CONTROL_OUT_OF_SCOPE_REASONS)[number];
@@ -1506,6 +1561,24 @@ const OUT_OF_SCOPE_MESSAGES: Record<StationControlOutOfScopeReason, string> = {
     'You can only schedule or cancel check-backs in your own chat.',
   remote:
     'That would run on another Station (a saved Environment, or a portable Project another Station offers). Only the person, or an agent Station hosts in-process acting for the operator, may reach another Station. Omit environmentId and name a Project on this Station (or none, for your own Project), or ask the person to do it in Station.',
+  'default-tools-needs-approval':
+    "Nothing was started. This needs the person's approval. Station asked them in this chat and nobody answered while it waited, so the question is closed. Tell them, and make the same call again when they are ready: Station asks them again then.",
+  'default-tools-declined':
+    'Nothing was started. The person declined this in Station. Tell them it was not started, and do not ask again unless they say to.',
+  'default-tools-approval-unavailable':
+    "Nothing was started. This needs the person's approval, and Station could not ask them in this chat. Ask the person to start it in Station.",
+  'default-tools-own-project':
+    "Nothing was started. On this engine, this chat's Station tools start work only in the chat's own Project, or its own folder when it has no Project. Omit projectSlug, projectPath and environmentId to work here, or ask the person to start it in Station.",
+  'default-tools-agent':
+    "This chat's Station tools hand work to Station Assistant only in a Project whose Agent list names it, and then only after the person approves. Pick another Agent from list_delegation_targets, or ask the person to do it in Station.",
+  'default-tools-no-folder':
+    'Nothing was started. Station has no folder on record for this chat, so it cannot start a task beside it. Name a Project with projectSlug, or ask the person to start it in Station.',
+  'agent-unavailable':
+    "That Agent isn't available where this task would run: another Project owns it, or that Project's Agent list leaves it out. Pick an Agent from list_delegation_targets for that Project, or ask the person to change the Project's Agents in Station.",
+  'default-tools-conversation':
+    "This chat's Station tools can settle or reopen only this chat and the tasks it delegated. Ask the person to do it in Station.",
+  'default-tools-changed':
+    'Nothing was started. Where this would run, or who may run it there, changed while Station was checking. Make the same call again; Station asks the person again if it still needs their approval.',
 };
 
 export function stationControlRefusal(
@@ -1522,6 +1595,23 @@ export function stationControlOutOfScopeRefusal(
     code: 'station_control_out_of_scope',
     message: OUT_OF_SCOPE_MESSAGES[reason],
     reason,
+  };
+}
+
+/**
+ * `agent-unavailable`, naming the Agent and where it is not available in the
+ * person's nouns. Said only to a caller the scope rule has already admitted
+ * to that Project, which named both itself.
+ */
+export function stationControlAgentUnavailableRefusal(
+  agentName: string,
+  projectName: string | undefined,
+): StationControlRefusal {
+  const where = projectName ?? 'chats outside a Project';
+  return {
+    code: 'station_control_out_of_scope',
+    message: `${agentName} isn't available in ${where}. Pick an Agent from list_delegation_targets for that Project, or ask the person to change the Project's Agents in Station.`,
+    reason: 'agent-unavailable',
   };
 }
 
@@ -1545,6 +1635,8 @@ export interface StationControlPolicyCaller {
   readonly projectIdSource?: 'session-record' | 'slug-lookup';
   /** Display only; its presence without a record makes the scope unreadable. */
   readonly projectSlug?: string;
+  /** #6067: see `StationControlCaller.defaultSet`. */
+  readonly defaultSet?: true;
 }
 
 /**

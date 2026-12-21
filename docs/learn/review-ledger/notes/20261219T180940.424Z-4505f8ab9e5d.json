@@ -1,0 +1,15 @@
+{
+  "revision": "8cfa70e23ff8e15fb674c2aefe6f1d4e89fa435a",
+
+  "notes": [
+    {"path":"README.md","note":"cli.md changed again only by one sentence in restart's running-turns paragraph (pinned read for a CLI host enrollment); the citing pages link cli.md for setup, targets and command lists, which are unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"cli.md changed again only by one sentence in restart's running-turns paragraph (pinned read for a CLI host enrollment); the citing pages link cli.md for setup, targets and command lists, which are unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"cli.md changed again only by one sentence in restart's running-turns paragraph (pinned read for a CLI host enrollment); the citing pages link cli.md for setup, targets and command lists, which are unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"cli.md changed again only by one sentence in restart's running-turns paragraph (pinned read for a CLI host enrollment); the citing pages link cli.md for setup, targets and command lists, which are unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"cli.md changed again only by one sentence in restart's running-turns paragraph (pinned read for a CLI host enrollment); the citing pages link cli.md for setup, targets and command lists, which are unchanged.","inputs":["docs/reference/cli.md"]}
+  ]
+}

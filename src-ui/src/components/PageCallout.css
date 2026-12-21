@@ -103,6 +103,15 @@
   gap: var(--k-space-3);
 }
 
+/* A link-style action on the soft fill takes the callout's own text colour,
+   which holds 4.5:1 on every tone's fill (color-theme-contrast.test.ts); the
+   accent link falls under it on a light tint. The underline keeps it a link. */
+.page-callout__action .button--link,
+.page-callout__action .button--link:hover:not(:disabled) {
+  color: var(--st-on-soft);
+  text-decoration: underline;
+}
+
 /*
  * A SkeletonBlock's children are percentage-width blocks. As an auto-sized
  * flex child they resolve against a collapsed intrinsic width, leaving only

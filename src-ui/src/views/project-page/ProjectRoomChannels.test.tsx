@@ -188,10 +188,24 @@ async function switchTo(from: string, to: string) {
     fireEvent.click(archived);
   fireEvent.click(within(list).getByRole('button', { name: to }));
   await screen.findByRole('button', { name: trigger(to) });
+  await roomSettled();
 }
 const trigger = (name: string) => new RegExp(`^${name}\\b.*switch channel$`);
+/**
+ * The loading room shows its channel header too, so the trigger can name the
+ * channel before its room has answered: wait for the room itself.
+ */
+const roomSettled = () =>
+  waitFor(() =>
+    expect(screen.queryByRole('status', { name: 'Loading room' })).toBeNull(),
+  );
 async function openSwitcher(name: string) {
-  fireEvent.click(await screen.findByRole('button', { name: trigger(name) }));
+  await screen.findByRole('button', { name: trigger(name) });
+  // The settled room replaces the loading room's header, which closes a
+  // switcher opened from it and drops what only the room's answer enables
+  // (New channel): open the settled room's.
+  await roomSettled();
+  fireEvent.click(screen.getByRole('button', { name: trigger(name) }));
   return screen.findByRole('dialog', { name: 'Channels' });
 }
 beforeEach(() => {
@@ -346,6 +360,10 @@ test('a host without channels shows its room as #general with no switcher', asyn
   channelsSupported = false;
   mount();
   expect(await screen.findByRole('heading', { name: 'general' })).toBeTruthy();
+  // The channel list's 404 has answered and the room has settled, so the
+  // absences below are the answer, not a read still out.
+  await waitFor(() => expect(reads).toContain('/api/projects/team/channels'));
+  await roomSettled();
   expect(screen.queryByRole('button', { name: /switch channel/ })).toBeNull();
   expect(screen.queryByText('Channels unavailable')).toBeNull();
 });

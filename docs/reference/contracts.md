@@ -2,6 +2,12 @@
 
 Canonical cross-package contract ownership for Station.
 
+[`RunStatus`](../../packages/contracts/src/runs.ts) adds the nonterminal
+`request_unavailable` value for orchestration runs. Clients with exhaustive
+status handling should show that the request cannot currently be answered
+and read the [answerability observation](session-api.md#run-status-and-open-requests).
+This status grants no retry or approval authority.
+
 `ModelOptionCapabilities` in [`tool.ts`](../../packages/contracts/src/tool.ts)
 carries optional `serviceTiers` (exact ids, names and descriptions) and a
 catalog `defaultServiceTier`. Consumers show only reported choices. Codex's
@@ -258,6 +264,39 @@ materializer. Existing staging owner/tenant identity, grants and `stage_*` codes
 remain unchanged. The [CLI](cli.md#delegate) and [SDK](sdk.md#delegatetaskapibase-input-options-with-files)
 references describe cleanup and uncertain delivery outcomes.
 
+### Station session tools record
+
+`STATION_SESSION_TOOLS_METADATA_KEY` (`stationSessionTools`,
+`@kontourai/station-contracts/provider`) is reserved start metadata:
+`{ version: 1, tools: 'orchestration' | 'none' }`
+(`StationSessionToolsRecord`, read with `parseStationSessionToolsRecord`). The
+server writes it at a person's own chat start and strips any caller-supplied
+value; a session without it has no default tools. `stationTools: 'none'`
+(`STATION_TOOLS_START_PARAMETER_METADATA_KEY`) is the restrict-only start
+parameter that records `none`. `STATION_DEFAULT_ORCHESTRATION_TOOLS`
+(`@kontourai/station-contracts/agent`) is the tool list. On an Agent the set
+is the reserved Station tools server (`STATION_ORCHESTRATION_SERVER_ID`,
+`station-orchestration`): `AgentTools.stationDefaults` says whether the Agent
+has it (absent is Station's default, attached; `false` is removed; `true` is
+added back) and `station-orchestration_<tool>` entries in `tools.available`
+select its tools. `AgentStationToolsConfig` is that effective state
+(`EnrichedAgentProjection.stationTools` on a detail read), and
+`AgentStationToolsView` is the server's answer for a new chat on the Agent:
+whether the tools apply, the one reason they do not, each tool with its line
+and when it asks first, how they reach the engine, and the guidance text with
+its size. `AgentStationToolsDraft` carries an editor's unsaved choices to that
+read. `stationOrchestrationAttachment`
+(`@kontourai/station-shared/mcp-tool-selection`) derives the effective state
+from an Agent's tools. A resolved
+`ResolvedAgentToolServer` with `stationDefault: true` always carries
+`allowedTools`: an adapter that cannot hold the engine to that list delivers
+nothing. In `engine-capability-matrix`, a `builtinStationControlDelivery` with
+`scope: 'default-tools'` (Muse, the Copilot SDK) marks an engine that is
+delivered that set and no other tool server, and
+`deliversAuthoredToolServers(matrix)` answers whether an engine delivers the
+tool servers an Agent names. The [decision](../decisions/html-replies.md#default-orchestration-tools-amendment-2026-12-18-6067)
+owns the rules.
+
 ### Station orchestration instructions receipt
 
 `ResolvedAgentDefinition.stationInstructions` (`@kontourai/station-contracts/provider`)
@@ -269,8 +308,8 @@ append, after an authored prompt. `SessionCapabilityDeliveryMetadata.stationInst
 and the channel text's UTF-8 byte count and digest (the first 16 hex digits of
 its SHA-256 hash). `appendText` holds the Claude append. `firstTurnText` holds the first message's Station
 instructions block, including its wrapper. `channel: 'none'` includes a
-reason when the Agent turned guidance off or OpenCode has no guidance
-assurance mapping. Older records can omit the byte count and append text or carry a digest of
+reason when the Agent turned guidance off. Records written before OpenCode
+received guidance can carry `opencode-assurance-unavailable`. Older records can omit the byte count and append text or carry a digest of
 the first-turn text before wrapping.
 
 The Claude adapter confirms its append at configuration. For first-message
@@ -531,7 +570,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/deployment-authentication` | Public operator-installed authentication provider configuration, factory, descriptor, operations and verified account-session results; see [deployment authentication](../guides/deployment-authentication.md) |
 | `@kontourai/station-contracts/catalog` | Registry items, install results, skills, guidance assets. `RegistryItem.mcpServer` (`RegistryMcpServerListing`) describes an MCP subregistry entry: name, version, schema, usable remote, `authMode`, derived `qualification` (`qualified`, `setup-required`, `blocked`, `unqualified`), launch stage, `contentTrust`, `trustReadOnlyHints` and the `unavailable` reasons that refuse Add; `RegistryMcpSourceStatus` is one source's freshness and refusals ([design](../design/mcp-subregistry-curation.md)). `RegistryItem.showcase` carries optional [publisher artwork and walkthrough steps](../guides/plugins.md#kontour-ai) for Discover. `RegistryItem.app` (`RegistryAppFacts`) says what a plugin catalog entry is: `none`, or an app's screens, panes, where it opens, what it works with, what it brings and needs, and whether a view is a sandboxed MCP tool UI. `deriveRegistryAppFacts` derives it from a parsed manifest and its layout documents, and `parseRegistryAppFacts` reads a stored value; both refuse a list over its bound rather than truncating it. An installed plugin's `GET /api/plugins` row carries the same value as `app` (#5462). `promptActions` counts a package action's prompt and a pane action's text; a plugin layout's tab action runs only as the package action it names, so it adds none |
 | `@kontourai/station-contracts/child-work` | Provider-neutral child work (engine subagents and Station delegates): items, deltas, the session read model, and the one pure reducer over them. An item's optional `workKind` says what it is (`agent`, `command` for a background shell command, `monitor` for one a Monitor launched); `childWorkKindOf` reads it, treating older Claude history whose `kindLabel` is the raw `local_bash` task type as a command and anything else as an agent, and only an agent has a model, instructions or transcript. An item's optional `model` is the child's own model with its `source` (never the parent's), and `transcript` names the engine records its read-only transcript is served from: a Claude subagent by session and agent id (`claude-subagent`), a Codex child by its thread id under the session's `CODEX_HOME` (`codex-thread`, its rollout file), never by a path. An `unresolved` child may carry `endedBy: 'engine-exit'`: the engine process it ran in died under it (a crash, a signal, memory exhaustion). A stop someone requested is not one: its children read "No result". Unlike a bare `unresolved` that is an observed end, so no later settle corrects it, and `childWorkDisplayStatus` reads it as `interrupted`. It is a field rather than a status so a client built before it, which drops unknown members, keeps showing "No result" instead of an unknown status; the wire statuses stay the six released clients know. Its optional bounded `latestTool` is the latest reported child tool name, independent of `progress`; it carries no tool arguments or inferred execution state. Missing reports retain the last observed name through reducer updates and settlement, and a new resumed child has a separate identity. `usageProvisional` marks a terminal child whose usage still holds figures from while it ran; settles that report usage replace its running fields, and a field a settle reported stays sticky, even while `usageRunningFields` names other fields still running. `childWorkSettleFromItem` restates a stored settled item as a settle that keeps both, for seeding a registry from history or a session view |
-| `@kontourai/station-contracts/thread-usage-tree` | A conversation's usage tree: own figures, each child's usage relation to its parent (`added`, `included-in-parent`, `not-reported`) for tokens and cost, and a roll-up total that names what it leaves out |
+| `@kontourai/station-contracts/thread-usage-tree` | A conversation's usage tree: own figures, each child's usage relation to its parent (`added`, `included-in-parent`, `not-reported`) for tokens and cost, and a roll-up total that names what it leaves out. For an authorized paired delegate, `ThreadUsageNode.stationName` carries the optional display name recorded at dispatch. Its usage remains on the paired Station. |
 | `@kontourai/station-contracts/cloud-move` | Cloud preparation target/inventory, enrolled target observations, unavailable-transfer projection, and workspace package capture/inspection/verification receipts |
 | `@kontourai/station-contracts/registry-trust` | Candidate registry policies, bounded applied identity/epoch shapes, and untrusted signed-package claim shapes |
 | `@kontourai/station-contracts/managed-policy` | The machine administrator's v1 managed policy document and its boundary parser (unknown keys and unknown limits are refused, with a problem per key, and long key names are truncated in problem paths; `settings` entries are checked against the settings registry by `managedSettingsProblems`, which refuses the settings listed in `MANAGED_POLICY_UNMANAGEABLE_SETTINGS`, and against the settings file schema by `managedSettingsSchemaError`; a managed `settings.defaultApprovalMode` broader than `limits.maxApprovalMode` is refused; `withoutLockedProjectFields` hides the project fields a lock outranks, per `MANAGED_SETTING_PROJECT_FIELDS`), the approval-mode ceiling (`limits.maxApprovalMode`, #4518) with its comparison, clamp, mode names, denial sentence (also without its help clause, for a surface that links the support URL) and `managed-policy-approval-ceiling` refusal code, the #4521 capability switches (`limits.telemetry`, `limits.webhookAutomations`, `limits.registries`: off-only values, the registry URL normalizer and allow-list predicate, and the `managed-policy-capability-disabled` refusal code), the #4520 engine slice (`limits.engines`, in `/managed-policy-engines`), the client-kinds limit (`limits.clients`, #4519) with `managedPolicyAllowsRemoteClients`, its denial sentence and `managed-policy-remote-clients` refusal code, update control (`limits.updates`, #4522: its parser, the feed-free summary, the release download base and mirror mapping, the update refusal sentence and `managed-policy-updates-refused` code), the `duplicateJsonMemberPath` scanner that finds a repeated member name, the canonical form its `sha256:` fingerprint covers, the value-free client summary (every enforced limit is one entry in `MANAGED_POLICY_LIMIT_SLICES`, which the parsed document and the summary rebuild from), the `GET /api/settings/managed-policy` status, the denial and "Managed by" text helpers, and the `STATION_MANAGED_POLICY_INVALID` startup marker. Reading sources and hashing live in `@kontourai/station-shared/managed-policy`; see the [managed policy guide](../guides/managed-policy.md) |
@@ -588,7 +627,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/system-status` | Device presentation, the answering server's runtime identity, update-provenance issue codes, service and server update state, engine workload memory budgets, and database storage reports |
 | `@kontourai/station-contracts/troubleshoot` | In-app troubleshooting (#4470): the prepare route request and response, the seed's fields and limits (route, error summary, conversation and turn ids, which the host refuses rather than truncates), the `troubleshoot-report.yml` field ids, and a prefilled issue-link builder that returns over-limit fields separately instead of truncating |
 | `@kontourai/station-contracts/task-room-work` | Versioned Task agent request intent, explicit engine/model/options digest identity, authorized request records, list and submission outcomes. Requester IDs are Task-scoped display pseudonyms; execution references do not grant Session access or prove completion |
-| `@kontourai/station-contracts/task-lane` | Derived Task lanes: `deriveTaskLane` computes a Task's board lane (Needs you, Running, In review, Ready to merge, Idle) or shelf (Backlog, Done, Canceled), its status word and its one next action from the Task, its run summary and its kept pull requests' provider facts; `partitionTaskLanes` keeps lane order stable. Pure; never stored. Also the `GET /api/tasks/pull-request-facts` projection shapes; a fact's optional `feedback` (agent feedback, for a reader of its chat) becomes a card's `feedbackNote` and never moves a lane |
+| `@kontourai/station-contracts/task-lane` | `deriveTaskLane` derives activity, a status word, and a next action from a Task, its run summary, and its kept pull requests' provider facts. The published `placement` field and `partitionTaskLanes` retain the activity lanes and shelves. `activity` carries the same placement, `waitingOnYou` reports the waiting flag, and `board` and `partitionTaskBoard` group by stored Task status. All projections are pure. Also defines `GET /api/tasks/pull-request-facts`; a fact's optional `feedback` becomes a card's `feedbackNote` without moving a card. |
 | `@kontourai/station-contracts/task-overview` | Project Overview groups (#5064): `deriveTaskOverviewPlacement` files a Task's `deriveTaskLane` derivation under Waiting on you, Ready for review, Working, Landing, Idle or Resolved, with the "not queued" note for a ready pull request nobody armed and auto-resolve of an Idle Task after its Project's `overviewAutoResolveDays` (default 7, restarted by `TaskRecord.overviewReopenedAt`); `partitionTaskOverview` orders the groups. Waiting on you reads only the run and the Task, never pull requests. Pure; the caller passes `now`; never stored |
 | `@kontourai/station-contracts/task-memory` | Task memory (#4003): the Task summary revision and keyed record shapes, limits, default importance, the stateless write check (`checkTaskRecordWrite`, `taskSummaryRefusal`), refusal wording, the person's views, `taskAwaitsAnswer` for the Tasks list's `openQuestionCount`, `openQuestionCountUnavailable` for a failed read, `openAutomationWaitIds` for the caller's matching automation questions with Task Inbox actions enabled, the mark on a question a stepped automation run wrote (`TaskRecordAutomationMark` as `TaskMemoryRecord.automation`, read-only and never accepted as input; an ordinary write to a marked question is refused as `automation-question`, and a question's key decides nothing), and the Learning shapes (`TaskLearningView`, candidates, promotion and dismissal input, limits) for a done Task's promotion candidates. Echo an offered `TaskLearningStore.registrationId` as `TaskLearningPromotion.expectedRegistrationId` to pin the destination. Every bound is a refusal |
 | `@kontourai/station-contracts/task-review` | Task review thread, event, evidence, capture and independent code-review checkout projections; person and caller-bound station-control DTOs; strict boundary parsing, append-transition checks, derived views/counts, quote relocation and freshness. Code-review request identity retains Project and Task incarnations. [Contract source](../../packages/contracts/src/task-review.ts) and [pure contract tests](../../packages/contracts/src/__tests__/task-review.test.ts). Runtime integration and evidence belong to the Task review API and SDK references |
@@ -1128,6 +1167,14 @@ requests.
 This display hint never changes request types, lifecycle folding, or exact request
 routing. Unknown request kinds retain conservative approval display.
 
+`OrchestrationSessionSummary.turnObservationLost` identifies an accepted
+turn whose terminal could not be stored. Its `boundaryId`, `providerTurnId`
+and, for a sent turn, `invocationId` match the durable
+`session.state-changed` event. An engine-opened turn has no invocation.
+The field describes only the current turn and clears on a matching terminal
+or a new turn. The historical event remains. `RunStatus` includes the
+nonterminal `outcome_unknown` for this case. No retry is implied.
+
 `OrchestrationSessionSummary.currentSessionId` names the current durable
 execution child for the row's conversation, including when no turn is open.
 It is omitted when the current child is outside the caller's readable scope.
@@ -1287,6 +1334,30 @@ from the call's arguments. Transcript rows, the live progress line and the
 Session digest's `label` all read it. A server test fails when a registered
 tool has no phrase.
 
+`@kontourai/station-contracts/engine-tool-phrases` words every other tool call
+the same way on every engine. `engineToolPhrase` covers engine built-ins that
+name no file, command or query (Claude's `TodoWrite`, Codex's `update_plan` and
+OpenCode's `todowrite` all read "Updated the plan · 3 of 6 done"; also web
+fetch and search, skills, tool loading, questions, subagents and background
+commands; OpenCode's code-mode `execute` reads "Ran a script" only when it
+carries `code`, so it is never counted as a shell command). It claims only a
+bare name with no `server`. `externalToolOf` reads
+another MCP server's tool from any engine's spelling (`mcp__server__tool`,
+`server/tool`, or a bare name plus `server`), never a Station tool;
+`externalServerLabel` names the server ("GitHub", "Linear") and
+`externalToolPhrase` turns the tool's leading verb into the phase's form
+("Created pull request · Fix labels"). `toolNamePhrase` serves status lines
+that carry only a name. Phrases read only the call's own arguments, in their
+`displayText` form, and show a URL's host, never its path or query. Transcript
+rows, batch summaries (`ENGINE_ACTIVITY_SUMMARY`), the live progress line,
+the chat status pill and the Session digest's `label` read it. Claude Code's own
+display names for a claude.ai connector's call (`tool_use_meta`) ride
+`ToolStartedEvent` as optional `toolTitle` and `toolServerTitle`: bounded,
+display-only engine text. The row's server tag prefers `toolServerTitle`, and a
+tool whose name has no known verb reads "Used <toolTitle>". Claude Code's
+ToolSearch calls take no transcript row or summary place unless they failed or
+wait on a person.
+
 `@kontourai/station-contracts/claude-artifact` owns `ClaudeArtifactLink`
 (the claude.ai page a Claude Code `Artifact` publish produced, and its
 title), `parseClaudeArtifactPublish`, which reads it only from a publish's
@@ -1419,7 +1490,6 @@ non-retryable.
 | `client_turn_input_unsupported` | `input_unsupported` | `false` |
 | `client_turn_settled` | `conflict` | `false` |
 | `confined_full_access_unavailable` | `permission_denied` | `false` |
-| `agent_station_tools_unavailable` | `warning` | `false` |
 | `confinement_mechanism_unavailable` | `permission_denied` | `false` |
 | `confinement_not_observed` | `permission_denied` | `false` |
 | `confinement_workspace_incompatible` | `permission_denied` | `false` |
@@ -2047,22 +2117,26 @@ The source route is the [window resolver](../../packages/contracts/src/turn-stal
 [watchdog](../../src-server/services/orchestration/turn-stall-watchdog.ts), and
 [progress projection](../../src-server/services/orchestration/turn-progress-tracker.ts).
 
-An interrupted adapter event consumer is also observation loss, not a turn
-terminal. The shared consumer publishes `runtime.warning` with code
-`adapter-event-stream-interrupted` and resumes consumption without changing
-the affected turns' lifecycle or dispatching replacements. Only subsequent
-engine evidence establishes completion or failure. This applies across engines.
-Before that, a publish that fails on event-store contention (the SQLITE_BUSY
-family; SQLITE_LOCKED is not retried) is retried for the same event, with the
-same `eventId`, at most twice before the next event is consumed. When the
+When an adapter event consumer stops unexpectedly, the shared consumer
+attempts to publish `runtime.warning` with code `adapter-event-stream-interrupted`
+for the affected Sessions and resumes consumption. The warning alone changes
+no turn's lifecycle and authorizes no replacement send. A separate committed
+`turnObservationLost` receipt identifies the specific accepted turn whose
+terminal write failed. Only that turn stops reporting progress. A later
+matching engine terminal can still establish the outcome.
+
+Before reporting interruption, Station retries event-store contention
+(`SQLITE_BUSY`) with the same `eventId` within a five-second budget before
+consuming another event. When the
 failure was the delta coalescer's flush of text buffered before that event,
 the text is kept, with no window timer, and the retry delivers it first. Once
 no retry is in flight its window timer is re-armed, so text left after
 exhausted retries is flushed by that timer; a timer flush that still fails is
 dropped with a warning, as before. An event that already committed is never
 replayed, and no flushed text contains the delta being offered, so a retried
-delta is never stored twice. Any other failure, and exhausted retries, are the
-observation loss described above.
+delta is never stored twice. Exhausted contention retries keep the stream
+warning path. They do not produce a per-turn receipt.
+
 A failed append changes no shown or durable state that the event justifies.
 The session row and a provider-started turn's boundary row are written inside
 the event's own append transaction. The read model, the turn-progress and
@@ -2632,10 +2706,22 @@ the one rule every title derivation shares (#4266): a prompt whose words are
 all conversational filler ("Continue", "ok, go ahead", "yes please"), that has
 no letters or digits, or that is Station's memory-recovery continuation never
 names a conversation while a later prompt does, and never replaces a title that
-names something. It is not a length rule: "Deploy staging" is a title. See the
+names something. It is not a length rule: "Deploy staging" is a title. The
+module's `automationRunPromptName` reads Station's Automation run preamble
+(`[Station] This is a run of the automation "<name>"`, or the older
+`[Station] The automation "<name>" …`) and returns the automation's name. A
+title derived from such a prompt, on the server or the client, is that name,
+and the client reads a legacy chat's stored preamble title the same way. See the
 [helper](../../packages/contracts/src/conversation-title.ts). A runtime
 `ConversationListItem` now carries `titleSource` (`prompt`, `provider` or
 `generated`); rows recorded before #4266 carry none.
+
+A runtime `ConversationListItem` that an Automation's dedicated target runs in
+carries `automation: { name, label }`: the job's slug and display name. A
+conversation an automation only targets carries none. Only jobs the caller may
+read count; a hosted Station, a row from another environment and a scheduler
+that cannot be read leave the field off. See the
+[owner projection](../../src-server/services/scheduling/scheduled-conversation-runs.ts).
 
 ### Conversation measurements
 
@@ -2796,6 +2882,19 @@ The `physical` provider uses the hardware ID in `model` and requires
 Only account setup takes a secret. Listing a slot does not
 grant its use. The server checks current authority on each request.
 See [Mobile device inspection](../guides/mobile-device-workspace.md).
+
+## Computer access
+
+`@kontourai/station-contracts/computer-access` owns `ComputerAccessStatus`,
+`ComputerHostStatus` and its `ComputerHostBlocker` codes, `ComputerWindow`,
+`ComputerAccessRequest`, `ComputerBinding`, `ComputerAgentRefusalCode` and the
+`ComputerAgentAction` union (click, scroll, and typing into an element row).
+It exports the pure `parseComputerAgentAction`, `isComputerPid`,
+`isComputerWindowId` and `compareComputerDriverVersions` helpers and the
+Settings path, request and binding lifetimes. A window id is a decimal
+string. A listed window or a binding grants nothing by itself: the server
+re-derives the caller and re-checks the binding on every call. See
+[Computer access](../guides/computer-access.md).
 
 ## Native push registration
 

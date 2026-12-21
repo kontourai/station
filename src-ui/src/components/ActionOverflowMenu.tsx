@@ -16,6 +16,7 @@ import {
 } from '../platform/fold/foldStore';
 import { AnchoredMenu } from './AnchoredMenu';
 import { Count } from './Count';
+import { DisclosureToggle } from './DisclosureToggle';
 import { ArrowDownGlyph, CheckGlyph } from './icons/Glyph';
 import {
   ResponsiveDialogHeader,
@@ -44,6 +45,14 @@ export interface OverflowAction {
   checked?: boolean;
   toggle?: boolean;
   hint?: string;
+  /**
+   * A named group of rows, with `label` as its name. A sheet folds the group
+   * behind a disclosure, one open at a time, so its first screen stays short
+   * (a group of one row is drawn as that row); a menu has no second level and
+   * lists the rows under the name as a heading.
+   * The group's own `onSelect` is never called.
+   */
+  folded?: readonly OverflowAction[];
   choices?: readonly {
     key: string;
     label: string;
@@ -183,6 +192,7 @@ export function ActionOverflowMenu({
   badgeLabel,
   status,
   label,
+  menuLabel = label,
   inlineSingle = false,
   disabled = false,
   triggerClassName,
@@ -195,6 +205,7 @@ export function ActionOverflowMenu({
   presentation = 'menu',
   showIndicators = false,
   sheetTitle,
+  sheetClassName,
 }: {
   actions: readonly OverflowAction[];
   /**
@@ -227,6 +238,7 @@ export function ActionOverflowMenu({
    * ("More skill actions", "More actions for Studio Mac") must be told apart.
    */
   label: string;
+  menuLabel?: string;
   /**
    * Render a menu of ONE command as that command's own labelled button — the
    * dock header's behaviour, where a list of one is a second click for
@@ -274,9 +286,14 @@ export function ActionOverflowMenu({
   presentation?: 'menu' | 'sheet';
   showIndicators?: boolean;
   sheetTitle?: string;
+  sheetClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   if (disabled && open) setOpen(false);
+  // The one folded group a sheet shows open. A sheet opens with every group
+  // folded, so it never opens longer than its first screen.
+  const [unfolded, setUnfolded] = useState<string | null>(null);
+  if (!open && unfolded !== null) setUnfolded(null);
   const openRef = useRef(open);
   openRef.current = open;
   const coarse = useCoarsePointer();
@@ -438,12 +455,17 @@ export function ActionOverflowMenu({
 
   /**
    * A row-count change invalidates the menu position and can replace the
-   * overflow trigger with an inline action.
+   * overflow trigger with an inline action. A menu lists a folded group's
+   * rows, so they count there; a sheet has no position to lose, and a row
+   * arriving inside a group does not close it.
    */
+  const rowCount = sheet
+    ? actions.length
+    : actions.reduce((count, row) => count + (row.folded?.length ?? 1), 0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a changed row count invalidates the measured menu height.
   useEffect(() => {
     setOpen(false);
-  }, [actions.length]);
+  }, [rowCount]);
 
   useImperativeHandle(
     handleRef,
@@ -528,18 +550,67 @@ export function ActionOverflowMenu({
   }
 
   // Destructive rows last, behind a separator — see `OverflowAction.tone`.
-  const safe = actions.filter((action) => action.tone !== 'danger');
+  // A menu lists a folded group's rows under its name; only a sheet folds.
+  const listed = sheet
+    ? actions
+    : actions.flatMap((action) =>
+        action.folded
+          ? action.folded.map((row, index) =>
+              index === 0
+                ? { ...row, heading: action.label, separatorBefore: true }
+                : row,
+            )
+          : [action],
+      );
+  const safe = listed.filter((action) => action.tone !== 'danger');
   const ordered = [
     ...safe,
-    ...actions.filter((action) => action.tone === 'danger'),
+    ...listed.filter((action) => action.tone === 'danger'),
   ];
   const hasGlyphColumn =
-    reserveGlyphColumn || actions.some((action) => action.glyph);
+    reserveGlyphColumn ||
+    actions.some(
+      (action) => action.glyph || action.folded?.some((row) => row.glyph),
+    );
   const triggerDetail = [badgeCount > 0 ? badgeLabel : undefined, status]
     .filter(Boolean)
     .join(', ');
   const triggerName = triggerDetail ? `${label} — ${triggerDetail}` : label;
-  const rows = ordered.map((action, index) => {
+  const drawRow = (action: OverflowAction, ruled: boolean): React.ReactNode => {
+    // A group of one is a second press for nothing: the row stands for it.
+    if (action.folded?.length === 1) return drawRow(action.folded[0]!, ruled);
+    if (action.folded) {
+      const expanded = unfolded === action.key;
+      const rowsId = `${reasonIdPrefix}${action.key}-rows`;
+      return (
+        <Fragment key={action.key}>
+          {ruled && <hr className="action-overflow__separator" />}
+          <DisclosureToggle
+            role="menuitem"
+            className="menu-row action-overflow__group"
+            expanded={expanded}
+            controls={expanded ? rowsId : undefined}
+            onToggle={(event) => {
+              event.stopPropagation();
+              setUnfolded(expanded ? null : action.key);
+            }}
+          >
+            {action.label}
+          </DisclosureToggle>
+          {expanded && (
+            // biome-ignore lint/a11y/useSemanticElements: a fieldset is a form group; these are a menu's rows.
+            <div
+              id={rowsId}
+              role="group"
+              aria-label={action.label}
+              className="action-overflow__group-rows"
+            >
+              {action.folded.map((row) => drawRow(row, false))}
+            </div>
+          )}
+        </Fragment>
+      );
+    }
     const explained = Boolean(action.disabled && action.disabledReason);
     const reasonId = `${reasonIdPrefix}${action.key}-reason`;
     const menuItemRole = action.exclusive
@@ -556,11 +627,7 @@ export function ActionOverflowMenu({
     };
     return (
       <Fragment key={action.key}>
-        {index > 0 &&
-          (action.separatorBefore ||
-            (action.tone === 'danger' && index === safe.length)) && (
-            <hr className="action-overflow__separator" />
-          )}
+        {ruled && <hr className="action-overflow__separator" />}
         {action.heading && (
           <div className="action-overflow__heading" role="presentation">
             {action.heading}
@@ -634,7 +701,7 @@ export function ActionOverflowMenu({
               action.label
             )}
             {action.hint && (
-              <span className="action-overflow__shortcut" aria-hidden="true">
+              <span className="action-overflow__hint" aria-hidden="true">
                 {action.hint}
               </span>
             )}
@@ -660,7 +727,18 @@ export function ActionOverflowMenu({
         )}
       </Fragment>
     );
-  });
+  };
+  // Destructive rows sit behind a rule; so does a row that asks for one.
+  const rows = ordered.map((action, index) =>
+    drawRow(
+      action,
+      index > 0 &&
+        Boolean(
+          action.separatorBefore ||
+            (action.tone === 'danger' && index === safe.length),
+        ),
+    ),
+  );
 
   return (
     <>
@@ -701,22 +779,22 @@ export function ActionOverflowMenu({
       {open && sheet ? (
         <ResponsiveDialogSurface
           layer="popover"
-          ariaLabel={label}
+          ariaLabel={menuLabel}
           onClose={() => setOpen(false)}
           historyMode="entry"
           returnFocusTarget={ownRef.current}
           overlayClassName="composer-popover-overlay composer-popover-overlay--end"
-          panelClassName="composer-popover-panel action-overflow__sheet"
+          panelClassName={`composer-popover-panel action-overflow__sheet ${sheetClassName ?? ''}`.trim()}
         >
           <ResponsiveDialogHeader
-            title={sheetTitle ?? label}
+            title={sheetTitle ?? menuLabel}
             closeLabel="Close actions menu"
             onClose={() => setOpen(false)}
           />
           <div
             className="action-overflow__sheet-rows"
             role="menu"
-            aria-label={label}
+            aria-label={menuLabel}
           >
             {rows}
           </div>

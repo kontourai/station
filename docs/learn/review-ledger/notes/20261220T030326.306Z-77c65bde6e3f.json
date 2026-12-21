@@ -1,0 +1,7 @@
+{
+  "revision": "4e799869e35ed09779c5040df61a14e7b3e6269e",
+
+  "notes": [
+    {"path":"packages/supervisor/README.md","note":"The decision record gained one pointer on its still-open item about how Desktop verifies its backend. Checked this page for claims about that question, Desktop adoption or the trust design; it makes none, and its description of the supervisor is unchanged.","inputs":["docs/decisions/process-supervisor.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "fe4299701610a7cb45c3a065cd462e43e9ba14c8",
+
+  "notes": [
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The e2e-coverage-matrix change only widens the boot-stability row to name the transcript and composer in the phone reopen-chat case. This plan cites the matrix as a routing authority that does not claim complete coverage (Authority and scope) and the Activity/Monitoring routes in UX-12; neither claim depends on the boot-stability row. No prose change.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

@@ -1,3 +1,536 @@
+/* ── Transcript content that loads with the conversation ──
+   Scroll to bottom, the streaming row, the transcript's notices and its tool
+   activity rows are drawn only inside a conversation, whose modules import
+   this sheet, so they load with it rather than in the entry stylesheet.
+   They stay first here, in their former order, so this sheet's own rules
+   still follow them. */
+/* Scroll to bottom floats over the transcript, so it carries its own raised
+   surface and elevation: readable over messages in both themes and over an
+   appearance's scene. It takes no room anywhere. Beside a transcript that
+   scrolls in its own box it hangs in that box's bottom trailing corner
+   (chat.css, `.chat-scroll-to-bottom-host`); a record the page scrolls keeps
+   it in this corner of the reader. It fades in, and out on `data-leaving`
+   (ScrollToBottomButton unmounts it once that exit is over); reduced motion
+   shortens both to nothing through the duration token. */
+.chat-scroll-to-bottom {
+  position: absolute;
+  bottom: calc(var(--dock-slot-size, 49px) + var(--safe-bottom, 0px) + 24px);
+  right: 20px;
+  z-index: 10;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: max(var(--k-space-6), var(--touch-target-min, 0px));
+  height: max(var(--k-space-6), var(--touch-target-min, 0px));
+  padding: 0;
+  border: var(--k-border-thin) solid var(--k-line-strong);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel-raised);
+  color: var(--k-text);
+  box-shadow: var(--st-elev-2);
+  cursor: pointer;
+  animation: chat-scroll-to-bottom-in var(--motion-fast) var(--ease-out)
+    backwards;
+  transition:
+    opacity var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard),
+    translate var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
+}
+
+.chat-scroll-to-bottom[data-leaving] {
+  opacity: 0;
+  transform: scale(0.9);
+  pointer-events: none;
+}
+
+/* A control of the transcript is under its corner (ScrollToBottomButton): it
+   rises just above that control, so both keep their whole target and the way
+   back stays offered, and settles once the control has scrolled clear.
+   `translate`, not `transform`, so the entrance and exit still run. */
+.chat-scroll-to-bottom[data-lifted] {
+  translate: 0 calc(-1 * var(--chat-scroll-to-bottom-lift, 0px));
+}
+
+/* Rising would put it over another control: it steps aside instead, and is
+   back once the control has scrolled clear. Keyboard focus shows it. */
+.chat-scroll-to-bottom[data-yielding]:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.chat-scroll-to-bottom:hover {
+  background: color-mix(in srgb, var(--k-text) 8%, var(--k-panel-raised));
+}
+
+.chat-scroll-to-bottom:focus-visible {
+  outline: var(--k-focus-ring-width) solid var(--k-focus);
+  outline-offset: var(--k-focus-ring-offset);
+}
+
+@keyframes chat-scroll-to-bottom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+/* Streaming message components */
+.streaming-message {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-bottom: 12px;
+  /* The row mounts with its first content (it draws nothing before that when
+     the composer pill carries the turn's status), so it eases in like a
+     settled row instead of popping. Transform and opacity only. */
+  animation: message-slide-in var(--motion-slow) var(--ease-standard);
+}
+
+:root[data-page-hidden] .streaming-message {
+  animation-play-state: paused;
+}
+
+.streaming-message-icon {
+  margin-top: 4px;
+}
+
+.streaming-text {
+  white-space: pre-wrap;
+}
+
+/* Pre-content activity line: dots + a live "Thinking… / Working…" label so
+   the agent never reads as idle before the first delta arrives. */
+.streaming-activity {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: 0.88em;
+  line-height: 1.35;
+}
+.streaming-activity .elapsed-wait {
+  font-variant-numeric: tabular-nums;
+}
+/* The progress row names a tool, and a tool's name can be a whole command
+   line ("Last: npm run gate:for … 2>&1 | tail"). The name alone shrinks to
+   an ellipsis inside the column, so the outcome after it ("· done") and the
+   elapsed time stay on screen; the full text stays in the row's title. */
+.turn-activity-progress__tool {
+  display: inline-flex;
+  min-width: 0;
+  overflow: hidden;
+}
+.turn-activity-progress__fixed {
+  flex-shrink: 0;
+  white-space: pre;
+}
+.turn-activity-progress__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ephemeral-message {
+  animation: fadeIn var(--motion-slow) var(--ease-out);
+  transition:
+    opacity var(--motion-base) var(--ease-out),
+    transform var(--motion-base) var(--ease-out);
+}
+
+/* A notice the user reads and acts on (Retry, Dismiss), not a transcript
+ * annotation: `.message.system`'s italic monospace made multi-sentence
+ * error prose hard to read. */
+.message.system.ephemeral-message {
+  /* ×: the control height, 44px on a touch screen. */
+  --ephemeral-dismiss-size: max(
+    var(--st-control-h),
+    var(--touch-target-min, 0px)
+  );
+  --ephemeral-pad-block: var(--k-space-3);
+  position: relative;
+  align-self: flex-start;
+  width: 100%;
+  margin: var(--k-space-2) 0 0;
+  /* The end padding is ×'s column, so no line runs under it. */
+  padding: var(--ephemeral-pad-block)
+    calc(var(--ephemeral-dismiss-size) + var(--k-space-2))
+    var(--ephemeral-pad-block) var(--k-space-3);
+  border: 1px solid var(--k-line);
+  border-radius: var(--st-radius-control);
+  background: var(--k-panel);
+  color: var(--k-text);
+  font-family: inherit;
+  font-style: normal;
+  text-align: left;
+}
+
+/* A task settle is one status line. Its card is that line and no shorter
+   than ×, which would otherwise hang out of it on a touch screen. */
+.message.system.ephemeral-message--compact {
+  --ephemeral-pad-block: max(
+    calc(var(--k-space-3) / 2),
+    calc((var(--ephemeral-dismiss-size) - 1lh) / 2 - 1px)
+  );
+}
+
+/* The words end the card or stand one gap above its action: the paragraph
+   margin under them was a second gap. */
+.message.ephemeral-message p:last-of-type {
+  margin-bottom: 0;
+}
+
+/* × is the shared ghost button, centred on the notice's first line and as far
+   from the card's end as from its top. It takes the notice's own type so
+   `1lh` here is that line. */
+.ephemeral-message .ephemeral-message__dismiss {
+  position: absolute;
+  inset-block-start: calc(
+    var(--ephemeral-pad-block) +
+    (1lh - var(--ephemeral-dismiss-size)) /
+    2
+  );
+  inset-inline-end: calc(
+    var(--k-space-3) +
+    (1lh - var(--ephemeral-dismiss-size)) /
+    2
+  );
+  width: var(--ephemeral-dismiss-size);
+  min-width: 0;
+  height: var(--ephemeral-dismiss-size);
+  min-height: 0;
+  padding: 0;
+  font: inherit;
+}
+
+.ephemeral-message__dismiss > svg {
+  width: var(--st-icon);
+  height: var(--st-icon);
+}
+
+/* The notice's one action: the shared small button, under the words, at a
+   finger's height where the pointer is one. Two classes, so the shared
+   button's own height cannot undo the floor in either stylesheet order. */
+.ephemeral-message .ephemeral-message__action {
+  min-height: max(var(--st-control-h-sm), var(--touch-target-min, 0px));
+  margin-top: var(--k-space-3);
+}
+
+.ephemeral-message.removing {
+  opacity: 0;
+  transform: scale(0.95) translateY(-10px);
+  max-height: 0 !important;
+  margin: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  border-width: 0 !important;
+  overflow: hidden;
+}
+
+/* Work activity rows (archive#2652 redesign): one quiet line per activity —
+   a small kind glyph, a verb-first label, and a visible outcome flag only
+   when something went wrong. No card chrome; the prose leads and the
+   activity recedes. The whole line is the disclosure button when detail
+   exists; a call with nothing to show renders the static variant instead
+   (no chevron, no tab stop). */
+.tool-call {
+  margin: 2px 0;
+}
+
+/* #2917: the row wraps rather than squeezing. With the approval actions
+   beside it, a line allowed to shrink to nothing collapsed its label to 0px
+   and let its non-shrinking glyphs paint over the first button. The line's
+   10rem basis is the narrowest it may get while sharing the row; below that
+   the actions drop to their own line and the label keeps the full width. */
+.tool-call__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tool-call__line {
+  display: flex;
+  flex: 1 1 10rem;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.85em;
+  line-height: 1.5;
+  text-align: left;
+  transition:
+    background var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
+}
+
+button.tool-call__line {
+  cursor: pointer;
+}
+
+button.tool-call__line:hover {
+  background: var(--overlay-bg);
+  color: var(--text-primary);
+}
+
+.tool-call__glyph {
+  display: inline-flex;
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
+.tool-call__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-call__purpose {
+  min-width: 0;
+  max-width: 42%;
+  overflow: hidden;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Right-aligned whatever the label's length: a short label ("Ran npm test")
+   used to leave the chevron trailing its text, out of line with the
+   full-width labels and batch summaries above and below it. */
+.tool-call__chevron {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  opacity: 0.5;
+  font-size: 0.9em;
+}
+
+.tool-call__awaiting {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--warning-text);
+}
+
+/* Named to the shared action-row vocabulary so its direct buttons inherit
+   the inventory-wide mobile wrap/44px floor. #2917: it may shrink to the
+   row and wrap its own buttons, so it never forces the line below its
+   basis or overflows a narrow column. */
+.tool-call__actions {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Expanded detail: a subtle bounded monospace panel with a truthful status
+   footer — scrolls internally rather than growing without bound. */
+.tool-call__details {
+  margin: 4px 0 4px 24px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-primary);
+  border-radius: 6px;
+  background: var(--overlay-bg);
+  font-size: 0.82em;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.tool-call__status-footer {
+  margin-top: 0.5rem;
+  color: var(--k-text);
+  font-size: max(0.9em, var(--st-label));
+}
+
+.tool-call__status-footer--error {
+  color: var(--error-text);
+}
+
+.tool-call__section {
+  margin-bottom: 12px;
+}
+
+.tool-call__section:last-child {
+  margin-bottom: 0;
+}
+
+.tool-call__section--error strong {
+  color: var(--error-text);
+}
+
+.tool-call__section strong {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--text-secondary);
+}
+
+.tool-call__section pre {
+  margin: 0;
+  padding: 8px;
+  border-radius: 4px;
+  background: var(--overlay-bg-dark);
+  overflow-x: auto;
+  /* A command, its output and a text argument are one code face at one size:
+     the code role, or the chat's own size where that is larger. An em of an
+     em put the output at 9px, in the browser's own monospace. */
+  font-family: var(--font-mono);
+  font-size: max(0.79em, var(--st-mono));
+  line-height: 1.4;
+}
+
+/* Transient live progress line ("listing files") under a running row —
+   visible without expanding, because it describes work happening now. */
+.tool-call__progress {
+  margin: 0 0 2px 24px;
+  color: var(--text-muted);
+  font-size: 0.78em;
+  font-style: italic;
+}
+
+/* Outcome flags on the collapsed row are state chips (StatusChip). One or two
+   words never break mid-word in a narrow row; the label beside them
+   ellipsizes instead. */
+.tool-call__flag {
+  flex-shrink: 0;
+  margin-left: var(--k-space-1);
+}
+
+/* The note inside a clipped response preview: a caution, not a state. */
+.tool-call__preview-note {
+  background: var(--st-warning-soft);
+  color: var(--st-warning-ink);
+}
+
+.tool-call__meta {
+  font-size: max(0.85em, var(--st-label));
+  opacity: 0.7;
+  margin-top: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.tool-call__meta code {
+  font-family: var(--font-mono);
+  font-size: max(0.9em, var(--st-label));
+}
+
+.tool-call__code {
+  margin: 0.25rem 0;
+  padding: 0.5rem;
+  background: var(--color-bg);
+  border-radius: 2px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.tool-call__code--scrollable {
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.tool-call__code--error {
+  color: var(--error-text);
+}
+
+.tool-call__approve-btn {
+  padding: 2px 6px;
+  font-size: 0.7em;
+  border-radius: 3px;
+  cursor: pointer;
+  font-weight: 400;
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.tool-call__approve-btn:active {
+  transform: scale(0.95);
+}
+
+/* #2917: --text-on-accent is --accent-primary's contrast partner (a device
+   accent override sets both together). White on dark's mint brand was
+   1.62:1. The filled variants carry a transparent 1px border so the
+   disabled state changes only its colour and style, never the size. */
+.tool-call__approve-btn--primary {
+  background: var(--accent-primary);
+  color: var(--text-on-accent);
+  border: 1px solid transparent;
+}
+
+/* #2917: each filled variant sets its own hover fill. With only `opacity`
+   here, the global `button:hover` (0,1,1) outranked the variant background
+   and hover painted white text on --bg-tertiary: 1.03:1 in light. */
+.tool-call__approve-btn--primary:hover {
+  background: var(--accent-hover-fill);
+}
+
+.tool-call__approve-btn--secondary {
+  background: var(--color-bg);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+}
+
+.tool-call__approve-btn--secondary:hover {
+  background: var(--color-bg-secondary);
+}
+
+.tool-call__approve-btn--danger {
+  background: var(--error-fill);
+  color: white;
+  border: 1px solid transparent;
+}
+
+/* #2917: see the primary hover above. */
+.tool-call__approve-btn--danger:hover {
+  background: var(--error-dark);
+}
+
+/* #2316: a decision in flight (or already accepted) cannot be sent twice.
+   #2917: unfilled, dashed and in the row label's own --text-muted rather
+   than 50% opacity, which took every variant's text as low as 1.43:1.
+   Visibly quieter than an enabled control, yet still legible: the #2917
+   journey holds it to 3:1 (inactive controls are exempt from 4.5:1). */
+.tool-call__approve-btn:disabled,
+.tool-call__approve-btn:disabled:hover {
+  background: transparent;
+  color: var(--text-muted);
+  border-style: dashed;
+  border-color: var(--border-primary);
+  opacity: 1;
+  cursor: default;
+}
+
+/* #2316: a decision Station did not accept is named on the card itself,
+   on its own line beneath the buttons. #2917: `contain: inline-size` keeps
+   the sentence out of the actions' intrinsic width, so it wraps under the
+   buttons instead of widening the actions until the label has no room. */
+.tool-call__approve-error,
+.tool-call__approve-status {
+  flex-basis: 100%;
+  contain: inline-size;
+  margin: 2px 0 0;
+  font-size: 0.75em;
+}
+
+.tool-call__approve-error {
+  color: var(--error-text);
+}
+
+.tool-call__approve-status {
+  color: var(--color-text-secondary, var(--color-text));
+}
+
 /* ── MessageBubble ── */
 .message-row {
   display: flex;
@@ -37,16 +570,6 @@
   margin-top: 4px;
   flex-shrink: 0;
   position: relative;
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.3;
-  }
 }
 
 /* Derived output is a separate complementary region, not a message bubble or
@@ -189,27 +712,6 @@
   background: var(--k-line);
   border-color: var(--k-line-strong);
 }
-/* A multi-line text argument (a file body) reads like a command block. */
-.tool-call__code--text {
-  font-family: var(--k-font-mono);
-  font-size: 0.85em;
-}
-/* A check-back Station sent: sent as the person, written by nobody. A
-   quiet panel with Station's label instead of the person's filled bubble. */
-.message.user.message--station-check-back {
-  background: var(--k-panel);
-  color: var(--k-text);
-  outline: 1px solid var(--k-line);
-  outline-offset: -1px;
-}
-.message__station-label {
-  display: flex;
-  align-items: center;
-  gap: var(--k-space-1);
-  margin-bottom: var(--k-space-1);
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-}
 /* A turn an in-place engine rewind hid from the engine: kept, dimmed. */
 .message.message--rewound {
   opacity: 0.55;
@@ -217,11 +719,6 @@
 .message__rewound-badge {
   display: flex;
   margin-bottom: var(--k-space-1);
-}
-.message__station-glyph {
-  width: 14px;
-  height: 14px;
-  color: var(--k-text-muted);
 }
 .message.user.message--undelivered {
   background: transparent;
@@ -313,24 +810,13 @@
   font-size: 0.9em;
 }
 
-.session-reference-picker__list {
-  position: static;
-  width: 100%;
-  max-height: min(320px, 42vh);
-  margin-top: var(--space-3);
-  box-shadow: none;
-}
-
-.session-reference-picker__drag-passthrough
-  .session-reference-picker__drag-source {
-  pointer-events: auto;
-}
-
 /* The dock's own wait rows (the long-load sentence with Start new chat, the
-   stale-busy check) sit beside the transcript, not in it, so they do not get
-   its gutter: on a phone the sentence ran into the screen edge. Same inset as
-   `.chat-messages`' `--chat-message-gutter`. */
-.chat-dock__body > .session-history-controls {
+   stale-busy check) and its failed-read rows sit beside the transcript, not
+   in it, so they do not get its gutter: on a phone the sentence ran into the
+   screen edge, and a failed read started left of the messages under it. Same
+   inset as `.chat-messages`' `--chat-message-gutter`. */
+.chat-dock__body > .session-history-controls,
+.chat-dock__body > .error-state > .empty.empty--compact {
   padding-inline: clamp(12px, 4vw, 20px);
 }
 
@@ -920,6 +1406,120 @@
 .source-quote-draft .button {
   min-height: 44px;
 }
+
+/* Citations: the touch pill above the composer, excerpts, sent cards. */
+.citation-offer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--k-space-1);
+  padding: var(--k-space-1) 0;
+}
+.citation-offer .button {
+  min-height: 44px;
+  border-radius: var(--st-radius-pill);
+}
+.citation-excerpt {
+  margin: 0;
+  padding-inline-start: var(--k-space-2);
+  border-inline-start: var(--k-border-thick) solid var(--k-line);
+  color: var(--k-text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.citation-excerpt mark {
+  color: var(--k-text);
+  background: color-mix(in srgb, var(--k-brand) 22%, transparent);
+  border-radius: var(--k-radius-control);
+}
+.citation-excerpt--clamped {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+.citation-editor__comment {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-1);
+  margin-top: var(--k-space-3);
+}
+.citation-editor__comment textarea {
+  width: 100%;
+  min-height: 72px;
+  resize: vertical;
+  font: inherit;
+  font-size: var(--st-body);
+}
+.citation-editor__hint {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.sent-citations {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+  margin: var(--k-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sent-citation {
+  display: flex;
+  gap: var(--k-space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--k-space-2);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-control);
+  background: color-mix(in srgb, var(--k-panel-raised) 70%, transparent);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.sent-citation:hover,
+.sent-citation:focus-visible {
+  border-color: var(--k-brand);
+}
+.sent-citation__number {
+  flex: 0 0 auto;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.sent-citation__comment {
+  margin: var(--k-space-1) 0 0;
+  padding-inline-start: var(--k-space-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sent-citation-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--k-space-1);
+  padding: 0 var(--k-space-1);
+  border: 0;
+  border-radius: var(--k-radius-control);
+  background: color-mix(in srgb, var(--k-brand) 14%, transparent);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.composer-mentions__note {
+  color: var(--k-text-muted);
+}
+
+/* A citation's source, shown after "Go to source". */
+::highlight(station-citation) {
+  background-color: color-mix(in srgb, var(--k-brand) 38%, transparent);
+}
+.citation-target {
+  border-radius: var(--k-radius-control);
+  outline: var(--k-border-thick) solid
+    color-mix(in srgb, var(--k-brand) 45%, transparent);
+  outline-offset: var(--k-space-1);
+}
 .source-quote-drafts {
   max-height: 180px;
   overflow: auto;
@@ -1086,21 +1686,28 @@
    composer, with room to spare; with a notice card, a banner or the pending
    list in between, or in a short dock, the row stays in the composer and
    covers nothing. Text with no surface of its own (a next-turn or composer
-   notice, scheduled notes, check-backs) and Scroll to bottom, which shows
-   while the reader is scrolled up, also keep it there. The row takes no
-   pointer input except on the pill's own controls. */
-.chat-dock__body[data-status-room] {
+   notice, scheduled notes, check-backs) also keeps it there. The row takes
+   no pointer input except on the pill's own controls. */
+.chat-dock__body {
   /* The end of the transcript left clear for the pill at its tallest: a 44px
      touch control in its island (4px padding and a 1px border each side),
-     and an 8px gap above it. */
+     and an 8px gap above it. Scroll to bottom floats in the same band. */
   --chat-status-float-room: 62px;
+  /* The floating row's own height, its tallest island's (the same padding
+     and border around a touch control, or around a pointer's 24px pill):
+     every status centres in it, and so does Scroll to bottom, on one line. */
+  --chat-status-float-row: calc(
+    var(--touch-target-min, 24px) +
+    2 *
+    (var(--k-space-1) + var(--k-border-thin))
+  );
 }
 
 /* The transcript keeps that room at its end, so pinned to the end the pill
    sits over empty space and covers no message. It is there whether or not a
    status shows, so a status coming or going changes nothing, and it stays
-   (`data-status-room`) while Scroll to bottom keeps the row in the composer,
-   so the reader leaving the end moves no row. The column's 16px gap and the
+   (`data-status-room`) while a notice keeps the row in the composer, so a
+   reader away from the end keeps their rows. The column's 16px gap and the
    scroller's bottom padding count toward it. */
 .chat-messages__status-room {
   display: none;
@@ -1117,10 +1724,47 @@
   );
 }
 
-/* The turn rail's bottom step leaves the floating pill its corner; with the
-   row back in the composer the step comes down. */
-.chat-dock__body[data-status-floats] > .transcript-turn-rail-host {
+/* The turn rail and its bottom step end above that band in every state: the
+   floating pill and Scroll to bottom have its corner, and neither showing
+   moves the rail. */
+.chat-dock__body > .transcript-turn-rail-host {
   --transcript-turn-rail-inset-bottom: var(--chat-status-float-room);
+}
+
+/* Scroll to bottom's host is a zero-height sibling placed after the
+   transcript scroller, as the turn rail's is: the control hangs up from the
+   transcript's bottom edge over its trailing corner and takes no room, so
+   showing or hiding it changes no other box and no scroll position. It is
+   in one place in every state: the transcript column's gutter from the
+   trailing edge (wider than the transcript's scrollbar), and centred on the
+   floating status row's line, which sits one composer gap above the
+   transcript's bottom edge. It may cover the transcript's last lines at
+   that corner, only while the reader is away from them. Above the composer
+   in paint order, whose frame reaches up over this band on a phone while a
+   status shows. */
+.chat-scroll-to-bottom-host {
+  --chat-scroll-to-bottom-size: max(
+    var(--k-space-6),
+    var(--touch-target-min, 0px)
+  );
+  position: relative;
+  z-index: 1;
+  flex: none;
+  height: 0;
+}
+
+.chat-scroll-to-bottom-host > .chat-scroll-to-bottom {
+  right: auto;
+  bottom: calc(
+    var(--k-space-1) +
+    (
+      var(--chat-status-float-row, var(--chat-scroll-to-bottom-size)) -
+      var(--chat-scroll-to-bottom-size)
+    ) /
+    2
+  );
+  inset-inline-end: clamp(12px, 4vw, 20px);
+  z-index: auto;
 }
 
 /* A record's own note inside a turn: muted, never read as the agent's words. */
@@ -1166,4 +1810,16 @@
 .chat-dock__body > .chat-input[data-touch="wide"] {
   padding-inline: var(--k-space-3);
   padding-bottom: max(var(--k-space-3), var(--safe-bottom));
+}
+
+/* A placeholder is a hint, not a draft: it keeps to one line and gives way
+   with an ellipsis, so it never sets the field's height or is cut through.
+   Chromium takes the ellipsis from the field, not from the pseudo-element. */
+.chat-input textarea::placeholder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-input textarea:placeholder-shown {
+  text-overflow: ellipsis;
 }

@@ -21,7 +21,7 @@ const AUTO_COLLAPSE_DELAY_MS = 5000;
 
 /**
  * Occupant-owned Chat display preferences and transient UI state — font
- * size, reasoning/tool-details visibility, the idle auto-collapse timer, and
+ * size, the idle auto-collapse timer, and
  * the panel-open flags for settings/session-picker/new-chat. None of this has
  * meaning outside a Chat pane.
  *
@@ -49,26 +49,15 @@ export function useChatDockState({
   // external store change while this hook stays mounted (Settings → Import,
   // or a cross-tab write): the toggle would keep showing the pre-import
   // value, and clicking it would then write the OPPOSITE of what's
-  // displayed. `autoHideEnabled` below already used the correct live-read
-  // pattern; reasoning/tool-details now match it exactly (no local state
-  // wrapper at all — same-value writes are already a no-op inside the store,
-  // so there is nothing else to preserve).
+  // displayed. `autoHideEnabled` below uses the correct live-read
+  // pattern (no local state wrapper at all — same-value writes are already a
+  // no-op inside the store, so there is nothing else to preserve).
   const {
     chatDockAutoHide: autoHideEnabled,
-    chatShowReasoning: showReasoning,
-    chatShowToolDetails: showToolDetails,
     chatFontSize: deviceChatFontSize,
   } = settings;
   const setAutoHideEnabled = useCallback(
     (value: boolean) => setDeviceSetting('chatDockAutoHide', value),
-    [setDeviceSetting],
-  );
-  const setShowReasoning = useCallback(
-    (show: boolean) => setDeviceSetting('chatShowReasoning', show),
-    [setDeviceSetting],
-  );
-  const setShowToolDetails = useCallback(
-    (show: boolean) => setDeviceSetting('chatShowToolDetails', show),
     [setDeviceSetting],
   );
 
@@ -177,10 +166,6 @@ export function useChatDockState({
   return {
     chatFontSize,
     setChatFontSize,
-    showReasoning,
-    setShowReasoning,
-    showToolDetails,
-    setShowToolDetails,
     showChatSettings,
     setShowChatSettings,
     showNewChatModal,

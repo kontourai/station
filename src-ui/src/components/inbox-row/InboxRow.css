@@ -586,14 +586,10 @@
   color: var(--text-tertiary);
 }
 
-.inbox-row__slim-remote {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-tertiary);
+.inbox-row .inbox-row__slim-remote {
+  max-inline-size: 40%;
+  padding-inline: var(--k-space-1);
   font-size: var(--inbox-row-text-size);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .inbox-row__slim-word {
@@ -754,6 +750,10 @@
 .inbox-row-family > .disclosure-toggle {
   font-size: var(--k-text-sm);
   min-height: 44px;
+  /* The 44px target centres its label well under its top, and the row above
+     ends in its own bottom pad. Laid over that pad, the label reads as the
+     row's next line and the target keeps its height. */
+  margin-block-start: calc(var(--k-space-3) * -1);
   padding-inline: var(--k-space-3);
   color: var(--k-text-muted);
 }
@@ -919,7 +919,9 @@
   .inbox-row__open:has(.inbox-row__status-column) {
   display: grid;
   width: 100%;
-  grid-template-columns: minmax(0, 1fr) fit-content(37.5%);
+  /* Half the row at most: "Last known: Working" fits on one line at 390px
+     beside a two-line title. */
+  grid-template-columns: minmax(0, 1fr) fit-content(50%);
   align-content: center;
   align-items: start;
   gap: var(--k-space-1) var(--k-space-2);
@@ -953,8 +955,7 @@
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
-:is(.inbox-row__project-line, .inbox-row__context) .inbox-row__project,
-.inbox-row__station {
+:is(.inbox-row__project-line, .inbox-row__context) .inbox-row__project {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -964,9 +965,27 @@
   flex: none;
   margin-inline-end: 0;
 }
-:is(.inbox-row__project, .inbox-row__station, .inbox-row__draft-marker)
-  + :is(.identity-marks, .inbox-row__agent) {
+:is(
+    .inbox-row__project,
+    .inbox-row__station,
+    .inbox-row__draft-marker,
+    .automation-owner__frame
+  )
+  + :is(.identity-marks, .inbox-row__agent, .automation-owner__frame) {
   margin-inline-start: var(--k-space-1);
+}
+/* The lock keeps the task distinct where both names share a narrow line. */
+.inbox-row__slim-remote .station-run-label__task,
+.inbox-row__project-line
+  .inbox-row__project
+  + .inbox-row__station
+  .station-run-label__task {
+  display: none;
+}
+/* Let a long project yield first, while keeping room for both names. */
+.inbox-row__project-line .inbox-row__project + .inbox-row__station {
+  flex: none;
+  max-inline-size: 54%;
 }
 .inbox-row__status-column {
   grid-column: 2;
@@ -1010,6 +1029,76 @@
 }
 .inbox-row__status-column .inbox-row__word {
   flex: 0 1 auto;
+}
+/* In the status column, one gap between a mark and its word, measured from
+   the mark's ink: the three marks drawn smaller than their box (a dot, a
+   ring, a stroke) take their ink's width, and a drawn icon keeps the inset
+   its own box has. A status line at the row's leading edge keeps one box
+   width instead, so its words start in one column down the list. */
+.inbox-row__status-column .inbox-row__status-glyph {
+  margin-right: var(--k-space-1);
+}
+/* The shared mark is drawn for a 16px box and this row sets it smaller: a
+   track of the box's own width keeps the drawing centred in it, where an
+   automatic one grew to the drawing and pushed it towards the word. */
+.inbox-row__status-glyph.live-status-glyph {
+  grid-template-columns: minmax(0, 1fr);
+}
+.inbox-row__status-column .inbox-row__status-glyph.live-status-glyph {
+  margin-right: calc(var(--k-space-1) * 1.5);
+}
+.inbox-row__status-column .inbox-row__status-glyph[data-kind="idle"] {
+  width: 6px;
+}
+.inbox-row__status-column .inbox-row__status-glyph[data-kind="working"] {
+  width: 12px;
+}
+.inbox-row__status-column .inbox-row__status-glyph[data-kind="needs-you"] {
+  width: 2px;
+}
+/* The status column takes the row's own two lines instead of stacking by
+   itself: the status centres on the title's first line and the time sits on
+   the project line, at every title length. The Task preview row puts its
+   column on one line and keeps the stack. */
+.inbox-row:not(.inbox-row--task-preview)
+  .inbox-row__open
+  > .inbox-row__status-column {
+  grid-template-rows: subgrid;
+  align-items: center;
+  gap: 0;
+}
+/* Every status ends on the row's edge. One too long for the column wraps,
+   still ending there, with the mark directly before its first line: the
+   status is text here, not a flex row, so the mark stays with the words. */
+.inbox-row:not(.inbox-row--task-preview)
+  .inbox-row__open
+  > .inbox-row__status-column
+  > .inbox-row__status {
+  --inbox-row-title-line: calc(var(--inbox-row-title-size) * 1.35);
+  display: block;
+  align-self: start;
+  padding-block-start: max(0px, calc((var(--inbox-row-title-line) - 1lh) / 2));
+  text-align: end;
+}
+.inbox-row--card.inbox-row--touch:not(.inbox-row--task-preview)
+  .inbox-row__open
+  > .inbox-row__status-column
+  > .inbox-row__status {
+  --inbox-row-title-line: calc(
+    max(var(--inbox-row-title-size), var(--k-text-md)) *
+    1.35
+  );
+}
+.inbox-row:not(.inbox-row--task-preview)
+  .inbox-row__open
+  > .inbox-row__status-column
+  .inbox-row__status-glyph {
+  vertical-align: middle;
+}
+.inbox-row:not(.inbox-row--task-preview)
+  .inbox-row__open:has(> .inbox-row__status-column)
+  > .inbox-row__project-line {
+  align-self: center;
 }
 .inbox-row__reason {
   grid-column: 1 / -1;

@@ -1031,9 +1031,6 @@ export class AttentionProjectionService {
     // detail (which renders the peer note) instead of rehydrating a chat
     // whose conversation id is the peer's.
     const peer = session.delegation?.environmentKind === 'peer';
-    const environmentName = peer
-      ? session.delegation?.environmentName
-      : undefined;
     // The paired Station's own open request, as its status read reported
     // it. It never feeds `requestReference`/`inputReference`, which address
     // THIS Station's request routes.
@@ -1094,12 +1091,8 @@ export class AttentionProjectionService {
       // #2064 (D4): the project row's count reads this. Omitted, never
       // guessed, for a project-less session.
       ...(projectSlug ? { projectSlug } : {}),
-      openHref: peer
-        ? activityDeepLink({ sessionId: session.threadId })
-        : sessionOpenHref(session),
+      ...sessionDestination(session),
       source: { threadId: session.threadId },
-      ...(peer ? { environmentKind: 'peer' as const } : {}),
-      ...(environmentName ? { environmentName } : {}),
       ...(peerRequestReference ? { peerRequestReference } : {}),
       ...(viewerCanRespond !== undefined ? { viewerCanRespond } : {}),
       ...(kind === 'needs_input' &&
@@ -1942,9 +1935,11 @@ export function buildSessionFailedItem(
     ...(sessionProjectSlug(session)
       ? { projectSlug: sessionProjectSlug(session) }
       : {}),
-    openHref: sessionOpenHref(session),
+    ...sessionDestination(session),
     source: { threadId: session.threadId },
-    engine: session.provider,
+    ...(session.delegation?.environmentKind === 'peer'
+      ? {}
+      : { engine: session.provider }),
     ...(session.failureCode ? { failureCode: session.failureCode } : {}),
     ...(agent ? { agent } : {}),
     ...(session.blockedReason && session.terminalFailure
@@ -2003,6 +1998,17 @@ function sessionProjectSlug(
   session: OrchestrationSessionSummary,
 ): string | undefined {
   return session.delegation?.projectSlug ?? session.projectSlug;
+}
+
+function sessionDestination(session: OrchestrationSessionSummary) {
+  if (session.delegation?.environmentKind !== 'peer')
+    return { openHref: sessionOpenHref(session) };
+  const { environmentName } = session.delegation;
+  return {
+    environmentKind: 'peer' as const,
+    ...(environmentName ? { environmentName } : {}),
+    openHref: activityDeepLink({ sessionId: session.threadId }),
+  };
 }
 
 function sessionOpenHref(session: OrchestrationSessionSummary): string {

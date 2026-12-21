@@ -3,8 +3,9 @@ import { expect, type Page, type Request } from '@playwright/test';
 function isExpectedAbort(request: Request, failure: string, webkit: boolean) {
   return (
     failure === 'net::ERR_ABORTED' ||
+    // WebKitGTK reports the same AbortController cancellation with a longer message.
     (webkit &&
-      failure === 'cancelled' &&
+      (failure === 'cancelled' || failure === 'Load request cancelled') &&
       request.resourceType() === 'fetch' &&
       request.method() === 'GET')
   );

@@ -31,7 +31,7 @@ test('history rows in the chat workspace pane do not replay their entrance', asy
     createRoot(document.getElementById('root')).render(
       <QueryClientProvider client={client}>
         <div id="chat-workspace-pane" style={{height:800,display:'flex',flexDirection:'column'}}>
-          <ChatMessageList activeSession={session} fontSize={14} showReasoning={false} showToolDetails={false}/>
+          <ChatMessageList activeSession={session} fontSize={14} showReasoning={false}/>
         </div>
       </QueryClientProvider>
     );

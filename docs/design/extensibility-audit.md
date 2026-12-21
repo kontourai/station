@@ -101,7 +101,7 @@ plugin contract need separate review.
 
 - `./coding-file-mentions-query` points to the entire
   [chatRuntimeCoding domain](../../packages/sdk/src/query-domains/chatRuntimeCoding.ts).
-  [FileMentionAutocomplete](../../src-ui/src/components/chat/FileMentionAutocomplete.tsx)
+  [MentionAutocomplete](../../src-ui/src/components/chat/MentionAutocomplete.tsx)
   consumes the mention query. The root explicitly exports the mention
   candidate type, query, and fetcher, alongside existing Coding file and
   command helpers exported through the chat runtime. Use the curated root

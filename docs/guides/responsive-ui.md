@@ -40,7 +40,10 @@ can remove phone touch floors when the base loads. The six shared responsive
 conditions remain counted against the existing aggregate ceiling.
 [chat.css](../../src-ui/src/components/chat/chat.css) retains transcript content,
 message Details, tool and source-quote styling; do not import it into the eager
-Header just to style shared controls.
+Header just to style shared controls. Rules only a transcript draws (Scroll to
+bottom, the streaming row, the transcript's notices and its tool activity rows)
+live at the top of chat.css rather than in the entry CSS, so they load with the
+conversation.
 Conversation consumers import both sheets explicitly. Browser fixtures that
 mount these consumers must compose the same owners, while cold non-chat
 fixtures must work before conversation styles load. The
@@ -182,12 +185,13 @@ matching direct-child controls a 44px minimum, under the phone-width query
 only. A wide touch tablet does not match that query; a control that needs the
 floor there declares it itself under `(hover: none)`. Use the existing block in
 `index.css` for a control styled by the entry sheet (today the send-blocked
-line's Remove attachments, the queued-retry Discard the composer repeats in a
-short dock, and the transcript notice actions such as Retry and Discard). Use
-the feature's own sheet for a control styled by a lazily loaded chunk, which
-lands later in the cascade (today the Diff tools in the Coding side panel's
-head). Nested controls and overflowing content still need their own caller
-test.
+line's Remove attachments and the queued-retry Discard the composer repeats in
+a short dock). The transcript notice actions such as Retry and Discard take
+their 44px width from the same block: their look loads later with chat.css and
+sets no width. Use the feature's own sheet for a control styled by a lazily
+loaded chunk, which lands later in the cascade (today the Diff tools in the
+Coding side panel's head). Nested controls and overflowing content still need
+their own caller test.
 
 On a phone, a request that needs the person — a harness question, an MCP
 elicitation form or a tool approval (#3390) — keeps a compact card in the transcript and is answered in
@@ -249,6 +253,18 @@ A flick up opens Full, a moderate flick down moves down one level and never
 closes an open dock, and a fast flick down collapses it. The resize grip's
 arrow keys move one level for keyboards and assistive technology.
 
+The top edge of a phone dock is a grab band: a solid full-width strip
+(`--dock-grip-band`, 8px) with the grip centred in it, there at every size, at
+rest and during a drag, and tinted with the brand colour while dragged or
+focused. The bar's 44px row starts under the band, so the grip never lies over
+the title or the controls, and the band's grab area reaches up over the page
+rather than down over them. On a short touch window (540px or less in height,
+such as a phone held sideways), where the bar is 45px, the band is 4px and lies
+over the row's top edge. A full-screen dock hides the page under
+it; a drag down from full screen paints the page again for the length of the
+drag, still inert, so the dock uncovers the page and not a blank
+([`DockShell.css`](../../src-ui/src/components/chat-dock/DockShell.css)).
+
 **Full screen chat** and **Restore chat size** in the bar, the region bar's
 maximize control and the `dock.maximize` chord share one toggle
 ([`useDockShellChrome.ts`](../../src-ui/src/hooks/useDockShellChrome.ts)).
@@ -273,7 +289,11 @@ it opts into `composer-popover-overlay--end`. The dock's command
 launcher and mobile task context also portal to the dialog layer. A menu opened from the toolbar
 (or the sidebar's account control) sits just above notifications, because the
 toolbar's right end opens into their column; its dismiss backdrop stays below
-them. A modal dialog supersedes notification chrome.
+them. A modal dialog supersedes notification chrome. A notice starts under
+the app toolbar, and under a full-screen chat's own bar when there is one, on
+a phone or a computer, so it never stands on that bar's controls
+(`--notice-chat-bar-clearance`). A dock that is not full screen has its bar
+down the window, clear of a notice.
 Do not use feature-local large z-index values to compensate for a wrong owner
 or stacking context. A blocking system surface must explicitly choose the
 system layer. Transparent notification wrappers must let pointer events through;
@@ -364,7 +384,12 @@ its explicit minimum sizes keep phone flex layouts shrinkable. Nested
 keep `overflow: hidden`; preventing their programmatic frame scroll is not
 established by the Chromium checks. Apply safe-area values at the owning
 boundary, accounting for nested surfaces rather than adding the same inset to
-every child. Terminal/editor phone controls should stay in one horizontally
+every child. A bar fixed to the bottom edge of the screen pads its content by
+its own padding plus `--safe-bottom`, and on a touch screen by no less than
+`--edge-bar-min-bottom` (24px) under it and `--edge-bar-min-side` (16px) beside
+it ([tokens](../../src-ui/src/tokens.css)): Android can report no inset while
+rounded corners and the gesture bar still cover the edge. The review selection
+bar does; the appearance preview bar keeps the same numbers in script. Terminal/editor phone controls should stay in one horizontally
 scrollable row; their input font must avoid mobile browser zoom. Test the real
 terminal/editor caller instead of assuming a CSS declaration proves this.
 
@@ -372,7 +397,12 @@ A browser tab keeps pinch zoom. The installed app (the native iOS or Android
 shell, or a home-screen web app) locks page zoom through
 `platform/installedAppZoom.ts`. Transient toasts dismiss with a sideways touch
 swipe. With the Notification inbox preview, swiping an Undo notice minimizes
-it for the rest of the Undo window. Approvals keep their explicit dismiss.
+it for the rest of the Undo window. An approval card in the approval queue
+also dismisses with a sideways swipe, or its ×, while no decision on it is in
+flight; the request stays open in its chat. Its body opens that chat: when the
+phone Chats list covers the chat it names, the list closes and the request's
+card is brought into view. A tap on the queue's own trigger still opens the
+queue while the chat is covered.
 
 With **Chat workspace** on, editable chats on this Station in Chats offer **More →
 Work** and **Jump to a turn…**. Work uses the inline inspector on wide screens
@@ -434,8 +464,13 @@ not a universal accessibility, keyboard or device certificate.
 At the shared mobile breakpoint, `responsive-surface-panel` raises the small
 Station type roles to the published Kontour UI tokens: inside the sheet
 `--st-label` reads `--k-text-sm`, `--st-meta` and `--st-body` read `--k-text-md`
-(14px), and shared sheet headings and action-menu labels use `--k-text-lg`
-(18px). Those kit tokens follow the person's Text size like the roles do. Desktop density remains owned by each surface; the
+(14px), action-menu labels use `--k-text-lg` (18px), and shared sheet headings,
+the shared `Dialog`'s title included, use `--k-text-xl` (22px). That includes
+the Chat settings and Agent & model sheet titles, which their own rules would
+otherwise set at a body size. A sheet's menu
+rows are at least 44px tall and their labels start on the heading's left edge,
+in the composer's menus as in the chat menu. Those kit tokens follow the
+person's Text size like the roles do. Desktop density remains owned by each surface; the
 person's Comfortable or Compact choice sets only the base text tokens and
 never shrinks a touch target ([density and motion](theming.md#density-and-motion)).
 With the Chat workspace preview off, Chats list cards allow two lines for the title. The
@@ -456,14 +491,20 @@ appear below the title when available. On desktop, open **Row details** from
 the Chats toolbar. On phones, find the same choices under **Actions for
 Chats**. These choices control the indicators at the lower right and are
 saved on this device. Issues and browser tabs are optional reads and start
-off. Approvals and swipe actions remain in the phone list.
+off. Approvals and swipe actions remain in the phone list. With the preview
+on or off, a Chats row's approval that can be answered there folds to one
+line, the request's summary and a **Review** toggle at least 44px tall, below
+the row's primary action; **Review** unfolds the request and its decisions. A
+read-only row, or one without displayable request content, shows no decision
+controls; the row opens the chat.
 
 A task opens from its row. Its work-chat disclosure stays separate. A desktop row's ⋯ menu
-appears on hover or keyboard focus. Open Search from its icon or the narrow header menu. **New chat** floats over the Chats list. This list replaces the title-triggered Chats and tasks sheet
+appears on hover or keyboard focus. Open Search from its icon or the narrow header menu. **New chat** floats below the Chats list, which ends above it so no row scrolls under it. This list replaces the title-triggered Chats and tasks sheet
 and shares the desktop Chats list's scope and history preferences. It stays mounted
 behind a conversation, retaining its search and list position. While reading a
 chat, **Chats** in Chat actions opens the same list. The phone dock centers
-**Chats** when collapsed without a chat selected and aligns it left as the dock opens. **Browse all conversations**
+**Chats** whenever its collapsed bar names the list, with or without a chat open
+behind the list, and aligns it left as the dock opens. **Browse all conversations**
 opens the saved conversation list.
 Project choice belongs to the start composer on phone and desktop; the dock
 header has no project picker, including while empty or showing Chats.
@@ -483,9 +524,18 @@ and expands inline to edit effort and speed or check the context window.
 Controls wrap when labels need more room. New chats use [ComposerRunControl](../../src-ui/src/components/ComposerRunControl.tsx).
 On phones, replies put attachments and draft actions in `+`, with the Agent
 mark and Mic beside the text; Send takes Mic's place once there is a draft, and
-Stop shows during a turn. The bar sits a small inset in from the screen edges. During a turn, typing moves Stop beside
-Queue or Steer above the draft. Project chat headers offer Coding when available.
-Attach, mic and Start share the new-chat action row. Targets remain at least 44px; picker menus are edge
+Stop shows during a turn. With Station Voice on, that one mic opens a Voice
+menu (**Dictate**, and **Talk with** the agent's name) instead of standing
+beside a separate Talk control. The bar sits a small inset in from the screen edges. During a turn, typing moves Stop beside
+Queue or Steer above the draft. A Project chat offers Coding from its menu when available: the desktop header keeps a button for it, and a phone's chat menu lists **Open in Coding**.
+The new-chat composer's controls are one row at every width from 320px:
+Attach, voice and More, then Agent & model, then Start with its whole label.
+Agent & model gives up its width first: it shows the model's short name
+(**GLM-5.4** for `zai-coding-plan/GLM-5.4`), and where even that does not fit
+it shows its marks alone and the location line under the box says **Uses** and
+the model. A removable chip, a second start action or **Sign in and start**
+moves the start actions to a second row
+([design](../design/chat-composer.md)). Targets remain at least 44px; picker menus are edge
 sheets on phones with their own
 scrolling list. Creation controls remain outside the scrolling lists. The mobile Chats list presents
 Input/Approval compactly and keeps reasons readable in full through details;
@@ -769,16 +819,26 @@ checks remain necessary.
 A chat on a phone is full screen, as in a messaging app: opening one from
 Home, the chat list, the drawer or a started draft maximizes the dock. The half
 height is a deliberate peek. The app toolbar keeps the drawer and Station switcher
-above the dock at every height. The trailing extent button switches between
-full and half height. Collapsing a chat keeps its title and actions in the bar.
-Tap the title to resume or open Chat actions to reveal the dock and its menu.
+above the dock at every height. The bar's controls run toward the trailing
+corner by how often they are used, where a thumb rests. The size control keeps
+that corner in every state: it opens a collapsed dock full screen and switches
+an open one between full and half height. **New chat** stands beside it on a
+collapsed bar and on an open chat; the Chats list and an open draft do not
+repeat it. **Chat actions** (⋯) comes before those two on an open bar wherever
+it has a row to list, a draft included, and never as a button that opens
+nothing. A collapsed bar has no Chat actions.
+[`dockChromeActions`](../../src-ui/src/components/chat-dock/dockChromeActions.ts)
+owns that rule for both phone bars and for the desktop bars, which keep New
+chat, the size control and the menu in reading order. Collapsing a chat keeps
+its title in the bar; tap the title to resume it.
 A collapsed Chats list still offers Chats and New chat.
 In Chats, the down arrow collapses the dock. In chat, Back returns to Chats
-or, when reading a subagent, to its parent.
+or, when reading a subagent, to its parent. Back wears one mark about the chats
+behind the one on screen: a green dot while any of them is working, and the
+number with unread replies. The same facts are its description.
 
-Chats floats **New chat** above the list. In an open chat it lives in the
-chat actions menu. At narrow widths the Chats menu also holds Search and
-Filter. Filters combine Station, Project and status. Hold a conversation or
+Chats floats **New chat** above the list. At narrow widths the Chats menu also
+holds Search and Filter. Filters combine Station, Project and status. Hold a conversation or
 choose **Select conversations** to select rows. The tray offers Snooze and
 Mark done; Mark done settles or dismisses each row as a single row would, and
 its notice offers one Undo (and ⌘Z) for them all.

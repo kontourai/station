@@ -13,6 +13,10 @@ evidence:
     ref: docs/design/instance-registry.md
   - kind: issue
     ref: https://github.com/kontourai/station/issues/2956
+  - kind: doc
+    ref: docs/design/local-host-trust.md
+  - kind: issue
+    ref: https://github.com/kontourai/station/issues/6019
   - kind: url
     ref: https://developer.apple.com/documentation/servicemanagement/smappservice
 ---
@@ -254,14 +258,25 @@ one. Keep Station usable for other work. The
 [trust proposal](../design/local-host-trust.md#finding-3-unconfined-agents-are-inside-the-same-user-boundary)
 describes the enforcement and evidence required for this decision.
 
-**Open and blocking.** The provisioning and authentication protocol needs a
-dedicated security design and review before any implementation. This record
-does not define it. The design must cover both ways above, including a
-service installed before the app _(owner decision)_. It must also settle the
-process-supervisor record's open question on how Desktop verifies its
-backend, and the prior failed designs that #212 recorded under
-[#566](https://github.com/kontourai/station/issues/566). Background mode, and
-L10, cannot connect the app until that design is approved.
+**Decided, behind a preview (2026-12-19).** The provisioning and
+authentication protocol is the [local host trust design](../design/local-host-trust.md),
+proposed in #6063 and reviewed independently on
+[#6019](https://github.com/kontourai/station/issues/6019). It covers both ways
+above, including a service installed before the app _(owner decision)_. It
+settles the process-supervisor record's open question on how the desktop app
+verifies its backend: the app talks only to a TLS listener whose certificate
+chains to an identity key in the owner-only Station home, which answers the
+prior failed designs that #212 recorded under
+[#566](https://github.com/kontourai/station/issues/566). The owner had it built
+behind the `pinned-local-host` Feature Preview, which is off by default: the
+host side in #6683, L10's connection in #6689, its sockets, uploads and
+connection check in #6698, and the CLI in #6711.
+
+**Still open.** The design is not approved as the default. That waits on the
+evidence items S3, S4 and S7 of its plan and on independent security
+confirmation. Background mode keeps waiting on #6021 and #6022. Retiring
+`local-grant.secret` waits on the owner's compatibility window, and the app's
+own sidecar does not use the pinned listener yet.
 
 ### L10. No manual pairing for a Station already on this computer
 
@@ -342,8 +357,9 @@ opting in through Settings or the tray.
 
 - [#6019](https://github.com/kontourai/station/issues/6019): credential
   provisioning security design (L9), including the single-use mint for a
-  service already running (L10). It blocks the background option in #6020,
-  the app's connection in #6021, #6022, and L10.
+  service already running (L10). Its design is built behind the
+  `pinned-local-host` preview, which unblocks L10. It still blocks the
+  background option in #6020 and the app's connection in #6021 and #6022.
 - [#6020](https://github.com/kontourai/station/issues/6020): first-run
   connect flow and **Add Station → On this computer** (L1, L2, L10's UX).
   Ships before #6019 with app-only local setup.

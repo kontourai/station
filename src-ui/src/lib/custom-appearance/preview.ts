@@ -77,13 +77,15 @@ function rolesByMode(): Record<AppearanceMode, RoleValues> {
   }
 }
 
-/** The changed pairs that fail in either mode, rated on the palette over the theme. */
-function failingChanges(before: Record<AppearanceMode, RoleValues>) {
+/** The modes in which a changed pair fails, rated on the palette over the theme. */
+function failingModes(
+  before: Record<AppearanceMode, RoleValues>,
+): AppearanceMode[] {
   const after = rolesByMode();
-  return (['dark', 'light'] as const).flatMap((mode) => {
+  return (['dark', 'light'] as const).filter((mode) => {
     const values = after[mode];
     const changed = (key: string) => values[key] !== before[mode][key];
-    return rateAppearancePalette(mode, values, contrastRatio).filter(
+    return rateAppearancePalette(mode, values, contrastRatio).some(
       (r) => !r.pass && (changed(r.foreground) || changed(r.surface)),
     );
   });
@@ -123,6 +125,11 @@ export function measureCustomAppearance(
 
 export interface PreviewOptions {
   fromAgent: boolean;
+  /**
+   * What the bar names when the person changed one part of their look (a
+   * background) and the appearance keeps its own name. Defaults to that name.
+   */
+  label?: string;
   /** Set for a proposal: the report names it. */
   proposalId?: string;
   seconds?: number;
@@ -144,17 +151,17 @@ export function previewCustomAppearance(
     current = null;
     endCustomAppearancePreview();
   };
-  let contrastFails = 0;
+  let unreadable: AppearanceMode[] = [];
   const bar = mountKeepBar({
-    name: appearance.name,
+    name: options.label ?? appearance.name,
     blockedBy: () => {
       const snapshot = getCustomAppearanceSnapshot();
-      if (snapshot.safe)
-        return 'Custom appearance is off in this tab, so Keep is off.';
-      if (snapshot.suspendedForDecision)
-        return 'An approval is open, so this preview’s CSS is paused and Keep is off.';
-      if (contrastFails > 0)
-        return 'Some text in this preview is hard to read in light or dark mode, so Keep is off.';
+      if (snapshot.safe) return 'Custom appearance is off here.';
+      if (snapshot.suspendedForDecision) return 'Answer the approval first.';
+      // The mode is named because it may not be the one on screen.
+      if (unreadable.length === 1)
+        return `Hard to read in ${unreadable[0]} mode.`;
+      if (unreadable.length > 1) return 'Some text is hard to read.';
       return null;
     },
     seconds: options.seconds ?? CUSTOM_APPEARANCE_PREVIEW_SECONDS,
@@ -175,7 +182,7 @@ export function previewCustomAppearance(
     },
   });
   current = { bar, end };
-  contrastFails = failingChanges(beforeByMode).length;
+  unreadable = failingModes(beforeByMode);
   const proposalId = options.proposalId;
   if (proposalId && options.onReport) {
     const report = options.onReport;

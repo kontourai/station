@@ -380,7 +380,7 @@ export function useDockShellChrome({
   } = useDockSlotPlacement(readerDockMode);
 
   // archive#4525: the dock's remembered project binding. Read LIVE every
-  // render (the same pattern `chatShowReasoning`/`chatShowToolDetails` use
+  // render (the same pattern `chatDockAutoHide` uses
   // in `useChatDockState` — no one-time seed into local state) so a
   // cross-tab or Settings-import change is reflected immediately, and this
   // is what makes the binding survive a docked Chat occupant's remount: the

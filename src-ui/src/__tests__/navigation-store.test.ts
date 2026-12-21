@@ -271,11 +271,11 @@ describe('parseProjectSelectionFromPath', () => {
   test.each([
     ['/projects/demo', 'demo', null],
     ['/projects/demo/edit', 'demo', null],
-    ['/projects/demo/layouts/coding', 'demo', 'coding'],
+    ['/projects/demo/layouts/workbench', 'demo', 'workbench'],
     [
-      '/projects/demo/layouts/coding/panes/pane%3Abuiltin%3Acoding%3Afile-browser/files-1',
+      '/projects/demo/layouts/workbench/panes/pane%3Abuiltin%3Acoding%3Afile-browser/files-1',
       'demo',
-      'coding',
+      'workbench',
     ],
   ])(
     'preserves project selection for %s',
@@ -648,15 +648,17 @@ describe('navigationStore shell surface intents', () => {
 
 describe('navigationStore Workspace Pane selection history', () => {
   beforeEach(() => {
-    window.history.replaceState({}, '', '/projects/demo/layouts/coding');
-    navigationStore.navigate('/projects/demo/layouts/coding', { pane: null });
+    window.history.replaceState({}, '', '/projects/demo/layouts/workbench');
+    navigationStore.navigate('/projects/demo/layouts/workbench', {
+      pane: null,
+    });
   });
 
   test('deep links, selections, Back, and Forward update the same snapshot', async () => {
     const listener = vi.fn();
     const unsubscribe = navigationStore.subscribe(listener);
-    navigationStore.setActiveWorkspacePane('one', 'project:demo:coding');
-    navigationStore.setActiveWorkspacePane('two', 'project:demo:coding');
+    navigationStore.setActiveWorkspacePane('one', 'project:demo:workbench');
+    navigationStore.setActiveWorkspacePane('two', 'project:demo:workbench');
     expect(navigationStore.getSnapshot().activeWorkspacePane).toBe('two');
     await new Promise<void>((resolve) => {
       window.addEventListener('popstate', () => resolve(), { once: true });
@@ -674,20 +676,20 @@ describe('navigationStore Workspace Pane selection history', () => {
 
   test('keeps a layout-qualified pane route out of the layout tab selection', () => {
     navigationStore.navigate(
-      '/projects/demo/layouts/coding/panes/pane%3Abuiltin%3Acoding%3Aterminal/workspace-coding-terminal',
+      '/projects/demo/layouts/workbench/panes/pane%3Abuiltin%3Acoding%3Aterminal/workspace-coding-terminal',
     );
 
     expect(navigationStore.getSnapshot()).toMatchObject({
       selectedProject: 'demo',
-      selectedProjectLayout: 'coding',
-      selectedLayout: 'coding',
+      selectedProjectLayout: 'workbench',
+      selectedLayout: 'workbench',
       activeTab: null,
     });
   });
 
   test('restores a layout-qualified Coding pane through browser history', async () => {
     const panePath =
-      '/projects/demo/layouts/coding/panes/pane%3Abuiltin%3Acoding/coding-1';
+      '/projects/demo/layouts/workbench/panes/pane%3Abuiltin%3Acoding/coding-1';
     navigationStore.navigate(panePath);
     navigationStore.navigate('/projects/demo');
 
@@ -699,8 +701,8 @@ describe('navigationStore Workspace Pane selection history', () => {
     expect(navigationStore.getSnapshot()).toMatchObject({
       pathname: panePath,
       selectedProject: 'demo',
-      selectedProjectLayout: 'coding',
-      selectedLayout: 'coding',
+      selectedProjectLayout: 'workbench',
+      selectedLayout: 'workbench',
       activeTab: null,
     });
   });
@@ -708,7 +710,7 @@ describe('navigationStore Workspace Pane selection history', () => {
 
 describe('navigationStore File Preview intent', () => {
   test('parses and serializes the canonical exact path and range', () => {
-    navigationStore.navigate('/projects/demo/layouts/coding', {
+    navigationStore.navigate('/projects/demo/layouts/workbench', {
       previewPath: 'src/App.tsx',
       previewLineStart: '12',
       previewLineEnd: '18',
@@ -719,7 +721,7 @@ describe('navigationStore File Preview intent', () => {
       lineRange: { start: 12, end: 18 },
     });
 
-    navigationStore.setLayout('demo', 'coding', {
+    navigationStore.setLayout('demo', 'workbench', {
       openFilePreviewIntent: {
         projectSlug: 'demo',
         path: 'src/App.tsx',
@@ -732,20 +734,20 @@ describe('navigationStore File Preview intent', () => {
   });
 
   test('choosing a file in the layout already on screen replaces the entry; reaching another layout with one pushes', () => {
-    navigationStore.navigate('/projects/demo/layouts/coding', {
+    navigationStore.navigate('/projects/demo/layouts/workbench', {
       previewPath: null,
       previewLineStart: null,
       previewLineEnd: null,
     });
     const index = navigationStore.getHistoryIndex();
-    navigationStore.setLayout('demo', 'coding', {
+    navigationStore.setLayout('demo', 'workbench', {
       openFilePreviewIntent: { projectSlug: 'demo', path: 'src/one.ts' },
     });
     expect(navigationStore.getHistoryIndex()).toBe(index);
     expect(new URL(window.location.href).search).toContain(
       'previewPath=src%2Fone.ts',
     );
-    navigationStore.setLayout('demo', 'coding', {
+    navigationStore.setLayout('demo', 'workbench', {
       openFilePreviewIntent: { projectSlug: 'demo', path: 'src/two.ts' },
     });
     expect(navigationStore.getHistoryIndex()).toBe(index);
@@ -753,15 +755,15 @@ describe('navigationStore File Preview intent', () => {
       'previewPath=src%2Ftwo.ts',
     );
     // Another layout is a page.
-    navigationStore.setLayout('demo', 'review', {
+    navigationStore.setLayout('demo', 'scratchpad', {
       openFilePreviewIntent: { projectSlug: 'demo', path: 'src/two.ts' },
     });
     expect(navigationStore.getHistoryIndex()).toBe(index + 1);
-    expect(window.location.pathname).toBe('/projects/demo/layouts/review');
+    expect(window.location.pathname).toBe('/projects/demo/layouts/scratchpad');
   });
 
   test('a preview intent remembers who wrote it: the Files pane’s own write stays the pane’s through a later params write; a link’s or a re-read one is a link’s', () => {
-    navigationStore.navigate('/projects/demo/layouts/coding', {
+    navigationStore.navigate('/projects/demo/layouts/workbench', {
       previewPath: null,
       previewLineStart: null,
       previewLineEnd: null,
@@ -769,7 +771,7 @@ describe('navigationStore File Preview intent', () => {
     expect(navigationStore.getSnapshot().openFilePreviewIntentFrom).toBe(
       'link',
     );
-    navigationStore.setLayout('demo', 'coding', {
+    navigationStore.setLayout('demo', 'workbench', {
       openFilePreviewIntent: { projectSlug: 'demo', path: 'src/own.ts' },
       from: 'pane',
     });
@@ -785,18 +787,18 @@ describe('navigationStore File Preview intent', () => {
       'pane',
     );
     // A link to another file is a link's.
-    navigationStore.setLayout('demo', 'coding', {
+    navigationStore.setLayout('demo', 'workbench', {
       openFilePreviewIntent: { projectSlug: 'demo', path: 'src/link.ts' },
     });
     expect(navigationStore.getSnapshot().openFilePreviewIntentFrom).toBe(
       'link',
     );
     // So is the same path written by a link after the pane wrote it.
-    navigationStore.setLayout('demo', 'coding', {
+    navigationStore.setLayout('demo', 'workbench', {
       openFilePreviewIntent: { projectSlug: 'demo', path: 'src/own.ts' },
       from: 'pane',
     });
-    navigationStore.setLayout('demo', 'coding', {
+    navigationStore.setLayout('demo', 'workbench', {
       openFilePreviewIntent: { projectSlug: 'demo', path: 'src/own.ts' },
     });
     expect(navigationStore.getSnapshot().openFilePreviewIntentFrom).toBe(

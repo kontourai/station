@@ -19,6 +19,8 @@ interface SectionNavigationOptions {
   clearHighlightOnNavigate?: boolean;
   /** Selected panels can take focus without scrolling the page chrome away. */
   scrollOnNavigate?: boolean;
+  /** A panel may own the section anchor while its heading receives focus. */
+  focusIdForSection?: (section: string) => string;
 }
 
 function currentSection(
@@ -36,9 +38,13 @@ function currentSection(
   return section && allowed.includes(section) ? section : fallback;
 }
 
-function focusSection(section: string, scroll = true) {
+function defaultFocusId(section: string) {
+  return `section-${section}`;
+}
+
+function focusSection(targetId: string, scroll: boolean) {
   const reveal = () => {
-    const target = document.getElementById(`section-${section}`);
+    const target = document.getElementById(targetId);
     if (!target) return false;
     // A background route must not scroll or take focus from an open dialog.
     if (
@@ -91,6 +97,7 @@ export function useSectionNavigation(
     [aliasesKey],
   );
   const clearHighlightOnNavigate = options.clearHighlightOnNavigate ?? false;
+  const focusIdForSection = options.focusIdForSection ?? defaultFocusId;
   const scrollOnNavigate = options.scrollOnNavigate ?? true;
   const allowedKey = allowedSections.join('\u0000');
   const allowed = useMemo(
@@ -99,6 +106,9 @@ export function useSectionNavigation(
   );
   const [activeSection, setActiveSection] = useState(() =>
     currentSection(allowed, fallbackSection, queryKey, legacyQueryKey, aliases),
+  );
+  const [hasSection, setHasSection] = useState(() =>
+    new URLSearchParams(window.location.search).has(queryKey),
   );
   const cancelFocusRef = useRef<(() => void) | undefined>(undefined);
 
@@ -148,6 +158,9 @@ export function useSectionNavigation(
       }
 
       setActiveSection(next);
+      setHasSection(
+        Boolean(requested && allowed.includes(aliases[requested] ?? requested)),
+      );
       const sameDestination =
         event?.type === 'popstate' && focusedSectionRef.current === next;
       if (sameDestination) return;
@@ -159,7 +172,7 @@ export function useSectionNavigation(
         allowed.includes(aliases[requested] ?? requested) &&
         !hasHighlight;
       cancelFocusRef.current = moveFocus
-        ? focusSection(next, scrollOnNavigate)
+        ? focusSection(focusIdForSection(next), scrollOnNavigate)
         : undefined;
       if (moveFocus) focusedSectionRef.current = next;
     },
@@ -171,6 +184,7 @@ export function useSectionNavigation(
       pathname,
       queryKey,
       scrollOnNavigate,
+      focusIdForSection,
     ],
   );
 
@@ -186,7 +200,8 @@ export function useSectionNavigation(
   const hrefForSection = useCallback(
     (section: string) => {
       const url = new URL(window.location.href);
-      url.searchParams.set(queryKey, section);
+      if (section) url.searchParams.set(queryKey, section);
+      else url.searchParams.delete(queryKey);
       if (legacyQueryKey) url.searchParams.delete(legacyQueryKey);
       if (clearHighlightOnNavigate) url.searchParams.delete('highlight');
       return `${url.pathname}${url.search}${url.hash}`;
@@ -196,11 +211,12 @@ export function useSectionNavigation(
 
   const navigateToSection = useCallback(
     (section: string) => {
-      if (!allowed.includes(section)) return;
+      if (section && !allowed.includes(section)) return;
       // A person choosing a section is ordinary navigation: it keeps its focus.
       dropReturnIntent();
       const url = new URL(window.location.href);
-      url.searchParams.set(queryKey, section);
+      if (section) url.searchParams.set(queryKey, section);
+      else url.searchParams.delete(queryKey);
       if (legacyQueryKey) url.searchParams.delete(legacyQueryKey);
       if (clearHighlightOnNavigate) url.searchParams.delete('highlight');
       if (clearHighlightOnNavigate) {
@@ -221,20 +237,25 @@ export function useSectionNavigation(
           ...state
         } = source ?? {};
         pushStationHistoryEntry(source == null ? null : state, url.toString());
-        setActiveSection(section);
+        setActiveSection(section || fallbackSection);
+        setHasSection(Boolean(section));
         cancelFocusRef.current?.();
-        cancelFocusRef.current = focusSection(section, scrollOnNavigate);
+        cancelFocusRef.current = section
+          ? focusSection(focusIdForSection(section), scrollOnNavigate)
+          : undefined;
         focusedSectionRef.current = section;
       }
     },
     [
       allowed,
+      fallbackSection,
       clearHighlightOnNavigate,
       legacyQueryKey,
       queryKey,
       scrollOnNavigate,
+      focusIdForSection,
     ],
   );
 
-  return { activeSection, hrefForSection, navigateToSection };
+  return { activeSection, hasSection, hrefForSection, navigateToSection };
 }

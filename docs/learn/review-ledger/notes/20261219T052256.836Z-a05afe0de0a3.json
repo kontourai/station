@@ -1,0 +1,7 @@
+{
+  "revision": "ce6fce865638765bc1a578f2e566de9e6bc99a42",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked: chat.css only lost the retired reference picker's styles; the map names no picker and chat module ownership is unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat/chat.css"]}
+  ]
+}

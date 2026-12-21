@@ -297,7 +297,9 @@ export function KnowledgeStoreSection({
     (root) => root.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID,
   );
   const folders = ordinary.filter(
-    (root) => root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID,
+    (root): root is KnowledgeStoreRoot =>
+      root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID &&
+      root.storeRoot !== undefined,
   );
   const hasFolders =
     !adaptersQuery.isError &&

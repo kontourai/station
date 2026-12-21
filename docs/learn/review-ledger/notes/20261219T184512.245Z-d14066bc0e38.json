@@ -1,0 +1,13 @@
+{
+  "revision": "9efd37ec70e416553ff6a32470e89fea512f7e31",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the shell mount and the deferred command projection. Toolbar search accepts its open event when the shell renders. Device actions still use the existing command projection and focus-scoped registrations.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Traced the toolbar search mount to the existing command projection. The Monitoring action still resolves to the same Developer section through the existing developer-tools gate.","inputs":["docs/design/developer-surface.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the shell mount against dialog navigation and focus restoration. The palette keeps its existing dialog, navigation and dismissal behavior. Its opener is now registered with the toolbar during shell mount.","inputs":["docs/design/placement.md","src-ui/src/App.tsx","src-ui/src/components/project-sidebar/ProjectSidebarViewRows.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked that the command palette's earlier shell mount leaves the notification opener, native listener boundary and record click handling at their existing call sites.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/App.tsx"]}
+  ]
+}

@@ -5,7 +5,6 @@
  * until their listeners subscribe.
  */
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
-import { CommandPalette } from './CommandPalette';
 import { LazyBoundary } from './LazyBoundary';
 import { NotificationStationOpener } from './notifications/NotificationStationOpener';
 import { RemoteSessionReaderHost } from './remote-session/RemoteSessionReaderHost';
@@ -19,7 +18,6 @@ export default function DeferredAppOverlays() {
   const { isTauri } = usePlatformProfile();
   return (
     <>
-      <CommandPalette />
       <ReportProblemHost />
       <TroubleshootHost />
       <SchedulerJobDialogHost />

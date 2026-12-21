@@ -1,0 +1,7 @@
+{
+  "revision": "214b3214958d5ebc1ca1a76c54c1c2183efed006",
+
+  "notes": [
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Linked the local host trust design and #6019 as evidence, replaced the open-and-blocking paragraph with what was decided on 2026-12-19 (built behind the pinned-local-host preview by #6683, #6689, #6698 and #6711, which unblocks L10) and with what stays open (the default pending S3, S4, S7 and independent confirmation; background mode on #6021 and #6022; the local-grant compatibility window; the sidecar), and updated the dependency line for #6019. Checked each PR number and merge against main at fa4e50a and the design's own What is built and Not built lists; the rest of the record is unchanged.","inputs":["docs/decisions/desktop-host-lifecycle.md"]}
+  ]
+}

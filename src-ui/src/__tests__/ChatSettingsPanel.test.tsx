@@ -24,10 +24,6 @@ function props() {
     chatFontSize: 14,
     setChatFontSize: vi.fn(),
     defaultFontSize: 14,
-    showReasoning: false,
-    setShowReasoning: vi.fn(),
-    showToolDetails: false,
-    setShowToolDetails: vi.fn(),
     autoHideEnabled: false,
     setAutoHideEnabled: vi.fn(),
   };
@@ -315,16 +311,6 @@ describe('ChatSettingsPanel accessibility', () => {
     render(<ChatSettingsPanel {...panelProps} />);
     // A label that says it all carries no hint restating it.
     const cases = [
-      {
-        name: 'Show reasoning',
-        hint: null,
-        setter: panelProps.setShowReasoning,
-      },
-      {
-        name: 'Show tool details',
-        hint: null,
-        setter: panelProps.setShowToolDetails,
-      },
       {
         name: 'Auto-hide dock',
         hint: 'chat-settings-autohide-hint',

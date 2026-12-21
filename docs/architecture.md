@@ -363,7 +363,10 @@ voice-session lifetime and an injected S2S provider. Current bootstrap supplies
 Nova Sonic through [the server composition](../src-server/runtime/bootstrap/runtime-service-bootstrap.ts).
 Voice REST control and audio transport are separate: startup attaches the
 voice WebSocket listener at the API server's port plus two, with its own
-credential/scope and browser-origin checks.
+credential/scope and browser-origin checks. The pinned local listener for the
+Station app (`pinned-local-host` preview) also serves a credential-free
+voice socket at `/api/voice/socket`, which the desktop shell opens over TLS
+pinned to the Station's identity key and relays to the webview.
 
 The [UI adapter](../src-ui/src/providers/voice/NovaVoiceSessionAdapter.ts)
 queries the advertised voice port and [derives its URL](../src-ui/src/hooks/voiceWsUrl.ts)

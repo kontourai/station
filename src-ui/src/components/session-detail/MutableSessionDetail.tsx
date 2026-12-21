@@ -39,6 +39,7 @@ import {
   sessionProjectLabel,
   sidecarWriteProvenance,
 } from '../../utils/sessionDisplay';
+import { toolNameWords } from '../../utils/tool-name-phrases';
 import { Button } from '../Button';
 import { DelegationLauncher } from '../chat-dock/DelegationLauncher';
 import { ConversationBody } from '../conversation/ConversationBody';
@@ -87,6 +88,7 @@ export function MutableSessionDetail({
   session,
   onTaskChanged,
   onOwnedWorkRemoved,
+  chatFontSize,
   events,
   visualViewport,
   evidenceReveal,
@@ -97,6 +99,7 @@ export function MutableSessionDetail({
   conversationWritable,
 }: {
   apiBase: string;
+  chatFontSize?: number;
   draftScope?: string;
   onOpenConversation?: () => void;
   session: OrchestrationSessionSummary;
@@ -389,7 +392,9 @@ export function MutableSessionDetail({
       isStopped={isStopped}
       connected={livePhase === 'caught-up'}
       connectionLabel={connectionLabel}
-      currentActivity={currentTool ? `Using ${currentTool}` : undefined}
+      currentActivity={
+        currentTool ? currentToolActivity(currentTool) : undefined
+      }
       onOpenInChat={openInChat}
       menuActions={menuActions}
     />
@@ -409,6 +414,7 @@ export function MutableSessionDetail({
         readOnly={isPeerRecord || conversationWritable === false}
         answeringDeniedReason={sessionUnanswerableNotice ?? undefined}
         reader={{
+          fontSize: chatFontSize,
           agentLabel,
           agents,
           isStreaming,
@@ -473,6 +479,11 @@ export function MutableSessionDetail({
             >
               <summary>Details</summary>
               <div className="sessions-detail__disclosure-body">
+                {isPeerRecord && (
+                  <p className="sessions-detail__meta-line">
+                    {meta.filter(Boolean).join(' · ')}
+                  </p>
+                )}
                 <p className="sessions-detail__session-id">
                   <span>Session ID</span>
                   <code>{threadId}</code>
@@ -651,4 +662,10 @@ export function MutableSessionDetail({
       )}
     </section>
   );
+}
+
+/** The running tool in words: its own phrase, else "Using <name>". */
+function currentToolActivity(name: string): string {
+  const words = toolNameWords(name, 'running');
+  return words.phrase ? words.text : `Using ${words.text}`;
 }

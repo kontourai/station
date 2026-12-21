@@ -392,8 +392,11 @@ vi.mock('../components/PathAutocomplete', async (importOriginal) => {
 
 import { ContinueInProjectDialog } from '../components/chat-dock/ContinueInProjectDialog';
 import { NewProjectModal } from '../components/modals/NewProjectModal';
-import { stageProjectContinuation } from '../lib/continue-in-project';
-import { SetupRecommendationsCard } from '../views/project-page/SetupRecommendationsCard';
+import { toastStore } from '../contexts/ToastContext';
+import {
+  readProjectContinuation,
+  stageProjectContinuation,
+} from '../lib/continue-in-project';
 
 function chooseFolder() {
   fireEvent.click(screen.getByRole('radio', { name: /^A folder/ }));
@@ -418,21 +421,18 @@ describe('NewProjectModal', () => {
       name: 'Quarterly plan',
       description: 'Project brief',
     };
-    const showRecommendation = (
-      project: typeof created,
+    const readContinuation = (
+      projectId: string,
       recoveryKey = authorityState.recoveryKey,
-    ) => (
-      <SetupRecommendationsCard
-        project={project}
-        hasRepository={false}
-        requestScope={{
+    ) =>
+      readProjectContinuation(
+        {
           apiBase: 'http://localhost:3000',
           authorityKey: authorityState.key,
           draftRecoveryKey: recoveryKey,
-          isCurrent: () => true,
-        }}
-      />
-    );
+        },
+        projectId,
+      );
     try {
       const content = () => (
         <ContinueInProjectDialog conversation={source} onClose={onCloseMock} />
@@ -467,13 +467,7 @@ describe('NewProjectModal', () => {
       expect(params).toEqual({ continuation: expect.any(String) });
       const formUrl = `${pathname}?${new URLSearchParams(params)}`;
 
-      const projectPage = render(
-        showRecommendation({ ...created, id: 'unrelated-project' }),
-      );
-      expect(
-        screen.queryByText('New Task: Continue: Quarterly review'),
-      ).toBeNull();
-      projectPage.unmount();
+      expect(readContinuation('unrelated-project')).toBeUndefined();
 
       window.history.replaceState(null, '', formUrl);
       createProjectMock.mockResolvedValueOnce(created);
@@ -517,20 +511,11 @@ describe('NewProjectModal', () => {
       );
       form.unmount();
 
-      const room = render(
-        showRecommendation({ ...created, id: 'unrelated-project' }),
+      expect(readContinuation('unrelated-project')).toBeUndefined();
+      expect(readContinuation(created.id, 'different-account')).toBeUndefined();
+      expect(readContinuation(created.id)?.title).toBe(
+        'Continue: Quarterly review',
       );
-      expect(
-        screen.queryByText('New Task: Continue: Quarterly review'),
-      ).toBeNull();
-      room.rerender(showRecommendation(created, 'different-account'));
-      expect(
-        screen.queryByText('New Task: Continue: Quarterly review'),
-      ).toBeNull();
-      room.rerender(showRecommendation(created));
-      expect(
-        screen.getByText('New Task: Continue: Quarterly review'),
-      ).toBeTruthy();
     } finally {
       continuationFlags.clear();
       window.history.replaceState(null, '', '/');
@@ -716,10 +701,34 @@ describe('NewProjectModal', () => {
           },
         ),
       );
+      // A settings section does not say the Project was created; the toast does.
+      await waitFor(() =>
+        expect(
+          toastStore.getSnapshot().map((toast) => toast.message),
+        ).toContain('Project created'),
+      );
       expect(createProjectMock).not.toHaveBeenCalled();
       expect(applyProjectLayoutMock).not.toHaveBeenCalled();
     },
   );
+
+  test('a Project that opens on its Overview gets no created toast over the Overview cards', async () => {
+    toastStore.clear();
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Workspace' },
+    });
+    fireEvent.click(screen.getByRole('radio', { name: /^Start empty/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
+    await waitFor(() =>
+      expect(setProjectMock).toHaveBeenCalledWith('my-project'),
+    );
+    await waitFor(() => expect(onCloseMock).toHaveBeenCalled());
+    expect(navigateMock).not.toHaveBeenCalled();
+    expect(
+      toastStore.getSnapshot().map((toast) => toast.message),
+    ).not.toContain('Project created');
+  });
 
   test('repository setup requires a checkout while the blank workspace needs only a name', async () => {
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
@@ -1141,20 +1150,9 @@ describe('NewProjectModal', () => {
       expect(createProjectMock).not.toHaveBeenCalled();
       await waitFor(() => expect(onCloseMock).toHaveBeenCalled());
       form.unmount();
-      render(
-        <SetupRecommendationsCard
-          requestScope={requestScope}
-          project={{
-            id: 'reserved-project',
-            slug: 'saved-project',
-            name: 'Saved project',
-            description: 'Retained description',
-          }}
-          hasRepository={false}
-        />,
-      );
-      expect(screen.getByText('New Task: Continue: Saved chat')).toBeTruthy();
-      expect(screen.queryByText('New Task: Continue: New chat')).toBeNull();
+      expect(
+        readProjectContinuation(requestScope, 'reserved-project')?.title,
+      ).toBe('Continue: Saved chat');
     } finally {
       continuationFlags.clear();
       window.history.replaceState(null, '', '/');
@@ -1923,10 +1921,9 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(screen.queryByText(/Starter layout/i)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Browse all' })).toBeNull();
     expect(availableLayoutsQueryMock).not.toHaveBeenCalled();
-    // A project made now opens its Overview; the Chats and Tasks tabs are
-    // slice 3.3's, and the hint says only what is true today.
-    expect(screen.getByText("Opens the project's Overview")).toBeTruthy();
-    expect(screen.queryByText(/ready to chat/)).toBeNull();
+    expect(
+      screen.getByText('Opens ready to chat, with a Tasks board'),
+    ).toBeTruthy();
     // An empty required field with a sample value in it reads as a value.
     expect(
       screen.getByLabelText('Name').getAttribute('placeholder'),
@@ -2932,7 +2929,6 @@ describe('NewProjectModal: one question, three sources', () => {
       <NewProjectModal isOpen onClose={onCloseMock} onCreated={vi.fn()} />,
     );
     expect(screen.queryByText(/Opens the project/)).toBeNull();
-    expect(screen.queryByText(/ready to chat/)).toBeNull();
   });
 
   test.each(['Start empty', 'A folder', 'Clone from Git'])(

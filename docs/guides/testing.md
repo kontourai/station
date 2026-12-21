@@ -388,6 +388,23 @@ Add `--idle-seconds=3600` for a full idle hour on the same fixture before the
 read and streaming phases. Each flag accepts 1–3600 whole seconds. Without
 these flags idle lasts 60 seconds and streaming ends after the original batch.
 
+On a heavily loaded host, seeding the fixture can exceed its 180-second setup
+deadline. `--seed-timeout-seconds` raises only that deadline and accepts the
+same range. The build and every runtime phase keep their own deadlines. The
+receipt's `setup` records `buildTimeoutMs`, the `seedTimeoutMs` in effect and
+whether `seedTimeoutOverridden` was set, including on a failed run.
+
+`--identity` requires `--busy`. It times an authenticated
+`GET /api/system/identity` beside each round's public handshake in the
+concurrent, streaming and sustained phases, and adds `identityMs` (`samples`,
+`p50`, `p99`, `max`) to each of those phases. The runner gives the server a
+boot id, which the identity route requires, only when this flag is set.
+Each answer must name the expected instance, that boot id and the source
+revision, and any mismatch fails the run. The receipt records the expected
+values as `identity`. Each round sends one more request, so compare request
+counts and latencies only between runs that both used the flag. Without it,
+the workload is unchanged.
+
 `--stream-seconds` requires `--busy` and adds `phases.sustainedStreaming`.
 The [runner](../../scripts/bench/server-scenario-sustained.mjs) uses one
 continuous serving-worker probe across successive 120-round batches. Each
@@ -448,6 +465,30 @@ inventory is not qualified by this runner.
 The [manual workflow](../../.github/workflows/server-scenario.yml) runs this
 scenario on a hosted Linux worker and uploads receipts/logs for 30 days.
 It has only `workflow_dispatch`, no schedule and no merge-blocking latency gate.
+
+### Weekly engine compatibility
+
+[Engine compatibility](../../.github/workflows/engine-compatibility.yml)
+runs on Mondays and on manual dispatch. To reproduce on macOS or Linux
+after `npm run dependencies:ci`, run
+`node scripts/engine-compatibility.mjs /tmp/engine-compatibility.json`.
+It downloads platform binaries into temporary directories with lifecycle
+scripts disabled. The [runner](../../scripts/engine-compatibility.mjs)
+compares the installed Claude Agent SDK's binary and a fixed Codex control
+with each package's current stable release. Equal versions run once.
+
+The [scenario](../../scripts/lib/engine-smoke.mjs) uses the Claude SDK and
+Codex app-server with fresh homes, synthetic keys and a loopback model.
+It requests a shell tool, declines permission, checks that the refusal
+reaches the model, resumes with prior history and interrupts a pending turn.
+This checks the engine protocols independently of live accounts, model
+quality and Station's UI. No paid model is called.
+
+A failure at either version or during setup fails this scheduled check.
+Main Health tracks it separately from PR admission. Check the version and
+stage in the job summary. A failure confined to the newer release warrants
+investigation before upgrading. A setup failure gives no compatibility
+verdict. Only the version and outcome report is uploaded.
 
 ### Idle weight and request overhead
 
@@ -828,6 +869,28 @@ needed and load optional UI when invoked. Dynamic imports, bundler chunking
 and runtime requests can change the result. Measure
 [Cold Home first paint](development.md#cold-home-first-paint) before arming.
 An absent path gives no assurance about the byte or request budget.
+
+## Affected-test selection accuracy
+
+After failed [main qualification](../../.github/workflows/main-qualification.yml),
+open the **selection-accuracy** job summary and its 90-day JSON artifact.
+The [report](../../scripts/selection-accuracy.mjs) matches a successful
+merge queue run on the same commit and base, then compares its fast-checks
+plan with failing Vitest files from the qualification attempt. It reads the
+existing job manifests. It runs no tests and changes no verdict.
+
+- **Selected** means the file was in the plan. Check the shard receipt
+  before concluding a particular test ran.
+- **Missed** means a failing file was absent from a plan with no full-suite
+  deferral. Check the same failure on the base before attributing a regression.
+- **Deferred** means the file was absent and the plan explicitly left
+  broader verification to full qualification.
+
+A partial report counts only supported failures. Missing or expired plans,
+mismatched revisions and runs without attributable Vitest failures are
+inconclusive. Browser journeys, infrastructure errors and unexplained jobs
+cannot establish a miss. The report samples failed qualifications only, so
+it cannot estimate the fraction of all changes that selection catches.
 
 ## CI health history
 
@@ -1620,6 +1683,47 @@ and grafts are disabled for every Git read. A conflict resolution, an edit
 amended into the merge, a new non-merge commit, a new branch, a tag, or any
 Git or network failure runs every lane. The required CI checks still gate the combined head.
 
+**A pass is recorded, so repeating a dropped push does not repeat its checks
+([#6676](https://github.com/kontourai/station/issues/6676)).** Git opens the
+connection to the remote before it runs `pre-push`, and that connection stays
+idle until the hook exits. GitHub closes an SSH session left idle for about six
+minutes (361 s measured on 2026-12-18). A push whose checks queued that long
+for a [heavy-check slot](#host-heavy-check-slots) passes them, and git then
+reports `Connection to github.com closed by remote host` and moves no ref. The
+hook cannot keep a connection alive that was opened before it started, so its
+last step records the pass and its first step lets the same push through
+without running a check. `scripts/lib/prepush-pass-record.mjs` owns the rule.
+
+- The record is `station-prepush-pass.json` in the worktree's own Git
+  directory. It is reused only when all of these still hold: the remote name
+  and address; the ref lines git hands the hook (each local ref and commit,
+  each remote ref and the commit the remote holds); `HEAD`, with no uncommitted
+  change and no untracked file; the commit behind the base ref
+  (`STATION_BASE_REF`, default `origin/main`); the Node version, platform and
+  architecture; and an age under one hour.
+- Anything else runs every check, as before: no record, an unreadable or
+  malformed one, a different commit or destination, a moved base, a changed
+  working tree, or any Git failure while deciding. A refused push records
+  nothing. A push that lands moves the remote ref, so its record never matches
+  again.
+- The hook's last line says whether the pass was recorded, and why not when it
+  was not (a working tree with uncommitted or untracked files is the usual
+  reason). After five minutes or more on an SSH remote it also says that the
+  connection has probably been closed and that pushing again does not repeat
+  the checks.
+- `git push --dry-run origin <branch>` runs the same hook and records the same
+  pass, so the push that follows it reuses the record and no check runs while
+  its connection is open.
+- A client keepalive prevents the hangup: idle sessions with
+  `ServerAliveInterval` 20 and 30 were still open after 25 minutes on the same
+  day. Station does not set one. The only repository-scoped place for it is a
+  local `core.sshCommand`, which would replace your own ssh command and is a
+  key Station's coding routes refuse to read a repository with. To set it for
+  yourself, add `ServerAliveInterval 30` under `Host github.com` in
+  `~/.ssh/config`.
+- The record is a convenience for repeating one push. It is not a verification
+  receipt, and writing one by hand is the same as `--no-verify`.
+
 **Slow hardware raises `STATION_TRANSFER_CAPTURE_TIMEOUT_MS` (#1279).** Each
 capture is bounded by a liveness timeout that defaults to 60 000 ms,
 calibrated at just under 28 s on the reference Mac. It is a dead-child guard,
@@ -1652,7 +1756,10 @@ is a real finding: raise the fixture envelope only with a matching
 the context Station itself puts in front of every engine session: the
 `tools/list` of each built-in MCP server (name, description and input schema)
 and Station's injected text (orchestration instructions, workload budget,
-chat-image line). station-control is measured twice: `bound`, the listing
+chat-image line). `stationControlDefaultToolListJsonBytes` and
+`stationInstructionsDefaultSetClaudeBytes` measure what a person's own chat is
+given by default (#6067): the default orchestration tools, and Claude's
+instructions for them. station-control is measured twice: `bound`, the listing
 Claude's in-process delivery receives, and `delegated-custody`, the subset ACP
 engines, and Codex without its bound channel, list. `codexBoundToolsJsonBytes`
 measures the `dynamicTools` Codex's bound channel offers at thread start, the
@@ -2320,7 +2427,10 @@ photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
   the 44px rule: about 1,370 of 1,672 desktop controls measured under 44px
   when it was introduced, so it would measure the desktop design, not defects;
 - horizontal overflow: the document scrolling sideways, and elements that
-  cross the viewport edge without an on-screen scroller or a narrower clip;
+  cross the viewport edge without an on-screen scroller or a narrower clip.
+  A full-width clip still contains decorative overflow the user cannot
+  reach (`aria-hidden` with `pointer-events: none`); interactive content
+  cut off at the viewport edge remains a finding;
 - blocking (serious/critical) axe violations, through
   `getBlockingAccessibilityViolations`.
 
@@ -2969,6 +3079,11 @@ whole test run.
   slotted pre-push step, the hook reports an infrastructure failure, prints
   the reproduction command, and refuses the push. A check that reaches a
   finding prints its own guidance and also refuses the push.
+- A pre-push step that waits here does so while git holds its connection to
+  the remote open. After about six minutes GitHub closes an SSH session, and
+  the push fails although every check passed. The hook records the pass, so
+  [the same push made again](#pre-push-orchestration-transfer-gate) skips the
+  queue and the checks.
 - A slotted check started inside another one (for example `test:focused`
   inside `docs:truth:gate`) runs under its ancestor's slot and prints one line
   naming it. `STATION_HEAVY_CHECK_SLOT_HELD` names the holder's exact claim
@@ -4233,6 +4348,52 @@ The `linux-bubblewrap-kernel` profile pins the kernel legs of
 - **Required, unlike on macOS:** the live Claude Code handshake. It uses
   `claude` on PATH, or else the Agent SDK's own binary for the platform,
   which `npm run dependencies:ci` installs.
+
+The local host trust evidence items S3, S4 and S7
+([design](../design/local-host-trust.md#evidence-plan-for-the-implementing-slices),
+#6019) each have a repeatable check. None uses the real home, a keychain or
+a real credential; each fixture is a temporary directory.
+
+- **S3, spawn-environment absence:**
+  `npm run test:focused -- src-server/security/__tests__/spawn-environment-absence.process.test.ts`.
+  It plants canaries under every reserved credential name and in a
+  synthetic Station home ([fixture](../../src-server/__test-utils__/spawn-canaries.ts)),
+  drives each covered spawn site so it starts a real child that records its
+  environment and argv, and traces every other launch at runtime. Its first
+  case is the positive control: an inheriting child carries the canaries and
+  both checks report them. Covered: the child workload launcher with no
+  environment, git, in-process PTY and command terminals, the vended bash
+  tool, stdio MCP, the Claude and Codex engine spawns, a Project's Veritas
+  CLI and the plugin draft build worker; `/api/coding/exec` has its own case
+  in `coding-exec-grant.routes.test.ts`. Not covered here: Muse, ACP engines
+  and sign-in, the OpenCode serve pool, supervisor-hosted terminals, the
+  Strands loader, plugin workers, PowerShell and log or telemetry scans.
+  The suite skips on Windows, where these sites are not verified.
+- **S4, confined agents:**
+  `npm run test:focused -- src-server/security/confinement/__tests__/host-trust-confinement.process.test.ts`.
+  An in-process Station with the real pinned listener and enrollment routes
+  serves a synthetic home; each case runs a real child under this host's
+  production confinement and has an unconfined positive control. It runs
+  under Seatbelt on a Mac whose `sandbox-exec` applies the profile, and
+  under bubblewrap on Linux where the `bubblewrap.process.test.ts`
+  prerequisites hold (run there in the same kind of container). It skips
+  loudly elsewhere, and no CI profile pins its legs yet, so a skip there is
+  not evidence. Codex's own sandbox, the keychain or Secret Service from
+  inside, and the terminal, project library, plugin and browser deputies are
+  not exercised by it.
+- **S7, keychain custody on signed builds:** NOT_VERIFIED. It needs a
+  signed and notarized macOS build, a signed Windows build (none exists) and
+  a real GNOME or KDE session, and it reads and prompts on a real keychain,
+  so it is a manual check on a disposable account, never a test run on a
+  developer's own login. On macOS: `codesign --verify --deep --strict` and
+  `spctl --assess --type execute` on the app; after enrollment,
+  `security find-generic-password -s io.kontourai.station` from Terminal
+  must prompt or be refused; install an update signed by the same identity
+  and confirm the app still reads the item without a prompt. On Linux:
+  `secret-tool search service io.kontourai.station` shows the item, and
+  after `secret-tool lock --collection=login` the app reports
+  `credential-store-unavailable`. Record each outcome with the build's
+  version and signing identity.
 
 ### Connected Agents Checklist
 

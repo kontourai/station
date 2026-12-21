@@ -1,5 +1,10 @@
 {
   "app": {
+    "conversation inbox-hidden": {
+      "route": "PUT /api/conversations/:id/inbox-hidden",
+      "missing": 6677,
+      "want": "station conversation hide|unhide and a tool, for the third-party Sessions Mark done hides in the app"
+    },
     "engine-install-terminal": {
       "route": "POST /acp/registry/:id/install-terminal",
       "exempt": "person-only",
@@ -1199,6 +1204,10 @@
       "missing": 4287,
       "want": "Task_replace_support"
     },
+    "tasks set-status": {
+      "exempt": "person-only",
+      "reason": "A Task's status is the person's record of intent: agents cannot change it (docs/design/tracker-backed-tasks.md), so no tool reaches PATCH /api/tasks/:taskId/status."
+    },
     "tasks show-inputs": {
       "missing": 4287,
       "want": "Task_show_inputs"
@@ -1405,6 +1414,22 @@
     "claim_work": {
       "missing": 3427,
       "want": "Claims claim"
+    },
+    "computer_act": {
+      "exempt": "agent-self",
+      "reason": "Computer use inside the calling agent's own turn on the one window the operator approved; the route refuses every non-internal request, and a person controls the window in Settings."
+    },
+    "computer_request_access": {
+      "exempt": "agent-self",
+      "reason": "Asks the operator for the calling agent's own session; the operator approves in Settings, never through a tool."
+    },
+    "computer_screenshot": {
+      "exempt": "agent-self",
+      "reason": "Observes the one approved window for the calling agent's own turn; a person watches it in Settings."
+    },
+    "computer_status": {
+      "exempt": "agent-self",
+      "reason": "Reports the calling agent's own binding; the operator sees every binding in Settings."
     },
     "connect_ssh_environment": {
       "cli": ["environment connect"]

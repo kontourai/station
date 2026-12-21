@@ -1,4 +1,7 @@
-import { projectReviewLayoutHref } from '@kontourai/station-contracts/layout';
+import {
+  BUILTIN_REVIEW_LAYOUT,
+  projectReviewLayoutHref,
+} from '@kontourai/station-contracts/layout';
 import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import type { RegistryCatalogTab } from '@kontourai/station-sdk';
 import type { DeveloperTab, NavigationView } from '../types';
@@ -55,13 +58,18 @@ const RETIRED_REVIEW_QUEUE_PATHS = new Set(['/review-queue', '/review-queue/']);
 
 const RETIRED_INBOX_PATHS = new Set(['/notifications', '/notifications/']);
 
+export function legacyCodingChatPath(chatId: string | null): string {
+  return chatId && chatId !== '.' && chatId !== '..'
+    ? `/chats/${encodeURIComponent(chatId)}`
+    : '/chats';
+}
+
 export function getLegacyPathRedirect(path: string): string | null {
   const queryIndex = path.indexOf('?');
   const pathname = queryIndex >= 0 ? path.slice(0, queryIndex) : path;
   const search = queryIndex >= 0 ? path.slice(queryIndex + 1) : '';
   const preserveSearch = (canonicalPath: string) =>
     `${canonicalPath}${search ? `?${search}` : ''}`;
-  // Inbox (slice 4.14): lane J must keep these
   // Resolve explicit project review links first. An activity selector owns
   // navigation on other legacy paths and is consumed in this rewrite.
   const legacyParams = new URLSearchParams(search);
@@ -86,10 +94,11 @@ export function getLegacyPathRedirect(path: string): string | null {
     return `${target}${target.includes('?') ? '&' : '?'}${query}`;
   };
   if (projectSlug) {
+    if (projectSlug === '.' || projectSlug === '..') return '/projects/';
     const selector = ['receipt', 'change', 'review'].find((key) =>
       legacyParams.get(key)?.trim(),
     );
-    return withParams(
+    const reviewPath = withParams(
       projectReviewLayoutHref(
         projectSlug,
         selector
@@ -98,6 +107,7 @@ export function getLegacyPathRedirect(path: string): string | null {
       ),
       keepParams(alertKeys),
     );
+    return getLegacyPathRedirect(reviewPath) ?? reviewPath;
   }
 
   const retiredInbox = RETIRED_INBOX_PATHS.has(pathname);
@@ -150,6 +160,72 @@ export function getLegacyPathRedirect(path: string): string | null {
   }
   if (retiredReview) {
     return withParams(INBOX_PATH, keepParams(alertKeys));
+  }
+
+  const settings = pathname.match(
+    /^\/projects\/([^/]+)\/(?:settings|edit)\/?$/,
+  );
+  if (settings) {
+    const params = new URLSearchParams(search);
+    const section = params.get('section');
+    if (section === 'resources' || section === 'knowledge') {
+      const slug = decodeUrlSelection(settings[1]);
+      if (!slug || slug === '.' || slug === '..') return '/projects/';
+      params.delete('section');
+      const rest = params.toString();
+      return `/projects/${encodeURIComponent(slug)}/files${rest ? `?${rest}` : ''}`;
+    }
+  }
+  const legacyProject = pathname.match(
+    /^\/projects\/([^/]+)(?:\/(edit|layouts\/(?:coding|review))(?:\/[^/]+)?)?\/?$/,
+  );
+  if (legacyProject) {
+    const [, encodedSlug, destination] = legacyProject;
+    const slug = decodeUrlSelection(encodedSlug);
+    const project =
+      slug && slug !== '.' && slug !== '..' ? encodeURIComponent(slug) : '';
+    const base = `/projects/${project}`;
+    if (destination === 'layouts/coding')
+      return project
+        ? `${legacyCodingChatPath(legacyParams.get('chat'))}?project=${project}`
+        : base;
+
+    const params = new URLSearchParams(search);
+    const section = params.get('section');
+    let target: string | undefined;
+    if (destination === 'edit') {
+      target = `${base}/settings`;
+    } else if (destination === `layouts/${BUILTIN_REVIEW_LAYOUT.slug}`) {
+      if (!['change', 'review', 'receipt'].some((key) => params.get(key))) {
+        target = `${base}/layouts/tasks`;
+        params.set('lane', 'in-review');
+      }
+    } else if (
+      section === 'overview' ||
+      section === 'sources' ||
+      section === 'resources' ||
+      section === 'knowledge' ||
+      section === 'tasks'
+    ) {
+      params.delete('section');
+      if (section === 'overview') target = base;
+      if (
+        section === 'sources' ||
+        section === 'resources' ||
+        section === 'knowledge'
+      )
+        target = `${base}/files`;
+      if (section === 'tasks') {
+        target = `${base}/layouts/tasks`;
+        if (params.get('tasksView') === 'list') params.set('view', 'list');
+        params.delete('tasksView');
+      }
+    }
+    if (target) {
+      if (!project) return base;
+      const rest = params.toString();
+      return rest ? `${target}?${rest}` : target;
+    }
   }
 
   if (
@@ -573,9 +649,17 @@ export function resolveViewFromPath(
       return { type: 'not-found', path };
     }
   }
-  if (path.startsWith('/projects/') && path.endsWith('/edit')) {
-    const slug = path.split('/')[2];
-    return { type: 'project-edit', slug };
+  const projectPage = path.match(
+    /^\/projects\/([^/]+)\/(edit|settings|files)\/?$/,
+  );
+  if (projectPage) {
+    const slug = decodeUrlSelection(projectPage[1]);
+    return slug
+      ? {
+          type: projectPage[2] === 'files' ? 'project-files' : 'project-edit',
+          slug,
+        }
+      : { type: 'not-found', path };
   }
   if (path.match(/^\/projects\/[^/]+\/session-board/)) {
     const slug = path.split('/')[2];
@@ -760,7 +844,9 @@ export function getPathForView(view: NavigationView): string | null {
         ? `/board/task/${encodeURIComponent(view.reference.projectId)}/${encodeURIComponent(view.reference.id)}`
         : `/board/session/${encodeURIComponent(view.reference.id)}`;
     case 'project-edit':
-      return `/projects/${view.slug}/edit`;
+      return `/projects/${encodeURIComponent(view.slug)}/settings`;
+    case 'project-files':
+      return `/projects/${encodeURIComponent(view.slug)}/files`;
     case 'project':
       return `/projects/${view.slug}`;
     case 'project-session-board':
@@ -842,6 +928,7 @@ export function getParentView(view: NavigationView): NavigationView | null {
     case 'connections-knowledge':
       return { type: 'customize' };
     case 'project-edit':
+    case 'project-files':
     case 'project-session-board':
     case 'project-flow-console':
       return { type: 'project', slug: view.slug };

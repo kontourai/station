@@ -126,7 +126,7 @@ const ROUTES: {
     name: 'project',
     path: '/projects/station',
     ready: (page) =>
-      page.getByRole('button', { name: 'New Task', exact: true }),
+      page.getByRole('textbox', { name: 'What would you like done?' }),
   },
 ];
 
@@ -247,9 +247,48 @@ test('reopening a Project on a phone keeps its sections in place when its lists 
       [/^\/api\/projects\/[^/]+\/channels$/, 1_500],
     ],
   });
-  // Two-block placeholders replaced by one-line rows moved every section
-  // below them up 232px (0.199).
+  // A two-row Tasks placeholder above Recent chats, gone once Tasks answered
+  // with none, moved Recent chats and the stacked aside up (0.081).
   expect(report.layoutShift.total, shiftSummary(report)).toBeLessThan(0.05);
+});
+
+test('reopening a Project on desktop keeps its overview in place once the splash leaves', async ({
+  page,
+}, info) => {
+  const report = await reopen(page, info, 'project', 1440, 'light');
+  // The Overview's lists held a two-row placeholder that the Recent chats
+  // section and the sections above it then replaced. They now hold the height
+  // they last settled at until both reads answer.
+  expect(report.layoutShift.afterReveal, shiftSummary(report)).toBeLessThan(
+    0.005,
+  );
+});
+
+test('reopening an open chat on a phone shows the dock at its resting height', async ({
+  page,
+}, info) => {
+  const report = await reopen(page, info, 'conversation', 390, 'light');
+  // The dock mounted at the saved desktop height and its height transition
+  // played the correction to the phone's Half level (320px to 380px, 0.045),
+  // and the header's empty loading bar (5px) grew to the real 49px header,
+  // pushing the chat down 44px (0.022).
+  expect(shiftOf(report, '#chat-dock'), shiftSummary(report)).toBeLessThan(
+    0.005,
+  );
+  expect(
+    shiftOf(report, 'chat-dock__workspace'),
+    shiftSummary(report),
+  ).toBeLessThan(0.005);
+  // The transcript's status room came on only once the rows replaced the
+  // opening status, a frame after them: the composer's box reached up 62px
+  // and the transcript's end took the room, lifting every row (0.025 and
+  // 0.010). It is decided while the conversation is still opening now.
+  expect(shiftOf(report, 'chat-messages'), shiftSummary(report)).toBeLessThan(
+    0.005,
+  );
+  expect(shiftOf(report, 'div.chat-input'), shiftSummary(report)).toBeLessThan(
+    0.005,
+  );
 });
 
 test.describe('late side panels', () => {
@@ -271,6 +310,25 @@ test.describe('late side panels', () => {
       shiftOf(report, 'chat-dock__conversation-surface'),
       shiftSummary(report),
     ).toBeLessThan(0.01);
+  });
+
+  test('reopening an open chat keeps the dock in place when Chat replaces the region bar controls', async ({
+    page,
+  }, info) => {
+    const report = await reopen(page, info, 'conversation', 1440, 'light', {
+      lateChunks: { name: /^ChatDock-/, delayMs: 800 },
+    });
+    // Until Chat's code arrives the region bar shows its own controls, whose
+    // Expand button was 32px tall beside 28px neighbours: the header was 4px
+    // taller, and the whole open dock moved up when Chat's controls replaced
+    // them (0.010 for the header's controls and as much again for the dock).
+    expect(
+      shiftOf(report, 'chat-dock__header-actions'),
+      shiftSummary(report),
+    ).toBeLessThan(0.002);
+    expect(report.layoutShift.afterReveal, shiftSummary(report)).toBeLessThan(
+      0.004,
+    );
   });
 });
 

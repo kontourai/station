@@ -55,6 +55,7 @@ import {
   captureNativeRelayConnectionOwner,
   retireNativeRelayConnectionOwners,
 } from '../platform/native/nativeRelayConnectionOwnerRegistry';
+import { isPinnedConnection } from '../platform/native/pinnedConnection';
 import {
   nativeProfileRepository,
   useNativeProfileSelection,
@@ -373,6 +374,9 @@ function StationCredentialBridge({ children }: { children: ReactNode }) {
     credentialAuthorityGeneration,
   } = useConnections();
   const profile = usePlatformProfile();
+  // Read by the health route resolver without re-registering it.
+  const pinnedActive = useRef(false);
+  pinnedActive.current = isPinnedConnection(activeConnection);
   const authorities = useRef(
     new Map<
       string,
@@ -757,7 +761,33 @@ function StationCredentialBridge({ children }: { children: ReactNode }) {
             if (brokerRoute) return { kind: 'reject' };
             const binding = bindingFor(evidence, origin);
             if (!binding) return { kind: 'reject' };
-            if (origin === evidence.origin) return null;
+            if (origin === evidence.origin) {
+              // #6019: the webview cannot trust the pinned local listener,
+              // so its public handshake is read by the native shell.
+              if (!pinnedActive.current) return null;
+              const { nativePublicHandshakeTransport } = await import(
+                '../platform/native/publicHandshakeTransport'
+              );
+              const isCurrent = () =>
+                isCredentialEvidenceCurrent(evidence) &&
+                bindingFor(evidence)?.bindingId === binding.bindingId;
+              return {
+                kind: 'native-direct',
+                isCurrent,
+                handshakeTransport: nativePublicHandshakeTransport,
+                identityTransport: (
+                  input: Parameters<typeof fetch>[0],
+                  init?: RequestInit,
+                ) =>
+                  nativeTransportForBinding(binding.bindingId)(input, {
+                    ...init,
+                    authorityGuard: () => {
+                      if (!isCurrent())
+                        throw new StationRequestAuthorityError();
+                    },
+                  } as RequestInit),
+              };
+            }
             const isCurrent = () =>
               isCredentialEvidenceCurrent(evidence) &&
               bindingFor(evidence, origin)?.bindingId === binding.bindingId;
@@ -895,6 +925,11 @@ export function useApiBase() {
   return {
     apiBase,
     connectionId: activeConnection?.id,
+    /**
+     * The selected Station is reached through the pinned local listener
+     * (#6019), which the webview can neither trust nor reach itself.
+     */
+    pinnedConnection: isPinnedConnection(activeConnection),
     setApiBase,
     resetToDefault,
     isCustom,

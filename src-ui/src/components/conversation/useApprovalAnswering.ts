@@ -7,6 +7,7 @@ import {
   peerRequestInstanceKey,
   registryRequestInstance,
 } from '@kontourai/station-contracts/attention-request-instance';
+import type { SessionGrantScope } from '@kontourai/station-contracts/input-request';
 import {
   attentionRequestQueryKey,
   submitToolApproval,
@@ -36,6 +37,31 @@ type ToolApprovalAction =
 type CapturedApprovalAuthority = NonNullable<
   ReturnType<typeof useHostRequestAuthorityScope>
 >;
+type ApprovalCapability =
+  | 'approvalAnswer'
+  | 'approvalInspect'
+  | 'approvalTrustServer'
+  | 'approvalTrustTool'
+  | 'inputAnswer';
+
+/**
+ * One exact-request decision: the typed choice the request published, never
+ * its label. A session grant carries its separately authorized scope.
+ */
+export interface ExactApprovalChoice {
+  decision: 'accept' | 'acceptForSession' | 'decline';
+  sessionGrantScope?: SessionGrantScope;
+}
+
+/** The connection capability a session grant of this scope needs. */
+function sessionGrantCapability(
+  choice: ExactApprovalChoice,
+): 'approvalTrustServer' | 'approvalTrustTool' | undefined {
+  if (choice.decision !== 'acceptForSession') return undefined;
+  return choice.sessionGrantScope === 'server'
+    ? 'approvalTrustServer'
+    : 'approvalTrustTool';
+}
 
 export function isAcceptedRequestReceipt(receipt: unknown, threadId: string) {
   return (
@@ -106,10 +132,7 @@ export function useApprovalAnswering(apiBase: string) {
   const dismissToast = toast?.dismissToast;
 
   const assert = useCallback(
-    (
-      scope: CapturedApprovalAuthority,
-      capability: 'approvalAnswer' | 'approvalInspect' | 'inputAnswer',
-    ) => {
+    (scope: CapturedApprovalAuthority, capability: ApprovalCapability) => {
       if (
         !scope.isCurrent() ||
         (target?.requestScope &&
@@ -148,26 +171,52 @@ export function useApprovalAnswering(apiBase: string) {
   const exact = useCallback(
     async (
       reference: AttentionRequestReference,
-      decision: 'accept' | 'decline',
+      choice: ExactApprovalChoice,
       scope: CapturedApprovalAuthority,
       viewedContentDigest?: string,
     ) => {
-      assert(scope, 'approvalAnswer');
+      // A session grant is an answer AND a standing grant: it needs both,
+      // as the chat card's trust actions do.
+      const grant = sessionGrantCapability(choice);
+      const check = () => {
+        assert(scope, 'approvalAnswer');
+        if (grant) assert(scope, grant);
+      };
+      check();
       const result = await respondToRequest(
         target?.apiBase ?? scope.apiBase,
         {
           threadId: reference.threadId,
           requestId: reference.requestId,
           expectedRequestEventId: reference.requestEventId,
-          ...(viewedContentDigest ? { viewedContentDigest } : {}),
-          decision,
+          ...(viewedContentDigest && choice.decision !== 'decline'
+            ? { viewedContentDigest }
+            : {}),
+          decision: choice.decision,
+          // The typed scope, never the label (as the chat card sends it).
+          ...(choice.decision === 'acceptForSession' && choice.sessionGrantScope
+            ? { sessionGrantScope: choice.sessionGrantScope }
+            : {}),
         },
         { requestScope: scope },
       );
-      assert(scope, 'approvalAnswer');
+      check();
       return result;
     },
     [assert, target],
+  );
+  /** Whether this connection may send a choice; a grant needs its trust. */
+  const choiceAllowed = useCallback(
+    (choice: ExactApprovalChoice) => {
+      const grant = sessionGrantCapability(choice);
+      return (
+        !grant ||
+        !target?.station ||
+        (target.station.isCurrent() &&
+          target.station.capabilities[grant].state === 'allowed')
+      );
+    },
+    [target],
   );
   const inspectionKey = useCallback(
     (reference: AttentionRequestReference, scope: CapturedApprovalAuthority) =>
@@ -332,7 +381,7 @@ export function useApprovalAnswering(apiBase: string) {
             action === 'once'
               ? 'Allowed once.'
               : approved
-                ? 'Allowed.'
+                ? 'Allowed for this session.'
                 : 'Denied.',
           );
       } else {
@@ -444,6 +493,7 @@ export function useApprovalAnswering(apiBase: string) {
     inspect,
     inspectionKey,
     exact,
+    choiceAllowed,
     input,
     task,
     taskInput,

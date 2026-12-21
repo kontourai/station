@@ -245,14 +245,10 @@
   overflow: hidden;
 }
 
-.notification-history .inbox-context__part {
-  flex: 0 0 auto;
-}
-
-/* The chat title is the long one; it alone gives way. */
-.notification-history .inbox-context__part--chat {
-  flex: 0 1 auto;
-  min-width: 0;
+/* Keep the machine legible when a long project or agent shares the tray. */
+.notification-history .inbox-context__part--station {
+  flex: none;
+  max-inline-size: 40%;
 }
 
 .notification-history__actions {

@@ -37,7 +37,6 @@ import {
   endConversationReferenceDrag,
   startConversationReferenceDrag,
 } from '../components/chat/conversationReferenceDrag';
-import { ScrollToBottomButton } from '../components/chat/ScrollToBottomButton';
 import {
   openChatPermissionCommand,
   useChatPermissionCommand,
@@ -234,6 +233,15 @@ function ComposerWithSuggestions({
         slashCommands={slashCommands}
       />
     </div>
+  );
+}
+
+function queryClientWrapper() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return ({ children }: { children: React.ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
 }
 
@@ -970,20 +978,7 @@ describe('ChatInputArea', () => {
     expect(screen.getByRole('textbox').style.fontSize).toBe('');
   });
 
-  test('drops dragged conversation custody when the composer authority changes', async () => {
-    fetchConversationInventory.mockResolvedValueOnce({
-      items: [
-        {
-          id: 'conversation-a',
-          title: 'Conversation A',
-          referenceEligibility: {
-            eligible: true,
-            visibility: 'personal-private',
-          },
-        },
-      ],
-      hasMore: false,
-    });
+  test('drops dragged conversation custody when the composer authority changes', () => {
     const scopeA = {
       apiBase: 'http://station-a.test',
       authorityKey: 'owner-a',
@@ -995,62 +990,41 @@ describe('ChatInputArea', () => {
       isCurrent: () => true,
     };
     const onInputChange = vi.fn();
-    const actions = {
-      triggerRef: createRef<HTMLButtonElement>(),
-      commandLauncherDisabled: false,
-      commandLauncherShortcut: '',
-      filesActive: false,
-      taskContextActive: false,
-      onOpenDelegation: vi.fn(),
-      onOpenCommandLauncher: vi.fn(),
-      onToggleFiles: vi.fn(),
-      onToggleTaskContext: vi.fn(),
-    };
     const first = renderProps({
       sessionId: 'session-a',
       input: '',
       onInputChange,
       mentionAuthority: 'authority-a',
       mentionRequestScope: scopeA,
-      secondaryActions: actions,
     });
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    const view = render(
-      <QueryClientProvider client={queryClient}>
-        <ChatInputArea {...first} />
-      </QueryClientProvider>,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Composer actions' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Reference chat…' }));
-    const option = await screen.findByRole('option', {
-      name: /Conversation A/,
-    });
+    const view = render(<ChatInputArea {...first} />);
     const values = new Map<string, string>();
     const dataTransfer = {
-      types: ['application/x-station-conversation-reference'],
+      types: [CONVERSATION_REFERENCE_DRAG_TYPE],
       setData: (type: string, value: string) => values.set(type, value),
       getData: (type: string) => values.get(type) ?? '',
+      effectAllowed: 'all',
     };
-    fireEvent.dragStart(option, { dataTransfer });
-
-    view.rerender(
-      <QueryClientProvider client={queryClient}>
-        <ChatInputArea
-          {...first}
-          sessionId="session-b"
-          mentionAuthority="authority-b"
-          mentionRequestScope={scopeB}
-        />
-      </QueryClientProvider>,
+    // An inbox row of Station A starts the drag ...
+    startConversationReferenceDrag(
+      { dataTransfer } as unknown as React.DragEvent<HTMLElement>,
+      {
+        id: 'conversation-a',
+        title: 'Conversation A',
+        apiBase: scopeA.apiBase,
+      },
     );
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: 'Reference a chat' }),
-      ).toBeNull(),
+    // ... and the composer moves to Station B before the drop.
+    view.rerender(
+      <ChatInputArea
+        {...first}
+        sessionId="session-b"
+        mentionAuthority="authority-b"
+        mentionRequestScope={scopeB}
+      />,
     );
     fireEvent.drop(screen.getByRole('textbox'), { dataTransfer });
+    endConversationReferenceDrag();
 
     expect(onInputChange).not.toHaveBeenCalled();
   });
@@ -1118,12 +1092,67 @@ describe('ChatInputArea', () => {
     ]);
   });
 
-  test('closes the picker and returns focus after a conversation reference drop', async () => {
-    fetchConversationInventory.mockResolvedValueOnce({
+  test('returns focus to the draft after an inbox row is dropped, writing the same reference token', () => {
+    const onInputChange = vi.fn();
+    const scope = {
+      apiBase: 'http://station.test',
+      authorityKey: 'owner-a',
+      isCurrent: () => true,
+    };
+    render(
+      <ChatInputArea
+        {...renderProps({
+          sessionId: 'session-a',
+          input: '',
+          onInputChange,
+          mentionAuthority: 'authority-a',
+          activeConversationId: 'current-conversation',
+          mentionRequestScope: scope,
+        })}
+      />,
+    );
+    const values = new Map<string, string>();
+    const dataTransfer = {
+      types: [CONVERSATION_REFERENCE_DRAG_TYPE],
+      setData: (type: string, value: string) => values.set(type, value),
+      getData: (type: string) => values.get(type) ?? '',
+      effectAllowed: 'all',
+    };
+    startConversationReferenceDrag(
+      { dataTransfer } as unknown as React.DragEvent<HTMLElement>,
+      {
+        id: 'conversation-a',
+        title: 'Conversation A',
+        apiBase: scope.apiBase,
+      },
+    );
+    const textarea = screen
+      .getByRole('group', { name: 'Message composer' })
+      .querySelector('textarea')!;
+    fireEvent.drop(textarea, { dataTransfer });
+
+    // The wire format a drop writes is unchanged by #6606.
+    expect(onInputChange).toHaveBeenCalledWith(
+      '@[r:Conversation%20A|conversation-a||authority-a] ',
+    );
+    expect(document.activeElement).toBe(textarea);
+  });
+
+  test('#6606: @ mentions a chat in a chat with no project folder; the + menu offers Mention, not Reference chat', async () => {
+    fetchConversationInventory.mockResolvedValue({
       items: [
         {
           id: 'conversation-a',
           title: 'Conversation A',
+          projectSlug: 'station',
+          referenceEligibility: {
+            eligible: true,
+            visibility: 'personal-private',
+          },
+        },
+        {
+          id: 'current-conversation',
+          title: 'This chat',
           referenceEligibility: {
             eligible: true,
             visibility: 'personal-private',
@@ -1132,65 +1161,86 @@ describe('ChatInputArea', () => {
       ],
       hasMore: false,
     });
-    const onInputChange = vi.fn();
-    const props = renderProps({
-      sessionId: 'session-a',
-      input: '',
-      onInputChange,
-      mentionAuthority: 'authority-a',
-      activeConversationId: 'current-conversation',
-      mentionRequestScope: {
-        apiBase: 'http://station.test',
-        authorityKey: 'owner-a',
-        isCurrent: () => true,
-      },
-      secondaryActions: {
-        triggerRef: createRef<HTMLButtonElement>(),
-        commandLauncherDisabled: false,
-        commandLauncherShortcut: '',
-        filesActive: false,
-        taskContextActive: false,
-        onOpenDelegation: vi.fn(),
-        onOpenCommandLauncher: vi.fn(),
-        onToggleFiles: vi.fn(),
-        onToggleTaskContext: vi.fn(),
-      },
-    });
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    render(
-      <QueryClientProvider client={queryClient}>
-        <ChatInputArea {...props} />
-      </QueryClientProvider>,
+    const changes: string[] = [];
+    function ControlledComposer() {
+      const [input, setInput] = useState('');
+      return (
+        <ChatInputArea
+          {...renderProps({
+            sessionId: 'session-a',
+            input,
+            onInputChange: (next: string) => {
+              changes.push(next);
+              setInput(next);
+            },
+            mentionAuthority: 'authority-a',
+            activeConversationId: 'current-conversation',
+            mentionRequestScope: {
+              apiBase: 'http://station.test',
+              authorityKey: 'owner-a',
+              isCurrent: () => true,
+            },
+            secondaryActions: {
+              triggerRef: createRef<HTMLButtonElement>(),
+              commandLauncherDisabled: false,
+              commandLauncherShortcut: '',
+              onOpenDelegation: vi.fn(),
+              onOpenCommandLauncher: vi.fn(),
+            },
+          })}
+        />
+      );
+    }
+    render(<ControlledComposer />, { wrapper: queryClientWrapper() });
+    const textarea = screen.getByRole('textbox') as HTMLTextAreaElement;
+    expect(textarea.getAttribute('placeholder')).toBe(
+      'Type a message — @ to mention, / for commands…',
     );
+
     fireEvent.click(screen.getByRole('button', { name: 'Composer actions' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Reference chat…' }));
-    const option = await screen.findByRole('option', {
+    expect(
+      screen.queryByRole('menuitem', { name: /Reference chat/ }),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Mention a file or chat' }),
+    );
+    // It types `@` at the caret, which opens the `@` menu there.
+    await waitFor(() => expect(textarea.value).toBe('@'));
+    const listbox = await screen.findByRole('listbox', { name: 'Chats' });
+    expect(screen.queryByRole('group', { name: 'Files' })).toBeNull();
+
+    fireEvent.change(textarea, {
+      target: { value: 'See @conv', selectionStart: 9 },
+    });
+    const option = await within(listbox).findByRole('option', {
       name: /Conversation A/,
     });
-    const values = new Map<string, string>();
-    const dataTransfer = {
-      types: ['application/x-station-conversation-reference'],
-      setData: (type: string, value: string) => values.set(type, value),
-      getData: (type: string) => values.get(type) ?? '',
-    };
-    fireEvent.dragStart(option, { dataTransfer });
-    const textarea = screen
-      .getByRole('group', { name: 'Message composer' })
-      .querySelector('textarea')!;
-    fireEvent.drop(textarea, { dataTransfer });
-
-    expect(onInputChange).toHaveBeenCalledWith(
-      '@[r:Conversation%20A|conversation-a||authority-a] ',
-    );
+    // The open chat is never offered as its own reference.
     expect(
-      screen.queryByRole('dialog', { name: 'Reference a chat' }),
+      within(listbox).queryByRole('option', { name: /This chat/ }),
     ).toBeNull();
-    expect(document.activeElement).toBe(textarea);
+    await waitFor(() =>
+      expect(textarea.getAttribute('aria-activedescendant')).toBe(option.id),
+    );
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+
+    // The canonical token (the wire format) is unchanged; the draft shows
+    // the chat with its own glyph.
+    await waitFor(() =>
+      expect(changes.at(-1)).toBe(
+        'See @[r:Conversation%20A|conversation-a|station|authority-a] ',
+      ),
+    );
+    expect(textarea.value).toBe('See ↗Conversation A ');
+    expect(screen.queryByRole('listbox', { name: 'Chats' })).toBeNull();
+    expect(
+      await screen.findByRole('link', { name: 'Open chat Conversation A' }),
+    ).toBeTruthy();
   });
 
   test('keeps textarea focus while keyboard-selecting the second mention result', async () => {
+    // No other chat to offer: the menu shows the project's files.
+    fetchConversationInventory.mockResolvedValue({ items: [], hasMore: false });
     function ControlledComposer() {
       const [input, setInput] = useState('');
       return (
@@ -1210,18 +1260,18 @@ describe('ChatInputArea', () => {
         />
       );
     }
-    render(<ControlledComposer />);
+    render(<ControlledComposer />, { wrapper: queryClientWrapper() });
     const textarea = screen.getByRole('textbox') as HTMLTextAreaElement;
     textarea.focus();
     fireEvent.change(textarea, {
       target: { value: 'Review @src', selectionStart: 11 },
     });
     expect(
-      await screen.findByRole('listbox', { name: 'Files and folders' }),
+      await screen.findByRole('listbox', { name: 'Mention a file or chat' }),
     ).toBeTruthy();
     const editor = screen.getByRole('textbox');
     const listbox = screen.getByRole('listbox', {
-      name: 'Files and folders',
+      name: 'Mention a file or chat',
     });
     await waitFor(() =>
       expect(editor.getAttribute('aria-activedescendant')).toBe(
@@ -1246,6 +1296,8 @@ describe('ChatInputArea', () => {
   });
 
   test('leaves active mention navigation and Enter to the IME until composition ends', async () => {
+    // No other chat to offer: the menu shows the project's files.
+    fetchConversationInventory.mockResolvedValue({ items: [], hasMore: false });
     const onSend = vi.fn(async () => {});
     const onHistoryUp = vi.fn();
     function ControlledComposer() {
@@ -1269,12 +1321,12 @@ describe('ChatInputArea', () => {
         />
       );
     }
-    render(<ControlledComposer />);
+    render(<ControlledComposer />, { wrapper: queryClientWrapper() });
     const textarea = screen.getByRole('textbox') as HTMLTextAreaElement;
     fireEvent.change(textarea, {
       target: { value: 'Review @src', selectionStart: 11 },
     });
-    await screen.findByRole('listbox', { name: 'Files and folders' });
+    await screen.findByRole('listbox', { name: 'Mention a file or chat' });
 
     fireEvent.compositionStart(textarea);
     fireEvent.keyDown(textarea, { key: 'ArrowDown' });
@@ -1292,6 +1344,8 @@ describe('ChatInputArea', () => {
   });
 
   test('drops mention offsets when the mounted composer switches chats', async () => {
+    // No other chat to offer: the menu shows the project's files.
+    fetchConversationInventory.mockResolvedValue({ items: [], hasMore: false });
     const onInputChange = vi.fn();
     const first = renderProps({
       sessionId: 'one',
@@ -1306,13 +1360,15 @@ describe('ChatInputArea', () => {
       },
       mentionAuthority: 'station-stable',
     });
-    const view = render(<ChatInputArea {...first} />);
+    const view = render(<ChatInputArea {...first} />, {
+      wrapper: queryClientWrapper(),
+    });
     const textarea = screen.getByRole('textbox') as HTMLTextAreaElement;
     fireEvent.change(textarea, {
       target: { value: '@src', selectionStart: 4 },
     });
     expect(
-      await screen.findByRole('listbox', { name: 'Files and folders' }),
+      await screen.findByRole('listbox', { name: 'Mention a file or chat' }),
     ).toBeTruthy();
 
     view.rerender(
@@ -1320,7 +1376,7 @@ describe('ChatInputArea', () => {
     );
     await waitFor(() =>
       expect(
-        screen.queryByRole('listbox', { name: 'Files and folders' }),
+        screen.queryByRole('listbox', { name: 'Mention a file or chat' }),
       ).toBeNull(),
     );
     fireEvent.keyDown(textarea, { key: 'Enter' });
@@ -2990,16 +3046,20 @@ describe('ChatInputArea dock reservation', () => {
 
     try {
       const props = renderProps({ input: 'One line\nTwo lines\nThree lines' });
+      // The transcript beside the composer carries the list's mark that the
+      // reader is away, and the list asks the composer to size itself again.
+      const reservation: { current: (() => void) | null } = { current: null };
       const composer = (reading: boolean) => (
         <ChatWorkspacePreviewContext.Provider
           value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: true }}
         >
-          <ChatInputArea
-            {...props}
-            activity={
-              reading ? <ScrollToBottomButton onClick={vi.fn()} /> : null
-            }
-          />
+          <div>
+            <div
+              className="chat-messages"
+              data-reader-away={reading || undefined}
+            />
+            <ChatInputArea {...props} layoutReservationRef={reservation} />
+          </div>
         </ChatWorkspacePreviewContext.Provider>
       );
       const view = render(composer(false));
@@ -3009,6 +3069,7 @@ describe('ChatInputArea dock reservation', () => {
       expect(draft.style.height).toBe('90px');
 
       view.rerender(composer(true));
+      act(() => reservation.current?.());
       await waitFor(() =>
         expect(Number.parseFloat(draft.style.height)).toBeLessThan(74),
       );
