@@ -989,10 +989,9 @@ describe('station-control fork_conversation', () => {
   // conversations it delegated) was reached by no test. Through the mounted
   // runtime, with the tool's own credential.
   test("settle_conversation from a chat's default tools: its own chat and a task it delegated, and no other conversation", async () => {
-    const { settleOverHttp, featurePreviews } = await setup({
+    const { settleOverHttp } = await setup({
       realFeaturePreviews: true,
     });
-    await featurePreviews!.setEnabled('conversation-resolution', true);
     const REFUSED =
       '403 station_control_out_of_scope:default-tools-conversation';
     for (const channel of [bound, delegated])

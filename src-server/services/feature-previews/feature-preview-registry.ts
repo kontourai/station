@@ -103,40 +103,6 @@ export function featurePreviewStateStore(
   });
 }
 
-/** Graduated UI previews whose features every Station serves. */
-const BUILT_IN_GRADUATED_PREVIEWS = [
-  {
-    id: 'draft-references',
-    label: 'Draft references',
-    description:
-      'Now part of Station, so it stays on. Add Task context, visual replies and Browser notes to drafts.',
-  },
-  {
-    id: 'adaptive-skill-questions',
-    label: 'Adaptive skill questions',
-    description:
-      'Now part of Station, so it stays on. Answer visual skill questions one at a time.',
-  },
-  {
-    id: 'global-find',
-    label: 'Global find',
-    description:
-      'Now part of Station, so it stays on. Search Tasks, messages and commands together.',
-  },
-  {
-    id: 'conversation-mcp',
-    label: 'Station in other apps',
-    description:
-      'Now part of Station, so it stays on. Connect local MCP apps to chats from Station → Devices.',
-  },
-  {
-    id: 'apps-library',
-    label: 'Apps library',
-    description:
-      'Now part of Station, so it stays on. Browse and personalize your Boards from Your apps.',
-  },
-] as const;
-
 /**
  * Owns persisted operator choices and the ephemeral set of live consumers.
  * The latter intentionally is not persisted: persistence may remember a
@@ -311,10 +277,6 @@ export class FeaturePreviewRegistry {
       label: 'Usage views',
       description: 'Chart recorded usage and save custom views on this device.',
     });
-    // Graduated 2026-12-21. Clients released before then show each feature
-    // only while its entry reads as on.
-    for (const entry of BUILT_IN_GRADUATED_PREVIEWS)
-      this.keepGraduated({ ...entry, enabled: () => true });
     this.state = featurePreviewStateStore(homeDir);
   }
 

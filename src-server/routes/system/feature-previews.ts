@@ -71,6 +71,63 @@ const TRANSITIONAL_PREVIEWS = [
   },
 ] as const;
 
+/**
+ * Previews retired on 2026-12-21 (owner decision: retire every preview but
+ * Chat workspace). Clients released before then show each feature only while
+ * its entry reads as on. Settings excludes `graduated` entries from switches
+ * and counts, and the registry refuses to change them: none has a bind.
+ */
+const GRADUATED_PREVIEWS = [
+  {
+    id: 'draft-references',
+    label: 'Draft references',
+    description:
+      'Now part of Station, so it stays on. Add Task context, visual replies and Browser notes to drafts.',
+  },
+  {
+    id: 'adaptive-skill-questions',
+    label: 'Adaptive skill questions',
+    description:
+      'Now part of Station, so it stays on. Answer visual skill questions one at a time.',
+  },
+  {
+    id: 'global-find',
+    label: 'Global find',
+    description:
+      'Now part of Station, so it stays on. Search Tasks, messages and commands together.',
+  },
+  {
+    id: 'conversation-mcp',
+    label: 'Station in other apps',
+    description:
+      'Now part of Station, so it stays on. Connect local MCP apps to chats from Station → Devices.',
+  },
+  {
+    id: 'apps-library',
+    label: 'Apps library',
+    description:
+      'Now part of Station, so it stays on. Browse and personalize your Boards from Your apps.',
+  },
+  {
+    id: 'hidden-warnings',
+    label: 'Hide warnings until they change',
+    description:
+      'Now part of Station, so it stays on. Hide a warning until it changes, and show it again from Notifications settings.',
+  },
+  {
+    id: 'attention-snooze',
+    label: 'Attention snooze',
+    description:
+      'Now part of Station, so it stays on. Snooze an inbox item until a chosen time.',
+  },
+  {
+    id: 'conversation-resolution',
+    label: 'Open and Settled inbox',
+    description:
+      'Now part of Station, so it stays on. Conversations stay Open until you settle them.',
+  },
+].map((entry) => ({ ...entry, enabled: true, graduated: true }) as const);
+
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */
 export function createFeaturePreviewRoutes(
   previews: FeaturePreviewRegistry,
@@ -142,6 +199,7 @@ export function createFeaturePreviewRoutes(
   // coordinator.
   const compatibilityEntries = [
     ...TRANSITIONAL_PREVIEWS,
+    ...GRADUATED_PREVIEWS,
     ...(hostSettings
       ? [
           {
@@ -169,15 +227,6 @@ export function createFeaturePreviewRoutes(
         ]
       : []),
   ];
-  // Graduated 2026-12-21: older clients offer Hide until it changes only
-  // while this entry reads as on.
-  previews.keepGraduated({
-    id: 'hidden-warnings',
-    label: 'Hide warnings until they change',
-    description:
-      'Now part of Station, so it stays on. Hide a warning until it changes, and show it again from Notifications settings.',
-    enabled: () => true,
-  });
   const desktopNearby = previews.bind({
     id: 'desktop-nearby',
     label: 'Desktop Nearby discovery',

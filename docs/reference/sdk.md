@@ -5772,9 +5772,10 @@ A 404 from an older Station asks the user to update.
 ### Attention and notification snooze hooks
 
 These exports from `@kontourai/station-sdk` use Station's authenticated
-transport. Attention mutations require the host's **Attention snooze**
-(`attention-snooze`) Feature Preview. The notification helper uses the existing
-stored-notification route and does not require that preview.
+transport. A Station released before December 21, 2026 accepts attention
+mutations only while its **Attention snooze** (`attention-snooze`) Feature
+Preview is on. The notification helper uses the existing stored-notification
+route.
 
 ```ts
 // until is an ISO timestamp string. Attention helpers accept apiBase?: string.
@@ -8672,10 +8673,11 @@ other 404 (an older host) reports the unsupported capability. See
 ### Personal conversation resolution and turn directory
 
 `getConversationWorkState` and `setConversationWorkState` in the SDK client
-read or change explicit personal settlement under the `conversation-resolution`
-Feature Preview. State is separate from turn completion and dismissal. Reads
-return `null` on a 404 (unsupported host or disabled preview); mutations preserve
-a refusal with an update/preview remedy. Requests accept `ClientRequestOptions`
+read or change explicit personal settlement (Open and Settled inbox, formerly the
+`conversation-resolution` Feature Preview). State is separate from turn
+completion and dismissal. Reads return `null` on a 404 (an unsupported host, or
+an older one with the preview off); mutations preserve a refusal with an
+update/preview remedy. Requests accept `ClientRequestOptions`
 for authority and cancellation. `ConversationWorkState.hidden` lists hidden
 third-party Sessions by thread id and is absent from a host that cannot hide
 them; `setConversationInboxHidden` hides or unhides one for the caller.

@@ -351,20 +351,20 @@ not mean every deployment mounts or admits it.
 
 ## Personal conversation resolution
 
-The default-off **Open and Settled inbox** (`conversation-resolution`) Feature
-Preview adds `GET /api/conversations/work-state` and
+**Open and Settled inbox** (formerly the `conversation-resolution` Feature
+Preview) adds `GET /api/conversations/work-state` and
 `PUT /api/conversations/:id/work-state`. Both inherit `orchestration:read`
 transport admission and require a current person/owner-device identity.
 The GET returns `{success:true,data:{settled:{[conversationId]:timestamp}}}`
 with private, no-store caching. The PUT accepts `{settled:boolean}`,
-rechecks conversation read admission, current authority and the preview before
+rechecks conversation read admission and current authority before
 persisting, and returns `{success:true}`. Read admission is the conversation read rule
 (every Session of the conversation is readable by the caller), or a
 conversation that resolves to open; a conversation the inventory lists but
 that no longer opens is therefore still settled. Invalid input returns 400;
 missing person or stale authority returns 403; an unreadable conversation
-returns 404. A disabled preview returns 404 with
-`code:feature_preview_disabled` and a Settings link. Settling
+returns 404. A Station released before December 21, 2026 with the preview
+off returns 404 with `code:feature_preview_disabled` and a Settings link. Settling
 (`{settled:true}`) a conversation whose current Session waits on the person
 (the status ladder's **Needs you**: an open approval or question this Station
 can still answer, or a block) returns 409 with `code:conversation_needs_you`
@@ -387,13 +387,12 @@ snooze records.
 The GET also returns `hidden:{[sessionThreadId]:timestamp}`: third-party
 Sessions the person hid from their inbox. `PUT /api/conversations/:id/inbox-hidden`
 accepts exactly `{hidden:boolean}` for a Session thread id, under the same
-preview, person and current-authority checks; it rechecks Session read
+person and current-authority checks; it rechecks Session read
 admission and returns 404 for an unreadable Session. A host without `hidden` in
 its GET cannot hide Sessions. Deleting a conversation removes every person's
 settled and hidden record for it.
 
-With the `settle-when-done` Feature Preview and `conversation-resolution`
-both on, on a self-hosted Station, the GET also returns
+With the `settle-when-done` Feature Preview on, on a self-hosted Station, the GET also returns
 `autoSettled:{[conversationId]:timestamp}`: when the Station settled each
 conversation because its pull requests merged. That settlement stands while
 the value equals the conversation's `settled` time. The Station settles a

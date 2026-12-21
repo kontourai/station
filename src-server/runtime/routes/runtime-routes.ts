@@ -13903,11 +13903,11 @@ export function configureRuntimeRoutes(
       id: 'settle-when-done',
       label: 'Settle when merged',
       description:
-        'Settles a chat of the Station operator’s when the last of its linked pull requests is seen to merge. Only pull requests Station already checks for that chat’s agent feedback, and only a merge Station saw happen. Self-hosted Stations only. Needs Open and Settled inbox.',
+        'Settles a chat of the Station operator’s when the last of its linked pull requests is seen to merge. Only pull requests Station already checks for that chat’s agent feedback, and only a merge Station saw happen. Self-hosted Stations only.',
     });
   /**
-   * Both previews on, on a self-hosted Station: one read of the preview
-   * file for both answers, made at every use. Throws when it cannot be read.
+   * Settle when merged on, on a self-hosted Station: one read of the preview
+   * file, made at every use. Throws when it cannot be read.
    */
   const settleWhenMergedEnabled = () =>
     hostedTenantRegistry === undefined &&
@@ -16534,17 +16534,10 @@ export function configureRuntimeRoutes(
         ),
     }),
   );
-  const conversationResolutionPreview = context.featurePreviews.bind({
-    id: 'conversation-resolution',
-    label: 'Open and Settled inbox',
-    description:
-      'Keep conversations open until you settle them. Resolution syncs across your devices; no provider work.',
-  });
   context.app.route(
     '/api/conversations',
     createConversationWorkStateRoutes({
       store: conversationWorkStateStore,
-      preview: conversationResolutionPreview,
       authorityFor: conversationReadAuthorityForRequest,
       isOwnerDevice: ownerDevicePredicate(() =>
         context.environmentSecurityService.devicePairing.listDevices(),

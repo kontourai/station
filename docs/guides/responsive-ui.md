@@ -791,8 +791,7 @@ tab teardown, stopping work, or deleting a draft. Chats search reveals matching
 items marked done, under Marked done, with Reopen. Lifecycle changes use the existing debounce; running
 progress does not restore a dismissed row. Hidden Third-party sessions stay
 hidden through external updates and return to normal status handling when
-adopted into Station. With Open and Settled inbox on, Mark done settles an
-eligible owned chat; an owned chat that cannot be settled yet is put away on
+adopted into Station. Mark done settles an eligible owned chat; an owned chat that cannot be settled yet is put away on
 this list instead. A settled chat offers Reopen.
 Hide records a third-party Session on the host for the person.
 The actions are available in the row, swipe tray and Details.

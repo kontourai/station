@@ -2532,7 +2532,8 @@ the next reply even when the engine keeps its current model.
 
 ## Inbox shelves and conversation resolution
 
-The `conversation-resolution` Feature Preview groups actionable work under
+Open and Settled inbox (formerly the `conversation-resolution` Feature
+Preview) groups actionable work under
 Needs you, Working, Idle, Snoozed, Third-party and Settled. An owed
 decision takes precedence over Working; running turns and monitoring work stay
 in Working. Unknown cleanup alone leaves a conversation in Idle or Settled,

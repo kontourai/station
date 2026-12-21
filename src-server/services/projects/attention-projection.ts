@@ -63,8 +63,6 @@ import {
   attentionRequestEvidenceScanDuration,
 } from '../../telemetry/metrics.js';
 import type { ApprovalRegistry } from '../approvals/approval-registry.js';
-import { FeaturePreviewDisabledError } from '../feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../feature-previews/feature-preview-registry.js';
 import type {
   FlowRunService,
   FlowRunStatus,
@@ -165,6 +163,14 @@ export interface PausedGateReviewAggregate {
     readonly projectSlug: string;
     readonly reason: string;
   }[];
+}
+
+/** This projection was composed without a snooze store. */
+export class AttentionSnoozeUnavailableError extends Error {
+  constructor() {
+    super('Snooze is not available on this Station.');
+    this.name = 'AttentionSnoozeUnavailableError';
+  }
 }
 
 /**
@@ -325,7 +331,6 @@ export class AttentionProjectionService {
     private readonly toolLibrary?: Pick<ToolLibraryService, 'requests'>,
     private readonly snoozing?: {
       store: FileAttentionSnoozeStore;
-      preview: FeaturePreviewSelector;
       now?: () => number;
     },
     private readonly sources: {
@@ -552,12 +557,10 @@ export class AttentionProjectionService {
       readAuthority,
       this.acknowledgementStore?.isOwnerDevice,
     );
-    const snoozes = this.snoozeEnabled()
-      ? this.snoozing?.store.getMany(
-          readAuthority.userId,
-          undecorated.map((item) => item.id),
-        )
-      : undefined;
+    const snoozes = this.snoozing?.store.getMany(
+      readAuthority.userId,
+      undecorated.map((item) => item.id),
+    );
     const now = this.snoozing?.now?.() ?? Date.now();
     const acknowledgements = acknowledgementKey
       ? this.acknowledgementStore?.getMany(
@@ -599,22 +602,8 @@ export class AttentionProjectionService {
     };
   }
 
-  private snoozeEnabled(): boolean {
-    return (
-      this.snoozing?.preview.select({
-        enabled: () => true,
-        disabled: () => false,
-      }) ?? false
-    );
-  }
-
   private requireSnoozing() {
-    if (!this.snoozing || !this.snoozeEnabled()) {
-      throw new FeaturePreviewDisabledError(
-        'attention-snooze',
-        'Attention snooze',
-      );
-    }
+    if (!this.snoozing) throw new AttentionSnoozeUnavailableError();
     return this.snoozing;
   }
 

@@ -18,8 +18,6 @@ import {
 import type { ToolAccessRequest } from '@kontourai/station-contracts/tool-library';
 import { afterAll, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
-import { createLogger } from '../../../utils/logger.js';
-import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import {
   APPROVAL_BETWEEN_TURNS_EVENTS,
   INTERRUPTED_WITH_NO_REQUEST_EVENTS,
@@ -3929,20 +3927,9 @@ describe('versioned attention snooze', () => {
   const tempDir = trackTempDirs();
   async function fixture() {
     const home = tempDir('attention-snooze-');
-    const registry = new FeaturePreviewRegistry(
-      home,
-      createLogger({ name: 'snooze-test' }),
-    );
-    const preview = registry.bind({
-      id: 'attention-snooze',
-      label: 'Attention snooze',
-      description: 'Test snooze',
-    });
-    await registry.setEnabled('attention-snooze', true);
     let clock = Date.parse(now);
     const snoozing = {
       store: new FileAttentionSnoozeStore(home),
-      preview,
       now: () => clock,
     };
     const sessions = [
@@ -3950,7 +3937,6 @@ describe('versioned attention snooze', () => {
     ];
     return {
       home,
-      registry,
       snoozing,
       sessions,
       advance: (ms: number) => {
@@ -4151,20 +4137,6 @@ describe('versioned attention snooze', () => {
       version: now,
       until: '2026-07-23T14:00:00.000Z',
     });
-  });
-
-  test('changing the preview choice gates direct mutations and read decoration', async () => {
-    const f = await fixture();
-    const service = makeService(f);
-    await service.snooze(id, until);
-    await f.registry.setEnabled('attention-snooze', false);
-    expect((await service.list()).pendingCount).toBe(1);
-    await expect(service.snooze(id, until)).rejects.toThrow(
-      'Enable Attention snooze',
-    );
-    expect(() => service.unsnooze(id)).toThrow('Enable Attention snooze');
-    await f.registry.setEnabled('attention-snooze', true);
-    expect((await service.list()).pendingCount).toBe(0);
   });
 });
 

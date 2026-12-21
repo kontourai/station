@@ -42,6 +42,11 @@ vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
       : null;
   }),
 }));
+vi.mock('../hooks/useGraduatedFeature', () => ({
+  // An older Station lists the preview; absent from the set is its off choice.
+  useGraduatedFeature: (id: string) =>
+    id !== 'conversation-resolution' || host.previews.has(id),
+}));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => new Set(host.previews),
 }));

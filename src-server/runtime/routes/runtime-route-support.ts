@@ -1318,12 +1318,6 @@ export function configureRuntimeSupportServices(
       store: new FileAttentionSnoozeStore(
         context.configLoader.getProjectHomeDir(),
       ),
-      preview: context.featurePreviews.bind({
-        id: 'attention-snooze',
-        label: 'Attention snooze',
-        description:
-          'Temporarily hide attention items until a chosen time. New source activity resurfaces immediately.',
-      }),
     },
     { pullRequestFeedback: options.pullRequestFeedback },
   );

@@ -916,6 +916,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
   }) => {
     const handoffs: unknown[] = [];
     let settled = false;
+    // A Station from before Open and Settled inbox graduated, with it off.
     let conversationResolution = false;
     let workStateReads = 0;
     const shell = await seedDailyDriverShell(page, {
