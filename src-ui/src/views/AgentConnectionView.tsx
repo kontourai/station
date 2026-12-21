@@ -335,8 +335,8 @@ export function AgentConnectionView({
     ? (acpBridgeConnections?.find((entry) => entry.id === form.id) ?? null)
     : null;
   const selectedAcpConnectionId = selectedAcpConnection?.id ?? null;
-  const updateAcp = useUpdateACPConnectionMutation();
   const hostScope = useHostRequestAuthorityScope();
+  const updateAcp = useUpdateACPConnectionMutation({ requestScope: hostScope });
   // The sign-in options are read by the sign-in check, not by the reconnect:
   // Retry check asks for both, so the line under it that says the options
   // could not be listed is answered by the control it names.
@@ -349,7 +349,7 @@ export function AgentConnectionView({
     if (hostScope) signInCheck.mutate();
   };
   const queryClient = useQueryClient();
-  const save = useSaveAgentConnectionMutation();
+  const save = useSaveAgentConnectionMutation({ requestScope: hostScope });
   const saving = save.isPending || updateAcp.isPending;
   const [commit, setCommit] = useState<{
     id: string;
@@ -380,12 +380,21 @@ export function AgentConnectionView({
     setCommit(null);
     setRouteRefusedId(null);
     try {
+      if (!hostScope?.isCurrent()) {
+        setCommit({
+          id,
+          section,
+          error: new Error('Your access changed. Reopen Engines.'),
+        });
+        return false;
+      }
       if (form.type === 'acp' && selectedAcpConnection?.source !== 'plugin') {
         const updates =
           patch.name !== undefined
             ? { name: patch.name }
             : { config: { defaultModel: patch.config?.defaultModel ?? '' } };
         const updated = await updateAcp.mutateAsync({ id, updates });
+        if (!hostScope.isCurrent()) return false;
         queryClient.setQueryData<AgentConnectionViewData | null>(
           ['connections', id],
           (record) =>
@@ -408,11 +417,13 @@ export function AgentConnectionView({
           },
           isNew: false,
         });
+        if (!hostScope.isCurrent()) return false;
         queryClient.setQueryData(['connections', id], saved);
       }
       setCommit({ id, section });
       return true;
     } catch (error) {
+      if (hostScope && !hostScope.isCurrent()) return false;
       if ((error as { code?: string }).code === 'use_engine_route') {
         setRouteRefusedId(id);
       } else {
@@ -694,6 +705,7 @@ export function AgentConnectionView({
     return (
       <div className="engine-setup-flow page-measure">
         <EngineAddFlow
+          key={hostScope?.authorityKey}
           initialChoiceId={addChoiceId}
           catalogPending={catalogPending || registryPending}
           catalogError={catalogError ?? registryError}

@@ -1,6 +1,7 @@
 import { useMaterializeEngineAgentMutation } from '@kontourai/station-sdk';
 import { useRef, useState } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { describeEngineSetupFailure } from '../../utils/stationFailure';
 import {
   findAuthoredAgentForEngineConnection,
@@ -37,7 +38,10 @@ export function useAgentEnable({
   onReady: (agent: AgentData, created: boolean) => void;
   refreshSetup?: () => Promise<unknown>;
 }) {
-  const materializeEngineAgent = useMaterializeEngineAgentMutation();
+  const requestScope = useHostRequestAuthorityScope();
+  const materializeEngineAgent = useMaterializeEngineAgentMutation({
+    requestScope,
+  });
   // One create at a time. The ref is the guard (two activations in one frame
   // both read pre-render state); the state disables the visible button.
   const inFlightRef = useRef(false);
@@ -46,7 +50,11 @@ export function useAgentEnable({
   const enable = async (agent: AgentData) => {
     const target = resolveNewChatAgentEnable(agent);
     if (!target) return;
-    if (inFlightRef.current) return;
+    if (inFlightRef.current || !isCurrent()) return;
+    if (!requestScope?.isCurrent()) {
+      onFeedback('Your access changed. Reopen New chat.');
+      return;
+    }
     // FIND over the scope-filtered set: an out-of-scope authored Agent must
     // not be silently selected into this context (archive#3027).
     const existing = findAuthoredAgentForEngineConnection(
@@ -67,7 +75,7 @@ export function useAgentEnable({
       const { data, warnings } = await materializeEngineAgent.mutateAsync(
         target.engineConnectionId,
       );
-      if (!isCurrent()) return;
+      if (!isCurrent() || !requestScope.isCurrent()) return;
       if (warnings?.length) {
         onFeedback(warnings.join(' '));
         if (refreshSetup) await refreshSetup();
@@ -88,6 +96,7 @@ export function useAgentEnable({
       onFeedback(null);
       onReady(materialized, true);
     } catch (error) {
+      if (!isCurrent() || !requestScope.isCurrent()) return;
       onFeedback(
         `Station couldn't turn on ${engineLabel}. ${describeEngineSetupFailure(error)}`,
       );

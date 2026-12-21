@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { OPEN_NEW_CHAT_EVENT } from '../lib/newChatIntent';
 
 const state = vi.hoisted(() => ({
+  current: true,
   agents: [] as Array<{ slug: string }>,
   pickerConnections: [] as Array<{ id: string }>,
   dockProject: null as string | null,
@@ -18,6 +19,13 @@ const state = vi.hoisted(() => ({
   invalidate: vi.fn(),
 }));
 
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'https://station.test',
+    authorityKey: 'a',
+    isCurrent: () => state.current,
+  }),
+}));
 vi.mock('@kontourai/station-sdk', () => ({
   useMaterializeEngineAgentMutation: () => ({
     mutateAsync: state.materialize,
@@ -50,6 +58,7 @@ function listen(event: Event) {
 
 beforeEach(() => {
   intents = [];
+  state.current = true;
   state.agents = [];
   state.pickerConnections = [];
   state.dockProject = null;
@@ -63,6 +72,43 @@ afterEach(() => {
 });
 
 describe('starting a chat with a just-connected engine', () => {
+  test.each(['switch', 'close'] as const)(
+    'a %s after both catalogs answer cancels the deferred chat',
+    async (change) => {
+      vi.useFakeTimers();
+      state.agents = [{ slug: 'lab' }];
+      state.pickerConnections = [{ id: 'lab' }];
+      state.materialize.mockResolvedValue({ data: { slug: 'lab' } });
+      const view = renderHook(() => useStartChatWithEngine());
+      await act(() => view.result.current.start('lab', 'Lab Engine'));
+      expect(state.materialize).toHaveBeenCalledOnce();
+      if (change === 'switch') state.current = false;
+      else view.unmount();
+      act(() => vi.advanceTimersByTime(1));
+      expect(intents).toEqual([]);
+    },
+  );
+
+  test.each(['success', 'failure'] as const)(
+    'a late %s cannot open Chat or show an old error',
+    async (outcome) => {
+      const result = Promise.withResolvers<{ data: { slug: string } }>();
+      state.materialize.mockReturnValue(result.promise);
+      const view = renderHook(() => useStartChatWithEngine());
+      const request = view.result.current.start('lab', 'Lab Engine');
+      state.current = false;
+      await act(async () => {
+        if (outcome === 'failure')
+          result.reject(new Error('private old error'));
+        else result.resolve({ data: { slug: 'lab' } });
+        await request;
+      });
+      expect(view.result.current.notice).toBeNull();
+      expect(view.result.current.pending).toBe(false);
+      expect(intents).toEqual([]);
+    },
+  );
+
   test('waits until New chat can list the Agent, then opens it in the dock project', async () => {
     state.dockProject = 'lab-project';
     state.materialize.mockResolvedValue({

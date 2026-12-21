@@ -71,6 +71,9 @@ afterEach(() => {
 });
 
 const save = vi.fn();
+const claim = vi.fn();
+let completeSave: (() => void) | undefined;
+let holdSave = false;
 const clearMutate = vi.fn();
 const applyMutate = vi.fn();
 const enrollmentMutate = vi.fn();
@@ -437,10 +440,13 @@ vi.mock('@kontourai/station-sdk', () => ({
         connectionQueryData = saveResult ?? variables.connection;
         return connectionQueryData;
       },
-      mutate: (variables: unknown) => {
+      mutate: (variables: unknown, callbacks = options) => {
         save(variables);
-        if (saveFailure) options?.onError?.(saveFailure, variables);
-        else if (saveResult) options?.onSuccess?.(saveResult);
+        completeSave = () => {
+          if (saveFailure) callbacks?.onError?.(saveFailure, variables);
+          else if (saveResult) callbacks?.onSuccess?.(saveResult);
+        };
+        if (!holdSave) completeSave();
       },
       isPending: false,
       variables: undefined,
@@ -450,7 +456,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     mutate: defaultChoices.record,
     isPending: false,
   }),
-  useMaterializeEngineAgentMutation: () => ({ mutate: vi.fn() }),
+  useMaterializeEngineAgentMutation: () => ({ mutate: claim }),
   useConnectAndMaterializeEngineMutation: () => ({
     mutate: (
       id: string,
@@ -717,6 +723,9 @@ describe('AgentConnectionView', () => {
     defaultChoices.record.mockClear();
     resetMutate.mockClear();
     save.mockReset();
+    claim.mockReset();
+    holdSave = false;
+    completeSave = undefined;
     clearMutate.mockReset();
     applyMutate.mockReset();
     enrollmentMutate.mockReset();
@@ -903,6 +912,71 @@ describe('AgentConnectionView', () => {
     expect(within(found).getByText('Claude Code')).toBeTruthy();
     expect(screen.queryByText('Station engine')).toBeNull();
   });
+
+  test.each(['success', 'failure'])(
+    'a native Add %s after authority loss cannot claim an Agent, navigate or show an old error',
+    async (outcome) => {
+      holdSave = true;
+      saveResult = {
+        ...(DEFAULT_AGENT_CATALOG[0] as object),
+        addedBy: 'station',
+      };
+      if (outcome === 'failure') saveFailure = new Error('previous account');
+      const onNavigate = vi.fn();
+      await render(
+        <AgentConnectionView selectedRuntimeId="new" onNavigate={onNavigate} />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Add Claude Code' }));
+      expect(save).toHaveBeenCalledOnce();
+      expect(completeSave).toBeDefined();
+      const current = vi
+        .spyOn(operatorScope, 'isCurrent')
+        .mockReturnValue(false);
+      try {
+        act(() => completeSave?.());
+        expect(claim).not.toHaveBeenCalled();
+        expect(onNavigate).not.toHaveBeenCalled();
+        expect(screen.queryByText(/couldn't be added/i)).toBeNull();
+      } finally {
+        current.mockRestore();
+      }
+    },
+  );
+
+  test.each([true, false])(
+    'a Station-added engine opens only after its explicit Add receipt, with current access %s',
+    async (current) => {
+      saveResult = {
+        ...(DEFAULT_AGENT_CATALOG[0] as object),
+        addedBy: 'station',
+      };
+      const onNavigate = vi.fn();
+      await render(
+        <AgentConnectionView selectedRuntimeId="new" onNavigate={onNavigate} />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Add Claude Code' }));
+      expect(claim).toHaveBeenCalledOnce();
+      expect(claim.mock.calls[0][0]).toEqual({
+        engineId: 'claude',
+        explicitAdd: true,
+      });
+      expect(onNavigate).not.toHaveBeenCalled();
+      const access = vi
+        .spyOn(operatorScope, 'isCurrent')
+        .mockReturnValue(current);
+      try {
+        act(() => claim.mock.calls[0][1].onSuccess());
+        if (current)
+          expect(onNavigate).toHaveBeenCalledWith({
+            type: 'connections-engine-edit',
+            id: 'claude',
+          });
+        else expect(onNavigate).not.toHaveBeenCalled();
+      } finally {
+        access.mockRestore();
+      }
+    },
+  );
 
   // The one-click add: a found engine is saved at once, and the page goes on to
   // the engine's own page.
