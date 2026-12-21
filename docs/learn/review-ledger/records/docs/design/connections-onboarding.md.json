@@ -96,7 +96,9 @@
 
     "src-ui/src/hooks/useSystemStatus.ts",
 
-    "src-ui/src/__tests__/authorityRecoveryComposition.test.tsx"
+    "src-ui/src/__tests__/authorityRecoveryComposition.test.tsx",
+
+    "src-ui/src/components/OnboardingConnections.tsx"
   ],
 
   "checks": [
