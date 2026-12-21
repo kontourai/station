@@ -1,25 +1,45 @@
+import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
 import { taskStatusLabel } from '@kontourai/station-contracts/task-graph';
-import type {
-  UsageCoverage,
-  UsageReceipt,
-  UsageRollupRow,
-} from '@kontourai/station-contracts/usage-rollup';
-import {
-  type UsageRollupQuery,
-  useUsageRollupQuery,
-} from '@kontourai/station-sdk/usage-rollup-query';
+import type { UsageRollupRow } from '@kontourai/station-contracts/usage-rollup';
+import { useUsageRollupQuery } from '@kontourai/station-sdk/usage-rollup-query';
 import { useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { formatCost, useShowEstimatedCosts } from '../../lib/cost-formatting';
 import { Button } from '../Button';
+import { ChoiceMenu } from '../ChoiceMenu';
 import { Dialog } from '../Dialog';
+import { BrandIcon } from '../icons/BrandIcon';
+import { CheckGlyph, DocumentGlyph, WarningGlyph } from '../icons/Glyph';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
+import { UsageDetails } from './UsageDetails';
+import { UsagePeriod } from './UsagePeriod';
+import {
+  CoverageRecords,
+  UsageProvider,
+  UsageReceiptRecord,
+} from './UsageRecords';
+import { UsageTable } from './UsageTable';
+import { UsageViewChart } from './UsageViewChart';
+import {
+  formatUsageValue,
+  groupLabels,
+  usageGroupLabel,
+  usageRowValue,
+} from './usage-view-model';
 import './UsageRollupPanel.css';
 import { StatusChip } from '../StatusChip';
 import { EstimatedCostsSetting } from './EstimatedCostsSetting';
 
 type Days = 7 | 14 | 30;
-type GroupBy = NonNullable<UsageRollupQuery['groupBy']>;
+const groups = [
+  'provider',
+  'model',
+  'station',
+  'conversation',
+  'task',
+  'day',
+] as const;
+type GroupBy = (typeof groups)[number];
 
 function tokens(value: number | undefined) {
   return value === undefined ? '—' : value.toLocaleString();
@@ -50,8 +70,102 @@ function snapshotLabel(value: {
   return `${value.pricingSnapshotId}${value.pricingSnapshotSource ? ` from ${value.pricingSnapshotSource}` : ''}${capturedAt ? `, captured ${capturedAt}` : ''}`;
 }
 
-/** Table-first read surface; coverage is displayed before any numeric claim. */
-export function UsageRollupPanel() {
+function estimateLabel(row: UsageRollupRow, showEstimates: boolean) {
+  const partial = row.pricingStatus === 'partial';
+  const amounts = row.estimatedCost
+    ? [row.estimatedCost]
+    : row.estimatedCostBuckets;
+  if (!amounts?.length) return partial ? 'Partially priced' : 'Not priced';
+  const values = amounts.map(
+    (amount) =>
+      `${formatCost(amount, 'estimated', showEstimates)} (${snapshotLabel(amount)})`,
+  );
+  const mixed =
+    amounts.length > 1 ? 'Mixed estimate currencies or snapshots: ' : '';
+  return `${partial ? 'Partially priced · ' : ''}${mixed}${values.join(', ')}`;
+}
+
+function ReportedTokens({
+  rows,
+  group,
+}: {
+  rows: readonly UsageRollupRow[];
+  group: GroupBy;
+}) {
+  const measured = rows.flatMap((row) => {
+    const value = usageRowValue(row, 'tokens');
+    return value === undefined ? [] : [{ row, value }];
+  });
+  if (!measured.length)
+    return (
+      <Empty
+        variant="compact"
+        label="No token counts reported for this period"
+      />
+    );
+  const top = measured.sort((a, b) => b.value - a.value).slice(0, 5);
+  const label = `Reported tokens by ${groupLabels[group].toLowerCase()}`;
+  return (
+    <div className="usage-rollup__comparison">
+      <div className="usage-views__header">
+        <h4>{label}</h4>
+        <ul className="usage-views__legend" aria-label="Token types">
+          <li>
+            <span
+              className="usage-chart__bar"
+              data-series="input"
+              aria-hidden="true"
+            />
+            Input
+          </li>
+          <li>
+            <span
+              className="usage-chart__bar"
+              data-series="output"
+              aria-hidden="true"
+            />
+            Output
+          </li>
+        </ul>
+      </div>
+      <UsageViewChart
+        label={label}
+        showValues
+        hint={
+          top.length < rows.length
+            ? `Showing ${top.length} of ${rows.length} groups for this period. Expand below for all rows.`
+            : 'Select a bar for the breakdown.'
+        }
+        marks={top.map(({ row, value }) => ({
+          key: row.key,
+          label: row.key.startsWith(`${group}:`)
+            ? usageGroupLabel(row, group)
+            : row.key,
+          icon:
+            group === 'provider' && row.key.startsWith('provider:') ? (
+              <BrandIcon
+                size={20}
+                name={usageGroupLabel(row, group)}
+                engineId={
+                  parseEngineId(row.key.slice('provider:'.length)) ?? undefined
+                }
+              />
+            ) : undefined,
+          value,
+          measurement: formatUsageValue(value, 'tokens'),
+          detail: `Input ${row.inputTokens?.toLocaleString() ?? 'not reported'} · Output ${row.outputTokens?.toLocaleString() ?? 'not reported'}`,
+          segments: [
+            { key: 'input', value: row.inputTokens ?? 0 },
+            { key: 'output', value: row.outputTokens ?? 0 },
+          ],
+        }))}
+      />
+    </div>
+  );
+}
+
+/** Keep coverage visible before any numeric claim. */
+export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
   const scope = useHostRequestAuthorityScope();
   const showEstimates = useShowEstimatedCosts();
   const [days, setDays] = useState<Days>(14);
@@ -92,21 +206,12 @@ export function UsageRollupPanel() {
   const neverReported = !isLoading && !error && coverage.length === 0;
 
   return (
-    <section className="usage-rollup" aria-labelledby="usage-rollup-title">
+    <section className="usage-rollup" aria-label="Usage across Stations">
       <div className="usage-rollup__header">
-        <div>
-          <h3 id="usage-rollup-title">Usage across Stations</h3>
-          <p>
-            Reported usage and estimates are shown separately. A dash (—) means
-            not reported.
-          </p>
-          <p>
-            Summary-generation tokens appear in compaction details, outside
-            these totals.
-          </p>
-        </div>
-        <button
-          type="button"
+        {!embedded && <h3>Usage across Stations</h3>}
+        <Button
+          variant="ghost"
+          size="sm"
           className={
             hasGap
               ? 'usage-rollup__coverage usage-rollup__coverage--gap'
@@ -114,6 +219,9 @@ export function UsageRollupPanel() {
           }
           onClick={() => setShowCoverage(true)}
         >
+          {!isLoading &&
+            scope?.isCurrent() &&
+            (hasGap ? <WarningGlyph /> : <CheckGlyph />)}
           {error
             ? 'Coverage unavailable'
             : !scope?.isCurrent()
@@ -125,43 +233,26 @@ export function UsageRollupPanel() {
                   : hasGap
                     ? 'Coverage incomplete'
                     : 'Coverage complete'}
-        </button>
+        </Button>
       </div>
       <div className="usage-rollup__controls">
-        <EstimatedCostsSetting />
-        <fieldset>
-          <legend>Window</legend>
-          {([7, 14, 30] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={days === value}
-              onClick={() => {
-                setDays(value);
-                setCursor(undefined);
-              }}
-            >
-              {value} days
-            </button>
-          ))}
-        </fieldset>
-        <label>
-          Group{' '}
-          <select
-            value={groupBy}
-            onChange={(event) => {
-              setGroupBy(event.target.value as GroupBy);
-              setCursor(undefined);
-            }}
-          >
-            <option value="provider">Provider</option>
-            <option value="model">Model</option>
-            <option value="station">Station</option>
-            <option value="conversation">Conversation</option>
-            <option value="task">Task</option>
-            <option value="day">Day</option>
-          </select>
-        </label>
+        <UsagePeriod
+          value={days}
+          onChange={(value) => {
+            setDays(value);
+            setCursor(undefined);
+          }}
+        />
+        <ChoiceMenu<GroupBy>
+          showLabel
+          label="Group"
+          value={groupBy}
+          options={groups.map((id) => ({ id, label: groupLabels[id] }))}
+          onChange={(value) => {
+            setGroupBy(value);
+            setCursor(undefined);
+          }}
+        />
       </div>
       {!scope?.isCurrent() ? (
         <Empty label="Connect to this Station to view authorized usage." />
@@ -179,138 +270,154 @@ export function UsageRollupPanel() {
         />
       ) : (
         <>
-          <dl className="usage-rollup__cost-boundaries">
-            <div>
-              <dt>Account charges</dt>
-              <dd>Not reported</dd>
-            </div>
-            <div>
-              <dt>Subscription fee allocation</dt>
-              <dd>Not configured</dd>
-            </div>
-            <div>
-              <dt>Quota consumption</dt>
-              <dd>Not reported</dd>
-            </div>
-          </dl>
-          <div className="usage-rollup__table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>{groupBy}</th>
-                  <th>Input</th>
-                  <th>Output</th>
-                  <th>Reasoning</th>
-                  <th>Cache read</th>
-                  <th>Cache write</th>
-                  <th>Reported cost</th>
-                  {showEstimates && <th>Estimate</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {(data?.rows ?? []).map((row: UsageRollupRow) => (
-                  <tr key={row.key}>
-                    <th scope="row">
-                      {row.key.startsWith(`${groupBy}:`)
-                        ? row.key.slice(groupBy.length + 1)
-                        : row.key}
-                    </th>
-                    <td>{tokens(row.inputTokens)}</td>
-                    <td>{tokens(row.outputTokens)}</td>
-                    <td>{tokens(row.reasoningTokens)}</td>
-                    <td>{tokens(row.cacheReadTokens)}</td>
-                    <td>{tokens(row.cacheWriteTokens)}</td>
-                    <td>{cost(row.reportedCost, row.reportedCostBuckets)}</td>
-                    {showEstimates && (
-                      <td>
-                        {row.estimatedCost
-                          ? `${formatCost(row.estimatedCost, 'estimated', showEstimates)} (${snapshotLabel(row.estimatedCost)})`
-                          : row.estimatedCostBuckets?.length
-                            ? `Mixed estimate currencies or snapshots: ${row.estimatedCostBuckets.map((bucket) => `${formatCost(bucket, 'estimated', showEstimates)} (${snapshotLabel(bucket)})`).join(', ')}`
-                            : row.pricingStatus === 'unpriced'
-                              ? 'Not priced'
-                              : 'Partially priced'}
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <section aria-labelledby="usage-task-outcomes-title">
-            <h4 id="usage-task-outcomes-title">
-              Task outcomes and recorded cost
-            </h4>
-            <p>
-              Current workflow state. Result quality is not independently
-              evaluated here.
-            </p>
-            {data?.taskOutcomes?.length ? (
-              <div className="usage-rollup__table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Station</th>
-                      <th>Task</th>
-                      <th>Workflow state</th>
-                      <th>Recorded cost</th>
-                      <th>Receipts</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.taskOutcomes.map((outcome) => (
-                      <tr
-                        key={JSON.stringify([
-                          outcome.stationId,
-                          outcome.taskId,
-                        ])}
-                      >
-                        <td>{outcome.stationId}</td>
-                        <th scope="row">
-                          {outcome.taskId}
-                          {outcome.state === 'available' && (
-                            <small>
-                              {' '}
-                              ·{' '}
-                              <time dateTime={outcome.taskCreatedAt}>
-                                {outcome.taskCreatedAt}
-                              </time>
-                            </small>
-                          )}
-                        </th>
-                        <td>
-                          {outcome.state === 'available' ? (
-                            <StatusChip>
-                              {taskStatusLabel(outcome.status)}
-                            </StatusChip>
-                          ) : (
-                            'Outcome unavailable'
-                          )}
-                        </td>
-                        <td>{cost(undefined, outcome.reportedCostBuckets)}</td>
-                        <td>{outcome.receiptCount}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+          <ReportedTokens rows={data?.rows ?? []} group={groupBy} />
+          <UsageDetails label="Tokens & costs">
+            <EstimatedCostsSetting />
+            <p>A dash (—) means not reported.</p>
+            <UsageTable
+              label="Tokens & costs"
+              key={JSON.stringify([scopeKey, groupBy, days])}
+              rows={data?.rows ?? []}
+              rowKey={(row) => row.key}
+              heading={{
+                label: groupLabels[groupBy],
+                cell: (row) =>
+                  row.key.startsWith(`${groupBy}:`) ? (
+                    groupBy === 'provider' ? (
+                      <UsageProvider
+                        provider={row.key.slice(groupBy.length + 1)}
+                      />
+                    ) : (
+                      row.key.slice(groupBy.length + 1)
+                    )
+                  ) : (
+                    row.key
+                  ),
+              }}
+              columns={[
+                { label: 'Input', cell: (row) => tokens(row.inputTokens) },
+                { label: 'Output', cell: (row) => tokens(row.outputTokens) },
+                {
+                  label: 'Cache read',
+                  cell: (row) => tokens(row.cacheReadTokens),
+                },
+                {
+                  label: 'Cache write',
+                  cell: (row) => tokens(row.cacheWriteTokens),
+                },
+                {
+                  label: 'Reasoning',
+                  cell: (row) => tokens(row.reasoningTokens),
+                },
+                {
+                  label: 'Reported cost',
+                  cell: (row) =>
+                    cost(row.reportedCost, row.reportedCostBuckets),
+                },
+                {
+                  label: 'Estimate',
+                  wide: true,
+                  hidden: !showEstimates,
+                  cell: (row) => estimateLabel(row, showEstimates),
+                },
+              ]}
+            />
+            <p>Compaction details show summary tokens separately.</p>
+            <dl className="usage-values">
+              <div>
+                <dt>Account charges</dt>
+                <dd>Not reported</dd>
               </div>
-            ) : (
-              <Empty label="Task outcomes not reported in this usage window" />
+              <div>
+                <dt>Subscription fee allocation</dt>
+                <dd>Not configured</dd>
+              </div>
+              <div>
+                <dt>Quota consumption</dt>
+                <dd>Not reported</dd>
+              </div>
+            </dl>
+            {!data?.taskOutcomes?.length && (
+              <small>Task outcomes not reported in this usage window</small>
             )}
-          </section>
+          </UsageDetails>
+          {!!data?.taskOutcomes?.length && (
+            <section aria-labelledby="usage-task-outcomes-title">
+              <h4 id="usage-task-outcomes-title">
+                Task outcomes and recorded cost
+              </h4>
+              <p>
+                Current workflow state. Result quality is not independently
+                evaluated here.
+              </p>
+              <UsageTable
+                label="Task outcomes"
+                key={JSON.stringify([scopeKey, days])}
+                rows={data.taskOutcomes}
+                rowKey={(outcome) =>
+                  JSON.stringify([outcome.stationId, outcome.taskId])
+                }
+                heading={{
+                  label: 'Task',
+                  cell: (outcome) => (
+                    <>
+                      {outcome.taskId}
+                      {outcome.state === 'available' && (
+                        <small>
+                          {' '}
+                          ·{' '}
+                          <time dateTime={outcome.taskCreatedAt}>
+                            {outcome.taskCreatedAt}
+                          </time>
+                        </small>
+                      )}
+                    </>
+                  ),
+                }}
+                columns={[
+                  { label: 'Station', cell: (outcome) => outcome.stationId },
+                  {
+                    label: 'Workflow state',
+                    cell: (outcome) =>
+                      outcome.state === 'available' ? (
+                        <StatusChip>
+                          {taskStatusLabel(outcome.status)}
+                        </StatusChip>
+                      ) : (
+                        'Outcome unavailable'
+                      ),
+                  },
+                  {
+                    label: 'Recorded cost',
+                    cell: (outcome) =>
+                      cost(undefined, outcome.reportedCostBuckets),
+                  },
+                  {
+                    label: 'Receipts',
+                    cell: (outcome) => outcome.receiptCount,
+                  },
+                ]}
+              />
+            </section>
+          )}
           <div className="usage-rollup__footer">
-            <button type="button" onClick={() => setShowReceipts(true)}>
-              Receipt drilldown ({data?.receipts?.length ?? 0})
-            </button>
+            {!!data?.receipts?.length && (
+              <Button variant="secondary" onClick={() => setShowReceipts(true)}>
+                <DocumentGlyph /> View receipts ({data.receipts.length})
+              </Button>
+            )}
             {cursor && (
-              <button type="button" onClick={() => setCursor(undefined)}>
+              <Button variant="secondary" onClick={() => setCursor(undefined)}>
                 First page
-              </button>
+              </Button>
             )}
             {data?.nextCursor && (
-              <button type="button" onClick={() => setCursor(data.nextCursor)}>
+              <Button
+                variant="secondary"
+                onClick={() => setCursor(data.nextCursor)}
+              >
                 Next receipts
-              </button>
+              </Button>
             )}
           </div>
         </>
@@ -330,38 +437,7 @@ export function UsageRollupPanel() {
           )}
           {error && <p>Coverage could not be refreshed.</p>}
           {isLoading && <SkeletonBlock count={1} label="Loading coverage" />}
-          {coverage.map((item: UsageCoverage) => (
-            <div key={item.stationId}>
-              <p>
-                <strong>{item.stationId}</strong>: {item.state}
-                {item.reason ? ` — ${item.reason}` : ''}
-                {`; window ${item.window.from} to ${item.window.to}`}
-                {item.observedThrough
-                  ? `; observed through ${item.observedThrough}`
-                  : '; observation time unknown'}
-                {`; ${item.freshness ?? 'unknown'} freshness`}
-                {item.observedTurnCount !== undefined
-                  ? `; ${item.usageReportedTurnCount ?? '—'}/${item.observedTurnCount} turns reported usage`
-                  : ''}
-                {item.droppedReceiptCount !== undefined
-                  ? `; ${item.droppedReceiptCount} receipts omitted for ${item.droppedReceiptWindow?.from} to ${item.droppedReceiptWindow?.to}`
-                  : ''}
-              </p>
-              {item.providers?.map((provider) => (
-                <p key={`${item.stationId}:${provider.provider}`}>
-                  {provider.provider}: {provider.state}; window{' '}
-                  {provider.window.from} to {provider.window.to};{' '}
-                  {provider.freshness ?? 'unknown'} freshness;{' '}
-                  {provider.usageReportedTurnCount ?? '—'}/
-                  {provider.observedTurnCount ?? '—'} turns reported
-                  {provider.observedThrough
-                    ? `; observed through ${provider.observedThrough}`
-                    : '; observation time unknown'}
-                  {provider.reason ? `; ${provider.reason}` : ''}
-                </p>
-              ))}
-            </div>
-          ))}
+          <CoverageRecords coverage={coverage} />
         </Dialog>
       )}
       {showReceipts && !error && (
@@ -370,41 +446,13 @@ export function UsageRollupPanel() {
           closeLabel="Close usage receipts"
           onClose={() => setShowReceipts(false)}
         >
-          {(data?.receipts ?? []).map((receipt: UsageReceipt) => (
-            <p key={receipt.id}>
-              {receipt.provider} · {receipt.model ?? 'model unreported'} ·{' '}
-              {tokens(receipt.inputTokens)} input ·{' '}
-              {receipt.observedAt ?? 'ingestion time unknown'} ·{' '}
-              {receipt.pricing?.status ?? 'unpriced'}
-              {showEstimates && (
-                <>
-                  {' · Published-rate retail: '}
-                  {receipt.retailEquivalent?.state === 'available' ||
-                  receipt.retailEquivalent?.state === 'stale'
-                    ? `${receipt.retailEquivalent.amount.toFixed(6)} ${receipt.retailEquivalent.currency} est. (${receipt.retailEquivalent.state}; ${receipt.retailEquivalent.basis.routeId}; tariff ${receipt.retailEquivalent.basis.tariffId}; ${receipt.retailEquivalent.basis.sourceUrl})`
-                    : 'Unavailable'}
-                </>
-              )}
-              {' · Account charge: Not reported'}
-              {receipt.conversationId ? (
-                <>
-                  {' · '}
-                  <a
-                    href={`/chat/${encodeURIComponent(receipt.conversationId)}`}
-                  >
-                    Conversation
-                  </a>
-                </>
-              ) : null}
-              {receipt.taskId ? (
-                <>
-                  {' · '}
-                  <a href={`/tasks/${encodeURIComponent(receipt.taskId)}`}>
-                    Task
-                  </a>
-                </>
-              ) : null}
-            </p>
+          <p>Account charge: Not reported</p>
+          {(data?.receipts ?? []).map((receipt) => (
+            <UsageReceiptRecord
+              key={JSON.stringify([receipt.stationId, receipt.id])}
+              receipt={receipt}
+              showEstimates={showEstimates}
+            />
           ))}
         </Dialog>
       )}

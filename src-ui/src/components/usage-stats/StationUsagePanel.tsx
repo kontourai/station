@@ -4,7 +4,6 @@ import type {
 } from '@kontourai/station-contracts/usage-stats';
 import { StationHttpError } from '@kontourai/station-sdk';
 import { useStationUsageQuery } from '@kontourai/station-sdk/station-usage-query';
-import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import {
@@ -12,8 +11,10 @@ import {
   useShowEstimatedCosts,
 } from '../../lib/cost-formatting';
 import { Button } from '../Button';
-import { ArrowDownGlyph } from '../icons/Glyph';
+import { ChoiceMenu } from '../ChoiceMenu';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
+import { UsageDetails } from './UsageDetails';
+import { UsageTable } from './UsageTable';
 import './UsageRollupPanel.css';
 import './StationUsagePanel.css';
 
@@ -163,25 +164,21 @@ export function StationUsagePanel({
               )}
             </dl>
             <div className="usage-rollup__controls">
-              <label className="station-usage__filter">
-                <span>Breakdown</span>
-                <span className="station-usage__picker">
-                  <select
-                    className="choice-trigger"
-                    value={group}
-                    onChange={(event) => {
-                      setSearch('');
-                      setGroup(event.target.value as Group);
-                    }}
-                  >
-                    <option value="provider">Provider / engine</option>
-                    <option value="model">Model</option>
-                    <option value="principal">Person</option>
-                    <option value="date">UTC day</option>
-                  </select>
-                  <ArrowDownGlyph className="choice-caret" />
-                </span>
-              </label>
+              <ChoiceMenu<Group>
+                showLabel
+                label="Breakdown"
+                value={group}
+                onChange={(value) => {
+                  setSearch('');
+                  setGroup(value);
+                }}
+                options={[
+                  { id: 'provider', label: 'Provider / engine' },
+                  { id: 'model', label: 'Model' },
+                  { id: 'principal', label: 'Person' },
+                  { id: 'date', label: 'UTC day' },
+                ]}
+              />
             </div>
             {explorer && (
               <div className="account-line">
@@ -193,18 +190,16 @@ export function StationUsagePanel({
                     onChange={(event) => setSearch(event.target.value)}
                   />
                 </label>
-                <label htmlFor="breakdown-sort">
-                  Sort by{' '}
-                  <Select
-                    id="breakdown-sort"
-                    value={sort}
-                    onChange={(event) => setSort(event.target.value)}
-                  >
-                    {['Messages', 'Name', 'Reported cost'].map((option) => (
-                      <option key={option}>{option}</option>
-                    ))}
-                  </Select>
-                </label>
+                <ChoiceMenu
+                  showLabel
+                  label="Sort by"
+                  value={sort}
+                  onChange={setSort}
+                  options={['Messages', 'Name', 'Reported cost'].map((id) => ({
+                    id,
+                    label: id,
+                  }))}
+                />
                 {search && <small>Totals above include all rows.</small>}
               </div>
             )}
@@ -244,66 +239,65 @@ export function StationUsagePanel({
                 }
               />
             )}
-            <details className="station-usage__details">
-              <summary>Tokens & costs</summary>
-              <div className="usage-rollup__table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Group</th>
-                      <th>Messages / turns</th>
-                      <th>Input</th>
-                      <th>Output</th>
-                      <th>Cache read</th>
-                      <th>Cache write</th>
-                      <th>Reported cost</th>
-                      {showEstimates && <th>Estimate</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((row) => (
-                      <tr key={row.id}>
-                        <th scope="row">{row.label}</th>
-                        <td>{row.messages.toLocaleString()}</td>
-                        <td>
-                          {row.tokenReports?.input
-                            ? row.inputTokens.toLocaleString()
-                            : '—'}
-                        </td>
-                        <td>
-                          {row.tokenReports?.output
-                            ? row.outputTokens.toLocaleString()
-                            : '—'}
-                        </td>
-                        <td>
-                          {row.tokenReports?.cacheRead
-                            ? (row.cacheReadTokens?.toLocaleString() ?? '—')
-                            : '—'}
-                        </td>
-                        <td>
-                          {row.tokenReports?.cacheWrite
-                            ? (row.cacheWriteTokens?.toLocaleString() ?? '—')
-                            : '—'}
-                        </td>
-                        <td>{amount(row.reportedCostUsd)}</td>
-                        {showEstimates && (
-                          <td>
-                            {formatUsdBreakdown(
-                              undefined,
-                              row.estimatedCostUsd,
-                              showEstimates,
-                              4,
-                            ) ?? '—'}
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
-            <details className="station-usage__details">
-              <summary>Coverage & sources</summary>
+            <UsageDetails label="Tokens & costs">
+              <UsageTable
+                key={JSON.stringify([group, search, sort])}
+                label="Tokens & costs"
+                rows={rows}
+                rowKey={(row) => row.id}
+                heading={{ label: 'Group', cell: (row) => row.label }}
+                columns={[
+                  {
+                    label: 'Messages / turns',
+                    cell: (row) => row.messages.toLocaleString(),
+                  },
+                  {
+                    label: 'Input',
+                    cell: (row) =>
+                      row.tokenReports?.input
+                        ? row.inputTokens.toLocaleString()
+                        : '—',
+                  },
+                  {
+                    label: 'Output',
+                    cell: (row) =>
+                      row.tokenReports?.output
+                        ? row.outputTokens.toLocaleString()
+                        : '—',
+                  },
+                  {
+                    label: 'Cache read',
+                    cell: (row) =>
+                      row.tokenReports?.cacheRead
+                        ? (row.cacheReadTokens?.toLocaleString() ?? '—')
+                        : '—',
+                  },
+                  {
+                    label: 'Cache write',
+                    cell: (row) =>
+                      row.tokenReports?.cacheWrite
+                        ? (row.cacheWriteTokens?.toLocaleString() ?? '—')
+                        : '—',
+                  },
+                  {
+                    label: 'Reported cost',
+                    cell: (row) => amount(row.reportedCostUsd),
+                  },
+                  {
+                    label: 'Estimate',
+                    hidden: !showEstimates,
+                    cell: (row) =>
+                      formatUsdBreakdown(
+                        undefined,
+                        row.estimatedCostUsd,
+                        showEstimates,
+                        4,
+                      ) ?? '—',
+                  },
+                ]}
+              />
+            </UsageDetails>
+            <UsageDetails label="Coverage & sources">
               <p>
                 Counts saved chats and engine sessions only, with fleet usage
                 counted once. Direct calls, peer serving, voice, realtime and
@@ -342,7 +336,7 @@ export function StationUsagePanel({
                   </dd>
                 </div>
               </dl>
-            </details>
+            </UsageDetails>
             {overview.stats.snapshot?.mirroredEngineActivity && (
               <p>{overview.stats.snapshot.mirroredEngineActivity.reason}</p>
             )}

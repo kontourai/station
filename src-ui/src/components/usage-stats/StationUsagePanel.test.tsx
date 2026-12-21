@@ -80,9 +80,10 @@ test('operator breakdown preserves measured zero, unknown attribution, and hides
   });
   expect(screen.queryByRole('row', { name: /^Unknown/ })).toBeNull();
   expect(screen.getByRole('row', { name: /^codex/ })).toBeTruthy();
-  fireEvent.change(screen.getByRole('combobox', { name: 'Breakdown' }), {
-    target: { value: 'principal' },
-  });
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Breakdown, Provider / engine' }),
+  );
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Person' }));
   expect(
     within(
       screen.getByRole('list', { name: 'Recorded activity breakdown' }),

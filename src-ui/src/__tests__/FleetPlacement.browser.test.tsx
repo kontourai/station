@@ -128,7 +128,15 @@ test('owner compares only checked Stations, reads long names and chooses one wit
     ).toBeDisabled();
     await page.keyboard.press('Tab');
     await expectBrowser(first).toBeFocused();
+    await expectBrowser(first).toHaveCSS('appearance', 'none');
+    const mark = () =>
+      first.evaluate((input) => ({
+        box: getComputedStyle(input, '::before').width,
+        tick: getComputedStyle(input, '::after').borderBottomWidth,
+      }));
+    expect(await mark()).toEqual({ box: '18px', tick: '0px' });
     await first.press('Space');
+    expect(await mark()).toEqual({ box: '18px', tick: '2px' });
     await expectBrowser(first).toBeChecked();
     await second.check();
     expect(requests).toEqual([]);

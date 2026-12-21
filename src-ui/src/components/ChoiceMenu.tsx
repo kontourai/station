@@ -9,12 +9,14 @@ export function ChoiceMenu<T extends string>({
   value,
   options,
   icon,
+  showLabel = false,
   onChange,
 }: {
   label: string;
   value: T;
   options: readonly { id: T; label: string; icon?: ReactNode }[];
   icon?: ReactNode;
+  showLabel?: boolean;
   onChange: (value: T) => void;
 }) {
   const selected = options.find((option) => option.id === value);
@@ -27,7 +29,8 @@ export function ChoiceMenu<T extends string>({
       triggerText={
         <>
           {selected?.icon ?? icon}
-          <span>{current}</span>
+          {showLabel && <span className="choice-menu__label">{label}</span>}
+          <span className="choice-menu__value">{current}</span>
         </>
       }
       triggerGlyph={<ArrowDownGlyph className="choice-caret" />}

@@ -933,6 +933,14 @@ Developer → Monitoring → Activity provides five views over existing Station 
 | Context | Latest statistics for a selected session with an assigned Agent and conversation identity. Engine observations and Station estimates are labeled separately. Missing conversations or unreported measurement sources do not produce a percentage. Occupancy is not token consumption. |
 | Routing | Recent consuming and serving inference receipts, using each reader's own bounds. |
 
+**Usage across Stations** compares up to five groups for the selected period
+by reported input and output tokens. Select a bar to see the counts. Open
+**Tokens & costs** for every group, including rows with missing
+token counts, reported costs and optional estimates. Use the arrows above the
+table to page through five groups at a time. On phones each value has its own
+label. **View receipts** opens individual records with separate reported costs
+and published-rate estimates. Open **Rate source** for tariff and route details.
+
 Enable the **Usage views** Feature Preview in Settings to switch between
 daily, model, provider and project views for this Station. The separate
 **Usage by agent** preview adds the Agent grouping. Use **New view** to save

@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 
 const result = vi.hoisted(() => ({
@@ -33,6 +33,8 @@ const result = vi.hoisted(() => ({
         provider: 'codex',
         pricingStatus: 'partial',
         receiptCount: 2,
+        inputTokens: 12,
+        outputTokens: 8,
         reportedCostBuckets: [
           { amount: 1, currency: 'USD' },
           { amount: 2, currency: 'EUR' },
@@ -105,9 +107,27 @@ vi.mock('../../contexts/ApiBaseContext', () => ({
 import { UsageRollupPanel } from './UsageRollupPanel';
 
 describe('UsageRollupPanel (station#4135)', () => {
+  test('a disclosure that already names Usage keeps coverage without a second heading', () => {
+    render(<UsageRollupPanel embedded />);
+    expect(
+      screen.queryByRole('heading', { name: 'Usage across Stations' }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Coverage incomplete' }),
+    ).toBeTruthy();
+  });
+
   test('explains mixed money and source gaps without rendering them as zero', () => {
     render(<UsageRollupPanel />);
-    // The header legend names the glyph a gap renders as.
+    expect(screen.queryByRole('table', { name: 'Tokens & costs' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Codex 20 tokens' }));
+    expect(screen.getByRole('tooltip').textContent).toContain(
+      'Input 12 · Output 8',
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Tokens & costs', expanded: false }),
+    );
+    expect(screen.getByRole('table', { name: 'Tokens & costs' })).toBeTruthy();
     expect(
       screen.getByText(/A dash \(—\) means\s+not\s+reported\./),
     ).toBeTruthy();
@@ -125,20 +145,40 @@ describe('UsageRollupPanel (station#4135)', () => {
     expect(
       screen.getByRole('dialog', { name: 'Source coverage' }),
     ).toBeTruthy();
-    expect(screen.getByText(/2\/3 turns reported usage/)).toBeTruthy();
-    expect(
-      screen.getByText(/100 receipts omitted for 2026-08-19 to 2026-08-25/),
-    ).toBeTruthy();
+    expect(screen.getByText('2 / 3')).toBeTruthy();
     expect(
       screen.getByText(
-        /codex: offline; window 2026-08-19 to 2026-08-25; stale freshness; 0\/2 turns reported/,
+        /100 usage records omitted for 2026-08-19 to 2026-08-25/,
       ),
     ).toBeTruthy();
+    const details = within(
+      screen.getByRole('dialog', { name: 'Source coverage' }),
+    );
+    for (const text of ['Codex', 'offline', 'stale', '0 / 2'])
+      expect(details.getByText(text)).toBeTruthy();
+    expect(details.getAllByText('2026-08-19 to 2026-08-25')).toHaveLength(2);
+  });
+
+  test('keeps partial pricing visible beside an available estimate and its source', () => {
+    const row = result.data.rows[1]!;
+    const status = row.pricingStatus;
+    row.pricingStatus = 'partial';
+    try {
+      render(<UsageRollupPanel />);
+      fireEvent.click(screen.getByRole('button', { name: 'Tokens & costs' }));
+      expect(
+        screen.getByRole('cell', {
+          name: /Partially priced · .*est\. .*catalog-usd/,
+        }),
+      ).toBeTruthy();
+    } finally {
+      row.pricingStatus = status;
+    }
   });
 
   test('offers encoded conversation and Task drilldown links', () => {
     render(<UsageRollupPanel />);
-    fireEvent.click(screen.getByRole('button', { name: /Receipt drilldown/ }));
+    fireEvent.click(screen.getByRole('button', { name: /View receipts/ }));
     expect(
       screen.getByRole('link', { name: 'Conversation' }).getAttribute('href'),
     ).toBe('/chat/conversation%2Fone');
@@ -168,9 +208,9 @@ describe('UsageRollupPanel (station#4135)', () => {
     result.data.rows = [{ ...originalRows[0], key: 'day:2026-08-25' }];
     try {
       render(<UsageRollupPanel />);
-      fireEvent.change(screen.getByRole('combobox'), {
-        target: { value: 'day' },
-      });
+      fireEvent.click(screen.getByRole('button', { name: 'Group, Provider' }));
+      fireEvent.click(screen.getByRole('menuitemradio', { name: 'Day' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Tokens & costs' }));
       expect(
         screen.getByRole('rowheader', { name: '2026-08-25' }),
       ).toBeTruthy();
@@ -210,12 +250,26 @@ test('keeps Task workflow state, retail equivalent, engine cost and unknown acco
   expect(
     screen.getByText(/Result quality is not independently evaluated/),
   ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Tokens & costs' }));
   expect(screen.getByText('Account charges')).toBeTruthy();
   expect(screen.getByText('Subscription fee allocation')).toBeTruthy();
   expect(screen.getByText('Quota consumption')).toBeTruthy();
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Receipt drilldown (1)' }),
+  fireEvent.click(screen.getByRole('button', { name: 'View receipts (1)' }));
+  const receipts = within(
+    screen.getByRole('dialog', { name: 'Usage receipts' }),
   );
-  expect(screen.getByText(/Published-rate retail: 2.350000 USD/)).toBeTruthy();
+  expect(
+    receipts.getByText('Published-rate retail').nextElementSibling?.textContent,
+  ).toBe('2.350000 USD est. (available)');
+  expect(
+    receipts.getByText('Reported cost').nextElementSibling?.textContent,
+  ).toMatch(/0/);
+  expect(
+    receipts.getByText('Output tokens').nextElementSibling?.textContent,
+  ).toBe('—');
+  fireEvent.click(receipts.getByRole('button', { name: 'Rate source' }));
+  expect(receipts.getByText('https://provider.example/pricing')).toBeTruthy();
+  expect(receipts.getByText('tariff-1')).toBeTruthy();
+  expect(receipts.getByText('provider-direct')).toBeTruthy();
   expect(screen.getByText(/Account charge: Not reported/)).toBeTruthy();
 });

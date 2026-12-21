@@ -3,12 +3,19 @@
   gap: var(--k-space-3);
   max-width: 100%;
 }
-.context-compaction-control :is(label, input) {
-  min-height: 44px;
+.context-compaction-control__threshold {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-3);
+  justify-content: space-between;
 }
 .context-compaction-control input[type="number"] {
-  width: 100%;
-  box-sizing: border-box;
+  inline-size: 5rem;
+  min-block-size: 44px;
+  flex: none;
+}
+.context-compaction-control > .button {
+  justify-self: end;
 }
 .context-compaction-control :is(p, li) {
   overflow-wrap: anywhere;

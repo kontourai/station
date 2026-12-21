@@ -8,7 +8,9 @@ button.choice-trigger.choice-menu {
   border-radius: var(--st-radius-pill);
   background: var(--st-hover);
   white-space: normal;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
+  min-inline-size: 0;
+  text-align: start;
 }
 button.choice-trigger.choice-menu:is(:hover, [aria-expanded="true"]) {
   border-color: var(--st-line-strong);
@@ -19,10 +21,19 @@ button.choice-trigger.choice-menu:is(:hover, [aria-expanded="true"]) {
   block-size: var(--k-space-4);
   color: var(--st-link);
 }
-button.choice-menu > span:not([aria-hidden]) {
+button.choice-menu > .choice-menu__value {
   color: inherit;
   font: inherit;
 }
-.choice-menu > span:last-child {
+button.choice-menu > .choice-menu__label {
+  color: var(--st-text-muted);
+  font-weight: var(--st-w-regular);
+  flex-shrink: 0;
+}
+.choice-menu__label + .choice-menu__value,
+.choice-menu:not(:has(.choice-menu__label)) > span:last-child {
   margin-inline-start: auto;
+}
+.choice-menu > span:last-child {
+  flex: none;
 }
