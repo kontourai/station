@@ -12,8 +12,16 @@
 import { attemptLocalSelfProvision } from '@kontourai/station-connect';
 import { nativeProfileRepository } from '../PlatformProfileContext';
 import { isPinnedConnection } from './pinnedConnection';
-import { reconnectPinnedStation } from './pinnedReconnect';
+import type { PinnedReconnectOutcome } from './pinnedReconnect';
 import { invokeTauri } from './tauriInvoke';
+
+/** Keep desktop reconnect and its refusal messages out of Home's initial bundle. */
+export async function reconnectPinnedStationLazily(
+  connectionId: string,
+): Promise<PinnedReconnectOutcome> {
+  const { reconnectPinnedStation } = await import('./pinnedReconnect');
+  return reconnectPinnedStation(connectionId);
+}
 
 /**
  * Attempts `station_local_self_provision` for the process-selected local
@@ -61,7 +69,7 @@ export async function reconnectLocalStation(
   if (!connection || !isPinnedConnection(connection))
     return reconnectLocalService();
   try {
-    if ((await reconnectPinnedStation(connection.id)) !== 'reconnected')
+    if ((await reconnectPinnedStationLazily(connection.id)) !== 'reconnected')
       return false;
     await nativeProfileRepository().refresh();
     return true;

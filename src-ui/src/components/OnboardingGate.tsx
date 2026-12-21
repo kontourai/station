@@ -53,10 +53,12 @@ import {
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
 import type { DesktopSetupState } from '../platform/native/desktopSetup';
 import { triggerHaptic } from '../platform/native/haptics';
-import { reconnectLocalStation } from '../platform/native/localServiceReconnect';
+import {
+  reconnectLocalStation,
+  reconnectPinnedStationLazily,
+} from '../platform/native/localServiceReconnect';
 import { primeNativeNotifications } from '../platform/native/notify';
 import { isPinnedConnection } from '../platform/native/pinnedConnection';
-import { reconnectPinnedStation } from '../platform/native/pinnedReconnect';
 import {
   nativeProfileBootstrapRecoveryError,
   nativeProfileRepository,
@@ -603,7 +605,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     pinnedReconnectInFlight.current = true;
     setPinnedReconnecting(true);
     try {
-      const outcome = await reconnectPinnedStation(pinnedConnectionId);
+      const outcome = await reconnectPinnedStationLazily(pinnedConnectionId);
       if (outcome === 'reconnected') await nativeProfileRepository().refresh();
     } catch (reason) {
       showToast(

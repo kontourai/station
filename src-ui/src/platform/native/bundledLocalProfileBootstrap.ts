@@ -47,11 +47,6 @@ const REPLACEMENT_WRITE_FAILURE =
   'Station recovered access but could not save the replacement credential. Unlock your keychain or credential store, then relaunch Station.';
 
 /**
- * #6019: this computer's Station took the local-host cutover, so it accepts
- * the app only over its private connection, and that connection is off. No
- * other route is tried; the person turns it back on.
- */
-/**
  * #6019: the credential reached the keychain but the saved Station could not
  * be marked configured, so the shell removed it again. The next launch
  * enrolls afresh.
@@ -59,6 +54,11 @@ const REPLACEMENT_WRITE_FAILURE =
 const REPLACEMENT_PUBLISH_FAILURE =
   'Station could not finish saving access to the Station on this computer. Relaunch Station to try again.';
 
+/**
+ * #6019: this computer's Station took the local-host cutover, so it accepts
+ * the app only over its private connection, and that connection is off. No
+ * other route is tried; the person turns it back on.
+ */
 const PRIVATE_CONNECTION_OFF =
   'This Station accepts the app only over its private connection, which is off. Run “station open” for recovery steps, then restart Station.';
 
