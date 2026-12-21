@@ -2648,8 +2648,7 @@ shows **Needs your review** in **Customize → Tools**. Choose **Keep these
 settings** or **Use Station defaults**; either records a receipt with your
 name.
 
-Enable **Content trust settings** under **Settings → Advanced → Feature previews**,
-then open a server in **Customize → Tools** to change its classification,
+Open a server in **Customize → Tools** to change its classification,
 default, individual tool permissions, and read-only hints. The panel shows
 the recorded change history. For a writable integration, you can also save
 `contentTrust: "untrusted"` through the operator-gated `PUT /api/integrations/:id`

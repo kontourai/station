@@ -69,6 +69,24 @@ const TRANSITIONAL_PREVIEWS = [
     enabled: true,
     transitional: true,
   },
+  // Graduated 2026-12-21, when every preview but Chat workspace retired: an
+  // older client shows each control only while its preview reads as on.
+  {
+    id: 'citations',
+    label: 'Citations',
+    description:
+      'Now part of Station, so it stays on. Cite any message, tool output or visual reply and comment on a quote.',
+    enabled: true,
+    transitional: true,
+  },
+  {
+    id: 'integration-content-trust',
+    label: 'Content trust settings',
+    description:
+      'Now part of Station, so it stays on. Each server in Customize → Tools shows its trust settings.',
+    enabled: true,
+    transitional: true,
+  },
 ] as const;
 
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */

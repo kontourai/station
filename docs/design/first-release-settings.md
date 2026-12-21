@@ -173,7 +173,7 @@ On a phone: As the previous screen.
 | Task collaboration | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Chat apps | Removed in #6294 | GitHub Task updates and Jira and Linear control history for their own Tasks. Station ignores saved `chat-apps` choices. |
 | Visual skills | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
-| Content trust settings | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
+| Content trust settings | Graduated on 2026-12-21 | Customize → Tools shows each server's trust classification and permissions. |
 | Reviewed tariff sources | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Fleet consumer probes | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Member passkeys | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |

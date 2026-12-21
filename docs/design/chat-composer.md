@@ -2263,13 +2263,13 @@ simple per-device preference rather than claiming to detect an attached keyboard
 
 ### 3.3 Citations
 
-Status: **shipped behind the `citations` Feature Preview** (answers stay
-citable with it off). Selecting text in the transcript offers **Cite**. The
+Status: **shipped** (the `citations` Feature Preview graduated on
+2026-12-21). Selecting text in the transcript offers **Cite**. The
 [selection toolbar](../../src-ui/src/components/chat/CitationSelectionToolbar.tsx)
 chooses one of three offers:
 
-The native item and the pill are part of the preview; without it every
-device gets the floating toolbar.
+The native item and the pill are offered on every device that supports
+them.
 
 - **Mouse or trackpad.** A toolbar floats above the selection, or below it
   when the top of the viewport leaves no room, positioned against the visual
