@@ -396,6 +396,19 @@ describe('ConversationContextResetDialog', () => {
     fireEvent.click(close);
     expect(onClose).toHaveBeenCalledOnce();
   });
+
+  test.each([
+    [false, 'Reset agent context', 'Reset agent context'],
+    [true, 'Start fresh context', 'Start fresh'],
+  ])(
+    'with Chat details %s the dialog is named %s',
+    (redesigned, name, action) => {
+      renderDialog(reserveEligibility, { redesigned });
+      expect(screen.getByRole('dialog', { name })).toBeTruthy();
+      expect(screen.getByRole('heading', { name })).toBeTruthy();
+      expect(screen.getByRole('button', { name: action })).toBeTruthy();
+    },
+  );
 });
 
 describe('conversationContextBoundaryEligibility', () => {
