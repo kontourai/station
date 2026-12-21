@@ -82,7 +82,7 @@
   font-family: var(--font-mono);
   font-size: var(--k-text-sm);
   overflow-wrap: anywhere;
-  text-wrap: balance;
+  hyphens: none;
 }
 
 .coding-inspector__cta-error {
