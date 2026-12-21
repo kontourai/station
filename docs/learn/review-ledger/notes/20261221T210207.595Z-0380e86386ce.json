@@ -1,0 +1,107 @@
+{
+  "revision": "3b5dfc7af3682ec52d07aabf626244b805fd71dd",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Settings still owns Appearance and its search routing. The new language row uses the existing device settings store.","inputs":["docs/architecture/module-map.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The device language provider now also covers share and sign-in. The existing platform startup, authentication, recovery and API configuration paths are unchanged.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The composer localizes approval labels, descriptions and default confirmations. The option values, policy checks and save actions are unchanged.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/components/badges/ComposerModeSheet.tsx"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Changing how a device picks a UI language does not alter desktop provider or Station-wide preview lifetimes.","inputs":["docs/decisions/desktop-host-lifecycle.md","docs/guides/feature-previews.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Checked the cited package fields against the manifest diff. The new i18n:check script and build-only magic-string declaration leave the documented commands and versions unchanged.","inputs":["docs/design/ai-sdk-engine-consolidation.md","package.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Checked the cited package fields against the manifest diff. The new i18n:check script and build-only magic-string declaration leave the documented commands and versions unchanged.","inputs":["docs/design/ai-sdk-engine.md","package.json"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Corrected the standalone route description. The language provider now wraps the share page, while its fetched answer remains outside the query cache, authority checks and recovery shell.","inputs":["docs/design/answer-share-permalinks.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the device contract change. It updates the language description only and leaves composer preferences and their defaults intact.","inputs":["docs/design/chat-composer.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Checked the cited package fields against the manifest diff. The new i18n:check script and build-only magic-string declaration leave the documented commands and versions unchanged.","inputs":["docs/design/harness-conduit-alignment.md","package.json"]},
+
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"The Vite transform handles Station display literals. It leaves build targets, runtime configuration, ports, proxies and native entry points unchanged.","inputs":["docs/design/outside-agent-mcp-r3-evidence.md","vite.config.ts"]},
+
+    {"path":"docs/design/placement.md","note":"The language setting description now points to Appearance. Placement keys and saved layout behavior are unchanged.","inputs":["docs/design/placement.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"The root importer now explicitly lists the already locked magic-string 0.30.21 for the JSX transform. Workspace membership, install commands and package resolutions stay the same.","inputs":["docs/design/pnpm-workspace-installation.md","package.json#/scripts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the Appearance language row against the device store, old highlight links, Settings catalog and registry renderer. No server-side setting or account sync was added.","inputs":["docs/design/settings-architecture.md","docs/reference/settings-deep-links.md","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/AccountPreferencesSection.tsx","src-ui/src/views/settings/DeveloperFeatures.tsx","src-ui/src/views/settings/SettingDescription.tsx","src-ui/src/views/settings/SettingRowStatus.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"The language row is discoverable outside Developer tools and follows the existing device-setting write and navigation paths. Other settings keep their scope and controls.","inputs":["docs/design/settings-launch-triage.md","packages/contracts/src/device-settings.ts","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The Settings edit concerns device language. It preserves the sharing choices and task channel behavior cited here.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Compared the translated agent approval choices and inherited default with the editor. The saved approval modes and managed restrictions remain unchanged.","inputs":["docs/guides/agent-configuration.md","src-ui/src/views/agent-editor/AgentEditorApprovalDefault.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the revised Settings guide. Language choice affects interface text only and leaves agent defaults and effort controls unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/android-build.md","note":"The Vite transform handles Station display literals. It leaves build targets, runtime configuration, ports, proxies and native entry points unchanged.","inputs":["docs/guides/android-build.md","vite.config.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The Appearance page now includes a device language picker. Browser workspace controls and their settings navigation are unchanged.","inputs":["docs/guides/browser-workspace.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Checked scripts against the manifest diff. The new i18n:check script and build-only magic-string declaration leave the documented commands and versions unchanged.","inputs":["docs/guides/code-hygiene.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked scripts against the manifest diff. The new i18n:check script and build-only magic-string declaration leave the documented commands and versions unchanged.","inputs":["docs/guides/code-quality.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Compared the root importer and lock. The build transform reuses magic-string 0.30.21 with no new package, resolution or lifecycle step.","inputs":["docs/guides/dependency-security.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The Vite transform handles Station display literals. It leaves build targets, runtime configuration, ports, proxies and native entry points unchanged.","inputs":["docs/guides/deployment.md","vite.config.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The Vite transform handles Station display literals. It leaves build targets, runtime configuration, ports, proxies and native entry points unchanged.","inputs":["docs/guides/desktop-build.md","src-ui/src/__tests__/settings-catalog-completeness.test.tsx","vite.config.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The Vite transform handles Station display literals. It leaves build targets, runtime configuration, ports, proxies and native entry points unchanged.","inputs":["docs/guides/desktop-tray.md","vite.config.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked scripts against the manifest diff. The new i18n:check script and build-only magic-string declaration leave the documented commands and versions unchanged.","inputs":["docs/guides/development.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Documented language selection as a device opt-in under Appearance. Existing developer switches and Station-wide preview authority are unchanged.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"The device language provider now also covers share and sign-in. The existing platform startup, authentication, recovery and API configuration paths are unchanged.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"The Vite transform handles Station display literals. It leaves build targets, runtime configuration, ports, proxies and native entry points unchanged.","inputs":["docs/guides/release-channel-ports.md","vite.config.ts"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"Checked scripts against the manifest diff. The new i18n:check script and build-only magic-string declaration leave the documented commands and versions unchanged.","inputs":["docs/guides/repository-knowledge-graph.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The device language provider now also covers share and sign-in. The existing platform startup, authentication, recovery and API configuration paths are unchanged.","inputs":["docs/guides/responsive-ui.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Moving the device language control does not change starter-work settings or the examples shown on first use.","inputs":["docs/guides/starter-work.md","packages/contracts/src/device-settings.ts","src-ui/src/views/settings/AboutYouSettings.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked scripts against the manifest diff. The new i18n:check script and build-only magic-string declaration leave the documented commands and versions unchanged.","inputs":["docs/guides/testing.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/theming.md","note":"The device language provider now also covers share and sign-in. The existing platform startup, authentication, recovery and API configuration paths are unchanged.","inputs":["docs/guides/theming.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Checked scripts against the manifest diff. The new i18n:check script and build-only magic-string declaration leave the documented commands and versions unchanged.","inputs":["docs/guides/ui-copy.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the localized notification toggle, notification inbox link and permission labels. They preserve the subscription state, delivery and browser permission paths.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/views/settings/VoiceFeaturesSection.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"The device language provider now also covers share and sign-in. The existing platform startup, authentication, recovery and API configuration paths are unchanged.","inputs":["docs/patterns/backend.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Described JSX extraction, explicit message lookups, positional substitutions, the language picker and the coverage check. Checked the provider placement against the isolated share and sign-in branches.","inputs":["docs/patterns/frontend.md","src-ui/src/main.tsx","scripts/ui-messages.ts","scripts/check-ui-messages.ts","src-ui/src/i18n/UiMessages.tsx"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"The Appearance language opt-in has no effect on the Station-wide preview review process or the remaining developer-only switches.","inputs":["docs/plans/feature-preview-review.md","docs/guides/feature-previews.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Language selection moved into Appearance. The campaign’s preview discovery and layout checks still apply to developer-only controls.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/feature-previews.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The device language provider now also covers share and sign-in. The existing platform startup, authentication, recovery and API configuration paths are unchanged.","inputs":["docs/reference/env-vars.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"The Vite transform handles Station display literals. It leaves build targets, runtime configuration, ports, proxies and native entry points unchanged.","inputs":["docs/reference/outside-agent-oauth.md","vite.config.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The device language provider now also covers share and sign-in. The existing platform startup, authentication, recovery and API configuration paths are unchanged.","inputs":["docs/reference/sdk.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Verified the language highlight target belongs to Appearance and old Developer tools links resolve to its new page. The setting key is unchanged.","inputs":["docs/reference/settings-deep-links.md","src-server/generated/settings-registry.json","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed labels, interpolated destinations and confirmation wording against the existing consent controls. The stored values, payloads, endpoints and delivery rules have not changed.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/components/TelemetryFeedbackPrompt.tsx","src-ui/src/components/UsageSharingChoices.tsx","src-ui/src/components/UsageSharingPrompt.tsx","src-ui/src/components/UsageTelemetryDisclosure.tsx","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/StationConfigSection.tsx","src-ui/src/views/settings/TelemetryOutbox.tsx","src-ui/src/views/settings/TelemetryTierSettings.tsx"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"Checked scripts against the manifest diff. The new i18n:check script and build-only magic-string declaration leave the documented commands and versions unchanged.","inputs":["docs/reference/verification-receipts.md","package.json#/scripts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified that the translated offline disclosure still covers the 24-hour retention limit and unencrypted text. The disabled query reads existing cache data. Localized profile choices keep the original stored values.","inputs":["docs/user/getting-started.md","src-ui/src/views/settings/AboutYouSettings.tsx","src-ui/src/views/settings/OfflineReadingSection.tsx"]},
+
+    {"path":"docs/user/native-recovery.md","note":"The device language provider now also covers share and sign-in. The existing platform startup, authentication, recovery and API configuration paths are unchanged.","inputs":["docs/user/native-recovery.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Updated the language instructions, device selection, coverage limits and translation review status. Developer tools continues to gate the other listed developer previews.","inputs":["docs/user/settings.md","packages/contracts/src/device-settings.ts","src-ui/src/views/settings/UsageDisclosureRow.tsx","src-ui/src/views/settings/settings-catalog.ts","src-ui/src/views/settings/LanguageSetting.tsx"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"The language picker is now in Appearance. The existing Settings shell, troubleshooting entry points and search routing remain available.","inputs":["packages/shared/src/troubleshoot-playbook.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"scripts/evals/README.md","note":"Checked scripts against the manifest diff. The new i18n:check script and build-only magic-string declaration leave the documented commands and versions unchanged.","inputs":["scripts/evals/README.md","package.json#/scripts"]}
+  ]
+}

@@ -416,7 +416,9 @@
 
     "src-ui/src/components/DecisionChoices.tsx",
 
-    "src-ui/src/components/DecisionChoices.css"
+    "src-ui/src/components/DecisionChoices.css",
+
+    "src-ui/src/views/settings/LanguageSetting.tsx"
   ],
 
   "checks": [
