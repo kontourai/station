@@ -86,7 +86,7 @@ if (!probe.ok)
   );
 
 const ATTEMPT = fileURLToPath(
-  new URL('./fixtures/confined-enrollment-attempt.ts', import.meta.url),
+  new URL('./confined-enrollment-attempt.ts', import.meta.url),
 );
 const TSX_LOADER = pathToFileURL(
   createRequire(import.meta.url).resolve('tsx'),
