@@ -1,0 +1,98 @@
+import type { Translation } from './language';
+
+export default {
+  messages: {
+    'route.loading': 'جارٍ تحميل العرض',
+    'route.pending.title': 'يستغرق تحميل هذا العرض وقتًا أطول من المعتاد.',
+    'route.pending.connectionTitle': 'تحقق من اتصالك بـ Station.',
+    'route.chunk.title': 'تعذّر تنزيل هذا العرض.',
+    'route.chunk.description':
+      'ربما تم تحديث {product} منذ فتح علامة التبويب هذه. أعد التحميل للحصول على الإصدار الحالي.',
+    'route.chunk.action': 'إعادة تحميل Station',
+    'route.chunk.offlineTitle': 'هذا العرض غير محفوظ على هذا الجهاز.',
+    'route.chunk.offlineDescription':
+      'أنت غير متصل ولم تفتح هذا العرض منذ آخر تحديث لـ {product}. أعد التحميل عند عودة الاتصال.',
+    'route.authority.title': 'هذا العرض غير متاح لك.',
+    'route.authority.description':
+      'لا تملك صلاحية الوصول إلى هذا العرض. تحقق من الاتصال الذي تستخدمه.',
+    'route.authority.reviewAction': 'مراجعة الاتصال',
+    'route.generic.title': 'توقف هذا العرض عن العمل.',
+    'route.generic.description':
+      'ستعيد المحاولة تحميل هذا العرض فقط دون التأثير على أي شيء آخر.',
+    'route.retryAction': 'إعادة المحاولة',
+    'route.troubleshootAction': 'استكشاف الأخطاء وإصلاحها',
+    'route.moreActions': 'المزيد من الإجراءات لهذا العرض',
+    'citation.cite': 'اقتباس',
+    'citation.citeSelection': 'اقتباس النص المحدد',
+    'citation.pending': 'جارٍ الاقتباس…',
+    'citation.selectedText': 'النص المحدد',
+  },
+  settings: {
+    paletteTitle: 'الإعدادات: {target}',
+    paletteGroup: 'الإعدادات',
+    scopeStation: 'يُحفظ في Station الحالية.',
+    scopeDefaults: 'يُحفظ كإعداد افتراضي لـ Station.',
+    scopeAccount:
+      'يُحفظ في حسابك على Station الحالية عند تسجيل الدخول، وإلا فيُحفظ على هذا الجهاز.',
+    scopePersonal: 'يديره مشغّل Station.',
+    scopeDevice: 'يُحفظ على هذا الجهاز.',
+    scopeMixed: 'يشمل التصدير والاستيراد إعدادات Station الحالية وهذا الجهاز.',
+    scopeTemporary: 'متاح لهذه الجلسة فقط.',
+    scopeInformational: 'حالة Station الحالية وإرشاداتها.',
+    unavailableHaptics:
+      'متاح على الأجهزة المحمولة التي تدعم الاستجابة اللمسية.',
+    unavailableMobile: 'متاح في تطبيق الهاتف.',
+    unavailableDesktop: 'متاح في تطبيق سطح المكتب.',
+    unavailableStatus: 'غير متاح',
+    targetUnavailable: 'لم يعد هذا الإعداد متاحًا.',
+    targetTimedOut: 'هذا الخيار غير متاح بعد. حاول مجددًا أو ابحث في الإعدادات.',
+    revealed: 'تم إظهار {target} في الإعدادات.',
+    languageDescription:
+      'ترجمة أجزاء من الإعدادات وأدوات الاقتباس واستعادة العرض.',
+    deviceLanguages: 'استخدام لغات الجهاز',
+    sections: 'أقسام الإعدادات',
+    section: 'قسم الإعدادات',
+    allSections: 'كل الأقسام',
+    overview: 'نظرة عامة',
+    search: 'البحث في الإعدادات…',
+    filter: 'تصفية الإعدادات',
+    clear: 'مسح البحث',
+    noMatches: 'لا توجد إعدادات تطابق «{query}».',
+    themeHelp: 'اختر الألوان والخطوط وكثافة العرض في المظهر.',
+    sizeHelp: 'غيّر حجم النص في Station بالكامل.',
+    hapticHelp:
+      'اهتزاز أثناء تلقي الردود وعند النسخ أو الاقتران أو تأكيد إجراء لا يمكن التراجع عنه.',
+    terminalHelp:
+      'احتفظ بنسخة نصية من كل طرفية لقارئات الشاشة وأعلن عن المخرجات الجديدة.',
+    accentHelp: 'حدّد لون الأزرار والروابط وحدود التركيز.',
+  },
+  pages: {
+    general: 'عام',
+    permissions: 'الأذونات والأمان',
+    appearance: 'المظهر',
+    chat: 'الدردشة والصوت',
+    alerts: 'الإشعارات',
+    'keyboard-shortcuts': 'اختصارات لوحة المفاتيح',
+    devices: 'الأجهزة',
+    privacy: 'الخصوصية والمشاركة',
+    knowledge: 'معرفتك',
+    advanced: 'إعدادات متقدمة',
+    about: 'حول التطبيق',
+  },
+  matches: {
+    zero: 'لا توجد نتائج',
+    one: 'نتيجة واحدة',
+    two: 'نتيجتان',
+    few: '{count} نتائج',
+    many: '{count} نتيجة',
+    other: '{count} نتيجة',
+  },
+  targets: {
+    theme: 'السمة',
+    'text-size': 'حجم النص',
+    'haptic-feedback': 'الاستجابة اللمسية',
+    'terminal-screen-reader': 'وضع قارئ الشاشة للطرفية',
+    'accent-color': 'لون التمييز',
+    'experimental-language': 'معاينة اللغة',
+  },
+} satisfies Translation;

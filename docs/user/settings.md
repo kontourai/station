@@ -1153,6 +1153,26 @@ for requirements, limits and error recovery.
 
 ## Developer tools
 
+**Language preview** starts off. In **Settings → Advanced → Developer tools**,
+turn on **Enable developer tools**, then choose **Español**, **日本語**,
+**العربية** or **Use device languages**. The choice stays on this device.
+Device mode uses the first supported language in your browser’s list
+(English, Spanish, Japanese or Arabic) and falls back to English.
+Choose **Off (English)** to reset it. Disabling Developer tools suspends
+the preview and keeps your choice.
+
+Try searching Settings, selecting text to cite or opening another view.
+The preview covers Settings navigation, search and Appearance rows, some
+command palette details, citation controls, and view loading and recovery.
+Most controls still use English. Arabic reads right to left in translated areas.
+Station loads a language file on demand. If it cannot load, English stays
+available. Your conversations, files and commands stay as written.
+
+The Station UI team owns this device preview. Review by 2027-02-04.
+Before wider rollout, check the translations with native speakers, test
+keyboard and screen reader use, and verify long and right-to-left text on
+phone and desktop, including offline recovery.
+
 **Account and usage preview** is a device-only preview owned by the Station UI team.
 With Developer tools and this switch on, open your initials in the header or
 sidebar. **My account** shows your connected identity. **Usage & insights**
@@ -1190,7 +1210,7 @@ off by default; a direct `/developer` link still opens when it is off.
 Enabling it also reveals independent previews: **Account and usage preview**, **Flow delivery preview**,
 **Veritas readiness preview**, **Trust preview**, **Swipe actions preview**,
 **Station routes preview**, **Station updates preview**, **Inbox row
-actions preview**, and **Linked pull requests preview**. Each starts off
+actions preview**, **Language preview**, and **Linked pull requests preview**. Each starts off
 and is saved on this device. The tools require both Developer tools and their
 own preview switch to be on. Turning Developer tools off makes them unavailable
 without clearing those saved choices. These device previews are separate from

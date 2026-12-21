@@ -1,9 +1,11 @@
 import { createContext, type ReactNode } from 'react';
 import { PageSection } from '../../components/PageSection';
+import { useLocale } from '../../i18n/LocaleContext';
 import {
   SETTINGS_SECTIONS,
   type SettingsCatalogEntry,
 } from './settings-catalog';
+import { SETTINGS_PAGES } from './settings-pages';
 
 type RowMatches = readonly SettingsCatalogEntry[] | null;
 export const SettingsRowMatches = createContext<RowMatches>(null);
@@ -27,9 +29,16 @@ export function SettingsSection({
   matches?: RowMatches;
   children: ReactNode;
 }) {
-  const catalogTitle = SETTINGS_SECTIONS.find(
-    (section) => `section-${section.id}` === id,
-  )?.title;
+  const { translation, textProps } = useLocale();
+  const section = SETTINGS_SECTIONS.find(
+    (entry) => `section-${entry.id}` === id,
+  );
+  const page =
+    translation &&
+    SETTINGS_PAGES.find(
+      (entry) => entry.id === section?.id && entry.title === section.title,
+    );
+  const localizedTitle = page && translation?.pages[page.id];
   return (
     <PageSection
       id={id}
@@ -39,7 +48,11 @@ export function SettingsSection({
           <span className="settings__section-icon" aria-hidden="true">
             {icon}
           </span>{' '}
-          {catalogTitle ?? title}
+          {localizedTitle ? (
+            <span {...textProps}>{localizedTitle}</span>
+          ) : (
+            (section?.title ?? title)
+          )}
         </>
       }
       bodyClassName="settings__section-body"

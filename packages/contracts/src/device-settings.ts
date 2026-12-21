@@ -514,6 +514,7 @@ export interface DeviceSettings {
   developerToolsEnabled: boolean;
   accountDisplay?: Record<string, string>;
   /** Developer-only UI previews, independently opted in on this device. */
+  experimentalLanguage?: 'off' | 'auto' | 'es' | 'ja' | 'ar';
   experimentalAccountEnabled?: boolean;
   experimentalFlowEnabled?: boolean;
   experimentalReadinessEnabled?: boolean;
@@ -1351,6 +1352,15 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: {},
   }),
   defineDeviceSetting({
+    key: 'experimentalLanguage',
+    scope: 'device',
+    descriptor: { kind: 'enum', values: ['off', 'auto', 'es', 'ja', 'ar'] },
+    label: 'Language preview',
+    help: 'Try Spanish, Japanese or Arabic on this device.',
+    description: 'Translate parts of Settings, citations and view recovery.',
+    defaultValue: 'off',
+  }),
+  defineDeviceSetting({
     key: 'experimentalAccountEnabled',
     scope: 'device',
     descriptor: { kind: 'boolean' },
@@ -1598,6 +1608,7 @@ export const PREFERENCE_DEVICE_KEYS = [
   'terminalScreenReader',
   'developerToolsEnabled',
   'accountDisplay',
+  'experimentalLanguage',
   'experimentalAccountEnabled',
   'experimentalFlowEnabled',
   'experimentalReadinessEnabled',

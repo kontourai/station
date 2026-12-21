@@ -105,7 +105,7 @@ Moves so far:
 ### Developer previews
 
 Advanced → Developer tools reveals independent, default-off device opt-ins:
-`experimental-account`, `experimental-flow`, `experimental-readiness`, `experimental-trust`,
+`experimental-language`, `experimental-account`, `experimental-flow`, `experimental-readiness`, `experimental-trust`,
 `experimental-station-routes`, `experimental-station-updates`,
 `experimental-sheet-gestures`, `experimental-inbox-row-actions`, and
 `experimental-linked-pull-requests`.

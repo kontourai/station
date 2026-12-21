@@ -272,7 +272,7 @@ export default function CommandPalette({
   const { isMobile, isDesktop } = platformProfile;
   const offersConnectDevice = hasLocalStationForProfile(platformProfile);
   const stationName = useActiveStationName();
-  const { locale } = useLocale();
+  const locale = useLocale();
 
   useEffect(() => {
     // The initial palette list stays its inexpensive shell projection. Load

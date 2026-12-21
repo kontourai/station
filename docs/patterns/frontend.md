@@ -369,29 +369,45 @@ and never for an ACP-bound or unresolved Agent.
 
 ## Messages and locale formatting
 
-[src-ui/src/i18n/](../../src-ui/src/i18n/) holds Station UI's message catalog
-and locale formatters. It covers the route shell's loading, stalled-route
-recovery, chunk, authority and generic error states, and the citation **Cite**
-labels (which the page also sends to the native selection menu). The UI runs in `en-US`; `navigator.language` is not read. Settings rows use their own
-`SETTINGS_MESSAGES` table in `views/settings/settings-catalog.ts`.
+Station starts in US English. The [Language preview](../user/settings.md#developer-tools)
+uses the device setting `experimentalLanguage` while Developer tools is on.
+[LocaleProvider](../../src-ui/src/i18n/LocaleContext.tsx) loads one catalog
+on demand. English remains usable during the download and after a failure.
+Only **Use device languages** reads browser preferences. It follows
+`languagechange`, skips invalid and unsupported tags and keeps the region
+for formatting. For example, `es-MX` selects Spanish messages and Mexican
+number and date formats.
 
-- Read a message with `const { message } = useLocale()` and call
-  `message('route.loading')`. Placeholders are written `{name}` and passed as
-  an object; TypeScript requires exactly the template's placeholder names. At
-  runtime a template with placeholders throws on a missing or extra value; a
-  template with none returns unchanged and ignores any values passed.
-- `useLocale()` also returns `formatDate`, `formatNumber` and `compare`, cached
-  `Intl` formatters for the current locale.
-- Add a key only to `catalog.en-US.ts`. The pseudo-locale catalog
-  `catalog.en-XA.ts` is derived from it, and a test keeps the two key sets
-  identical.
-- The `no dead catalog keys` test in `i18n/__tests__/LocaleContext.test.tsx`
-  requires the keys called from `RoutePendingSkeleton.tsx`,
-  `RouteViewBoundary.tsx`, `CitationSelectionToolbar.tsx` and
-  `CitationPill.tsx` to equal the catalog. When another file starts using
-  `message(...)`, add it to that test's file list.
-- Check layout against longer text with the pseudo-locale: open a development
-  build with `?locale=en-XA`. Production builds do not include it.
+The preview covers view loading and recovery, citation controls including
+the native menu label, and parts of Settings. Most of the shell, panes,
+native UI and server messages remain English. Keep language and direction
+on translated regions with `{...locale.textProps}`. Keep source code, URLs,
+paths, command IDs and user text intact. When text mixes scripts, isolate
+insertions with `bdi` or the shared formatter’s Unicode isolates for Arabic.
+
+- Call `const locale = useLocale()`, then `locale.message('route.loading')`.
+  Add shell messages to [the English catalog](../../src-ui/src/i18n/catalog.en-US.ts)
+  and each translated catalog. Write complete sentences with named
+  placeholders such as `{product}`. TypeScript checks the names at shell call
+  sites. The [catalog tests](../../src-ui/src/i18n/__tests__/LocaleContext.test.tsx)
+  check translations and the set of shell calls. Add new calling files there.
+- Keep Settings text in [the Settings catalog](../../src-ui/src/views/settings/settings-catalog.ts)
+  and the corresponding translations. Use stable page and target IDs.
+  A target without a translation keeps its English title. Settings search
+  accepts translated titles and English terms. The palette keeps the same
+  command IDs, keywords, permissions and links.
+- Use `formatDate`, `formatNumber` and `compare` for display and sorting.
+  Use `formatCount` for a whole count phrase. It chooses a form with
+  `Intl.PluralRules` and formats `{count}` if present. Always supply
+  `other`. Arabic can use separate phrases for zero, one, two, few and many.
+- For a new language, extend the [device setting](../../packages/contracts/src/device-settings.ts),
+  [selector](../../src-ui/src/views/settings/DeveloperFeatures.tsx),
+  [language resolution](../../src-ui/src/i18n/language.ts) and lazy loaders.
+  Check that switching, disabling and reloading work, including a failed
+  download. Review the copy with native speakers and test keyboard input,
+  screen reader names, clipping and direction on mobile and desktop.
+  A development build with `?locale=en-XA` expands English strings for layout
+  checks. Production excludes the generated catalog.
 
 ## Package boundaries
 

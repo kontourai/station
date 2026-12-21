@@ -1,5 +1,3 @@
-export type IntlLocale = 'en-US' | 'en-XA';
-
 type DateOptions = Intl.DateTimeFormatOptions;
 type NumberOptions = Intl.NumberFormatOptions;
 type CollatorOptions = Intl.CollatorOptions;
@@ -8,18 +6,18 @@ const dateFormatters = new Map<string, Intl.DateTimeFormat>();
 const numberFormatters = new Map<string, Intl.NumberFormat>();
 const collators = new Map<string, Intl.Collator>();
 
-function formatterLocale(locale: IntlLocale): 'en-US' {
+function formatterLocale(locale: string): string {
   // en-XA is a presentation test locale, not a real CLDR data set. Its
   // numerals/dates intentionally retain English behavior.
   return locale === 'en-XA' ? 'en-US' : locale;
 }
 
-function cacheKey(locale: IntlLocale, options: object | undefined): string {
+function cacheKey(locale: string, options: object | undefined): string {
   return `${locale}:${JSON.stringify(options ?? {})}`;
 }
 
 export function formatDate(
-  locale: IntlLocale,
+  locale: string,
   value: Date | number | string,
   options?: DateOptions,
 ): string {
@@ -33,7 +31,7 @@ export function formatDate(
 }
 
 export function formatNumber(
-  locale: IntlLocale,
+  locale: string,
   value: number,
   options?: NumberOptions,
 ): string {
@@ -47,7 +45,7 @@ export function formatNumber(
 }
 
 export function compareStrings(
-  locale: IntlLocale,
+  locale: string,
   left: string,
   right: string,
   options?: CollatorOptions,

@@ -46,7 +46,7 @@ export const citationPillStore = {
 };
 
 export function CitationPill() {
-  const { message } = useLocale();
+  const { message, textProps } = useLocale();
   useEffect(() => citationPillStore.addHost(), []);
   const current = useSyncExternalStore(
     citationPillStore.subscribe,
@@ -56,12 +56,17 @@ export function CitationPill() {
   if (!current) return null;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a one-button group, not a fieldset of inputs.
-    <div className="citation-offer" role="group" aria-label="Selected text">
+    <div
+      {...textProps}
+      className="citation-offer"
+      role="group"
+      aria-label={message('citation.selectedText')}
+    >
       <Button
         variant="secondary"
         disabled={current.disabled}
         pending={current.pending}
-        pendingLabel="Citing…"
+        pendingLabel={message('citation.pending')}
         onPointerDown={(event) => {
           event.preventDefault();
           current.press();

@@ -97,6 +97,7 @@ import { useCloseShortcut } from '../hooks/useCloseShortcut';
 import { useSectionNavigation } from '../hooks/useSectionNavigation';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { useLocale } from '../i18n/LocaleContext';
+import type { Translation } from '../i18n/language';
 import { DeviceSettingsImportVersionError } from '../lib/device-settings-store';
 import { prefersReducedMotion } from '../lib/reduced-motion';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
@@ -156,6 +157,8 @@ import {
   OPERATOR_PROOF_SECTION_IDS,
   SETTINGS_CATALOG,
   SETTINGS_SECTIONS,
+  type SettingsCatalogId,
+  type SettingsMessageKey,
   type SettingsNavGroup,
   settingsPlatformMessage,
   settingsRow,
@@ -237,6 +240,18 @@ function AppearanceSettings({
 }: {
   matches: ReturnType<typeof matchingSettingsRows> | null;
 }) {
+  const locale = useLocale();
+  const row = (id: SettingsCatalogId, help: SettingsMessageKey) => ({
+    ...settingsRow(id),
+    title: (
+      <span {...locale.textProps}>
+        {localizedSettingsTargetLabel(id, locale)}
+      </span>
+    ),
+    description: (
+      <span {...locale.textProps}>{formatSettingsMessage(help, locale)}</span>
+    ),
+  });
   const { isMobile } = usePlatformProfile();
   const { hapticsEnabled, terminalScreenReader } = useDeviceSettings();
   const { setDeviceSetting } = useDeviceSettingsActions();
@@ -248,8 +263,7 @@ function AppearanceSettings({
       matches={matches}
     >
       <PageRow
-        {...settingsRow('theme')}
-        description="Choose colors, fonts and density in Appearance."
+        {...row('theme', 'themeHelp')}
         control={
           <span className="settings__appearance-controls">
             <ThemeToggle />
@@ -258,41 +272,40 @@ function AppearanceSettings({
         }
       />
       <PageRow
-        {...settingsRow('text-size')}
-        description="Scales text across Station."
+        {...row('text-size', 'sizeHelp')}
         control={<TextSizeControl />}
       />
       {isMobile && (
         <PageRow
-          {...settingsRow('haptic-feedback')}
-          description="Vibrate while replies stream and when you copy, pair, or confirm a destructive action."
+          {...row('haptic-feedback', 'hapticHelp')}
           control={
             <Toggle
               checked={hapticsEnabled}
               onChange={(checked) =>
                 setDeviceSetting('hapticsEnabled', checked)
               }
-              label={settingsRow('haptic-feedback').title}
+              label={localizedSettingsTargetLabel('haptic-feedback', locale)}
             />
           }
         />
       )}
       <PageRow
-        {...settingsRow('terminal-screen-reader')}
-        description="Keep a text copy of each terminal for screen readers and announce new output."
+        {...row('terminal-screen-reader', 'terminalHelp')}
         control={
           <Toggle
             checked={terminalScreenReader}
             onChange={(checked) =>
               setDeviceSetting('terminalScreenReader', checked)
             }
-            label={settingsRow('terminal-screen-reader').title}
+            label={localizedSettingsTargetLabel(
+              'terminal-screen-reader',
+              locale,
+            )}
           />
         }
       />
       <PageRow
-        {...settingsRow('accent-color')}
-        description="Set the color of buttons, links and focus outlines."
+        {...row('accent-color', 'accentHelp')}
         control={<OpenAppearanceButton section="accent" />}
       />
     </Section>
@@ -426,7 +439,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const [telemetryFeedback, setTelemetryFeedback] = useState<
     Partial<Record<TelemetryPublisherId, TelemetryFeedbackReason>>
   >({});
-  const { locale } = useLocale();
+  const locale = useLocale();
 
   const [config, setConfig] = useState<AppConfig>(
     (configData as AppConfig) || {},
@@ -519,6 +532,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     : undefined;
   const highlightNotice = highlightAnnouncement ? (
     <div
+      {...locale.textProps}
       className="settings__highlight-notice"
       role="status"
       aria-atomic="true"
@@ -563,6 +577,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       : operatorSectionsSelectable || !OPERATOR_ONLY_SECTION_IDS.has(section);
   const results = searchQuery.trim()
     ? matchingSettingsRows(searchQuery, {
+        locale,
         isOperator,
         developerToolsEnabled,
         experimentalTrustEnabled: developerFeatures.trust,
@@ -1251,6 +1266,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         )}
         <div className="section-nav-rail">
           <SettingsSectionNav
+            matchCount={matches?.length}
             overviewEnabled={overviewEnabled}
             searchRef={searchRef}
             searchQuery={searchQuery}
@@ -1339,12 +1355,15 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         />
       )}
       {searchQuery.trim() && visibleSections.size === 0 && (
-        <div role="status">
+        <div role="status" {...locale.textProps}>
           <FilteredEmpty
             query={searchQuery}
             title={
-              singleResult?.title ??
-              `No settings match “${searchQuery.trim()}”.`
+              singleResult
+                ? localizedSettingsTargetLabel(singleResult.id, locale)
+                : formatSettingsMessage('noMatches', locale, {
+                    query: searchQuery.trim(),
+                  })
             }
             description={
               singleResult && requiredPlatform
@@ -1355,7 +1374,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   )
                 : undefined
             }
-            clearLabel="Clear search"
+            clearLabel={formatSettingsMessage('clear', locale)}
             onClear={() => {
               setSearchQuery('');
               searchRef.current?.focus();
@@ -2188,15 +2207,17 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
 /** Settings navigation stays within this page. Leaf URLs remain supported. */
 export function settingsSectionNavItems(
   hrefForSection: (section: string) => string,
+  translation?: Translation,
 ): SectionNavItem[] {
   return SETTINGS_PAGES.map((page) => ({
     key: page.id,
-    label: page.title,
+    label: translation?.pages[page.id] ?? page.title,
     href: hrefForSection(page.id),
   }));
 }
 
 function SettingsSectionNav({
+  matchCount,
   overviewEnabled,
   activeSection,
   hrefForSection,
@@ -2205,6 +2226,7 @@ function SettingsSectionNav({
   searchQuery,
   onSearchChange,
 }: {
+  matchCount?: number;
   overviewEnabled: boolean;
   activeSection: string;
   hrefForSection: (section: string) => string;
@@ -2213,11 +2235,12 @@ function SettingsSectionNav({
   searchQuery: string;
   onSearchChange: (query: string) => void;
 }) {
-  const items = settingsSectionNavItems(hrefForSection);
+  const locale = useLocale();
+  const items = settingsSectionNavItems(hrefForSection, locale.translation);
   if (overviewEnabled) {
     items.unshift({
       key: 'overview',
-      label: 'Overview',
+      label: formatSettingsMessage('overview', locale),
       href: hrefForSection('overview'),
     });
   }
@@ -2231,8 +2254,10 @@ function SettingsSectionNav({
   };
   return (
     <SectionNavigation
-      label="Settings sections"
-      pickerLabel="Settings section"
+      {...locale.textProps}
+      label={formatSettingsMessage('sections', locale)}
+      pickerLabel={formatSettingsMessage('section', locale)}
+      allSectionsLabel={formatSettingsMessage('allSections', locale)}
       items={items}
       activeKey={selectedKey}
       showSelection={!searchQuery.trim()}
@@ -2243,6 +2268,13 @@ function SettingsSectionNav({
         query={searchQuery}
         onQueryChange={onSearchChange}
       />
+      {locale.translation && (
+        <span role="status" className="sr-only">
+          {matchCount
+            ? locale.formatCount(matchCount, locale.translation.matches)
+            : null}
+        </span>
+      )}
     </SectionNavigation>
   );
 }
@@ -2261,6 +2293,7 @@ function SettingsSearchField({
   query: string;
   onQueryChange: (query: string) => void;
 }) {
+  const locale = useLocale();
   const [draft, setDraft] = useState(query);
   const [filtering, startFiltering] = useTransition();
   // A query the page set itself (Clear search, choosing a page) is adopted
@@ -2272,14 +2305,15 @@ function SettingsSearchField({
       ref={searchRef}
       type="search"
       className="settings__search"
-      placeholder="Search settings…"
+      dir={draft ? 'auto' : locale.textProps.dir}
+      placeholder={formatSettingsMessage('search', locale)}
       value={draft}
       onChange={(event) => {
         const next = event.target.value;
         setDraft(next);
         startFiltering(() => onQueryChange(next));
       }}
-      aria-label="Filter settings"
+      aria-label={formatSettingsMessage('filter', locale)}
     />
   );
 }

@@ -303,6 +303,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'feature-previews': 'station',
   'external-session-history': 'informational',
   'enable-developer-tools': 'account',
+  'experimental-language': 'device',
   'experimental-account': 'device',
   'experimental-flow': 'device',
   'experimental-readiness': 'device',

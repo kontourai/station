@@ -99,7 +99,7 @@ export function CitationSelectionToolbar({
   onCite: (citation: SavedCitation, via: CiteVia) => void;
 }) {
   const coarse = useCoarsePointer();
-  const { message } = useLocale();
+  const { message, textProps } = useLocale();
   // The label the native selection menu shows comes from the page, so it
   // follows the UI's language.
   const citeLabel = message('citation.cite');
@@ -258,9 +258,10 @@ export function CitationSelectionToolbar({
       onDismiss={done}
     >
       <Button
+        {...textProps}
         disabled={!cite.available}
         pending={cite.pending}
-        pendingLabel="Citing…"
+        pendingLabel={message('citation.pending')}
         onPointerDown={(event) => {
           event.preventDefault();
           press();
@@ -333,6 +334,7 @@ function FloatingCiteToolbar({
   onDismiss: () => void;
   children: React.ReactNode;
 }) {
+  const { message } = useLocale();
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{
     left: number;
@@ -387,7 +389,7 @@ function FloatingCiteToolbar({
   return (
     <AnchoredMenu
       role="group"
-      label="Selected text"
+      label={message('citation.selectedText')}
       className="source-quote-selection"
       panelRef={ref}
       focusOnOpen={false}

@@ -1,4 +1,4 @@
-/** The sole authored message catalog (route shell and citations). */
+/** The default message catalog (route shell and citations). */
 export const enUSCatalog = {
   'route.loading': 'Loading view',
   'route.pending.title': 'This view is taking longer to load.',
@@ -23,6 +23,8 @@ export const enUSCatalog = {
   // Citations: the floating button, the phone pill, and the label the
   // native selection menu shows (sent to the shell by the page).
   'citation.cite': 'Cite',
+  'citation.pending': 'Citing…',
+  'citation.selectedText': 'Selected text',
   'citation.citeSelection': 'Cite selection',
 } as const;
 

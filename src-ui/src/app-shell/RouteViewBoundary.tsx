@@ -65,6 +65,17 @@ export function routeFailureTroubleshootRequest(error: unknown): {
   return { code: 'view-failed' };
 }
 
+function LocalizedFallback({ children }: { children: ReactNode }) {
+  const { translation, textProps } = useLocale();
+  return translation ? (
+    <div {...textProps} style={{ display: 'contents' }}>
+      {children}
+    </div>
+  ) : (
+    children
+  );
+}
+
 interface RouteErrorBoundaryState {
   error: unknown;
 }
@@ -146,72 +157,76 @@ class RouteErrorBoundary extends Component<
 
   render() {
     if (this.state.error) {
-      const kind = classifyRouteFailure(this.state.error);
-      if (kind === 'chunk')
-        return <RouteChunkFailure message={this.props.message} />;
-      if (kind === 'authority') {
-        return (
-          <ErrorState
-            title={this.props.message('route.authority.title')}
-            description={this.props.message('route.authority.description')}
-            action={
-              // #4470: two labelled actions at most (#3045); troubleshooting
-              // a refusal is the less likely remedy, so it is in the menu.
-              <ActionRow
-                overflowLabel={this.props.message('route.moreActions')}
-                primary={
-                  <Button
-                    variant="primary"
-                    onClick={() => openConnectionsModal()}
-                  >
-                    {this.props.message('route.authority.reviewAction')}
-                  </Button>
-                }
-                secondary={
-                  <Button variant="secondary" onClick={this.retry}>
-                    {this.props.message('route.retryAction')}
-                  </Button>
-                }
-                overflow={[
-                  {
-                    key: 'troubleshoot',
-                    label: this.props.message('route.troubleshootAction'),
-                    onSelect: () =>
-                      requestTroubleshoot(
-                        routeFailureTroubleshootRequest(this.state.error),
-                      ),
-                  },
-                ]}
-              />
-            }
-          />
-        );
-      }
+      return <LocalizedFallback>{this.renderFailure()}</LocalizedFallback>;
+    }
+    return this.props.children;
+  }
+
+  renderFailure() {
+    const kind = classifyRouteFailure(this.state.error);
+    if (kind === 'chunk')
+      return <RouteChunkFailure message={this.props.message} />;
+    if (kind === 'authority') {
       return (
         <ErrorState
-          title={this.props.message('route.generic.title')}
-          description={this.props.message('route.generic.description')}
+          title={this.props.message('route.authority.title')}
+          description={this.props.message('route.authority.description')}
           action={
+            // #4470: two labelled actions at most (#3045); troubleshooting
+            // a refusal is the less likely remedy, so it is in the menu.
             <ActionRow
               overflowLabel={this.props.message('route.moreActions')}
               primary={
-                <Button variant="primary" onClick={this.retry}>
-                  {this.props.message('route.retryAction')}
+                <Button
+                  variant="primary"
+                  onClick={() => openConnectionsModal()}
+                >
+                  {this.props.message('route.authority.reviewAction')}
                 </Button>
               }
               secondary={
-                <TroubleshootAction
-                  request={routeFailureTroubleshootRequest(this.state.error)}
-                >
-                  {this.props.message('route.troubleshootAction')}
-                </TroubleshootAction>
+                <Button variant="secondary" onClick={this.retry}>
+                  {this.props.message('route.retryAction')}
+                </Button>
               }
+              overflow={[
+                {
+                  key: 'troubleshoot',
+                  label: this.props.message('route.troubleshootAction'),
+                  onSelect: () =>
+                    requestTroubleshoot(
+                      routeFailureTroubleshootRequest(this.state.error),
+                    ),
+                },
+              ]}
             />
           }
         />
       );
     }
-    return this.props.children;
+    return (
+      <ErrorState
+        title={this.props.message('route.generic.title')}
+        description={this.props.message('route.generic.description')}
+        action={
+          <ActionRow
+            overflowLabel={this.props.message('route.moreActions')}
+            primary={
+              <Button variant="primary" onClick={this.retry}>
+                {this.props.message('route.retryAction')}
+              </Button>
+            }
+            secondary={
+              <TroubleshootAction
+                request={routeFailureTroubleshootRequest(this.state.error)}
+              >
+                {this.props.message('route.troubleshootAction')}
+              </TroubleshootAction>
+            }
+          />
+        }
+      />
+    );
   }
 }
 
@@ -246,31 +261,34 @@ function RouteViewPending({
     routeTransitionStore.setPending(surfaceId);
     return () => routeTransitionStore.clearPending(surfaceId);
   }, [surfaceId]);
-  if (pending === 'loading') return <>{body}</>;
+  if (pending === 'loading')
+    return <LocalizedFallback>{body}</LocalizedFallback>;
   const reviewConnection = stationUnavailable || !online;
   return (
-    <ErrorState
-      className="route-pending-recovery"
-      title={
-        reviewConnection
-          ? message('route.pending.connectionTitle')
-          : message('route.pending.title')
-      }
-      action={
-        <Button
-          variant="primary"
-          onClick={
-            reviewConnection
-              ? () => openConnectionsModal()
-              : () => window.location.reload()
-          }
-        >
-          {reviewConnection
-            ? message('route.authority.reviewAction')
-            : message('route.chunk.action')}
-        </Button>
-      }
-    />
+    <LocalizedFallback>
+      <ErrorState
+        className="route-pending-recovery"
+        title={
+          reviewConnection
+            ? message('route.pending.connectionTitle')
+            : message('route.pending.title')
+        }
+        action={
+          <Button
+            variant="primary"
+            onClick={
+              reviewConnection
+                ? () => openConnectionsModal()
+                : () => window.location.reload()
+            }
+          >
+            {reviewConnection
+              ? message('route.authority.reviewAction')
+              : message('route.chunk.action')}
+          </Button>
+        }
+      />
+    </LocalizedFallback>
   );
 }
 

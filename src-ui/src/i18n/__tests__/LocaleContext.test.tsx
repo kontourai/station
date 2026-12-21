@@ -16,8 +16,11 @@ import {
   SETTINGS_CATALOG,
   settingsRow,
 } from '../../views/settings/settings-catalog';
+import ar from '../catalog.ar';
 import { enUSCatalog } from '../catalog.en-US';
 import { enXACatalog } from '../catalog.en-XA';
+import es from '../catalog.es';
+import ja from '../catalog.ja';
 import { compareStrings, formatDate, formatNumber } from '../formatters';
 import {
   type LocaleContextValue,
@@ -25,6 +28,7 @@ import {
   resolveDevelopmentLocale,
   useLocale,
 } from '../LocaleContext';
+import type { Translation } from '../language';
 
 const execFile = promisify(execFileCallback);
 const PSEUDO_BUILD_MARKER = 'station-pseudo-locale-f2d6d755';
@@ -39,6 +43,39 @@ function MessageProbe() {
 }
 
 describe('i18n foundation', () => {
+  test.each([
+    ['es', es],
+    ['ja', ja],
+    ['ar', ar],
+  ] as const)(
+    '%s keeps named substitutions intact across shell and Settings messages',
+    (_locale, translation: Translation) => {
+      const placeholders = (value: string) =>
+        value.match(/\{[^}]+\}/g)?.sort() ?? [];
+      for (const [key, text] of Object.entries(enUSCatalog)) {
+        const translated =
+          translation.messages[key as keyof typeof enUSCatalog];
+        expect(translated.trim()).not.toBe('');
+        expect(placeholders(translated)).toEqual(placeholders(text));
+      }
+      for (const key of Object.keys(
+        translation.settings,
+      ) as (keyof Translation['settings'])[]) {
+        const translated = translation.settings[key];
+        const values = Object.fromEntries(
+          placeholders(translated).map((token) => [token.slice(1, -1), token]),
+        );
+        const original = formatSettingsMessage(
+          key,
+          { locale: 'en-US' },
+          values,
+        );
+        expect(translated.trim()).not.toBe('');
+        expect(placeholders(translated)).toEqual(placeholders(original));
+      }
+    },
+  );
+
   test('keeps the generated pseudo catalog in exact key parity with English', () => {
     expect(Object.keys(enXACatalog).sort()).toEqual(
       Object.keys(enUSCatalog).sort(),
@@ -64,21 +101,29 @@ describe('i18n foundation', () => {
 
   test('formats lazy Settings fragments from actual catalog ids and preserves substitutions', () => {
     for (const entry of SETTINGS_CATALOG) {
-      expect(localizedSettingsTargetLabel(entry.id, 'en-US')).toBe(
+      expect(localizedSettingsTargetLabel(entry.id, { locale: 'en-US' })).toBe(
         settingsRow(entry.id).title,
       );
     }
 
     const rawTarget = 'Terminal shell';
     expect(
-      formatSettingsMessage('paletteTitle', 'en-XA', { target: rawTarget }),
+      formatSettingsMessage(
+        'paletteTitle',
+        { locale: 'en-XA' },
+        { target: rawTarget },
+      ),
     ).toContain(rawTarget);
     expect(
-      formatSettingsMessage('paletteTitle', 'en-XA', { target: rawTarget }),
+      formatSettingsMessage(
+        'paletteTitle',
+        { locale: 'en-XA' },
+        { target: rawTarget },
+      ),
     ).not.toContain('Ŧēřḿīñàľ');
-    expect(() => formatSettingsMessage('paletteTitle', 'en-US')).toThrow(
-      /Missing named message placeholder/,
-    );
+    expect(() =>
+      formatSettingsMessage('paletteTitle', { locale: 'en-US' }),
+    ).toThrow(/Missing named message placeholder/);
   });
 
   test('interpolates exact named placeholders with type-enforced callsites', () => {
