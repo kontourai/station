@@ -104,9 +104,11 @@ export function liftRetiredPreviewChoice(
     settingKey,
     async (saved) => {
       if (saved === true)
-        await configLoader.mutateAppConfig((current) =>
-          current[settingKey] === undefined ? { [settingKey]: true } : {},
-        );
+        await configLoader.mutateAppConfig((current) => {
+          const update: Partial<AppConfig> = {};
+          if (current[settingKey] === undefined) update[settingKey] = true;
+          return update;
+        });
     },
   );
 }
