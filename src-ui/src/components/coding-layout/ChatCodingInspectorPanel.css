@@ -316,7 +316,7 @@
 }
 
 .chat-inspector__repository {
-  font-size: var(--k-text-xs);
+  font-size: var(--st-meta);
 }
 
 .chat-inspector__ci {

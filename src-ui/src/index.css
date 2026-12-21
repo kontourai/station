@@ -5528,9 +5528,9 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
       input[type="tel"],
       input[type="number"],
       input[type="time"],
-      select:not([multiple])
-    ),
-  textarea:not([readonly]) {
+      select:not([multiple]),
+      textarea:not([readonly])
+    ) {
     font-size: max(var(--st-field-floor), var(--st-heading));
   }
 
