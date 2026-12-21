@@ -7,6 +7,7 @@ import {
   useUpdateACPConnectionMutation,
 } from '@kontourai/station-sdk';
 import { useState } from 'react';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import {
   useACPConnectionProbeStatuses,
   useACPConnections,
@@ -46,23 +47,35 @@ export function useACPConnectionSetupOwner(): Pick<
   const [firstContactPending, setFirstContactPending] = useState(false);
   const { data: probeStatuses, dataUpdatedAt: probeStatusesUpdatedAt } =
     useACPConnectionProbeStatuses(firstContactPending);
-  const create = useCreateACPConnectionMutation();
-  const install = useInstallACPConnectionRegistryEntryMutation();
-  const update = useUpdateACPConnectionMutation();
-  const check = useCheckACPConnectionMutation();
+  const requestScope = useHostRequestAuthorityScope();
+  function requireAccess() {
+    if (!requestScope?.isCurrent())
+      throw new Error('Your access changed. Reopen the engine list.');
+  }
+  const create = useCreateACPConnectionMutation({ requestScope });
+  const install = useInstallACPConnectionRegistryEntryMutation({
+    requestScope,
+  });
+  const update = useUpdateACPConnectionMutation({ requestScope });
+  const check = useCheckACPConnectionMutation({ requestScope });
   return {
     connections,
     createPending: create.isPending,
     installPending: install.isPending,
     connectionQueryError: isError ? error : undefined,
     connectionQueryFetching: isFetching,
-    onAdd: (draft: ACPConnectionDraft) =>
-      create.mutateAsync({ ...draft, args: draft.args ?? undefined }),
-    onInstallRegistryEntry: (id, confirmCommand) =>
-      install.mutateAsync(confirmCommand ? { id, confirmCommand } : id),
-    onRefreshConnections: refetch,
+    onAdd: (draft: ACPConnectionDraft) => {
+      requireAccess();
+      return create.mutateAsync({ ...draft, args: draft.args ?? undefined });
+    },
+    onInstallRegistryEntry: (id, confirmCommand) => {
+      requireAccess();
+      return install.mutateAsync(confirmCommand ? { id, confirmCommand } : id);
+    },
+    onRefreshConnections: () => requestScope?.isCurrent() && refetch(),
     // Edit setup saves through PUT, which re-probes and registers on success.
     onUpdate: (id: string, draft: ACPConnectionDraft) => {
+      requireAccess();
       const args = normalizeACPArgs(splitACPArgs(draft.args ?? ''));
       return update.mutateAsync({
         id,
@@ -81,7 +94,10 @@ export function useACPConnectionSetupOwner(): Pick<
         },
       });
     },
-    onCheck: (id: string) => check.mutateAsync(id),
+    onCheck: (id: string) => {
+      requireAccess();
+      return check.mutateAsync(id);
+    },
     probeStatuses,
     probeStatusesUpdatedAt,
     onFirstContactPendingChange: setFirstContactPending,

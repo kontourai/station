@@ -231,8 +231,8 @@ function EngineRow({
   onAdd: (row: EngineRowModel) => void;
   policyLocked: boolean;
 }) {
-  const reconnect = useReconnectACPConnectionMutation();
-  const recheck = useTestAgentConnectionMutation();
+  const reconnect = useReconnectACPConnectionMutation({ requestScope: scope });
+  const recheck = useTestAgentConnectionMutation({ requestScope: scope });
   const { setEnabled, pendingId, error } = useSetEngineEnabled();
   const policyReasonId = useId();
   const policyReason = row.policy
@@ -316,13 +316,13 @@ function EngineRow({
             {retry && (
               <Button
                 size="sm"
-                disabled={pending}
+                disabled={pending || !scope}
                 aria-label={`Retry check, ${row.name}`}
-                onClick={() =>
-                  retry === 'acp'
-                    ? reconnect.mutate(row.id)
-                    : row.connection && recheck.mutate(row.connection.id)
-                }
+                onClick={() => {
+                  if (!scope?.isCurrent()) return;
+                  if (retry === 'acp') reconnect.mutate(row.id);
+                  else if (row.connection) recheck.mutate(row.connection.id);
+                }}
               >
                 {pending ? 'Checking…' : 'Retry check'}
               </Button>

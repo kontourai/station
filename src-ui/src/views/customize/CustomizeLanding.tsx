@@ -25,6 +25,7 @@ import { destinationIcon } from '../../components/project-sidebar/nav-items';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState } from '../../components/state';
 import { useAgents, useAgentsLoaded } from '../../contexts/AgentsContext';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import {
   useNavigation,
   useNavigationActions,
@@ -105,7 +106,8 @@ function CheckButton({
 
 function EngineCheck({ id, label, words, route }: ProblemFixProps) {
   const connections = useACPConnectionsQuery();
-  const reconnect = useReconnectACPConnectionMutation();
+  const requestScope = useHostRequestAuthorityScope();
+  const reconnect = useReconnectACPConnectionMutation({ requestScope });
   // An unreadable list is not "this engine is not ACP": say so, with the
   // read's own Retry, rather than sending the person somewhere else.
   if (connections.isError)
@@ -132,7 +134,10 @@ function EngineCheck({ id, label, words, route }: ProblemFixProps) {
     );
   // Only an engine added as an ACP connection can be re-probed from here; any
   // other engine's check is on its own page.
-  if (!connections.data.some((connection) => connection.id === id))
+  if (
+    !requestScope ||
+    !connections.data.some((connection) => connection.id === id)
+  )
     return (
       <InlineLink to={route} label={`${label}, ${words}`}>
         {label}
@@ -144,7 +149,9 @@ function EngineCheck({ id, label, words, route }: ProblemFixProps) {
       words={words}
       pending={reconnect.isPending}
       failed={reconnect.isError}
-      run={() => reconnect.mutate(id)}
+      run={() => {
+        if (requestScope.isCurrent()) reconnect.mutate(id);
+      }}
     />
   );
 }

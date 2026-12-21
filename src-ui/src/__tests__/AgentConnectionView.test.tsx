@@ -4172,46 +4172,60 @@ describe('AgentConnectionView', () => {
     expect(clearMutate).toHaveBeenCalledWith('claude');
   });
 
-  test('removing a connected ACP engine requires confirmation and names affected Agents', async () => {
-    removeAcp.mutate.mockClear();
-    connectionQueryData = {
-      id: 'agy',
-      kind: 'agent',
-      type: 'acp',
-      name: 'Antigravity',
-      enabled: true,
-      status: 'ready',
-      capabilities: [],
-      prerequisites: [],
-      config: { icon: 'brand:antigravity' },
-      setup: { state: 'ready', detected: true, configured: true },
-    };
-    acpBridgeConnections = [{ id: 'agy', name: 'Antigravity' }];
-    await render(
-      <AgentConnectionView
-        selectedRuntimeId="agy"
-        onNavigate={vi.fn()}
-        agents={[
-          {
-            slug: agentId('drafting'),
-            name: 'Drafting',
-            execution: { agentConnectionId: engineConnectionId('agy') },
-          },
-        ]}
-      />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Manage Antigravity' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove engine' }));
-    const confirmation = screen.getByRole('alertdialog', {
-      name: 'Remove Antigravity?',
-    });
-    expect(confirmation.textContent).toContain('Drafting');
-    expect(removeAcp.mutate).not.toHaveBeenCalled();
-    fireEvent.click(
-      within(confirmation).getByRole('button', { name: 'Remove' }),
-    );
-    expect(removeAcp.mutate).toHaveBeenCalledWith('agy');
-  });
+  test.each([true, false])(
+    'removing a connected ACP engine requires confirmation and names affected Agents (current access %s)',
+    async (current) => {
+      removeAcp.mutate.mockClear();
+      connectionQueryData = {
+        id: 'agy',
+        kind: 'agent',
+        type: 'acp',
+        name: 'Antigravity',
+        enabled: true,
+        status: 'ready',
+        capabilities: [],
+        prerequisites: [],
+        config: { icon: 'brand:antigravity' },
+        setup: { state: 'ready', detected: true, configured: true },
+      };
+      acpBridgeConnections = [{ id: 'agy', name: 'Antigravity' }];
+      await render(
+        <AgentConnectionView
+          selectedRuntimeId="agy"
+          onNavigate={vi.fn()}
+          agents={[
+            {
+              slug: agentId('drafting'),
+              name: 'Drafting',
+              execution: { agentConnectionId: engineConnectionId('agy') },
+            },
+          ]}
+        />,
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Manage Antigravity' }),
+      );
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Remove engine' }));
+      const confirmation = screen.getByRole('alertdialog', {
+        name: 'Remove Antigravity?',
+      });
+      expect(confirmation.textContent).toContain('Drafting');
+      expect(removeAcp.mutate).not.toHaveBeenCalled();
+      const access = vi
+        .spyOn(operatorScope, 'isCurrent')
+        .mockReturnValue(current);
+      try {
+        fireEvent.click(
+          within(confirmation).getByRole('button', { name: 'Remove' }),
+        );
+        if (current)
+          expect(removeAcp.mutate).toHaveBeenCalledExactlyOnceWith('agy');
+        else expect(removeAcp.mutate).not.toHaveBeenCalled();
+      } finally {
+        access.mockRestore();
+      }
+    },
+  );
 
   test('credential recovery is manual-first, safely exposes credential entry labels, and requires explicit enrollment', async () => {
     connectionQueryData = {

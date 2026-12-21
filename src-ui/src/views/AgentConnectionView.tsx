@@ -174,12 +174,31 @@ function EngineHeader({
   return null;
 }
 
-export function AgentConnectionView({
+export function AgentConnectionView(props: AgentConnectionViewProps) {
+  const hostScope = useHostRequestAuthorityScope();
+  // A command draft, repair or confirmation belongs to one Station account.
+  return (
+    <EngineConnectionPage
+      key={JSON.stringify([
+        hostScope?.apiBase,
+        hostScope?.authorityKey,
+        props.selectedRuntimeId,
+      ])}
+      {...props}
+      hostScope={hostScope}
+    />
+  );
+}
+
+function EngineConnectionPage({
+  hostScope,
   selectedRuntimeId,
   addChoiceId,
   agents = [],
   onNavigate,
-}: AgentConnectionViewProps) {
+}: AgentConnectionViewProps & {
+  hostScope: ReturnType<typeof useHostRequestAuthorityScope>;
+}) {
   const [error, setError] = useState<string | null>(null);
   /**
    * The section frame owns this section's single add action (design P3), and
@@ -299,14 +318,17 @@ export function AgentConnectionView({
   } | null>(null);
 
   function finishRemove(id: string) {
+    if (!hostScope?.isCurrent()) return;
     setRemoving(null);
     if (id === selectedRuntimeId) onNavigate({ type: 'connections-engines' });
   }
 
   const removeAgent = useDeleteAgentConnectionMutation({
+    requestScope: hostScope,
     onSuccess: (_result, id) => finishRemove(id),
   });
   const removeAcp = useDeleteACPConnectionMutation({
+    requestScope: hostScope,
     onSuccess: (_result, id) => finishRemove(id),
   });
   const removePending = removeAcp.isPending || removeAgent.isPending;
@@ -315,19 +337,24 @@ export function AgentConnectionView({
     (agent) => form !== null && agent.execution?.agentConnectionId === form.id,
   );
 
-  const testMutation = useSmokeAgentConnectionMutation();
+  const testMutation = useSmokeAgentConnectionMutation({
+    requestScope: hostScope,
+  });
 
   // Retry the saved ACP connection, including one without a live probe.
   // Native engines retain their own connection check.
   const { data: acpBridgeConnections } = useACPConnections();
   const reconnectMutation = useReconnectACPConnectionMutation({
+    requestScope: hostScope,
     onSuccess: () => {
+      if (!hostScope?.isCurrent()) return;
       setError(null);
       // The engine's readiness travels through the engine-connections
       // projection, not the ACP status query the mutation invalidates.
       void refetchRuntimes();
     },
     onError: (mutationError: Error) => {
+      if (!hostScope?.isCurrent()) return;
       setError(describeStationFailure(mutationError).body);
       // A failed check changed the engine's readiness too; re-read it so the
       // status beside this message does not keep saying Ready.
@@ -338,7 +365,6 @@ export function AgentConnectionView({
     ? (acpBridgeConnections?.find((entry) => entry.id === form.id) ?? null)
     : null;
   const selectedAcpConnectionId = selectedAcpConnection?.id ?? null;
-  const hostScope = useHostRequestAuthorityScope();
   const updateAcp = useUpdateACPConnectionMutation({ requestScope: hostScope });
   // The sign-in options are read by the sign-in check, not by the reconnect:
   // Retry check asks for both, so the line under it that says the options
@@ -348,8 +374,9 @@ export function AgentConnectionView({
     hostScope as NonNullable<typeof hostScope>,
   );
   const retryEngineCheck = (id: string) => {
+    if (!hostScope?.isCurrent()) return;
     reconnectMutation.mutate(id);
-    if (hostScope) signInCheck.mutate();
+    signInCheck.mutate();
   };
   const queryClient = useQueryClient();
   const save = useSaveAgentConnectionMutation({ requestScope: hostScope });
@@ -368,7 +395,11 @@ export function AgentConnectionView({
   }, [activeCommit]);
 
   const controlsDisabled =
-    saving || switchingId !== null || removePending || runtimeReadFailed;
+    !hostScope ||
+    saving ||
+    switchingId !== null ||
+    removePending ||
+    runtimeReadFailed;
   const pageCommitPending = useRef(false);
 
   async function saveField(
@@ -708,7 +739,6 @@ export function AgentConnectionView({
     return (
       <div className="engine-setup-flow page-measure">
         <EngineAddFlow
-          key={hostScope?.authorityKey}
           initialChoiceId={addChoiceId}
           catalogPending={catalogPending || registryPending}
           catalogError={catalogError ?? registryError}
@@ -1044,11 +1074,6 @@ export function AgentConnectionView({
                         managementOnly
                       >
                         <AppHomeProfileField
-                          key={JSON.stringify([
-                            hostScope?.apiBase,
-                            hostScope?.authorityKey,
-                            form.id,
-                          ])}
                           connectionId={form.id}
                           engineLabel={
                             engineDisplayLabel(
@@ -1117,6 +1142,7 @@ export function AgentConnectionView({
             onCancel={() => setCheckOpen(false)}
             onConfirm={() => {
               setCheckOpen(false);
+              if (!hostScope?.isCurrent() || testMutation.isPending) return;
               testMutation.mutate({
                 id: engineConnectionId(form.id),
                 confirmed: true,
@@ -1198,6 +1224,7 @@ export function AgentConnectionView({
         variant="danger"
         onConfirm={() => {
           if (!removing || removePending) return;
+          if (!hostScope?.isCurrent()) return setRemoving(null);
           if (removing.acp) removeAcp.mutate(removing.id);
           else removeAgent.mutate(removing.id);
         }}
