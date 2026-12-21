@@ -229,7 +229,12 @@ function runtimeFor(home: string, settings: SavedSettings) {
   runtime.stationEnvironmentId = 'env-consumer';
   runtime.configLoader = {
     getProjectHomeDir: () => home,
-    readAppConfigSync: () => ({ ...settings }),
+    readAppConfigSync: () => ({
+      defaultModel: '',
+      invokeModel: '',
+      structureModel: '',
+      ...settings,
+    }),
   };
   runtime.actionOperations = new ActionOperationService(
     new FileActionOperationStore(join(home, 'operations')),
