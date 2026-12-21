@@ -106,6 +106,7 @@ import { captureExecutionWorkspaceBinding } from '../orchestration/execution-wor
 import type { OrchestrationService } from '../orchestration/orchestration-service.js';
 import type { SessionOwnerStamp } from '../orchestration/session-owner-attribution.js';
 import { createIsolatedTaskSearch } from '../search/isolated-task-search.js';
+import { taskBelongsToProject } from './project-local-id.js';
 import { ProjectResourceResolver } from './project-resource-resolver.js';
 import type { ProjectService } from './project-service.js';
 import {
@@ -2426,6 +2427,14 @@ export class TaskGraphService {
     return tasks
       .filter((task) => !projectId || task.projectId === projectId)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
+  countProjectTasks(projectRefs: readonly string[]): number {
+    let count = 0;
+    for (const task of this.readStore().tasks) {
+      if (taskBelongsToProject(task, projectRefs)) count++;
+    }
+    return count;
   }
 
   /** One validated read. The caller must authorize each Task and chat before projection. */
