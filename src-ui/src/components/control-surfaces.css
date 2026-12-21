@@ -1466,8 +1466,12 @@
 
 @media (max-width: 480px) {
   /* A pane keeps its Project link and page title in the same toolbar row.
-     Side by side at 390px they both truncate, even for “Work Board”. */
-  header.app-toolbar .app-toolbar__breadcrumb.app-toolbar__breadcrumb--pane {
+     Stack only the loaded pair. The fallback needs room beside its name
+     for the full Reload target. */
+  .app-toolbar
+    .app-toolbar__breadcrumb.app-toolbar__breadcrumb--pane:has(
+      > .app-toolbar__breadcrumb-link
+    ) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
