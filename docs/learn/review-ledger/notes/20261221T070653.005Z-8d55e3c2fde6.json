@@ -1,0 +1,11 @@
+{
+  "revision": "dcf47e979a2fc67a6a48cde9e4da15c8cebf5dc1",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the module map, runtime and native recovery guidance against the bootstrap and CLI. The private connection notice points to station open for instructions. The identity and mount checks, retry behavior and refusal to use a retired sign-in remain unchanged. No signed platform claim.","inputs":["src-ui/src/platform/native/bundledLocalProfileBootstrap.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Reviewed the module map, runtime and native recovery guidance against the bootstrap and CLI. The private connection notice points to station open for instructions. The identity and mount checks, retry behavior and refusal to use a retired sign-in remain unchanged. No signed platform claim.","inputs":["src-ui/src/platform/native/bundledLocalProfileBootstrap.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Reviewed the module map, runtime and native recovery guidance against the bootstrap and CLI. The private connection notice points to station open for instructions. The identity and mount checks, retry behavior and refusal to use a retired sign-in remain unchanged. No signed platform claim.","inputs":["src-ui/src/platform/native/bundledLocalProfileBootstrap.ts"]}
+  ]
+}
