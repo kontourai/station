@@ -215,12 +215,16 @@ account identity and unexpired cookies. Another Station identity or a missing
 authority secret for an existing account store is refused. Preserve that whole
 private directory under the Station home backup/recovery procedure.
 
-### Member passkeys (Feature Preview)
+<a id="member-passkeys-feature-preview"></a>
+
+### Member passkeys
 
 Invited people can use passkeys instead of, or as well as, a password
 ([#4303](https://github.com/kontourai/station/issues/4303)). This is the
-**Member passkeys** Station-wide Feature Preview, off by default: turn it on in
-Settings → Feature previews. With it on:
+**Member passkeys** Station setting (`memberPasskeys`), off by default: turn it
+on in Settings → Advanced → Host options. Only the operator in person can
+change it. It replaced a Feature Preview of the same name on 2026-12-21; a
+Station whose saved preview choice was on starts with it on. With it on:
 
 - **Join.** Choose **Create an account**, enter a username and select
   **Passkey**. Station checks the invitation when the passkey request starts
@@ -263,8 +267,8 @@ Member passkeys are not operator passkeys. They live in the account store, while
 passkey only ever creates an ordinary account session, which carries no operator
 authority.
 
-Turning the preview off withdraws the passkey options from the sign-in page and
-refuses every passkey request with `feature_preview_disabled`. Stored passkeys
+Turning the setting off withdraws the passkey options from the sign-in page and
+refuses every passkey request with `404` and `code: "setting_disabled"`. Stored passkeys
 and sessions stay; a passkey-only member then needs a recovery link to set a
 password. Native-app sign-in (relay enrollment) still uses username and
 password.

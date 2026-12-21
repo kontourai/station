@@ -279,7 +279,7 @@ do not undo an external effect already invoked.
 
 `local-account-runtime.ts` composes the built-in username/password provider, private
 persistent signing authority and real Project enrollment eligibility. With the
-Member passkeys Feature Preview on, `local-account-passkeys.ts` adds member
+`memberPasskeys` setting on, `local-account-passkeys.ts` adds member
 passkeys through Better Auth's passkey plugin, with Station deciding the account
 for each ceremony; while it is off, `DeploymentAuthenticationService.describe()`
 withholds the passkey operations and the provider refuses them.

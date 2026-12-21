@@ -80,10 +80,7 @@ import {
   principalKey,
   UnattendedGrantStore,
 } from '../../services/agents/unattended-grant-store.js';
-import {
-  FeaturePreviewNotOfferedError,
-  type FeaturePreviewRegistry,
-} from '../../services/feature-previews/feature-preview-registry.js';
+import type { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   type AccountSharingRecord,
   accountSharingSettingPath,
@@ -2597,6 +2594,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     type Internals = {
       localAccounts?: LoadedLocalAccounts;
       featurePreviews: FeaturePreviewRegistry;
+      configLoader: Pick<ConfigLoader, 'updateAppConfig'>;
       deploymentAuthentication?: unknown;
       projectMembership?: {
         service: Pick<ProjectMembershipService, 'mayRegister'>;
@@ -2672,7 +2670,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       ).toBeDefined();
     });
 
-    it('stored sharing passes the live member-passkey preview into the actual account provider', async () => {
+    it('stored sharing passes the live memberPasskeys setting into the actual account provider', async () => {
       home = await createSchemaHome('station-sharing-member-passkeys-');
       stageAccountSharingChange(home, { enabled: true, publicOrigin });
       armStagedAccountSharingChange(home);
@@ -2687,7 +2685,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
             (endpoint) => endpoint.operation === 'passkey-sign-in',
           );
       expect(offered()).toBe(false);
-      await internals().featurePreviews.setEnabled('member-passkeys', true);
+      await internals().configLoader.updateAppConfig({ memberPasskeys: true });
       expect(offered()).toBe(true);
       const options = () =>
         accounts.service.handle(
@@ -2706,7 +2704,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       expect(await enabled.json()).toMatchObject({
         data: { options: { rpId: 'localhost', challenge: expect.any(String) } },
       });
-      await internals().featurePreviews.setEnabled('member-passkeys', false);
+      await internals().configLoader.updateAppConfig({ memberPasskeys: false });
       expect(offered()).toBe(false);
       expect((await options()).status).toBe(404);
     });

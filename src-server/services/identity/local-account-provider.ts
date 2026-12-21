@@ -29,10 +29,10 @@ import {
   createOidcAccountSubject,
   type LocalAccountOidcProvider,
 } from './local-account-oidc.js';
+import { retiredPreviewSettingRefusal } from '../feature-previews/retired-preview-choices.js';
 import {
   createMemberPasskeys,
   MEMBER_PASSKEY_ENDPOINTS,
-  MEMBER_PASSKEYS_PREVIEW_ID,
 } from './local-account-passkeys.js';
 
 export interface LocalAccountEmail {
@@ -759,7 +759,7 @@ export async function createLocalAccountProvider(
       }
       return resolveSession(current);
     }
-    /** Member passkeys, refused while their Feature Preview is off. */
+    /** Member passkeys, refused while the `memberPasskeys` setting is off. */
     async function handleMemberPasskey(
       passkeys: NonNullable<typeof memberPasskeys>,
       path: string,
@@ -767,15 +767,11 @@ export async function createLocalAccountProvider(
     ): Promise<Response> {
       if (!features.memberPasskeys?.())
         return Response.json(
-          {
-            success: false,
-            error:
-              'Enable Member passkeys in Settings → Advanced → Feature previews.',
-            code: 'feature_preview_disabled',
-            previewId: MEMBER_PASSKEYS_PREVIEW_ID,
-            settingsPath:
-              '/settings?view=feature-previews&highlight=feature-previews',
-          },
+          retiredPreviewSettingRefusal(
+            'memberPasskeys',
+            'Member passkeys',
+            'Advanced → Host options',
+          ),
           { status: 404 },
         );
       return passkeys.handle(path, request, {
