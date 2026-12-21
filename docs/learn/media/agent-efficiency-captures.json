@@ -134,7 +134,7 @@
     ]
   },
   "usageCapture": {
-    "capturedRevision": "1f01fbcfbc611b81a76c5f5b406c9a4bec514116",
+    "capturedRevision": "8d99e850567d7ffe909c61cefa3658c0068ed39a",
     "harness": "Temporary Playwright harness in Chromium with an isolated Station and the production UI. Open Usage across Stations in Profile, group by provider for 14 days and turn off estimates. Supply a partial Station with one of two turns reporting usage, 120 input tokens, 38 output tokens, one completed Task, 0.37 USD reported cost and an empty receipt page. Capture the section in the light desktop view. Both themes were inspected at both widths. Phone tables scroll within the panel.",
     "viewports": [
       "390x844 touch",
@@ -143,7 +143,7 @@
     "sourceFiles": [
       {
         "path": "src-ui/src/components/usage-stats/UsageRollupPanel.tsx",
-        "sha256": "bf9fb1e85865a9f8180723a54b06713d375e689c8649cab26c377ca88587e2c3"
+        "sha256": "1eb670e9bc4dcc94d84f40cc22fd6ae9c155b118e1356f9fef9523c9b393b6bf"
       },
       {
         "path": "src-ui/src/components/usage-stats/UsageRollupPanel.css",
@@ -186,7 +186,7 @@
     },
     {
       "path": "agent-efficiency-usage.png",
-      "sha256": "e6814b6e31875b97f99e7eba956209b50630afcb20ea70fe48a5d68cb058a2cc"
+      "sha256": "4b7a13c70abcbe54d88b2faff06465906a0274869f5c468774a433bced0fc32b"
     }
   ]
 }
