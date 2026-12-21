@@ -103,6 +103,14 @@ const TRANSITIONAL_PREVIEWS = [
     enabled: true,
     transitional: true,
   },
+  {
+    id: 'project-sharing-setting',
+    label: 'Project sharing setting',
+    description:
+      'Now part of Station, so it stays on. The operator turns sharing on in Settings → System.',
+    enabled: true,
+    transitional: true,
+  },
 ] as const;
 
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */

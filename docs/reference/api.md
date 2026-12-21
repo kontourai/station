@@ -10964,7 +10964,7 @@ state before staging and requesting a handoff. Responses are
 | Status | `code` | When |
 | --- | --- | --- |
 | 403 | `operator_required` | The caller is not the Station operator. |
-| 404 | `feature_preview_disabled` | The `project-sharing-setting` preview is off. |
+| 404 | `feature_preview_disabled` | An older Station whose `project-sharing-setting` preview is off. |
 | 400 | `invalid_request` | The body is malformed, too large or has another field. |
 | 400 | `origin_not_offered` | `publicOrigin` is not a selectable offered origin. |
 | 409 | `set_by_deployment` | Deployment variables decide; the message names them. |

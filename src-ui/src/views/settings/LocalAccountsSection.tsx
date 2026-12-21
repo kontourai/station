@@ -51,8 +51,8 @@ function SignInSetup() {
         retrying={previews.isFetching}
       />
     );
-  if (!preview) return <p>Local accounts are off on this Station.</p>;
-  if (preview.enabled) return null;
+  // Only an older host still lists the preview, and only off needs a step.
+  if (!preview || preview.enabled) return null;
   return (
     <PreviewRow
       preview={{

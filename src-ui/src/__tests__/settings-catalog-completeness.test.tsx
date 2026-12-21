@@ -519,16 +519,18 @@ vi.mock('@kontourai/station-sdk', async () => {
               },
             ]
           : []),
+        // A current host no longer lists the retired sharing preview; an
+        // older one lists it off and refuses the sharing route.
         ...(projectSharingPreviewEnabled
-          ? [
+          ? []
+          : [
               {
                 id: 'project-sharing-setting',
                 label: 'Project sharing setting',
                 description: 'Show project sharing setup.',
-                enabled: true,
+                enabled: false,
               },
-            ]
-          : []),
+            ]),
         ...(storagePreviewEnabled
           ? [
               {
@@ -2771,7 +2773,7 @@ describe('settings catalog completeness', () => {
     expect(screen.getByText('Available in the desktop app.')).toBeTruthy();
   });
 
-  test('a sharing highlight with its Feature Preview off strips itself as unavailable', async () => {
+  test('a sharing highlight on an older host whose preview is off strips itself as unavailable', async () => {
     Element.prototype.scrollIntoView = vi.fn();
     window.history.replaceState(
       {},

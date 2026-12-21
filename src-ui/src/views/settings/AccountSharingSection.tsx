@@ -48,20 +48,20 @@ const UNAVAILABLE_LABEL: Record<
   'not-a-browser-origin': 'Not in ALLOWED_ORIGINS',
 };
 
-/** The Station-wide Feature Preview that offers this section. */
+/** The retired preview an older host still lists while this section is off. */
 export const ACCOUNT_SHARING_PREVIEW_ID = 'project-sharing-setting';
 const sharingRow = settingsRow('project-sharing');
 
 /**
  * #4305: Settings → System → Project sharing with local accounts. Operator
- * only; applying restarts the Station through its process supervisor. Shown
- * only while its Feature Preview is on; the server refuses otherwise too.
+ * only; applying restarts the Station through its process supervisor. Hidden
+ * on an older host whose preview is off, which refuses the route.
  */
 export function AccountSharingSection() {
   const authority = useHostRequestAuthorityScope();
   const previews = useFeaturePreviewsQuery();
-  const offered = previews.data?.some(
-    (preview) => preview.id === ACCOUNT_SHARING_PREVIEW_ID && preview.enabled,
+  const offered = previews.data?.every(
+    (preview) => preview.id !== ACCOUNT_SHARING_PREVIEW_ID || preview.enabled,
   );
   return authority && offered ? (
     <div {...sharingRow} tabIndex={-1}>

@@ -1587,7 +1587,6 @@ export class StationRuntime {
   private chatHostImages!: ChatHostImagesSetting;
   private memberPasskeysPreview!: FeaturePreviewSelector;
   /** #4305: gates the Settings control, not deployment configuration. */
-  private accountSharingSettingPreview!: FeaturePreviewSelector;
   /** #6048: absent in a hosted runtime, which never binds it. */
   private hostReachabilityPreview?: FeaturePreviewSelector;
   private codexBoundToolsPreview?: FeaturePreviewSelector;
@@ -2442,7 +2441,6 @@ export class StationRuntime {
       }
       this.composeChatHostImagesSetting();
       this.bindMemberPasskeysPreview();
-      this.bindAccountSharingSettingPreview();
       this.bindCoordinatorSessionPreview();
       // #6067: not offered on a hosted Station, where no session is given
       // the default tools; an unbound selector reads as off everywhere.
@@ -6367,7 +6365,6 @@ export class StationRuntime {
       deploymentAuthentication: this.deploymentAuthentication,
       localAccounts: this.localAccounts,
       accountSharing: () => this.accountSharingState(),
-      accountSharingPreview: this.accountSharingSettingPreview,
       ...(this.hostReachabilityPreview
         ? { hostReachabilityPreview: this.hostReachabilityPreview }
         : {}),
@@ -7075,21 +7072,6 @@ export class StationRuntime {
       label: 'Member passkeys',
       description:
         'Let invited people using Station accounts create an account, sign in and recover with passkeys at the configured sign-in address.',
-    });
-  }
-
-  /**
-   * #4305: the Settings control for Project sharing with local accounts. It
-   * gates the operator route and its section only. Deployment variables and
-   * an already committed stored choice keep working when it is off, so
-   * turning the preview off never signs invited people out.
-   */
-  private bindAccountSharingSettingPreview(): void {
-    this.accountSharingSettingPreview = this.featurePreviews.bind({
-      id: 'project-sharing-setting',
-      label: 'Project sharing setting',
-      description:
-        'Turn on Project sharing with local accounts from Settings → System. Applying it restarts Station.',
     });
   }
 

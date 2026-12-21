@@ -178,17 +178,16 @@ considered.
 ## Let people sign in to your Station
 
 Working alone? Leave accounts off. To invite people without a mail service,
-search Settings for **password** and open **Accounts and sign-in**.
+open **Settings → System → Project sharing with local accounts**. Your Station
+stays private until you apply a change.
 
-1. Select **Show setup** to enable the **Project sharing setting** preview.
-   This reveals the controls. Your Station stays private.
-2. Turn on **Project sharing with local accounts** and choose an HTTPS address
+1. Turn on **Project sharing with local accounts** and choose an HTTPS address
    your guests can reach. Skip addresses marked **Only people on this computer**
    when inviting someone on another device.
-3. Select **Review change**, then **Open review**. Confirm the restart on
+2. Select **Review change**, then **Open review**. Confirm the restart on
    the separate page. Wait for **On**. If saving stays unconfirmed, select
    **Check again** to check whether Station saved the change.
-4. Open **Project settings → People and access** and invite someone. They
+3. Open **Project settings → People and access** and invite someone. They
    choose a username and password, sign in and accept the invitation. Approve
    their browser separately. A Project invitation covers that Project's
    published work, including future publications.
@@ -723,7 +722,6 @@ removed, or kept for a stated reason
 | `delegation-grants` | Delegation grants | Manages operator grants for named delegations. | Grants can give children an additional checkout, network access, or full host access. |
 | `autopilot-mode` | Autopilot mode | Lets the operator arm bounded prompt-free execution for one chat tree or all of their interactive chats and attested spawned work, from **Settings → Security** or the **Autopilot** control in the chat composer. | Personal Stations only. Auto-allows routine approval prompts while keeping workspace confinement active, expires by time or on restart, and can be revoked anytime; automations, other users, managed policy ceilings, enforce-mode guardian denials and hard security blocks still hold. |
 | `security-posture` | Security posture and audit | Lets the operator [inspect live security settings and verified audit events](https://github.com/kontourai/station/blob/main/docs/reference/cli.md#security) with the CLI or HTTP API. | Each read verifies the full local log. Turning this off stops reads and leaves unattended grant auditing and revocation active. |
-| `project-sharing-setting` | Project sharing setting | Shows **Project sharing with local accounts** under **Settings → System**, where the Station operator turns on invitations with username and password accounts and picks the sign-in address. | Only the control is the preview. Applying restarts Station through its process supervisor. Turning the preview off keeps the saved choice in force; environment variables set by the deployment always win. See [deployment authentication](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#turn-it-on-from-settings). |
 | `project-coordination` | Project memory, models and usage | Adds memory notes and usage to Project settings and uses saved coordinator and Task model and effort settings. See [Project settings](#project-brief-memory-and-models). | Memory adds context tokens to the first turn. Turning the preview off keeps saved notes and model settings. |
 | `project-room-coordinator` | Coordinator in #general | Makes the Agent you ask in a Project's `#general` its coordinator: it answers, proposes Tasks on a card with **Start** and **Start all**, or sends your message to a running Task, and posts a link when each Task settles ([details](#coordinator-in-general)). Adds Project settings → **Coordinator**. | Each Task runs an agent and can spend model credits. Station enforces how many coordinator Tasks run at once, when they can start, and when guarded tools can open pull requests. Turning it off stops routing, starts and these refusals. Requires a personal Station with Project sharing and separate deployment sign-in disabled. |
 | `side-chats` | Side chats | Adds **Open a side chat** to the chat header's **More** menu, under **Continue elsewhere**, when **Chat workspace** is on and the chat has a finished reply. With **Chat workspace** off, use the composer's **+** menu. The side chat is an empty fork of the chat, opens in its place with a link back, and is nested under that chat in History ([details](getting-started.md#open-a-side-chat)). | A side chat's first message re-reads the text of the chat it was asked from (a very long chat in part), which costs about as much as that chat's history. Turning it off hides the entry points and lists side chats as ordinary chats, with nothing saying which chat they came from; none is deleted. |

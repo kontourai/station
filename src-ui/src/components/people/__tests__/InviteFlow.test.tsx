@@ -252,7 +252,7 @@ test('missing account sign-in keeps invitation creation disabled and offers Stat
       Response.json({
         success: true,
         data: String(url).endsWith('/api/feature-previews')
-          ? [{ id: 'project-sharing-setting', enabled: true }]
+          ? []
           : withoutSignIn,
       }),
     ),

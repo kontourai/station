@@ -463,19 +463,12 @@ describe('project guest administration over the production composition', () => {
       });
     }
 
-    // #4305: the real preview registry, with the sharing setting offered and on.
     const featurePreviews = new FeaturePreviewRegistry(homeDir, {
       debug() {},
       info() {},
       warn() {},
       error() {},
     } as never);
-    const accountSharingPreview = featurePreviews.bind({
-      id: 'project-sharing-setting',
-      label: 'Project sharing setting',
-      description: 'Fixture definition.',
-    });
-    await featurePreviews.setEnabled('project-sharing-setting', true);
     const graph = new TaskGraphService(homeDir, {
       resolveProjectWorkspace: () => undefined,
     });
@@ -496,7 +489,6 @@ describe('project guest administration over the production composition', () => {
           externalProvider: false,
         },
       }),
-      accountSharingPreview,
       featurePreviews,
       applicationSessions,
       storageAdapter: storage,

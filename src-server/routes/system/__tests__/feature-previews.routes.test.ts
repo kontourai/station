@@ -295,6 +295,7 @@ describe('feature preview routes', () => {
       'kept-worktree-sizes',
       'parallel-worktree',
       'project-pause-archive',
+      'project-sharing-setting',
     ]);
     expect(catalog).toMatchObject({
       success: true,

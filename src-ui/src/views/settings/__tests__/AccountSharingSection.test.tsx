@@ -19,9 +19,7 @@ const host = vi.hoisted(() => ({
   authorityKey: 'operator-one',
 }));
 const previews = vi.hoisted(() => ({
-  data: [{ id: 'project-sharing-setting', enabled: true }] as
-    | Array<{ id: string; enabled: boolean }>
-    | undefined,
+  data: [] as Array<{ id: string; enabled: boolean }> | undefined,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
   useFeaturePreviewsQuery: () => ({ data: previews.data }),
@@ -31,7 +29,7 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
 }));
 const clients: QueryClient[] = [];
 beforeEach(() => {
-  previews.data = [{ id: 'project-sharing-setting', enabled: true }];
+  previews.data = [];
   setClientCredentialResolver(() => ({
     origin: host.apiBase,
     requestAuthority: { ...host, isCurrent: () => true },
@@ -413,12 +411,11 @@ test('a caller that is not the operator is told so, and a refused apply shows it
   expect(await screen.findByText(/Try again in a moment/)).toBeTruthy();
 });
 
-test('the section is absent until its Feature Preview is on, and asks for nothing', async () => {
+test('the section is absent while previews load or on an older host whose preview is off, and asks for nothing', async () => {
   const fetch = vi.fn(async () => reply(off));
   vi.stubGlobal('fetch', fetch);
   for (const data of [
     undefined,
-    [],
     [{ id: 'project-sharing-setting', enabled: false }],
   ]) {
     previews.data = data;

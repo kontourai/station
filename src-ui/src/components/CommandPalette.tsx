@@ -2,6 +2,7 @@ import { isPendingAttentionItem } from '@kontourai/station-contracts/attention';
 import {
   useAgentsQuery,
   useAttentionQuery,
+  useFeaturePreviewsQuery,
   useMessageSearchQuery,
   usePersonalLayoutsQuery,
   usePluginsQuery,
@@ -254,6 +255,12 @@ export default function CommandPalette({
   // archive#3313: previewFlag-gated destinations (Developer, enabled previews)
   // appear here iff their flag is on — same set the sidebar filters with.
   const surfaceVisibilityFlags = useSurfaceVisibilityFlags();
+  // Older hosts refuse the sharing setting while their former
+  // `project-sharing-setting` preview is off.
+  const projectSharingSettingServed =
+    useFeaturePreviewsQuery().data?.every(
+      ({ id, enabled }) => id !== 'project-sharing-setting' || enabled,
+    ) === true;
   const initialProject = request?.projectId;
   const messagesOnly = request?.messagesOnly ?? false;
 
@@ -326,9 +333,7 @@ export default function CommandPalette({
           experimentalTrustEnabled: developerFeatures.trust,
           experimentalStationRoutesEnabled: stationRoutesEnabled,
           chatWorkspaceEnabled: chatWorkspace,
-          projectSharingSettingEnabled: surfaceVisibilityFlags.has(
-            'project-sharing-setting',
-          ),
+          projectSharingSettingEnabled: projectSharingSettingServed,
         },
         locale,
         navigate,
@@ -345,7 +350,7 @@ export default function CommandPalette({
       developerFeatures.trust,
       stationRoutesEnabled,
       chatWorkspace,
-      surfaceVisibilityFlags,
+      projectSharingSettingServed,
     ],
   );
   useEffect(() => {

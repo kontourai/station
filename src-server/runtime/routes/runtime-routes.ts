@@ -1602,8 +1602,6 @@ export interface ConfigureRuntimeRoutesContext {
   localAccounts?: LoadedLocalAccounts;
   /** #4305: Settings-controlled Project sharing; absent in embedders that do not offer it. */
   accountSharing?: () => import('../../routes/system/account-sharing-routes.js').AccountSharingRuntimeState;
-  /** #4305: the Feature Preview that offers that route. */
-  accountSharingPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   /** #6048: the Feature Preview behind Connect a device's reachability fix. */
   hostReachabilityPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   applicationSessions?: ApplicationSessionService;
@@ -11092,7 +11090,7 @@ export function configureRuntimeRoutes(
   );
   // #4305: the same operator authority as account administration above, so
   // any operator step-up added to that check applies here too.
-  if (context.accountSharing && context.accountSharingPreview) {
+  if (context.accountSharing) {
     const accountSharingState = context.accountSharing;
     const sharingIngressByRequest = new WeakMap<Request, string | null>();
     context.app.route(
@@ -11103,7 +11101,6 @@ export function configureRuntimeRoutes(
         requireOperator: (request) =>
           projectMembershipAuthority(request).operator(),
         state: accountSharingState,
-        preview: context.accountSharingPreview,
         origins: async (c) => {
           if (!sharingIngressByRequest.has(c.req.raw)) {
             sharingIngressByRequest.set(
