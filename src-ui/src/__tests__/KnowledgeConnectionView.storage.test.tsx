@@ -1,0 +1,196 @@
+/**
+ * @vitest-environment jsdom
+ */
+// Advanced storage over the real SDK hooks: what the form says while a save or
+// a test is refused, slow or out of date.
+
+import { _setApiBase } from '@kontourai/station-sdk';
+import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { KnowledgeConnectionView } from '../views/KnowledgeConnectionView';
+
+const authority = { apiBase: 'http://station.test', authorityKey: 'owner' };
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => authority,
+}));
+vi.mock('../contexts/ProjectsContext', () => ({
+  useScopedProjectsQuery: () => ({ data: [] }),
+}));
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: vi.fn() }),
+}));
+vi.mock('../hooks/useCloseShortcut', () => ({ useCloseShortcut: vi.fn() }));
+
+const SAVED = '/data/saved';
+let store: { id: string; config: { dataDir: string } };
+/** Saves and tests wait here until the case answers them. */
+let writes: Array<{
+  path: string;
+  body?: typeof store;
+  answer(status: number, body: unknown): Promise<void>;
+}>;
+let client: QueryClient;
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+beforeEach(async () => {
+  store = {
+    id: 'lancedb-builtin',
+    kind: 'model',
+    type: 'lancedb',
+    name: 'Built-in Vector Store',
+    enabled: true,
+    capabilities: ['vectordb'],
+    config: { dataDir: SAVED },
+    status: 'ready',
+    prerequisites: [],
+    lastCheckedAt: null,
+  } as typeof store;
+  writes = [];
+  _setApiBase(authority.apiBase);
+  setClientCredentialResolver(() => ({
+    origin: authority.apiBase,
+    requestAuthority: { ...authority, isCurrent: () => true },
+  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string | URL, init?: RequestInit) => {
+      const path = new URL(url, authority.apiBase).pathname;
+      if ((init?.method ?? 'GET') !== 'GET')
+        return new Promise<Response>((resolve) =>
+          writes.push({
+            path,
+            body: init?.body ? JSON.parse(String(init.body)) : undefined,
+            answer: (status, body) =>
+              act(async () => resolve(json(status, body))),
+          }),
+        );
+      const data =
+        path === '/api/connections'
+          ? [store]
+          : path === '/api/knowledge/status'
+            ? { vectorDb: store, embedding: null, stats: null }
+            : [];
+      return Promise.resolve(json(200, { success: true, data }));
+    }),
+  );
+  client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <KnowledgeConnectionView />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: /^Advanced/ }));
+  await screen.findByLabelText('Data directory');
+});
+afterEach(() => {
+  cleanup();
+  client.clear();
+  _setApiBase('');
+  vi.unstubAllGlobals();
+});
+
+const directory = () =>
+  screen.getByLabelText<HTMLInputElement>('Data directory');
+const edit = (value: string) =>
+  fireEvent.change(directory(), { target: { value } });
+const press = (name: string) =>
+  fireEvent.click(screen.getByRole('button', { name }));
+const testButton = () =>
+  screen.getByRole<HTMLButtonElement>('button', { name: 'Test connection' });
+const sent = async (count: number) => {
+  await waitFor(() => expect(writes).toHaveLength(count));
+  return writes[count - 1]!;
+};
+const healthy = { success: true, data: { healthy: true } };
+
+test('Healthy describes only the saved directory it checked', async () => {
+  press('Test connection');
+  await (await sent(1)).answer(200, healthy);
+  expect(await screen.findByText('Healthy')).toBeTruthy();
+
+  edit('/data/next');
+  expect(screen.queryByText('Healthy')).toBeNull();
+  expect(screen.getByText('Save to test this directory.')).toBeTruthy();
+  expect(testButton().disabled).toBe(true);
+
+  press('Save');
+  const save = await sent(2);
+  store = save.body!;
+  await save.answer(200, { success: true, data: store });
+  await waitFor(() => expect(testButton().disabled).toBe(false));
+  expect(directory().value).toBe('/data/next');
+  expect(screen.queryByText('Healthy')).toBeNull();
+
+  press('Test connection');
+  expect((await sent(3)).path).toBe(
+    '/api/providers/lancedb-builtin/test-vectordb',
+  );
+  await writes[2]!.answer(200, healthy);
+  expect(await screen.findByText('Healthy')).toBeTruthy();
+});
+
+test('a test answered after the directory changed is not shown for the new one', async () => {
+  press('Test connection');
+  const check = await sent(1);
+  edit('/data/next');
+  press('Save');
+  const save = await sent(2);
+  store = save.body!;
+  await save.answer(200, { success: true, data: store });
+  await waitFor(() =>
+    expect(screen.queryByText('Save to test this directory.')).toBeNull(),
+  );
+  await check.answer(200, healthy);
+  await waitFor(() => expect(testButton().disabled).toBe(false));
+  expect(screen.queryByText('Healthy')).toBeNull();
+});
+
+test('a refused save says so, keeps the draft and can be saved again', async () => {
+  edit('/data/next');
+  press('Save');
+  await (await sent(1)).answer(500, { success: false, error: 'disk refused' });
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    "Couldn't save the data directory",
+  );
+  expect(directory().value).toBe('/data/next');
+
+  press('Save');
+  const retry = await sent(2);
+  expect(retry.body!.config.dataDir).toBe('/data/next');
+  store = retry.body!;
+  await retry.answer(200, { success: true, data: store });
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+});
+
+test('text typed while a save runs stays as an unsaved draft', async () => {
+  edit('/data/first');
+  press('Save');
+  const save = await sent(1);
+  edit('/data/second');
+  store = save.body!;
+  await save.answer(200, { success: true, data: store });
+  await waitFor(() =>
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled,
+    ).toBe(false),
+  );
+  expect(save.body!.config.dataDir).toBe('/data/first');
+  expect(directory().value).toBe('/data/second');
+  expect(testButton().disabled).toBe(true);
+});

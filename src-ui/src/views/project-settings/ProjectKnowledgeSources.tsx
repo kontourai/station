@@ -30,6 +30,11 @@ function libraryFormat(id: string, displayName: string) {
   return displayName;
 }
 
+/** Takes focus only when the control that led here is gone and dropped it. */
+function catchLostFocus(node: HTMLElement | null) {
+  if (node && document.activeElement === document.body) node.focus();
+}
+
 export function ProjectKnowledgeSources({
   slug,
   projectId,
@@ -101,6 +106,24 @@ export function ProjectKnowledgeSources({
         root.readPolicy === undefined &&
         !root.projectId,
     ) ?? [];
+  const canCreate =
+    canManage &&
+    projectRoots.every((root) => root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID);
+  const refreshBlocked = busy || roots.isFetching;
+  async function createLibrary() {
+    setError(undefined);
+    setNotice(undefined);
+    try {
+      const result = await create.mutateAsync({
+        scope: { kind: 'project', projectSlug: slug },
+        expectedProjectId: projectId,
+        adapterId: 'kit-default-store',
+      });
+      setNotice(`Created ${result.displayName}.`);
+    } catch {
+      setError("Couldn't create the library.");
+    }
+  }
   async function connect() {
     setError(undefined);
     setNotice(undefined);
@@ -154,27 +177,26 @@ export function ProjectKnowledgeSources({
       region
       bodyClassName="project-sources"
       actions={
-        !roots.isPending &&
-        !roots.isError && (
-          <Button
-            disabled={busy || roots.isFetching}
-            onClick={() => void roots.refetch()}
-          >
-            Refresh libraries
-          </Button>
-        )
+        // One button for every state, aria-disabled rather than disabled, so
+        // keyboard focus survives the read it starts.
+        <Button
+          className="project-sources__refresh"
+          aria-disabled={refreshBlocked || undefined}
+          aria-busy={roots.isFetching || undefined}
+          onClick={() => {
+            if (!refreshBlocked) void roots.refetch();
+          }}
+        >
+          {roots.isError ? 'Retry libraries' : 'Refresh libraries'}
+        </Button>
       }
     >
       {roots.isPending ? (
         <SkeletonBlock count={1} label="Loading libraries" />
       ) : roots.isError ? (
         <ErrorState
+          variant="compact"
           title="Couldn't load knowledge libraries"
-          action={
-            <Button onClick={() => void roots.refetch()}>
-              Retry libraries
-            </Button>
-          }
         />
       ) : (
         <>
@@ -230,10 +252,21 @@ export function ProjectKnowledgeSources({
           ) : canManage ? (
             <Empty
               variant="compact"
-              label="Library connections are optional"
-              description="Only the Station operator can connect one. Documents below work independently."
+              label="No knowledge libraries yet"
+              description="Create one to import documents, or connect one you already have."
             />
           ) : null}
+          {canCreate && (
+            <div className="project-sources__actions">
+              <Button
+                pending={create.isPending && !create.variables?.storeRoot}
+                disabled={busy}
+                onClick={() => void createLibrary()}
+              >
+                Create library
+              </Button>
+            </div>
+          )}
           {attachableLibraries.length > 0 &&
             canManage &&
             capabilities.data?.canAttachLegacy && (
@@ -385,7 +418,11 @@ export function ProjectKnowledgeSources({
         />
       )}
       {error && <ErrorState variant="compact" title={error} />}
-      {notice && <p role="status">{notice}</p>}
+      {notice && (
+        <p role="status" tabIndex={-1} ref={catchLostFocus}>
+          {notice}
+        </p>
+      )}
       <ProjectDocumentImport
         key={JSON.stringify([
           authority.apiBase,

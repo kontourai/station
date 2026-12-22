@@ -30,6 +30,11 @@ const root = {
   storeRoot: '/host/notes',
   createdAt: '2026-10-22T00:00:00Z',
 };
+vi.mock('../../../components/MarkdownFolderRow', () => ({
+  MarkdownFolderRow: ({ root }: { root: KnowledgeStoreRoot }) => (
+    <span>{root.displayName}</span>
+  ),
+}));
 vi.mock('../ProjectDocumentImport', () => ({
   ProjectDocumentImport: () => null,
 }));
@@ -451,3 +456,51 @@ test.each(['fetching', 'placeholder'])(
     ).toBe(false);
   },
 );
+
+const folder = { ...root, id: 'root:folder', adapterId: 'markdown-folder' };
+test.each([
+  { label: 'no libraries', roots: [] },
+  { label: 'only read-only folders', roots: [folder] },
+])('creates a library for a Project with $label', async ({ roots }) => {
+  state.roots = roots;
+  render(
+    <ProjectKnowledgeSources
+      slug="acme"
+      projectId="project-acme"
+      authority={authority}
+    />,
+  );
+  state.create.mockRejectedValueOnce(new Error('fixture refusal'));
+  const create = screen.getByRole('button', { name: 'Create library' });
+  fireEvent.click(create);
+  expect(await screen.findByText("Couldn't create the library.")).toBeTruthy();
+  fireEvent.click(create);
+  expect(await screen.findByText('Created Notes.')).toBeTruthy();
+  expect(screen.queryByText("Couldn't create the library.")).toBeNull();
+  const request = {
+    scope: { kind: 'project', projectSlug: 'acme' },
+    expectedProjectId: 'project-acme',
+    adapterId: 'kit-default-store',
+  };
+  expect(state.create.mock.calls).toEqual([[request], [request]]);
+});
+
+test.each([
+  { label: 'the Project already has one', roots: [folder, root] },
+  { label: 'the connection is read-only', manage: false },
+  { label: 'permissions are held over', placeholder: true },
+  { label: 'permissions failed', failed: true },
+])('withholds Create library when $label', (scenario) => {
+  state.roots = scenario.roots ?? [];
+  state.manage = scenario.manage ?? true;
+  state.placeholderPermissions = scenario.placeholder ?? false;
+  state.capabilitiesError = scenario.failed ?? false;
+  render(
+    <ProjectKnowledgeSources
+      slug="acme"
+      projectId="project-acme"
+      authority={authority}
+    />,
+  );
+  expect(screen.queryByRole('button', { name: 'Create library' })).toBeNull();
+});
