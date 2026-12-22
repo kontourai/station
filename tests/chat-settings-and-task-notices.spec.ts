@@ -1295,3 +1295,38 @@ test.describe('foldable chat workspace', () => {
     await expect(draft).toHaveValue(`${text.slice(0, -1)}!y`);
   });
 });
+
+test('Details’ Work lists the files an answer changed, with only Chat workspace on', async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await seedChat(page);
+  await enableChatWorkspace(page);
+  // The answer's checkpoint names its changed files, as the transcript's
+  // own changed-files row reads them.
+  await page.route(
+    `**/api/orchestration/sessions/${SESSION_ID}/checkpoints**`,
+    (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          data: [
+            {
+              turnId: 'turn-0',
+              changedFiles: {
+                status: 'available',
+                files: [{ path: 'tests/capture/fonts.ts', status: 'added' }],
+              },
+            },
+          ],
+        },
+      }),
+  );
+  await openChat(page, PHONE);
+  await expect(
+    page.getByRole('button', { name: /1 changed file/ }),
+  ).toBeVisible();
+  const { panel } = await openChatDetails(page);
+  await panel.getByRole('button', { name: 'Work', exact: true }).click();
+  await expect(panel.getByText('tests/capture/fonts.ts')).toBeVisible();
+});
