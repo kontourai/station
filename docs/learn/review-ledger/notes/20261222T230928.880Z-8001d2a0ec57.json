@@ -1,0 +1,7 @@
+{
+  "revision": "e4be9aa6b089615de7c6403a98ebf10bb5ea2581",
+
+  "notes": [
+    {"path":"docs/design/native-capabilities.md","note":"Traced a refused review from the Rust command through the adapter's error decoder and the sharing surface to Settings. The new sentence matches consent_decision_error and the adapter, which also treats an uncoded failure as uncertain. Unit tests cover the classification; no device was used.","inputs":["docs/design/native-capabilities.md","src-server/routes/system/account-sharing-routes.ts","src-ui/src/platform/native/__tests__/accountSharingConsent.test.ts","src-ui/src/platform/native/__tests__/native-consent-broker-capability.test.ts","src-ui/src/platform/native/accountSharingConsent.ts","src-ui/src/platform/native/tauri.ts","src-ui/src/platform/native/types.ts","src-ui/src/views/settings/AccountSharingSection.tsx","src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx","src-ui/src/platform/native/nativeCommandError.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "e4be9aa6b089615de7c6403a98ebf10bb5ea2581",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the new sentence against reviewNotDecidedMessage and its tests: a refused review shows its reason and keeps the draft, and a different non-loopback approval hostname is named as the address to use. The 60 second reconciliation still covers a lost decision reply.","inputs":["docs/guides/deployment-authentication.md","src-server/routes/system/account-sharing-routes.ts","src-ui/src/platform/native/__tests__/accountSharingConsent.test.ts","src-ui/src/platform/native/accountSharingConsent.ts","src-ui/src/views/settings/AccountSharingSection.tsx","src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]}
+  ]
+}

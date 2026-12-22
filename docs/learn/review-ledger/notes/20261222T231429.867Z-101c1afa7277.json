@@ -1,0 +1,7 @@
+{
+  "revision": "e4be9aa6b089615de7c6403a98ebf10bb5ea2581",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Followed this page's link to the deployment authentication guide. The guide gained one sentence about refused native reviews; the setup and limits this page points to are unchanged.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]}
+  ]
+}

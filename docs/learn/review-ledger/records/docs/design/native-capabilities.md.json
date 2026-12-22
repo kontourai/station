@@ -172,7 +172,9 @@
 
     "src-desktop/plugins/media-intake/android/src/main/java/io/kontourai/station/mediaintake/SelectionCite.kt",
 
-    "src-desktop/plugins/media-intake/ios/Sources/SelectionCite.swift"
+    "src-desktop/plugins/media-intake/ios/Sources/SelectionCite.swift",
+
+    "src-ui/src/platform/native/nativeCommandError.ts"
   ],
 
   "checks": [
