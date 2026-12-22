@@ -1277,12 +1277,15 @@ existing indexes; it does not create missing imported records.
 publication is retried only with explicit `retryUncertain: true`. Previously
 confirmed records that disappear stay unavailable. Import and receipt recovery
 require current operator authority, including after asynchronous file locks.
+If the saved registration has been disconnected or replaced, observing the
+receipt or resuming the import with that registration returns 409.
 
 `GET /api/knowledge/roots/:rootId/document-imports/:requestId/originals/:index`
 downloads exact original bytes as a text attachment, with no-store and nosniff
 headers. It requires root read access and rechecks current registration/access
-before releasing the response. Original storage is retained after disconnect;
-the route refuses a replaced registration. None of these routes expose a host
+before releasing the response. Disconnect retains the original bytes. Their
+saved link returns 404, even after the same directory is registered again
+under the same root ID. None of these routes expose a host
 path or raw credential in errors. See [document import](../guides/knowledge.md#import-documents-from-your-computer).
 
 ## Experimental Project S3 sources

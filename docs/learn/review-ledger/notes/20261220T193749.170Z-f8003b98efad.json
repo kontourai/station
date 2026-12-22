@@ -1,0 +1,25 @@
+{
+  "revision": "db3416ec6b6428884be2ad7911c7d1bed8cd58f8",
+
+  "notes": [
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Compared the SDK node, keyboard focus, selected marker and lifecycle styles with the shared component and its two example callers. Current kit surfaces replace legacy fallback tokens. The CSS patch leaves provider ownership and the read-only contract intact.","inputs":["docs/design/knowledge-recall-ui.md","packages/sdk/src/components/KnowledgeRecall.css"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Reviewed the failed local clear path in the saved-copy reader. It uses the shared error state and keeps the existing clear action. No storage revision, broadcast, delivery or queued intent behavior changed.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/components/OfflineSavedCopies.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the Files changed-document guard and the shared SDK list. The guard still keeps the draft read-only until discarded, and the new warning uses the same recovery words. Theme colors change presentation only.","inputs":["docs/guides/knowledge.md","packages/sdk/src/components/KnowledgeRecall.css","src-ui/src/views/project-page/ProjectKnowledgeRulesEditor.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Compared the record-list and selected-detail steps and both archived Repository Graph captures. The same records and labels remain usable. The selected outline and panel can use a different color in the current theme.","inputs":["docs/learn/walkthroughs.md","packages/sdk/src/components/KnowledgeRecall.css"]},
+
+    {"path":"docs/user/concepts.md","note":"Verified the updated rules warning still begins with The rules document changed and tells the user to copy the draft before Discard draft. The shared error primitive supplies the accessible alert.","inputs":["docs/user/concepts.md","src-ui/src/views/project-page/ProjectKnowledgeRulesEditor.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced failed clearing separately from a refused read. A failed clear still leaves its action available and shows no false success. Retry in the guide remains the failed-read action.","inputs":["docs/user/getting-started.md","src-ui/src/components/OfflineSavedCopies.tsx"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Compared the read-only record list, selected item, status label, provenance and navigable link with the SDK styles. Theme role changes do not alter the canonical record endpoint or the graph's read-only behavior.","inputs":["examples/knowledge-library/README.md","packages/sdk/src/components/KnowledgeRecall.css"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Reviewed the SDK list used by narrow Library and the selected-record focus indicator. The theme update preserves keyboard selection, connection counts and the separate Neo4j toggle.","inputs":["examples/meeting-notes/README.md","packages/sdk/src/components/KnowledgeRecall.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Inspected the desktop screenshot of the selected KnowledgeStoreProvider record beside its graph. The historical marker is blue. Theme tokens can change that color without changing selection or field placement. No historical refresh or live provider proof.","inputs":["docs/learn/media/repository-knowledge.png","packages/sdk/src/components/KnowledgeRecall.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Inspected the phone screenshot of the selected KnowledgeStoreProvider row above its canonical record. The stacked layout and visible selection still correspond to the current list. Color follows the theme. This is historical browser evidence.","inputs":["docs/learn/media/repository-knowledge-narrow.png","packages/sdk/src/components/KnowledgeRecall.css"]}
+  ]
+}
