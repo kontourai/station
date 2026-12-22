@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
-import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { createRequire, findPackageJSON } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { gte, satisfies } from 'semver';
 import { expect, test } from 'vitest';
 
@@ -288,7 +290,10 @@ test('linkedom parses and queries pages with a patched domutils', async () => {
   const fromLinkedom = createRequire(require.resolve('linkedom'));
   for (const caller of ['htmlparser2', 'css-select']) {
     const fromCaller = createRequire(fromLinkedom.resolve(caller));
-    const { version } = fromCaller('domutils/package.json');
+    const manifest = findPackageJSON(
+      pathToFileURL(fromCaller.resolve('domutils')),
+    );
+    const { version } = JSON.parse(readFileSync(manifest!, 'utf8'));
     expect(gte(version, '4.1.0'), `${caller} resolves ${version}`).toBe(true);
   }
   const { parseHTML } = await import('linkedom');

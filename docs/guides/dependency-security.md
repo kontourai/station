@@ -173,8 +173,8 @@ refusals, and case-insensitive integrity verification of matching and tampered
 response bytes.
 
 The [HTTP lifecycle controls](../../scripts/__tests__/dependency-http-availability.process.test.ts)
-use disposable children and loopback servers. Both Express dependency lines
-must survive trailing bytes after a compressed frame while preserving another
+use disposable children and loopback servers. Express 5, the only line left
+since #6668 removed the A2A server, must survive trailing bytes after a compressed frame while preserving another
 raw-request consumer. Both undici lines must reject excessive content encodings
 without an orphan-stream crash and enforce EventSource field-count and
 unfinished-line limits after decompression. Each child must exit normally;
