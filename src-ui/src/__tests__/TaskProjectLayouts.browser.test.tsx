@@ -382,7 +382,7 @@ test('the Share reason stays inside 390 px without resizing the Task header', as
   }
 }, 60_000);
 
-test('the 360 px lane picker keeps labels and counts apart and can reach Done', async () => {
+test('phone lane counts stay readable and Done opens by touch and keyboard', async () => {
   const { browser, page, errors } = await taskLayoutPage(360);
   try {
     const picker = page.getByRole('group', { name: 'Task lanes' });
@@ -396,6 +396,8 @@ test('the 360 px lane picker keeps labels and counts apart and can reach Done', 
         return {
           left: button.left,
           right: button.right,
+          top: button.top,
+          bottom: button.bottom,
           labelRight: label.right,
           countLeft: count.left,
           countRight: count.right,
@@ -406,19 +408,73 @@ test('the 360 px lane picker keeps labels and counts apart and can reach Done', 
     for (const [index, item] of layout.entries()) {
       expect(item.labelRight).toBeLessThan(item.countLeft);
       expect(item.countRight).toBeLessThan(item.right);
-      if (index)
-        expect(item.left).toBeGreaterThanOrEqual(layout[index - 1].right);
+      for (const previous of layout.slice(0, index)) {
+        expect(item.top >= previous.bottom || item.left >= previous.right).toBe(
+          true,
+        );
+      }
     }
-    await page.getByRole('button', { name: 'Done · 0' }).click();
-    expect(
-      await page
-        .getByRole('region', { name: 'Done', exact: true })
-        .getByText('Nothing here')
-        .isVisible(),
-    ).toBe(true);
+    const done = picker.getByRole('button', { name: 'Done · 0' });
+    await done.tap();
+    const doneLane = page.getByRole('region', { name: 'Done', exact: true });
+    await expect
+      .poll(() =>
+        doneLane.evaluate((lane) => {
+          const rect = lane.getBoundingClientRect();
+          return rect.left >= 0 && rect.right <= innerWidth;
+        }),
+      )
+      .toBe(true);
+    expect(await doneLane.getByText('Nothing here').isVisible()).toBe(true);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(360);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => {
+      document.documentElement.dataset.density = 'compact';
+      document.documentElement.style.setProperty('--st-font-scale', '1.25');
+    });
+    const first = picker.getByRole('button', { name: 'To do · 0' });
+    await first.tap();
+    expect(
+      await picker.evaluate((strip) => strip.scrollWidth - strip.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    await picker.getByRole('button', { name: 'In review · 1' }).focus();
+    await page.keyboard.press('Tab');
+    expect(
+      await done.evaluate((button) => button === document.activeElement),
+    ).toBe(true);
+    await page.keyboard.press('Enter');
+    await expect.poll(() => done.getAttribute('aria-pressed')).toBe('true');
+
+    for (const width of [360, 320]) {
+      await page.setViewportSize({ width, height: 700 });
+      await expect
+        .poll(() =>
+          done.evaluate((button) => {
+            const rect = button.getBoundingClientRect();
+            const strip = button.closest('fieldset')!.getBoundingClientRect();
+            const style = getComputedStyle(button);
+            const ring =
+              Number.parseFloat(style.outlineWidth) +
+              Number.parseFloat(style.outlineOffset);
+            return (
+              button === document.activeElement &&
+              ring > 0 &&
+              rect.right + ring <= strip.right &&
+              rect.bottom + ring <= strip.bottom &&
+              button.contains(
+                document.elementFromPoint(
+                  rect.right - 4,
+                  rect.top + rect.height / 2,
+                ),
+              )
+            );
+          }),
+        )
+        .toBe(true);
+    }
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
