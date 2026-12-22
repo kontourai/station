@@ -1,0 +1,7 @@
+{
+  "revision": "dd516da43b5b4046a63b1b60a1a7487768722823",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"Verified the JSX transform against development, production and hidden source map builds. All three generate the same translated label with direction. Only the source map is omitted from normal builds. The documented extraction rules, catalogs and fallback stay the same.","inputs":["docs/patterns/frontend.md","scripts/ui-messages.ts"]}
+  ]
+}
