@@ -761,7 +761,7 @@ surface's own. The platform's own long-press `contextmenu` for the same hold
 is refused to the platform. On the item or its `⋯` menu's backdrop it reopens
 the menu, which Chromium's long-press can close by moving focus. Opens must be
 idempotent. While a finger is down on
-the item, the hook refuses the platform's drag and text selection there:
+an item with a hold, the hook refuses the platform's drag and text selection there:
 Android starts a draggable row's drag just before the hold completes and cancels
 the touch. A mouse on the same device still drags. Set `touchHold: false` on mostly
 selectable text: chat messages open their menu only on a mouse right-click,
