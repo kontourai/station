@@ -221,7 +221,7 @@ test('external account management exposes provider guidance instead of local mut
 });
 
 test('a refused connection explains account-management access without exposing raw scope codes or mutation controls', async () => {
-  const requests = vi.fn(async () =>
+  const requests = vi.fn(async (_url: string) =>
     Response.json(
       { success: false, error: 'insufficient_scope' },
       { status: 403 },
@@ -240,7 +240,7 @@ test('a refused connection explains account-management access without exposing r
   expect(screen.queryByRole('button', { name: 'Disable sign-in' })).toBeNull();
   expect(
     requests.mock.calls.filter(([url]) =>
-      String(url).endsWith('/api/operator/accounts'),
+      url.endsWith('/api/operator/accounts'),
     ),
   ).toHaveLength(1);
 });
