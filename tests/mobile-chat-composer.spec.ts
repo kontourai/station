@@ -7189,6 +7189,228 @@ test('profiles switching between authoritative conversations', async ({
   );
 });
 
+for (const savedFirst of [true, false]) {
+  test(`two open tabs keep the saved prompt and the other chat's draft after reload (saved first: ${savedFirst})`, async ({
+    page,
+  }) => {
+    const other = await page.context().newPage();
+    const sends: string[] = [];
+    try {
+      for (const tab of [page, other]) {
+        await tab.setViewportSize({ width: 1440, height: 844 });
+        await mockChatShell(tab);
+        await tab.route('**/api/orchestration/chat{,/background}', (route) => {
+          sends.push(route.request().method());
+          return rejectUnexpectedFixtureRequest(route);
+        });
+      }
+      const first = await openComposer(page, false, 'station');
+      const second = await openComposer(other, false, 'claude');
+      const stored = (tab: Page, agent: string) =>
+        tab.evaluate((id) => {
+          const drafts = JSON.parse(
+            localStorage.getItem('station:chat-drafts:v1') ?? '{}',
+          );
+          return drafts.sessions?.[id]?.text;
+        }, `${agent}:1760000000000`);
+      // Finish the first tab's automatic write before testing either order.
+      await first.fill('Review the design');
+      await expect
+        .poll(() => stored(page, 'station'))
+        .toBe('Review the design');
+      const trigger = page.getByRole('button', { name: 'Drafts', exact: true });
+      const dialog = page.getByRole('dialog', { name: 'Saved drafts' });
+      const saved = dialog.getByRole('button', { name: /Project prompt/ });
+      const image = page.getByRole('button', { name: 'Preview diagram.png' });
+      const save = async () => {
+        await page.locator('#chat-dock .attachment-input').setInputFiles({
+          name: 'diagram.png',
+          mimeType: 'image/png',
+          buffer: PNG.sync.write(new PNG({ width: 2, height: 2 })),
+        });
+        await expect(image).toBeVisible();
+        await trigger.click();
+        await dialog
+          .getByRole('textbox', { name: /Draft name/ })
+          .fill('Project prompt');
+        await dialog
+          .getByRole('button', { name: 'Save current prompt' })
+          .click();
+        await expect(saved).toHaveCount(1);
+        await dialog
+          .getByRole('button', { name: 'Close saved drafts' })
+          .click();
+      };
+      if (savedFirst) await save();
+      await second.fill('Explain the chart');
+      await expect
+        .poll(() => stored(other, 'claude'))
+        .toBe('Explain the chart');
+      if (!savedFirst) {
+        const otherTrigger = other.getByRole('button', {
+          name: 'Drafts',
+          exact: true,
+        });
+        const otherDialog = other.getByRole('dialog', { name: 'Saved drafts' });
+        const close = otherDialog.getByRole('button', {
+          name: 'Close saved drafts',
+        });
+        await otherTrigger.press('Enter');
+        await expect(
+          otherDialog.getByText('Save prompts for later'),
+        ).toBeVisible();
+        await close.click();
+        await save();
+        await otherTrigger.press('Enter');
+        await expect(otherDialog).toBeVisible();
+        await expect
+          .soft(otherDialog.getByRole('button', { name: /Project prompt/ }))
+          .toBeVisible();
+        await other.keyboard.press('Escape');
+        await expect(otherDialog).toBeHidden();
+        await expect(second).toHaveValue('Explain the chart');
+      }
+      await page.getByRole('button', { name: 'Remove diagram.png' }).click();
+      await expect(image).toHaveCount(0);
+
+      // openComposer seeds an empty active chat on each reload. Neither tab
+      // can recover from its old textarea or sessionStorage.
+      await Promise.all([page.reload(), other.reload()]);
+      await expect(second).toBeEditable();
+      await expect.soft(second).toHaveValue('Explain the chart');
+      expect.soft(await stored(other, 'claude')).toBe('Explain the chart');
+      await expect(first).toBeEditable();
+      expect.soft(await stored(page, 'station')).toBe('Review the design');
+      await expect(image).toHaveCount(0);
+      await first.fill('Replace this message');
+      await trigger.click();
+      await expect(saved).toHaveCount(1);
+      await saved.click();
+      await expect(first).toHaveValue('Review the design');
+      await expect(image).toBeVisible();
+      // Both tabs loaded the second draft. A newer write to the first chat
+      // must not restore the second chat's explicitly discarded message.
+      await second.fill('');
+      await expect.poll(() => stored(other, 'claude')).toBeUndefined();
+      await first.fill('New work after clearing the other chat');
+      await expect
+        .poll(() => stored(page, 'station'))
+        .toBe('New work after clearing the other chat');
+      await other.reload();
+      await expect(second).toBeEditable();
+      await expect(second).toHaveValue('');
+      expect(await stored(other, 'claude')).toBeUndefined();
+      expect(sends).toEqual([]);
+    } finally {
+      await other.close();
+    }
+  });
+}
+
+for (const width of [390, 1440]) {
+  test.describe(`Saved drafts at ${width}px`, () => {
+    const phone = width === 390;
+    test.use({ viewport: { width, height: 844 }, hasTouch: phone });
+
+    test('retry a refused image save and restore one complete prompt after reload', async ({
+      page,
+    }, testInfo) => {
+      await mockChatShell(page);
+      const sends: string[] = [];
+      await page.route('**/api/orchestration/chat{,/background}', (route) => {
+        sends.push(route.request().method());
+        return rejectUnexpectedFixtureRequest(route);
+      });
+      const textarea = await openComposer(page, false, 'station');
+      const openDrafts = async () => {
+        if (phone) {
+          await page
+            .getByRole('button', { name: 'Composer actions', exact: true })
+            .tap();
+          await page
+            .getByRole('menuitem', { name: 'Saved drafts', exact: true })
+            .tap();
+        } else {
+          await page
+            .getByRole('button', { name: 'Drafts', exact: true })
+            .press('Enter');
+        }
+      };
+      await textarea.fill('Explain the diagram');
+      await page.locator('#chat-dock .attachment-input').setInputFiles({
+        name: 'diagram.png',
+        mimeType: 'image/png',
+        buffer: PNG.sync.write(new PNG({ width: 2, height: 2 })),
+      });
+      const image = page.getByRole('button', { name: 'Preview diagram.png' });
+      await expect(image).toBeVisible();
+      await openDrafts();
+      const dialog = page.getByRole('dialog', { name: 'Saved drafts' });
+      const name = dialog.getByRole('textbox', { name: /Draft name/ });
+      const save = dialog.getByRole('button', { name: 'Save current prompt' });
+      const saved = dialog.getByRole('button', { name: /Design review/ });
+      await name.fill('Design review');
+      // Refuse only the first write containing the image. A text-only
+      // partial write would appear to succeed and leave a duplicate on retry.
+      await page.evaluate(() => {
+        const write = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, value) {
+          if (
+            key === 'station:chat-drafts:v1' &&
+            value.includes('diagram.png')
+          ) {
+            Storage.prototype.setItem = write;
+            throw new DOMException('Storage full', 'QuotaExceededError');
+          }
+          write.call(this, key, value);
+        };
+      });
+      const submit = () => (phone ? save.tap() : save.press('Enter'));
+      await submit();
+      const status = dialog.getByRole('status').filter({ hasText: /Draft/ });
+      await expect(status).toBeVisible();
+      const directory = process.env.STATION_UI_REVIEW_SCREENSHOT_DIR;
+      if (directory) {
+        for (const colorScheme of ['light', 'dark'] as const) {
+          await page.emulateMedia({ colorScheme });
+          await expect(page.locator('html')).toHaveAttribute(
+            'data-theme',
+            colorScheme,
+          );
+          const file = `draft-save-${width}-${colorScheme}.png`;
+          await page.screenshot({
+            path: testInfo.outputPath(file),
+            animations: 'disabled',
+          });
+          await copyFile(testInfo.outputPath(file), join(directory, file));
+        }
+      }
+      await expect(status).toContainText('Draft not saved');
+      await expect(saved).toHaveCount(0);
+      await expect(name).toHaveValue('Design review');
+      await expect(save).toBeEnabled();
+      await expect(textarea).toHaveValue('Explain the diagram');
+      await submit();
+      await expect(status).toContainText('Draft saved');
+      await expect(saved).toHaveCount(1);
+      await dialog.getByRole('button', { name: 'Close saved drafts' }).click();
+      await expect(image).toBeVisible();
+      await page.getByRole('button', { name: 'Remove diagram.png' }).click();
+      await textarea.fill('Another message');
+      await page.reload();
+      await expect(textarea).toBeEditable();
+      await expect(image).toHaveCount(0);
+      await textarea.fill('Replace this text');
+      await openDrafts();
+      await expect(saved).toHaveCount(1);
+      await saved.click();
+      await expect(textarea).toHaveValue('Explain the diagram');
+      await expect(image).toBeVisible();
+      expect(sends).toEqual([]);
+    });
+  });
+}
+
 for (const width of [320, 390, 1280]) {
   for (const theme of ['dark', 'light']) {
     test(`value-only composer selectors at ${width}px in ${theme}`, async ({

@@ -1021,6 +1021,13 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['titleModel'],
   },
   {
+    id: 'prompt-suggestions',
+    title: 'Suggest next prompt',
+    section: 'chat',
+    keywords: ['follow-up', 'recommendation', 'prediction', 'Claude', 'Codex'],
+    configKeys: ['promptSuggestions'],
+  },
+  {
     // The id is the stable URL/palette identity and stays as minted even
     // though the title no longer matches it (#2144 slice 6 item B) — a
     // rename would break every deep link and every recorded highlight.

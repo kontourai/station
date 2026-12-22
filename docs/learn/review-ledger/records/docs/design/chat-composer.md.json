@@ -454,7 +454,9 @@
 
     "src-ui/src/components/chat-start/StartStationMenu.css",
 
-    "src-ui/src/components/chat-start/StartFileThumbnail.tsx"
+    "src-ui/src/components/chat-start/StartFileThumbnail.tsx",
+
+    "src-ui/src/hooks/orchestration/promptSuggestions.ts"
   ],
 
   "checks": [

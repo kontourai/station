@@ -45,8 +45,10 @@ says the answer is no longer available.
 Open **Settings → Privacy & sharing → Shared answers**. Match the **Live**
 link ID to the one shown when you copied it. Expand **Turn** to check the
 full turn identifier.
-Choose **Revoke**, then **Confirm**. Reopening the link now shows **Revoked**
-and hides the answer. People who already opened it may still have a copy.
+
+Choose **Revoke**, then **Revoke link**. Settings marks the link **Revoked**.
+Anyone who opens it again sees **This share was revoked**. People who
+already opened the answer may still have a copy.
 
 Revoked and expired links stay in the list. You cannot copy a link again,
 rename it, or extend it from Settings.

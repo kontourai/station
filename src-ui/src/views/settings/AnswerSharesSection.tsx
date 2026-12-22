@@ -6,7 +6,7 @@ import {
   useAnswerSharesQuery,
   useRevokeAnswerShareMutation,
 } from '@kontourai/station-sdk';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { StatusChip } from '../../components/StatusChip';
@@ -45,6 +45,7 @@ function formatDate(value: string): string {
 }
 
 function ShareRow({ share }: { share: AnswerShareSummary }) {
+  const consequenceId = useId();
   const [confirming, setConfirming] = useState(false);
   const revokeControl = useRef<HTMLButtonElement>(null);
   const cancelControl = useRef<HTMLButtonElement>(null);
@@ -86,6 +87,11 @@ function ShareRow({ share }: { share: AnswerShareSummary }) {
             <div>Original expiry {formatDate(share.expiresAt)}</div>
           )}
         </details>
+        {live && confirming && (
+          <div id={consequenceId} className="answer-shares__meta">
+            Revoking this link won’t erase existing copies.
+          </div>
+        )}
         {revoke.isError && (
           <ErrorState
             variant="compact"
@@ -103,6 +109,8 @@ function ShareRow({ share }: { share: AnswerShareSummary }) {
             confirming && (
               <Button
                 ref={cancelControl}
+                aria-label={`Cancel revoking ${link}`}
+                aria-describedby={consequenceId}
                 variant="ghost"
                 onClick={() => {
                   restoreRevokeFocus.current = true;
@@ -116,13 +124,15 @@ function ShareRow({ share }: { share: AnswerShareSummary }) {
           primary={
             confirming ? (
               <Button
+                aria-describedby={consequenceId}
                 variant="danger"
+                aria-label={`Revoke ${link} now`}
                 onClick={() => {
                   setConfirming(false);
                   revoke.mutate(share.id);
                 }}
               >
-                Confirm
+                Revoke link
               </Button>
             ) : (
               <Button
@@ -169,22 +179,25 @@ export function AnswerSharesSection() {
   return (
     <SettingsSection icon="⚯" title="Shared answers" id="section-answer-shares">
       <div {...settingsRow('shared-answers')} tabIndex={-1}>
-        <p className="answer-shares__intro">
-          Anyone with a live link can read that answer.
-        </p>
+        {!isError && data?.some((share) => share.state === 'active') && (
+          <p className="answer-shares__intro">
+            Anyone with a live link can read the answer.
+          </p>
+        )}
 
         {shares.isLoading && <Skeleton variant="line" />}
 
-        {shares.isError && (
+        {isError && (
           <ErrorState
             variant="compact"
-            title="Shared answers could not be listed"
+            title="Couldn't load links"
             description={errorText(shares.error)}
-            action={<Button onClick={() => shares.refetch()}>Retry</Button>}
+            retrying={shares.isFetching}
+            onRetry={() => void refetch()}
           />
         )}
 
-        {!isError && shares.data?.length === 0 && (
+        {!isError && data?.length === 0 && (
           <Empty
             variant="compact"
             label="Nothing shared yet"
@@ -193,9 +206,7 @@ export function AnswerSharesSection() {
         )}
 
         {!isError &&
-          shares.data?.map((share) => (
-            <ShareRow key={share.id} share={share} />
-          ))}
+          data?.map((share) => <ShareRow key={share.id} share={share} />)}
       </div>
     </SettingsSection>
   );
