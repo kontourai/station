@@ -66,8 +66,9 @@ owns limits, theme variables, Chromium prerequisites and page deletion semantics
 
 ## Station tools in your own chats
 
-With the **Station tools in chats** Feature Preview on (it is off by default
-while its [review findings](../decisions/html-replies.md#review-findings-and-the-default)
+With the **Station tools in chats** setting on (Settings → Permissions and
+safety; it is off by default while its
+[review findings](../decisions/html-replies.md#review-findings-and-the-default)
 are open), each chat you start gets a small set of `station-control` tools on
 any Agent, so it can find and read your chats, fork one, settle or reopen one
 when you ask, and hand work to another Agent on any engine:
@@ -113,8 +114,8 @@ Engines differ in how they are held to the list:
 
 To start without the set:
 
-- For every chat: leave **Station tools in chats** off in Settings → Advanced →
-  Feature previews. It is off by default.
+- For every chat: leave **Station tools in chats** off in Settings →
+  Permissions and safety. It is off by default.
 - For one Agent: choose **Remove** on **Station tools** in the Agent's Tools
   tab and save. That stores `tools.stationDefaults: false`, which you can also
   set in its `agent.json`, with `station agents update`, with

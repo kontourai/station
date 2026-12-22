@@ -844,6 +844,13 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['chatServerLogApproval'],
   },
   {
+    id: 'station-default-tools',
+    title: 'Station tools in chats',
+    section: 'permissions',
+    keywords: ['station control', 'delegate', 'fork', 'default tools'],
+    configKeys: ['stationDefaultTools'],
+  },
+  {
     id: 'default-model',
     title: 'Default model',
     section: 'agent-runs',

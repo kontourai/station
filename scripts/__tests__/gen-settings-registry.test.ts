@@ -344,6 +344,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'model-picker-preferences': 'account',
   'push-notifications': 'device',
   'speech-to-text': 'device',
+  'station-default-tools': 'station',
   'text-to-speech': 'device',
   'message-context': 'temporary',
   'voice-pill': 'device',

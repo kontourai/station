@@ -416,6 +416,11 @@
       "default": false,
       "description": "Let agents on a personal Station ask in their active chat to read the server logs; the owner approves each request. Default off. A standing diagnostics-session grant is separate and unaffected."
     },
+    "stationDefaultTools": {
+      "type": "boolean",
+      "default": false,
+      "description": "Give each new chat a person starts on a personal Station a small set of Station tools (find, read, fork and settle chats, and delegate work), acting with that person's access. Default off."
+    },
     "mcpUiHost": {
       "type": "boolean",
       "description": "Render resolved MCP tool UIs in a sandboxed iframe (MCP Apps host). Default on."

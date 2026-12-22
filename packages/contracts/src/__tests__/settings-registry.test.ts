@@ -353,6 +353,9 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // #3851: confirmed against ServerUpdateCoordinator's policy read,
         // which falls through to 'after-24h'.
         'serverUpdateDownloadPolicy',
+        // Confirmed against `composeStationDefaultToolsSetting` in
+        // station-runtime.ts (`=== true`) — absent is off.
+        'stationDefaultTools',
         'surfaceTrustFromVeritasEvidence',
         'telemetryEnabled',
         'telemetryTier',

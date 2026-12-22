@@ -584,6 +584,20 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: false,
   }),
   defineSetting({
+    key: 'stationDefaultTools',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Station tools in chats',
+    help: 'New chats you start get Station tools to find, read, fork and settle chats and delegate work.',
+    // Read at each session start and resolution (runtime-initialize.ts
+    // `stationDefaultToolsEnabled`) and by an Agent's Station tools row.
+    // Replaced the `station-default-tools` preview (#6067); never offered on
+    // a hosted Station.
+    description:
+      'Give each new chat you start a small set of Station tools, on any Agent and engine. Each acts with your access, and delegated work can spend model credits. Off by default.',
+    defaultValue: false,
+  }),
+  defineSetting({
     key: 'mcpUiHost',
     scope: 'station',
     descriptor: { kind: 'boolean' },

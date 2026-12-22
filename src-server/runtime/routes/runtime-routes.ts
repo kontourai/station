@@ -1810,8 +1810,8 @@ export interface ConfigureRuntimeRoutesContext {
   timers?: NodeJS.Timeout[];
   /** #3628: bound by the runtime, absent on a hosted Station. */
   coordinatorSessionPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
-  /** #6067: the `station-default-tools` switch; absent on a hosted Station. */
-  stationDefaultToolsPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
+  /** #6067: the Station tools in chats setting; absent on a hosted Station. */
+  stationDefaultToolsEnabled?: () => boolean;
   /** #5062/#5065/#5068: the `project-coordination` preview's composition. */
   projectCoordination?: import('../project-coordination-runtime.js').ProjectCoordinationRuntime;
   projectWorkingConfiguration?: import('../project-working-configuration-runtime.js').ProjectWorkingRuntime;
@@ -10846,11 +10846,7 @@ export function configureRuntimeRoutes(
       // #6067: the Agent editor's Station tools row reads what a new chat
       // would get, from the switch and resolver a start uses.
       agentStationToolsRouteDeps({
-        enabled: () =>
-          context.stationDefaultToolsPreview?.select({
-            enabled: () => true,
-            disabled: () => false,
-          }) === true,
+        enabled: () => context.stationDefaultToolsEnabled?.() === true,
         hosted: () =>
           Boolean(hostedTenantRegistry) || isHostedTenantExecutionRequired(),
         loadAgent: (slug) => context.agentService.getAgent(slug),

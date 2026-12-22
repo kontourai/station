@@ -304,8 +304,11 @@ export interface InitializeRuntimeDeps {
   hostImagesEnabled?: () => boolean;
   /** #3628: absent on a hosted Station, where no chat is a coordinator. */
   coordinatorSessionPreview?: FeaturePreviewSelector;
-  /** #6067: default orchestration tools; absent on a hosted Station. */
-  stationDefaultToolsPreview?: FeaturePreviewSelector;
+  /**
+   * #6067: the Station tools in chats setting, read at each start and each
+   * resolution; absent on a hosted Station.
+   */
+  stationDefaultToolsEnabled?: () => boolean;
   stationAgentPromptPolicy?: ConstructorParameters<
     typeof VoltAgentFramework
   >[0];
@@ -719,10 +722,7 @@ export async function initializeRuntime(
     configLoader.loadAgent(slug).catch(() => null);
   // #6067: read at each start and each resolution, never cached.
   const stationDefaultToolsEnabled = () =>
-    deps.stationDefaultToolsPreview?.select({
-      enabled: () => true,
-      disabled: () => false,
-    }) === true;
+    deps.stationDefaultToolsEnabled?.() === true;
   const resolveSessionAgent = createSessionAgentResolver({
     stationDefaultToolsEnabled,
     validateProjectTools: deps.validateProjectTools,

@@ -126,8 +126,8 @@ interface RuntimeInitializationContext {
   /** Chat images from the host, the setting station-runtime composes. */
   hostImagesEnabled?: () => boolean;
   coordinatorSessionPreview?: FeaturePreviewSelector;
-  /** #6067: default orchestration tools (`station-default-tools`). */
-  stationDefaultToolsPreview?: FeaturePreviewSelector;
+  /** #6067: the Station tools in chats setting (`stationDefaultTools`). */
+  stationDefaultToolsEnabled?: () => boolean;
   stationAgentPromptPolicy?: InitializeRuntimeDeps['stationAgentPromptPolicy'];
   /** #5062/#5065: the Project brief and memory every new Session starts from. */
   projectSessionContext?: ProjectSessionContextSource;
@@ -242,7 +242,7 @@ export function createRuntimeInitializationDeps(
     orchestrationEventStore: context.orchestrationEventStore,
     hostImagesEnabled: context.hostImagesEnabled,
     coordinatorSessionPreview: context.coordinatorSessionPreview,
-    stationDefaultToolsPreview: context.stationDefaultToolsPreview,
+    stationDefaultToolsEnabled: context.stationDefaultToolsEnabled,
     stationAgentPromptPolicy: context.stationAgentPromptPolicy,
     projectSessionContext: context.projectSessionContext,
     projectCoordinatorEffort: context.projectCoordinatorEffort,

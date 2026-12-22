@@ -94,6 +94,7 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'defaultApprovalMode',
     'approvalGuardian',
     'chatServerLogApproval',
+    'stationDefaultTools',
   ],
   // What a run starts with and what bounds it.
   'agent-runs': [

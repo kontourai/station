@@ -402,9 +402,10 @@ only that record. Nothing changes it mid-conversation.
   restart** of one session reads that session's own stored start. **A fork**
   is a new conversation and is decided by whoever starts it. A conversation
   that started before this record existed has none and gains nothing.
-- **Opt-outs:** the Station-wide switch (the `station-default-tools` Feature
-  Preview, off by default until the review findings below are closed, and not
-  offered on a hosted Station); per Agent,
+- **Opt-outs:** the Station-wide switch (the **Station tools in chats**
+  setting, `stationDefaultTools`, which replaced the `station-default-tools`
+  Feature Preview on 2026-12-21; off by default until the review findings
+  below are closed, and not offered on a hosted Station); per Agent,
   `tools.stationDefaults: false`; per start, `stationTools: "none"` on the
   chat request. An Agent's own `tools.available` narrows the set as it narrows
   any server, and a list that names no Station tool leaves none. With the
@@ -443,9 +444,10 @@ The owner's decision is that this preview should be on by default, using the
 registry's `defaultEnabled` as `chat-host-images` does. It ships **off**: an
 independent review on 2026-12-18 found it not safe to turn on for everyone as
 first written (see [Review findings and the default](#review-findings-and-the-default)).
-Turning the default on is one line, `defaultEnabled` where
-`station-runtime.ts` binds `station-default-tools`, and waits for the open
-findings and a second review. The retired `chat-station-tools` preview and its
+Turning the default on means changing the setting's default (its
+`defaultValue` in `settings-registry.ts` and the absent-reads-off check in
+`station-runtime.ts` `composeStationDefaultToolsSetting`), and waits for the
+open findings and a second review. The retired `chat-station-tools` preview and its
 running-chat tool swap are removed: its attach request has been refused since
 #6104.
 

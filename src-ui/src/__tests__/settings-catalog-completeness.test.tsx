@@ -494,6 +494,14 @@ vi.mock('@kontourai/station-sdk', async () => {
           enabled: false,
           graduated: true,
         },
+        // ...and Station tools in chats, which shows its setting there too.
+        {
+          id: 'station-default-tools',
+          label: 'Station tools in chats',
+          description: '',
+          enabled: false,
+          graduated: true,
+        },
         {
           id: 'external-session-history',
           label: 'Third-party history',

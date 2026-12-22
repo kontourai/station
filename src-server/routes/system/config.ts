@@ -173,6 +173,9 @@ const STATION_SAFETY_KEYS = [
   // storage that every device of the chat can fetch.
   'chatHostImages',
   'chatServerLogApproval',
+  // Whether each new chat gets Station tools that act with its person's
+  // access and can delegate work.
+  'stationDefaultTools',
 ] satisfies readonly (keyof AppConfig)[];
 
 /**

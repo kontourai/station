@@ -358,7 +358,7 @@ GitHub Copilot SDK engine: `list_conversations`, `read_conversation`,
 the **Station tools** row in an Agent's Tools tab, where a person can remove
 it or choose its tools. A delegated task, a chat an agent started
 and a hosted Station never get it. It is off by default: an operator turns on
-**Station tools in chats** in Settings › Advanced › Feature previews, and an
+**Station tools in chats** in Settings › Permissions and safety, and an
 Agent without it stores `tools.stationDefaults: false`. Visual replies are not in
 the set.
 

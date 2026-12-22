@@ -217,6 +217,16 @@ export interface AppConfig {
    */
   chatServerLogApproval?: boolean;
   /**
+   * Gives each new chat a person starts on a personal Station a small set
+   * of Station tools on any Agent and engine: find, read, fork and settle
+   * chats, and delegate work to another Agent. Each acts with that person's
+   * access, and a delegated task can spend model credits. **Default off**,
+   * and only the operator in person may change it. Read at each start, so a
+   * change applies to new chats. Replaced the `station-default-tools`
+   * Feature Preview; a saved on choice carries over once.
+   */
+  stationDefaultTools?: boolean;
+  /**
    * #4769: the network a confined session may reach. Absent or `full`: open,
    * as before. `restricted`: every start that requires confinement reaches
    * only Station's loopback egress broker, which admits the engine's own
