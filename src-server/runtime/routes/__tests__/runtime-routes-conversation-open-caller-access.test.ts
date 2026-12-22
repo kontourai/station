@@ -17,6 +17,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const runtimeSupport = vi.hoisted(() => {
   const service = new Proxy({}, { get: () => () => undefined });
@@ -146,7 +147,7 @@ function runtimeContext(app: Hono, homeDir: string) {
           },
         },
       ),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
     },
     {
       get(target, property) {

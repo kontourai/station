@@ -607,8 +607,14 @@ cannot add a scroll row below a dock that fills the viewport.
 On a phone the Station chip shows its dot and a chevron in every state; its
 accessible name carries the Station's name and any state word. The app wordmark
 wraps away whole before the chip yields space, and the home logo stays.
-Holding the Station chip reveals the full name. The notification badge shows `9+` above nine, and the
-button's accessible name states the exact count.
+Holding the Station chip reveals the full name. The Inbox badge shows `9+`
+above nine, and the button's accessible name states the exact count.
+
+Reserve space for the toolbar actions before sizing the breadcrumb. On direct
+pane routes up to 480px wide, the Project link sits above the pane title. Long
+names can truncate within that space. The account button stays fully visible
+and its accessible name includes the displayed initials when the account
+preview is on.
 
 [`toolbar-reachability`](../../tests/toolbar-reachability.spec.ts) checks
 each visible control's center and the right gutter with a long Station name

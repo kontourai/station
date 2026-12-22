@@ -1,0 +1,31 @@
+{
+  "revision": "39491c9efb8fb7b60c3df75b468371aa9506c129",
+
+  "notes": [
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The entry delegates the recovery view to the browser gate after authority resolution. Platform startup, host readiness and the order of the providers are unchanged.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the public reader branch in the entry point. It still returns the shared surface without mounting the local workspace or its recovery screen.","inputs":["docs/design/answer-share-permalinks.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Traced a fresh launcher capability through capture, exchange and the page cache. Capture now validates and scrubs the fragment once. The same POST and cookie exchange remain, and replay cannot trigger a second exchange. This historical design defers refusal handling to the implementation.","inputs":["docs/design/local-bootstrap-token.md","src-ui/src/lib/local-ui-bootstrap.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the local management entry and hash changes. A fresh tray link still selects the management destination before the browser check and a replay cannot reopen a spent session.","inputs":["docs/guides/desktop-tray.md","src-ui/src/components/LocalUiSessionGate.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"The browser gate now owns the recovery landmark. The platform gate still bypasses local browser checks on Tauri, so prior native evidence remains historical.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the direct browser path from removal through a new launcher link. The gate still returns to Connect and a fresh link can establish access. The cached decision survives a replay. Moving the recovery markup leaves the saved Station request flow in place.","inputs":["docs/guides/operator-passkeys.md","src-ui/src/components/LocalUiSessionGate.tsx","src-ui/src/lib/local-ui-bootstrap.ts","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The recovery component retains the same main landmark, heading and shared controls. No viewport, mobile inset or target sizing rule in the entry point changed.","inputs":["docs/guides/responsive-ui.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"The recovery branch remains within account preferences. The gate uses the existing device settings store on loss of access and the appearance bridge stays mounted.","inputs":["docs/guides/theming.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"The entry point now delegates the view after refusal. No backend route, authority resolution or error envelope changed.","inputs":["docs/patterns/backend.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the shell and browser gate against the single main landmark guard. The gate now owns the standalone recovery page, which still uses the shared Station status and details surfaces.","inputs":["docs/patterns/frontend.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The browser gate still receives the local API base from the platform entry. Moving the view does not affect the injected origin or environment override.","inputs":["docs/reference/env-vars.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the SDK setup and the policy provider in the entry point. The same resolver and provider wrap authorized workspace calls, with no client contract change.","inputs":["docs/reference/sdk.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/user/native-recovery.md","note":"The extracted screen is still selected only for a refused browser session. Native account and Device recovery keep their own platform route.","inputs":["docs/user/native-recovery.md","src-ui/src/main.tsx"]}
+  ]
+}

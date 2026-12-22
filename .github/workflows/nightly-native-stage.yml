@@ -41,7 +41,7 @@ jobs:
   plan-cohort:
     name: Plan cohort (reserve version code)
     if: ${{ github.ref == 'refs/heads/main' && inputs.source_sha == github.sha }}
-    runs-on: ubuntu-22.04
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 20
     permissions:
       contents: write
