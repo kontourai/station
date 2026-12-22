@@ -90,7 +90,10 @@ const phoneFixture = (settings: object) => `
                 <div className="project-frame__body"><ProjectSettingsView slug="demo"/></div>
               </div></div>
             </div></main>
-            <div className="chat-dock is-collapsed" data-testid="fixture-dock" style={{height:'var(--dock-bottom-clearance)'}}>Inbox</div>
+            <div className="chat-dock chat-dock--bottom is-collapsed" data-testid="fixture-dock" style={{height:'var(--dock-bottom-clearance)'}}>
+              <hr className="chat-dock__resize-handle"/>
+              Inbox
+            </div>
           </div></div>
         </DialogHistoryHostBoundary>
       </NavigationProvider>
@@ -159,60 +162,98 @@ const barButton = (page: Page, name: string) =>
 const isFocused = (control: Locator) =>
   control.evaluate((element) => element === document.activeElement);
 
+/** The largest text in the Compact density. */
+const setLargeCompact = (page: Page, on: boolean) =>
+  page.evaluate((large) => {
+    const root = document.documentElement;
+    if (large) {
+      root.setAttribute('data-density', 'compact');
+      root.style.setProperty('--st-font-scale', '1.25');
+    } else {
+      root.removeAttribute('data-density');
+      root.style.removeProperty('--st-font-scale');
+    }
+  }, on);
+
 type Edge = 'top' | 'bottom';
 
+/** The focus outline's width and offset. */
+const FOCUS_RING = 4;
+
 /**
- * Each named edge of the control is inside its scroll area and above the dock,
- * and a press just inside the edge lands on the control, not on the save bar.
- * Both edges by default: the whole control. A failure prints the measurements.
+ * Each named edge of the control is inside its scroll area and above the band
+ * the dock's grip takes, and a press just inside the edge lands on the control,
+ * not on the save bar. Both edges by default: the whole control. `ring` is the
+ * room its focus outline needs too. A failure prints the measurements.
  */
 async function expectPressable(
   control: Locator,
   run: string,
   edges: Edge[] = ['top', 'bottom'],
+  ring = 0,
 ) {
   await expect
     .poll(
       () =>
-        control.evaluate((element, wanted) => {
-          const field = element.getBoundingClientRect();
-          const area = element.closest(
-            '.project-settings__scroll, .section-navigation',
-          );
-          const port = area?.getBoundingClientRect();
-          const topOf = (selector: string) =>
-            document.querySelector(selector)?.getBoundingClientRect().top;
-          const dockTop = topOf('[data-testid="fixture-dock"]')!;
-          const start = port?.top ?? 0;
-          const end = Math.min(port?.bottom ?? dockTop, dockTop);
-          const measured = wanted.map((edge) => {
-            const hit = document.elementFromPoint(
-              field.left + field.width / 2,
-              edge === 'top' ? field.top + 4 : field.bottom - 4,
+        control.evaluate(
+          (element, [wanted, outline]) => {
+            const field = element.getBoundingClientRect();
+            const area = element.closest(
+              '.project-settings__scroll, .section-navigation',
             );
+            const port = area?.getBoundingClientRect();
+            const topOf = (selector: string) =>
+              document.querySelector(selector)?.getBoundingClientRect().top;
+            const dockTop = topOf('[data-testid="fixture-dock"]')!;
+            // NaN, which fails every check below, if the grip is not drawn.
+            const gripTop =
+              dockTop +
+              Number.parseFloat(
+                getComputedStyle(
+                  document.querySelector('.chat-dock__resize-handle')!,
+                  '::before',
+                ).top,
+              );
+            const start = (port?.top ?? 0) + outline;
+            const end = Math.min(
+              (port?.bottom ?? dockTop) - outline,
+              dockTop - outline,
+              gripTop,
+            );
+            const measured = wanted.map((edge) => {
+              const hit = document.elementFromPoint(
+                field.left + field.width / 2,
+                edge === 'top' ? field.top + 4 : field.bottom - 4,
+              );
+              return {
+                edge,
+                // Scroll offsets snap to whole pixels, field edges do not.
+                outside:
+                  edge === 'top' ? start - field.top : field.bottom - end,
+                pressed: !!hit && element.contains(hit),
+                hit: hit && `${hit.tagName}.${hit.getAttribute('class')}`,
+              };
+            });
+            if (
+              measured.every(({ outside, pressed }) => outside < 1 && pressed)
+            )
+              return null;
             return {
-              edge,
-              // Scroll offsets snap to whole pixels, field edges do not.
-              outside: edge === 'top' ? start - field.top : field.bottom - end,
-              pressed: !!hit && element.contains(hit),
-              hit: hit && `${hit.tagName}.${hit.getAttribute('class')}`,
+              measured,
+              field: [field.top, field.bottom],
+              scrollport: port && [port.top, port.bottom],
+              scroll: area && [
+                area.scrollTop,
+                area.scrollHeight - area.clientHeight,
+              ],
+              barTop: topOf('.draft-save-bar'),
+              dockTop,
+              gripTop,
+              viewport: [innerWidth, innerHeight],
             };
-          });
-          if (measured.every(({ outside, pressed }) => outside < 1 && pressed))
-            return null;
-          return {
-            measured,
-            field: [field.top, field.bottom],
-            scrollport: port && [port.top, port.bottom],
-            scroll: area && [
-              area.scrollTop,
-              area.scrollHeight - area.clientHeight,
-            ],
-            barTop: topOf('.draft-save-bar'),
-            dockTop,
-            viewport: [innerWidth, innerHeight],
-          };
-        }, edges),
+          },
+          [edges, ring] as const,
+        ),
       { message: run },
     )
     .toBeNull();
@@ -347,6 +388,13 @@ test('phone Memory scrolls the last note above the dock for pointer and keyboard
     },
   );
   try {
+    // Opening the list itself takes no focus.
+    await page
+      .getByRole('navigation', { name: 'Project settings sections' })
+      .waitFor();
+    expect(
+      await page.evaluate(() => document.activeElement === document.body),
+    ).toBe(true);
     await selectSection(page, 'Memory');
     const edit = page.getByRole('button', { name: 'Edit note: Third note' });
     const remove = page.getByRole('button', {
@@ -439,6 +487,40 @@ test('phone workspace choices are full targets by touch and keyboard, clear of t
     ).toBe(true);
     await expectSeparateSaveBar(page, run);
 
+    // Leaving a section returns to its link, so Tab goes on to the next
+    // section, not to Discard.
+    const sections = page.getByRole('navigation', {
+      name: 'Project settings sections',
+    });
+    const link = (name: string) =>
+      sections.getByRole('link', { name: new RegExp(`^${name}( |$)`) });
+    const back = page.getByRole('link', { name: /^‹?\s*Settings$/ });
+    await back.tap();
+    await expect.poll(() => isFocused(link('Workspace'))).toBe(true);
+    await page.keyboard.press('Tab');
+    expect(await isFocused(link('Chat defaults')), run).toBe(true);
+
+    // A link below the fold comes back into view, by the link and by history.
+    const { width } = page.viewportSize()!;
+    await page.setViewportSize({ width, height: 360 });
+    for (const leave of [() => back.press('Enter'), () => page.goBack()]) {
+      await link('Memory').press('Enter');
+      const heading = page.locator('#section-memory-heading');
+      await expect.poll(() => isFocused(heading)).toBe(true);
+      await leave();
+      await expect.poll(() => isFocused(link('Memory'))).toBe(true);
+      expect(
+        await sections.evaluate(
+          (element) => element.closest('.section-navigation')!.scrollTop,
+        ),
+        run,
+      ).toBeGreaterThan(0);
+      await expectPressable(link('Memory'), run);
+    }
+    await page.setViewportSize({ width, height: 640 });
+
+    await selectSection(page, 'Workspace');
+    expect(await worktree.isChecked(), run).toBe(true);
     await barButton(page, 'Discard').tap();
     await saveBar(page).waitFor({ state: 'detached' });
     expect(await inherit.isChecked(), run).toBe(true);
@@ -475,6 +557,7 @@ test('phone drafts and refused saves keep every field clear of the save bar', as
     });
     const remove = page.getByRole('button', { name: 'Delete…', exact: true });
     const draft = `Ship at ${run}`;
+    const { width } = page.viewportSize()!;
 
     await goal.fill(draft);
     await saveBar(page).waitFor();
@@ -493,6 +576,54 @@ test('phone drafts and refused saves keep every field clear of the save bar', as
     expect(await isFocused(barButton(page, 'Discard')), run).toBe(true);
     await page.keyboard.press('Tab');
     expect(await isFocused(barButton(page, 'Save')), run).toBe(true);
+
+    // A 360px screen less its 52px toolbar. An ordinary draft fits beside three
+    // rows of fields, so Discard and Save need no scroll before a press.
+    await setLargeCompact(page, true);
+    await page.setViewportSize({ width, height: 308 });
+    const large = `${run}, Compact 125%`;
+    expect(
+      await page
+        .locator('.project-frame__body')
+        .evaluate((body) => body.scrollHeight - body.clientHeight),
+      large,
+    ).toBe(0);
+    expect(
+      await fieldScroll(page).evaluate((element) => element.clientHeight),
+      large,
+    ).toBeGreaterThanOrEqual(132);
+    await remove.focus();
+    await expectPressable(remove, large, undefined, FOCUS_RING);
+    for (const name of ['Discard', 'Save']) {
+      const action = barButton(page, name);
+      await expectPressable(action, `${large}, before focus`);
+      await page.keyboard.press('Tab');
+      expect(await isFocused(action), large).toBe(true);
+      await expectPressable(action, large, undefined, FOCUS_RING);
+    }
+
+    // The character that makes Goal too long adds a hint to the bar. Goal stays
+    // whole, with its ring, and the next character moves nothing.
+    await page.setViewportSize({ width, height: 640 });
+    await goal.fill('x'.repeat(200));
+    await wheelToEdge(page, goal, 'bottom', large);
+    const draftHeight = (await saveBar(page).boundingBox())!.height;
+    await page.keyboard.type('x');
+    await saveBar(page)
+      .getByText('Shorten the goal to 200 characters.', { exact: true })
+      .waitFor();
+    expect((await saveBar(page).boundingBox())!.height, large).toBeGreaterThan(
+      draftHeight + 1,
+    );
+    await expectPressable(goal, large, undefined, FOCUS_RING);
+    const fieldsTop = () =>
+      fieldScroll(page).evaluate((element) => element.scrollTop);
+    const settled = await fieldsTop();
+    await page.keyboard.type('x');
+    expect(await goal.inputValue(), large).toHaveLength(202);
+    expect(await fieldsTop(), large).toBe(settled);
+    await goal.fill(draft);
+    await setLargeCompact(page, false);
 
     // The section list keeps the draft and scrolls clear of the bar too.
     await page.getByRole('link', { name: /^‹?\s*Settings$/ }).click();
@@ -520,7 +651,6 @@ test('phone drafts and refused saves keep every field clear of the save bar', as
 
     // About what a keyboard leaves, with the bar at its tallest: a field keeps
     // room to work in, and Save still comes whole into view.
-    const { width } = page.viewportSize()!;
     await page.setViewportSize({ width, height: 360 });
     const short = `${run}, 360px high`;
     await goal.focus();
@@ -533,8 +663,27 @@ test('phone drafts and refused saves keep every field clear of the save bar', as
     await barButton(page, 'Save').focus();
     await expectPressable(barButton(page, 'Save'), short);
     const reason = saveBar(page).getByText(refusal, { exact: true });
-    await reason.scrollIntoViewIfNeeded();
+    const refused = (await saveBar(page).boundingBox())!;
+    await page.mouse.move(refused.x + 4, refused.y + 4);
+    await page.mouse.wheel(0, 400);
     await expectPressable(reason, short);
+
+    // With larger text and the toolbar's height gone the refused bar cannot fit.
+    // The keyboard still brings each of its actions clear of the dock's grip.
+    await setLargeCompact(page, true);
+    await page.setViewportSize({ width, height: 308 });
+    await remove.focus();
+    for (const name of ['Retry', 'Discard', 'Save']) {
+      await page.keyboard.press('Tab');
+      expect(await isFocused(barButton(page, name)), large).toBe(true);
+      await expectPressable(
+        barButton(page, name),
+        `${large}, refused`,
+        undefined,
+        FOCUS_RING,
+      );
+    }
+    await setLargeCompact(page, false);
     await page.setViewportSize({ width, height: 640 });
 
     await setRefusal(page);

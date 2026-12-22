@@ -325,6 +325,12 @@
   flex: none;
 }
 
+/* The dock's grip reaches 8px over the page. A save bar control scrolled into
+   view stops above it, with its focus ring. */
+.project-frame__body:has(> .project-settings__editor--phone) {
+  scroll-padding-block-end: var(--k-space-3);
+}
+
 /* Above a keyboard a tall save bar would leave no room for a field. Keep three
    rows; the project page then scrolls to reach the rest of the bar. */
 .project-settings__editor--phone > .section-navigation,

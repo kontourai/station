@@ -178,6 +178,29 @@ function same(a: unknown, b: unknown): boolean {
   );
 }
 
+/**
+ * A phone's fields lose height when the save bar grows (a draft starts, a hint
+ * or a refusal appears) or a keyboard opens. Keep the focused control in view
+ * then. Typing alone never resizes them, and a textarea follows its own caret.
+ */
+function keepFocusInView(fields: HTMLDivElement | null) {
+  if (!fields || typeof ResizeObserver === 'undefined') return;
+  let height = 0;
+  const observer = new ResizeObserver(() => {
+    const previous = height;
+    height = fields.getBoundingClientRect().height;
+    const focused = document.activeElement;
+    if (
+      height < previous &&
+      fields.contains(focused) &&
+      !(focused instanceof HTMLTextAreaElement)
+    )
+      focused?.scrollIntoView({ block: 'nearest' });
+  });
+  observer.observe(fields);
+  return () => observer.disconnect();
+}
+
 type Save = {
   form: ProjectForm;
   changes: Record<string, unknown>;
@@ -414,20 +437,28 @@ function ProjectSettingsEditor({
     return true;
   }
   const { DiscardModal } = useUnsavedGuard(dirty || write.pending, discard);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const phoneDraft = mobile && dirty;
-  // Starting a draft adds Discard and Save below the fields, even while the bar
-  // still says Saved, and shortens their scroll area. Keep the control that was
-  // just changed in view. A textarea follows its own caret.
+  const list = mobile && !hasSection;
+  const editorRef = useRef<HTMLDivElement>(null);
+  const openedSection = useRef<string | undefined>(undefined);
+  // Leaving a section for the phone's list removes the focused control. Go to
+  // the link that opened it, unless a dialog or the dock holds the focus.
   useLayoutEffect(() => {
+    const opened = openedSection.current;
+    openedSection.current = mobile && !list ? activeSection : undefined;
+    const editor = editorRef.current;
     const focused = document.activeElement;
     if (
-      phoneDraft &&
-      scrollRef.current?.contains(focused) &&
-      !(focused instanceof HTMLTextAreaElement)
+      !list ||
+      !opened ||
+      !editor ||
+      (focused !== document.body && !editor.contains(focused))
     )
-      focused?.scrollIntoView?.({ block: 'nearest' });
-  }, [phoneDraft]);
+      return;
+    const href = hrefForSection(opened);
+    [...editor.querySelectorAll('a')]
+      .find((link) => link.getAttribute('href') === href)
+      ?.focus();
+  }, [activeSection, hrefForSection, list, mobile]);
   if (!form) return pending;
   const setField: SetProjectField = (key, value) => {
     if (write.state.kind === 'refused' || write.state.kind === 'saved')
@@ -483,7 +514,6 @@ function ProjectSettingsEditor({
   }
 
   const settingsPath = `/projects/${encodeURIComponent(slug)}/settings`;
-  const list = mobile && !hasSection;
   const repositoryPending = !context && !repository.isError;
   const previewSection = PREVIEWS[activeSection as keyof typeof PREVIEWS];
   const previewAllowed = (id: keyof typeof PREVIEWS) =>
@@ -811,6 +841,7 @@ function ProjectSettingsEditor({
 
   return (
     <div
+      ref={editorRef}
       className={`project-settings__editor page-columns${mobile ? ' project-settings__editor--phone' : ''}`}
     >
       {mobile ? (
@@ -827,7 +858,10 @@ function ProjectSettingsEditor({
       )}
       <div className="page-columns__main project-settings__content">
         {!list && (
-          <div ref={scrollRef} className="project-settings__scroll">
+          <div
+            ref={mobile ? keepFocusInView : undefined}
+            className="project-settings__scroll"
+          >
             {mobile && (
               <InlineLink
                 to={settingsPath}
