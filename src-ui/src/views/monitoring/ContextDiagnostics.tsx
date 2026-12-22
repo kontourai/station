@@ -8,6 +8,48 @@ import { useStats } from '../../contexts/StatsContext';
 import { sessionTitle } from '../../utils/sessionDisplay';
 import './ContextDiagnostics.css';
 
+function ContextFacts({
+  session,
+  stats,
+}: {
+  session: OrchestrationSessionSummary;
+  stats: ReturnType<typeof useStats>['stats'];
+}) {
+  const source = stats?.measurement?.source;
+  const value =
+    stats?.notFound || !source ? undefined : stats?.contextWindowPercentage;
+  const percentage =
+    typeof value === 'number' && Number.isFinite(value) && value >= 0
+      ? value
+      : undefined;
+  return (
+    <dl className="context-diagnostics__facts">
+      <div>
+        <dt>
+          {source === 'station-memory'
+            ? 'Estimated context occupancy'
+            : 'Reported context occupancy'}
+        </dt>
+        {percentage === undefined ? (
+          <dd>Not reported</dd>
+        ) : (
+          <dd className="context-diagnostics__figure">
+            {percentage.toFixed(1)}%
+          </dd>
+        )}
+      </div>
+      <div>
+        <dt>Engine</dt>
+        <dd>{session.provider}</dd>
+      </div>
+      <div>
+        <dt>Reported model</dt>
+        <dd>{session.reportedModel ?? 'Not reported'}</dd>
+      </div>
+    </dl>
+  );
+}
+
 export function ContextDiagnostics({
   sessions,
   readStatus,
@@ -33,13 +75,6 @@ export function ContextDiagnostics({
     !!session,
     5_000,
   );
-  const source = stats?.measurement?.source;
-  const value =
-    stats?.notFound || !source ? undefined : stats?.contextWindowPercentage;
-  const percentage =
-    typeof value === 'number' && Number.isFinite(value) && value >= 0
-      ? value
-      : undefined;
   return (
     <div className="monitoring-page__scroll">
       <PageSection
@@ -85,30 +120,7 @@ export function ContextDiagnostics({
                 }
               />
             ) : (
-              <dl className="context-diagnostics__facts">
-                <div>
-                  <dt>
-                    {source === 'station-memory'
-                      ? 'Estimated context occupancy'
-                      : 'Reported context occupancy'}
-                  </dt>
-                  {percentage === undefined ? (
-                    <dd>Not reported</dd>
-                  ) : (
-                    <dd className="context-diagnostics__figure">
-                      {percentage.toFixed(1)}%
-                    </dd>
-                  )}
-                </div>
-                <div>
-                  <dt>Engine</dt>
-                  <dd>{session.provider}</dd>
-                </div>
-                <div>
-                  <dt>Reported model</dt>
-                  <dd>{session.reportedModel ?? 'Not reported'}</dd>
-                </div>
-              </dl>
+              <ContextFacts session={session} stats={stats} />
             )}
           </>
         )}

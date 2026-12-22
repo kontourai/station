@@ -575,10 +575,7 @@ function SourceResults({
           ) : !receipt.data || receipt.data.phase === 'indexing' ? (
             <SkeletonBlock count={1} label="Preparing captured history…" />
           ) : !receipt.data.receipts.length ? (
-            <Empty
-              variant="compact"
-              label="No matching records for this period"
-            />
+            <Empty variant="compact" label="Nothing reported for this period" />
           ) : (
             <section
               className="personal-insights-table"

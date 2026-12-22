@@ -277,7 +277,7 @@ async function openReceipts(answer: (input: PrivateInsightsQuery) => Response) {
 test('receipts stay pending while history is indexed, then an empty period says so instead of showing bare headings', async () => {
   let phase: 'indexing' | 'ready' = 'indexing';
   await openReceipts((input) => privatePage(input, [], phase));
-  const empty = 'No matching records for this period';
+  const empty = 'Nothing reported for this period';
   expect(
     screen.getByRole('status', { name: 'Preparing captured history…' }),
   ).toBeTruthy();
