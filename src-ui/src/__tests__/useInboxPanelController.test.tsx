@@ -394,13 +394,15 @@ test('the Chats page status filter persists into the phone Chats panel', async (
   mount('shared', async () => true);
   const list = within(screen.getByRole('complementary', { name: 'Chats' }));
   expect(
-    await list.findByRole('button', { name: /second selection/i }),
+    await list.findByRole('button', { name: /^Second selection\b/ }),
   ).toBeTruthy();
   await user.selectOptions(
     list.getByRole('combobox', { name: 'Status' }),
     'Working',
   );
-  expect(list.queryByRole('button', { name: /second selection/i })).toBeNull();
+  expect(
+    list.queryByRole('button', { name: /^Second selection\b/ }),
+  ).toBeNull();
   act(() => deviceSettingsStore.reloadFromStorage());
   await user.click(screen.getByRole('button', { name: 'Phone view' }));
   const phone = within(screen.getByRole('region', { name: 'Chats' }));

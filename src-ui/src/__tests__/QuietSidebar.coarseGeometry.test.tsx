@@ -88,6 +88,13 @@ vi.mock('../contexts/ProjectsContext', () => ({
 vi.mock('../contexts/RegionModelContext', () => ({
   useRegionModelOptional: () => null,
 }));
+// The place rows read these to say which page is current and which rows show.
+vi.mock('../contexts/useShowSurface', () => ({
+  useShowSurfacePage: () => () => {},
+}));
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => new Set(),
+}));
 vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { name: 'Ada Lovelace' } }),
 }));
@@ -122,6 +129,7 @@ import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext
 const REPO_ROOT = resolve(import.meta.dirname, '../../../');
 const css = [
   '../index.css',
+  '../components/NavRow.css',
   '../components/project-sidebar/ProjectSidebar.css',
   '../components/project-sidebar/ProjectSidebarBoards.css',
   '../components/project-sidebar/PinnedRows.css',
