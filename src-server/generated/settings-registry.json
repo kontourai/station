@@ -392,7 +392,8 @@
     {
       "id": "private-local-connection",
       "label": "Private connection for the Station app",
-      "scope": "informational",
+      "help": "The Station app and CLI on this computer connect over an encrypted listener that proves it is this Station.",
+      "scope": "station",
       "section": "host-runtime",
       "route": "/settings?view=host-runtime&highlight=private-local-connection",
       "configKey": "pinnedLocalHost"
@@ -484,6 +485,15 @@
       "section": "host-runtime",
       "route": "/settings?view=host-runtime&highlight=local-v1-gateway",
       "configKey": "localV1Gateway"
+    },
+    {
+      "id": "member-passkeys",
+      "label": "Member passkeys",
+      "help": "Invited people with Station accounts can create an account, sign in and recover with a passkey.",
+      "scope": "station",
+      "section": "host-runtime",
+      "route": "/settings?view=host-runtime&highlight=member-passkeys",
+      "configKey": "memberPasskeys"
     },
     {
       "id": "storage-size-samples",
@@ -907,6 +917,15 @@
       "configKey": "peerDelegationRecovery"
     },
     {
+      "id": "fleet-consumer-probes",
+      "label": "Check fleet models before use",
+      "help": "Station sends a test request to a model another Station contributes before routing work to it.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=fleet-consumer-probes",
+      "configKey": "fleetConsumerProbes"
+    },
+    {
       "id": "plugin-tool-gateway",
       "label": "Plugin tools for external engines",
       "help": "Codex, OpenCode, Claude and compatible ACP engines can call an installed Agent’s approved plugin tools.",
@@ -1205,6 +1224,15 @@
       "section": "knowledge",
       "route": "/settings?view=knowledge&highlight=knowledge-conversation-history",
       "configKey": "knowledgeStores"
+    },
+    {
+      "id": "private-memory-brief",
+      "label": "Start new chats with Private memory",
+      "help": "New chats get a brief of the memories you confirmed, which goes to the model provider.",
+      "scope": "station",
+      "section": "knowledge",
+      "route": "/settings?view=knowledge&highlight=private-memory-brief",
+      "configKey": "privateMemoryBrief"
     },
     {
       "id": "app-version",
