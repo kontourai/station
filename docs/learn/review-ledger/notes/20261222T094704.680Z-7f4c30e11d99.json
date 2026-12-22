@@ -1,0 +1,53 @@
+{
+  "revision": "6a13b15219b2f60ecaa149f89c90648dec73bd08",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Rewrote the PR Gallery section for the plan, shard and verdict jobs and checked each statement against gallery-pr-check.yml, scripts/gallery-shards.mjs and its tests: shard limits, refusals, second-capture budget, FIFO groups, runner counts, re-run behaviour, artifact names and diagnostics file names. Timings come from hosted runs of the unsplit job; no hosted sharded run has been observed.","inputs":["docs/guides/testing.md",".github/workflows/gallery-pr-check.yml","scripts/__tests__/ci-workflow-contract.test.ts","scripts/__tests__/gallery-pr-composition.test.ts","scripts/actionlint-gate.mjs","scripts/vitest-resource-manifest.mjs","scripts/gallery-shards.mjs","scripts/__tests__/gallery-shards.test.ts"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked the queue paragraph against legacyActionlintSources and corrected it to name the reviewed job-level queues, including the Gallery capture shards. Release, qualification and landing claims do not depend on the Gallery job split or the shard download admission.","inputs":["docs/guides/releasing.md","scripts/__tests__/actionlint-gate.test.ts","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The change admits one exact same-run artifact download in the Gallery verdict job and moves the reviewed Gallery FIFO group to the capture shards. Searched every citing page for Gallery, FIFO and artifact-download claims; apart from releasing.md and testing.md, reviewed separately, none describes either.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"The change admits one exact same-run artifact download in the Gallery verdict job and moves the reviewed Gallery FIFO group to the capture shards. Searched every citing page for Gallery, FIFO and artifact-download claims; apart from releasing.md and testing.md, reviewed separately, none describes either.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The change admits one exact same-run artifact download in the Gallery verdict job and moves the reviewed Gallery FIFO group to the capture shards. Searched every citing page for Gallery, FIFO and artifact-download claims; apart from releasing.md and testing.md, reviewed separately, none describes either.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"The change admits one exact same-run artifact download in the Gallery verdict job and moves the reviewed Gallery FIFO group to the capture shards. Searched every citing page for Gallery, FIFO and artifact-download claims; apart from releasing.md and testing.md, reviewed separately, none describes either.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"The change admits one exact same-run artifact download in the Gallery verdict job and moves the reviewed Gallery FIFO group to the capture shards. Searched every citing page for Gallery, FIFO and artifact-download claims; apart from releasing.md and testing.md, reviewed separately, none describes either.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"The change admits one exact same-run artifact download in the Gallery verdict job and moves the reviewed Gallery FIFO group to the capture shards. Searched every citing page for Gallery, FIFO and artifact-download claims; apart from releasing.md and testing.md, reviewed separately, none describes either.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"The change admits one exact same-run artifact download in the Gallery verdict job and moves the reviewed Gallery FIFO group to the capture shards. Searched every citing page for Gallery, FIFO and artifact-download claims; apart from releasing.md and testing.md, reviewed separately, none describes either.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"The change admits one exact same-run artifact download in the Gallery verdict job and moves the reviewed Gallery FIFO group to the capture shards. Searched every citing page for Gallery, FIFO and artifact-download claims; apart from releasing.md and testing.md, reviewed separately, none describes either.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"The change admits one exact same-run artifact download in the Gallery verdict job and moves the reviewed Gallery FIFO group to the capture shards. Searched every citing page for Gallery, FIFO and artifact-download claims; apart from releasing.md and testing.md, reviewed separately, none describes either.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The change admits one exact same-run artifact download in the Gallery verdict job and moves the reviewed Gallery FIFO group to the capture shards. Searched every citing page for Gallery, FIFO and artifact-download claims; apart from releasing.md and testing.md, reviewed separately, none describes either.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"The change admits one exact same-run artifact download in the Gallery verdict job and moves the reviewed Gallery FIFO group to the capture shards. Searched every citing page for Gallery, FIFO and artifact-download claims; apart from releasing.md and testing.md, reviewed separately, none describes either.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Only the PR Gallery section and the asset-diagnostics file name changed. Citing pages route to other sections or to Gallery product assertions, whose rules and heading are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Only the PR Gallery section and the asset-diagnostics file name changed. Citing pages route to other sections or to Gallery product assertions, whose rules and heading are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Only the PR Gallery section and the asset-diagnostics file name changed. Citing pages route to other sections or to Gallery product assertions, whose rules and heading are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Only the PR Gallery section and the asset-diagnostics file name changed. Citing pages route to other sections or to Gallery product assertions, whose rules and heading are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Only the PR Gallery section and the asset-diagnostics file name changed. Citing pages route to other sections or to Gallery product assertions, whose rules and heading are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Only the PR Gallery section and the asset-diagnostics file name changed. Citing pages route to other sections or to Gallery product assertions, whose rules and heading are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Only the PR Gallery section and the asset-diagnostics file name changed. Citing pages route to other sections or to Gallery product assertions, whose rules and heading are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Only the PR Gallery section and the asset-diagnostics file name changed. Citing pages route to other sections or to Gallery product assertions, whose rules and heading are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Adds one classification entry for the new Gallery shard test; the citing pages describe the classification rule, which is unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Adds one classification entry for the new Gallery shard test; the citing pages describe the classification rule, which is unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"Adds one classification entry for the new Gallery shard test; the citing pages describe the classification rule, which is unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}
