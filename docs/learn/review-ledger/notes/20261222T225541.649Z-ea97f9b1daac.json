@@ -1,0 +1,7 @@
+{
+  "revision": "6990621ddd9b72a2ef1e20cd2dddca8bf8d05c05",
+
+  "notes": [
+    {"path":"docs/guides/operator-passkeys.md","note":"Compared the sign-in, session and step-up passages with main.tsx. This change only removes the deferred preload of the voice providers, which now load from VoiceProviderContext. Operator session startup, browser sign-in and recovery order in main.tsx are unchanged.","inputs":["docs/guides/operator-passkeys.md","src-ui/src/main.tsx"]}
+  ]
+}

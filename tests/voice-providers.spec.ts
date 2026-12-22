@@ -21,6 +21,7 @@ import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/o
 import { expect } from '@playwright/test';
 import { checkDictationRetry, installSpeechInput } from './helpers/dictation';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { auditGalleryScreen } from './helpers/gallery-ui-audit';
 import {
   seedActiveChats,
   seedOrchestrationRoutes,
@@ -201,6 +202,24 @@ test.describe('Voice Providers — Settings UI', () => {
     await sttSelect.selectOption({ label: 'Off' });
     await page.reload();
     await expect(sttSelect).toHaveValue('station:off');
+  });
+
+  test('links in Voice settings are easy to tap on a phone', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openSettings(page);
+    const talk = page.locator('[data-catalog-id="talk"]');
+    await expect(
+      talk.getByRole('link', { name: 'Feature previews' }),
+    ).toBeVisible();
+    await expect(page.getByText('Local speech is off.')).toBeVisible();
+    const { findings } = await auditGalleryScreen(page, 'voice-settings');
+    expect(
+      findings
+        .map(({ identity }) => identity)
+        .filter((identity) => identity.includes('inline-link')),
+    ).toEqual([]);
   });
 
   test('provider selection persists to the device-settings envelope', async ({

@@ -27,6 +27,7 @@ import {
 import { DevicePairingService } from '../../../services/ssh/device-pairing-service.js';
 import { wireNotificationDelivery } from '../notification-delivery-wiring.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const captured = vi.hoisted(() => ({
   options: undefined as
@@ -148,7 +149,7 @@ describe('configureRuntimeRoutes: focus and in-app liveness reach delivery', () 
           reconcile: () => ({ kind: 'available', interrupted: [] }),
         }),
       }),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       projectService: { listProjects: () => [] },
       environmentSecurityService: deepStub({
         verifyCredential: (credential: string) =>

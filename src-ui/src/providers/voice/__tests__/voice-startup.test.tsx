@@ -75,6 +75,7 @@ async function openHome(sttProvider = '') {
 /** Long enough for a runtime that was asked for to have arrived. */
 const settle = () =>
   act(async () => {
+    // real-time: proves that nothing loads unasked, which no event reports.
     await new Promise((resolve) => setTimeout(resolve, 100));
   });
 const shown = () => screen.getByRole('status').textContent;

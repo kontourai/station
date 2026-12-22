@@ -5,6 +5,7 @@ import {
   type SpeechStatus,
 } from '../../providers/voice/speechChoice';
 import { InlineLink } from '../InlineLink';
+import { PageRow } from '../PageRow';
 import { SkeletonBlock } from '../state';
 import { SpeechReadiness } from './SpeechReadiness';
 import { SpeechServiceSelect } from './SpeechServiceSelect';
@@ -100,13 +101,18 @@ export function DictationDestination({ label }: { label: string }) {
           </p>
         )}
       {voice.localSpeech === 'off' && dictationStatus !== 'ready' && (
-        <p className="form-help">
-          To transcribe on {station}, turn on Local speech in{' '}
-          <InlineLink to="/settings?view=feature-previews&highlight=feature-previews">
-            Feature previews
-          </InlineLink>
-          .
-        </p>
+        <PageRow
+          label={`Transcribe on ${station}`}
+          description="Local speech is off."
+          control={
+            <InlineLink
+              to="/settings?view=feature-previews&highlight=feature-previews"
+              className="button button--secondary"
+            >
+              Feature previews
+            </InlineLink>
+          }
+        />
       )}
     </div>
   );

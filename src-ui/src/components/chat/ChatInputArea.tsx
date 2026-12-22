@@ -2058,7 +2058,7 @@ function ChatInputAreaContent({
       const priority = transcriptSpace < -0.5;
       // A dock held at its minimum height above a tall keyboard extends past
       // the top of what the person can see; the transcript's own Discard can
-      // sit in that hidden part, so only the visible transcript counts.
+      // sit in that hidden part even if there is room below it.
       const hiddenAbove = Math.max(
         0,
         (window.visualViewport?.offsetTop ?? 0) -
@@ -2067,8 +2067,8 @@ function ChatInputAreaContent({
       body.toggleAttribute(
         'data-composer-retry-action',
         !priority &&
-          transcriptSpace - hiddenAbove <
-            RETRY_ACTION_MIN_TRANSCRIPT_CONTENT_PX &&
+          (hiddenAbove > 0 ||
+            transcriptSpace < RETRY_ACTION_MIN_TRANSCRIPT_CONTENT_PX) &&
           root.querySelector('.chat-input__queued-retry-actions') !== null,
       );
       if (priority) {
@@ -2163,6 +2163,9 @@ function ChatInputAreaContent({
     });
     const observeRows = () => {
       observer.disconnect();
+      // The keyboard can consume the safe-area padding without resizing
+      // the field. Recompute the reserved height when the content box changes.
+      observer.observe(root);
       observer.observe(textarea);
       if (body) {
         observer.observe(body);
@@ -2488,7 +2491,6 @@ function ChatInputAreaContent({
     // biome-ignore lint/a11y/noStaticElementInteractions: delegates pointer focus protection for composer buttons.
     <div
       className="chat-input"
-      data-surface="composer"
       data-phone-compact={phoneCompact || undefined}
       data-turn-live={turnInFlight || undefined}
       data-has-draft={hasSendableDraft || undefined}
@@ -2578,7 +2580,7 @@ function ChatInputAreaContent({
         </div>
       </div>
 
-      <div className="chat-input__capsule">
+      <div className="chat-input__capsule" data-surface="composer">
         {phoneCompact && (
           <div className="chat-input__phone-leading">
             {(!childReply || modelSupportsAttachments) && (

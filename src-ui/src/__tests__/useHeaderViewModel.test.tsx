@@ -64,7 +64,7 @@ describe('useHeaderViewModel home producers', () => {
     rerender();
     expect(result.current.breadcrumb).toEqual({
       section: 'My account',
-      sectionRoot: { type: 'profile' },
+      view: { type: 'profile' },
     });
   });
 
