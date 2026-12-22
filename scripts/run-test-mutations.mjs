@@ -1765,16 +1765,15 @@ export const MUTATIONS = [
   {
     id: 'terminal-remote-admission-guard',
     test: 'src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts',
-    failure:
-      'production terminal gateway refuses paired remote devices until admission prerequisites exist',
+    failure: "production terminal ticket mint for a member's paired device",
     files: [
       {
         path: 'src-server/runtime/routes/runtime-routes.ts',
         change: (source) =>
           exactReplace(
             source,
-            'isOperatorInPersonNotAgent(request) && isRequestPrincipalCurrent(request);',
-            'isRequestPrincipalCurrent(request);',
+            '        isTerminalOperator(request, identifyDevice) &&\n',
+            '',
           ),
       },
     ],
@@ -1862,34 +1861,29 @@ export const MUTATIONS = [
   },
   {
     id: 'terminal-peer-pending-cap',
-    test: 'src-server/services/terminal/__tests__/terminal-gateway.process.test.ts',
+    test: 'src-server/services/terminal/__tests__/terminal-tickets.test.ts',
     failure:
-      'pending sockets do not consume authenticated capacity and concurrent auth cannot exceed it',
+      'outstanding tickets are bounded per identity and in total; expiry frees them',
     files: [
       {
-        path: 'src-server/services/terminal/terminal-gateway.ts',
+        path: 'src-server/services/terminal/terminal-tickets.ts',
         change: (source) =>
-          exactReplace(
-            source,
-            '(this.pendingPeers.get(peer) ?? 0) >= 8 ||',
-            'false ||',
-          ),
+          exactReplace(source, 'held >= this.maxPerIdentity || ', ''),
       },
     ],
   },
   {
     id: 'terminal-auth-timeout-close',
-    test: 'src-server/services/terminal/__tests__/terminal-gateway.process.test.ts',
-    failure:
-      'auth timeout terminates a peer that ignores the close handshake promptly',
+    test: 'src-server/services/terminal/__tests__/terminal-gateway-admission.test.ts',
+    failure: 'a refused peer that ignores the close handshake is terminated',
     files: [
       {
-        path: 'src-server/services/terminal/terminal-gateway.ts',
+        path: 'src-server/services/terminal/terminal-channel-connection.ts',
         change: (source) =>
           exactReplace(
             source,
-            'const terminate = setTimeout(() => ws.terminate(), 100);',
-            'const terminate = setTimeout(() => ws.terminate(), 30000);',
+            'setTimeout(() => ws.terminate(), graceMs)',
+            'setTimeout(() => ws.terminate(), 30000)',
           ),
       },
     ],
@@ -1995,15 +1989,15 @@ export const MUTATIONS = [
   {
     id: 'terminal-production-http-auth',
     test: 'src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts',
-    failure: 'production terminal gateway authenticates through HTTP admission',
+    failure: 'production terminal ticket mint refuses account credentials',
     files: [
       {
         path: 'src-server/runtime/routes/runtime-routes.ts',
         change: (source) =>
           exactReplace(
             source,
-            '          const response = await context.app.fetch(request, { incoming });\n          return response.status === 204 && authorizeTerminalRequest(request)\n            ? request\n            : undefined;',
-            '          return request;',
+            '        !authorizeTerminalRequest(request) ||\n',
+            '',
           ),
       },
     ],
@@ -2019,8 +2013,8 @@ export const MUTATIONS = [
         change: (source) =>
           exactReplace(
             source,
-            "            terminalScopeAllows(\n              context.environmentSecurityService.resolveGrantedScope(\n                principal.credential,\n              ) ?? '',\n              operation,\n            )",
-            '            true',
+            '          terminalScopeAllows(terminalScopeFor(request), operation) &&\n          // An engine',
+            '          // An engine',
           ),
       },
     ],
@@ -2040,50 +2034,34 @@ export const MUTATIONS = [
   },
   {
     id: 'terminal-pending-cap',
-    test: 'src-server/services/terminal/__tests__/terminal-gateway.process.test.ts',
+    test: 'src-server/services/terminal/__tests__/terminal-tickets.test.ts',
     failure:
-      'pending authentication has a separate global budget and releases a slot on success',
+      'outstanding tickets are bounded per identity and in total; expiry frees them',
     files: [
       {
-        path: 'src-server/services/terminal/terminal-gateway.ts',
+        path: 'src-server/services/terminal/terminal-tickets.ts',
         change: (source) =>
           exactReplace(
             source,
-            '        this.pendingSockets.size >= 32 ||',
-            '        false ||',
+            ' || this.entries.size >= this.maxOutstanding',
+            '',
           ),
       },
     ],
   },
   {
     id: 'terminal-authenticated-cap',
-    test: 'src-server/services/terminal/__tests__/terminal-gateway.process.test.ts',
+    test: 'src-server/services/terminal/__tests__/terminal-gateway-admission.test.ts',
     failure:
-      'pending sockets do not consume authenticated capacity and concurrent auth cannot exceed it',
+      'shares identity and reserved capacity across listeners and restores heartbeat after teardown and remount',
     files: [
       {
         path: 'src-server/services/terminal/terminal-gateway.ts',
         change: (source) =>
           exactReplace(
             source,
-            '        this.connections.size >= 64 ||',
-            '        this.wss.clients.size >= 64 ||',
-          ),
-      },
-    ],
-  },
-  {
-    id: 'terminal-auth-timeout-throttle',
-    test: 'src-server/services/terminal/__tests__/terminal-gateway.process.test.ts',
-    failure: 'auth timeouts count toward peer failure throttling',
-    files: [
-      {
-        path: 'src-server/services/terminal/terminal-gateway.ts',
-        change: (source) =>
-          exactReplace(
-            source,
-            '    const timeout = setTimeout(() => {\n      this.limiter.recordFailure(peer);',
-            '    const timeout = setTimeout(() => {',
+            '      total < this.limits.connections &&\n',
+            '',
           ),
       },
     ],
@@ -2159,14 +2137,14 @@ export const MUTATIONS = [
     id: 'terminal-socket-credential-kind',
     test: 'src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts',
     failure:
-      'production terminal socket refuses account credentials before HTTP forwarding',
+      'production terminal ticket mint refuses personal-token credentials',
     files: [
       {
         path: 'src-server/runtime/routes/runtime-routes.ts',
         change: (source) =>
           exactReplace(
             source,
-            '          if (\n            !(await credentialAuthorizedForScope(\n              context.environmentSecurityService,\n              PAIRING_SCOPE_TERMINAL_OPERATE,\n              credential,\n            ))\n          )\n            return undefined;',
+            '        !refusedOnWebSocket(identifyDevice(principal.credential)) &&\n',
             '',
           ),
       },
@@ -2183,8 +2161,8 @@ export const MUTATIONS = [
         change: (source) =>
           exactReplace(
             source,
-            'await this.makeRoom(1, principal);',
-            'void principal;',
+            '        ...this.storage(),\n      });\n      await this.makeRoom(record, principal);\n      this.records.set(record.terminalId, record);\n      await this.persist();\n      try {',
+            '        ...this.storage(),\n      });\n      this.records.set(record.terminalId, record);\n      await this.persist();\n      try {',
           ),
       },
     ],
@@ -2218,10 +2196,10 @@ export const MUTATIONS = [
           exactReplace(
             exactReplace(
               source,
-              "        if (\n          principal !== undefined &&\n          !(await this.authority.authorize(principal, record, 'operate'))\n        )\n          continue;\n",
+              "          if (\n            principal !== undefined &&\n            !(await this.authority.authorize(principal, record, 'operate'))\n          )\n            continue;\n",
               '',
             ),
-            "      if (principal !== undefined)\n        await this.check(principal, victim, 'operate');\n",
+            "        if (principal !== undefined)\n          await this.check(principal, victim, 'operate');\n",
             '',
           ),
       },
