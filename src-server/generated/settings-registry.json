@@ -392,8 +392,7 @@
     {
       "id": "private-local-connection",
       "label": "Private connection for the Station app",
-      "help": "The Station app and CLI on this computer connect over an encrypted listener that proves it is this Station.",
-      "scope": "station",
+      "scope": "informational",
       "section": "host-runtime",
       "route": "/settings?view=host-runtime&highlight=private-local-connection",
       "configKey": "pinnedLocalHost"
@@ -487,13 +486,13 @@
       "configKey": "localV1Gateway"
     },
     {
-      "id": "member-passkeys",
-      "label": "Member passkeys",
-      "help": "Invited people with Station accounts can create an account, sign in and recover with a passkey.",
+      "id": "storage-size-samples",
+      "label": "Daily database size samples",
+      "help": "Station records database sizes once a day so the storage report can show growth.",
       "scope": "station",
       "section": "host-runtime",
-      "route": "/settings?view=host-runtime&highlight=member-passkeys",
-      "configKey": "memberPasskeys"
+      "route": "/settings?view=host-runtime&highlight=storage-size-samples",
+      "configKey": "storageSizeSamples"
     },
     {
       "id": "registry-url",
@@ -836,6 +835,24 @@
       "configKey": "isolatedGitHubRepairs"
     },
     {
+      "id": "pull-request-agent-feedback",
+      "label": "Pull request agent feedback",
+      "help": "Station checks pull requests chats and Tasks keep, and can tell their agents what needs fixing.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=pull-request-agent-feedback",
+      "configKey": "pullRequestAgentFeedback"
+    },
+    {
+      "id": "task-tracker-follow-ups",
+      "label": "Task tracker follow-ups",
+      "help": "Station records new GitHub comments, reviews and checks in tracker-backed Task briefs.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=task-tracker-follow-ups",
+      "configKey": "taskTrackerFollowUps"
+    },
+    {
       "id": "review-guides",
       "label": "Review guides",
       "help": "Allow AI-written tours of pull requests on this server.",
@@ -890,13 +907,13 @@
       "configKey": "peerDelegationRecovery"
     },
     {
-      "id": "fleet-consumer-probes",
-      "label": "Check fleet models before use",
-      "help": "Station sends a test request to a model another Station contributes before routing work to it.",
+      "id": "plugin-tool-gateway",
+      "label": "Plugin tools for external engines",
+      "help": "Codex, OpenCode, Claude and compatible ACP engines can call an installed Agent’s approved plugin tools.",
       "scope": "station",
       "section": "agent-runs",
-      "route": "/settings?view=agent-runs&highlight=fleet-consumer-probes",
-      "configKey": "fleetConsumerProbes"
+      "route": "/settings?view=agent-runs&highlight=plugin-tool-gateway",
+      "configKey": "pluginToolGateway"
     },
     {
       "id": "chat-font-size",

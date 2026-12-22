@@ -13648,7 +13648,9 @@ export function configureRuntimeRoutes(
   // read of its own and owns no timer. Nothing settles on a hosted Station.
   /**
    * Agent feedback and Open and Settled inbox on, on a self-hosted Station,
-   * read at every use. Throws when either cannot be read.
+   * read at every use. Open and Settled inbox graduated on 2026-12-21 and
+   * nothing binds it, so `openSettledInboxOn` reads it as on. Throws when
+   * either cannot be read.
    */
   const settleWhenMergedEnabled = () =>
     hostedTenantRegistry === undefined &&
@@ -13661,14 +13663,15 @@ export function configureRuntimeRoutes(
       id: 'settle-when-done',
       label: 'Settle when merged',
       description:
-  // (`conversation-settle-when-merged.ts`). It rides on the
-  // `pullRequestAgentFeedback` setting, whose poll it reads; it makes no
-  // read of its own and owns no timer. Nothing settles on a hosted Station.
-  /**
-   * Agent feedback and Open and Settled inbox on, on a self-hosted Station,
-   * read at every use. Open and Settled inbox graduated on 2026-12-21 and
-   * nothing binds it, so `openSettledInboxOn` reads it as on. Throws when
-   * either cannot be read.
+        'Now part of Pull request agent feedback in Settings → Agent runs. This switch can no longer be changed.',
+      enabled: () => {
+        try {
+          return settleWhenMergedEnabled();
+        } catch {
+          return false;
+        }
+      },
+    });
   const settleSessionReaders = context.orchestrationEventStore
     ? createFeedbackSessionReaders({
         eventStore: context.orchestrationEventStore,
