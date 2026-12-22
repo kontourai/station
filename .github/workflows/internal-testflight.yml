@@ -16,7 +16,7 @@ concurrency:
 jobs:
   admit-stable:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-22.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 10
     environment: native-release
     steps:
@@ -34,7 +34,7 @@ jobs:
 
   admit-nightly:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-22.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 10
     environment: ios-nightly
     steps:
@@ -53,7 +53,7 @@ jobs:
   plan:
     needs: [admit-stable, admit-nightly]
     if: needs.admit-stable.result == 'success' && needs.admit-nightly.result == 'success'
-    runs-on: ubuntu-22.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     concurrency:
       group: station-nightly-version-allocation
@@ -68,7 +68,7 @@ jobs:
       stable_tag: ${{ steps.authority.outputs.stable_tag }}
       nightly_tag: ${{ steps.authority.outputs.nightly_tag }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0

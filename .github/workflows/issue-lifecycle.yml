@@ -23,10 +23,10 @@ jobs:
         (github.event_name == 'issues' && (github.event.action != 'labeled' || github.event.label.name == 'needs:reporter') ||
          github.event_name == 'issue_comment' && github.event.comment.user.login == github.event.issue.user.login &&
          contains(github.event.issue.labels.*.name, 'needs:reporter')) }}
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 2
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           # Read the repository-controlled default branch, never issue/PR code.
           ref: ${{ github.event.repository.default_branch }}

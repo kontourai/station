@@ -314,6 +314,37 @@
   color: var(--text-secondary, #999);
 }
 
+.mn-ask-card__context summary {
+  display: grid;
+  align-content: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  padding-block: 0.35rem;
+  color: var(--st-link, inherit);
+  font-size: 0.85rem;
+}
+
+.mn-ask-card__match {
+  font-size: 0.95rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  color: var(--text-primary, #eee);
+}
+
+.mn-ask-card__expand,
+.mn-ask-card__collapse {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.mn-ask-card__context[open] .mn-ask-card__match,
+.mn-ask-card__context[open] .mn-ask-card__expand,
+.mn-ask-card__context:not([open]) .mn-ask-card__collapse {
+  display: none;
+}
+
 .mn-ask-card__excerpt {
   margin: 0 0 0.5rem;
   padding: 0.5rem 0.75rem;

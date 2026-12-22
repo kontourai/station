@@ -84,7 +84,7 @@ jobs:
     if: ${{ (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out' || github.event.workflow_run.conclusion == 'startup_failure' || github.event.workflow_run.conclusion == 'cancelled') && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository }}
     concurrency:
       group: main-health-${{ github.event.workflow_run.name }}
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     # The budget covers an actions/checkout of the monorepo, the paginated
     # jobs lookup, at most MAX_ANNOTATED_JOBS annotation reads, the issue scan
     # and the tracker's comment history. A longer bound only delays a
@@ -96,7 +96,7 @@ jobs:
       # (scripts/__tests__/main-health-comment-policy.test.ts). Same shape as
       # issue-lifecycle.yml: repository-controlled code, decisions in the
       # module, API calls here — and, like it, a declared trust root.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           # The default branch, never the code of the run being reported on: a
           # policy read from the failing commit would be frozen at whatever it
@@ -281,12 +281,12 @@ jobs:
     # tracker left open against a green main.
     concurrency:
       group: main-health-${{ github.event.workflow_run.name }}
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     # The checkout (default branch, no credentials) supplies the bounded
     # tracker lookup in scripts/main-health-comment-policy.mjs.
     timeout-minutes: 4
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
@@ -431,10 +431,10 @@ jobs:
     concurrency:
       group: main-health-overdue
       cancel-in-progress: true
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
@@ -533,7 +533,7 @@ jobs:
   report-own-failure:
     needs: [report-failure, close-after-success, overdue-schedules]
     if: ${{ failure() }}
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 3
     steps:
       - name: "Open or update the Main: Health tracker"

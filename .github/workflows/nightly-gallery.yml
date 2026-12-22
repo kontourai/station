@@ -60,7 +60,7 @@ jobs:
     # Bump this in lockstep with lock-resolved `@playwright/test` (1.66.0).
     # Review renderer differences separately; baseline changes need their own
     # reviewed commit.
-    runs-on: ubuntu-22.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     container:
       image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
       # --ipc=host is Playwright's documented remedy for Chromium crashing on
@@ -95,7 +95,7 @@ jobs:
       # some other revision.
       PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -228,10 +228,10 @@ jobs:
       actions: read
     needs: screenshot-diff
     if: always() && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.review_images)
-    runs-on: ubuntu-22.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

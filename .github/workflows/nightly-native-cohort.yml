@@ -42,7 +42,7 @@ jobs:
     # and the exact-SHA source gate both succeeded; the staged
     # artifacts are read back from this run by name below.
     if: ${{ github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && inputs.build == 'true' }}
-    runs-on: ubuntu-22.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
     permissions: { contents: read }
     steps:
@@ -51,7 +51,7 @@ jobs:
           test -n '${{ inputs.marketing_version }}'
           test -n '${{ inputs.bundle_version }}'
           test -n '${{ inputs.reservation_tag }}'
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
@@ -90,11 +90,11 @@ jobs:
     name: Create promotion fence
     needs: [admit-cohort]
     if: ${{ github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && needs.admit-cohort.result == 'success' }}
-    runs-on: ubuntu-22.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     permissions: { contents: write }
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
@@ -147,7 +147,7 @@ jobs:
     # neither waits on, nor is withheld by, the other's provider outcome.
     needs: [admit-cohort, create-promotion-fence]
     if: ${{ github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && needs.admit-cohort.result == 'success' && needs.create-promotion-fence.result == 'success' }}
-    runs-on: ubuntu-22.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 90
     environment: native-release
     permissions: { contents: read, actions: read, id-token: write }
@@ -155,7 +155,7 @@ jobs:
       GCP_PLAY_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_PLAY_WORKLOAD_IDENTITY_PROVIDER }}
       GCP_PLAY_SERVICE_ACCOUNT: ${{ vars.GCP_PLAY_SERVICE_ACCOUNT }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha }}
           fetch-depth: 0
@@ -260,7 +260,7 @@ jobs:
     name: Publish the complete desktop release
     needs: [admit-cohort, create-promotion-fence]
     if: ${{ github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && needs.admit-cohort.result == 'success' && needs.create-promotion-fence.result == 'success' }}
-    runs-on: macos-15
+    runs-on: blacksmith-6vcpu-macos-15
     timeout-minutes: 60
     environment: native-release
     permissions: { contents: write, actions: read }
@@ -406,7 +406,7 @@ jobs:
     # other platform's job failed; a cancelled run still finalizes nothing.
     needs: [create-promotion-fence, promote-android, promote-macos]
     if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && needs.create-promotion-fence.result == 'success' && (needs.promote-android.result == 'success' || needs.promote-macos.result == 'success') }}
-    runs-on: macos-15
+    runs-on: blacksmith-6vcpu-macos-15
     timeout-minutes: 60
     environment: native-release
     permissions: { contents: read, id-token: write, attestations: write }
@@ -520,13 +520,13 @@ jobs:
     # skips this job, so a human cancel gets no second attempt.
     needs: [protected-finalize]
     if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && needs.protected-finalize.result == 'cancelled' }}
-    runs-on: ubuntu-22.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 10
     permissions: { contents: read, actions: read }
     outputs:
       runner_lost: ${{ steps.decide.outputs.runner_lost }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
@@ -552,7 +552,7 @@ jobs:
     # second loss is not retried again; the guides' manual path remains.
     needs: [create-promotion-fence, promote-android, promote-macos, protected-finalize, confirm-finalize-runner-loss]
     if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && needs.create-promotion-fence.result == 'success' && (needs.promote-android.result == 'success' || needs.promote-macos.result == 'success') && needs.protected-finalize.result == 'cancelled' && needs.confirm-finalize-runner-loss.result == 'success' && needs.confirm-finalize-runner-loss.outputs.runner_lost == 'true' }}
-    runs-on: macos-15
+    runs-on: blacksmith-6vcpu-macos-15
     timeout-minutes: 60
     environment: native-release
     permissions: { contents: read, id-token: write, attestations: write }
@@ -663,7 +663,7 @@ jobs:
     # never got a runner. Exactly one of the two may have succeeded.
     needs: [protected-finalize, protected-finalize-retry, deliver-ios]
     if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && ((needs.protected-finalize.result == 'success' && needs.protected-finalize-retry.result == 'skipped') || (needs.protected-finalize.result == 'cancelled' && needs.protected-finalize-retry.result == 'success')) }}
-    runs-on: ubuntu-22.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
     permissions: { contents: write, attestations: read, actions: read }
     outputs:
@@ -672,7 +672,7 @@ jobs:
       ledger: ${{ steps.durable_ledger.outcome }}
       tag: ${{ steps.nightly_marker.outcome }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha }}
           # The ledger's changelog slice is derived from the commit range
@@ -855,11 +855,11 @@ jobs:
     # this ref.
     needs: [create-promotion-fence, promote-android, promote-macos, deliver-ios, protected-finalize, protected-finalize-retry, record-native-completion]
     if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && needs.create-promotion-fence.result != 'skipped' }}
-    runs-on: ubuntu-22.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     permissions: { contents: write, actions: read }
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
@@ -913,11 +913,11 @@ jobs:
     # the receipt's fence block is the disclosure of a fence left standing.
     needs: [create-promotion-fence, promote-android, promote-macos, deliver-ios, protected-finalize, protected-finalize-retry, record-native-completion, clear-promotion-fence]
     if: ${{ always() && github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && inputs.build == 'true' && (needs.promote-android.result != 'success' || needs.promote-macos.result != 'success' || (needs.protected-finalize.result != 'success' && needs.protected-finalize-retry.result != 'success') || needs.record-native-completion.result != 'success' || needs.clear-promotion-fence.result != 'success') }}
-    runs-on: ubuntu-22.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     permissions: { contents: read }
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false

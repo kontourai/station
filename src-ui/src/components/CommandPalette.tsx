@@ -61,7 +61,7 @@ import { hasLocalStationForProfile } from '../platform/client-origin-surface';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
 import { isApprovalLivePending } from '../utils/attention';
 import { useResolvedWorkspacePaneCatalog } from '../workspace-panes/resolvedWorkspacePaneCatalog';
-import { presentWorkspacePaneAvailability } from '../workspace-panes/workspacePaneAvailabilityPresentation';
+import { presentWorkspacePaneCatalogEntry } from '../workspace-panes/workspacePaneAvailabilityPresentation';
 import {
   workspacePaneDirectRoute,
   workspacePaneRequiresLayoutIdentity,
@@ -926,11 +926,7 @@ export default function CommandPalette({
     // all other commands. An unavailable pane reveals its resolver-backed
     // state and bounded action without trying to mount a renderer.
     for (const entry of paneCatalog.entries) {
-      const presentation = presentWorkspacePaneAvailability(
-        entry.availability,
-        entry.rendererGate,
-        entry.rendererResolution,
-      );
+      const presentation = presentWorkspacePaneCatalogEntry(entry);
       const route =
         entry.instance && selectedProject
           ? workspacePaneDirectRoute(
@@ -956,7 +952,9 @@ export default function CommandPalette({
         ],
         detail: needsSelectedLayout
           ? 'Layout needed: Open this Project layout before using this pane.'
-          : `${presentation.stateLabel}: ${presentation.reasonLabel}`,
+          : !entry.instance && presentation.state === 'available'
+            ? presentation.stateLabel
+            : `${presentation.stateLabel}: ${presentation.reasonLabel}`,
         closeOnRun: available,
         disabled: needsSelectedLayout,
         run: () => {

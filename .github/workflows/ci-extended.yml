@@ -43,7 +43,7 @@ jobs:
   coverage-shard:
     name: Coverage corpus ${{ matrix.id }}
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-22.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     strategy:
       fail-fast: false
       # `timeoutMinutes` is `ceil(phase.timeoutMs / 60000 * 1.5) + 15`: the
@@ -100,7 +100,7 @@ jobs:
             timeoutMinutes: 23
     timeout-minutes: ${{ matrix.timeoutMinutes }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -198,10 +198,10 @@ jobs:
     # philosophy scripts/run-coverage-corpus.mjs already applies to a live
     # serial run (it collects every problem before refusing).
     if: always() && !cancelled() && github.event_name != 'pull_request'
-    runs-on: ubuntu-22.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -283,7 +283,7 @@ jobs:
     # case; the weighted scheduler already overlaps some of them) plus setup.
     timeout-minutes: 110
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           persist-credentials: false
 

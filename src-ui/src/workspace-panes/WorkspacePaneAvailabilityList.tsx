@@ -5,7 +5,7 @@ import { PaneChooserRow } from '../components/NavRow';
 import { useStationExtensionsAccess } from '../components/registry/StationExtensionsAccess';
 import { requestTroubleshoot } from '../lib/troubleshootEvents';
 import {
-  presentWorkspacePaneAvailability,
+  presentWorkspacePaneCatalogEntry,
   type WorkspacePaneAvailabilityCatalogEntry,
 } from './workspacePaneAvailabilityPresentation';
 import { builtinWorkspacePaneGlyph } from './workspacePaneGlyphs';
@@ -65,11 +65,7 @@ function WorkspacePaneAvailabilityCard({
   const [expanded, setExpanded] = useState(false);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const PaneGlyph = builtinWorkspacePaneGlyph(entry.descriptor.renderer);
-  const presentation = presentWorkspacePaneAvailability(
-    entry.availability,
-    entry.rendererGate,
-    entry.rendererResolution,
-  );
+  const presentation = presentWorkspacePaneCatalogEntry(entry);
   const reviewActionAvailable = presentation.reviewExtensions;
   const isAvailable =
     presentation.state === 'available' && entry.instance !== undefined;
@@ -79,7 +75,8 @@ function WorkspacePaneAvailabilityCard({
   const nameId = `${ids}-name`;
   const stateId = `${ids}-state`;
   const explanationId = `${ids}-explanation`;
-  const hasDescription = Boolean(entry.descriptor.description);
+  const hasDescription =
+    presentation.state !== 'available' && Boolean(entry.descriptor.description);
 
   const activateAction = () => {
     if (!presentation.action || !onAction) return;
@@ -299,12 +296,7 @@ export function WorkspacePaneAvailabilityList(
   const needsReview =
     !props.onReviewExtensions &&
     props.entries.some(
-      (entry) =>
-        presentWorkspacePaneAvailability(
-          entry.availability,
-          entry.rendererGate,
-          entry.rendererResolution,
-        ).reviewExtensions,
+      (entry) => presentWorkspacePaneCatalogEntry(entry).reviewExtensions,
     );
   return (
     <>

@@ -63,9 +63,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: ubuntu-22.04
+          - runner: blacksmith-4vcpu-ubuntu-2404
             target: linux-x64
-          - runner: ubuntu-22.04-arm
+          - runner: blacksmith-4vcpu-ubuntu-2404-arm
             target: linux-arm64
     name: Build and prove ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
@@ -75,7 +75,7 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           persist-credentials: false
       - name: Setup pinned pnpm
