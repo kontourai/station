@@ -45,6 +45,7 @@ afterEach(() => {
 test('the Plan pane follows a plan while its chat is still streaming it', async () => {
   activeChatsStore.initChat('planning', {
     agentSlug: 'agent-one',
+    agentName: 'Dev Agent',
     projectSlug: 'project-one',
     title: 'Planning',
   });
