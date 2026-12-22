@@ -60,8 +60,8 @@ choose one finding, preview the audience and bring it into a Project. Keep
 the private draft, transcript and other references separate. A reader
 should see the exact contribution, the next decision and who can make it.
 
-In the personal [Coordinator in #general](../user/settings.md#coordinator-in-general)
-preview, a person can already save a proposed Task under a recent answer
+In the personal [Coordinator in #general](../user/settings.md#coordinator-in-general),
+a person can already save a proposed Task under a recent answer
 and start it separately. Sharing and deployment sign-in must be off.
 On a personal host with local accounts, **Shared Task agents** and
 **Task review** cover a separate handoff inside one shared Task. The person

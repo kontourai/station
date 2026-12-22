@@ -1653,8 +1653,11 @@ read remains a full read; this limit bounds enrichment and response rows.
 ## Personal Work map
 
 The [Work map routes](../../src-server/routes/orchestration/work-follow-up.ts)
-run on personal Stations for the current human operator. Disabled preview
-requests return 404. Other callers are refused. Reads are private, no-store.
+run on personal Stations for the current human operator; other Stations do
+not serve them (404). Other callers are refused with 403. Reads are private,
+no-store. A home that had the Work map preview saved off has its alerts and
+daily summary turned off once at startup, and the scheduler sends neither
+until that choice settles.
 
 - `GET /api/pull-request-feedback/work-map` returns a snapshot with items,
   notification preferences, observation time and revision. Pass `?since=`

@@ -2,10 +2,11 @@
 
 Station can reduce repeated context and tool-schema loading while keeping the
 source, authority and result of each operation visible. Reviewed Project working
-configuration is available on personal hosts without a preview switch. Learning,
-compaction, supervision and automations remain independent, default-off
-[Feature previews](../user/settings.md#feature-previews); enabling one grants no
-additional tool permission.
+configuration is available on personal hosts without a preview switch. Learning
+review and compaction are part of Station. Task supervision (with Coordinator
+chat) and GitHub automations are independent, default-off
+[Station settings](../user/settings.md#settings-that-replaced-feature-previews);
+turning one on grants no additional tool permission.
 
 ## Review a Project's working configuration
 
