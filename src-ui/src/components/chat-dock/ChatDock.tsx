@@ -1,5 +1,6 @@
 import { surfaceDeepLink } from '@kontourai/station-contracts/surface-deep-link';
 import { idleAfterFirstView } from '../../app-shell/after-home-paint';
+import { subscribeChatListRequests } from '../../app-shell/chat-list-request';
 import { requestCenterChatPage } from '../../app-shell/chat-placement';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { DEVELOPER_TOOLS_FLAG } from '../../app-shell/destination-registry';
@@ -1647,6 +1648,16 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     mobileInboxShown,
     closeMobileInbox,
   ]);
+  // The sidebar's Chats row asks for what this bar's Chats control does.
+  useEffect(
+    () =>
+      isMobile && !inChatsRoute
+        ? subscribeChatListRequests(() => {
+            if (!mobileInboxShown) toggleMobileInbox();
+          })
+        : undefined,
+    [isMobile, inChatsRoute, mobileInboxShown, toggleMobileInbox],
+  );
   useEffect(
     () =>
       fullscreenOnScreen && !readerCovered
