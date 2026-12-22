@@ -18,6 +18,8 @@ import { execFileSyncBounded } from './lib/bounded-capture.mjs';
 import { readFirstPaintApproval } from './lib/ui-first-paint-approval.mjs';
 import {
   compareFirstPaint,
+  FIRST_PAINT_MERGE_ALLOWANCE_BYTES,
+  FIRST_PAINT_TOTAL_LIMIT_BYTES,
   type FirstPaintPair,
   type FirstPaintRequest,
   loadFirstPaintAssetSizes,
@@ -366,6 +368,9 @@ async function run(baseDir: string, candidateDir: string, output?: string) {
     const summary = `Cold Home first paint: ${verdict} | charged requests ${result.base.requests} → ${result.candidate.requests} (Δ ${result.delta.requests}) | normalized Brotli JS bytes ${result.base.encodedBytes} → ${result.candidate.encodedBytes} (Δ ${result.delta.encodedBytes})${approved ? ' | Owner approved the increase (first-paint-approved)' : ''}`;
     console.log(summary);
     if (!result.ok) {
+      console.log(
+        `One merge may add ${FIRST_PAINT_MERGE_ALLOWANCE_BYTES} B and no request, while the total stays within ${FIRST_PAINT_TOTAL_LIMIT_BYTES} B.`,
+      );
       for (const asset of result.assets) {
         console.log(
           `${asset.identity} #${asset.occurrence}: ${asset.baseStarts}/${pairCount} → ${asset.candidateStarts}/${pairCount} starts, ${asset.baseBytes} → ${asset.candidateBytes} B`,

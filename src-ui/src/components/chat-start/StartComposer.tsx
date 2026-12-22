@@ -530,11 +530,21 @@ export function StartComposer({
       setModelCut(false);
       return;
     }
-    const observer = new ResizeObserver(() =>
-      setModelCut(name.scrollWidth > name.clientWidth),
-    );
+    // Updating the location line can resize the same control in WebKit.
+    // Measure its settled width after resize delivery.
+    let frame: number | undefined;
+    const observer = new ResizeObserver(() => {
+      if (frame !== undefined) return;
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        setModelCut(name.scrollWidth > name.clientWidth);
+      });
+    });
     observer.observe(name);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
   }, [modelNameKey]);
   const locationModel =
     modelCut && !firstRun && agentModel

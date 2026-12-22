@@ -7,7 +7,7 @@ import {
 import {
   BLACKSMITH_CHECKOUT_ACTION,
   blacksmithPolicyFindings,
-  REVIEWED_RUNNER_PAIRS,
+  REVIEWED_RUNNERS,
   resolveReviewedRunners,
   runnerSwitch,
 } from '../lib/ci-runners.mjs';
@@ -21,27 +21,48 @@ function findings(job: Record<string, unknown>, document = {}) {
 }
 
 /** What GitHub evaluates `runs-on` to for a value of STATION_CI_RUNNERS. */
-function evaluate(expression: string, setting: string | undefined) {
+function evaluate(expression: string, setting?: string, event = 'push') {
   const body = expression.replace(/^\$\{\{|\}\}$/g, '');
-  return new Function('vars', `return ${body};`)({
-    STATION_CI_RUNNERS: setting,
-  });
+  return new Function('vars', 'github', `return ${body};`)(
+    { STATION_CI_RUNNERS: setting },
+    { event_name: event },
+  );
 }
 
 describe('CI runner switch', () => {
-  it('uses Blacksmith by default and the original image when set to github', () => {
-    for (const [github, blacksmith] of Object.entries(REVIEWED_RUNNER_PAIRS)) {
-      const expression = runnerSwitch(github);
-      expect(evaluate(expression, undefined)).toBe(blacksmith);
-      expect(evaluate(expression, '')).toBe(blacksmith);
-      expect(evaluate(expression, 'github')).toBe(github);
+  it.each(Object.entries(REVIEWED_RUNNERS))(
+    'runs %s on GitHub unless a provider is named',
+    (image, { depot, blacksmith }) => {
+      const expression = runnerSwitch(image);
+      for (const setting of [undefined, '', 'github', 'Depots'])
+        for (const event of ['push', 'merge_group', 'pull_request_target'])
+          expect(evaluate(expression, setting, event)).toBe(image);
+      for (const [name, runner] of Object.entries({ depot, blacksmith })) {
+        expect(evaluate(expression, name)).toBe(runner);
+        expect(evaluate(expression, name, 'merge_group')).toBe(runner);
+        expect(evaluate(expression, `${name}-queue`, 'merge_group')).toBe(
+          runner,
+        );
+        for (const event of ['push', 'pull_request_target', 'schedule'])
+          expect(evaluate(expression, `${name}-queue`, event)).toBe(image);
+      }
       expect(resolveReviewedRunners(`runs-on: ${expression}`)).toBe(
-        `runs-on: ${github}`,
+        `runs-on: ${image}`,
       );
-    }
+    },
+  );
+
+  it('gives small Linux jobs two cores and resolves to the same image', () => {
+    const expression = runnerSwitch('ubuntu-22.04', { small: true });
+    expect(evaluate(expression, 'depot')).toBe('depot-ubuntu-22.04');
+    expect(evaluate(expression, 'blacksmith')).toBe(
+      'blacksmith-2vcpu-ubuntu-2404',
+    );
+    expect(evaluate(expression)).toBe('ubuntu-22.04');
+    expect(resolveReviewedRunners(expression)).toBe('ubuntu-22.04');
   });
 
-  it('leaves no Blacksmith image in the workflows once switched back', () => {
+  it('leaves no provider image in the workflows once switched back', () => {
     const switched = readWorkflowDocuments();
     const written = readWorkflowDocuments({ asWritten: true });
     const runners = (documents: { document: any }[]) =>
@@ -53,13 +74,16 @@ describe('CI runner switch', () => {
           ]),
         ),
       );
-    expect(runners(written)).toContain('blacksmith-');
-    expect(runners(switched)).not.toMatch(/blacksmith|STATION_CI_RUNNERS/);
+    expect(runners(written)).toMatch(/depot-ubuntu.*blacksmith-/);
+    expect(runners(switched)).not.toMatch(
+      /blacksmith|depot|STATION_CI_RUNNERS/,
+    );
   });
 
-  it('keeps a bare, unlisted or reworded Blacksmith image refused', () => {
+  it('keeps a bare, unlisted or reworded provider image refused', () => {
     for (const runsOn of [
       'blacksmith-4vcpu-ubuntu-2404',
+      'depot-ubuntu-24.04-4',
       "${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-32vcpu-ubuntu-2404' }}",
       "${{ vars.OTHER == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}",
     ]) {

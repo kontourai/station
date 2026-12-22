@@ -153,6 +153,7 @@ import {
 } from '../../conversation/runtime-event-log.js';
 import { mintStationControlMcpToken } from '../../mcp/station-control-mcp-token.js';
 import { configureRuntimeRoutes as configureRuntimeRoutesProduction } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 // Deliberately NOT mocked (unlike the room-principal composition test): this
 // suite's entire point is exercising the REAL credential pipeline
@@ -558,6 +559,16 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       searchCleanup.push(() =>
         runEveryStep([
           () => runtimeSearch?.close(),
+          async () => {
+            if (!runtimeSearch) return;
+            // Runtime search closes its Task reader. Join the same transcript
+            // reader it acquired from Orchestration before shutdown checks it.
+            const reader = orchestration!.createIsolatedTranscriptSearch();
+            const result = await reader.close();
+            if (result.state === 'winding-down')
+              await expect.poll(() => reader.inspect().phase).toBe('closed');
+            else expect(result.state).toBe('closed');
+          },
           () => orchestration!.shutdown(),
           () => expect.poll(() => store.close().kind).toBe('closed'),
         ]),
@@ -848,8 +859,8 @@ describe('device-session chat principal resolution over the REAL auth path (stat
           }
         : {}),
       taskGraphService: taskGraph ?? {
+        ...routeTaskGraphStub(),
         readTaskView: (id: string) => (id === task.id ? task : null),
-        listTasks: () => [],
         listKeptDeclaredPullRequestsForSessions: () => [],
       },
       projectService: membershipProjects ?? {
