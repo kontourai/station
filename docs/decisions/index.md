@@ -16,7 +16,7 @@ Numbered ADRs under `docs/adr/` are frozen history and are not listed here.
 | [automations-unify-schedules](./automations-unify-schedules.md) | current | Automations are scheduled work that runs in a conversation, on any engine |
 | [browser-agent-actions-and-bound-channel](./browser-agent-actions-and-bound-channel.md) | current | Browser Agent actions and cross-engine binding |
 | [browser-viewport-is-shared-fit-is-per-viewer](./browser-viewport-is-shared-fit-is-per-viewer.md) | current | The Browser page viewport is shared by every viewer; each viewer's fit and zoom are local |
-| [copilot-sdk-engine](./copilot-sdk-engine.md) | current | GitHub Copilot as a vendor-native engine through the Copilot SDK, run on the person's own Copilot CLI, behind a Feature Preview |
+| [copilot-sdk-engine](./copilot-sdk-engine.md) | current | GitHub Copilot as a vendor-native engine through the Copilot SDK, run on the person's own Copilot CLI |
 | [custom-appearance](./custom-appearance.md) | current | A person's own palette and CSS; agents propose, the person previews and keeps |
 | [delegation-grants](./delegation-grants.md) | current | Operator-controlled access for delegated sessions |
 | [desktop-host-lifecycle](./desktop-host-lifecycle.md) | current | The desktop app connects to a local or remote Station; a local Station's lifetime is a reversible setting, with the background service recommended |
@@ -28,7 +28,7 @@ Numbered ADRs under `docs/adr/` are frozen history and are not listed here.
 | [html-replies](./html-replies.md) | current | Contain agent-authored HTML in a page-only sandbox |
 | [managed-policy](./managed-policy.md) | current | A machine-level managed policy that Station loads at startup and fails closed on |
 | [mcp-app-transcript-previews](./mcp-app-transcript-previews.md) | current | Display recorded MCP app results in chat without granting session actions |
-| [opencode-native-transport](./opencode-native-transport.md) | current | OpenCode 2.x runs as its own engine over a verified `opencode serve`, with ACP as the fallback, behind a Feature Preview |
+| [opencode-native-transport](./opencode-native-transport.md) | current | OpenCode 2.x runs as its own engine over a verified `opencode serve`, with ACP as the fallback |
 | [personal-coordinator-session](./personal-coordinator-session.md) | current | One coordinator Session per person, woken from delivered attention notifications through the conversation inbox |
 | [process-supervisor](./process-supervisor.md) | current | Station process ownership and the process supervisor |
 | [project-room-realtime](./project-room-realtime.md) | current | Keep Room durability independent of realtime transport and harden SSE first |

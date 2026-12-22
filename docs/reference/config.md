@@ -61,9 +61,8 @@ being applied.
 Claude Code, Codex, Muse Code and GitHub Copilot SDK can set
 `agentConnections.<engine>.config.binaryPath` to a full path on the Station
 host. A locked organization pin wins, followed by this path, then an unlocked
-pin, then automatic discovery. Choosing a program is the `engine-launch-settings`
-Feature Preview: with it off, changing `binaryPath` through `PUT /config/app`
-returns 404 `feature_preview_disabled`, and a saved path keeps working. See [engine program and environment settings](../guides/connections.md#choose-the-program-and-manage-environment-values).
+pin, then automatic discovery. Changing `binaryPath` needs permission to run
+commands. See [engine program and environment settings](../guides/connections.md#choose-the-program-and-manage-environment-values).
 
 ## app.json
 
@@ -149,8 +148,11 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 
 ### Delegation grants
 
-Enable **Delegation grants** in **Settings → Advanced → Feature previews**.
-The host runtime settings list grants and let the operator add or revoke them.
+On a personal Station, **Settings → Permissions and safety → Guard rails and
+safety** lists grants and lets the operator add or revoke them. Hosted
+Stations do not serve the grant routes. The preview catalog keeps a
+`graduated` `delegation-grants` entry (and one for `autopilot-mode`) on hosts
+that serve them, for clients that still read it.
 Station stores them in `config/delegation-grants.json` in the instance home.
 The operator configuration endpoint is `/config/delegation-grants`. The
 general `PUT /config/app` route refuses writes to `delegationGrants`.
@@ -208,18 +210,17 @@ policy's sentence, and turning it on is refused with
 ### Wi-Fi listener
 
 `lanListenerEnabled` is a Station boolean, default `false`, saved in
-`config/app.json`. It takes effect only with the default-off `lan-listener`
-Feature Preview (Wi-Fi connections) and only while the API listener is
-loopback-only: Station then also listens, over plain HTTP on the API port, on
+`config/app.json`. It replaced the `lan-listener` Feature Preview (Wi-Fi
+connections) on 2026-12-21; the first start after that turns a saved `true`
+off once unless the home's saved preview choice was on. It takes effect only
+while the API listener is loopback-only: Station then also listens, over plain HTTP on the API port, on
 the private IPv4 address of the interface that carries the default route, while
 this computer is on the network the setting was turned on for. Turning it on
 requires the operator in person on this computer (home possession) and is
 refused for an agent; any other caller, a paired owner device included, gets
 `403`. Turning it off requires the bound Station owner, as for
-`lanDiscoveryEnabled`. Turning it on while the preview is off is refused with
-the typed `404` `feature_preview_disabled` refusal (`previewId:
-"lan-listener"`), and under a managed policy without `remote` clients with `403`
-`managed-policy-remote-clients`. Turning it off is always accepted. **Accept
+`lanDiscoveryEnabled`. Turning it on under a managed policy without `remote`
+clients is refused with `403` `managed-policy-remote-clients`. Turning it off is always accepted. **Accept
 connections from this Wi-Fi**, under Devices with access, changes it.
 
 Turning it on records the network (default-route interface, subnet and gateway

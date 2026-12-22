@@ -63,7 +63,7 @@ export interface LanListenerHost {
   mount?(server: HttpServer): () => void;
 }
 
-/** How often the listener rechecks the network and the preview. */
+/** How often the listener rechecks the network. */
 const CHECK_INTERVAL_MS = 5000;
 /** How long a closed Wi-Fi listener lets a request in flight finish. */
 const CLOSE_GRACE_MS = 1000;
@@ -107,7 +107,8 @@ async function observeNow(): Promise<LanNetworkObservation> {
 
 /**
  * The Wi-Fi listener (#6048): when the local operator turns on
- * `lanListenerEnabled` and the `lan-listener` Feature Preview is on, a
+ * `lanListenerEnabled` (which replaced the `lan-listener` Feature Preview on
+ * 2026-12-21), a
  * Station whose API listener accepts only local connections (the desktop
  * app's `127.0.0.1`) also listens on this computer's private IPv4 address on
  * the network it was turned on for, on the same port. Never on a wildcard
@@ -126,7 +127,8 @@ async function observeNow(): Promise<LanNetworkObservation> {
  */
 export class LanListeners {
   private enabled = false;
-  private previewSelected: () => boolean = () => false;
+  /** Closed until startup has settled the retired preview's choice. */
+  private held = false;
   private managedRefusal?: string;
   private host?: LanListenerHost;
   /** The network the operator confirmed; read from the store once. */
@@ -147,18 +149,20 @@ export class LanListeners {
 
   constructor(private readonly options: LanListenersOptions = {}) {}
 
-  /** The preview's selector, read at every reconcile; never cached. */
-  setPreview(selected: () => boolean): void {
-    this.previewSelected = selected;
+  /**
+   * Keep the listener closed whatever the setting says, until {@link release}.
+   * Startup holds it while it settles a saved `lan-listener` preview choice
+   * into `lanListenerEnabled`, so the setting never opens a listener the
+   * retired preview kept closed.
+   */
+  hold(): void {
+    this.held = true;
     void this.reconcile();
   }
 
-  previewEnabled(): boolean {
-    try {
-      return this.previewSelected();
-    } catch {
-      return false;
-    }
+  release(): void {
+    this.held = false;
+    void this.reconcile();
   }
 
   /**
@@ -258,9 +262,7 @@ export class LanListeners {
     return undefined;
   }
 
-  /** `undefined` while the preview is off, so its status is not reported. */
-  snapshot(): LanListenerStatus | undefined {
-    if (!this.previewEnabled()) return undefined;
+  snapshot(): LanListenerStatus {
     if (this.managedRefusal !== undefined)
       return {
         state: 'disabled',
@@ -336,7 +338,7 @@ export class LanListeners {
       isLoopbackListener(primary) &&
       this.enabled &&
       this.managedRefusal === undefined &&
-      this.previewEnabled()
+      !this.held
     );
   }
 

@@ -93,7 +93,8 @@ const RETRY_AFTER_MAX_MS = 60 * 60_000;
 type BufferedEvent = ProductTelemetryObservation;
 
 interface UsageTelemetryServiceOptions {
-  installationPreview?: import('./feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
+  /** Offer installation analytics (its own consent); hosted Stations do not. */
+  installationAnalytics?: boolean;
   pluginTelemetry?: PluginTelemetryCatalogOptions;
   homeDir: string;
   appConfig: AppConfig;
@@ -317,10 +318,9 @@ export class UsageTelemetryService {
         channel: provenance?.channel,
         configuration: () => this.resolvedConfiguration(),
         operatorEndpoint: () => this.endpoint,
-        installationPreview:
-          env.CI || env.NODE_ENV === 'test'
-            ? undefined
-            : options.installationPreview,
+        installationAnalytics:
+          !(env.CI || env.NODE_ENV === 'test') &&
+          options.installationAnalytics === true,
         facts: options.dailyFacts,
         usage: options.dailyUsage,
         fetch: this.fetchImpl,

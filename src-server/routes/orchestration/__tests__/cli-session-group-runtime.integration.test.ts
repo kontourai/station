@@ -233,10 +233,7 @@ async function fixture(adapter = new MemberAdapter()) {
   app.route(
     '/api/orchestration',
     createOrchestrationRoutes(service, {
-      cliSessionGroups: {
-        home: root,
-        preview: { select: ({ enabled }) => enabled() },
-      },
+      cliSessionGroups: { home: root },
       delegationAttemptClaimStore: new FileDelegationAttemptClaimStore(root),
       eventBus: bus,
       logger: { debug() {}, warn() {} },

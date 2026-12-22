@@ -35,9 +35,6 @@ import { APIError } from 'better-auth/api';
 import { z } from 'zod/v3';
 import type { LocalAccountAdministration } from './local-account-administration.js';
 
-/** The Station-wide Feature Preview that offers member passkeys (#4303). */
-export const MEMBER_PASSKEYS_PREVIEW_ID = 'member-passkeys';
-
 export const MEMBER_PASSKEY_ENDPOINTS = [
   { path: '/passkey/sign-in', methods: ['POST'], operation: 'passkey-sign-in' },
   {

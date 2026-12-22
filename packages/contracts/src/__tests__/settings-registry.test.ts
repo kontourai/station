@@ -337,6 +337,15 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         'githubAutomationObservations',
         'githubAutomationTasks',
         'isolatedGitHubRepairs',
+        // Retired Feature Previews that became settings (2026-12-21): each
+        // reader is `retiredPreviewSetting` (`=== true`), so absent is off.
+        'codexBoundTools',
+        'durableStationAgent',
+        'dynamicRoutePublications',
+        'fleetConsumerProbes',
+        'localV1Gateway',
+        'memberPasskeys',
+        'peerDelegationRecovery',
         // #4769: confirmed against `confinedNetworkPlan`, which reads an
         // absent value as an open network.
         'confinedNetwork',

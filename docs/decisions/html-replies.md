@@ -497,7 +497,7 @@ Project, asks the person first.
 | ACP engines (Kiro and others) | When the engine advertises HTTP MCP at `initialize` | First turn, withheld when the tools were not delivered | The session credential serves only the set. The adapter delivers nothing unless the mint confirms that list. |
 | OpenCode (native server or ACP) | As ACP | First turn | As ACP. |
 | Muse Code | When its `muse serve` host grants `sessionMcp` at `initialize`. Never on the `muse exec` fallback. | First turn, withheld when the tools were not delivered | One HTTP MCP server in `session/start` and `session/resume` (`config.mcpServers`), whose credential serves only the set. Nothing is minted until the host has granted the capability, and nothing is delivered unless the mint confirms that list. |
-| GitHub Copilot SDK (the `copilot-sdk-engine` preview) | When the Copilot runtime lists the server as configured for the new session (`session.mcp.listConfigured`) | First turn, withheld when the tools were not delivered | One HTTP MCP server in `SessionConfig.mcpServers`, whose credential serves only the set and is revoked unless the runtime confirms it. Nothing is delivered unless the mint confirms that list. |
+| GitHub Copilot SDK | When the Copilot runtime lists the server as configured for the new session (`session.mcp.listConfigured`) | First turn, withheld when the tools were not delivered | One HTTP MCP server in `SessionConfig.mcpServers`, whose credential serves only the set and is revoked unless the runtime confirms it. Nothing is delivered unless the mint confirms that list. |
 | GitHub Copilot over ACP (`copilot --acp`, the built-in `copilot` connection) | As ACP | As ACP | As ACP. Whether the Copilot CLI advertises HTTP MCP in ACP mode was not observed. |
 | Remote Task engines (Devin, the GitHub Copilot cloud agent, Cursor Cloud Agents) | No | No | The work runs on the vendor's machines, and Station sends such an engine only what a person typed. A session credential for this Station would have to be handed to a third party, and Station's loopback address is not reachable from there. Not another Station: see [another Station](#a-chat-on-another-station). |
 | Engines Station runs itself on a model connection (Station's own engine; the `bedrock` and `ollama` adapters) | No | No | See [engines Station runs itself](#engines-station-runs-itself). |
@@ -907,9 +907,10 @@ Known limits, recorded so they are not rediscovered:
   had a call waiting; the ones still on a chat are closed when they are
   answered or when that chat's default tools next ask.
 - **A Codex credential can be in process.** With the
-  `codex-bound-browser-device-tools` preview on, Codex is `bound` and its
+  `codexBoundTools` setting on (it replaced the
+  `codex-bound-browser-device-tools` preview), Codex is `bound` and its
   chats are asked as Claude Code's are. The Agent row cannot see that
-  preview and describes Codex as a header-credential engine.
+  setting and describes Codex as a header-credential engine.
 
 Why an Agent cannot attach Station Control (#6104) was not recorded when the
 rule was made. The reason below is **inferred**, not sourced: Station Control

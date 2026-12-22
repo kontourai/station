@@ -198,10 +198,11 @@ before.
 
 The journal is only active inside a durable turn. Outside one,
 `currentAgentTurn()` is undefined and the proxy writes straight through
-(durable-agent-memory.ts, lines 94–95), and `durable-station-agent` is a
-Feature Preview ([station-runtime.ts](../../src-server/runtime/bootstrap/station-runtime.ts),
-lines 5266–5271). An engine that relied on the journal would lose
-conversation history whenever that preview is off. The journal also records
+(durable-agent-memory.ts, lines 94–95), and the journal is the default-off
+`durableStationAgent` setting
+([station-runtime.ts](../../src-server/runtime/bootstrap/station-runtime.ts)).
+An engine that relied on the journal would lose conversation history whenever
+that setting is off. The journal also records
 model tapes and entries, not the stored `UIMessage` form the UI and
 `getMessages` read.
 
@@ -484,7 +485,7 @@ at every consuming branch and never a cached boot value (lines 89–93), but
   (#6647, `durable-agent-conformance.test.ts`, line 284) then fails until the
   engine has a registry entry, which is the intended order.
 - Bind `ai-sdk-engine` in runtime composition, skipped on hosted runtimes for
-  now, like `copilot-sdk-engine` (station-runtime.ts, lines 2413–2425). Add
+  now, as the retired `copilot-sdk-engine` preview was. Add
   its lifecycle record under `config/feature-previews/` and its row in
   [settings](../user/settings.md).
 - Select the engine when an agent is built, not at boot: a small selecting
@@ -492,11 +493,11 @@ at every consuming branch and never a cached boot value (lines 89–93), but
   `createModel`, and uses the AI SDK engine only when `runtime` is `ai-sdk`
   and the preview is on. Turning the preview off triggers the existing agent
   reload. Running agents keep their engine until they are rebuilt.
-- Refuse writes of `runtime: "ai-sdk"` while the preview is off, as
-  `engine-launch-settings` refuses its values
-  ([engine-launch-write.ts](../../src-server/routes/connections/engine-launch-write.ts),
-  lines 20–60). A saved `ai-sdk` value with the preview off boots VoltAgent
-  and reports why.
+- Refuse writes of `runtime: "ai-sdk"` while the preview is off, the way
+  the retired `engine-launch-settings` preview once refused program changes
+  in [engine-launch-write.ts](../../src-server/routes/connections/engine-launch-write.ts).
+  A saved `ai-sdk` value with the preview off boots VoltAgent and reports
+  why.
 
 ### 8.2 Step limits
 

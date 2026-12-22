@@ -181,14 +181,14 @@ export class FakeCopilotClient implements CopilotSdkClientPort {
 const TIME = '2026-11-13T12:00:00.000Z';
 
 /**
- * The adapter on the fake, preview on, with a runtime that echoes every sent
+ * The adapter on the fake, offered here, with a runtime that echoes every sent
  * message as its `user.message` and answers an abort with an aborted idle, as
  * a live runtime does. For the conformance suites.
  */
 export function scriptedCopilotSdkEngine(cwd: string) {
   const client = new FakeCopilotClient();
   const adapter = new CopilotSdkAdapter({
-    preview: { select: (branches) => branches.enabled() },
+    available: () => true,
     clientFactory: async () => client,
     resolveCliPath: () => '/opt/copilot/bin/copilot',
     env: { COPILOT_HOME: `${cwd}/.copilot-home`, PATH: '/usr/bin' },

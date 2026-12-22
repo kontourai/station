@@ -965,15 +965,17 @@ import {
 import { TrustBundleService } from '../../services/evidence/trust-bundle-service.js';
 import { VeritasReadinessService } from '../../services/evidence/veritas-readiness-service.js';
 import { WorkflowSidecarService } from '../../services/evidence/workflow-sidecar-service.js';
-import {
-  FeaturePreviewDisabledError,
-  requireFeaturePreview,
-} from '../../services/feature-previews/feature-preview-refusal.js';
+import { requireFeaturePreview } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   booleanSettingSwitch,
   observeSavedSettings,
 } from '../../services/feature-previews/retired-preview-settings.js';
+import {
+  keepRetiredPreviewSetting,
+  retiredPreviewSetting,
+  retiredPreviewSettingRefusal,
+} from '../../services/feature-previews/retired-preview-choices.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { createFeedbackRatingTarget } from '../../services/feedback/feedback-target.js';
 import { FlowMcpUiEvidenceBridge } from '../../services/flow/flow-mcp-ui-evidence-bridge.js';
@@ -1477,7 +1479,6 @@ type HonoApp = StationHttpApp;
  */
 function hostReachabilityRouteOptions(
   context: ConfigureRuntimeRoutesContext,
-  preview: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector,
   localClientsOnly: boolean,
 ): StationReachabilityRouteOptions {
   const ingress = publicIngressOriginResolver(context.port);
@@ -1498,7 +1499,6 @@ function hostReachabilityRouteOptions(
     environmentId,
   });
   return {
-    preview,
     localClientsOnly: () => localClientsOnly,
     apiPort: context.port,
     routes: async () => (await resolveRoutes()).routes,
@@ -1603,8 +1603,8 @@ export interface ConfigureRuntimeRoutesContext {
   localAccounts?: LoadedLocalAccounts;
   /** #4305: Settings-controlled Project sharing; absent in embedders that do not offer it. */
   accountSharing?: () => import('../../routes/system/account-sharing-routes.js').AccountSharingRuntimeState;
-  /** #6048: the Feature Preview behind Connect a device's reachability fix. */
-  hostReachabilityPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
+  /** #6048: serve Connect a device's reachability fix; never on a hosted runtime. */
+  hostReachability?: boolean;
   applicationSessions?: ApplicationSessionService;
   nativeRelayEnrollment?: NativeRelayEnrollmentService;
   nativeSurfaceRegistry?: NativeSurfaceRegistry;
@@ -1803,7 +1803,8 @@ export interface ConfigureRuntimeRoutesContext {
     | import('../../services/plugins/plugin-tool-gateway.js').PluginGatewaySource
     | undefined
   >;
-  localV1GatewayPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
+  /** The `localV1Gateway` setting; absent where the gateway is not served. */
+  localV1GatewayEnabled?: () => boolean;
   providerFailoverEnabled?: () => boolean;
   stationAgentPromptPolicy?: import('../bootstrap/runtime-initialize.js').InitializeRuntimeDeps['stationAgentPromptPolicy'];
   timers?: NodeJS.Timeout[];
@@ -4325,11 +4326,10 @@ export function configureRuntimeRoutes(
             .environmentId,
         runner: createTailscaleRunner(),
       },
-      ...(context.hostReachabilityPreview
+      ...(context.hostReachability
         ? {
             reachability: hostReachabilityRouteOptions(
               context,
-              context.hostReachabilityPreview,
               localClientsOnly,
             ),
           }
@@ -5786,53 +5786,48 @@ export function configureRuntimeRoutes(
       isOwnedOperatorDevice(request));
   let readDelegationGrants: (() => readonly DelegationGrant[]) | undefined;
   if (!hostedTenantRegistry && !isHostedTenantExecutionRequired()) {
-    const delegationGrantsPreview = context.featurePreviews.bind({
-      id: 'delegation-grants',
-      label: 'Delegation grants',
-      description: 'Manage the access granted to named delegations.',
-    });
     const delegationGrants = new DelegationGrantStore(
       context.configLoader.getProjectHomeDir(),
       context.logger,
     );
-    readDelegationGrants = () =>
-      delegationGrantsPreview.select({
-        enabled: () => delegationGrants.list(),
-        disabled: () => [],
-      });
+    readDelegationGrants = () => delegationGrants.list();
+    // Graduated 2026-12-21 with Autopilot mode: clients released before then
+    // show the grant controls only while the catalog lists these as on, and
+    // a current client reads the entries as "this host serves the routes".
+    context.featurePreviews.keepGraduated({
+      id: 'delegation-grants',
+      label: 'Delegation grants',
+      description:
+        'Now part of Settings → Permissions and safety. This switch can no longer be changed.',
+      enabled: () => true,
+    });
+    context.featurePreviews.keepGraduated({
+      id: 'autopilot-mode',
+      label: 'Autopilot mode',
+      description:
+        'Now part of Settings → Permissions and safety and the chat composer. This switch can no longer be changed.',
+      enabled: () => true,
+    });
     context.app.route(
       '/config/delegation-grants',
       createDelegationGrantRoutes(
         delegationGrants,
-        delegationGrantsPreview,
         isRequestPrincipalCurrent,
         (id) => context.orchestrationService.delegationGrantChildren(id),
         (id) => context.orchestrationService.delegationGrantPosture(id),
       ),
     );
-    const autopilotPreview = context.featurePreviews.bind({
-      id: 'autopilot-mode',
-      label: 'Autopilot mode',
-      description:
-        'Allow bounded prompt-free execution for a chat tree or all your chats across engines.',
-    });
     const autopilotGrants = new AutopilotGrantStore(
       context.configLoader.getProjectHomeDir(),
       context.logger,
     );
     context.orchestrationService.setAutopilotGrantResolver((target) =>
-      autopilotPreview
-        ? autopilotPreview.select({
-            enabled: () => autopilotGrants.activeGrantsFor(target),
-            disabled: () => [],
-          })
-        : [],
+      autopilotGrants.activeGrantsFor(target),
     );
     context.app.route(
       '/config/autopilot-grants',
       createAutopilotGrantRoutes(
         autopilotGrants,
-        autopilotPreview,
         isRequestPrincipalCurrent,
         LOCAL_OPERATOR_PRINCIPAL_ID,
         (id) => context.orchestrationService.autopilotPosture(id),
@@ -9238,14 +9233,24 @@ export function configureRuntimeRoutes(
     }
   })();
 
-  const peerDelegationRecoveryPreview = isPersonalHost
-    ? context.featurePreviews.bind({
+  // The `peerDelegationRecovery` setting (was the `peer-delegation-recovery`
+  // preview), read at each tracked request and Task read. Personal only.
+  const peerDelegationRecoveryEnabled = isPersonalHost
+    ? retiredPreviewSetting(
+        () => context.configLoader.readAppConfigSync(),
+        'peerDelegationRecovery',
+      )
+    : undefined;
+  if (peerDelegationRecoveryEnabled)
+    keepRetiredPreviewSetting(
+      context.featurePreviews,
+      {
         id: 'peer-delegation-recovery',
         label: 'Remote delegation recovery',
-        description:
-          'Recover portable delegations after this Station restarts. Station checks pending attempts on the paired runner and returns verified results to the calling Task.',
-      })
-    : undefined;
+        settingsPlace: 'Agent runs',
+      },
+      peerDelegationRecoveryEnabled,
+    );
   const peerDelegationRecovery = (() => {
     const eventStore = context.orchestrationEventStore;
     if (!isPersonalHost || !eventStore || !delegationResults) return;
@@ -9292,22 +9297,19 @@ export function configureRuntimeRoutes(
 
   const peerDelegationEvents = context.orchestrationEventStore;
   if (
-    peerDelegationRecoveryPreview &&
+    peerDelegationRecoveryEnabled &&
     peerDelegationRecovery &&
     peerDelegationEvents
   ) {
     context.app.get('/api/tasks/:taskId/remote-delegations', (c) => {
       c.header('Cache-Control', 'private, no-store');
-      const enabled = peerDelegationRecoveryPreview.select({
-        enabled: () => true,
-        disabled: () => false,
-      });
-      if (!enabled)
+      if (!peerDelegationRecoveryEnabled())
         return c.json(
-          new FeaturePreviewDisabledError(
-            'peer-delegation-recovery',
+          retiredPreviewSettingRefusal(
+            'peerDelegationRecovery',
             'Remote delegation recovery',
-          ).refusal,
+            'Agent runs',
+          ),
           404,
         );
       const request = c.req.raw;
@@ -9887,12 +9889,6 @@ export function configureRuntimeRoutes(
         ? {
             cliSessionGroups: {
               home: context.configLoader.getProjectHomeDir(),
-              preview: context.featurePreviews.bind({
-                id: 'cli-session-groups',
-                label: 'Session groups',
-                description:
-                  'Create, run and inspect groups of Tasks for local external engines. Running a group can spend provider credits.',
-              }),
             },
           }
         : {}),
@@ -9911,10 +9907,7 @@ export function configureRuntimeRoutes(
       ...(delegationResults ? { delegationResults } : {}),
       peerDelegationRecovery,
       peerDelegationRecoveryEnabled: () =>
-        peerDelegationRecoveryPreview?.select({
-          enabled: () => true,
-          disabled: () => false,
-        }) ?? false,
+        peerDelegationRecoveryEnabled?.() ?? false,
       ...(threadInbox ? { threadInbox } : {}),
       ...(memoryContinuation && threadInbox ? { memoryContinuation } : {}),
       logger: context.logger,
@@ -13634,21 +13627,22 @@ export function configureRuntimeRoutes(
       connectionService: context.connectionService,
     }),
   );
-  // The same definition the registry's constructor offers, bound here for the
-  // two routes that save an engine's program. Only choosing a program is the
-  // preview's; their command-authority checks apply whether it is on or off.
-  const engineLaunchSettingsPreview = context.featurePreviews.bind({
+  // Engine program and environment graduated on 2026-12-21. The engine page
+  // shows its Program field and Environment editor while the host lists this
+  // entry as on, which an older host does only while its preview is on (and
+  // only then accepts a program change).
+  context.featurePreviews.keepGraduated({
     id: 'engine-launch-settings',
     label: 'Engine program and environment',
     description:
-      'On the engine page, choose the program an engine starts and, for Claude Code and Codex, add write-only environment variables. Changing either needs permission to run commands.',
+      'Now part of each engine page. This switch can no longer be changed.',
+    enabled: () => true,
   });
   context.app.route(
     '/api/connections',
     createConnectionRoutes(context.connectionService, {
       applyConfigurationMutation: context.applyAgentConfigurationMutation,
       requestCurrent: isRequestPrincipalCurrent,
-      engineLaunchPreview: engineLaunchSettingsPreview,
     }),
   );
   context.app.route(
@@ -16065,7 +16059,6 @@ export function configureRuntimeRoutes(
         listConnections: () =>
           context.providerService.listProviderConnections(),
       },
-      engineLaunchSettingsPreview,
     ),
   );
   context.app.route(
@@ -16188,11 +16181,11 @@ export function configureRuntimeRoutes(
       },
     }),
   );
-  if (isPersonalHost && context.localV1GatewayPreview) {
+  if (isPersonalHost && context.localV1GatewayEnabled) {
     context.app.route(
       '/v1',
       createLocalV1GatewayRoutes(
-        context.localV1GatewayPreview,
+        context.localV1GatewayEnabled,
         new LocalV1Gateway(
           context.providerService,
           () => context.configLoader.loadAppConfig(),

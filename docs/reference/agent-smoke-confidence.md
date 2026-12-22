@@ -118,10 +118,10 @@ two contact the engine or spend allowance.
    that fingerprint covers the whole saved connection configuration, including
    its name, command, arguments, environment and enabled state. Any edit to
    it, a rename included, drops the tier until the next smoke. For an
-   OpenCode connection it also covers which engine runs it: turning the
-   OpenCode native engine Feature Preview on adds that engine to the
-   fingerprint, so a receipt recorded with the preview off does not count
-   while it is on, and the reverse. The receipt
+   OpenCode connection it also covers which engine runs it: the `opencode`
+   engine is part of the fingerprint, so a receipt recorded before the
+   OpenCode native engine graduated (2026-12-21), when that connection ran
+   over ACP, does not count for it. The receipt
    does not record the engine's version. An engine upgraded in place
    at the same command therefore keeps its tier until the receipt expires.
 

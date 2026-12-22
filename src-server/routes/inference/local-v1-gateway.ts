@@ -2,8 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { type Context, Hono } from 'hono';
 import { classifyOperatorCredentialPosition } from '../../security/host-operator-credential.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import { retiredPreviewSettingRefusal } from '../../services/feature-previews/retired-preview-choices.js';
 import {
   GatewayError,
   type LocalV1Gateway,
@@ -42,7 +41,8 @@ const gatewayFailures = {
 } as const;
 
 export function createLocalV1GatewayRoutes(
-  preview: FeaturePreviewSelector,
+  /** The `localV1Gateway` setting (was the `local-v1-gateway` preview), read per request. */
+  enabled: () => boolean,
   gateway: Pick<LocalV1Gateway, 'listModels' | 'generate'>,
 ) {
   const app = new Hono();
@@ -61,17 +61,16 @@ export function createLocalV1GatewayRoutes(
         403,
       );
     }
-    return preview.select({
-      enabled: run,
-      disabled: async () =>
-        c.json(
-          new FeaturePreviewDisabledError(
-            'local-v1-gateway',
-            'Local API gateway',
-          ).refusal,
-          404,
+    if (!enabled())
+      return c.json(
+        retiredPreviewSettingRefusal(
+          'localV1Gateway',
+          'Local API gateway',
+          'Advanced → Host options',
         ),
-    });
+        404,
+      );
+    return run();
   }
 
   function message(protocol: GatewayProtocol) {

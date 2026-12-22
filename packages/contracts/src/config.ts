@@ -129,7 +129,7 @@ export interface AppConfig {
   /**
    * Opt-in plain-HTTP listener on this computer's private IPv4 address on
    * the network it was turned on for, beside a loopback-only API listener
-   * (the `lan-listener` Feature Preview). Absent is disabled. Turning it on
+   * (it replaced the `lan-listener` Feature Preview). Absent is disabled. Turning it on
    * and `POST /config/lan-listener/network` need the local operator.
    */
   lanListenerEnabled?: boolean;
@@ -227,6 +227,26 @@ export interface AppConfig {
    * Feature Preview; a saved preview choice of on carries over once.
    */
   pinnedLocalHost?: boolean;
+   * Retired Feature Previews that became default-off Station settings on
+   * 2026-12-21 (owner decision: retire every preview but `chat-workspace`).
+   * A home whose saved preview choice was on starts with its setting on.
+   * Only the operator in person may change them, and hosted Stations ignore
+   * them. Each replaced the preview named in its comment.
+   */
+  /** `codex-bound-browser-device-tools`: new Codex Sessions get browser, device and Station Control tools on a bound channel. */
+  codexBoundTools?: boolean;
+  /** `durable-station-agent`: Station Agent text turns survive a disconnect and resume journaled steps after restart. */
+  durableStationAgent?: boolean;
+  /** `peer-delegation-recovery`: track portable requests to a paired Station and recover accepted results after restart. */
+  peerDelegationRecovery?: boolean;
+  /** `fleet-consumer-probes`: send a test request to a peer-contributed model before routing work to it. */
+  fleetConsumerProbes?: boolean;
+  /** `dynamic-route-publications`: discover this Station's Tailscale app and approval origins live and name the app origin in Nearby. */
+  dynamicRoutePublications?: boolean;
+  /** `local-v1-gateway`: serve configured models to inference-scoped loopback clients in OpenAI or Anthropic format. */
+  localV1Gateway?: boolean;
+  /** `member-passkeys`: invited people with Station accounts can create an account, sign in and recover with a passkey. */
+  memberPasskeys?: boolean;
   /**
    * #4769: the network a confined session may reach. Absent or `full`: open,
    * as before. `restricted`: every start that requires confinement reaches
@@ -769,7 +789,8 @@ export interface LanDiscoveryStatus {
 
 /**
  * Runtime observation of the Wi-Fi listener (`lanListenerEnabled`), never
- * persisted. Reported only while the `lan-listener` Feature Preview is on.
+ * persisted. An older host reports it only while its `lan-listener` Feature
+ * Preview is on.
  *
  * - `disabled`: the setting is off, or the managed policy refuses it.
  * - `listening`: a plain-HTTP listener on `addresses` (the default route's

@@ -327,7 +327,7 @@ describe('Config Routes', () => {
     expect(invalid.status).toBe(400);
   });
 
-  test('#6048: only the local operator turns the Wi-Fi listener on or confirms its network; any owner turns it off; the preview and the managed policy decide first', async () => {
+  test('#6048: only the local operator turns the Wi-Fi listener on or confirms its network; any owner turns it off; the managed policy decides first', async () => {
     const loader = createMockConfigLoader();
     const wifi = (gatewayMac: string) => ({
       kind: 'usable' as const,
@@ -344,8 +344,6 @@ describe('Config Routes', () => {
       network: async () => network,
       intervalMs: 25,
     });
-    let previewOn = false;
-    listeners.setPreview(() => previewOn);
     // A loopback API listener; each Wi-Fi listener binds an ephemeral
     // loopback port in its place, since this test cannot own the address.
     const primary = createServer();
@@ -443,20 +441,6 @@ describe('Config Routes', () => {
     };
 
     try {
-      // Preview off: no status, and turning it on is the typed refusal.
-      expect(
-        (await json(await as('operator').request('/app'))).data,
-      ).not.toHaveProperty('lanListenerStatus');
-      const offPreview = await put('operator', true);
-      expect(offPreview.status).toBe(404);
-      expect(await json(offPreview)).toMatchObject({
-        code: 'feature_preview_disabled',
-        previewId: 'lan-listener',
-      });
-      expect((await confirmNetwork('operator')).status).toBe(404);
-      expect(loader.updateAppConfig).not.toHaveBeenCalled();
-
-      previewOn = true;
       // The owner's own device and an agent with home possession are
       // refused; nothing is saved and no network is recorded.
       for (const who of ['ownerDevice', 'agent', 'visitor'] as const) {
@@ -513,16 +497,13 @@ describe('Config Routes', () => {
       expect(recordedNetwork().gatewayMac).toBe('aa:bb:cc:00:00:01');
 
       // A device that is not the owner's cannot turn it off; the owner's
-      // own device can, with the preview off too, and the network is
-      // forgotten.
+      // own device can, and the network is forgotten.
       const visitorOff = await put('visitor', false);
       expect(visitorOff.status).toBe(403);
       expect((await json(visitorOff)).error).toBe(
         'Only this Station’s operator can change Wi-Fi connections.',
       );
-      previewOn = false;
       expect((await put('ownerDevice', false)).status).toBe(200);
-      previewOn = true;
       expect((await status()).state).toBe('disabled');
       expect(listeners.servers().size).toBe(0);
       expect(recordedNetwork()).toBeUndefined();
@@ -1728,7 +1709,7 @@ describe('Config Routes', () => {
 // (the on-load purge in `loadAppConfigFile`, the null-clearing merge in
 // `mergeAppConfigUpdate`) — a mock loader can't exercise either.
 describe('Config Routes (real ConfigLoader + filesystem)', () => {
-  test('the operator can clear a saved approval origin with Dynamic HTTPS routes off, so it does not come back with the preview', async () => {
+  test('the operator can clear a saved approval origin with Dynamic HTTPS routes off, so it does not come back with the setting', async () => {
     const home = makeTempDir('station-config-approval-origin-');
     const loader = new ConfigLoader({
       projectHomeDir: home,
@@ -1736,11 +1717,11 @@ describe('Config Routes (real ConfigLoader + filesystem)', () => {
     });
     const SAVED = 'https://approvals.example.test';
     const LEGACY = 'https://legacy.example.test';
-    let previewOn = true;
+    let settingOn = true;
     let operator = true;
     const args: Parameters<typeof createConfigRoutes> = [loader, mockLogger];
     args[8] = () => operator;
-    args[13] = () => previewOn;
+    args[13] = () => settingOn;
     const app = withOperatorPrincipal(createConfigRoutes(...args));
     const put = (body: object) =>
       app.request('/app', {
@@ -1755,7 +1736,7 @@ describe('Config Routes (real ConfigLoader + filesystem)', () => {
     const publications = new RoutePublications({
       appPorts: [5284],
       consentPort: 3285,
-      enabled: () => previewOn,
+      enabled: () => settingOn,
       configuredOrigin: async () =>
         (await loader.loadAppConfig()).trustedConsentOrigin,
       legacyOrigin: LEGACY,
@@ -1772,38 +1753,38 @@ describe('Config Routes (real ConfigLoader + filesystem)', () => {
       expect((await put({ trustedConsentOrigin: SAVED })).status).toBe(200);
       expect((await publications.resolve()).consentOrigin).toBe(SAVED);
 
-      previewOn = false;
-      // Saving a different origin still needs the preview.
+      settingOn = false;
+      // Saving a different origin still needs the setting.
       const changed = await put({
         trustedConsentOrigin: 'https://other.example.test',
       });
       expect(changed.status).toBe(404);
       expect(await json(changed)).toMatchObject({
-        code: 'feature_preview_disabled',
-        previewId: 'dynamic-route-publications',
+        code: 'setting_disabled',
+        settingKey: 'dynamicRoutePublications',
       });
       // Clearing it is still the operator's alone.
       operator = false;
       expect((await put({ trustedConsentOrigin: null })).status).toBe(403);
       expect(stored()).toBe(SAVED);
       operator = true;
-      // Reset Station settings clears it with its other keys, preview off.
+      // Reset Station settings clears it with its other keys, setting off.
       const reset = await put({
         trustedConsentOrigin: null,
         lanDiscoveryEnabled: null,
       });
       expect(reset.status).toBe(200);
       expect(stored()).toBeUndefined();
-      // Turning the preview back on uses the legacy startup origin, not the
+      // Turning the setting back on uses the legacy startup origin, not the
       // origin that was cleared.
-      previewOn = true;
+      settingOn = true;
       expect(await publications.resolve()).toMatchObject({
         consentOrigin: LEGACY,
         source: 'configured',
         status: 'ready',
       });
 
-      // With the preview on, clearing works the same way.
+      // With the setting on, clearing works the same way.
       expect((await put({ trustedConsentOrigin: SAVED })).status).toBe(200);
       expect((await publications.resolve()).consentOrigin).toBe(SAVED);
       expect((await put({ trustedConsentOrigin: null })).status).toBe(200);

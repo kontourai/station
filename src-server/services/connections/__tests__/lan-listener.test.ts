@@ -58,15 +58,11 @@ function home(address: string, overrides: Partial<LanNetwork> = {}) {
   } satisfies LanNetworkObservation;
 }
 
-function controller(
-  network: () => LanNetworkObservation,
-  preview = () => true,
-) {
+function controller(network: () => LanNetworkObservation) {
   const listeners = new LanListeners({
     network: async () => network(),
     intervalMs: 25,
   });
-  listeners.setPreview(preview);
   cleanups.push(() => listeners.detach());
   return listeners;
 }
@@ -163,7 +159,7 @@ describe('LanListeners', () => {
     expect(await refused(`http://${address}:${port}/`)).toBe(true);
   });
 
-  it('opens nothing while off, while the preview is off, under the managed policy, or beside a network listener', async () => {
+  it('opens nothing while off, while held at startup, under the managed policy, or beside a network listener', async () => {
     const address = lanAddress();
     const interfaces = () => home(address);
     const primary = await primaryOn('127.0.0.1');
@@ -174,20 +170,17 @@ describe('LanListeners', () => {
     expect(off.servers().size).toBe(0);
     expect(off.snapshot()).toMatchObject({ state: 'disabled' });
 
-    let previewOn = false;
-    const preview = controller(interfaces, () => previewOn);
-    await turnOn(preview);
-    const previewHost = attach(preview, primary);
-    await previewHost.attached;
-    expect(previewHost.created).toHaveLength(0);
-    // Off, the preview reports no status at all.
-    expect(preview.snapshot()).toBeUndefined();
-    // Turned on after composition, it opens within one check; off again
-    // closes it within one check.
-    previewOn = true;
-    await vi.waitFor(() => expect(preview.servers().size).toBe(1));
-    previewOn = false;
-    await vi.waitFor(() => expect(preview.servers().size).toBe(0));
+    // Startup holds it closed until the retired preview's choice is settled.
+    const held = controller(interfaces);
+    held.hold();
+    await turnOn(held);
+    const heldHost = attach(held, primary);
+    await heldHost.attached;
+    expect(heldHost.created).toHaveLength(0);
+    held.release();
+    await vi.waitFor(() => expect(held.servers().size).toBe(1));
+    held.hold();
+    await vi.waitFor(() => expect(held.servers().size).toBe(0));
 
     const managed = controller(interfaces);
     managed.refuseByManagedPolicy("Acme's policy manages remote access.");
@@ -431,7 +424,6 @@ describe('LanListeners', () => {
       store,
       intervalMs: 25,
     });
-    first.setPreview(() => true);
     cleanups.push(() => first.detach());
     await first.configure({ lanListenerEnabled: true });
     await expect(first.recordNetwork()).resolves.toMatchObject({
@@ -453,7 +445,6 @@ describe('LanListeners', () => {
       store,
       intervalMs: 25,
     });
-    second.setPreview(() => true);
     cleanups.push(() => second.detach());
     await second.configure({ lanListenerEnabled: true });
     await attach(second, primary).attached;

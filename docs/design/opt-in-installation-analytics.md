@@ -1,6 +1,6 @@
 # Opt-in installation analytics
 
-The [installation preview](../reference/usage-telemetry.md#installation-analytics-feature-preview)
+The [installation analytics opt-in](../reference/usage-telemetry.md#installation-analytics)
 implements separate consent, daily terminal outcomes, private cohort summaries,
 erasure and limited distribution snapshots. Production enablement and packaged
 qualification remain separate. The event-level upgrade lifecycle and full

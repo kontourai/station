@@ -8,11 +8,11 @@
  */
 
 import type { AppConfig } from '@kontourai/station-contracts/config';
-import { featurePreviewStateStore } from './feature-preview-registry.js';
 import {
-  RETIRED_PREVIEW_SETTINGS,
-  type RetiredPreviewSettingKey,
-} from './retired-preview-settings.js';
+  type FeaturePreviewRegistry,
+  featurePreviewStateStore,
+} from './feature-preview-registry.js';
+import { RETIRED_PREVIEW_SETTINGS as SETTING_SWITCH_PREVIEWS } from './retired-preview-settings.js';
 
 /**
  * Carries the retired `chat-server-log-approval` preview (owner decision
@@ -25,50 +25,14 @@ import {
  */
 export async function liftChatServerLogApprovalChoice(
   homeDir: string,
-  configLoader: RetiredChoiceConfig,
-): Promise<RetiredChoiceLift> {
-  return liftRetiredPreviewChoice(
-    homeDir,
-    configLoader,
-    'chat-server-log-approval',
-    'chatServerLogApproval',
-  );
-}
-
-type RetiredChoiceLift = 'lifted' | 'unset' | 'already-lifted';
-interface RetiredChoiceConfig {
-  mutateAppConfig(
-    mutate: (current: Readonly<AppConfig>) => Partial<AppConfig>,
-  ): Promise<AppConfig>;
-}
-
-/**
- * Carries the previews retired on 2026-12-21 that became default-off
- * settings (`RETIRED_PREVIEW_SETTINGS`), each as
- * {@link liftChatServerLogApprovalChoice} does. One that fails is reported
- * and the rest still run; it repeats at the next start.
- */
-export async function liftRetiredPreviewChoices(
-  homeDir: string,
-  configLoader: RetiredChoiceConfig,
-  onFailure: (previewId: string, error: unknown) => void,
-): Promise<void> {
-  for (const { previewId, settingKey } of RETIRED_PREVIEW_SETTINGS) {
-    await liftRetiredPreviewChoice(
-      homeDir,
-      configLoader,
-      previewId,
-      settingKey,
-    ).catch((error: unknown) => onFailure(previewId, error));
-  }
-}
-
-async function liftRetiredPreviewChoice(
-  homeDir: string,
-  configLoader: RetiredChoiceConfig,
-  previewId: string,
-  settingKey: 'chatServerLogApproval' | RetiredPreviewSettingKey,
-): Promise<RetiredChoiceLift> {
+  configLoader: {
+    mutateAppConfig(
+      mutate: (current: Readonly<AppConfig>) => Partial<AppConfig>,
+    ): Promise<AppConfig>;
+  },
+): Promise<'lifted' | 'unset' | 'already-lifted'> {
+  const previewId = 'chat-server-log-approval';
+  const settingKey = 'chatServerLogApproval';
   const store = featurePreviewStateStore(homeDir);
   const entry = store.read()[previewId];
   if (!entry) return 'unset';
@@ -77,7 +41,9 @@ async function liftRetiredPreviewChoice(
   // this step at the next start, which finds the setting already set.
   if (entry.enabled)
     await configLoader.mutateAppConfig((current) =>
-      current[settingKey] === undefined ? { [settingKey]: true } : {},
+      current.chatServerLogApproval === undefined
+        ? { chatServerLogApproval: true }
+        : {},
     );
   await store.mutate(previewId, (current) => {
     const saved = current[previewId];
@@ -85,4 +51,212 @@ async function liftRetiredPreviewChoice(
     return current;
   });
   return entry.enabled ? 'lifted' : 'unset';
+}
+
+/**
+ * Settles one retired preview's saved choice once per home (owner decision
+ * 2026-12-21: retire every preview but `chat-workspace`). `apply` receives
+ * the saved choice, or `undefined` when the home never saved one. The entry
+ * is then marked `migratedTo: marker`, written as an off choice when there
+ * was none, so a later start, or a later change to the setting that
+ * replaced the switch, is never decided by the old choice again. `apply`
+ * runs before the marker: a failure between the two repeats it at the next
+ * start, so it must be safe to repeat.
+ */
+export async function settleRetiredPreviewChoice(
+  homeDir: string,
+  previewId: string,
+  marker: string,
+  apply: (saved: boolean | undefined) => Promise<void>,
+): Promise<'settled' | 'already-settled'> {
+  const store = featurePreviewStateStore(homeDir);
+  const entry = store.read()[previewId];
+  if (entry?.migratedTo === marker) return 'already-settled';
+  await apply(entry?.enabled);
+  await store.mutate(previewId, (current) => {
+    current[previewId] = {
+      enabled: current[previewId]?.enabled ?? false,
+      migratedTo: marker,
+    };
+    return current;
+  });
+  return 'settled';
+}
+
+/**
+ * Carries a retired preview's saved "on" into the boolean setting that
+ * replaced it, as {@link liftChatServerLogApprovalChoice} does: the setting
+ * is set only while it is unset. A saved "off", or no saved choice, leaves
+ * it unset, which reads as its default (off).
+ */
+export function liftRetiredPreviewChoice(
+  homeDir: string,
+  configLoader: {
+    mutateAppConfig(
+      mutate: (current: Readonly<AppConfig>) => Partial<AppConfig>,
+    ): Promise<AppConfig>;
+  },
+  previewId: string,
+  settingKey: RetiredPreviewSettingKey,
+): Promise<'settled' | 'already-settled'> {
+  return settleRetiredPreviewChoice(
+    homeDir,
+    previewId,
+    settingKey,
+    async (saved) => {
+      if (saved === true)
+        await configLoader.mutateAppConfig((current) => {
+          const update: Partial<AppConfig> = {};
+          if (current[settingKey] === undefined) update[settingKey] = true;
+          return update;
+        });
+    },
+  );
+}
+
+/**
+ * Wi-Fi connections (`lan-listener`) graduated into `lanListenerEnabled`.
+ * The preview kept the listener closed while it was off, so a home without
+ * a saved "on" turns a saved `lanListenerEnabled: true` off once: graduating
+ * never opens a listener the preview kept closed. A saved "on" keeps the
+ * setting as it is.
+ */
+export function settleRetiredLanListenerChoice(
+  homeDir: string,
+  configLoader: {
+    mutateAppConfig(
+      mutate: (current: Readonly<AppConfig>) => Partial<AppConfig>,
+    ): Promise<AppConfig>;
+  },
+): Promise<'settled' | 'already-settled'> {
+  return settleRetiredPreviewChoice(
+    homeDir,
+    'lan-listener',
+    'lanListenerEnabled',
+    async (saved) => {
+      if (saved !== true)
+        await configLoader.mutateAppConfig((current) =>
+          current.lanListenerEnabled === true
+            ? { lanListenerEnabled: false }
+            : {},
+        );
+    },
+  );
+}
+
+/**
+ * Previews retired into default-off settings on 2026-12-21, each with the
+ * setting that carries its saved choice ({@link liftRetiredPreviewChoice}).
+ */
+export const RETIRED_PREVIEW_SETTINGS = [
+  ['codex-bound-browser-device-tools', 'codexBoundTools'],
+  ['durable-station-agent', 'durableStationAgent'],
+  ['peer-delegation-recovery', 'peerDelegationRecovery'],
+  ['fleet-consumer-probes', 'fleetConsumerProbes'],
+  ['dynamic-route-publications', 'dynamicRoutePublications'],
+  ['local-v1-gateway', 'localV1Gateway'],
+  ['member-passkeys', 'memberPasskeys'],
+] as const satisfies readonly (readonly [string, RetiredPreviewSettingKey])[];
+
+/** Boolean app settings that replaced a retired Feature Preview. */
+export type RetiredPreviewSettingKey = {
+  [K in keyof AppConfig]-?: NonNullable<AppConfig[K]> extends boolean
+    ? K
+    : never;
+}[keyof AppConfig];
+
+/**
+ * A retired preview's setting, read now from `readAppConfig` (the effective
+ * config, read synchronously). Unreadable configuration reads as off.
+ */
+export function retiredPreviewSetting(
+  readAppConfig: () => Readonly<AppConfig>,
+  settingKey: RetiredPreviewSettingKey,
+): () => boolean {
+  return () => {
+    try {
+      return readAppConfig()[settingKey] === true;
+    } catch {
+      return false;
+    }
+  };
+}
+
+/**
+ * Keeps a retired preview in the catalog, read from the setting that replaced
+ * it, on a Station that serves the feature: clients released before the
+ * setting show the feature only while the catalog lists the preview as on,
+ * and current Settings shows the setting only where the entry appears.
+ */
+export function keepRetiredPreviewSetting(
+  registry: Pick<FeaturePreviewRegistry, 'keepGraduated'>,
+  entry: { id: string; label: string; settingsPlace: string },
+  enabled: () => boolean,
+): void {
+  registry.keepGraduated({
+    id: entry.id,
+    label: entry.label,
+    description: `Now a setting in Settings → ${entry.settingsPlace}. This switch can no longer be changed.`,
+    enabled,
+  });
+}
+
+/**
+ * The refusal body for an operation whose retired-preview setting is off:
+ * answered with 404, as the preview's own refusal was, and naming where the
+ * operator turns it on.
+ */
+export function retiredPreviewSettingRefusal(
+  settingKey: RetiredPreviewSettingKey,
+  label: string,
+  settingsPlace: string,
+) {
+  return {
+    success: false as const,
+    error: `Turn on ${label} in Settings → ${settingsPlace}.`,
+    code: 'setting_disabled' as const,
+    settingKey,
+  };
+}
+
+/** Thrown at a route boundary for {@link retiredPreviewSettingRefusal}. */
+export class RetiredPreviewSettingDisabledError extends Error {
+  readonly refusal: ReturnType<typeof retiredPreviewSettingRefusal>;
+  constructor(
+    settingKey: RetiredPreviewSettingKey,
+    label: string,
+    settingsPlace: string,
+  ) {
+    const refusal = retiredPreviewSettingRefusal(
+      settingKey,
+      label,
+      settingsPlace,
+    );
+    super(refusal.error);
+    this.name = 'RetiredPreviewSettingDisabledError';
+    this.refusal = refusal;
+  }
+}
+
+/**
+ * Carries the previews retired on 2026-12-21 whose settings consumers read
+ * through a `BooleanSettingSwitch` (`retired-preview-settings.ts`). One that
+ * fails is reported and the rest still run; it repeats at the next start.
+ */
+export async function liftRetiredPreviewChoices(
+  homeDir: string,
+  configLoader: {
+    mutateAppConfig(
+      mutate: (current: Readonly<AppConfig>) => Partial<AppConfig>,
+    ): Promise<AppConfig>;
+  },
+  onFailure: (previewId: string, error: unknown) => void,
+): Promise<void> {
+  for (const { previewId, settingKey } of SETTING_SWITCH_PREVIEWS)
+    await liftRetiredPreviewChoice(
+      homeDir,
+      configLoader,
+      previewId,
+      settingKey,
+    ).catch((error: unknown) => onFailure(previewId, error));
 }

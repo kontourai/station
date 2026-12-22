@@ -29,7 +29,7 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   conversationStationHandoff: true,
   conversationStationCheckpoint: true,
   childWorkSteering: true,
-  // The personal Station serves these routes when its Session groups preview is enabled.
+  // The personal Station serves the Session group routes.
   cliSessionGroups: true,
   privateOperationalOutcomes: true,
   // Automation targets: src-server/routes/operations/scheduler.ts accepts a

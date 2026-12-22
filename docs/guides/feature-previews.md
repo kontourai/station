@@ -114,9 +114,10 @@ serialized definition, so property order also matters. Reuse the one selector
 instead of duplicating definitions. Do not rename an ID to change its label:
 the ID owns the persisted operator choice.
 
-The existing composition example is
-[`bindFleetConsumerProbesPreview` and `fleetProbes`](../../src-server/runtime/bootstrap/station-runtime.ts).
-Its disabled branch skips optional probe work and continues ordinary routing.
+[`fleetProbes`](../../src-server/runtime/bootstrap/station-runtime.ts) shows
+the consuming shape: fleet probes were a composition-bound preview until
+2026-12-21, when they became the `fleetConsumerProbes` setting. Its off branch
+skips optional probe work and continues ordinary routing.
 
 A preview with no server branch, whose only consumer is the UI
 (`send-and-start-another`), is offered by the

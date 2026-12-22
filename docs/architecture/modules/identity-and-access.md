@@ -86,7 +86,7 @@ same authenticated principal. See the [CLI reference](../../reference/cli.md#env
 and [threat model](../../security/remote-access-threat-model.md).
 
 [RoutePublications](../../../src-server/services/connections/route-publications.ts)
-owns the default-off `dynamic-route-publications` preview's live app/approval
+owns the default-off `dynamicRoutePublications` setting's live app/approval
 origin split and persisted operator override/legacy environment precedence.
 It reads existing host Serve mappings, not browser-provisioned infrastructure.
 LAN TXT `appOrigin` is an untrusted connection hint, not approval or saved-route
@@ -279,7 +279,7 @@ do not undo an external effect already invoked.
 
 `local-account-runtime.ts` composes the built-in username/password provider, private
 persistent signing authority and real Project enrollment eligibility. With the
-Member passkeys Feature Preview on, `local-account-passkeys.ts` adds member
+`memberPasskeys` setting on, `local-account-passkeys.ts` adds member
 passkeys through Better Auth's passkey plugin, with Station deciding the account
 for each ceremony; while it is off, `DeploymentAuthenticationService.describe()`
 withholds the passkey operations and the provider refuses them.

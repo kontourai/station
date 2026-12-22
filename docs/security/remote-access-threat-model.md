@@ -51,7 +51,7 @@ answer trusted for at most 1 second) and fails closed.
 Its local-operator setting does not widen the listener or firewall.
 
 The separate **Accept connections from this Wi-Fi** setting
-(`lanListenerEnabled`, behind the default-off `lan-listener` Feature Preview)
+(`lanListenerEnabled`, default off)
 does widen it, deliberately and only on a loopback-only host: it adds one
 plain-HTTP listener on the default route interface's private IPv4 address,
 never a wildcard, another interface or a tunnel, VPN, bridge or virtual
@@ -159,7 +159,7 @@ repository-owned private-tailnet deployment described in the
 untrusted network.
 
 Consent decisions are served by a separate listener on its own origin. The
-`dynamic-route-publications` preview is off by default; while off, legacy
+`dynamicRoutePublications` setting (Dynamic HTTPS routes) is off by default; while off, legacy
 `STATION_TRUSTED_CONSENT_ORIGIN` or port-pinned HTTP behavior remains. When
 enabled, requests resolve the current approval publication: a persisted operator
 HTTPS origin, the legacy environment fallback when no persisted value exists,
@@ -2043,11 +2043,7 @@ sufficient, so the handlers narrow further (owner decision, 2026-09-23):
     execution. A save that changes the launch target or execution environment
     also requires the caller to re-enter the values they want to keep. A
     program value sent back unchanged, including the empty value a read shows
-    for an invalid saved path, is not a change and is kept as saved. The
-    `engine-launch-settings` Feature Preview gates choosing a program (a
-    change answers 404 `feature_preview_disabled` while it is off); it grants
-    nothing, and the command check above applies the same way with it on or
-    off. Environment writes are not part of the preview.
+    for an invalid saved path, is not a change and is kept as saved.
   - `POST /acp/connections`, and `PUT /acp/connections/:id` when `command`,
     `args` or `cwd` change (an empty `args` or `cwd` is the same as none;
     renaming, toggling, listing, removing, reconnecting and checking are
@@ -2368,7 +2364,7 @@ machines have GPUs.
 
 ### Local model gateway and language servers
 
-The `local-v1-gateway` preview admits the three exact model gateway paths
+The default-off `localV1Gateway` setting admits the three exact model gateway paths
 through runtime HTTP admission. All require a current `inference:invoke`
 bearer grant, a directly connected loopback socket, and a loopback Host.
 Forwarding evidence, cookie-only authentication, internal attestation, and
@@ -2378,7 +2374,7 @@ verification as a bearer. An enabled gateway can spend credits on the default
 models of configured connections. Station resolves the model again at
 execution, and gateway responses and observations omit provider credentials.
 
-The `lsp-code-intelligence` preview uses the native Project turn's private
+LSP code intelligence uses the native Project turn's private
 workspace binding. The operator chooses an absolute server command and a root
 that resolves to the session workspace in the Station process environment. Tool callers
 cannot select either one. Station confines requested files and returned

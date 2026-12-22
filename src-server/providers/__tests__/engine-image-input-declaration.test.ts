@@ -100,7 +100,7 @@ const INTERACTIVE_DISPATCH_ADAPTERS: {
     // Refuses attachments (`sendTurn`); its matrix cell is `unsupported`.
     matrixKey: 'copilot-sdk',
     capabilities: new CopilotSdkAdapter({
-      preview: { select: (branches) => branches.disabled() },
+      available: () => false,
     }).metadata.capabilities,
   },
   {

@@ -30,7 +30,7 @@
 The [runtime owner](../../../src-server/runtime/agents/durable-agent-owner.ts)
 consumes `@kontourai/agent-runtime` through its root contract and explicit `/internal` host integration entry. Its retained SQLite connection uses shared immutable native text, compressed frame blocks, overwritten partial tails, indexed headers and per-turn change cursors. Completed output owns its checked partial prefix; admission and settlement schedule idle reclamation through protected typed reference counts and indexed expiry/garbage queues. Retention pauses while any turn is running; SQLite FULL commits remain synchronous. Terminal replay expires after seven days, leaving a compact refusing identity tombstone and synthesized expiry frames. Uncertain nonterminal turns retain evidence. Model prefixes flush at 16 ms, 64 KiB or 1024 parts; foreground projection transactions flush at 16 ms, 64 KiB or 1024 frames. Each frame keeps its identity. Owner checks and dispatch grants remain transactional. It is bound during
 [runtime initialization](../../../src-server/runtime/bootstrap/runtime-initialize.ts)
-behind the off-by-default **Crash-durable Station Agent** preview. The private
+behind the off-by-default **Crash-durable Station Agent** setting (`durableStationAgent`). The private
 SQLite journal owns the conversation fence, tool/model receipts, approval
 revision and deadline, cancellation request, terminal timestamp and transport
 frames. Station retains current Session authorization and native output authority. The frame ceiling is 1,048,576 per turn, above the default 200-step/400-chunk workload. New turns keep provider chunk boundaries; recovery retains the layout recorded by the original turn. Capacity reserves error/terminal positions and yields a typed output-limit message with blocked turn state. Prompt additions for post-tool steers are captured before dispatch and replay without a fresh inbox claim.
@@ -1323,7 +1323,7 @@ before handing out the observation. Member briefs and private source details
 stay with the preparation owner.
 
 The [CLI Session group owner](../../../src-server/services/orchestration/cli-session-group.ts)
-is reachable through the personal Station's **Session groups** preview. It
+is reachable through the personal Station's **Session groups**. It
 captures the plan before acquiring the storage lock and reserves each member
 start before invoking authorized Task dispatch. Flow owns dependency readiness
 and claims. Station checks the creating credential and exact reserved Session
@@ -1331,10 +1331,10 @@ and first-turn IDs at the provider boundaries. A missing receipt leaves the
 reservation occupied. Cancel targets an accepted initial turn and checks
 authority again before interruption or escalation. A zero dispatch allowance
 closes admission at creation. The allowance counts reserved member starts.
-Dollar, token, and physical-attempt caps are unavailable in this preview.
+Dollar, token, and physical-attempt caps are unavailable.
 
 The [retained activation owner](../../../src-server/services/orchestration/orchestration-service.ts)
-serves context sync through the personal Station's Session groups preview.
+serves context sync through the personal Station's Session groups.
 The group journal reserves one operation and checks each completed member
 before admitting an attempt. The retained owner waits for the previous process
 exit and resumes the same persistent personal Claude Session with wildcard

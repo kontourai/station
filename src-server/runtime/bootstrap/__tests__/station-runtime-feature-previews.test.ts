@@ -1,11 +1,4 @@
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -42,7 +35,6 @@ vi.mock(
   },
 );
 
-const directories: string[] = [];
 const makeTempDir = trackTempDirs();
 const logger = {
   trace: vi.fn(),
@@ -60,42 +52,91 @@ function runtimeFor(registry: FeaturePreviewRegistry) {
   const runtime = Object.create(StationRuntime.prototype) as any;
   runtime.featurePreviews = registry;
   runtime.logger = logger;
-  runtime.bindFleetConsumerProbesPreview();
   return runtime;
 }
 
-afterEach(() => {
-  for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
+/**
+ * Fleet consumer probes became the default-off `fleetConsumerProbes` setting.
+ * These run the runtime's own startup lift and its routing consumer over a
+ * real registry and app config store in one Station home; the "older
+ * Station" is the preview's former binding saving the operator's choice.
+ */
+describe('Fleet consumer probes as a setting', () => {
+  async function olderStationSaved(home: string, enabled: boolean) {
+    const older = new FeaturePreviewRegistry(home, logger);
+    older.bind({
+      id: 'fleet-consumer-probes',
+      label: 'Fleet consumer probes',
+      description: 'The binding a Station before the change offered.',
+    });
+    await older.setEnabled('fleet-consumer-probes', enabled);
   }
-});
 
-test('Fleet consumer probes toggle the actual runtime consuming path', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'station-runtime-previews-'));
-  directories.push(directory);
-  const registry = new FeaturePreviewRegistry(directory, logger);
-  const runtime = runtimeFor(registry);
+  function upgradedRuntime(home: string) {
+    const configLoader = new ConfigLoader({ projectHomeDir: home });
+    const runtime = runtimeFor(new FeaturePreviewRegistry(home, logger));
+    runtime.configLoader = configLoader;
+    runtime.composeFleetConsumerProbesSetting();
+    return { runtime, configLoader };
+  }
 
-  expect(registry.list()).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({ id: 'fleet-consumer-probes', enabled: false }),
-      expect.objectContaining({ id: 'task-review', enabled: false }),
-      expect.objectContaining({ id: 'task-collaboration', enabled: false }),
-    ]),
-  );
-  expect(runtime.fleetProbes()).toBeUndefined();
-  await registry.setEnabled('fleet-consumer-probes', true);
+  test('is off by default, and turning it on and off follows at the next routing decision', async () => {
+    const home = makeTempDir('station-fleet-probes-default-');
+    const { runtime, configLoader } = upgradedRuntime(home);
+    await runtime.liftRetiredPreviewSettings(home);
+    expect(runtime.fleetProbes()).toBeUndefined();
+    await configLoader.updateAppConfig({ fleetConsumerProbes: true });
+    // This invokes StationRuntime.fleetProbes itself: the observed service is
+    // the production object passed to FleetCandidateService.
+    expect(runtime.fleetProbes()).toBeDefined();
+    await configLoader.updateAppConfig({ fleetConsumerProbes: false });
+    expect(runtime.fleetProbes()).toBeUndefined();
+    configLoader.dispose();
+  });
 
-  // This invokes StationRuntime.fleetProbes itself: the observed service is
-  // the production object passed to FleetCandidateService, not fixture data.
-  expect(runtime.fleetProbes()).toBeDefined();
+  test('a saved preview choice of on turns the setting on once, and clearing it later keeps it off', async () => {
+    const home = makeTempDir('station-fleet-probes-saved-on-');
+    await olderStationSaved(home, true);
+    const first = upgradedRuntime(home);
+    // Before the lift runs, the setting decides and is still off.
+    expect(first.runtime.fleetProbes()).toBeUndefined();
+    await first.runtime.liftRetiredPreviewSettings(home);
+    expect((await first.configLoader.loadAppConfig()).fleetConsumerProbes).toBe(
+      true,
+    );
+    expect(first.runtime.fleetProbes()).toBeDefined();
+    expect(first.runtime.featurePreviews.graduated()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'fleet-consumer-probes',
+          enabled: true,
+          graduated: true,
+        }),
+      ]),
+    );
 
-  // Rebuild the runtime-owned registry from the same Station home, mirroring
-  // the part of a server restart that owns preview state and consumption.
-  const restartedRuntime = runtimeFor(
-    new FeaturePreviewRegistry(directory, logger),
-  );
-  expect(restartedRuntime.fleetProbes()).toBeDefined();
+    // Reset Station settings clears the key; the next start keeps it off.
+    await first.configLoader.updateAppConfig({
+      fleetConsumerProbes: undefined,
+    });
+    first.configLoader.dispose();
+    const restarted = upgradedRuntime(home);
+    await restarted.runtime.liftRetiredPreviewSettings(home);
+    expect(restarted.runtime.fleetProbes()).toBeUndefined();
+    restarted.configLoader.dispose();
+  });
+
+  test('a saved preview choice of off leaves the setting off', async () => {
+    const home = makeTempDir('station-fleet-probes-saved-off-');
+    await olderStationSaved(home, false);
+    const { runtime, configLoader } = upgradedRuntime(home);
+    await runtime.liftRetiredPreviewSettings(home);
+    expect(
+      (await configLoader.loadAppConfig()).fleetConsumerProbes,
+    ).toBeUndefined();
+    expect(runtime.fleetProbes()).toBeUndefined();
+    configLoader.dispose();
+  });
 });
 
 /**

@@ -1395,16 +1395,15 @@ Delivery depends on the engine:
   replaces the transcript with a fresh native session, Station prepares the
   guidance using the current Agent setting and sends it on the next turn.
   Delivery depends on the replacement engine receiving `station-control`.
-- Codex gets device guidance only while the `codex-bound-browser-device-tools`
-  preview is on and the bound channel offers `device_open`. With that preview
-  on, a Codex Session whose Station Control is not coordinator-derived is told
+- Codex gets device guidance only while the `codexBoundTools` setting is on
+  and the bound channel offers `device_open`. With that setting on, a Codex Session whose Station Control is not coordinator-derived is told
   the `bound` catalog its bound channel carries; otherwise the
   `delegated-custody` subset.
 - Claude is told to load the tools it names with ToolSearch only when the
   Agent's `tools.mcpLoading` is `on-demand`, which is when Station turns
   Claude's tool search on. Under the harness default, Claude Code decides.
 - The tool-families line appears only for a new Codex Session admitted to tool
-  families: the `codex-tool-families` preview is on, Codex is 0.167.0 or later,
+  families: Codex is 0.167.0 or later,
   and its Station Control is on the header-token path. Claude, ACP engines and
   Codex's bound catalog are served without family loading (see
   [Admit Codex to tool families](agent-efficiency.md#admit-codex-to-tool-families)).
@@ -1571,7 +1570,7 @@ link to your conversation was derived or attested, never for a claim.
 
 To require a Git commit on a paired Station, use the
 [prepared request](delegation-attempt-claims.md#recover-a-paired-delegation-after-restart)
-with **Remote delegation recovery** enabled. A verified operator session can
+with the **Remote delegation recovery** setting on. A verified operator session can
 name one offered repository and a full commit in `preparedProject`. After
 a lost reply, check **Remote delegations** before starting different work.
 

@@ -13,7 +13,6 @@ import {
   readJsonFile,
 } from '@kontourai/station-shared/json-file-storage';
 import { isRecord } from '../utils/is-record.js';
-import type { FeaturePreviewSelector } from './feature-previews/feature-preview-registry.js';
 
 const endpoint = 'https://telemetry.kontourai.io/v1/installation/station';
 const limits = { maxBytes: 32768, label: 'Installation analytics' };
@@ -34,7 +33,6 @@ interface Enrollment {
 }
 interface Options {
   homeDir: string;
-  preview: FeaturePreviewSelector;
   receipt: () => string | undefined;
   channel?: string;
   version: string;
@@ -68,10 +66,7 @@ export class InstallationAnalytics {
   }
   private receipt(settling = false) {
     if ((this.closed && !settling) || !this.build()) return;
-    return this.options.preview.select({
-      enabled: this.options.receipt,
-      disabled: () => undefined,
-    });
+    return this.options.receipt();
   }
   private active(
     state: Enrollment | null,

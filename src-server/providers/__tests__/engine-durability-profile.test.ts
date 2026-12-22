@@ -22,7 +22,7 @@ const adapters = [
   new ClaudeAdapter(),
   new CodexAdapter(),
   new CopilotSdkAdapter({
-    preview: { select: ({ disabled }) => disabled() },
+    available: () => false,
   }),
   new AcpAdapter({ getConnections: async () => [] }),
   new OpenCodeAdapter({ getConnections: async () => [] }),

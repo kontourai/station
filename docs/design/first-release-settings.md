@@ -148,7 +148,7 @@ On a phone: As the previous screen.
 | Two preview systems (server and device) | Simplify | Become Feature previews and Developer previews. Same word, two scopes. |
 | Continue after restart (merged with Continue unattended work) | Turn on by default | On by default, with no toggle. |
 | Chat images from the host | Turn on by default | Already on. Graduated on December 18, 2026 into a Station setting under Agent runs, still on by default; a Station whose operator turned the preview off keeps it off. |
-| Crash-durable Station Agent | Turn on by default | On by default, with no toggle. |
+| Crash-durable Station Agent | Setting, off by default | Retired 2026-12-21 by owner decision into the `durableStationAgent` setting under Agent runs. A saved preview choice of on carries over. |
 | Guided engine setup | Turn on by default | Needed for setup from chat. Graduated in slice 1.10b (#5410). |
 | Open and settled inbox | Turn on by default | On by default, with no toggle. |
 | Attention snooze | Turn on by default | On by default, with no toggle. |
@@ -163,8 +163,8 @@ On a phone: As the previous screen.
 | Private memory | Keep | Stays visible, with its cost stated. |
 | Pull request agent feedback | Keep | Stays visible. Sub-option: Pull request head review. |
 | Cloud coding agents (Remote task engines) | Keep | Stays visible, with its cost stated. |
-| GitHub Copilot engine | Keep | Stays visible. |
-| OpenCode native engine | Keep | Stays visible. |
+| GitHub Copilot engine | Graduated 2026-12-21 | Owner decision. Offered on personal Stations; hosted runtimes refuse it. |
+| OpenCode native engine | Graduated 2026-12-21 | Owner decision. New OpenCode chats run on the `opencode` engine. |
 | Browser extras | Keep | Stays visible. One switch sets three ids (merged with Browser experience and Browser artifacts). |
 | Local speech | Keep | Stays visible. |
 | Walkthroughs | Keep | Stays visible. |
@@ -175,12 +175,12 @@ On a phone: As the previous screen.
 | Visual skills | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Content trust settings | Graduated on 2026-12-21 | Customize → Tools shows each server's trust classification and permissions. |
 | Reviewed tariff sources | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
-| Fleet consumer probes | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
-| Member passkeys | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
+| Fleet consumer probes | Setting, off by default | Retired 2026-12-21 by owner decision into **Check fleet models before use** (`fleetConsumerProbes`). A saved preview choice of on carries over. |
+| Member passkeys | Setting, off by default | Retired 2026-12-21 by owner decision into `memberPasskeys` under Host options. A saved preview choice of on carries over. |
 | Station orchestration instructions | Graduated in #5703 | The Tools tab on each Agent has the switch. The first turn shows the instructions Station prepared. The retired `station-orchestration-instructions` ID is reserved. |
-| Codex browser and device tools | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
-| Codex tool families | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
-| Learning lifecycle review | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
+| Codex browser and device tools | Setting, off by default | Retired 2026-12-21 by owner decision into `codexBoundTools` under Agent runs. A saved preview choice of on carries over. |
+| Codex tool families | Graduated 2026-12-21 | Owner decision. The Codex version check still decides admission. |
+| Learning lifecycle review | Graduated 2026-12-21 | Owner decision. Personal macOS and Linux hosts; owner review still gates activation. |
 | Paired Station chats | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Workload budget settings | Developer tools | Owners edit budgets in Host options with Developer tools on. No separate preview switch. |
 | Third-party history | Setting, off by default | Graduated 2026-12-18 by owner decision (@briananderson1222). Host options has one switch plus a consent for each engine. A saved preview choice of on carries over. |

@@ -13,8 +13,10 @@ vi.mock('../views/settings/composite-editors', () => ({
 }));
 
 import {
+  RETIRED_PREVIEW_SETTINGS,
   STATION_SETTING_KEYS_BY_SECTION,
   StationConfigSection,
+  servedStationSettingKeys,
 } from '../views/settings/StationConfigSection';
 import { SETTINGS_CATALOG } from '../views/settings/settings-catalog';
 
@@ -107,6 +109,14 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   // Were the conversation-retention and desktop-nearby Feature Previews.
   'conversationRetention',
   'desktopNearbyDiscovery',
+  // Retired Feature Previews that became settings on 2026-12-21.
+  'codexBoundTools',
+  'durableStationAgent',
+  'peerDelegationRecovery',
+  'fleetConsumerProbes',
+  'dynamicRoutePublications',
+  'localV1Gateway',
+  'memberPasskeys',
 ] as const;
 
 test('#2182: the split renders every key the one card used to, and no other', () => {
@@ -587,4 +597,31 @@ test('publisher controls render registry publishers without borrowing Kontour id
   expect(onChange).toHaveBeenCalledWith({
     telemetryTier: { 'publisher:example.tools': 'off' },
   });
+});
+
+test('a retired-preview setting shows only where the host lists its preview as graduated', () => {
+  const retired = Object.keys(RETIRED_PREVIEW_SETTINGS);
+  // A hosted Station, which ignores these settings, lists none of them.
+  expect(
+    servedStationSettingKeys('agent-runs', []).filter((key) =>
+      retired.includes(key),
+    ),
+  ).toEqual([]);
+  // An older host still offers the preview itself: its switch, not a setting.
+  expect(
+    servedStationSettingKeys('host-runtime', [
+      { id: 'local-v1-gateway' },
+    ]).includes('localV1Gateway'),
+  ).toBe(false);
+  // A current personal host lists the graduated entry.
+  const served = servedStationSettingKeys('host-runtime', [
+    { id: 'local-v1-gateway', graduated: true },
+  ]);
+  expect(served).toContain('localV1Gateway');
+  expect(served).not.toContain('memberPasskeys');
+  // Ordinary settings never depend on the catalog.
+  expect(served).toContain('terminalShell');
+  expect(servedStationSettingKeys('agent-runs', undefined)).toContain(
+    'defaultMaxTurns',
+  );
 });

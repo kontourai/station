@@ -23,7 +23,6 @@ import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { createApplicationSessionRuntime } from '../../../services/identity/application-session-runtime.js';
 import { deploymentAccountPrincipal } from '../../../services/identity/deployment-authentication-service.js';
-import { MEMBER_PASSKEYS_PREVIEW_ID } from '../../../services/identity/local-account-passkeys.js';
 import {
   type LoadedLocalAccounts,
   loadLocalAccounts,
@@ -126,19 +125,15 @@ describe('account-tied personal access tokens over the production composition', 
       STATION_ID,
       storage,
     );
-    // #4303: member passkeys are a Feature Preview; this Station opts in.
     const previews = new FeaturePreviewRegistry(homeDir, {
       debug() {},
       info() {},
       warn() {},
       error() {},
     } as never);
-    const memberPasskeys = previews.bind({
-      id: MEMBER_PASSKEYS_PREVIEW_ID,
-      label: 'Member passkeys',
-      description: 'Member passkeys under test.',
-    });
-    await previews.setEnabled(MEMBER_PASSKEYS_PREVIEW_ID, true);
+    // #4303: member passkeys are the default-off `memberPasskeys` setting;
+    // this Station turns it on.
+    const memberPasskeys = () => true;
     const eventBus = new EventBus();
     const notifications = new NotificationService(eventBus, homeDir, 999_999, {
       projectMembership: membership.service,

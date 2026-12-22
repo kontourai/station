@@ -403,14 +403,16 @@ Full `occurred_at` and `observed_at` are rounded down to the UTC minute to reduc
 
 ## Daily aggregates and observation limits
 
-### Installation analytics Feature Preview
+### Installation analytics
 
-The preview is off by default. On a personal official Nightly or Stable host,
-enable **Installation analytics** under Settings → Advanced → Feature previews.
-Confirm **Anonymous usage counts** for Kontour, then in Privacy & sharing →
-Advanced review **Installation analytics**, choose Regular use, Kontour internal,
-or Testing and select **Agree and share linked reports**. The preview switch,
-Lite confirmation and Full disclosure alone never authorize linked reports.
+Installation analytics is off until you agree to it. On a personal official
+Nightly or Stable host, confirm **Anonymous usage counts** for Kontour, then in
+Privacy & sharing → Advanced review **Installation analytics**, choose Regular
+use, Kontour internal, or Testing and select **Agree and share linked
+reports**. Lite confirmation and Full disclosure alone never authorize linked
+reports. It graduated from a Feature Preview on 2026-12-21; on a home whose
+saved preview choice was off, the first start after upgrading stops any
+enrollment once, so upgrading never resumes linked reports.
 The choice covers activity on the whole Station home, including other people
 using that host. Use it only where you can consent for the installation.
 
@@ -483,7 +485,7 @@ history where snapshots are available. Use
 private reports for collection diagnosis; neither view counts unique people.
 The hosted Lite receiver gets no installation ID, so version adoption cannot
 be joined across days into individual retention or completed upgrades.
-The separate [installation preview](../design/opt-in-installation-analytics.md)
+The separate [installation analytics](../design/opt-in-installation-analytics.md)
 uses a different endpoint and its own explicit consent.
 
 The [Worker guide](../../deploy/telemetry-worker/README.md#view-the-dashboards)

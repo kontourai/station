@@ -584,10 +584,11 @@ export function AgentConnectionView({
   const devicePresentation = useDevicePresentation();
 
   const [checkOpen, setCheckOpen] = useState(false);
-  // The Program field and Environment editor are a Feature Preview. Off, the
-  // page is what it was before them: no field, no editor, and a missing
-  // program still shows the install steps. The routes they save through keep
-  // their own authority checks either way.
+  // The Program field and Environment editor show while the host lists
+  // `engine-launch-settings` as on: always on a current host, and only with
+  // the preview on for an older one, which otherwise refuses a program
+  // change. Off, the page has no field, no editor, and a missing program
+  // still shows the install steps. The routes keep their own authority checks.
   const launchSettingsOn = useSurfaceVisibilityFlags().has(
     ENGINE_LAUNCH_SETTINGS_PREVIEW_ID,
   );
@@ -837,8 +838,8 @@ export function AgentConnectionView({
                     devicePresentation={devicePresentation}
                   />
                 )}
-              {/* A saved program that cannot run is still reported with the preview
-                  off, but the field to change it is the preview's. */}
+              {/* An older host with the preview off still reports a saved
+                  program that cannot run, but offers no field to change it. */}
               {programMissing && !launchSettingsOn && (
                 <p className="editor-help" role="note">
                   To change the program, turn on{' '}

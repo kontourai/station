@@ -423,13 +423,8 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
         home,
         createLogger({ name: 'gateway-composition-test' }),
       );
-      const localV1GatewayPreview = previews.bind({
-        id: 'local-v1-gateway',
-        label: 'Local API gateway',
-        description: 'Fixture',
-      });
-      // Supply an enabled selector in both modes to exercise the route mount's own host guard.
-      await previews.setEnabled('local-v1-gateway', true);
+      // Supply the setting on in both modes to exercise the route mount's own host guard.
+      const localV1GatewayEnabled = () => true;
       const persistence = new FileStorageAdapter(home);
       const app = new Hono();
       app.use('/v1/*', async (c, next) => {
@@ -444,7 +439,7 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
       await configureRuntimeRoutes(
         runtimeContext(app, home, {
           featurePreviews: previews,
-          localV1GatewayPreview,
+          localV1GatewayEnabled,
           providerService: { listProviderConnections: () => [] },
           environmentSecurityService: {
             devicePairing: { environmentId: () => 'test-environment' },

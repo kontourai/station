@@ -80,10 +80,7 @@ import {
   principalKey,
   UnattendedGrantStore,
 } from '../../services/agents/unattended-grant-store.js';
-import {
-  FeaturePreviewNotOfferedError,
-  type FeaturePreviewRegistry,
-} from '../../services/feature-previews/feature-preview-registry.js';
+import type { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   type AccountSharingRecord,
   accountSharingSettingPath,
@@ -118,6 +115,19 @@ async function createSchemaHome(prefix: string): Promise<string> {
   const home = mkdtempSync(join(tmpdir(), prefix));
   await ensureStationHomeSchema(home);
   return home;
+}
+
+/**
+ * Save `codexBoundTools` as the operator would, before a runtime starts, so
+ * the write is not a mid-test config change the runtime reloads from disk.
+ */
+async function saveCodexBoundToolsSetting(home: string): Promise<void> {
+  const loader = new ConfigLoader({ projectHomeDir: home, watchFiles: false });
+  try {
+    await loader.updateAppConfig({ codexBoundTools: true });
+  } finally {
+    loader.dispose();
+  }
 }
 
 const routeMocks = vi.hoisted(() => {
@@ -588,7 +598,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       host: '127.0.0.1',
     });
     await runtime.initialize();
-    const subject = runtime as any;
+    let subject = runtime as any;
     let adapter = subject.codexAdapter;
     let child = new FakeCodexProcess();
     adapter.processFactory = () => child;
@@ -643,10 +653,19 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     const off = await start('preview-off');
     expect(off.dynamicTools).toBeUndefined();
     await adapter.stopSession('preview-off');
-    await subject.featurePreviews.setEnabled(
-      'codex-bound-browser-device-tools',
-      true,
-    );
+    await runtime.shutdown();
+    // Off by default; the setting that replaced the preview turns it on for
+    // Sessions started after it is saved.
+    await saveCodexBoundToolsSetting(home);
+    runtime = new StationRuntime({
+      projectHomeDir: home,
+      port: TEST_PORT,
+      host: '127.0.0.1',
+    });
+    await runtime.initialize();
+    subject = runtime as any;
+    adapter = subject.codexAdapter;
+    adapter.processFactory = () => child;
     const policy = vi.spyOn(subject, 'resolveExternalPreToolPolicy');
     const dispatch = vi.spyOn(subject, 'codexToolDispatch');
     const enabled = await start('preview-on');
@@ -687,6 +706,8 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       }),
     );
     process.env[hostedRegistryFileEnv] = registryPath;
+    // A hosted runtime never offers the bound channel, whatever the setting.
+    await saveCodexBoundToolsSetting(home);
     runtime = new StationRuntime({
       projectHomeDir: home,
       port: TEST_PORT,
@@ -694,13 +715,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     });
     await runtime.initialize();
     const hosted = runtime as any;
-    expect(hosted.codexBoundToolsPreview).toBeUndefined();
-    await expect(
-      hosted.featurePreviews.setEnabled(
-        'codex-bound-browser-device-tools',
-        true,
-      ),
-    ).rejects.toBeInstanceOf(FeaturePreviewNotOfferedError);
+    expect(hosted.codexBoundToolsEnabled()).toBe(false);
     adapter = hosted.codexAdapter;
     adapter.processFactory = () => child;
     const hostedStart = await start('hosted');
@@ -708,7 +723,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     await adapter.stopSession('hosted');
   });
 
-  it('runs the Copilot SDK engine only through its preview, which a hosted runtime never offers', async () => {
+  it('offers the Copilot SDK engine on a personal runtime and never on a hosted one', async () => {
     home = await createSchemaHome('station-copilot-sdk-runtime-');
     runtime = new StationRuntime({
       projectHomeDir: home,
@@ -726,19 +741,8 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       (entry: { id: string }) => entry.id === 'copilot-sdk',
     );
     expect(candidate.cli).toBe('copilot');
-    // Off by default: no start, no adoption.
-    expect(adapter.previewEnabled()).toBe(false);
-    expect(candidate.allowed()).toBe(false);
-    await expect(
-      adapter.startSession({
-        threadId: 'copilot-off',
-        provider: 'copilot-sdk',
-        cwd: home,
-      }),
-    ).rejects.toMatchObject({ code: 'feature_preview_disabled' });
-    // A choice made after composition is read at the next operation.
-    await subject.featurePreviews.setEnabled('copilot-sdk-engine', true);
-    expect(adapter.previewEnabled()).toBe(true);
+    // A personal runtime offers it, so native adoption may take it.
+    expect(adapter.available()).toBe(true);
     expect(candidate.allowed()).toBe(true);
     await runtime.shutdown();
     runtime = undefined;
@@ -761,22 +765,17 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     });
     await runtime.initialize();
     const hosted = runtime as any;
-    // Never bound, so the adapter's lazy selector takes the disabled branch.
-    expect(hosted.copilotSdkPreview).toBeUndefined();
-    await expect(
-      hosted.featurePreviews.setEnabled('copilot-sdk-engine', true),
-    ).rejects.toBeInstanceOf(FeaturePreviewNotOfferedError);
-    expect(hosted.copilotSdkAdapter.previewEnabled()).toBe(false);
+    expect(hosted.copilotSdkAdapter.available()).toBe(false);
     await expect(
       hosted.copilotSdkAdapter.startSession({
         threadId: 'copilot-hosted',
         provider: 'copilot-sdk',
         cwd: home,
       }),
-    ).rejects.toMatchObject({ code: 'feature_preview_disabled' });
+    ).rejects.toMatchObject({ code: 'engine_not_offered' });
   });
 
-  it('codex-tool-families preview: off by default; on, a qualified Codex header credential starts at the family index and keeps it after a switch-off', async () => {
+  it('codex tool families: a qualified Codex header credential starts at the family index', async () => {
     home = await createSchemaHome('station-codex-tool-families-');
     routeMocks.armRoutesConfigured();
     runtime = new StationRuntime({
@@ -835,18 +834,13 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     };
     // The fixture owns these adapter Sessions, so stop them before returning.
     const stopAll = async () => {
-      for (const id of ['families-preview-off', 'families-preview-on'])
+      for (const id of ['families-on'])
         await adapter.stopSession(id).catch(() => undefined);
       await new Promise((resolve) => setImmediate(resolve));
     };
     try {
-      const off = await start('families-preview-off');
-      expect(off.config).not.toHaveProperty('features.mcp_tool_list_changed');
-      expect(stationControlDisclosureForToken(off.token)).toBe(undefined);
-      expect(probe).not.toHaveBeenCalled();
-      await adapter.stopSession('families-preview-off');
-      await subject.featurePreviews.setEnabled('codex-tool-families', true);
-      const on = await start('families-preview-on');
+      const on = await start('families-on');
+      expect(probe).toHaveBeenCalled();
       expect(on.config).toMatchObject({
         'features.mcp_tool_list_changed': true,
       });
@@ -872,15 +866,9 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       const withFamilies = await instructions();
       expect(withFamilies).toContain('delegate_task');
       expect(withFamilies).toContain('list_tool_families');
-      // Turning it off changes new Sessions only: the running one keeps its
-      // family credential, which Codex cannot be told to re-list away from.
-      await subject.featurePreviews.setEnabled('codex-tool-families', false);
-      const withoutFamilies = await instructions();
-      expect(withoutFamilies).toContain('delegate_task');
-      expect(withoutFamilies).not.toContain('list_tool_families');
-      const kept = stationControlDisclosureForToken(on.token);
-      expect(kept?.load('Agents')).toBe(true);
-      expect(kept?.has('Agents')).toBe(true);
+      const disclosure = stationControlDisclosureForToken(on.token);
+      expect(disclosure?.load('Agents')).toBe(true);
+      expect(disclosure?.has('Agents')).toBe(true);
     } finally {
       await stopAll();
     }
@@ -925,6 +913,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         },
       }),
     );
+    await saveCodexBoundToolsSetting(home);
     routeMocks.armRoutesConfigured();
     runtime = new StationRuntime({
       projectHomeDir: home,
@@ -934,10 +923,6 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     await runtime.initialize();
     await routeMocks.routesConfigured;
     const subject = runtime as any;
-    await subject.featurePreviews.setEnabled(
-      'codex-bound-browser-device-tools',
-      true,
-    );
     const adapter = subject.codexAdapter;
     const child = new FakeCodexProcess();
     const spawned = vi.fn(() => child);
@@ -2633,6 +2618,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     type Internals = {
       localAccounts?: LoadedLocalAccounts;
       featurePreviews: FeaturePreviewRegistry;
+      configLoader: Pick<ConfigLoader, 'updateAppConfig'>;
       deploymentAuthentication?: unknown;
       projectMembership?: {
         service: Pick<ProjectMembershipService, 'mayRegister'>;
@@ -2690,7 +2676,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       expect(record().pending).toBeUndefined();
     });
 
-    it('stored sharing passes the live member-passkey preview into the actual account provider', async () => {
+    it('stored sharing passes the live memberPasskeys setting into the actual account provider', async () => {
       home = await createSchemaHome('station-sharing-member-passkeys-');
       stageAccountSharingChange(home, { enabled: true, publicOrigin });
       armStagedAccountSharingChange(home);
@@ -2705,7 +2691,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
             (endpoint) => endpoint.operation === 'passkey-sign-in',
           );
       expect(offered()).toBe(false);
-      await internals().featurePreviews.setEnabled('member-passkeys', true);
+      await internals().configLoader.updateAppConfig({ memberPasskeys: true });
       expect(offered()).toBe(true);
       const options = () =>
         accounts.service.handle(
@@ -2724,7 +2710,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       expect(await enabled.json()).toMatchObject({
         data: { options: { rpId: 'localhost', challenge: expect.any(String) } },
       });
-      await internals().featurePreviews.setEnabled('member-passkeys', false);
+      await internals().configLoader.updateAppConfig({ memberPasskeys: false });
       expect(offered()).toBe(false);
       expect((await options()).status).toBe(404);
     });

@@ -250,7 +250,7 @@ for installed-shell and physical-network evidence requirements. The source and
 unit checks do not qualify permission prompts, real mobile discovery or background
 recovery.
 
-With the default-off [dynamic publication preview](station-routes.md#dynamic-https-publications-preview),
+With the default-off [dynamic publication setting](station-routes.md#dynamic-https-publications-preview),
 the native adapter may offer a canonical HTTPS DNS `appOrigin` TXT hint after
 validating the resolved private LAN endpoint. This is still untrusted discovery:
 it neither admits a saved credential to that origin nor changes host approval.

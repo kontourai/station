@@ -103,11 +103,6 @@ describe('FeaturePreviewRegistry', () => {
         enabled: false,
       }),
       expect.objectContaining({ id: 'prompt-links', enabled: false }),
-      expect.objectContaining({
-        id: 'engine-launch-settings',
-        label: 'Engine program and environment',
-        enabled: false,
-      }),
       expect.objectContaining({ id: 'usage-views', enabled: false }),
     ]);
     const probe = bindProbe(registry);
@@ -135,11 +130,6 @@ describe('FeaturePreviewRegistry', () => {
         enabled: false,
       }),
       expect.objectContaining({ id: 'prompt-links', enabled: false }),
-      expect.objectContaining({
-        id: 'engine-launch-settings',
-        label: 'Engine program and environment',
-        enabled: false,
-      }),
       expect.objectContaining({ id: 'usage-views', enabled: false }),
       expect.objectContaining({ id: 'probe', enabled: false }),
     ]);
@@ -244,11 +234,6 @@ describe('FeaturePreviewRegistry', () => {
         enabled: false,
       }),
       expect.objectContaining({ id: 'prompt-links', enabled: false }),
-      expect.objectContaining({
-        id: 'engine-launch-settings',
-        label: 'Engine program and environment',
-        enabled: false,
-      }),
       expect.objectContaining({ id: 'usage-views', enabled: false }),
     ]);
     await expect(registry.setEnabled('orphaned', false)).rejects.toBeInstanceOf(

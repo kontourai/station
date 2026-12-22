@@ -325,9 +325,10 @@ engine startup; the conversation stays recoverable after the cause is fixed.
 Project's Station browser in process, except in a session whose network
 Station restricts ([`confinedNetwork`](../reference/config.md#optional-fields)):
 the browser runs outside that session's sandbox, so it is not offered there. Codex can use the same browser through
-the default-off **Codex browser and device tools** Feature Preview, which also
-moves a new Codex Session's Station Control onto that bound channel; ACP remains
-unavailable. The editor's engine status may not reflect that preview. Browser
+the default-off **Codex browser and device tools** setting (**Settings →
+General → Agent runs**), which also moves a new Codex Session's Station
+Control onto that bound channel; ACP remains unavailable. The editor's engine
+status may not reflect that setting. Browser
 access is independent of attaching MCP sources. [Computer access](computer-access.md)
 is not an editor setting: the operator approves one window per Session in
 Settings, and the same bound channel carries its tools. See the [bound-channel decision](../decisions/browser-agent-actions-and-bound-channel.md)
@@ -501,7 +502,12 @@ load → MCP connect → ready → chat → reload
 4. **chat** — `POST /api/agents/:slug/chat` streams a response; the runtime creates an `InjectableStream` to interleave approval events with model output
 5. **reload** — `reloadAgents()` prepares the replacement connection set, publishes the new agents, and retires superseded connections without a full restart
 
-The **Crash-durable Station Agent** Feature Preview is off by default. When on,
+The **Crash-durable Station Agent** setting (`durableStationAgent`, in
+**Settings → Agent runs**) is off by default and replaced a Feature Preview of
+the same name on 2026-12-21; a home whose saved preview choice was on starts
+with it on. Only the operator in person can change it. Every step is written
+to private storage, which can add latency, and a resumed turn can spend
+credits by itself. When on,
 Station's VoltAgent and Strands adapters record text turns in the private
 `data/agent-runtime/steps.sqlite` journal through `@kontourai/agent-runtime`.
 Client disconnect transfers delivery and cleanup to the durable owner; explicit

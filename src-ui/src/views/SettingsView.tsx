@@ -145,7 +145,10 @@ import {
   StationSettingFields,
   settingsStationAccess,
 } from './settings/SettingsStationAccess';
-import { StationConfigSection } from './settings/StationConfigSection';
+import {
+  StationConfigSection,
+  servedStationSettingKeys,
+} from './settings/StationConfigSection';
 import { StationRoutesSection } from './settings/StationRoutesSection';
 import { StorageReportPanel } from './settings/StorageReport';
 import { SystemSection } from './settings/SystemSection';
@@ -1508,6 +1511,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             and one heading. */}
               <StationConfigSection
                 section="host-runtime"
+                settingKeys={servedStationSettingKeys(
+                  'host-runtime',
+                  previews.data,
+                )}
                 embedded
                 config={config}
                 provenance={provenance}
@@ -1762,6 +1769,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             whether it is checkpointed. */}
                 <StationConfigSection
                   section="agent-runs"
+                  settingKeys={servedStationSettingKeys(
+                    'agent-runs',
+                    previews.data,
+                  )}
                   embedded
                   config={config}
                   provenance={provenance}

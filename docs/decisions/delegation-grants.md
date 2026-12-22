@@ -12,9 +12,9 @@ evidence:
 # Delegation grants
 
 The operator can opt a Project into confined coding work and grant named
-delegations full access. The **Delegation grants** Feature Preview is off by
-default. With the preview off or no applicable grant, delegation uses the
-existing workspace floor.
+delegations full access. Delegation grants started as a Feature Preview and
+became ordinary behavior on personal Stations on 2026-12-21. With no
+applicable grant, delegation uses the existing workspace floor.
 
 ## Authority and defaults
 

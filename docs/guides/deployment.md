@@ -816,9 +816,9 @@ hostnames, so a different name fails closed with `unauthenticated`. With the
 preview off and the environment value unset, the HTTP fallback is unchanged.
 The origin is never added to `ALLOWED_ORIGINS`.
 
-For live publication, opt into the Station-wide **Dynamic HTTPS routes** preview
-(`dynamic-route-publications`, **off by default**) under Settings → Advanced →
-Feature previews. Station reads existing Tailscale Serve mappings separately:
+For live publication, turn on the Station-wide **Dynamic HTTPS routes** setting
+(`dynamicRoutePublications`, **off by default**) under Settings → Advanced →
+Host options. Station reads existing Tailscale Serve mappings separately:
 app/API mappings are connection routes, while the separate consent-listener
 mapping is an approval origin, never an app route. Automatic approval selection
 requires exactly one compatible mapping on the same hostname as an app origin.

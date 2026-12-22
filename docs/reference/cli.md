@@ -2358,8 +2358,8 @@ engine (for example `codex` or `kiro`) — approvals are an
 orchestration-session concept, and the provider is resolved from that binding.
 Station#979 AC5: resolution reads the connection's own
 `config.provider`. For an ACP-transported connection that is the ACP-family
-engine the host projects (`opencode` for an OpenCode connection while the
-OpenCode native engine preview is on), else `'acp'`, as the server's
+engine the host projects (`opencode` for an OpenCode connection), else
+`'acp'`, as the server's
 execution-target resolver reads it. One such connection holds both `acp` and
 `opencode` chats, so `--agent` lists sessions of either. An
 ACP connection (Kiro, OpenCode) or a Bedrock connection is listable and
@@ -3037,7 +3037,7 @@ station voice delete-session <id> [--api-base=<url>]
 
 ### `group`
 
-The **Session groups** preview on a personal Station supports the following commands.
+A personal Station supports the following **Session groups** commands.
 
 ```sh
 station group session-create --file=group.json

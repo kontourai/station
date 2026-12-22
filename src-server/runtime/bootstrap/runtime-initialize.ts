@@ -220,7 +220,7 @@ export interface InitializeRuntimeDeps {
     | undefined
   >;
   resolvePluginGateways?: import('../../services/plugins/plugin-tool-gateway.js').ResolvePluginGateways;
-  /** `codex-bound-browser-device-tools` Feature Preview, read per Session start. */
+  /** The `codexBoundTools` setting (Codex browser and device tools), read per Session start. */
   codexBoundToolsEnabled?: () => boolean;
   /** #2376 slice 3: `CodexAdapter.toolFamiliesAdmitted`, read per Session start. */
   codexToolFamiliesAdmitted?: (
@@ -313,13 +313,8 @@ export interface InitializeRuntimeDeps {
   projectSessionContext?: ProjectSessionContextSource;
   /** #5068: a Project's coordinator effort, while its preview is on. */
   projectCoordinatorEffort?: (projectSlug: string) => string | undefined;
-  /**
-   * `opencode-native-engine`: whether new chats on an OpenCode connection
-   * run on the `opencode` engine, and whether it may use OpenCode 2's own
-   * server. Read at every claim, start, resume and server spawn.
-   */
-  openCodeNativeEnginePreview?: FeaturePreviewSelector;
-  durableAgentPreview?: FeaturePreviewSelector;
+  /** The `durableStationAgent` setting; absent where Station does not offer it. */
+  durableAgentEnabled?: () => boolean;
   credentialProfileRecoveryAdapter?: CredentialProfileRecoveryAdapter;
   usageAggregator?: UsageAggregator;
   /** archive#3245: lifetime analytics' read of the orchestration substrate. */
@@ -608,18 +603,13 @@ export async function initializeRuntime(
     ...acpAdapterOptions,
     getConnections: getAcpConnections,
   });
-  // Always registered: a chat that started on `opencode` keeps it after the
-  // preview is turned off, and then runs over ACP (ruling R2). The preview
-  // decides which provider a new OpenCode chat gets (`claimsAcpConnection`)
-  // and whether OpenCode 2's own server may run.
+  // New chats on an OpenCode connection run on the `opencode` engine, and
+  // OpenCode 2's own server may run where Station verified its API. This
+  // graduated from the `opencode-native-engine` preview on 2026-12-21.
   const openCodeAdapter = new OpenCodeAdapter({
     getConnections: getAcpConnections,
     acp: acpAdapterOptions,
-    nativeEnabled: () =>
-      deps.openCodeNativeEnginePreview?.select({
-        enabled: () => true,
-        disabled: () => false,
-      }) === true,
+    nativeEnabled: () => true,
   });
   let stationAgentsReady = false;
   const durableOwner = stationAgentRuntimeOwner(
@@ -1028,12 +1018,12 @@ export async function initializeRuntime(
   )
     deps.skillService.enableExperienceExecution?.();
 
-  if (deps.durableAgentPreview)
+  if (deps.durableAgentEnabled)
     configureDurableAgentRecovery({
       owner: durableOwner,
       adapter: stationAgentAdapter,
       orchestration: orchestrationService,
-      preview: deps.durableAgentPreview,
+      enabled: deps.durableAgentEnabled,
       conversationIdentity: (sessionId) =>
         orchestrationEventStore.conversationForSession(sessionId)
           ?.conversationId ?? sessionId,

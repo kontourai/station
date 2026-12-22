@@ -141,7 +141,7 @@ import {
 } from '../../services/connections/engine-proxy-routing.js';
 import { parseTrustedConsentOrigin } from '../../services/consent/consent-origin.js';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import { RetiredPreviewSettingDisabledError } from '../../services/feature-previews/retired-preview-choices.js';
 import {
   appConfigUpdateSchema,
   errorMessage,
@@ -183,6 +183,16 @@ const STATION_SAFETY_KEYS = [
   'isolatedGitHubRepairs',
   // Opens the private listener for the Station app and CLI on this computer.
   'pinnedLocalHost',
+  // Retired Feature Previews that became settings (2026-12-21): each spends
+  // credits, sends data off this Station, widens access or gives agents
+  // tools, so only the operator in person may change one.
+  'codexBoundTools',
+  'durableStationAgent',
+  'peerDelegationRecovery',
+  'fleetConsumerProbes',
+  'dynamicRoutePublications',
+  'localV1Gateway',
+  'memberPasskeys',
 ] satisfies readonly (keyof AppConfig)[];
 
 /**
@@ -450,10 +460,6 @@ export function createConfigRoutes(
       'id' | 'capabilities'
     >[];
   },
-  // The `engine-launch-settings` Feature Preview. Without it, a change to an
-  // engine's program is refused as the preview being off; the command check
-  // does not depend on it.
-  engineLaunchPreview?: FeaturePreviewSelector,
 ) {
   const app = new Hono();
   const logLevelEdits = new LogLevelEditService(configLoader);
@@ -606,7 +612,6 @@ export function createConfigRoutes(
             : 'SHELL';
       }
       const delegationGrants = readDelegationGrants?.(c.req.raw);
-      // Absent while the `lan-listener` preview is off.
       const lanListenerStatus = lanListenersFor(configLoader).snapshot();
       return c.json({
         success: true,
@@ -616,7 +621,7 @@ export function createConfigRoutes(
           projectParallelWriterPolicies:
             config.projectParallelWriterPolicies ?? {},
           lanDiscoveryStatus: lanDiscoveryFor(configLoader).snapshot(),
-          ...(lanListenerStatus ? { lanListenerStatus } : {}),
+          lanListenerStatus,
           ...(frameOrigin ? { mcpUiFrameOrigin: frameOrigin } : {}),
           ...(pluginFrameOrigin ? { pluginFrameOrigin } : {}),
           ...(terminalShellDefault
@@ -1277,7 +1282,6 @@ export function createConfigRoutes(
                 id,
                 after[id]?.config,
                 before[id]?.config,
-                engineLaunchPreview,
               );
               if (refused) throw new EngineLaunchWriteRefused(refused);
             }
@@ -1484,19 +1488,20 @@ export function createConfigRoutes(
             authorizeContributionMutation?.(c.req.raw) !== true
           )
             throw new Error('CONSENT_ORIGIN_OPERATOR_REQUIRED');
-          // Clearing a saved origin never needs the preview: it restores the
-          // legacy startup fallback, and a value the operator could not clear
-          // while the preview is off would return when it is turned back on.
-          // Reset Station settings clears it this way.
+          // Clearing a saved origin never needs Dynamic HTTPS routes: it
+          // restores the legacy startup fallback, and a value the operator
+          // could not clear while the setting is off would return when it is
+          // turned back on. Reset Station settings clears it this way.
           if (
             Object.hasOwn(accepted, 'trustedConsentOrigin') &&
             accepted.trustedConsentOrigin !== null &&
             accepted.trustedConsentOrigin !== current.trustedConsentOrigin
           ) {
             if (routePublicationsEnabled?.() !== true)
-              throw new FeaturePreviewDisabledError(
-                'dynamic-route-publications',
+              throw new RetiredPreviewSettingDisabledError(
+                'dynamicRoutePublications',
                 'Dynamic HTTPS routes',
+                'Advanced → Host options',
               );
             if (typeof accepted.trustedConsentOrigin !== 'string')
               throw new Error(
@@ -1522,16 +1527,6 @@ export function createConfigRoutes(
             lanListenersFor(configLoader).managedPolicyRefusal() !== undefined
           )
             throw new Error(MANAGED_POLICY_REMOTE_CLIENTS_CODE);
-          // Turning it on needs the preview; turning it off never does.
-          if (
-            lanListenerChange &&
-            accepted.lanListenerEnabled === true &&
-            !lanListenersFor(configLoader).previewEnabled()
-          )
-            throw new FeaturePreviewDisabledError(
-              'lan-listener',
-              'Wi-Fi connections',
-            );
           lanListenerTurnedOn =
             lanListenerChange && accepted.lanListenerEnabled === true;
           // A semantic contribution change needs the BOUND-OPERATOR verdict,
@@ -1941,7 +1936,10 @@ export function createConfigRoutes(
           },
           403,
         );
-      if (error instanceof FeaturePreviewDisabledError)
+      if (
+        error instanceof FeaturePreviewDisabledError ||
+        error instanceof RetiredPreviewSettingDisabledError
+      )
         return c.json(error.refusal, 404);
       // An engine pointed at a proxy that cannot carry it, or that does not
       // answer its format: the refusal is the route's own fixed sentence, and
@@ -2089,12 +2087,6 @@ export function createConfigRoutes(
           code: MANAGED_POLICY_REMOTE_CLIENTS_CODE,
         },
         403,
-      );
-    if (!listeners.previewEnabled())
-      return c.json(
-        new FeaturePreviewDisabledError('lan-listener', 'Wi-Fi connections')
-          .refusal,
-        404,
       );
     try {
       const config = await configLoader.loadAppConfig();

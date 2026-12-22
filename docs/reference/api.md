@@ -1603,8 +1603,9 @@ and whole-home transfer.
 
 `GET /api/tasks/:taskId/remote-delegations` returns up to 20 recent attempts
 for the Task's lead conversation on a personal Station. The read requires
-the Remote delegation recovery preview, the current Station operator in
-person, and access to the Task and conversation. The response is private
+the **Remote delegation recovery** setting (`peerDelegationRecovery`; off, it
+answers `404` with `code: "setting_disabled"`), the current Station operator
+in person, and access to the Task and conversation. The response is private
 and uncached.
 
 Each attempt identifies the original runner and attempt ID and records
@@ -2474,12 +2475,15 @@ open through the existing chat inbox resolver, independently of dispatch Session
 identity. See [Task contracts](contracts.md#task-deliverable-and-work-chat-relationships)
 and [SDK Task mutations](sdk.md#task-mutations).
 
-## Personal Session-group preview
+<a id="personal-session-group-preview"></a>
 
-The **Session groups** feature preview is off by default and is offered on
-personal Stations. The `cliSessionGroups` handshake flag indicates API support.
-The feature preview still governs each operation.
-When enabled, `POST /api/orchestration/session-groups`
+## Personal Session groups
+
+Personal Stations serve **Session groups**; hosted Stations do not. The
+`cliSessionGroups` handshake flag indicates API support. Session groups
+graduated from a Feature Preview on 2026-12-21. Running a group can spend
+provider credits; Tasks that already started keep their individual Session
+controls. `POST /api/orchestration/session-groups`
 records a group of Tasks for local, explicitly bound external Engines.
 Creation records the plan without starting a Session. It accepts an operation
 ID, a deadline, up to 32 named members with dependency IDs, a concurrency
@@ -4780,10 +4784,10 @@ write returns 403 `command-not-granted`. The value is a complete map of Project
 slugs to `isolate`, `share-with-warning`, or `refuse`. Use an empty map to
 restore the isolation default for all Projects.
 Only the operator can change `trustedConsentOrigin` (403 otherwise). Saving a
-new value needs the `dynamic-route-publications` preview (404
-`feature_preview_disabled` while it is off) and an exact HTTPS DNS origin, or
+new value needs the `dynamicRoutePublications` setting (404
+`code: "setting_disabled"` while it is off) and an exact HTTPS DNS origin, or
 `''` for automatic discovery. `null` clears a saved origin whether or not the
-preview is on, restoring the `STATION_TRUSTED_CONSENT_ORIGIN` fallback.
+setting is on, restoring the `STATION_TRUSTED_CONSENT_ORIGIN` fallback.
 A change to a setting the managed policy locks is refused before any other
 check with 403, `code: 'managed_setting_locked'`, the setting's `key` and the
 policy's denial sentence; nothing in the request is saved. Sending exactly the
@@ -4842,9 +4846,9 @@ on now (default-route interface, subnet and gateway MAC address), and answers
 network opens there. Only the operator in person on this computer (a
 home-possession credential) may call it, never an agent: any other caller, the
 owner's own paired device included, gets `403`. A managed policy without
-`remote` clients answers `403` `managed-policy-remote-clients`, the preview
-being off the typed `404` (`previewId: "lan-listener"`), and the setting being
-off, or a network that cannot be used (none, a VPN or virtual default route, an
+`remote` clients answers `403` `managed-policy-remote-clients` (an older host
+with its `lan-listener` preview off answers the typed `404`), and the setting
+being off, or a network that cannot be used (none, a VPN or virtual default route, an
 unidentified gateway), `409` with a sentence. A client offers it only for a
 `paused` `lanListenerStatus`, which only a host serving this route reports.
 
@@ -4882,12 +4886,12 @@ and qualification limits.
 `access:manage` from an operator or managing device. Agents and plugin panes
 cannot use it. The supported actions are `status`, `enroll`, `stop` and
 `erase`. Enrollment requires `revision: "station-installation/v1"` and
-`population` set to `external`, `internal` or `test`. A disabled or unsupported
-preview returns 404. Existing enrollments remain manageable for withdrawal
+`population` set to `external`, `internal` or `test`. An unsupported build, or
+one without confirmed anonymous usage counts, returns 404. Existing enrollments remain manageable for withdrawal
 and erasure. A consent mismatch returns 409. An unconfirmed deletion returns
 503 and leaves sending stopped. Successful replies carry status, group,
 pending and expired counts and recent day summaries, excluding secrets and
-codes. See [installation analytics](usage-telemetry.md#installation-analytics-feature-preview).
+codes. See [installation analytics](usage-telemetry.md#installation-analytics).
 
 `GET /api/usage-telemetry/status` uses the existing `orchestration:read` read
 scope and returns `data.publishers.kontour` and `data.publishers.operator`, each
@@ -5113,11 +5117,7 @@ path starting with `~/`. Omit the field on a whole-connection save to clear
 it. A locked organization pin wins over the connection path, which wins over an
 unlocked pin, which wins over automatic discovery. A new path with bad syntax
 returns 400; sending back the value a read returned (including the empty value
-shown for an invalid saved path) is not a change. While the
-`engine-launch-settings` Feature Preview is off, changing or clearing the
-program on either route returns 404 `feature_preview_disabled` with the preview
-id and its Settings path, and an unchanged value still passes; environment
-writes are not part of the preview. Changing the program of an
+shown for an invalid saved path) is not a change. Changing the program of an
 engine with a locked pin returns 403 `managed_setting_locked`; an unlocked pin
 does not refuse it.
 
@@ -11036,9 +11036,10 @@ saved Station and still checks each against the public handshake before use
 ([Station routes](../design/station-routes.md),
 [service](../../src-server/services/connections/station-routes.ts)).
 
-Behind the `host-reachability` Feature Preview (otherwise a typed `404`; removal
-stays available while it is off), three pairing leaves explain and fix a
-missing HTTPS route
+On a personal Station (a hosted one answers `404`), three pairing leaves
+explain and fix a missing HTTPS route. They graduated from the
+`host-reachability` Feature Preview on 2026-12-21; an older host with the
+preview off answers the read and publish leaves with a typed `404`
 ([Connections](../guides/connections.md#make-this-station-reachable-from-connect-a-device),
 [service](../../src-server/services/connections/tailscale-serve-exposure.ts)).
 They carry the authority of creating an invitation: the operator credential, or

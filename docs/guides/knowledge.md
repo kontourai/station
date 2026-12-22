@@ -1602,8 +1602,13 @@ Those require their own configured service or device observation.
 
 ## Reviewed learning lifecycle
 
-With **Learning lifecycle review** enabled, open a done Task and find
-**Lessons for the Project**. Choose **Review as learning** on a standing
+On a personal Station on macOS or Linux, open a done Task and find
+**Lessons for the Project**. Windows hosts do not offer the review, and its
+routes answer 404 there. The review graduated from the **Learning lifecycle
+review** Feature Preview on 2026-12-21; the preview catalog keeps a
+`graduated` `learning-lifecycle-review` entry on hosts that offer it, which
+clients read before showing the review. Owner-reviewed activation can change
+future Task context; it does not install or deploy a Skill. Choose **Review as learning** on a standing
 decision or dead end. **Promote** writes a separate raw knowledge record.
 
 Edit the title and instructions, describe the expected effect and choose

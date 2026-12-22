@@ -41,7 +41,8 @@ interface ConfirmationWrite {
   publishers: readonly string[];
 }
 interface PublisherOptions {
-  installationPreview?: import('./feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
+  /** Offer installation analytics (its own consent) on this Station. */
+  installationAnalytics?: boolean;
   homeDir: string;
   build: ProductTelemetryBuild;
   channel?: string;
@@ -98,10 +99,9 @@ export class TelemetryPublisherService {
   private readonly announced = new Set<Publisher>();
   constructor(private readonly options: PublisherOptions) {
     this.local = new TelemetryLocalState(options.homeDir);
-    if (options.installationPreview) {
+    if (options.installationAnalytics) {
       this.installations = new InstallationAnalytics({
         homeDir: options.homeDir,
-        preview: options.installationPreview,
         reserveDay: async (day) => {
           await this.local.daily((state) => {
             if (!state) throw new Error('Telemetry daily state is unavailable');

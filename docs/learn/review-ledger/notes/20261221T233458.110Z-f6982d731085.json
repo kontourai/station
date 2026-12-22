@@ -1,0 +1,7 @@
+{
+  "revision": "a5d9e16f3218d65745fad72e4418491f29df45e0",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Added an anchor with the old personal-session-group-preview id above the renamed Personal Session groups heading, so the links from cli.md and sdk.md still resolve; no claim changed.","inputs":["docs/reference/api.md"]}
+  ]
+}

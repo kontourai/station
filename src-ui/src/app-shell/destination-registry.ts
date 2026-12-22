@@ -50,7 +50,7 @@ export type DestinationIconId =
  *
  * The `device:` prefix is what keeps those two sources from sharing a flat
  * namespace: server preview ids are bare slugs registered in-process
- * (`fleet-consumer-probes`), so an operator enabling a preview cannot
+ * (`chat-workspace`), so an operator enabling a preview cannot
  * accidentally satisfy a device-scoped gate, whatever a future preview is
  * called. Pinned in `useSurfaceVisibilityFlags`'s tests.
  */

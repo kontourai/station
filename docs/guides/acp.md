@@ -1377,8 +1377,8 @@ Station reads the binary's `--version` to tell the two apart
   Station steers it through `_session/steering`
   ([steer channels](../../src-server/providers/adapters/acp-steer.ts)). 1.x
   declares nothing and keeps cancel and re-prompt.
-- **Native engine.** With the `opencode-native-engine` Feature Preview on, new
-  chats on an OpenCode connection run on the `opencode` engine. It drives 2.x
+- **Native engine.** New chats on an OpenCode connection run on the
+  `opencode` engine. It drives 2.x
   over its own `opencode serve`, where Station verified the served API, and
   governs it through the session's permission rules. An edit of OpenCode's
   own configuration asks you there under Ask and Auto. OpenCode approval
@@ -1388,8 +1388,10 @@ Station reads the binary's `--version` to tell the two apart
   OpenCode configuration runs code, is stopped with a warning. A chat started
   as an Agent runs there too: Station's tool policy for the Agent is checked
   on each permission OpenCode asks for, as over ACP. That path does not
-  need `debug agent`, so it is where #4435 is resolved. 1.x, an unverified 2.x,
-  and every chat while the preview is off still run over ACP. A 2.x chat that
+  need `debug agent`, so it is where #4435 is resolved. 1.x and an unverified
+  2.x still run over ACP. A local `opencode serve` runs per connection and
+  folder, and a chat with Station tool servers gets its own; one unused for 5
+  minutes stops. Chats from before the engine existed keep running over ACP. A 2.x chat that
   falls back to ACP supports host Never ask. Station still refuses Ask and
   Auto over ACP on 2.x. Without a Station mode, OpenCode's own approvals apply. The design,
   fallback rules and limits are in

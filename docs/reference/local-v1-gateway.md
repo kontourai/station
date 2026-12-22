@@ -1,7 +1,12 @@
 # Local model gateway and LSP code intelligence
 
-Both previews start off on personal Stations. Enable each one separately in
-**Settings → Advanced → Feature previews**.
+Both are personal-Station features. The local API gateway is the
+**Local API gateway** setting (`localV1Gateway`), off by default; turn it on
+in **Settings → Advanced → Host options**. Only the operator in person can
+change it, and a home whose saved `local-v1-gateway` preview choice was on
+starts with it on. LSP code intelligence is available wherever the operator
+configures a language server; it graduated from a Feature Preview on
+2026-12-21.
 
 ## Local API gateway
 
@@ -19,7 +24,7 @@ the credential and scope before it reads a request body.
 | `POST /v1/chat/completions` | Accepts text messages, temperature and an output-token limit. Supports a buffered response or OpenAI SSE with `stream: true`. |
 | `POST /v1/messages` | Accepts text messages, optional system text, temperature and `max_tokens`. Supports a buffered response or Anthropic SSE with `stream: true`. |
 
-The preview supports one assistant answer with text input and output. Clients
+The gateway supports one assistant answer with text input and output. Clients
 sending images, tools or unsupported request options receive an invalid-request
 error. A request body is limited to 1 MiB, and generation is limited to four
 concurrent requests, 32,768 requested output tokens, 2 MiB of generated text,
@@ -30,8 +35,8 @@ Station uses the chosen connection's stored provider credentials. Monitoring
 records the route ID, completion reason and reported input and output token
 counts. Unknown counts stay unknown. Request and response text, bearer
 credentials, and upstream error details stay out of the gateway's observations.
-Turning the preview off refuses new gateway requests with
-`404 feature_preview_disabled`. Already admitted requests can finish.
+Turning the setting off refuses new gateway requests with `404` and
+`code: "setting_disabled"`. Already admitted requests can finish.
 
 ## LSP code intelligence
 
@@ -58,7 +63,8 @@ runs with the Station OS account and may interpret workspace configuration or
 load plugins. The tools fence their file operations and returned locations to
 the session workspace. Process-level access follows the host's OS permissions.
 
-Native Project turns with a server-bound session workspace can call
+Native Project turns with a server-bound session workspace on a Station
+with `STATION_LSP_SERVERS` set can call
 `lsp_definition`, `lsp_references`, `lsp_hover` and `lsp_diagnostics`. Pass a
 workspace-relative file path and, for symbol queries, a zero-based line and
 UTF-16 character offset. Diagnostics require a server advertising pull
@@ -70,12 +76,12 @@ error with a reason.
 Station starts up to four stdio servers on demand, one query at a time per
 server. Each protocol request has an eight-second deadline and a 1 MiB frame
 limit. Station asks idle servers to shut down after one minute and tears down
-the owned process tree if needed. The preview switch applies to the next tool
-list and to every tool call. Accepted queries can finish, and existing servers
-retire on idle or Station shutdown.
+the owned process tree if needed. Existing servers retire on idle or Station
+shutdown. Servers use host CPU and memory.
 
-## Preview qualification
+## Evidence still to collect
 
-The intended promotion evidence includes SDK interoperability, live provider
-usage and cancellation checks, and process lifecycle and confinement checks
-against supported language servers on each personal-host platform.
+Neither feature has yet been checked for SDK interoperability, live provider
+usage and cancellation, or process lifecycle and confinement against
+supported language servers on each personal-host platform. Both left their
+Feature Previews on 2026-12-21 by owner decision, not on that evidence.

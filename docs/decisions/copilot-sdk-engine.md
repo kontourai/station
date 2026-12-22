@@ -1,6 +1,6 @@
 ---
 status: current
-subject: GitHub Copilot as a vendor-native engine through the Copilot SDK, run on the person's own Copilot CLI, behind a Feature Preview
+subject: GitHub Copilot as a vendor-native engine through the Copilot SDK, run on the person's own Copilot CLI
 decided: 2026-11-13
 evidence:
   - kind: doc
@@ -22,8 +22,9 @@ evidence:
 ## Decision
 
 Station adds a vendor-native GitHub Copilot engine, `copilot-sdk`, built on
-the Copilot SDK (`@github/copilot-sdk`, pinned exactly). It ships behind the
-`copilot-sdk-engine` Feature Preview, off by default. The ACP built-in
+the Copilot SDK (`@github/copilot-sdk`, pinned exactly). It shipped behind
+the `copilot-sdk-engine` Feature Preview and became ordinary behavior on
+personal Stations on 2026-12-21. The ACP built-in
 (`copilot --acp`) is a separate connection and is unchanged.
 
 ### What the SDK is
@@ -164,20 +165,19 @@ that gap, but the runtime then raises a generic `hook` request without the
 typed kind (`read`, `write`, `shell`, `url`), so every read would need a
 person. That trade was rejected; this residual stays documented.
 
-### The preview gate
+### Where it is offered
 
-The adapter is always registered and selects the preview again at every entry
-point that starts work: `preflightStart` and `startSession` refuse with
-`feature_preview_disabled`; `sendTurn`, `steerTurn`, `rewindSession` and
-`reconnectMcpServer` refuse; continuity offers no rewind; prerequisites report
-the preview; and the model list is empty, with no runtime started. Turning the preview off stops
-new sessions and turns at once. Stop, interrupt and answering an open request
-stay available, so nothing is stranded.
+The adapter is always registered and checks whether this Station offers the
+engine at every entry point that starts work. A hosted multi-tenant runtime
+never does: `preflightStart` and `startSession` refuse with
+`engine_not_offered`; `sendTurn`, `steerTurn`, `rewindSession` and
+`reconnectMcpServer` refuse; continuity offers no rewind; prerequisites say
+it is not offered; and the model list is empty, with no runtime started.
+Stop, interrupt and answering an open request stay available, so nothing is
+stranded.
 
-Native adoption probes the `copilot` CLI only while the preview is on, read
-at each probe. The connection appears at the first adoption window after the
-preview is on, which normally means the next Station start. A hosted
-multi-tenant runtime never binds the preview. A managed policy that lists
+Native adoption probes the `copilot` CLI on a personal Station at each
+adoption window, which normally means Station start. A managed policy that lists
 allowed engines refuses `copilot-sdk`, because the policy's engine ids do not
 name it.
 

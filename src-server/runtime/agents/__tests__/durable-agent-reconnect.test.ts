@@ -202,7 +202,7 @@ async function startRunningTurn() {
     owner,
     adapter,
     orchestration: service,
-    preview: { select: (branches) => branches.enabled() },
+    enabled: () => true,
     approvalRegistry: ctx.approvalRegistry,
     agentSpecs: ctx.agentSpecs,
     toolNameMapping: ctx.toolNameMapping,

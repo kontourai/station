@@ -981,7 +981,7 @@ const VERBS: Record<string, VerbSpec> = {
       'session-sync',
     ],
     detail: [
-      'Requires the Session groups preview on a personal Station.',
+      'Requires a personal Station.',
       'session-create records the plan. session-run and session-sync can spend provider credits.',
       'Ctrl-C requests interruption. It does not establish provider termination.',
       'Commands print terminal-safe JSON. Use session-get to inspect retained state.',

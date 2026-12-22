@@ -1,0 +1,7 @@
+{
+  "revision": "cd124feac3bad6e1e9890321f8f24279a544f7d5",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked usage-telemetry.md against this test: the only change saves the codexBoundTools setting through ConfigLoader before the runtime starts; no installation analytics or telemetry claim depends on it.","inputs":["src-server/runtime/__tests__/runtime-cold-start-custom-agent.test.ts"]}
+  ]
+}

@@ -269,7 +269,7 @@ export const APP_SETTINGS_REGISTRY = [
     label: 'Accept connections from this Wi-Fi',
     help: 'Let devices on the same network reach this Station over unencrypted HTTP.',
     description:
-      'With the Wi-Fi connections Feature Preview, a Station that accepts only local connections also listens on this computer’s private address on the network where it was turned on, and pauses on any other. Traffic is not encrypted. Connecting still requires a pairing code or approval. Only the operator at this computer can turn it on.',
+      'A Station that accepts only local connections also listens on this computer’s private address on the network where it was turned on, and pauses on any other. Traffic is not encrypted. Connecting still requires a pairing code or approval. Only the operator at this computer can turn it on.',
     defaultValue: false,
   }),
   defineSetting({
@@ -581,6 +581,88 @@ export const APP_SETTINGS_REGISTRY = [
     // `diagnostics-session` grant is a separate path it does not gate.
     description:
       'Let agents ask in chat to read the server logs. Off by default. Log access you grant a chat yourself is separate and unaffected.',
+    defaultValue: false,
+  }),
+  // Retired Feature Previews that became settings on 2026-12-21. Each is
+  // read at its consuming branch; `retired-preview-choices.ts` carries a
+  // saved preview choice of on into it once at startup.
+  defineSetting({
+    key: 'codexBoundTools',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Codex browser and device tools',
+    help: 'New Codex Sessions can use Station browser and device tools, and get Station Control on the same channel.',
+    // Read at each Codex Session start (station-runtime.ts `codexAdapter`).
+    description:
+      'Let new Codex Sessions use authorized browser and device tools through a bound channel. Off by default: Station Control then also travels there, adding about 110 KB of tool definitions to each thread, and pages and devices can show private data. Changing it applies to new Sessions.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'durableStationAgent',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Crash-durable Station Agent',
+    help: 'Station Agent text turns keep running after a disconnect and resume their recorded steps after a restart.',
+    // Read when a Station Agent turn starts and at restart recovery
+    // (runtime-initialize.ts `durableAgentPreview`).
+    description:
+      'Keep Station Agent text turns running after a client disconnects and resume recorded model and tool steps after a restart. Off by default: every step is written to private storage, which can add latency, and a resumed turn can spend credits by itself. Stop still cancels.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'peerDelegationRecovery',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Remote delegation recovery',
+    help: 'Requests sent to a paired Station are tracked, and an accepted result is recovered after a restart.',
+    // Read at each tracked request and recovery (runtime-routes.ts).
+    description:
+      'Record portable requests sent to a paired Station, show retained attempts on the calling Task, and recover the accepted result after a restart. Off by default: delivering a recovered result can wake the calling Agent and spend model credits. Turning it off stops new tracking; existing attempts can still recover.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'fleetConsumerProbes',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Check fleet models before use',
+    help: 'Station sends a test request to a model another Station contributes before routing work to it.',
+    // Read before each fleet routing decision (station-runtime.ts `fleetProbes`).
+    description:
+      'Send a test request to a model another Station contributes before routing work to it. Off by default: each check can spend a completion on that Station.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'dynamicRoutePublications',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Dynamic HTTPS routes',
+    help: 'Station finds its Tailscale app and approval addresses live and names the app address in Nearby discovery.',
+    // Read at each route resolution (station-runtime.ts `RoutePublications`).
+    description:
+      'Discover this Station’s private Tailscale app and approval addresses live, configure an approval address without restarting, and include the app address in Nearby Stations discovery. Off by default: Nearby can then share the tailnet name with the local network. It does not set up Serve or grant access.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'localV1Gateway',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Local API gateway',
+    help: 'Clients on this computer with an inference credential can call your configured models in OpenAI or Anthropic format.',
+    // Read at each gateway request (routes/inference/local-v1-gateway.ts).
+    description:
+      'Serve configured model routes to clients on this computer that hold an inference-scoped credential. Off by default: requests can spend provider credits.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'memberPasskeys',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Member passkeys',
+    help: 'Invited people with Station accounts can create an account, sign in and recover with a passkey.',
+    // Read on every passkey request and sign-in page load
+    // (services/identity/local-account-runtime.ts).
+    description:
+      'Let invited people using Station accounts create an account, sign in and recover with passkeys at the configured sign-in address. Off by default. Changing that address’s hostname orphans passkeys, and turning this off keeps stored passkeys but they cannot sign in.',
     defaultValue: false,
   }),
   defineSetting({

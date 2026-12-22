@@ -420,10 +420,10 @@ describe('feature preview documentation CLI', () => {
   });
 
   it('lists every quoted consumer of a preview without checking the repository', () => {
-    const result = run(root, ['--inventory=fleet-consumer-probes']);
+    const result = run(root, ['--inventory=chat-workspace']);
     expect(result.status, result.output).toBe(0);
     expect(result.output).toContain(
-      "Feature preview inventory for 'fleet-consumer-probes'",
+      "Feature preview inventory for 'chat-workspace'",
     );
     expect(result.output).toMatch(/Lifecycle: \{"owner":"@/);
     expect(result.output).toMatch(/^server runtime and services \(\d+\)/m);

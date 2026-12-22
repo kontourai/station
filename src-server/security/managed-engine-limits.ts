@@ -71,9 +71,8 @@ function denial(subject: string): string {
  * is the provider `station-agent` and the engine `station`
  * (`station-agent-adapter.ts`); a policy names it `station-agent`.
  *
- * Ruling R5′: the `opencode` provider (the `opencode-native-engine` Feature
- * Preview) is governed by the policy's `acp` entry, natively or over ACP,
- * preview on or off, exactly as an OpenCode ACP connection was before the
+ * Ruling R5′: the `opencode` provider is governed by the policy's `acp`
+ * entry, natively or over ACP, exactly as an OpenCode ACP connection was before the
  * provider existed. A policy cannot name `opencode` yet
  * (`MANAGED_POLICY_ENGINE_IDS`): whether a connection runs OpenCode is read
  * from its user-controlled id and command, so an `opencode` entry could be
