@@ -315,10 +315,20 @@ export function AnchoredMenu({
             event.preventDefault();
             event.stopPropagation();
             // Context menus may open on the right-button press. Its release
-            // belongs to that gesture, even when it lands on our backdrop.
+            // belongs to that gesture, even when it lands on our backdrop. A
+            // new right press closes a menu opened at a point at once, so the
+            // `contextmenu` that follows opens the item's under it.
             pressedBackdrop.current =
               event.button > 0 ? null : (event.pointerId ?? 0);
+            if (at && event.button === 2) onClose?.();
           }}
+          // A context menu does not follow the page: scrolling closes it. The
+          // backdrop takes the wheel, so a transcript that scrolls itself as
+          // it streams closes nothing.
+          onWheel={at && onClose}
+          // The finger that opened this menu by holding ends in a mouse press
+          // here; it must not take focus from the menu, which would close it.
+          onMouseDown={(event) => event.preventDefault()}
           onPointerUp={releaseBackdrop}
           onClick={dismissBackdrop}
           onPointerCancel={releaseBackdrop}

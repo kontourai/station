@@ -15,6 +15,7 @@ import {
 import { Tag } from '../../components/Tag';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { useRowMenuGesture } from '../../hooks/useItemMenu';
 import { scheduleSentence } from '../../lib/scheduleSentence';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { keepMeridiem } from '../../utils/runTime';
@@ -241,6 +242,7 @@ function AutomationRow({
   readerZone: ReturnType<typeof browserTimeZone>;
 }) {
   const { navigate } = useNavigation();
+  const { menu, gesture } = useRowMenuGesture();
   const runNow = useRunNow(job, {
     onStarted: () => actions.onRunStarted(job),
     onError: (error) => actions.onRunFailed(job, error),
@@ -268,6 +270,7 @@ function AutomationRow({
       id={automationRowId(job)}
       data-testid={`job-row-${job.name}`}
       aria-busy={pending ? true : undefined}
+      {...gesture}
     >
       <div className="automations-row__main">
         <a
@@ -341,6 +344,7 @@ function AutomationRow({
       <div className="automations-row__menu">
         <ActionOverflowMenu
           label={`Actions for ${label}`}
+          handleRef={menu}
           actions={[
             {
               key: 'run',

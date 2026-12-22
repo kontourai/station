@@ -272,10 +272,16 @@ describe('pull request row context menu', () => {
   test("a right-click inside the open menu is not the row's to claim", () => {
     const { open } = renderRow();
     rightClick(open);
-    expect(rightClick(screen.getByRole('menuitem', { name: 'Unlink' }))).toBe(
-      false,
-    );
-    expect(screen.getByRole('menu')).toBeTruthy();
+    // The open menu refuses the platform's menu itself; the row neither moves
+    // its menu nor opens a second one.
+    const { left } = screen.getByRole('menu').style;
+    expect(
+      rightClick(screen.getByRole('menuitem', { name: 'Unlink' }), {
+        clientX: 200,
+      }),
+    ).toBe(true);
+    expect(screen.getAllByRole('menu')).toHaveLength(1);
+    expect(screen.getByRole('menu').style.left).toBe(left);
   });
 
   test('a touch hold opens the menu and swallows the click it ends in', () => {

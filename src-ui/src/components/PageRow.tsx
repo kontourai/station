@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { ContextMenuGestureHandlers } from '../hooks/useContextMenuGesture';
 import { InlineLink } from './InlineLink';
 import { ArrowRightGlyph } from './icons/Glyph';
 
@@ -38,6 +39,8 @@ interface PageRowProps {
    * stretched over the content when a separate action is present.
    */
   onSelect?: () => void;
+  /** The row's own menu (`useItemContextMenu`, `useRowMenuGesture`). */
+  gesture?: ContextMenuGestureHandlers;
 }
 
 /** A domain-neutral label/description/status/control alignment primitive. */
@@ -60,6 +63,7 @@ export function PageRow({
   to,
   onNavigate,
   onSelect,
+  gesture,
 }: PageRowProps) {
   const heading = title ?? label;
   const linked = Boolean(to || onSelect);
@@ -83,6 +87,7 @@ export function PageRow({
       data-catalog-id={catalogId}
       tabIndex={catalogId ? -1 : undefined}
       className={classes}
+      {...gesture}
     >
       <div className="page-row__content">
         <div className="page-row__heading">

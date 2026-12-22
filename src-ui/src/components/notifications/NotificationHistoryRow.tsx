@@ -1,5 +1,9 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import {
+  contextMenuActions,
+  useItemContextMenu,
+} from '../../hooks/useItemMenu';
 import { useSheetGesturesPreview } from '../../hooks/useSheetGesturesPreview';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
 import { formatNotificationTime } from '../../utils/notifications';
@@ -85,16 +89,36 @@ export function NotificationHistoryRow({
         }
       : item,
   );
+  // A held finger here selects the message's text, so only a right-click and
+  // the menu key open this.
+  const { menu, gesture } = useItemContextMenu({
+    label: 'Message actions',
+    actions: contextMenuActions(menuItems, () =>
+      menuHost.current?.querySelector('button'),
+    ),
+    touchHold: false,
+  });
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: the row's `⋯` is the keyboard's way to the same menu.
     <div
       ref={swipe.ref}
       className="notification-history__row"
       data-swipe={enabled || undefined}
       style={swipe.style}
-      onPointerDown={swipe.onPointerDown}
+      onContextMenu={gesture.onContextMenu}
+      onPointerDown={(event) => {
+        gesture.onPointerDown(event);
+        swipe.onPointerDown(event);
+      }}
       onPointerMove={swipe.onPointerMove}
-      onPointerUp={swipe.onPointerUp}
-      onPointerCancel={swipe.onPointerCancel}
+      onPointerUp={(event) => {
+        gesture.onPointerUp(event);
+        swipe.onPointerUp(event);
+      }}
+      onPointerCancel={(event) => {
+        gesture.onPointerCancel(event);
+        swipe.onPointerCancel();
+      }}
       onLostPointerCapture={swipe.onLostPointerCapture}
       onClickCapture={swipe.onClickCapture}
     >
@@ -172,6 +196,7 @@ export function NotificationHistoryRow({
           </div>
         </div>
       </div>
+      {menu}
     </div>
   );
 }

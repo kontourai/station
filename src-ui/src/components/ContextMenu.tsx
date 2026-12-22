@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
 import type { ContextMenuPoint } from '../hooks/useContextMenuGesture';
+import { dangerLast } from './ActionOverflowMenu';
 import { AnchoredMenu } from './AnchoredMenu';
 import './header/HeaderMenu.css';
 // The separator and danger-row rules are the overflow menu's; same family.
@@ -10,6 +11,12 @@ export interface ContextMenuAction {
   key: string;
   label: string;
   tone?: 'danger';
+  /** Names the run of rows that starts here ("Snooze until"). */
+  heading?: string;
+  /** A secondary value at the row's end, such as the time a snooze ends. */
+  hint?: string;
+  /** The row's own control is disabled, so the row is too. */
+  disabled?: boolean;
   onSelect: () => void;
 }
 
@@ -36,6 +43,7 @@ export function contextMenuAnchor(
 export function ContextMenu({
   at,
   origin,
+  returnFocus,
   label,
   actions,
   onClose,
@@ -43,20 +51,20 @@ export function ContextMenu({
   at: ContextMenuPoint;
   /** The element the menu was opened from; it decides the menu's layer. */
   origin: HTMLElement;
+  /** What takes focus back on close, when that is not `origin` itself. */
+  returnFocus?: HTMLElement;
   /** The menu's accessible name ("Actions for app.ts"). */
   label: string;
   actions: readonly ContextMenuAction[];
   onClose: () => void;
 }) {
-  const safe = actions.filter((action) => action.tone !== 'danger');
-  const ordered = [
-    ...safe,
-    ...actions.filter((action) => action.tone === 'danger'),
-  ];
+  // Destructive rows last, behind a rule, wherever the caller listed them.
+  const ordered = [...actions].sort(dangerLast);
 
   return (
     <AnchoredMenu
       anchor={origin}
+      returnFocusTarget={returnFocus}
       at={at}
       label={label}
       onClose={onClose}
@@ -66,13 +74,19 @@ export function ContextMenu({
     >
       {ordered.map((action, index) => (
         <Fragment key={action.key}>
-          {action.tone === 'danger' &&
-            index === safe.length &&
-            safe.length > 0 && <hr className="action-overflow__separator" />}
+          {index > 0 && dangerLast(action, ordered[index - 1]!) > 0 && (
+            <hr className="action-overflow__separator" />
+          )}
+          {action.heading && (
+            <div className="action-overflow__heading" role="presentation">
+              {action.heading}
+            </div>
+          )}
           <button
             type="button"
             role="menuitem"
             className={`menu-row${action.tone === 'danger' ? ' action-overflow__row--danger' : ''}`}
+            disabled={action.disabled}
             onClick={(event) => {
               event.stopPropagation();
               onClose();
@@ -80,6 +94,9 @@ export function ContextMenu({
             }}
           >
             {action.label}
+            {action.hint && (
+              <span className="action-overflow__hint">{action.hint}</span>
+            )}
           </button>
         </Fragment>
       ))}

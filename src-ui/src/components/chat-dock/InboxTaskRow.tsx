@@ -89,14 +89,15 @@ export function InboxTaskRow({
     element: HTMLElement,
     point: ContextMenuPoint | null,
   ) => {
-    rowButtonRef.current?.focus();
+    if (!rowActionsEnabled && (!menu || attention)) return false;
+    rowButtonRef.current?.focus({ preventScroll: true });
     setContext(contextMenuAnchor(element, point));
     return true;
   };
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const gesture = useContextMenuGesture({
-    enabled: rowActionsEnabled && (chrome === 'hover' || Boolean(onHoldRow)),
+    enabled: chrome === 'hover' || (rowActionsEnabled && Boolean(onHoldRow)),
     touchHold: chrome !== 'hover',
     onOpen: (element, point) => {
       if (chrome === 'hover') return openContext(element, point);
@@ -138,15 +139,15 @@ export function InboxTaskRow({
         aria-pressed={selectedIds ? selectedIds.has(item.id) : undefined}
         onKeyDown={(event) => {
           if (
-            !rowActionsEnabled ||
             !isContextMenuKey(event) ||
-            (chrome !== 'hover' && !onHoldRow)
+            (chrome === 'hover'
+              ? !openContext(event.currentTarget, null)
+              : !rowActionsEnabled || !onHoldRow)
           )
             return;
           event.preventDefault();
           event.stopPropagation();
-          if (chrome === 'hover') openContext(event.currentTarget, null);
-          else onHoldRow?.(item);
+          if (chrome !== 'hover') onHoldRow?.(item);
         }}
         aria-describedby={attention ? `${id}-reason` : undefined}
         onClick={() =>
@@ -180,13 +181,13 @@ export function InboxTaskRow({
         )}
         {pinned && <span className="sr-only">, Pinned</span>}
       </button>
-      {rowActionsEnabled && context && rowButtonRef.current && (
+      {context && rowButtonRef.current && (
         <ContextMenu
           at={context}
           origin={rowButtonRef.current}
           label={`Actions for task ${item.title}`}
           actions={[
-            pinAction,
+            ...(rowActionsEnabled ? [pinAction] : []),
             ...copyActions,
             ...inboxContextActions(actions, rowButtonRef.current),
           ]}

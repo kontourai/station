@@ -27,8 +27,19 @@ import {
 import { useTaskOutputsQuery } from '@kontourai/station-sdk/task-outputs';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActionOverflowMenu } from '../../components/ActionOverflowMenu';
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  ActionOverflowMenu,
+  type OverflowMenuHandle,
+} from '../../components/ActionOverflowMenu';
 import { Button } from '../../components/Button';
 import { LazyMarkdown } from '../../components/chat/LazyMarkdown';
 import { ArrowDownGlyph, ChecklistGlyph } from '../../components/icons/Glyph';
@@ -42,6 +53,7 @@ import { WriteOutcome } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { openChatsStore } from '../../contexts/open-chats-store';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useItemMenuGesture } from '../../hooks/useItemMenu';
 import { copyToClipboard } from '../../lib/clipboard';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { ProjectTaskRoomPresence } from '../../workspace-panes/ProjectTaskRoomPresence';
@@ -55,6 +67,24 @@ import { TaskOutputRow } from './TaskOutputsSection';
 import { taskPlan } from './task-plan';
 import { useConfirmTerminalStatus } from './useConfirmTerminalStatus';
 import { useTaskStatusWrite } from './useTaskStatusWrite';
+
+/** The Task's title opens the header's Task actions on a right-click. */
+function TaskTitleMenuArea({
+  menu,
+  children,
+}: {
+  menu: RefObject<OverflowMenuHandle | null>;
+  children: ReactNode;
+}) {
+  const gesture = useItemMenuGesture({
+    onOpen: (point) => menu.current?.open(point) ?? false,
+  });
+  return (
+    <span className="task-room-title" {...gesture}>
+      {children}
+    </span>
+  );
+}
 
 export function TaskRoomHeader({
   task,
@@ -80,6 +110,7 @@ export function TaskRoomHeader({
   const [title, setTitle] = useState(task.title);
   const [editing, setEditing] = useState(false);
   const restoreTitleFocus = useRef(false);
+  const actionsMenu = useRef<OverflowMenuHandle>(null);
   const focusTitleInput = useCallback((input: HTMLInputElement | null) => {
     input?.focus();
     input?.select();
@@ -123,7 +154,7 @@ export function TaskRoomHeader({
   const header = useMemo(
     () => ({
       title: (
-        <span className="task-room-title">
+        <TaskTitleMenuArea menu={actionsMenu}>
           {editing ? (
             <span className="task-room-title-edit">
               <label className="sr-only" htmlFor="task-title">
@@ -179,7 +210,7 @@ export function TaskRoomHeader({
               </button>
             </span>
           )}
-        </span>
+        </TaskTitleMenuArea>
       ),
     }),
     [
@@ -214,6 +245,7 @@ export function TaskRoomHeader({
           />
           <ActionOverflowMenu
             label="Task actions"
+            handleRef={actionsMenu}
             actions={[
               { key: 'details', label: 'Task details', onSelect: onDetails },
               {

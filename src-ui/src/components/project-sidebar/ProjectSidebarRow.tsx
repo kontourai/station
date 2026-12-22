@@ -12,6 +12,7 @@ import {
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useLongPress } from '../../hooks/useLongPress';
+import { wantsNativeContextMenu } from '../../lib/native-context-menu';
 import {
   projectViewPreferences,
   sessionBoardPosition,
@@ -301,6 +302,7 @@ export function ProjectSidebarRow({
               ? holdActions
               : {
                   onContextMenu: (event: React.MouseEvent) => {
+                    if (wantsNativeContextMenu(event)) return;
                     event.preventDefault();
                     openActions();
                   },

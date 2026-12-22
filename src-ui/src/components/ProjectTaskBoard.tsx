@@ -11,6 +11,7 @@ import type { TaskListRecord } from '@kontourai/station-sdk';
 import {
   type FocusEvent,
   type ReactNode,
+  type Ref,
   useCallback,
   useEffect,
   useId,
@@ -19,6 +20,7 @@ import {
   useState,
 } from 'react';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useItemContextMenu } from '../hooks/useItemMenu';
 import { isPlainLeftClick } from '../utils/attentionOpen';
 import { parseEpochMs } from '../utils/parseEpochMs';
 import { relativeTime } from '../utils/relativeTime';
@@ -31,6 +33,7 @@ import type { TaskBoardModel } from '../views/project-page/useTaskBoardModel';
 import { useConfirmTerminalStatus } from '../views/task-workspace/useConfirmTerminalStatus';
 import { useTaskStatusWrite } from '../views/task-workspace/useTaskStatusWrite';
 import { Button } from './Button';
+import type { ContextMenuAction } from './ContextMenu';
 import { Count } from './Count';
 import { DisclosureToggle } from './DisclosureToggle';
 import UnconfirmedDeliveryFlag from './inbox-row/UnconfirmedDeliveryFlag';
@@ -393,12 +396,65 @@ function TaskCard({
     event.preventDefault();
     onOpenTask(task.id);
   };
+  const markDone = useRef<HTMLButtonElement>(null);
+  const pullRequest = onOpenPullRequest && derivation.evidence.pullRequests[0];
+  // What the card's own buttons do, in one menu: nothing it does not show.
+  const nextAction: ContextMenuAction[] = list
+    ? []
+    : action.kind === 'mark-done'
+      ? [
+          {
+            key: 'mark-done',
+            label: 'Mark done',
+            // The card's own button, so its confirmation and its pending
+            // state are the menu's too.
+            disabled: markDone.current?.disabled,
+            onSelect: () => markDone.current?.click(),
+          },
+        ]
+      : action.kind !== 'open-task' || action.label !== 'Open Task'
+        ? [
+            {
+              key: 'action',
+              label: action.label,
+              disabled: pending || (startBlocked && action.kind === 'dispatch'),
+              onSelect: () => onAction(task.id, action),
+            },
+          ]
+        : [];
+  const others: ContextMenuAction[] = [
+    ...nextAction,
+    ...(pullRequest
+      ? [
+          {
+            key: 'pull-request',
+            label: `Open PR #${pullRequest.ref}`,
+            onSelect: () => onOpenPullRequest(pullRequest),
+          },
+        ]
+      : []),
+  ];
+  const { gesture, menu } = useItemContextMenu({
+    label: `Actions for ${task.title}`,
+    // Open Task alone is the card itself: no menu for it.
+    actions: others.length
+      ? [
+          {
+            key: 'open',
+            label: 'Open Task',
+            onSelect: () => onOpenTask(task.id),
+          },
+          ...others,
+        ]
+      : [],
+  });
 
   return (
     <article
       className="task-card"
       data-task-id={task.id}
       data-rung={derivation.rung}
+      {...gesture}
       onKeyDown={(event) => {
         if (
           list ||
@@ -483,7 +539,7 @@ function TaskCard({
             )}
           </p>
           {action.kind === 'mark-done' ? (
-            <MarkTaskDone task={task} />
+            <MarkTaskDone task={task} buttonRef={markDone} />
           ) : action.kind !== 'open-task' || action.label !== 'Open Task' ? (
             <span className="task-card__action">
               <Button
@@ -500,6 +556,7 @@ function TaskCard({
           ) : null}
         </div>
       )}
+      {menu}
     </article>
   );
 }
@@ -536,13 +593,19 @@ function useWaitingAnnouncement(
   return message;
 }
 
-function MarkTaskDone({ task }: { task: TaskListRecord }) {
+function MarkTaskDone({
+  task,
+  buttonRef,
+}: {
+  task: TaskListRecord;
+  buttonRef: Ref<HTMLButtonElement>;
+}) {
   const status = useTaskStatusWrite(task);
   const terminal = useConfirmTerminalStatus();
-
   return (
     <span className="task-card__action">
       <Button
+        ref={buttonRef}
         size="sm"
         tabIndex={-1}
         pending={status.pending}

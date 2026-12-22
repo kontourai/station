@@ -73,6 +73,8 @@
 
 .task-card {
   display: grid;
+  /* A hold opens the row's menu; iOS must not preview its link over it. */
+  -webkit-touch-callout: none;
   justify-items: start;
   gap: var(--k-space-1);
   min-width: 0;

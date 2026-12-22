@@ -29,6 +29,11 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...sdk,
 }));
 
+vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useHostRequestAuthorityScope: () => undefined,
+}));
+
 import { ProjectTaskBoard } from '../components/ProjectTaskBoard';
 import { activeChatsStore } from '../contexts/active-chats-store';
 import { useTaskBoardModel } from '../views/project-page/useTaskBoardModel';
@@ -372,5 +377,74 @@ describe('ProjectTaskBoard', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('a card’s right-click', () => {
+  const menuRows = () =>
+    within(screen.getByRole('menu'))
+      .getAllByRole('menuitem')
+      .map((row) => row.textContent);
+
+  test('collects the card’s own actions, and opening the menu opens nothing', () => {
+    const tasks = [task('todo', { status: 'todo' })];
+    given({
+      tasks,
+      pullRequests: { todo: [pr('12', { readiness: 'clean' })] },
+    });
+    const onAction = vi.fn();
+    const onOpenTask = vi.fn();
+    render(
+      <Harness tasks={tasks} onAction={onAction} onOpenTask={onOpenTask} />,
+    );
+    const card = screen.getByRole('article');
+    const button = card.querySelector('.task-card__action button');
+    fireEvent.contextMenu(card, { button: 2, clientX: 9, clientY: 9 });
+    expect(menuRows()).toEqual([
+      'Open Task',
+      ...(button ? [button.textContent] : []),
+      'Open PR #12',
+    ]);
+    expect(onOpenTask).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open Task' }));
+    expect(onOpenTask).toHaveBeenCalledWith('todo');
+  });
+
+  test('Mark done from the menu still asks first', async () => {
+    const tasks = [task('review', { status: 'review' })];
+    given({
+      tasks,
+      pullRequests: { review: [pr('7', { pullRequestState: 'MERGED' })] },
+    });
+    render(<Harness tasks={tasks} />);
+    fireEvent.contextMenu(screen.getByRole('link', { name: 'Work review' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Mark done' }));
+    const confirm = await screen.findByRole('dialog', {
+      name: 'Mark this Task done?',
+    });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  test('an action already running is refused in the menu too', () => {
+    const tasks = [task('todo', { status: 'todo' })];
+    given({ tasks });
+    const onAction = vi.fn();
+    render(
+      <Harness
+        tasks={tasks}
+        onAction={onAction}
+        pendingTaskIds={new Set(['todo'])}
+      />,
+    );
+    fireEvent.contextMenu(screen.getByRole('article'), {
+      button: 2,
+      clientX: 9,
+      clientY: 9,
+    });
+    for (const row of screen.getAllByRole('menuitem').slice(1))
+      fireEvent.click(row);
+    expect(onAction).not.toHaveBeenCalled();
   });
 });

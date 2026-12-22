@@ -43,6 +43,10 @@ import {
 } from '../../contexts/ApiBaseContext';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
 import {
+  contextMenuActions,
+  useItemContextMenu,
+} from '../../hooks/useItemMenu';
+import {
   publishInboxDecision,
   useRecordInboxDecision,
 } from '../../hooks/useRecordInboxDecision';
@@ -190,6 +194,16 @@ export function AttentionCard({
           },
         ]
       : [];
+  const rowMenuItems = menuMode ? [...dismissItems, ...menuItems] : [];
+  // A held finger here selects the request's text, so only a right-click and
+  // the menu key open the `⋯`.
+  const { menu, gesture } = useItemContextMenu({
+    label: `Actions for ${item.title}`,
+    actions: contextMenuActions(rowMenuItems, () =>
+      cardRef.current?.querySelector('.row-menu button'),
+    ),
+    touchHold: false,
+  });
   useEffect(() => {
     if (!focused) return;
     const focusRow = () => cardRef.current?.focus();
@@ -202,6 +216,7 @@ export function AttentionCard({
       className={`attention-item${focused ? ' attention-item--focused' : ''}`}
       data-testid="attention-item"
       tabIndex={focused ? -1 : undefined}
+      {...gesture}
     >
       <InboxMarkTile mark={attentionKindMark(item.kind)} />
       <header className="attention-item__header">
@@ -214,9 +229,7 @@ export function AttentionCard({
               <time className="attention-item__time" dateTime={item.updatedAt}>
                 {formatNotificationTime(item.updatedAt)}
               </time>
-              {menuMode ? (
-                <RowMenu items={[...dismissItems, ...(menuItems ?? [])]} />
-              ) : null}
+              {menuMode ? <RowMenu items={rowMenuItems} /> : null}
             </span>
           </div>
           <div className="attention-item__message">{item.title}</div>
@@ -269,6 +282,7 @@ export function AttentionCard({
           )}
         {menuMode && <MutationError error={acknowledge.error} />}
       </div>
+      {menu}
     </article>
   );
 }

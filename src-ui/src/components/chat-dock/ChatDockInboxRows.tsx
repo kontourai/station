@@ -409,17 +409,16 @@ export function inboxContextActions(
   actions: readonly InboxRowAction[],
   trigger: HTMLButtonElement,
 ): ContextMenuAction[] {
-  return inboxRowMenuItems(actions).flatMap((action) => {
-    if (action.id === 'open' || action.disabled) return [];
-    return [
-      {
-        key: action.id,
-        label: action.label,
-        tone: action.danger ? 'danger' : undefined,
-        onSelect: () => action.onSelect(trigger),
-      },
-    ];
-  });
+  return inboxRowMenuItems(actions).map((action, index, items) => ({
+    key: action.id,
+    label: action.label,
+    heading:
+      action.group === items[index - 1]?.group ? undefined : action.group,
+    hint: action.hint,
+    disabled: action.disabled,
+    tone: action.danger ? 'danger' : undefined,
+    onSelect: () => action.onSelect(trigger),
+  }));
 }
 
 export function isContextMenuKey(event: React.KeyboardEvent) {
@@ -958,9 +957,14 @@ export function InboxRow({
     element: HTMLElement,
     point: ContextMenuPoint | null,
   ) => {
-    if (chatList || !rowActionsEnabled || detailsOpen || !rowButtonRef.current)
+    if (
+      (!rowActionsEnabled && !hasActions) ||
+      chatList ||
+      detailsOpen ||
+      !rowButtonRef.current
+    )
       return false;
-    rowButtonRef.current.focus();
+    rowButtonRef.current.focus({ preventScroll: true });
     hoverQuiet.current = true;
     hover.close();
     setContext(contextMenuAnchor(element, point));
@@ -1074,7 +1078,7 @@ export function InboxRow({
     />
   );
   const gesture = useContextMenuGesture({
-    enabled: chrome === 'hover' ? rowActionsEnabled : details || !!onHoldRow,
+    enabled: chrome === 'hover' || details || !!onHoldRow,
     touchHold: chrome !== 'hover',
     onOpen: (element, point) => {
       if (chrome === 'hover') return openContext(element, point);
@@ -1200,15 +1204,16 @@ export function InboxRow({
       }}
       onKeyDown={(event) => {
         if (
-          ((chrome === 'hover' && rowActionsEnabled) || actionsOnHold) &&
+          (chrome === 'hover' || actionsOnHold) &&
           event.target === rowButtonRef.current &&
           isContextMenuKey(event)
         ) {
+          if (chrome === 'hover') {
+            if (!openContext(rowButtonRef.current, null)) return;
+          } else if (onHoldRow) onHoldRow(item);
+          else openDetails();
           event.preventDefault();
           event.stopPropagation();
-          if (chrome === 'hover') openContext(rowButtonRef.current, null);
-          else if (onHoldRow) onHoldRow(item);
-          else openDetails();
           return;
         }
         if (
@@ -1587,14 +1592,16 @@ export function InboxRow({
             componentProps={{ threadId: item.orchestrationThreadId }}
           />
         )}
-      {rowActionsEnabled && context && rowButtonRef.current && (
+      {context && rowButtonRef.current && (
         <ContextMenu
           at={context}
           origin={rowButtonRef.current}
           label={`Actions for ${item.title}`}
+          // The preview adds Pin, the details, the IDs and Close chat. Without
+          // it the menu is the row's `⋯` and its Discard, nothing more.
           actions={[
-            pinAction,
-            ...(hoverCard
+            ...(rowActionsEnabled ? [pinAction] : []),
+            ...(rowActionsEnabled && hoverCard
               ? [
                   {
                     key: 'details',
@@ -1605,7 +1612,7 @@ export function InboxRow({
               : []),
             ...copyActions,
             ...inboxContextActions(actions, rowButtonRef.current),
-            ...(onCloseChat
+            ...(rowActionsEnabled && onCloseChat
               ? [
                   {
                     key: 'close-chat',
