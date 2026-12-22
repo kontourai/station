@@ -9,11 +9,6 @@ import { z } from 'zod';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import {
-  FeaturePreviewDisabledError,
-  requireFeaturePreview,
-} from '../../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
-import {
   AuthorityObservationRejected,
   assertAuthorityObservationLocalCurrent,
   type CaptureAuthorityObservationInput,
@@ -34,7 +29,6 @@ import {
 import type { EventStore } from '../../services/orchestration/event-store.js';
 import type { EnvironmentSecurityService } from '../../services/ssh/environment-security-service.js';
 
-const id = 'linked-conversation-history';
 const decisionSchema = z
   .object({
     environmentId: z.string().min(1),
@@ -59,7 +53,6 @@ type Dependencies = Pick<
 > & {
   home: string;
   stationName: () => Promise<string>;
-  preview: FeaturePreviewSelector;
   security: EnvironmentSecurityService;
   store: EventStore;
 };
@@ -68,8 +61,6 @@ export function createLinkedConversationHistoryRoutes(deps: Dependencies) {
   const app = new Hono();
   const links = new ConversationHistoryLinks(deps.home);
   const { security, deploymentAuthentication } = deps;
-  const enabled = () =>
-    deps.preview.select({ enabled: () => true, disabled: () => false });
   async function handle(c: Context, mode: 'status' | 'change' | 'read') {
     c.header('Cache-Control', 'no-store');
     const request = c.req.raw;
@@ -80,7 +71,6 @@ export function createLinkedConversationHistoryRoutes(deps: Dependencies) {
     const unavailable = () =>
       mode === 'status' ? c.json({ state: 'unavailable' }) : reject();
     try {
-      requireFeaturePreview(deps.preview, id, 'Linked conversation history');
       if (
         runtimePrincipal?.authority !== 'device-credential' ||
         runtimePrincipal.deviceKind !== 'device'
@@ -133,7 +123,7 @@ export function createLinkedConversationHistoryRoutes(deps: Dependencies) {
       const guard = { request, captured, security, deploymentAuthentication };
       const assertCurrent = () => {
         assertAuthorityObservationLocalCurrent(guard);
-        if (!enabled() || !eligible() || request.signal.aborted) reject();
+        if (!eligible() || request.signal.aborted) reject();
       };
       let link = links.current(evidence);
       let output: unknown = link;
@@ -194,8 +184,6 @@ export function createLinkedConversationHistoryRoutes(deps: Dependencies) {
         },
       });
     } catch (error) {
-      if (error instanceof FeaturePreviewDisabledError)
-        return c.json(error.refusal, 404);
       if (error instanceof HistoryLinkConflict)
         return c.json({ error: 'Review the current history link.' }, 409);
       if (

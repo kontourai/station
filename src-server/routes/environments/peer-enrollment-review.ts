@@ -15,7 +15,6 @@ import {
   TASK_REVIEW_COOKIE,
 } from '../../services/consent/consent-channel.js';
 import { CONSENT_TRANSACTION_TTL_MS } from '../../services/consent/consent-transactions.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { PeerCredentialMutationAuthorizationError } from '../../services/peers/peer-credential-store.js';
 import {
   normalizePeerEnrollmentInput,
@@ -39,7 +38,6 @@ export class PeerEnrollmentReview {
   readonly #reviews = new Map<string, Review>();
 
   constructor(
-    readonly preview: FeaturePreviewSelector,
     private readonly channel: ConsentChannelService,
     private readonly security: Pick<
       EnvironmentSecurityService,
@@ -51,7 +49,6 @@ export class PeerEnrollmentReview {
   ownerKey(request: Request): string | undefined {
     const principal = getRuntimeAuthenticatedRequestPrincipal(request);
     if (
-      !this.preview.select({ enabled: () => true, disabled: () => false }) ||
       requestMayBeAnAgent(request) ||
       principal?.kind !== 'credential' ||
       principal.authority !== 'device-credential' ||

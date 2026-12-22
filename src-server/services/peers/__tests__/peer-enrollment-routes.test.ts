@@ -262,16 +262,7 @@ async function localSender(
   const owner = mint(mintKind);
   const channel = new ConsentChannelService();
   channel.markListening(48102);
-  let enabled = true;
-  const review = new PeerEnrollmentReview(
-    {
-      select: (branches) =>
-        enabled ? branches.enabled() : branches.disabled(),
-    },
-    channel,
-    security,
-    'Studio',
-  );
+  const review = new PeerEnrollmentReview(channel, security, 'Studio');
   const app = new Hono();
   configureRuntimeHttp({
     app: app as never,
@@ -358,9 +349,6 @@ async function localSender(
     start,
     channel,
     owner,
-    disable: () => {
-      enabled = false;
-    },
     revoke: () =>
       security.devicePairing.revokeDevice(
         owner.device.id,
@@ -608,7 +596,7 @@ describe('one-time review on the sending Station', () => {
     },
   );
 
-  test.each(['revoke', 'disable', 'cancel'] as const)(
+  test.each(['revoke', 'cancel'] as const)(
     '%s stops a pending approval before the receiver is contacted',
     async (action) => {
       const h = await localSender();
@@ -647,7 +635,7 @@ describe('one-time review on the sending Station', () => {
     expect(h.store.list()).toEqual([]);
   });
 
-  test('refuses ordinary devices, unreviewed operator ids and disabled previews', async () => {
+  test('refuses ordinary devices and unreviewed operator ids', async () => {
     const h = await localSender();
     const ordinary = h.mint();
     expect(
@@ -658,13 +646,6 @@ describe('one-time review on the sending Station', () => {
     expect(
       (await h.send(`${h.path}/complete`, { method: 'POST' })).status,
     ).toBe(403);
-    h.disable();
-    for (const response of [await h.send('/enrollments'), await h.start()]) {
-      expect(response.status).toBe(404);
-      expect(await response.json()).toMatchObject({
-        code: 'feature_preview_disabled',
-      });
-    }
     expect(h.store.list()).toEqual([]);
   });
 });

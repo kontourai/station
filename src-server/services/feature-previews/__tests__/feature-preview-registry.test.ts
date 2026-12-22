@@ -83,7 +83,6 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'task-review', enabled: false }),
       expect.objectContaining({ id: 'several-model-start', enabled: false }),
       expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
-      expect.objectContaining({ id: 'citations', enabled: false }),
       expect.objectContaining({ id: 'draft-references', enabled: false }),
       expect.objectContaining({
         id: 'adaptive-skill-questions',
@@ -109,10 +108,6 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'native-project-browser', enabled: false }),
       expect.objectContaining({
         id: 'inline-browser-activity',
-        enabled: false,
-      }),
-      expect.objectContaining({
-        id: 'integration-content-trust',
         enabled: false,
       }),
       expect.objectContaining({ id: 'prompt-links', enabled: false }),
@@ -128,7 +123,6 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'task-review', enabled: false }),
       expect.objectContaining({ id: 'several-model-start', enabled: false }),
       expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
-      expect.objectContaining({ id: 'citations', enabled: false }),
       expect.objectContaining({ id: 'draft-references', enabled: false }),
       expect.objectContaining({
         id: 'adaptive-skill-questions',
@@ -154,10 +148,6 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'native-project-browser', enabled: false }),
       expect.objectContaining({
         id: 'inline-browser-activity',
-        enabled: false,
-      }),
-      expect.objectContaining({
-        id: 'integration-content-trust',
         enabled: false,
       }),
       expect.objectContaining({ id: 'prompt-links', enabled: false }),
@@ -276,7 +266,6 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'task-review', enabled: false }),
       expect.objectContaining({ id: 'several-model-start', enabled: false }),
       expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
-      expect.objectContaining({ id: 'citations', enabled: false }),
       expect.objectContaining({ id: 'draft-references', enabled: false }),
       expect.objectContaining({
         id: 'adaptive-skill-questions',
@@ -302,10 +291,6 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'native-project-browser', enabled: false }),
       expect.objectContaining({
         id: 'inline-browser-activity',
-        enabled: false,
-      }),
-      expect.objectContaining({
-        id: 'integration-content-trust',
         enabled: false,
       }),
       expect.objectContaining({ id: 'prompt-links', enabled: false }),

@@ -390,6 +390,15 @@
       "configKey": "mcpUiHost"
     },
     {
+      "id": "private-local-connection",
+      "label": "Private connection for the Station app",
+      "help": "The Station app and CLI on this computer connect over an encrypted listener that proves it is this Station.",
+      "scope": "station",
+      "section": "host-runtime",
+      "route": "/settings?view=host-runtime&highlight=private-local-connection",
+      "configKey": "pinnedLocalHost"
+    },
+    {
       "id": "surface-trust",
       "label": "Surface trust from Veritas evidence",
       "help": "A project’s Trust panel fills in from the newest Veritas evidence record in its workspace.",

@@ -18,7 +18,10 @@
 
 export const PROJECT_OPEN_FACTORY_VERSION = 'station.project-open-factory/v1';
 
-/** The Feature Preview that gates the read and the Project settings section. */
+/**
+ * The catalog entry that offers the Project settings section: a graduated
+ * Feature Preview, listed (always on) only by Stations that serve the read.
+ */
 export const PROJECT_OPEN_FACTORY_PREVIEW_ID = 'open-factory-inspection';
 
 /** Longest verbatim text (prompts, conditions, commands) carried per field. */

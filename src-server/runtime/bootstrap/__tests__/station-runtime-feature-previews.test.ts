@@ -12,10 +12,12 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { createFeaturePreviewRoutes } from '../../../routes/system/feature-previews.js';
+import { pinnedHostListenerFor } from '../../../services/connections/pinned-host-listener.js';
 import {
   FeaturePreviewRegistry,
   featurePreviewStatePath,
 } from '../../../services/feature-previews/feature-preview-registry.js';
+import { liftPinnedLocalHostChoice } from '../../../services/feature-previews/retired-preview-choices.js';
 import {
   engineSessionTmpDir,
   installSessionTmpDirPolicy,
@@ -271,5 +273,75 @@ describe('Chat images from the host after graduation', () => {
     expect(() => start.registry.bind(OLD_BINDING)).toThrow(
       /both offered and graduated/,
     );
+  });
+});
+
+describe('Private connection for the Station app as a setting', () => {
+  const loaders: ConfigLoader[] = [];
+  afterEach(() => {
+    for (const loader of loaders.splice(0)) loader.dispose();
+  });
+
+  /** One start of the upgraded Station over `home`, with its migration. */
+  async function upgradedStart(home: string) {
+    const registry = new FeaturePreviewRegistry(home, logger);
+    const configLoader = new ConfigLoader({ projectHomeDir: home });
+    loaders.push(configLoader);
+    await liftPinnedLocalHostChoice(home, configLoader);
+    const runtime = runtimeFor(registry);
+    runtime.configLoader = configLoader;
+    runtime.composePinnedLocalHost();
+    return {
+      registry,
+      configLoader,
+      listener: pinnedHostListenerFor(configLoader),
+    };
+  }
+
+  test('a new home leaves it off and offers no preview switch for it', async () => {
+    const { registry, listener } = await upgradedStart(
+      makeTempDir('station-pinned-setting-'),
+    );
+    expect(listener.switchedOn()).toBe(false);
+    expect(listener.enrollment()).toBeUndefined();
+    expect(registry.list().map(({ id }) => id)).not.toContain(
+      'pinned-local-host',
+    );
+  });
+
+  test('a saved preview choice of on carries over, and turning the setting off switches the listener off', async () => {
+    const home = makeTempDir('station-pinned-setting-');
+    const older = new FeaturePreviewRegistry(home, logger);
+    older.bind({
+      id: 'pinned-local-host',
+      label: 'Private connection for the Station app',
+      description: 'The binding a Station before the setting offered.',
+    });
+    await older.setEnabled('pinned-local-host', true);
+
+    const { configLoader, listener } = await upgradedStart(home);
+    expect((await configLoader.loadAppConfig()).pinnedLocalHost).toBe(true);
+    expect(listener.switchedOn()).toBe(true);
+
+    await configLoader.updateAppConfig({ pinnedLocalHost: false });
+    expect(listener.switchedOn()).toBe(false);
+    expect(listener.enrollment()).toBeUndefined();
+  });
+
+  test('a saved preview choice of off stays off', async () => {
+    const home = makeTempDir('station-pinned-setting-');
+    const older = new FeaturePreviewRegistry(home, logger);
+    older.bind({
+      id: 'pinned-local-host',
+      label: 'Private connection for the Station app',
+      description: 'The binding a Station before the setting offered.',
+    });
+    await older.setEnabled('pinned-local-host', false);
+
+    const { configLoader, listener } = await upgradedStart(home);
+    expect(
+      (await configLoader.loadAppConfig()).pinnedLocalHost,
+    ).toBeUndefined();
+    expect(listener.switchedOn()).toBe(false);
   });
 });

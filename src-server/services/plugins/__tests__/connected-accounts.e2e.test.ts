@@ -601,10 +601,7 @@ test('connected apps read only the configured JSON as the signed-in person, with
       custody,
     );
     const app = new Hono();
-    const context = runtimeContext(app, loader, service, home);
-    configureRuntimeRoutes(context);
-    const preview = (context as { featurePreviews: FeaturePreviewRegistry })
-      .featurePreviews;
+    configureRuntimeRoutes(runtimeContext(app, loader, service, home));
     const endpoint = `${fixture.origin}/mcp`;
     const uri = `${fixture.origin}/data`;
     const read = (who: Credential, requested = uri) =>
@@ -613,8 +610,8 @@ test('connected apps read only the configured JSON as the signed-in person, with
         uri: requested,
         action: 'read',
       });
-    expect((await read('alice-credential')).body.code).toBe(
-      'feature_preview_disabled',
+    expect((await read('alice-credential')).body.data.state).toBe(
+      'unconfigured',
     );
     const created = await post(app, '/integrations', 'operator-credential', {
       id: SERVER,
@@ -625,7 +622,6 @@ test('connected apps read only the configured JSON as the signed-in person, with
       appResourceUri: uri,
     });
     expect(created.status, JSON.stringify(created.body)).toBe(200);
-    await preview.setEnabled('connected-app-data', true);
     expect((await read('alice-credential')).body.data.state).toBe('disabled');
     expect(
       (
@@ -672,9 +668,6 @@ test('connected apps read only the configured JSON as the signed-in person, with
     expect((await read('bob-credential')).body.data.state).toBe('ready');
     fixture.revoke('token-bob');
     expect((await read('bob-credential')).body.data.state).toBe('sign-in');
-    await preview.setEnabled('connected-app-data', false);
-    expect((await read('alice-credential')).status).toBe(404);
-    await preview.setEnabled('connected-app-data', true);
     await service.disconnectAccount(SERVER, { principalId: ALICE });
     expect((await read('alice-credential')).body.data.state).toBe('sign-in');
     expect(fixture.reads).toEqual(['Bearer token-alice', 'Bearer token-bob']);

@@ -145,6 +145,7 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 | `githubAutomationObservations` | boolean | `false` | Polls configured GitHub automation sources for workflow runs, and for new issues and pull requests where a rule watches them, without starting agents. Uses GitHub API requests and bounded private delivery storage. Off stops new observation effects and discards in-flight results; history stays. Hosted Stations do not offer it. Replaced the `github-automation-observations` and `github-automation-new-items` Feature Previews: a saved on choice for observations is written here once at startup. Only the Station operator can change it. Settings → Agent runs. |
 | `githubAutomationTasks` | boolean | `false` | Lets explicitly granted, `live` GitHub automation rules start Tasks, including rules in steps that wait for a person between them. Each start can spend model tokens under the rule's budget. Off holds matching rules and stops stepped runs that are waiting; nothing is deleted. Hosted Stations do not offer it. Replaced the `github-automation-actions` and `automation-steps` Feature Previews: a saved on choice for actions is written here once at startup. Only the Station operator can change it. Settings → Agent runs. |
 | `isolatedGitHubRepairs` | boolean | `false` | Runs explicitly granted GitHub repairs in Docker and keeps each Task and exact proposal for review. Can spend provider credits. A draft pull request needs a separate single-use publication grant; turning this off ends every unused one, and turning it on again revives none. Audit and cleanup stay available. Hosted Stations do not offer it. Replaced the `isolated-github-repairs` Feature Preview: a saved on choice is written here once at startup. Only the Station operator can change it. Settings → Agent runs. |
+| `pinnedLocalHost` | boolean | `false` | On a personal Station, serves the private connection for the Station app and CLI on this computer: an encrypted `127.0.0.1` listener whose certificate is signed by the identity key in the Station home. Only the Owner in person can change it. Read at every listener check (every 5 seconds) and every request on it, so turning it off closes the listener and blocks new `station open` sign-ins once the home has an identity. Ignored on hosted Stations. Replaced the `pinned-local-host` Feature Preview on 2026-12-21: startup carries a saved preview choice of on into this key once. See [Private connection for the Station app](../user/settings.md#private-connection-for-the-station-app). |
 
 ### Delegation grants
 
@@ -487,8 +488,8 @@ Diagnostics chooses its rendering from the request's bound owner authority:
 or [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02),
 not from a caller-supplied query or the socket address alone. That locality is
 minted through local-grant secret possession or a qualifying same-machine
-UI-bootstrap exchange. With the `pinned-local-host` Feature Preview,
-[host enrollment](api.md#enroll-a-local-client-preview) mints it too; its
+UI-bootstrap exchange. With the `pinnedLocalHost` setting on,
+[host enrollment](api.md#enroll-a-local-client) mints it too; its
 `browser` purpose mints only the UI-bootstrap token. Pairing codes, access requests, operator credentials,
 and remote browser bootstrap do not by themselves earn it. UI-bootstrap keeps
 its distinct mint kind and does not gain the consent broker's local-grant

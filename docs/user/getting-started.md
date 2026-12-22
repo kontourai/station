@@ -36,8 +36,9 @@ from the Station menu and select **Set up on this computer**.
 
 If Station already runs on this computer as a background service, for
 example one you installed with the CLI, the app can use it instead. This
-needs the **Private connection for the Station app** preview turned on in
-that Station (see [Feature Previews](settings.md)). The first screen then
+needs **Private connection for the Station app** turned on in that
+Station's **Settings → Advanced → Host options** (see
+[Private connection for the Station app](settings.md#private-connection-for-the-station-app)). The first screen then
 offers **Use the Station already running on this computer** in place of
 **Set up on this computer**. Choosing it connects without an address or code,
 and the app appears under that Station's devices, where you can remove it.
@@ -331,6 +332,12 @@ the phone requests access, review the device and type the six digits shown on
 the phone. The same approval applies when you make the Station reachable on
 your tailnet. Cancel an unused invitation to prevent it being redeemed.
 Removing a device ends access it already received.
+
+On a personal Station, a paired phone that also opens the same Station
+through Tailscale can read your personal chats over either connection.
+Choose **Linked history** in History or Station, review the device and
+account, then choose **Link history on this device**. **Unlink history**
+removes this view and keeps the originals.
 
 From a terminal, run `station-nightly environment offer` on the computer
 running Station Nightly, whether the desktop app or `station-nightly start`
@@ -740,8 +747,8 @@ project** clears it. Home and New Chat use the same composer and pickers;
 **Runs on <Station>** sits below the message box.
 
 To add your first destination, turn on **Station Fleet** in **Settings →
-Advanced → Feature previews**. For a local desktop or launcher sign-in,
-also enable **Local task connections** on the sending Station. Choose
+Advanced → Feature previews**. On a personal Station, a local desktop or
+launcher sign-in can also connect a destination. Choose
 **Runs on → Manage fleet → Connect for tasks** and ask the receiving
 Station’s operator to approve. **Open another Station**
 lets you switch from this device. Choose **Return to New Chat** to resume
@@ -1787,8 +1794,7 @@ original scope.
 
 #### Reference a pull request
 
-With the **Pull request references** preview on (Settings → Advanced →
-Feature previews), type `#` in a project chat's reply to pick a pull request.
+Type `#` in a project chat's reply to pick a pull request.
 The pull requests linked to this chat come first, then the repository's
 recent ones. Type words to search titles (on GitLab, only the recent list), or a number such as `#4242` to find
 an older pull request. Arrow keys move through the list; Enter or Tab
@@ -1809,8 +1815,7 @@ appears above the message box. The quote appears where your cursor was as a
 numbered marker, such as “1, with a chip above the message box showing the
 quoted words, and the cursor stays after it so you can keep typing. A reply can cite up to 16 passages.
 
-With the **Citations** preview on (Settings → Advanced → Feature previews),
-you can also cite your own messages, tool output and text in a visual reply,
+You can also cite your own messages, tool output and text in a visual reply,
 and tap a quote chip to
 add a comment for the agent or go to where the text came from. Its × removes
 it.
@@ -1970,8 +1975,7 @@ can also review a list of work with you in `#general`.
 
 ### Send an update to GitHub
 
-On a personal Station, enable **GitHub Task updates** in **Settings → Advanced →
-Feature previews**. As the operator, open a Task created from a verified
+On a personal Station, as the operator, open a Task created from a verified
 GitHub issue and go to **Details → Written to the issue**.
 
 1. Choose a comment, Task link, kept pull requests, completed Task summary
@@ -1991,8 +1995,7 @@ issue before doing anything else. Station blocks another copy.
 
 ### Connect Jira Cloud or Linear
 
-1. On a personal Station, enable **Jira and Linear** in **Settings → Advanced → Feature
-   previews**. In a local **Project → Tasks**, select **Trackers**. Choose
+1. On a personal Station, in a local **Project → Tasks**, select **Trackers**. Choose
    **Jira** or **Linear**. Set up the account on the host or an owner device
    with permission to manage access.
 2. For Jira Cloud, enter the site (for example `acme.atlassian.net`), project

@@ -264,7 +264,7 @@ describe('CitationSelectionToolbar', () => {
     });
   });
 
-  test('without the preview, a user message offers nothing', () => {
+  test('with answer sources only, a user message offers nothing', () => {
     const list = transcript();
     render(
       <CitationSelectionToolbar
@@ -403,7 +403,7 @@ describe('CitationSelectionToolbar', () => {
     expect(await toolbarTop(true)).toBe('252px');
   });
 
-  test('without the preview, a phone or native app gets the floating button, not the pill or OS menu item', async () => {
+  test('without phone offers, a phone or native app gets the floating button, not the pill or OS menu item', async () => {
     native.has = true;
     pointer.coarse = true;
     const list = transcript();
@@ -434,7 +434,7 @@ describe('CitationSelectionToolbar', () => {
     expect(native.available).not.toContain(true);
   });
 
-  test('a selection inside a visual reply is cited as the reply, with no read-back, and only with the preview', async () => {
+  test('a selection inside a visual reply is cited as the reply, with no read-back, and only with html sources', async () => {
     const list = transcript();
     const scope = list.querySelector<HTMLElement>(
       '[data-citation-scope="answer-1"]',
@@ -462,7 +462,7 @@ describe('CitationSelectionToolbar', () => {
       { container: document.body.appendChild(document.createElement('div')) },
     );
     offer();
-    // Without the preview, a visual reply is not citable.
+    // With answer sources only, a visual reply is not citable.
     expect(screen.queryByRole('button', { name: 'Cite' })).toBeNull();
     view.rerender(
       <CitationSelectionToolbar

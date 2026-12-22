@@ -103,9 +103,9 @@ Overview; selecting a work chat opens that conversation. A conversation linked
 to multiple Tasks stays separate. Running counts reflect actual chats, so an
 in-progress Task alone does not add another running item.
 
-Open **Details → Written to the issue** on a Task created from a verified
-GitHub issue with **GitHub Task updates** enabled, or on a Task imported
-with **Jira and Linear**. Each recorded attempt shows its target, time,
+On a personal Station, open **Details → Written to the issue** on a Task
+created from a verified GitHub issue, or on a Task imported with
+**Jira and Linear**. Each recorded attempt shows its target, time,
 outcome and any failure. Retry links point to the original attempt.
 External `gh` commands and unrelated pull request actions leave no entry here.
 

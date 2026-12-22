@@ -925,10 +925,9 @@ behavior require separate platform verification.
 
 ### Follow publisher releases
 
-On a personal Station, enable **Settings → Advanced → Feature previews →
-Plugin updates**. In **Apps → Library**, select an installed Agent Plugin and
-expand **Updates**. **Pin installed version** keeps this version out of ordinary
-updates while the preview is on. **Remove policy** restores ordinary updates.
+On a personal Station, in **Apps → Library**, select an installed Agent Plugin
+and expand **Updates**. **Pin installed version** keeps this version out of
+ordinary updates. **Remove policy** restores ordinary updates.
 An explicit reinstall replaces the installation and requires a new decision.
 
 For publisher updates, enter the exact original source, including any tag,
@@ -937,7 +936,8 @@ catalog can keep its reviewed starting version. For example, a Drops install
 from `https://github.com/kontourai/drops.git#v0.2.0` keeps that address even
 when a later release supplies the code. A catalog change of source or trust
 requirements needs review. A publisher must offer a signed list for this to
-work. Turning on the preview alone enrolls no apps.
+work. Station enrolls no app on its own: checks run only for apps you set
+up here.
 
 - **Follow Station default** starts with notifications. Changing the default
   affects every enrolled app that follows it. Override that choice per app.
@@ -1500,10 +1500,9 @@ report. A resource doesn't need an Agent, a tool grant or a model call.
    fixed resource on the same origin with MIME type `application/json`.
    Return one UTF-8 text item of at most 8 MiB. Keep aggregations on the
    service. Give the account only the access that read needs.
-2. Have the operator turn on **Connected app data** in Settings → Advanced →
-   Feature previews. Install the pane on a trusted Station. Every trusted
-   in-process extension shares the signed-in shell's authority. This
-   preview does not establish identity or isolation between those extensions.
+2. Install the pane on a trusted Station. Every trusted in-process
+   extension shares the signed-in shell's authority. Connected app data
+   does not establish identity or isolation between those extensions.
 3. Show the destination before **Connect**. The first setup creates and
    enables a personal source in Customize → Tools. A person can sign in
    to the existing source. An operator can turn it off there.

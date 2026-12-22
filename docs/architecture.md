@@ -364,7 +364,7 @@ Nova Sonic through [the server composition](../src-server/runtime/bootstrap/runt
 Voice REST control and audio transport are separate: startup attaches the
 voice WebSocket listener at the API server's port plus two, with its own
 credential/scope and browser-origin checks. The pinned local listener for the
-Station app (`pinned-local-host` preview) also serves a credential-free
+Station app (the `pinnedLocalHost` setting) also serves a credential-free
 voice socket at `/api/voice/socket`, which the desktop shell opens over TLS
 pinned to the Station's identity key and relays to the webview.
 

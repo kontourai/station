@@ -1,7 +1,0 @@
-{
-  "owner": "@briananderson1222",
-  "introducedAt": "2026-12-17",
-  "reviewBy": "2027-01-31",
-  "promotionCriteria": "Verify the disabled path, linked-first ordering, search and exact-number lookup against GitHub and GitLab repositories, inserted links and offered linking on phone and desktop, then review after 30 days without fixes.",
-  "extensions": []
-}

@@ -6,7 +6,8 @@
  *
  * Prints one JSON line when it is serving, then obeys one command per line
  * on stdin (`preview-on`, `preview-off`, `devices`), answering each with one
- * JSON line. It stops when stdin closes.
+ * JSON line. The first two switch the `pinnedLocalHost` setting; they keep
+ * the names the Rust tests send from when it was a Feature Preview. It stops when stdin closes.
  */
 import { createInterface } from 'node:readline';
 import { startPinnedHostStation } from './pinned-host-station.js';
@@ -28,7 +29,7 @@ const lines = createInterface({ input: process.stdin });
 lines.on('line', async (line) => {
   const command = line.trim();
   if (command === 'preview-off' || command === 'preview-on') {
-    await station.setPreview(command === 'preview-on');
+    await station.setPrivateConnection(command === 'preview-on');
     say({ event: command, tlsPort: station.pinned.port() ?? null });
   } else if (command === 'devices') {
     say({

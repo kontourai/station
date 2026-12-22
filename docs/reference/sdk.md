@@ -558,8 +558,9 @@ detect this export for older hosts. See the [plugin example](../guides/plugins.m
 
 - `status(signal?)` checks local configuration without reading the remote
   report. `read(signal?)` returns `{state: 'ready', text}` for valid JSON.
-  Both can report `preview-off`, `unsupported`, `forbidden`, `unconfigured`,
-  `disabled`, `mismatch` or `sign-in`. A connected status is `connected`.
+  Both can report `unsupported`, `forbidden`, `unconfigured`, `disabled`,
+  `mismatch` or `sign-in`, and `preview-off` from a host released before
+  Connected app data stopped being a Feature Preview (2026-12-21). A connected status is `connected`.
   A rejected operation does not establish a zero count.
 - `connect()` provisions a missing source with operator authority only.
   It never replaces or re-enables an existing source. It can return a
@@ -2473,7 +2474,8 @@ production support. See the [hook](../../packages/sdk/src/hooks/operations.ts),
 
 ### Linked conversation history
 
-On personal Stations offering the `linked-conversation-history` preview,
+On personal Stations, which list `linked-conversation-history` as a
+graduated catalog entry,
 `@kontourai/station-sdk/linked-conversation-history-query` exports
 `useConversationHistoryLinkQuery(scope, open)` and
 `useChangeConversationHistoryLink(scope)`. Present the Station, device,
@@ -7647,8 +7649,9 @@ it changes nothing in what the read returns (see the [API reference](api.md#keep
 `getPullRequestReferences(apiBase, { project, thread?, search?, ref? },
 options?)` reads the composer's `#` menu list for the repository a Project's
 checkout (or the Session's worktree) resolves to: recent pull requests, a
-search, or one number. A Station with the Pull request references preview
-off rejects it with `StationHttpError` code `feature_preview_disabled`.
+search, or one number. A Station released before the Pull request references
+preview graduated (2026-12-21) rejects it with `StationHttpError` code
+`feature_preview_disabled` while that preview is off.
 
 The [client](../../packages/sdk/src/client/conversation-pull-request-links.ts)
 and [route/store boundary](../../src-server/routes/pull-requests/conversation-pull-request-links.ts)
@@ -8215,8 +8218,8 @@ Query/cache identity includes the controlling base, authority key and enrollment
 ID. Mutations do not retry automatically; callers choose how to observe or
 reconcile their retained request. A connected result invalidates peer inventory.
 Operator authorization continues to work. For a Device, check
-`canReviewPeerEnrollment` on the sender. A missing route, disabled preview or
-refusal returns false. With **Local task connections** enabled, an eligible
+`canReviewPeerEnrollment` on the sender. A missing route, an older host's
+disabled preview or a refusal returns false. On a personal Station, an eligible
 local Device gets `awaiting-owner` with an `ownerReview` containing the decision
 ID and a distinct-origin `reviewUrl` (null for a native dialog). The browser
 needs its transaction cookie. Poll the same enrollment for the receiver's
@@ -8244,8 +8247,8 @@ without waiting for a probe. It omits an expired or future-dated success
 while refreshing in the background. A new peer or older host may omit the
 reading too. Treat missing readiness as unknown and poll the list for updates.
 
-With **Local task connections** enabled on the sender, rows read with the
-operator credential also include `removalRevision`. The SDK root exports
+On a personal Station sender, rows read with the operator credential also
+include `removalRevision`. The SDK root exports
 [`useRemovePeerCredentialMutation()`](../../packages/sdk/src/query-domains/peerEnrollments.ts). Pass `{ environmentId, removalRevision,
 requestScope }` from the reviewed entry and its original Station. The
 mutation never retries or falls back to unconditional removal. Success

@@ -73,7 +73,6 @@ export function IntegrationEditorPanel({
   onMoveHidden,
   onReplaceArguments,
   onUnlock,
-  trustControlsEnabled = false,
 }: {
   editForm: IntegrationViewModel;
   isNew: boolean;
@@ -112,7 +111,6 @@ export function IntegrationEditorPanel({
   onMoveHidden?: (moves: MoveToolServerArgument[]) => void;
   onReplaceArguments?: () => void;
   onUnlock: () => void;
-  trustControlsEnabled?: boolean;
 }) {
   useDecisionSurface('integration-editor');
   const isBuiltin = editForm.kind === 'builtin';
@@ -155,15 +153,14 @@ export function IntegrationEditorPanel({
         !editForm.credentialOwnership && (
           <IntegrationEventsSection integrationId={editForm.id} />
         )}
-      {/* A legacy setting waiting for a person is shown even without the
-          trust settings preview: until it is decided the server stays off. */}
+      {/* A legacy setting waiting for a person: until it is decided the
+          server stays off. */}
       {!isNew && editForm.trustReview && (
         <IntegrationTrustReview form={editForm} />
       )}
       {/* Its settings are not loaded until reviewed, so they are not editable. */}
       {!isNew &&
         !editForm.trustReview &&
-        trustControlsEnabled &&
         (isBuiltin || viewMode === 'form') && (
           <IntegrationTrustSection
             form={editForm}

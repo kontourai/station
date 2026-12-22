@@ -702,6 +702,9 @@ function TaskWorkspaceContent({
     (reference) => reference.kind === 'external',
   );
   const flags = useSurfaceVisibilityFlags();
+  // `github-task-updates` and `tracker-issues` graduated: the host lists them
+  // (always on) only where it serves issue write-back, so they stay the
+  // capability check for these controls.
   const canSendGitHubUpdate =
     flags.has('github-task-updates') &&
     graph.task.workItemProvenance === 'project-board' &&

@@ -147,12 +147,6 @@ export class FeaturePreviewRegistry {
         'Send from the chat dock and keep a fresh draft open with the same setup.',
     });
     this.rememberConsumer({
-      id: 'citations',
-      label: 'Citations',
-      description:
-        'Cite any chat message or tool output, add a comment to a quote, and cite from the phone selection menu.',
-    });
-    this.rememberConsumer({
       id: 'draft-references',
       label: 'Draft references',
       description:
@@ -259,12 +253,6 @@ export class FeaturePreviewRegistry {
       label: 'Inline browser activity',
       description:
         'Watch an agent browser beside its tool calls in a conversation, or move the same session to a floating view or Browser pane. Recording remains an explicit action.',
-    });
-    this.rememberConsumer({
-      id: 'integration-content-trust',
-      label: 'Content trust settings',
-      description:
-        'Configure how tool servers and built-in tools behave after reading untrusted content.',
     });
     // UI-only: the shell reads the link from its own address and opens a
     // draft, and the composer builds the link in the browser; no server branch

@@ -18,8 +18,6 @@
 
     "src-server/routes/system/__tests__/feature-previews.routes.test.ts",
 
-    "config/feature-previews/integration-content-trust.json",
-
     "config/feature-previews/plugin-recovery-inventory.json",
 
     "config/feature-previews/session-cli-reads.json",

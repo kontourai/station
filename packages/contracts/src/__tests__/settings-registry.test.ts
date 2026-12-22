@@ -354,6 +354,10 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // #4389: confirmed against `OrchestrationService.noProjectChatFolder`
         // (`?? DEFAULT_NO_PROJECT_CHAT_FOLDER`) — absent is 'private'.
         'noProjectChatFolder',
+        // Confirmed against `composePinnedLocalHost` in station-runtime.ts
+        // (`=== true`) — absent is off (startup migrates a saved on choice
+        // of the retired preview into the key).
+        'pinnedLocalHost',
         'projectParallelWriterPolicies',
         // Guide runtime wiring reads enabled === true: absent is off.
         'reviewGuidesEnabled',

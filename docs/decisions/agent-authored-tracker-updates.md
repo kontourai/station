@@ -43,11 +43,11 @@ That decision still stands. This record defines what falls outside it:
 
 ## Updates a person approves
 
-On a personal Station, the [GitHub Task updates preview](../user/getting-started.md#send-an-update-to-github)
-lets the operator review and send a specific comment or status label change
+On a personal Station, [GitHub Task updates](../user/getting-started.md#send-an-update-to-github)
+let the operator review and send a specific comment or status label change
 using the host’s GitHub login. Changing the Task alone sends nothing.
 
-The [Jira and Linear preview](../user/getting-started.md#connect-jira-cloud-or-linear)
+[Jira and Linear](../user/getting-started.md#connect-jira-cloud-or-linear)
 stores the owner’s tracker credential in the host’s OS keyring. The host
 checks the account and board for the Project. The owner can enable comments
 or map status changes, then review each action before sending it. Agent

@@ -769,10 +769,10 @@ the Project read for it.
 ## Project Open Factory
 
 `GET /api/projects/:slug/open-factory` reports what the Project's Open Factory
-Spec 0.2.0 declaration asks for, behind the `open-factory-inspection` Feature
-Preview, on personal Stations only. The preview is selected first: while it is
-off the route answers 404 with `code: 'feature_preview_disabled'`,
-`previewId` and `settingsPath`, and looks up no Project. The caller must be
+Spec 0.2.0 declaration asks for, on personal Stations only. A host released
+before the `open-factory-inspection` Feature Preview graduated (2026-12-21)
+answers 404 with `code: 'feature_preview_disabled'` while that preview is
+off. The caller must be
 the current Project operator; anyone else, like an unknown Project, gets 404
 `Project not found`, and losing that standing before the answer is delivered
 withholds it. Responses are `Cache-Control: no-store`.
@@ -813,8 +813,8 @@ diagnostics.
 
 `/api/open-factory-runs` rehearses a supported Open Factory Spec 0.2.0
 Blueprint from a Project's checkout on Station's read-only review host
-(`station.read-only-review`), behind the off-by-default `open-factory-runs`
-Feature Preview, on personal Stations only (not mounted when hosted). The host
+(`station.read-only-review`), on personal Stations only (not mounted when
+hosted). The host
 runs no model, follows no stage prompt, starts no process and has no network
 code path: each stage attempt records what it received (bound commit, factory,
 prompt and worker digests, declared inputs, earlier outputs, human responses)
@@ -824,15 +824,15 @@ and the git change facts read before launch, with `runsModel: false` and
 [service](../../src-server/services/open-factory/open-factory-run-service.ts).
 
 Every leaf requires the Station operator in person and not an agent
-(`open_factory_operator_required`, 403, checked before the preview), with
+(`open_factory_operator_required`, 403), with
 pairing scope `access:manage`; run leaves also require current read and
 execution access to the run's Task. Responses are
 `Cache-Control: private, no-store`, `{ success: true, data }` on success and
-`{ success: false, code, error, revision?, diagnostics? }` on refusal. With the
-preview off, preview, grant, launch, respond and resume answer 404 with
-`code: 'feature_preview_disabled'`, `previewId` and `settingsPath` before any
-feature work; reading runs, revoking a grant and canceling a run stay available
-as retained maintenance and cannot start or move a run. An untyped 404 or 405 means the Station
+`{ success: false, code, error, revision?, diagnostics? }` on refusal. A host
+released before the `open-factory-runs` preview graduated (2026-12-21) answers
+preview, grant, launch, respond and resume with 404
+`code: 'feature_preview_disabled'` while that preview is off; reading runs,
+revoking a grant and canceling a run stay available there. An untyped 404 or 405 means the Station
 does not offer the route. A typed 404 can also identify a missing Project, grant or run.
 
 | Method and path | Body | Success | Needs the preview |
@@ -1429,12 +1429,11 @@ Each connection has `connectionId`, `provider`, and action records with
 refreshes a credential. A GitHub CLI older than 2.103.0, which has no token
 refresh, rejects that flag by name and is asked once more without it within the
 same deadline. Success does not establish repository permissions. GitHub
-reports `update-status` as `unverified` with **GitHub Task updates** on
-and `unsupported` otherwise. Automatic issue closure is unsupported. Discord
+reports `update-status` as `unverified` on a personal Station and
+`unsupported` where Task updates are not served (hosted Stations). Automatic issue closure is unsupported. Discord
 reports gateway state, and webhooks report configuration and active start
 grants. Neither proves delivery. Slack is unavailable. Linear and Jira report
-`unverified` when the **Jira and Linear** preview is enabled and
-`unsupported` otherwise. Project and issue checks run only on request.
+`unverified` on a personal Station and `unsupported` on a hosted one. Project and issue checks run only on request.
 Probe diagnostics omit credentials.
 
 `?include=github-authentication` additionally requests optional `authentication`
@@ -1467,7 +1466,7 @@ are separate append-only records. The store refuses new attempts beyond 256
 per Task incarnation. This history covers reviewed Jira and Linear changes and the GitHub updates below. Separate
 PR routes and comments made outside Station do not appear here.
 
-`POST /api/tasks/:taskId/write-back` requires **GitHub Task updates**,
+`POST /api/tasks/:taskId/write-back` requires a personal Station,
 the personal operator, Task edit authority and paired `orchestration:operate`
 where applicable. Pass `taskCreatedAt`, `action` and optional `comment`.
 Actions are `status`, `comment` (up to 2,000 characters), `task` (supply
@@ -1477,17 +1476,19 @@ completed Task summary). The initial request only reads. It returns
 After review, repeat the request with the returned `revision` to send once,
 or to record the `blocked` reason without writing to GitHub. The server
 rechecks the Task, Project origin, host account and open issue. It refuses
-changed or duplicate approvals and uncertain delivery with 409. A disabled
-preview or inaccessible Task returns 404, invalid input 400 and an
+changed or duplicate approvals and uncertain delivery with 409. A Station that does not serve
+Task updates (hosted), or an inaccessible Task, returns 404, invalid input 400 and an
 unverifiable target or missing content 422. Check history before retrying.
 See the
 [contracts](contracts.md#integration-status-and-task-write-back) and
 [SDK](sdk.md#integration-capability-status-and-task-write-back).
 
-**GitHub Task updates** lets you inspect history, review and send updates in Task
+**GitHub Task updates** let you inspect history, review and send updates in Task
 Details for Tasks created from verified GitHub issues. **Jira and Linear**
-shows history on Tasks imported through that preview. The read route checks
-Task authority independently of those previews. Retiring **Chat apps** (#6294)
+shows history on Tasks imported from those trackers. The read route checks
+Task authority on its own. Both were Feature Previews until 2026-12-21; the
+catalog still lists them as on (`graduated: true`) on personal Stations,
+where Task Details shows their controls. Retiring **Chat apps** (#6294)
 leaves recorded attempts in the orchestration database, accessible through
 this route and the SDK. Station ignores any saved `chat-apps` choice in
 `<home>/config/feature-previews.json`.
@@ -1827,7 +1828,7 @@ loss can also end a stream.
 
 ### Shared Task presence
 
-On a personal Station, the **Shared Task presence** preview is off by default.
+Shared Task presence is served on personal Stations.
 The [guest endpoint](../../src-server/routes/projects/shared-task-presence.ts)
 uses `/api/projects/:slug/shared-work/:taskId/presence?share=<publication-id>`.
 Send exactly one `share` query parameter. Supply `X-Station-Presence` as
@@ -1881,12 +1882,13 @@ Eligible subscribers get `presence-available` on admission and
 the 10-second sweep while others are visible. `presence-unavailable` clears
 the roster. Each frame carries only `{}`. Losing access to the underlying
 publication can end the stream. Clear presence on disconnect and wait for
-a new admission. An older host or a disabled preview leaves the ordinary
+a new admission. A Station that does not serve presence leaves the ordinary
 Brief and Chat watch unchanged.
 
-A disabled preview returns 404 with `code: 'feature_preview_disabled'` and
-`previewId: 'shared-task-presence'`. Unknown routes, stale visits and denied
-requests can also return 404. Earlier authentication gates can refuse access
+A Station that does not serve presence returns 404. A host released before
+the `shared-task-presence` preview graduated (2026-12-21) returns 404 with
+`code: 'feature_preview_disabled'` while that preview is off. Unknown routes,
+stale visits and denied requests can also return 404. Earlier authentication gates can refuse access
 first. A full publication or exhausted lease capacity returns 429 on show.
 The service permits two live visits per person and 32 people per publication.
 Withdrawing and sharing again requires fresh consent. Restart clears all visits.
@@ -2802,10 +2804,10 @@ does not establish a joint transaction with TaskGraph.
 
 Three routes turn a done Task into one
 [Open Factory 0.2.0](https://github.com/warpdotdev/open-factory-spec/blob/b1eb020dfc8de1c475c6bfdc8d2a9b6274370785/SPEC.md)
-benchmark suite with one task (#6583). They require the default-off
-`open-factory-benchmarks` Feature Preview, and only a personal Station mounts
-them. With the preview off each answers `404` `feature_preview_disabled` with
-`previewId` and `settingsPath`. The caller must be the Station operator in person
+benchmark suite with one task (#6583). Only a personal Station mounts them. A
+host released before the `open-factory-benchmarks` Feature Preview graduated
+(2026-12-21) answers `404` `feature_preview_disabled` while that preview is
+off. The caller must be the Station operator in person
 and not a request that may be an agent's. The caller must also have the task
 family's pairing tier (read for the `GET`, operate for the `POST`s) and current
 read access to the Task. No Station Control tool names these routes. None of
@@ -2859,10 +2861,10 @@ only), `413` `task_benchmark_too_large`, and `503` `task_benchmark_unavailable`.
 ### Task benchmark runs
 
 Six routes replay a done Task's benchmark case on local models and compare the
-runs (#6583). They require both `open-factory-benchmarks` and the default-off
-`open-factory-benchmark-runs` Feature Preview, and only a personal Station
-mounts them. With either preview off, every route except cancellation answers `404` `feature_preview_disabled` with
-`previewIds` and `settingsPath`. The caller must be the Station operator in
+runs (#6583). Only a personal Station mounts them. A host released before the
+`open-factory-benchmarks` and `open-factory-benchmark-runs` Feature Previews
+graduated (2026-12-21) answers every route except cancellation with `404`
+`feature_preview_disabled` while either preview is off. The caller must be the Station operator in
 person, with current access to this Task incarnation at the level that may
 dispatch it. The engine and run lists use the task family's read tier; the
 `POST`s take operate. No Station Control tool names them. Shapes are in
@@ -2942,9 +2944,10 @@ separately from creation. If the link failed, link the PR that was created.
 
 ### Pull request references
 
-`GET /api/pull-requests/references` serves the composer's `#` menu while the
-`pull-request-references` Feature Preview is on; off, it answers the typed
-`feature_preview_disabled` 404. It takes `project` and optional `thread`, like
+`GET /api/pull-requests/references` serves the composer's `#` menu. A host
+released before the `pull-request-references` Feature Preview graduated
+(2026-12-21) answers the typed `feature_preview_disabled` 404 while that
+preview is off. It takes `project` and optional `thread`, like
 `/context`, and at most one of `q` (1–100 characters, searched by the
 provider) or `ref` (a pull request number). With neither it lists up to 50
 recent pull requests in any state; `q` returns up to 20 matches; `ref` returns
@@ -3735,14 +3738,15 @@ only that principal's callback can complete it, and it never changes the
 integration's shared `probe.authorization`. A successful first connection records
 the tool catalog Agents load that integration's tools from.
 
-With **Connected app data** enabled, `POST /integrations/:id/app-resource`
+`POST /integrations/:id/app-resource`
 takes `{action, endpoint, uri}`. Use `status` for availability or `read` for
 one JSON text resource. Both addresses must match the operator's saved
 Streamable HTTP integration. HTTPS, the same origin, a principal-owned
 account and no fallback or custom headers are required. The server derives
 the person from the request. A missing person or agent request gets 403.
-The preview returns `feature_preview_disabled` (404) while off. Older hosts
-can return a plain 404. A failed read returns 502 without remote error text.
+A host released before 2026-12-21 returns `feature_preview_disabled` (404)
+while its Connected app data preview is off. Older hosts can return a plain
+404. A failed read returns 502 without remote error text.
 Responses are private and uncached. See [SDK states](sdk.md#connected-app-data).
 
 `GET /integrations/:id/account[?projectSlug=]` returns the caller's own state:
@@ -4730,7 +4734,8 @@ out, is the
 A verified Station Owner acting in person can use `PUT /config/app` to
 change `defaultApprovalMode`, `approvalGuardian`,
 `defaultWorkspaceIsolation`, `noProjectChatFolder`, `confinedNetwork`,
-`registryTrust`, `mcpUiHost` or `chatHostImages`. A Member's request to change one of these
+`registryTrust`, `mcpUiHost`, `chatHostImages`, `chatServerLogApproval` or
+`pinnedLocalHost`. A Member's request to change one of these
 fields returns 403 `command-not-granted` with `persisted: false`. A patch
 that repeats the currently stored value can save other fields it is
 authorized to change.
@@ -7822,14 +7827,15 @@ refuses is not checked (its git origin is not fetched); it is listed in
 error. Older servers omit the field.
 
 For comparable semantic versions the catalog scan reports only newer
-versions. While the Plugin updates preview is active, enrolled installations
-use their own checks and are omitted from ordinary update results.
+versions. On a personal Station, enrolled installations use their own checks and are omitted from ordinary update results.
 
 ### Publisher updates
 
 `POST /api/plugins/:name/releases` requires a personal Station, the local
-operator, person approval and authority to choose commands. A disabled
-preview returns 404 with `feature_preview_disabled`. Send `action: "read"`
+operator, person approval and authority to choose commands. Elsewhere it
+returns 404. A host released before the Plugin updates preview graduated
+(2026-12-21) returns 404 with `feature_preview_disabled` while that preview
+is off. Send `action: "read"`
 for the current version, default, policy and review revision. Include that
 revision on every mutation. `save` accepts `defaultMode` and `policy`.
 `check` discovers the candidate. `apply` requires its exact `digest`.
@@ -11092,9 +11098,10 @@ either offer mode, final request approval, or newly added Device permissions.
 Existing operator request-time approval and explicitly promoted Device
 administrators keep their separate authority.
 
-## Enroll a local client (preview)
+## Enroll a local client
 
-With the `pinned-local-host` Feature Preview on, the Station app or CLI on
+With the default-off `pinnedLocalHost` setting on (the `pinned-local-host`
+Feature Preview until 2026-12-21), the Station app or CLI on
 the same computer obtains its credential through two public routes. Both
 are served only on the pinned TLS listener, whose port the Station writes to
 `<STATION_HOME>/runtime/host-tls.json`. The
@@ -11126,8 +11133,9 @@ Refusals are `{ error }` with one of `invalid_request` (400),
 or `enrollment_limited` (429, at most five proven reservations a minute and
 three pending; a request that proves nothing is not counted). `pinned_listener_required` (403) answers the plain listener,
 `credential_not_allowed` (403) a request that carries `Authorization`,
-`Cookie` or `Origin`, and `404` with `feature_preview_disabled` a Station
-whose preview is off. The issued credential is accepted only on the pinned
+`Cookie` or `Origin`, and `404` with `feature_preview_disabled` and
+`setting: 'pinnedLocalHost'` a Station whose private connection is off. The
+code stays for Station app and CLI releases that predate the setting. The issued credential is accepted only on the pinned
 listener; elsewhere it fails as an unknown credential.
 
 ## Decide a pending paired-device request
@@ -11209,10 +11217,11 @@ operator sign-in is configured.
 
 At `/api/environments/peers/enrollments`, GET checks this sign-in's ability to
 start a task connection (`data.canEnroll`). An operator can start one directly.
-On a personal Station with **Local task connections** enabled, a sign-in minted
-by the desktop app or local launcher can POST a destination for review. Until
-the operator approves it, status is `awaiting-owner`. A disabled preview
-answers Device requests with 404 and `feature_preview_disabled`. An ineligible
+On a personal Station, a sign-in minted by the desktop app or local launcher
+can POST a destination for review. Until the operator approves it, status is
+`awaiting-owner`. A host released before the **Local task connections**
+preview graduated (2026-12-21) answers Device requests with 404 and
+`feature_preview_disabled` while that preview is off. An ineligible
 Device cannot use an enrollment ID as a grant. The response never returns the
 exchange proof or outbound bearer. See [the SDK route and lifecycle contract](sdk.md#station-peer-enrollment)
 and [the trust boundary](../security/remote-access-threat-model.md#server-owned-station-peer-enrollment).
@@ -11244,7 +11253,7 @@ does not grant execution permission.
 ## Linked conversation history
 
 The personal [history routes](../../src-server/routes/system/linked-conversation-history.ts)
-require the **Linked conversation history** preview. Read
+are served only on personal Stations. Read
 `GET /api/auth/history-link` on the paired device. To link, use the connection
 where Tailscale verifies the account. Review the Station, device and account
 and POST the exact returned `decision` to the same path. To unlink, repeat

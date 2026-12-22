@@ -58,8 +58,10 @@ entry uses room discovery to determine whether to show a reply box.
 
 ### Let a guest show who is here
 
-On a personal Station, enable **Settings → Advanced → Feature previews →
-Shared Task presence**. Guests already reading a Task can reopen it to check
+On a personal Station, guests start hidden. Choose **Show me here** to share
+your label from a participating browser; **Hide me** ends this visit. If you
+can reply, **Show when I’m typing** is a separate choice, off each visit, and
+draft text stays private. Guests already reading a Task can reopen it to check
 availability. The [presence endpoint](../reference/api.md#shared-task-presence)
 requires direct sign-in and a matching approved browser. The account provider
 must support current session checks and session references. A personal token

@@ -210,7 +210,7 @@ describe('integration status route', () => {
   });
 
   test.each([false, true])(
-    'a GitHub login cannot prove status label access (updates enabled %s)',
+    'a GitHub login cannot prove status label access (updates served %s)',
     async (enabled) => {
       const app = route(
         createIntegrationStatusReader(

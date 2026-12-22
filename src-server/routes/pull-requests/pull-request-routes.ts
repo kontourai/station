@@ -8,7 +8,6 @@ import {
 } from '@kontourai/station-contracts/pull-request-provider';
 import { Hono } from 'hono';
 import { z } from 'zod/v3';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   PULL_REQUEST_REFERENCE_SEARCH_MAX,
   type PullRequestReferenceReads,
@@ -77,12 +76,8 @@ export function createPullRequestRoutes(
       actor: string,
     ) => Promise<void>;
     isRequestPrincipalCurrent?: (request: Request) => boolean;
-    /**
-     * The composer's `#` menu (Pull request references preview). Absent:
-     * the route is not offered.
-     */
+    /** The composer's `#` menu. Absent: the route is not offered. */
     references?: {
-      preview: FeaturePreviewSelector;
       reads: PullRequestReferenceReads;
     };
   },
@@ -273,23 +268,6 @@ export function createPullRequestRoutes(
   const references = options.references;
   if (references)
     app.get('/references', async (c) => {
-      const enabled = references.preview.select({
-        enabled: () => true,
-        disabled: () => false,
-      });
-      if (!enabled)
-        return c.json(
-          {
-            success: false,
-            error:
-              'Enable Pull request references in Settings → Advanced → Feature previews.',
-            code: 'feature_preview_disabled',
-            previewId: 'pull-request-references',
-            settingsPath:
-              '/settings?view=feature-previews&highlight=feature-previews',
-          },
-          404,
-        );
       if (!current(c))
         return c.json({ success: false, error: 'Station access changed' }, 403);
       const ref = c.req.query('ref');

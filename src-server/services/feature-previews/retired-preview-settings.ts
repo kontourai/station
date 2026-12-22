@@ -37,6 +37,7 @@ export const RETIRED_PREVIEW_SETTINGS = [
     settingKey: 'isolatedGitHubRepairs',
     previewId: 'isolated-github-repairs',
   },
+  { settingKey: 'pinnedLocalHost', previewId: 'pinned-local-host' },
 ] as const;
 
 export type RetiredPreviewSettingKey =

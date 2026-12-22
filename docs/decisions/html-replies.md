@@ -78,7 +78,7 @@ the selection changes: the selected text (at most 4,096 characters), up to 64
 characters of the page's text on each side, and the selection's box. The
 proxy and Station forward or accept a non-empty report only after the person
 has interacted with the page (`userActivation.hasBeenActive`), and Station
-checks the frame it mounted. With the Citations preview on, the transcript
+checks the frame it mounted. The transcript
 offers **Cite** for it and cites the enclosing message as a visual reply. A
 page script can forge a report once interacted with; the result only quotes
 the page's own text back, so the citation carries no authority. WebKit does not

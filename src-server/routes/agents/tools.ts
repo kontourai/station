@@ -96,7 +96,6 @@ async function readIntakeJson(c: Context): Promise<unknown> {
  * Absent in legacy/test wiring → the proxy keeps its original direct behavior.
  */
 export interface McpUiCallDeps {
-  appDataPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   authorizeOperator?: (c: Context) => Promise<void>;
   /** Injectable for local icon route tests; production defaults to Station home. */
   integrationIconAssets?: Pick<IntegrationIconAssets, 'resolve'>;
@@ -1577,24 +1576,6 @@ export function createToolRoutes(
 
   app.post('/:id/app-resource', async (c) => {
     c.header('Cache-Control', 'private, no-store');
-    const enabled = () =>
-      mcpUiCallDeps.appDataPreview?.select({
-        enabled: () => true,
-        disabled: () => false,
-      }) === true;
-    if (!enabled())
-      return c.json(
-        {
-          success: false,
-          code: 'feature_preview_disabled',
-          previewId: 'connected-app-data',
-          settingsPath:
-            '/settings?view=feature-previews&highlight=feature-previews',
-          error:
-            'Enable Connected app data in Settings → Advanced → Feature previews.',
-        },
-        404,
-      );
     const actor = accountActor(c);
     if (!actor || requestMayBeAnAgent(c.req.raw))
       return c.json(
@@ -1615,10 +1596,8 @@ export function createToolRoutes(
         actor.principalId,
         result.data,
         c.req.raw.signal,
-        enabled,
       );
-      if (!enabled() || accountActor(c)?.principalId !== actor.principalId)
-        throw new Error();
+      if (accountActor(c)?.principalId !== actor.principalId) throw new Error();
       return c.json({ success: true, data });
     } catch {
       return c.json(

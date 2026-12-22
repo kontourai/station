@@ -42,6 +42,9 @@ const fixture = await startTauriShellFixture({
     servicePort = serverPort;
     const config = join(stationHome, 'config');
     mkdirSync(config, { recursive: true, mode: 0o700 });
+    // A home whose older build turned the private connection on as the
+    // `pinned-local-host` Feature Preview: startup carries that choice into
+    // the `pinnedLocalHost` setting, so the service serves the listener.
     writeFileSync(
       join(config, 'feature-previews.json'),
       `${JSON.stringify({ 'pinned-local-host': { enabled: true } })}\n`,

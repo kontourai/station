@@ -287,8 +287,6 @@ const loadConversationTimeline = () =>
     default: ConversationTimeline,
   }));
 
-const CITATIONS_PREVIEW = 'citations';
-const ANSWER_CITATION_SOURCES: readonly CitationSource[] = ['answer'];
 const ALL_CITATION_SOURCES: readonly CitationSource[] = [
   'answer',
   'message',
@@ -905,12 +903,9 @@ function LiveConversationBody({
   // server's own refusal still stands.
   const callerAccess = conversationAccessFor(activeSession, station);
   const callerMayContinue = callerAccess?.continue !== false;
-  // The composer's `#` menu: this host's own chat in a Project, while the
-  // Pull request references preview is on. Absent, `#` stays text.
-  // The composer's `#` menu: this host's own chat, while the Pull request
-  // references preview is on. The composer builds its target.
+  // The composer's `#` menu: this host's own chat in a Project. Absent, `#`
+  // stays text. The composer builds its target.
   const pullRequestConversationId =
-    visibilityFlags.has('pull-request-references') &&
     callerMayContinue &&
     !activeSession.replay &&
     (!station || station.routeKind === 'host')
@@ -1661,23 +1656,19 @@ function LiveConversationBody({
     [activeSession.id, addEphemeralMessage],
   );
 
-  const citationsPreview = visibilityFlags.has(CITATIONS_PREVIEW);
-  const citationSources = citationsPreview
-    ? ALL_CITATION_SOURCES
-    : ANSWER_CITATION_SOURCES;
   const insertCitation = chatInput.insertCitation;
   const openCitationId = useOpenCitationEditor(activeSession.id);
   const updateCitation = chatInput.updateCitation;
   const citationEditor = useMemo(
     () => ({
       openId: openCitationId,
-      comments: citationsPreview,
+      comments: true,
       onOpen: (citationId: string) =>
         citationEditorStore.open(activeSession.id, citationId),
       onClose: () => citationEditorStore.close(),
       onSave: updateCitation,
     }),
-    [activeSession.id, citationsPreview, openCitationId, updateCitation],
+    [activeSession.id, openCitationId, updateCitation],
   );
   const citeMessage = useCallback(
     (citation: SavedCitation, via: CiteVia) => {
@@ -1685,17 +1676,12 @@ function LiveConversationBody({
       // on a phone that raises the keyboard.
       Promise.resolve(insertCitation(citation, { focus: true }))
         .then(() => {
-          if (citationsPreview && via === 'pointer')
+          if (via === 'pointer')
             citationEditorStore.open(activeSession.id, citation.id);
         })
         .catch(surfaceRecoveryFailure);
     },
-    [
-      activeSession.id,
-      citationsPreview,
-      insertCitation,
-      surfaceRecoveryFailure,
-    ],
+    [activeSession.id, insertCitation, surfaceRecoveryFailure],
   );
   const newChatFromMessage = useCallback(
     (text: string) => {
@@ -2575,8 +2561,8 @@ function LiveConversationBody({
               accountableHuman,
               owner,
               onCite: citeMessage,
-              citationSources,
-              citationPhoneOffers: citationsPreview,
+              citationSources: ALL_CITATION_SOURCES,
+              citationPhoneOffers: true,
               onForkFromTurn: forkFromTurn,
               onNewChatFromMessage: onNewChat ? newChatFromMessage : undefined,
               onResendFromMessage: resendFromMessage,
@@ -3520,7 +3506,7 @@ function LiveConversationBody({
               unavailable={() => null}
             />
           ) : null}
-          {citationsPreview && <CitationPill />}
+          <CitationPill />
           {chatInput.quotes.some(isAttachedQuote) && (
             <LazyBoundary
               load={loadSourceQuoteDrafts}

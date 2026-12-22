@@ -181,6 +181,8 @@ const STATION_SAFETY_KEYS = [
   'githubAutomationObservations',
   'githubAutomationTasks',
   'isolatedGitHubRepairs',
+  // Opens the private listener for the Station app and CLI on this computer.
+  'pinnedLocalHost',
 ] satisfies readonly (keyof AppConfig)[];
 
 /**

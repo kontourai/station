@@ -37,13 +37,13 @@ not establish that the action will succeed. **Failed** includes the failure;
 **Not configured** and **Not available yet** identify different next steps.
 The GitHub check sees the host's `gh` sign-in. It cannot verify repository
 permissions. Changing a Task does not update or close the GitHub issue.
-With **GitHub Task updates** enabled, the operator can
+On a personal Station, the operator can
 [review an update](../user/getting-started.md#send-an-update-to-github)
 from a linked Task. The account and issue are checked again before sending.
 
 Discord gateway state and webhook configuration do not prove delivery.
-Slack is unavailable. With [Jira and Linear](../user/getting-started.md#connect-jira-cloud-or-linear)
-enabled, the Station-wide probe reports **Unverified**. Select the provider
+Slack is unavailable. On a personal Station, the [Jira and Linear](../user/getting-started.md#connect-jira-cloud-or-linear)
+Station-wide probe reports **Unverified**. Select the provider
 in **Project → Tasks → Trackers** to verify your login and board. Check
 the destination and each proposed action on the linked Task. A pasted URL
 gives Station no access to the linked tracker. Status alone grants no permissions. See the [API reference](../reference/api.md#integration-capability-status-and-task-write-back).
@@ -432,9 +432,8 @@ approval of that request supersedes the unsaved grant. Nothing needs removing
 on the computer. A phone's first Station, including a plain-HTTP loopback
 address, saves its approved access even though saving it selects that Station.
 
-On the sending Station, operators can choose either or both requests. To
-use a normal sign-in on that computer, enable **Local task connections** in
-**Settings → Advanced → Feature previews** on a personal Station. Open
+On the sending Station, operators can choose either or both requests. On a
+personal Station, a normal sign-in on that computer can also do this: open
 Station in the desktop app or start a browser with `station open`. Other
 sign-ins can still connect their own device.
 
@@ -484,8 +483,8 @@ To end a task connection, check both Stations.
   the **Incoming Station** entry and choose **Change access → Revoke access**.
   This stops future use of that grant. If you see a message to ask the
   operator, have them revoke it on this Station.
-- On the **sender**, the operator can choose **Manage Station → Other
-  Stations → Remove** with **Local task connections** enabled. Check the name
+- On the **sender** (a personal Station), the operator can choose **Manage
+  Station → Other Stations → Remove**. Check the name
   and address before confirming. This forgets the stored credential here.
   The receiver's grant, saved SSH profile and this device's own sign-in
   are separate.
@@ -2648,8 +2647,7 @@ shows **Needs your review** in **Customize → Tools**. Choose **Keep these
 settings** or **Use Station defaults**; either records a receipt with your
 name.
 
-Enable **Content trust settings** under **Settings → Advanced → Feature previews**,
-then open a server in **Customize → Tools** to change its classification,
+Open a server in **Customize → Tools** to change its classification,
 default, individual tool permissions, and read-only hints. The panel shows
 the recorded change history. For a writable integration, you can also save
 `contentTrust: "untrusted"` through the operator-gated `PUT /api/integrations/:id`

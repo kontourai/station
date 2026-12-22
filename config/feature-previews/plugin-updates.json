@@ -1,7 +1,0 @@
-{
-  "owner": "@briananderson1222",
-  "introducedAt": "2026-12-16",
-  "reviewBy": "2027-01-30",
-  "promotionCriteria": "Verify opt-in signed updates from Apps and unattended checks, disabled and offline behavior, permission refusals, deadline holds, retained code recovery and network and disk costs on supported hosts.",
-  "extensions": []
-}

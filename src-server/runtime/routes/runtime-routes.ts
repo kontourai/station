@@ -5182,14 +5182,17 @@ export function configureRuntimeRoutes(
         resolveRequestPrincipal: resolveOrchestrationRequestPrincipal,
         deploymentAuthentication: context.deploymentAuthentication,
         store: context.orchestrationEventStore,
-        preview: context.featurePreviews.bind({
-          id: 'linked-conversation-history',
-          label: 'Linked conversation history',
-          description:
-            'Read personal chats on the same device over direct and Tailscale connections.',
-        }),
       }),
     );
+    // Graduated 2026-12-21. History and Station offer Linked history only
+    // while this entry reads as on, so it is kept only where the routes serve.
+    context.featurePreviews.keepGraduated({
+      id: 'linked-conversation-history',
+      label: 'Linked conversation history',
+      description:
+        'Now part of Station on personal Stations. This switch can no longer be changed.',
+      enabled: () => true,
+    });
   }
   context.app.route(
     '/api/secret-bindings',
@@ -5227,6 +5230,21 @@ export function configureRuntimeRoutes(
         describe: context.describePluginAgentEngineChoice,
       }
     : undefined;
+  // Plugin updates (graduated 2026-12-21) check only apps a person chose to
+  // follow, and only on personal Stations. A plugin's Updates panel shows
+  // only while this entry reads as on, so it is kept only where they serve.
+  const pluginRolloutsServed =
+    !hostedTenantRegistry &&
+    !isHostedTenantExecutionRequired() &&
+    Boolean(context.timers);
+  if (pluginRolloutsServed)
+    context.featurePreviews.keepGraduated({
+      id: 'plugin-updates',
+      label: 'Plugin updates',
+      description:
+        'Now part of Station on personal Stations. This switch can no longer be changed.',
+      enabled: () => true,
+    });
   context.app.route(
     '/api/plugins',
     createPluginRoutes(
@@ -5235,16 +5253,8 @@ export function configureRuntimeRoutes(
       context.eventBus,
       {
         rollouts:
-          !hostedTenantRegistry &&
-          !isHostedTenantExecutionRequired() &&
-          context.timers
+          pluginRolloutsServed && context.timers
             ? {
-                preview: context.featurePreviews.bind({
-                  id: 'plugin-updates',
-                  label: 'Plugin updates',
-                  description:
-                    'Choose signed publisher updates, pin versions and check automations before replacing an app.',
-                }),
                 timers: context.timers,
                 busy: () =>
                   context.orchestrationService.listActiveTurnThreadIds()
@@ -5833,40 +5843,40 @@ export function configureRuntimeRoutes(
     operatorDeviceViewRequests.add(request);
     return true;
   };
-  const githubUpdates =
+  // Issue write-back (GitHub Task updates, Jira and Linear) uses the host's
+  // own logins and keeps its history in the orchestration event store, so a
+  // hosted Station never serves it. Both graduated from Feature Previews on
+  // 2026-12-21; each send is still reviewed by the operator in person.
+  const taskWriteBackServed =
     !hostedTenantRegistry &&
     !isHostedTenantExecutionRequired() &&
-    context.orchestrationEventStore
-      ? context.featurePreviews.bind({
-          id: 'github-task-updates',
-          label: 'GitHub Task updates',
-          description:
-            'Review and send an individual comment or status label change from a linked Task with this Station’s GitHub login.',
-        })
-      : undefined;
-  const githubUpdatesEnabled = () =>
-    githubUpdates?.select({ enabled: () => true, disabled: () => false }) ===
-    true;
+    Boolean(context.orchestrationEventStore);
+  if (taskWriteBackServed) {
+    // This Station's clients show the Task controls only while these entries
+    // read as on, so they are kept only where the routes serve.
+    context.featurePreviews.keepGraduated({
+      id: 'github-task-updates',
+      label: 'GitHub Task updates',
+      description:
+        'Now part of Station on personal Stations. This switch can no longer be changed.',
+      enabled: () => true,
+    });
+    context.featurePreviews.keepGraduated({
+      id: 'tracker-issues',
+      label: 'Jira and Linear',
+      description:
+        'Now part of Station on personal Stations. This switch can no longer be changed.',
+      enabled: () => true,
+    });
+  }
+  const githubUpdatesEnabled = () => taskWriteBackServed;
   const repositoryAuthDetails = context.featurePreviews.bind({
     id: 'repository-auth-details',
     label: 'Repository sign-in details',
     description:
       'Show the Station’s GitHub CLI sign-in and scopes. Repository access remains unchecked.',
   });
-  const trackerPreview =
-    !hostedTenantRegistry &&
-    !isHostedTenantExecutionRequired() &&
-    context.orchestrationEventStore
-      ? context.featurePreviews.bind({
-          id: 'tracker-issues',
-          label: 'Jira and Linear',
-          description:
-            'Connect a board in Project Tasks. Review each comment or status change before sending.',
-        })
-      : undefined;
-  const trackerEnabled = () =>
-    trackerPreview?.select({ enabled: () => true, disabled: () => false }) ??
-    false;
+  const trackerEnabled = () => taskWriteBackServed;
   const trackerAllowed = (request: Request) =>
     trackerEnabled() &&
     isOperatorInPersonNotAgent(request) &&
@@ -6734,12 +6744,6 @@ export function configureRuntimeRoutes(
     // full `initialize()` — re-running init re-binds the HTTP + voice-WS ports
     // (EADDRINUSE → uncaughtException → the server shuts itself down).
     createToolRoutes(context.mcpService, context.reloadAgents, {
-      appDataPreview: context.featurePreviews.bind({
-        id: 'connected-app-data',
-        label: 'Connected app data',
-        description:
-          'Let trusted apps read private JSON from selected MCP sources using your account. Refreshes contact the source.',
-      }),
       authorizeOperator: authorizeIntegrationOperator,
       integrationIconAssets: new IntegrationIconAssets(
         context.configLoader.getProjectHomeDir(),
@@ -7529,26 +7533,35 @@ export function configureRuntimeRoutes(
       }),
     );
   }
-  // #6583: a done Task as an Open Factory 0.2.0 benchmark case, behind the
-  // `open-factory-benchmarks` Feature Preview. Personal mode only: hosted
-  // mode neither binds the preview nor mounts the routes. The routes write
-  // nothing and start nothing; the starting commit is read from the Task's
-  // own worktree record, never from a checkout's current HEAD.
+  // #6583: a done Task as an Open Factory 0.2.0 benchmark case. Personal
+  // mode only: hosted mode mounts neither these routes nor the replay
+  // routes. The case routes write nothing and start nothing; the starting
+  // commit is read from the Task's own worktree record, never from a
+  // checkout's current HEAD.
   if (
     hostedTenantRegistry === undefined &&
     !isHostedTenantExecutionRequired()
   ) {
-    const openFactoryBenchmarksPreview = context.featurePreviews.bind({
-      // A literal, as docs:feature-previews:check reads it.
+    // Graduated 2026-12-21. Task Plan offers Benchmark case, and Run on
+    // models, only while these entries read as on, so they are kept only
+    // where the routes serve.
+    context.featurePreviews.keepGraduated({
       id: 'open-factory-benchmarks',
       label: 'Open Factory benchmarks',
       description:
-        'Save a done Task as an Open Factory benchmark case you review before download, and check benchmark files. Nothing runs.',
+        'Now part of Station on personal Stations. This switch can no longer be changed.',
+      enabled: () => true,
+    });
+    context.featurePreviews.keepGraduated({
+      id: 'open-factory-benchmark-runs',
+      label: 'Open Factory benchmark runs',
+      description:
+        'Now part of Station on personal Stations. This switch can no longer be changed.',
+      enabled: () => true,
     });
     context.app.route(
       '/api/tasks',
       createTaskBenchmarkRoutes({
-        preview: openFactoryBenchmarksPreview,
         readTask: (taskId) => context.taskGraphService.readTaskView(taskId),
         readTaskWorktree: (task) =>
           context.taskGraphService.readTaskWorktree(task.id),
@@ -7595,23 +7608,15 @@ export function configureRuntimeRoutes(
         logger: context.logger,
       }),
     );
-    // #6583, second slice: replaying the case on several local models,
-    // behind its own preview. Each arm is a new chat in its own worktree at
-    // the Task's recorded starting commit; the person who starts a run must
-    // be able to dispatch this Task, as for resume.
-    const openFactoryBenchmarkRunsPreview = context.featurePreviews.bind({
-      // A literal, as docs:feature-previews:check reads it.
-      id: 'open-factory-benchmark-runs',
-      label: 'Open Factory benchmark runs',
-      description:
-        'Run a done Task’s pinned benchmark case on several local models you map, each in a new worktree at its starting commit, and compare the runs. Each run is a chat that may use provider credits.',
-    });
+    // #6583, second slice: replaying the case on several local models. Each
+    // arm is a new chat in its own worktree at the Task's recorded starting
+    // commit, started only after the operator reviews the plan and confirms
+    // its possible cost; the person who starts a run must be able to
+    // dispatch this Task, as for resume.
     context.app.route(
       '/api/tasks',
       createTaskBenchmarkReplayRoutes(
         composeTaskBenchmarkReplayRouteDeps({
-          casePreview: openFactoryBenchmarksPreview,
-          runPreview: openFactoryBenchmarkRunsPreview,
           homeDir: context.configLoader.getProjectHomeDir(),
           taskGraphService: context.taskGraphService,
           projectService: context.projectService,
@@ -11943,18 +11948,10 @@ export function configureRuntimeRoutes(
       context.deploymentAuthentication &&
       !isHostedTenantExecutionRequired()
     ) {
-      const preview = context.featurePreviews.bind({
-        id: 'shared-task-presence',
-        label: 'Shared Task presence',
-        description:
-          'Let guests choose to show when they are here. Other members see a participant label while the Task is open.',
-      });
+      // Graduated from the `shared-task-presence` preview on 2026-12-21.
+      // Guests still start hidden and choose to show themselves.
       const host = createSharedTaskPresence({
-        enabled: () =>
-          !isHostedTenantExecutionRequired() &&
-          preview.select({ enabled: () => true, disabled: () => false }),
-        generation: () =>
-          context.featurePreviews.generation('shared-task-presence'),
+        enabled: () => !isHostedTenantExecutionRequired(),
         owners: {
           accounts: context.deploymentAuthentication.service,
           pairing: context.environmentSecurityService.devicePairing,
@@ -11970,14 +11967,10 @@ export function configureRuntimeRoutes(
             },
           ),
       });
-      const unsubscribe = context.featurePreviews.subscribe((id) => {
-        if (id === 'shared-task-presence') host.refresh();
-      });
       const leave = context.projectMembership.subscribe(() => host.refresh());
       registerConversationDeliveryShutdown(context.orchestrationService, {
         name: 'sharedTaskPresence',
         stop() {
-          unsubscribe();
           leave();
           host.stop();
         },
@@ -12203,9 +12196,17 @@ export function configureRuntimeRoutes(
   }
 
   // #6582: what a Project's factory.yaml declares, read only on request.
-  // Personal Stations only: it reads the host checkout. Bound at composition
-  // so the preview is offered before it is enabled; the route selects first.
+  // Personal Stations only: it reads the host checkout.
   if (!isHostedTenantExecutionRequired()) {
+    // Graduated 2026-12-21. Project settings shows its Factory section only
+    // while this entry reads as on, so it is kept only where the route serves.
+    context.featurePreviews.keepGraduated({
+      id: 'open-factory-inspection',
+      label: 'Open Factory inspection',
+      description:
+        'Now part of Station on personal Stations. This switch can no longer be changed.',
+      enabled: () => true,
+    });
     const openFactoryReader = createProjectOpenFactoryReader();
     const openFactoryResolver =
       contributionResolution.resolver as ProjectResourceResolver;
@@ -12219,12 +12220,6 @@ export function configureRuntimeRoutes(
     context.app.route(
       '/api/projects',
       createProjectOpenFactoryRoutes({
-        preview: context.featurePreviews.bind({
-          id: 'open-factory-inspection',
-          label: 'Open Factory inspection',
-          description:
-            "Show what a Project's factory.yaml declares in its settings: workers, workflow, triggers and requested access. Station reads it only when asked and never runs it.",
-        }),
         authorize: async (request, slug) => {
           if (isStationInternalRequest(request)) return undefined;
           const projectId = projectIdFor(slug);
@@ -14197,15 +14192,7 @@ export function configureRuntimeRoutes(
       {
         guides: reviewGuides,
         workspaceEnabled: pullRequestWorkspaceEnabled,
-        references: {
-          preview: context.featurePreviews.bind({
-            id: 'pull-request-references',
-            label: 'Pull request references',
-            description:
-              "Type # in a chat reply to find a pull request, add a link to it and link it to the chat. Each search reads the repository's forge.",
-          }),
-          reads: new PullRequestReferenceReads(),
-        },
+        references: { reads: new PullRequestReferenceReads() },
         linkOpened: async (request, thread, identity, actor) => {
           const conversationId = conversationIdForResolution(thread) ?? thread;
           await conversationPullRequestLinks.link(
@@ -14321,12 +14308,6 @@ export function configureRuntimeRoutes(
       peerReadiness,
       !hostedTenantRegistry && !isHostedTenantExecutionRequired()
         ? new PeerEnrollmentReview(
-            context.featurePreviews.bind({
-              id: 'owner-task-connections',
-              label: 'Local task connections',
-              description:
-                'Review a new task destination in the desktop app or local browser before requesting access.',
-            }),
             context.consentChannel,
             context.environmentSecurityService,
             hostname(),
@@ -15085,7 +15066,7 @@ export function configureRuntimeRoutes(
     createWorkItemRoutes(workItemProviderService, {
       githubIssueImport,
       tracker:
-        trackerPreview &&
+        taskWriteBackServed &&
         projectTaskRoomRuntime &&
         context.orchestrationEventStore
           ? {
@@ -17290,16 +17271,19 @@ export function configureRuntimeRoutes(
       }),
     );
   }
-  // #6584: run a supported Open Factory Blueprint from a Project checkout,
-  // behind the off-by-default `open-factory-runs` preview. Personal Stations
-  // only: the run store, Tasks and checkouts are personal-home owners.
+  // #6584: run a supported Open Factory Blueprint from a Project checkout.
+  // Personal Stations only: the run store, Tasks and checkouts are
+  // personal-home owners.
   if (!isHostedTenantExecutionRequired()) {
-    const openFactoryRunsPreview = context.featurePreviews.bind({
-      // A literal, as docs:feature-previews:check reads it.
+    // Graduated 2026-12-21. Project settings shows Factory runs, and a Task
+    // its run panel, only while this entry reads as on, so it is kept only
+    // where the routes serve.
+    context.featurePreviews.keepGraduated({
       id: 'open-factory-runs',
       label: 'Open Factory runs',
       description:
-        "Review and run a supported Open Factory Blueprint from a Project's checkout on Station's read-only review host, with human checkpoints only the operator can answer. No model runs.",
+        'Now part of Station on personal Stations. This switch can no longer be changed.',
+      enabled: () => true,
     });
     // The run routes read and update Tasks outside /api/tasks/*. Bind the
     // same request authority used by Task reads before resolving access.
@@ -17314,11 +17298,6 @@ export function configureRuntimeRoutes(
           taskGraph: context.taskGraphService,
           logger: context.logger,
         }),
-        enabled: () =>
-          openFactoryRunsPreview.select({
-            enabled: () => true,
-            disabled: () => false,
-          }),
         operator: automationOperator,
         principalCurrent: (request) =>
           isRuntimeRequestPrincipalCurrent(

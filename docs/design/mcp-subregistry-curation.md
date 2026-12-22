@@ -421,6 +421,6 @@ checks newer state and stale grants is follow-up work, not an available command.
   conversation's mark.
 - **Earlier turns.** Covered: a conversation stays marked until a person
   clears it (above).
-- **Settings UI.** The Content trust settings Feature Preview exposes the
-  classification, permissions, hint trust, and receipts in Customize ›
-  Tools. The operator API remains available independently of the preview.
+- **Settings UI.** Customize › Tools shows the classification,
+  permissions, hint trust, and receipts for each server. The operator API
+  accepts the same changes.

@@ -217,6 +217,17 @@ export interface AppConfig {
    */
   chatServerLogApproval?: boolean;
   /**
+   * #6019: the private connection for the Station app and CLI on this
+   * computer, an encrypted listener on `127.0.0.1` whose certificate chains
+   * to an identity key kept in the Station home. **Default off**, and only
+   * the operator in person may change it. Turning it on creates the identity
+   * key and binds one more local port; turning it off closes the listener
+   * and blocks new sign-ins through `station open` once the home has an
+   * identity. Personal Stations only. Replaced the `pinned-local-host`
+   * Feature Preview; a saved preview choice of on carries over once.
+   */
+  pinnedLocalHost?: boolean;
+  /**
    * #4769: the network a confined session may reach. Absent or `full`: open,
    * as before. `restricted`: every start that requires confinement reaches
    * only Station's loopback egress broker, which admits the engine's own

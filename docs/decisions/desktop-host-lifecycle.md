@@ -268,8 +268,8 @@ verifies its backend: the app talks only to a TLS listener whose certificate
 chains to an identity key in the owner-only Station home, which answers the
 prior failed designs that #212 recorded under
 [#566](https://github.com/kontourai/station/issues/566). The owner had it built
-behind the `pinned-local-host` Feature Preview, which is off by default: the
-host side in #6683, L10's connection in #6689, its sockets, uploads and
+behind the `pinned-local-host` Feature Preview, which is off by default (since
+2026-12-21 the default-off `pinnedLocalHost` setting): the host side in #6683, L10's connection in #6689, its sockets, uploads and
 connection check in #6698, and the CLI in #6711.
 
 **Still open.** The design is not approved as the default. That waits on the
@@ -357,8 +357,9 @@ opting in through Settings or the tray.
 
 - [#6019](https://github.com/kontourai/station/issues/6019): credential
   provisioning security design (L9), including the single-use mint for a
-  service already running (L10). Its design is built behind the
-  `pinned-local-host` preview, which unblocks L10. It still blocks the
+  service already running (L10). Its design is built behind the default-off
+  `pinnedLocalHost` setting (formerly the `pinned-local-host` preview), which
+  unblocks L10. It still blocks the
   background option in #6020 and the app's connection in #6021 and #6022.
 - [#6020](https://github.com/kontourai/station/issues/6020): first-run
   connect flow and **Add Station → On this computer** (L1, L2, L10's UX).

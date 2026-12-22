@@ -322,6 +322,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'shared-answers': 'station',
   'github-automations': 'station',
   'plugin-visibility': 'station',
+  'private-local-connection': 'station',
   'host-runtime': 'informational',
   'diagnostics-bundle': 'informational',
   'diagnostics-troubleshoot': 'informational',

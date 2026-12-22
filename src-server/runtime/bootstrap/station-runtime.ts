@@ -2406,24 +2406,7 @@ export class StationRuntime {
             disabled: () => false,
           }),
         );
-        // #6019: the listener reads this at every check (every 5 s) and on
-        // every request, so turning the preview off closes it within one.
-        const pinnedLocalHostPreview = this.featurePreviews.bind({
-          id: 'pinned-local-host',
-          label: 'Private connection for the Station app',
-          description:
-            'Let the Station app and CLI on this computer connect over an encrypted local listener that proves it is this Station, and sign in by proving access to your Station home.',
-        });
-        const pinnedHostListener = pinnedHostListenerFor(this.configLoader);
-        pinnedHostListener.bindLog((message, detail) =>
-          this.logger.warn(message, detail),
-        );
-        pinnedHostListener.setPreview(() =>
-          pinnedLocalHostPreview.select({
-            enabled: () => true,
-            disabled: () => false,
-          }),
-        );
+        this.composePinnedLocalHost();
         this.reviewedTariffsPreview = this.featurePreviews.bind({
           id: 'reviewed-usage-tariffs',
           label: 'Reviewed tariff sources',
@@ -5468,7 +5451,7 @@ export class StationRuntime {
                 { error },
               );
             });
-            // Six previews retired on 2026-12-21 became default-off
+            // Previews retired on 2026-12-21 became default-off
             // settings; a saved on choice carries into each. An unreadable
             // preview file leaves them off.
             await liftRetiredPreviewChoices(
@@ -7081,6 +7064,22 @@ export class StationRuntime {
   }
 
   /**
+   * #6019: the private connection for the Station app and CLI. The listener
+   * reads the `pinnedLocalHost` setting at every check (every 5 s) and on
+   * every request, so turning it off closes the listener within one. It
+   * replaced the `pinned-local-host` Feature Preview on 2026-12-21; startup
+   * carries a saved choice of on into the setting
+   * (`liftRetiredPreviewChoices`). An unreadable `app.json` reads as off.
+   */
+  private composePinnedLocalHost(): void {
+    const listener = pinnedHostListenerFor(this.configLoader);
+    listener.bindLog((message, detail) => this.logger.warn(message, detail));
+    listener.setSwitch(
+      () => this.configLoader.readAppConfigSync().pinnedLocalHost === true,
+    );
+  }
+
+  /**
    * #4303: member passkeys for local accounts. One selector, read by the
    * local-account provider on every passkey request and by its descriptor on
    * every sign-in page load. Bound whether or not local accounts are on, so
@@ -7184,7 +7183,7 @@ export class StationRuntime {
   /**
    * #6019: where the pinned local listener is and which identity it proves,
    * for the readiness line a supervising desktop app reads. Absent while the
-   * `pinned-local-host` preview is off or the listener is not up.
+   * `pinnedLocalHost` setting is off or the listener is not up.
    */
   pinnedLocalHostEndpoint(): { tlsPort: number; pin: string } | undefined {
     const listener = pinnedHostListenerFor(this.configLoader);

@@ -3542,22 +3542,14 @@ function pullRequestWatchScreens(): Screen[] {
   );
 }
 
-function taskBenchmarkScreens(enabled = true, replay = false): Screen[] {
+function taskBenchmarkScreens(replay = false): Screen[] {
   return (['dark', 'light'] as const).flatMap((theme) =>
     [DESKTOP, MOBILE].map((viewport): Screen => {
       const form = viewport.width === DESKTOP.width ? 'desktop' : 'mobile';
-      const variant = replay
-        ? `replay-${theme}`
-        : enabled
-          ? theme
-          : `off-${theme}`;
+      const variant = replay ? `replay-${theme}` : theme;
       const slug = `gallery-benchmark-${variant}-${form}`;
       const api = resolveE2EApiBase();
-      const previewUrl = `${api}/api/feature-previews/open-factory-benchmarks`;
       let request: ReturnType<typeof createAuthenticatedE2ERequest>;
-      let previous: boolean | undefined;
-      const replayUrl = `${api}/api/feature-previews/open-factory-benchmark-runs`;
-      let priorReplay: boolean | undefined;
       let removeEngines: (() => Promise<void>) | undefined;
       let projectCreated = false;
       const screen: Screen = {
@@ -3568,25 +3560,6 @@ function taskBenchmarkScreens(enabled = true, replay = false): Screen[] {
         captureTheme: theme,
         async beforeGoto(page) {
           request = createAuthenticatedE2ERequest(page.request);
-          const previews = await request.get(`${api}/api/feature-previews`);
-          expect(previews.ok()).toBe(true);
-          const all = (await previews.json()).data;
-          const entry = all.find(
-            (item: { id: string }) => item.id === 'open-factory-benchmarks',
-          );
-          expect(entry).toBeDefined();
-          previous = entry.enabled;
-          const runEntry = all.find(
-            (item: { id: string }) => item.id === 'open-factory-benchmark-runs',
-          );
-          expect(runEntry).toBeDefined();
-          priorReplay = runEntry.enabled;
-          expect(
-            (await request.put(replayUrl, { data: { enabled: replay } })).ok(),
-          ).toBe(true);
-          expect(
-            (await request.put(previewUrl, { data: { enabled } })).ok(),
-          ).toBe(true);
           const project = await request.post(`${api}/api/projects`, {
             data: { name: slug, slug },
           });
@@ -3633,10 +3606,6 @@ function taskBenchmarkScreens(enabled = true, replay = false): Screen[] {
           await expect(
             page.getByRole('tabpanel', { name: 'Plan' }),
           ).toBeVisible();
-          if (!enabled) {
-            await expect(panel).toHaveCount(0);
-            return;
-          }
           await panel
             .getByRole('button', { name: 'Create benchmark case' })
             .click();
@@ -3683,7 +3652,6 @@ function taskBenchmarkScreens(enabled = true, replay = false): Screen[] {
             ).toBe(true);
             return;
           }
-          await expect(setup).toHaveCount(0);
           const files = [];
           for (const name of ['suite.yaml', 'prevent-duplicate-charges.yaml']) {
             // Bound both the browser event and the write to disk. A stalled
@@ -3748,20 +3716,6 @@ function taskBenchmarkScreens(enabled = true, replay = false): Screen[] {
               ).toBe(true);
           } finally {
             await removeEngines?.();
-            if (priorReplay !== undefined)
-              expect(
-                (
-                  await request.put(replayUrl, {
-                    data: { enabled: priorReplay },
-                  })
-                ).ok(),
-              ).toBe(true);
-            if (previous !== undefined)
-              expect(
-                (
-                  await request.put(previewUrl, { data: { enabled: previous } })
-                ).ok(),
-              ).toBe(true);
           }
         },
       };
@@ -7902,160 +7856,107 @@ const PROJECT_SETTINGS_DESKTOP_PAGE = { width: 1440, height: 2500 } as const;
 const PROJECT_SETTINGS_PHONE_PAGE = { width: 390, height: 1200 } as const;
 
 function projectFactoryScreens(): Screen[] {
-  return ([false, true] as const).flatMap((enabled) =>
-    (['dark', 'light'] as const).flatMap((theme) =>
-      [DESKTOP, MOBILE].map((viewport): Screen => {
-        const size = viewport === MOBILE ? 'mobile' : 'desktop';
-        const name = `project-factory-${enabled ? '' : 'off-'}${theme}-${size}`;
-        const slug = `gallery-${name}`;
-        const api = resolveE2EApiBase();
-        const preview = 'open-factory-inspection';
-        const setting = `${api}/api/feature-previews/${preview}`;
-        let request: ReturnType<typeof createAuthenticatedE2ERequest>;
-        let previous: boolean | undefined;
-        let created = false;
-        let reads = 0;
-        let stopCounting: (() => void) | undefined;
-        const countRead = (req: { url(): string }) => {
-          if (
-            new URL(req.url()).pathname === `/api/projects/${slug}/open-factory`
-          )
-            reads++;
-        };
-        return {
-          name,
-          title: `Project Factory inspection ${enabled ? 'on' : 'off'} — ${theme}, ${viewport.width}px`,
-          path: `/projects/${slug}/edit?section=open-factory`,
-          viewport,
-          captureTheme: theme,
-          async beforeGoto(page) {
-            reads = 0;
-            page.on('request', countRead);
-            stopCounting = () => page.off('request', countRead);
-            request = createAuthenticatedE2ERequest(page.request);
-            const previews = await request.get(`${api}/api/feature-previews`);
-            expect(previews.ok()).toBe(true);
-            const entry = (await previews.json()).data.find(
-              (item: { id: string }) => item.id === preview,
-            );
-            expect(entry).toBeDefined();
-            previous = entry.enabled;
+  return (['dark', 'light'] as const).flatMap((theme) =>
+    [DESKTOP, MOBILE].map((viewport): Screen => {
+      const size = viewport === MOBILE ? 'mobile' : 'desktop';
+      const name = `project-factory-${theme}-${size}`;
+      const slug = `gallery-${name}`;
+      const api = resolveE2EApiBase();
+      let request: ReturnType<typeof createAuthenticatedE2ERequest>;
+      let created = false;
+      let reads = 0;
+      let stopCounting: (() => void) | undefined;
+      const countRead = (req: { url(): string }) => {
+        if (
+          new URL(req.url()).pathname === `/api/projects/${slug}/open-factory`
+        )
+          reads++;
+      };
+      return {
+        name,
+        title: `Project Factory inspection — ${theme}, ${viewport.width}px`,
+        path: `/projects/${slug}/edit?section=open-factory`,
+        viewport,
+        captureTheme: theme,
+        async beforeGoto(page) {
+          reads = 0;
+          page.on('request', countRead);
+          stopCounting = () => page.off('request', countRead);
+          request = createAuthenticatedE2ERequest(page.request);
+          const workingDirectory = test.info().outputPath(slug);
+          mkdirSync(join(workingDirectory, 'workers/foreman'), {
+            recursive: true,
+          });
+          copyFileSync(
+            new URL('../factory.yaml', import.meta.url),
+            join(workingDirectory, 'factory.yaml'),
+          );
+          copyFileSync(
+            new URL('../workers/foreman/worker.md', import.meta.url),
+            join(workingDirectory, 'workers/foreman/worker.md'),
+          );
+          const project = await request.post(`${api}/api/projects`, {
+            data: { name: 'Station review', slug, workingDirectory },
+          });
+          expect(project.ok()).toBe(true);
+          created = true;
+        },
+        async afterGoto(page) {
+          const section = page.locator('#section-open-factory');
+          const inspect = section.getByRole('button', {
+            name: 'Inspect factory.yaml',
+          });
+          await expect(inspect).toBeVisible();
+          expect(reads).toBe(0);
+          await inspect.click();
+          await expect(
+            section.getByText('Station change review', { exact: true }),
+          ).toBeVisible();
+          await expect(
+            section.getByText('Complete', { exact: true }),
+          ).toBeVisible();
+          await expect(
+            section
+              .getByRole('list', { name: 'Stages' })
+              .locator('.open-factory__stage-name'),
+          ).toHaveText([
+            'Scope the change',
+            'Inspect the diff and evidence',
+            'Report the decision',
+          ]);
+          await expect(
+            section.getByText('maintainer_decision', { exact: true }),
+          ).toBeVisible();
+          await expect(
+            section.getByRole('button', { name: 'Show names and commands' }),
+          ).toHaveAttribute('aria-expanded', 'false');
+          await expect(
+            section.getByText('kontourai/station', { exact: true }),
+          ).toHaveCount(0);
+          expect(reads).toBe(1);
+        },
+        async cleanup() {
+          stopCounting?.();
+          if (created) {
             expect(
-              (await request.put(setting, { data: { enabled } })).ok(),
+              (await request.delete(`${api}/api/projects/${slug}`)).ok(),
             ).toBe(true);
-            const workingDirectory = test.info().outputPath(slug);
-            mkdirSync(join(workingDirectory, 'workers/foreman'), {
-              recursive: true,
-            });
-            copyFileSync(
-              new URL('../factory.yaml', import.meta.url),
-              join(workingDirectory, 'factory.yaml'),
-            );
-            copyFileSync(
-              new URL('../workers/foreman/worker.md', import.meta.url),
-              join(workingDirectory, 'workers/foreman/worker.md'),
-            );
-            const project = await request.post(`${api}/api/projects`, {
-              data: { name: 'Station review', slug, workingDirectory },
-            });
-            expect(project.ok()).toBe(true);
-            created = true;
-            if (!enabled) {
-              const denied = await request.get(
-                `${api}/api/projects/${slug}/open-factory`,
-              );
-              expect(denied.status()).toBe(404);
-              expect(await denied.json()).toMatchObject({
-                code: 'feature_preview_disabled',
-              });
-            }
-          },
-          async afterGoto(page) {
-            const section = page.locator('#section-open-factory');
-            if (!enabled) {
-              await expect(
-                page.getByText('Factory inspection is off', { exact: true }),
-              ).toBeVisible();
-              await expect(
-                page.getByRole('button', {
-                  name: 'Enable it in Feature previews',
-                }),
-              ).toBeVisible();
-              await expect(section).toHaveCount(0);
-              await expect(
-                page.getByRole('link', { name: 'Factory', exact: true }),
-              ).toHaveCount(0);
-              expect(reads).toBe(0);
-              return;
-            }
-            const inspect = section.getByRole('button', {
-              name: 'Inspect factory.yaml',
-            });
-            await expect(inspect).toBeVisible();
-            expect(reads).toBe(0);
-            await inspect.click();
-            await expect(
-              section.getByText('Station change review', { exact: true }),
-            ).toBeVisible();
-            await expect(
-              section.getByText('Complete', { exact: true }),
-            ).toBeVisible();
-            await expect(
-              section
-                .getByRole('list', { name: 'Stages' })
-                .locator('.open-factory__stage-name'),
-            ).toHaveText([
-              'Scope the change',
-              'Inspect the diff and evidence',
-              'Report the decision',
-            ]);
-            await expect(
-              section.getByText('maintainer_decision', { exact: true }),
-            ).toBeVisible();
-            await expect(
-              section.getByRole('button', { name: 'Show names and commands' }),
-            ).toHaveAttribute('aria-expanded', 'false');
-            await expect(
-              section.getByText('kontourai/station', { exact: true }),
-            ).toHaveCount(0);
-            expect(reads).toBe(1);
-          },
-          async cleanup() {
-            stopCounting?.();
-            try {
-              if (created) {
-                expect(
-                  (await request.delete(`${api}/api/projects/${slug}`)).ok(),
-                ).toBe(true);
-                created = false;
-              }
-            } finally {
-              if (previous !== undefined) {
-                expect(
-                  (
-                    await request.put(setting, { data: { enabled: previous } })
-                  ).ok(),
-                ).toBe(true);
-                previous = undefined;
-              }
-            }
-          },
-        };
-      }),
-    ),
+            created = false;
+          }
+        },
+      };
+    }),
   );
 }
 
 function factoryRehearsalScreens(): Screen[] {
-  return (['off', 'project', 'task'] as const).flatMap((mode) =>
+  return (['project', 'task'] as const).flatMap((mode) =>
     (['dark', 'light'] as const).flatMap((theme) =>
       [DESKTOP, MOBILE].map((viewport): Screen => {
         const name = `factory-rehearsal-${mode}-${theme}-${viewport === MOBILE ? 'mobile' : 'desktop'}`;
         const slug = `gallery-${name}`;
         const api = resolveE2EApiBase();
-        const setting = `${api}/api/feature-previews/open-factory-runs`;
         let request: ReturnType<typeof createAuthenticatedE2ERequest>;
-        let previous: boolean | undefined;
         let created = false;
         let run: { id: string; revision: number; grantId: string } | undefined;
         let repository: string | undefined;
@@ -8079,25 +7980,10 @@ function factoryRehearsalScreens(): Screen[] {
           async beforeGoto(page) {
             created = false;
             run = undefined;
-            previous = undefined;
             answers = 0;
             trackedPage = page;
             page.on('request', countAnswer);
             request = createAuthenticatedE2ERequest(page.request);
-            const previews = await request.get(`${api}/api/feature-previews`);
-            expect(previews.ok()).toBe(true);
-            const entry = (await previews.json()).data.find(
-              (item: { id: string }) => item.id === 'open-factory-runs',
-            );
-            expect(entry).toBeDefined();
-            previous = entry.enabled;
-            expect(
-              (
-                await request.put(setting, {
-                  data: { enabled: mode !== 'off' },
-                })
-              ).ok(),
-            ).toBe(true);
             // Deleting the Project leaves its checkout intact. A second
             // capture needs its own initial commit in a fresh repository.
             attempt++;
@@ -8162,21 +8048,6 @@ function factoryRehearsalScreens(): Screen[] {
           },
           async afterGoto(page) {
             const section = page.locator('#section-open-factory-runs');
-            if (mode === 'off') {
-              await expect(
-                page.getByText('Factory runs is off', { exact: true }),
-              ).toBeVisible();
-              await expect(
-                page.getByRole('button', {
-                  name: 'Enable it in Feature previews',
-                }),
-              ).toBeVisible();
-              await expect(section).toHaveCount(0);
-              await expect(
-                page.getByRole('link', { name: 'Factory runs', exact: true }),
-              ).toHaveCount(0);
-              return;
-            }
             await expect(
               section.getByText('Rehearsal only. No model runs.'),
             ).toBeVisible();
@@ -8287,19 +8158,8 @@ function factoryRehearsalScreens(): Screen[] {
                   (await request.delete(`${api}/api/projects/${slug}`)).ok(),
                 ).toBe(true);
             } finally {
-              try {
-                if (previous !== undefined)
-                  expect(
-                    (
-                      await request.put(setting, {
-                        data: { enabled: previous },
-                      })
-                    ).ok(),
-                  ).toBe(true);
-              } finally {
-                if (repository) rmSync(repository, { recursive: true });
-                repository = undefined;
-              }
+              if (repository) rmSync(repository, { recursive: true });
+              repository = undefined;
             }
           },
         };
@@ -12339,9 +12199,8 @@ const SCREENS: Screen[] = [
   ...childChatScreens(),
   ...agentsSheetScreens(),
   ...stationSwitcherScreens(),
-  ...taskBenchmarkScreens(false),
   ...taskBenchmarkScreens(),
-  ...taskBenchmarkScreens(true, true),
+  ...taskBenchmarkScreens(true),
   ...taskCapabilityScreens(),
   ...pullRequestWatchScreens(),
   // Canceling a rehearsal retains Task history even after Project deletion.

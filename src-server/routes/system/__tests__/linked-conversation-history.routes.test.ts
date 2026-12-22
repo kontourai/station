@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import { Hono } from 'hono';
@@ -98,7 +98,6 @@ async function fixture(ownerDevice = false) {
   seed('foreign', remote, { environmentId: 'elsewhere' });
   seed('tenant', remote, { tenantId: 'company' });
   seed('other', 'human:device:other');
-  let enabled = true;
   function mount() {
     const app = new Hono();
     configureRuntimeHttp({
@@ -133,10 +132,6 @@ async function fixture(ownerDevice = false) {
         security,
         home,
         store,
-        preview: {
-          select: (branches) =>
-            enabled ? branches.enabled() : branches.disabled(),
-        },
         resolveRequestPrincipal: createOrchestrationRequestPrincipalResolver({
           environmentSecurityService: security,
         }),
@@ -214,9 +209,6 @@ async function fixture(ownerDevice = false) {
     home,
     owner,
     remote,
-    disable: () => {
-      enabled = false;
-    },
     restart: () => {
       app = mount();
     },
@@ -308,22 +300,6 @@ describe('explicit paired phone history links', () => {
     expect(second.conversations.map((row: { id: string }) => row.id)).toEqual([
       'tailscale',
     ]);
-  });
-  test('disabled preview refuses discovery and approval without writing a grant', async () => {
-    const f = await fixture();
-    const { decision } = await readJson(await f.request({ subject: account }));
-    f.disable();
-    for (const body of [undefined, decision]) {
-      const denied = await f.request({ subject: account, body });
-      expect(denied.status).toBe(404);
-      expect(await readJson(denied)).toMatchObject({
-        code: 'feature_preview_disabled',
-        previewId: 'linked-conversation-history',
-      });
-    }
-    expect(
-      existsSync(join(f.home, 'security', 'linked-conversation-history.json')),
-    ).toBe(false);
   });
   test('oversized or duplicate approvals cannot replace a live grant', async () => {
     const f = await fixture();
@@ -444,7 +420,7 @@ describe('explicit paired phone history links', () => {
     expect(journal).not.toContain(f.credential);
     expect(f.store.findSessionOwnerUserId('tailscale')).toBe(f.remote);
   });
-  test.each(['disable', 'revoke', 'narrow'] as const)(
+  test.each(['revoke', 'narrow'] as const)(
     '%s prevents publication even after the list was prepared',
     async (action) => {
       const f = await fixture();
@@ -453,7 +429,6 @@ describe('explicit paired phone history links', () => {
       const tailnet = await f.request({ query, subject: account });
       expect(queued.status).toBe(200);
       expect(tailnet.status).toBe(200);
-      if (action === 'disable') f.disable();
       if (action === 'revoke')
         f.pairing.revokeDevice(f.device.id, 'operator-credential');
       if (action === 'narrow')
@@ -464,7 +439,7 @@ describe('explicit paired phone history links', () => {
       await expect(tailnet.text()).rejects.toThrow('before response delivery');
       for (const subject of [undefined, account])
         expect((await f.request({ query, subject })).status).toBe(
-          action === 'disable' ? 404 : action === 'revoke' ? 401 : 403,
+          action === 'revoke' ? 401 : 403,
         );
     },
   );

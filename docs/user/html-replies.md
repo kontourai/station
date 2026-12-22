@@ -148,7 +148,7 @@ outside Station. Browsers retain transient activation for roughly five seconds;
 the request need not come from clicking the link itself.
 The Open button waits 500 ms; Cancel mutes further link requests from that reply
 until its viewer is remounted.
-With the **Citations** preview on, selecting text in a reply after you have
+Selecting text in a reply after you have
 interacted with it offers **Cite**, which quotes that text in your reply as
 coming from the visual reply. On iPhone and iPad, tap inside the reply once
 before selecting.

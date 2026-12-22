@@ -89,7 +89,6 @@ describe('IntegrationEditorPanel', () => {
           rawError={null}
           savePending={false}
           reconnectPending={false}
-          trustControlsEnabled
           onReconnect={vi.fn()}
           onDelete={vi.fn()}
           dirtyCount={1}
@@ -451,7 +450,6 @@ describe('IntegrationEditorPanel', () => {
         rawError={null}
         savePending={false}
         reconnectPending={false}
-        trustControlsEnabled
         onReconnect={vi.fn()}
         onDelete={vi.fn()}
         onSave={vi.fn()}

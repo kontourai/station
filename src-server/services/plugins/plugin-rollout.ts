@@ -74,7 +74,6 @@ interface Host
       'pluginsDir' | 'projectHomeDir' | 'logger'
     > {
   journal: PackageMcpAdmissionJournal;
-  enabled(): boolean;
   disabled(name: string): boolean;
   install(
     change: PackageChange,
@@ -94,12 +93,11 @@ export class PluginRollouts {
     return captureSelection(this.host.projectHomeDir, this.host.journal, name);
   }
   manages(name: string) {
-    if (!this.host.enabled()) return false;
     const row = this.preferences.entry(name);
     return !!row && this.capture(name).revision.generation === row.generation;
   }
   private guard(name: string, revision: string) {
-    if (!this.host.enabled() || this.preferences.read().revision !== revision)
+    if (this.preferences.read().revision !== revision)
       throw new ReleaseRefusal(stale);
     if (this.host.disabled(name))
       throw new ReleaseRefusal(
@@ -107,8 +105,6 @@ export class PluginRollouts {
       );
   }
   async run(name: string, command: Command, scheduled = false) {
-    if (!this.host.enabled())
-      throw new ReleaseRefusal('Enable Plugin updates in Feature previews.');
     const view = () => {
       const selection = this.capture(name);
       return this.preferences.view(
@@ -201,8 +197,7 @@ export class PluginRollouts {
       await verifyOrigin(home, selection, policy.source);
       await verifyAccess(home, selection);
     }
-    if (!selection.current() || !this.host.enabled())
-      throw new ReleaseRefusal(stale);
+    if (!selection.current()) throw new ReleaseRefusal(stale);
     await this.preferences.change(revision, (state) => {
       state.defaultMode = defaultMode;
       state.entries[name] = {
@@ -462,9 +457,8 @@ export class PluginRollouts {
     });
   }
   async tick() {
-    if (this.running || !this.host.enabled()) return;
+    if (this.running) return;
     for (const name of Object.keys(this.preferences.read().entries)) {
-      if (!this.host.enabled()) break;
       const { revision, entries } = this.preferences.read();
       const row = entries[name];
       if (

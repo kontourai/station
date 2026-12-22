@@ -421,25 +421,16 @@ export async function mockTaskFirstHome(
     }
     // The delegation launcher asks whether this person may review a Station
     // enrollment (useTaskConnectionAccess, #6324). This fixture's person is
-    // not the operator and has the Local task connections preview off, which
-    // the real route answers with its preview-disabled refusal
-    // (peer-credential-routes.ts, feature-preview-refusal.ts).
+    // not the operator, which the real route answers as forbidden
+    // (peer-credential-routes.ts).
     if (
       path === '/api/environments/peers/enrollments' &&
       route.request().method() === 'GET'
     ) {
       await route.fulfill({
-        status: 404,
+        status: 403,
         contentType: 'application/json',
-        body: JSON.stringify({
-          success: false,
-          error:
-            'Enable Local task connections in Settings → Advanced → Feature previews.',
-          code: 'feature_preview_disabled',
-          previewId: 'owner-task-connections',
-          settingsPath:
-            '/settings?view=feature-previews&highlight=feature-previews',
-        }),
+        body: JSON.stringify({ success: false, error: 'Forbidden' }),
       });
       return;
     }
