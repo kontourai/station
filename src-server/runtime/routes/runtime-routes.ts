@@ -10879,15 +10879,19 @@ export function configureRuntimeRoutes(
   });
   for (const path of REQUEST_STATION_CONTROL_PATHS)
     context.app.use(path, requestStationControl);
+  // Visual assistance graduated on 2026-12-21. Clients read this entry from
+  // the Station that answers, so an older Station that can still refuse a
+  // visual question answers with its own preview choice instead.
+  context.featurePreviews.keepGraduated({
+    id: 'visual-assistance',
+    label: 'Visual assistance',
+    description:
+      'Now part of the Browser and Device panes. This switch can no longer be changed.',
+    enabled: () => true,
+  });
   context.app.route(
     '/',
     createInvokeRoutes(runtimeContext, {
-      visualAssistance: context.featurePreviews.bind({
-        id: 'visual-assistance',
-        label: 'Visual assistance',
-        description:
-          'Ask about a screen, get a visual guide or draft work for an agent. Sharing images can use model credits.',
-      }),
       readAuthorityForRequest: conversationReadAuthorityForRequest,
     }),
   );

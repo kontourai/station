@@ -9375,14 +9375,13 @@ selection is `model` → configured `invokeModel` → `defaultModel`; structured
 formatting uses `structureModel` → configured `structureModel` → resolved invoke
 model. Both are resolved through Station's model-selection path.
 
-With [Visual assistance](../guides/visual-assistance.md) enabled, a nonblank
-`prompt` can include `visual` alongside it. Set `visual.mode` to `ask` or
+For [Visual assistance](../guides/visual-assistance.md), a nonblank `prompt`
+can include `visual` alongside it. Set `visual.mode` to `ask` or
 `guide` and `visual.frames` to one through four JPEG data URLs in time order
 (`data:image/jpeg;base64,` prefix, at most 700,000 characters each).
 The [route](../../src-server/routes/agents/invoke.ts) requires Station Agent
 access and uses only the configured invoke or default model, one step and
-no tools. Omit schema, tools, model selectors, system and maxSteps. A disabled
-preview returns 404 with `code: "feature_preview_disabled"`. Guide may end
+no tools. Omit schema, tools, model selectors, system and maxSteps. Guide may end
 the response with `POINT x y` in percentages from the last image's top left.
 A point is advisory. Draft uses chat attachment intake separately.
 

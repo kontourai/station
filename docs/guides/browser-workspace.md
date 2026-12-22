@@ -132,8 +132,8 @@ for the shared owners and promotion evidence.
 
 ## Capture and inspect a page
 
-With **Browser artifacts** and [**Visual assistance**](visual-assistance.md)
-enabled, choose **Ask → Share live view** to talk while using the page.
+With **Browser artifacts** enabled, choose [**Ask → Share live view**](visual-assistance.md)
+to talk while using the page.
 Use the microphone for dictation or the waveform for hands-free questions.
 Each question includes up to four recent pictures. Use **Pause** before
 entering private information. For a picture you can inspect before sending,

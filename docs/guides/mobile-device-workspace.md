@@ -244,8 +244,7 @@ any Android foldable emulator have only fixture evidence.
 
 ## Screenshots, recordings and logs
 
-With [**Visual assistance**](visual-assistance.md) enabled, choose **Ask** on
-an interactive device view. **Share live view** lets you keep tapping and
+Choose [**Ask**](visual-assistance.md) on an interactive device view. **Share live view** lets you keep tapping and
 swiping while asking questions about recent pictures. **Pause** clears
 those pictures. Tap **You** beside the device name to hand control back
 to the Agent or **Agent** to take it back. Use **⋯ → Review a snapshot**

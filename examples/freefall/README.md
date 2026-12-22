@@ -50,4 +50,4 @@ For the full upstream tool set, use the absolute path to the environment's
 `bin/freefall` as the command and `mcp` as its single argument instead. This
 can expose screenshots and desktop actions to the Agent. Review each tool
 and Freefall's consent settings before granting access. Switching off
-Station's Visual assistance preview does not disable either external server.
+Station's Visual assistance does not control either external server.
