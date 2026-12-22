@@ -37,7 +37,7 @@ export function formatReportedCost(cost: {
       ? cost.amount.toFixed(0)
       : cost.amount >= 1
         ? cost.amount.toFixed(2)
-        : cost.amount.toPrecision(3).replace(/0+$/, '').replace(/\.$/, '');
+        : Number(cost.amount.toPrecision(3)).toString();
   const word = /^[a-z]+$/.test(cost.unit);
   const unit =
     word && cost.amount !== 1 && !cost.unit.endsWith('s')
