@@ -9,7 +9,10 @@
  */
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-const constructed = vi.hoisted(() => ({ frameworks: [] as string[] }));
+const constructed = vi.hoisted(() => ({
+  frameworks: [] as string[],
+  promptPolicies: [] as unknown[],
+}));
 
 class StopAfterConstruction extends Error {}
 
@@ -35,9 +38,12 @@ vi.mock('../../frameworks/voltagent-adapter.js', async (importOriginal) => {
   return {
     ...actual,
     VoltAgentFramework: class extends actual.VoltAgentFramework {
-      constructor() {
-        super();
+      constructor(
+        policy?: ConstructorParameters<typeof actual.VoltAgentFramework>[0],
+      ) {
+        super(policy);
         constructed.frameworks.push('voltagent');
+        constructed.promptPolicies.push(policy);
       }
     },
   };
@@ -58,6 +64,25 @@ vi.mock('../../frameworks/strands-adapter.js', async (importOriginal) => {
     },
   };
 });
+
+vi.mock('../../frameworks/ai-sdk-adapter.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../frameworks/ai-sdk-adapter.js')>();
+  return {
+    ...actual,
+    AiSdkFramework: class extends actual.AiSdkFramework {
+      constructor(
+        policy?: ConstructorParameters<typeof actual.AiSdkFramework>[0],
+      ) {
+        super(policy);
+        constructed.frameworks.push('ai-sdk');
+        constructed.promptPolicies.push(policy);
+      }
+    },
+  };
+});
+
+const promptPolicy = { foldTools: () => true, inspect: () => false };
 
 function fakeAdapter(provider: string) {
   return {
@@ -82,8 +107,11 @@ function fakeAdapter(provider: string) {
 async function bootWith(appConfig: Record<string, unknown>): Promise<{
   frameworks: string[];
   loggedRuntime: unknown;
+  promptPolicies: unknown[];
+  warnings: unknown[];
 }> {
   constructed.frameworks = [];
+  constructed.promptPolicies = [];
   const { initializeRuntime } = await import('../runtime-initialize.js');
   const logger = {
     debug: vi.fn(),
@@ -130,6 +158,7 @@ async function bootWith(appConfig: Record<string, unknown>): Promise<{
       ollamaAdapter: fakeAdapter('ollama'),
       activeAgents: new Map(),
       orchestrationEventStore: new Proxy({}, { get: () => vi.fn(() => ({})) }),
+      stationAgentPromptPolicy: promptPolicy,
     } as never),
   ).rejects.toBeInstanceOf(StopAfterConstruction);
   const loaded = logger.info.mock.calls.find(
@@ -138,6 +167,10 @@ async function bootWith(appConfig: Record<string, unknown>): Promise<{
   return {
     frameworks: [...constructed.frameworks],
     loggedRuntime: (loaded?.[1] as { runtime?: unknown } | undefined)?.runtime,
+    promptPolicies: [...constructed.promptPolicies],
+    warnings: logger.warn.mock.calls
+      .map(([message]) => message)
+      .filter((message) => String(message).includes('runtime')),
   };
 }
 
@@ -146,25 +179,47 @@ describe('runtime composition: the runtime framework selector (#3909)', () => {
 
   test('STATION_FEATURES=strands-runtime no longer switches a VoltAgent home to Strands', async () => {
     vi.stubEnv('STATION_FEATURES', 'strands-runtime');
-    expect(await bootWith({ runtime: 'voltagent' })).toEqual({
+    expect(await bootWith({ runtime: 'voltagent' })).toMatchObject({
       frameworks: ['voltagent'],
       loggedRuntime: 'voltagent',
     });
-    expect(await bootWith({})).toEqual({
+    expect(await bootWith({})).toMatchObject({
       frameworks: ['voltagent'],
       loggedRuntime: 'voltagent',
     });
   });
 
   test('the persisted runtime setting selects Strands, with or without the retired variable', async () => {
-    expect(await bootWith({ runtime: 'strands' })).toEqual({
+    expect(await bootWith({ runtime: 'strands' })).toMatchObject({
       frameworks: ['strands'],
       loggedRuntime: 'strands',
     });
     vi.stubEnv('STATION_FEATURES', 'strands-runtime');
-    expect(await bootWith({ runtime: 'strands' })).toEqual({
+    expect(await bootWith({ runtime: 'strands' })).toMatchObject({
       frameworks: ['strands'],
       loggedRuntime: 'strands',
+    });
+  });
+
+  test('the persisted runtime setting selects the AI SDK engine, with the prompt policy VoltAgent gets', async () => {
+    expect(await bootWith({ runtime: 'ai-sdk' })).toEqual({
+      frameworks: ['ai-sdk'],
+      loggedRuntime: 'ai-sdk',
+      promptPolicies: [promptPolicy],
+      warnings: [],
+    });
+    expect(await bootWith({})).toMatchObject({
+      frameworks: ['voltagent'],
+      promptPolicies: [promptPolicy],
+    });
+  });
+
+  test('an unknown runtime value boots VoltAgent and says so, never another engine', async () => {
+    expect(await bootWith({ runtime: 'ai_sdk' })).toEqual({
+      frameworks: ['voltagent'],
+      loggedRuntime: 'voltagent',
+      promptPolicies: [promptPolicy],
+      warnings: ['Unknown runtime setting; Station runs on VoltAgent'],
     });
   });
 });

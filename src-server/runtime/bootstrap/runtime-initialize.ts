@@ -1,6 +1,9 @@
 import type { ACPConfig } from '@kontourai/station-contracts/acp';
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
-import type { AppConfig } from '@kontourai/station-contracts/config';
+import type {
+  AppConfig,
+  StationRuntime,
+} from '@kontourai/station-contracts/config';
 import type { BuiltinAgentEngineBinding } from '@kontourai/station-contracts/engine-capability-matrix';
 import { isAcpFamilyEngine } from '@kontourai/station-contracts/provider';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
@@ -150,6 +153,7 @@ import {
 import { recordManagedModelContext } from '../context-efficiency-runtime.js';
 import type { RuntimeEventLog } from '../conversation/runtime-event-log.js';
 import { safeSanitizeUIBlockEventProvenance } from '../conversation/ui-block-provenance.js';
+import type { AiSdkFramework } from '../frameworks/ai-sdk-adapter.js';
 import { withPrivateOrchestrationAdapter } from '../frameworks/orchestration-adapter-registry.js';
 import type { StrandsFramework } from '../frameworks/strands-adapter.js';
 import { VoltAgentFramework } from '../frameworks/voltagent-adapter.js';
@@ -194,7 +198,7 @@ import {
 } from './station-http-server.js';
 import { installManagedVoltAgentObservability } from './voltagent-observability.js';
 
-type RuntimeFramework = VoltAgentFramework | StrandsFramework;
+type RuntimeFramework = VoltAgentFramework | StrandsFramework | AiSdkFramework;
 
 export interface InitializeRuntimeDeps {
   repositoryAcquisitions?: Pick<
@@ -518,14 +522,34 @@ export async function initializeRuntime(
   // Keep this tiny forwarding seam stable, then install the real catalog
   // authority below before adapter streams can emit usage events.
   let usagePricingSnapshotCapture: UsagePricingSnapshotCapture | undefined;
-  // The persisted `runtime` setting is the only runtime selector (#3909).
-  const runtime = appConfig.runtime || 'voltagent';
-  const framework: RuntimeFramework =
-    runtime === 'strands'
-      ? new (
-          await import('../frameworks/strands-adapter.js')
-        ).StrandsFramework()
-      : new VoltAgentFramework(deps.stationAgentPromptPolicy);
+  // The persisted `runtime` setting is the only runtime selector (#3909),
+  // read once at startup. Each value is named: an unknown one boots
+  // VoltAgent and says so, and never selects another engine by default.
+  const configuredRuntime = appConfig.runtime || 'voltagent';
+  let runtime: StationRuntime = 'voltagent';
+  let framework: RuntimeFramework;
+  switch (configuredRuntime) {
+    case 'strands':
+      runtime = 'strands';
+      framework = new (
+        await import('../frameworks/strands-adapter.js')
+      ).StrandsFramework();
+      break;
+    case 'ai-sdk':
+      runtime = 'ai-sdk';
+      framework = new (
+        await import('../frameworks/ai-sdk-adapter.js')
+      ).AiSdkFramework(deps.stationAgentPromptPolicy);
+      break;
+    case 'voltagent':
+      framework = new VoltAgentFramework(deps.stationAgentPromptPolicy);
+      break;
+    default:
+      logger.warn('Unknown runtime setting; Station runs on VoltAgent', {
+        runtime: String(configuredRuntime),
+      });
+      framework = new VoltAgentFramework(deps.stationAgentPromptPolicy);
+  }
 
   logger.info('App config loaded', {
     region: appConfig.region,

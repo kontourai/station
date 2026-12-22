@@ -1,4 +1,7 @@
-import type { AppConfig } from '@kontourai/station-contracts/config';
+import {
+  type AppConfig,
+  stationRuntimeAppliesStepLimit,
+} from '@kontourai/station-contracts/config';
 
 /**
  * Shared server-wide constants. Values used in more than one module live here
@@ -32,7 +35,10 @@ export function resolveMaxSteps(opts: {
   return opts.specMaxSteps || opts.defaultMaxTurns || DEFAULT_MAX_STEPS;
 }
 
-/** Cap for Station's current framework, preserving its built-in default when unset. */
+/**
+ * Cap for Station's configured runtime, preserving its built-in default when
+ * unset; `undefined` on a runtime that applies no step limit.
+ */
 export function resolveStationRunMaxSteps(
   config: Pick<AppConfig, 'runtime' | 'defaultMaxTurns'>,
   {
@@ -40,7 +46,7 @@ export function resolveStationRunMaxSteps(
     builtin = false,
   }: { specMaxSteps?: number | null; builtin?: boolean } = {},
 ): number | undefined {
-  if (config.runtime === 'strands') return undefined;
+  if (!stationRuntimeAppliesStepLimit(config.runtime)) return undefined;
   return builtin
     ? config.defaultMaxTurns || undefined
     : resolveMaxSteps({

@@ -572,6 +572,7 @@ import { replaceRuntimeTemplateVariables } from '../agents/runtime-template-vari
 import { bootstrapRuntimeVoiceAgent } from '../agents/runtime-voice-agent.js';
 import { currentAuthorizedTurnCorrelation } from '../conversation/authorized-turn-correlation.js';
 import { RuntimeEventLog } from '../conversation/runtime-event-log.js';
+import type { AiSdkFramework } from '../frameworks/ai-sdk-adapter.js';
 import type { StrandsFramework } from '../frameworks/strands-adapter.js';
 import { VoltAgentFramework } from '../frameworks/voltagent-adapter.js';
 import {
@@ -1629,7 +1630,7 @@ export class StationRuntime {
   // #2585: which surfaces are being looked at. Written by the focus route,
   // read by notification delivery; one instance so both see the same truth.
   public readonly focusPresence = new FocusPresence();
-  private framework!: VoltAgentFramework | StrandsFramework;
+  private framework!: VoltAgentFramework | StrandsFramework | AiSdkFramework;
   // Different-origin MCP Apps sandbox proxy. It uses an ephemeral loopback port
   // by default; MCP_UI_FRAME_PORT can pin that port for deployments.
   private mcpUiFrameServer: MCPUIFrameServer | null = null;

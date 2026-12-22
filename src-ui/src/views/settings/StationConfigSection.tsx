@@ -1,5 +1,6 @@
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
+
 /**
  * The registry-driven rows of the Station document, rendered under whichever
  * settings section owns each one.
@@ -18,6 +19,7 @@ import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
  * reader who follows `?view=` lands somewhere the row is not.
  */
 
+import { stationRuntimeAppliesStepLimit } from '@kontourai/station-contracts/config';
 import type {
   TelemetryFeedbackReason,
   TelemetryPublisherId,
@@ -273,7 +275,8 @@ export function StationConfigSection({
     return renderSettingRow({
       readOnly,
       definition:
-        key === 'defaultMaxTurns' && config.runtime === 'strands'
+        key === 'defaultMaxTurns' &&
+        !stationRuntimeAppliesStepLimit(config.runtime)
           ? {
               ...definition,
               description:

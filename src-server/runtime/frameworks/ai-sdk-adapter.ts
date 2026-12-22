@@ -1264,9 +1264,8 @@ function requireLanguageModel(model: EngineModel): LanguageModelV3 {
 }
 
 /**
- * UNWIRED(#6820): no `runtime` value selects this engine yet; lane H (step
- * 4d) adds `ai-sdk` behind the `ai-sdk-engine` Feature Preview. Until then
- * only the durable engine registry and the behavior matrix construct it.
+ * The engine `runtime: "ai-sdk"` selects at startup (`runtime-initialize.ts`).
+ * `runtime` is an internal setting, so this engine is a maintainer's opt-in.
  */
 export class AiSdkFramework implements IAgentFramework {
   constructor(private readonly promptPolicy?: StationAgentPromptPolicy) {}

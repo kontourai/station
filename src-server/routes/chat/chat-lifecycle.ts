@@ -1,4 +1,5 @@
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
+import { stationRuntimeAppliesStepLimit } from '@kontourai/station-contracts/config';
 import { STATION_ENGINE_PROVIDER } from '../../../src-shared/monitoring-keys.js';
 import { latestMessageVersions } from '../../adapters/file/memory-adapter-prompt-view.js';
 import { CHAT_ERROR_MARKER_PREFIX } from '../../runtime/conversation/chat-error-marker.js';
@@ -331,10 +332,9 @@ export async function finalizeChatRequest({
       traceId: operationContext.traceId,
       reason: completionReason,
       steps: 0,
-      maxSteps:
-        ctx.appConfig?.runtime === 'strands'
-          ? undefined
-          : (ctx.agentSpecs.get(slug)?.maxSteps ?? undefined),
+      maxSteps: stationRuntimeAppliesStepLimit(ctx.appConfig?.runtime)
+        ? (ctx.agentSpecs.get(slug)?.maxSteps ?? undefined)
+        : undefined,
       inputChars:
         typeof input === 'string'
           ? input.length
