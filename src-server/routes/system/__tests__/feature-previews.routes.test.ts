@@ -256,6 +256,30 @@ describe('feature preview routes', () => {
     ]);
   });
 
+  test('chat previews retired on 2026-12-21 read as on for older clients and cannot be changed', async () => {
+    const registry = registryWithConsumer();
+    const app = createFeaturePreviewRoutes(registry, logger);
+    const catalog = (
+      (await (await app.request('/')).json()) as {
+        data: { id: string; enabled: boolean; graduated?: boolean }[];
+      }
+    ).data;
+    const retired = ['settings-overview'];
+    for (const id of retired) {
+      expect(catalog).toContainEqual(
+        expect.objectContaining({ id, enabled: true, graduated: true }),
+      );
+      const toggled = await app.request(`/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: false }),
+      });
+      expect(toggled.status).toBe(404);
+    }
+    const offered = registry.list().map((preview) => preview.id);
+    for (const id of retired) expect(offered).not.toContain(id);
+  });
+
   test('serializes the bound catalog and persists a server-side toggle', async () => {
     const registry = registryWithConsumer();
     const app = createFeaturePreviewRoutes(registry, logger);
@@ -264,7 +288,7 @@ describe('feature preview routes', () => {
 
     const before = await app.request('/');
     const catalog = (await before.json()) as {
-      data: { transitional?: boolean; id: string }[];
+      data: { transitional?: boolean; graduated?: boolean; id: string }[];
     };
     expect(catalog.data).toContainEqual(
       expect.objectContaining({ id: 'permissions-preview', enabled: false }),
@@ -278,9 +302,9 @@ describe('feature preview routes', () => {
     });
     // Everything the registry lists, then only the graduated previews kept
     // for clients from before they did.
-    expect(
-      catalog.data.filter((p: { transitional?: boolean }) => !p.transitional),
-    ).toEqual(expectedCatalog);
+    expect(catalog.data.filter((p) => !p.transitional && !p.graduated)).toEqual(
+      expectedCatalog,
+    );
     expect(
       catalog.data
         .filter((p: { transitional?: boolean }) => p.transitional)

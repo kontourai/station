@@ -128,9 +128,6 @@ export function FeaturePreviewsSection() {
   const [filters, setFilters] = useState({ query: '', enabledOnly: false });
   const { query, enabledOnly } = filters;
   const catalog = previews.data?.filter((preview) => !preview.graduated) ?? [];
-  const showFilters = catalog.some(
-    ({ id, enabled }) => id === 'settings-overview' && enabled,
-  );
   const needle = query.trim().toLowerCase();
   const rows = catalog.map((preview) => {
     const title =
@@ -138,9 +135,8 @@ export function FeaturePreviewsSection() {
         ? `${preview.label} (${COORDINATOR_PRODUCT_NAME})`
         : preview.label;
     const matches =
-      !showFilters ||
-      ((!enabledOnly || preview.enabled) &&
-        `${title} ${preview.description}`.toLowerCase().includes(needle));
+      (!enabledOnly || preview.enabled) &&
+      `${title} ${preview.description}`.toLowerCase().includes(needle);
     return { preview, title, matches };
   });
 
@@ -165,27 +161,22 @@ export function FeaturePreviewsSection() {
         data-catalog-id="feature-previews"
         tabIndex={-1}
       >
-        {showFilters ? (
-          <LazyBoundary
-            load={loadPreviewFilters}
-            surface={{ id: 'preview-filters', label: 'preview filters' }}
-            shareAcrossMounts
-            pending={
-              <SkeletonBlock count={2} label="Loading preview filters" />
-            }
-            componentProps={{
-              filters,
-              onChange: setFilters,
-              count: rows.filter((row) => row.matches).length,
-              total: catalog.length,
-              enabled: catalog.filter((item) => item.enabled).length,
-            }}
-          />
-        ) : (
-          <p className="settings__field-hint">
-            Try features that are still being evaluated.
-          </p>
-        )}
+        <p className="settings__field-hint">
+          Try features that are still being evaluated.
+        </p>
+        <LazyBoundary
+          load={loadPreviewFilters}
+          surface={{ id: 'preview-filters', label: 'preview filters' }}
+          shareAcrossMounts
+          pending={<SkeletonBlock count={2} label="Loading preview filters" />}
+          componentProps={{
+            filters,
+            onChange: setFilters,
+            count: rows.filter((row) => row.matches).length,
+            total: catalog.length,
+            enabled: catalog.filter((item) => item.enabled).length,
+          }}
+        />
         {previews.isLoading ? (
           <SkeletonList
             count={4}

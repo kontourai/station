@@ -71,6 +71,21 @@ const TRANSITIONAL_PREVIEWS = [
   },
 ] as const;
 
+/**
+ * Previews retired on 2026-12-21 (owner decision: retire every preview but
+ * Chat workspace). Clients released before then show each feature only while
+ * its entry reads as on. Settings excludes `graduated` entries from switches
+ * and counts, and the registry refuses to change them: none has a bind.
+ */
+const GRADUATED_PREVIEWS = [
+  {
+    id: 'settings-overview',
+    label: 'Settings overview',
+    description:
+      'Now part of Station, so it stays on. Settings opens to an overview of your account, this device and your Stations.',
+  },
+].map((entry) => ({ ...entry, enabled: true, graduated: true }) as const);
+
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */
 export function createFeaturePreviewRoutes(
   previews: FeaturePreviewRegistry,
@@ -142,6 +157,7 @@ export function createFeaturePreviewRoutes(
   // coordinator.
   const compatibilityEntries = [
     ...TRANSITIONAL_PREVIEWS,
+    ...GRADUATED_PREVIEWS,
     ...(hostSettings
       ? [
           {

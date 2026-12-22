@@ -67,8 +67,8 @@ Clearing recents keeps the other preferences. Model picker preferences sync
 when account preferences are available. If previous choices are saved on this
 device, review them through **Import previous preferences**.
 
-With the **Settings overview** preview enabled, Settings groups account
-preferences, device preferences, and the Stations you can reach. Use **Open
+Settings opens to **Overview**, which groups account preferences, device
+preferences, and the Stations you can reach. Use **Open
 account** or **Open layout and panes** to open the group's main settings page.
 Each individual setting still links to its own editor. Station rows show device
 names and token trends when those reads are available.
@@ -597,9 +597,8 @@ switch, a name and a description of what turning it on does. A preview is listed
 only when this Station's build can run it; if none is, the section says
 "No previews are currently offered". Previews start off unless noted below.
 
-With **Settings overview** on, search by name or description and choose
-**Enabled only** to check which previews are on. Filtering leaves every
-switch unchanged.
+Search by name or description and choose **Enabled only** to check which
+previews are on. Filtering leaves every switch unchanged.
 
 Each preview has a review date by which it is promoted to ordinary behavior,
 removed, or kept for a stated reason
@@ -640,7 +639,6 @@ removed, or kept for a stated reason
 | `standing-agents` | Orbit | Give recurring work a name, a dedicated chat, notes, routines and a patch that shows recent runs. | Starting the home chat and running routines can use model credits. New routines start paused. Turning the preview off prevents new routine turns and keeps your settings and chats. |
 | `ops-cockpit` | Ops Cockpit | Reveals work lanes and a read-only Orbit strip in the installed Ops Cockpit reference layout. The strip has its own Orbit preview and access checks. | Off by default. Install the reference package separately. This controls the reference pane. Plugins can use the general read-only SDK APIs under their usual access rules. |
 | `usage-status-capsule` | Usage status in the header | Opens provider-reported allowance windows and reset times from the header. Usage changes to a warning when any of these windows has under 10% left. | Off by default. Uses the existing account usage reads and provider permissions. Reads can contact an opted-in provider and refresh while the app is visible. |
-| `settings-overview` | Settings overview | Opens Settings to current account and device values and saved Stations. Station rows show the default mode, devices with access, and seven days of reported token usage when those reads are available. Open a Station to see its settings. Members have read-only Station controls. | Off by default. Checks access to saved Stations while the overview is open. Settings links and account preferences keep their existing permissions and storage. |
 | `conversation-resolution` | Open and Settled inbox | Keeps conversations Open until explicitly settled. Task closure follows the existing Task close-on-merge setting. | Settlements and chat snoozes sync across devices. Turning it off keeps saved choices, restores turn-based grouping and uses local snoozes. No provider cost. |
 | `hidden-warnings` | Hide warnings until they change | Adds **Hide until it changes** to supported warnings. | Choices apply to this Station and signed-in person on this device. |
 | `settle-when-done` | Settle when merged | Settles a chat of the Station operator's when Station sees the last of its linked pull requests merge. See [Settle when merged](#settle-when-merged). | Needs Open and Settled inbox. Self-hosted Stations only; not offered on a hosted Station. Only pull requests Station already checks for agent feedback, one chat per pull request, and no extra forge requests. Off by default; turning it off settles nothing more and keeps what was settled. No model cost. |
