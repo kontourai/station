@@ -477,6 +477,9 @@ export function handleCodexNotification(
       if (alreadyTerminal && !ownsSettlement) return;
       const outputText = record.turnOutput.get(turnId);
       const finalMessageStart = record.turnFinalMessageStart?.get(turnId);
+      record.turnOutput.delete(turnId);
+      record.turnOutputItemId?.delete(turnId);
+      record.turnFinalMessageStart?.delete(turnId);
       if (active) {
         if (record.activeTurnStartedAt) {
           adapterTurnDuration.record(Date.now() - record.activeTurnStartedAt, {

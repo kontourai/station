@@ -52,6 +52,24 @@ describe('Codex subagent transcript (rollout file)', () => {
     expect(await readAll(home)).toEqual(plain);
     rmSync(file);
     expect(await readAll(home)).toEqual(plain);
+    // Resumed: the plain file is written again beside the compressed one.
+    installCodexSubagentRollout(makeTempDir, {
+      home,
+      extraRecords: [
+        {
+          type: 'response_item',
+          payload: {
+            type: 'message',
+            role: 'assistant',
+            content: [{ type: 'output_text', text: 'One more thing.' }],
+          },
+        },
+      ],
+    });
+    expect((await readAll(home)).entries.at(-1)).toMatchObject({
+      text: 'One more thing.',
+    });
+    rmSync(file);
     const tail = await readCodexSubagentTranscriptPage(ref(home), {
       offset: 0,
       limit: 1,

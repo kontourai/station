@@ -324,10 +324,16 @@ export class BrowserCodeLoginManager {
             // The login's environment is Station's own: the scrubbed ambient
             // environment, the account's credential namespace, and the
             // BROWSER echo. A connection's saved overlay is not an input.
-            env: enrolmentChildEnv('claude', env, {
-              ...(homeEnv ?? enrolmentHomeEnv('claude', dir)),
-              BROWSER: process.platform === 'win32' ? 'cmd /c echo' : 'true',
-            }),
+            env: enrolmentChildEnv(
+              'claude',
+              env,
+              {
+                ...(homeEnv ?? enrolmentHomeEnv('claude', dir)),
+                BROWSER: process.platform === 'win32' ? 'cmd /c echo' : 'true',
+              },
+              process.platform,
+              homeEnv === undefined,
+            ),
             windowsHide: true,
             stdio: ['pipe', 'pipe', 'pipe'],
           },

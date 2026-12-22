@@ -6,6 +6,25 @@ import { join } from 'node:path';
 import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
 import type { CliAuthState, CliCommandResult } from './cli-auth.js';
 
+/**
+ * #6857: `env` for Claude on a saved account, without the ambient login token.
+ * Claude prefers `CLAUDE_CODE_OAUTH_TOKEN` over the login in its config home,
+ * so an inherited one would run on, bill, and report the sign-in status of
+ * another account. Only the ambient value is dropped: one set on the
+ * connection is layered on afterwards. Windows variable names ignore case.
+ */
+export function withoutAmbientClaudeLogin<
+  T extends Readonly<Record<string, string | undefined>>,
+>(env: T, os: NodeJS.Platform = process.platform): T {
+  return Object.fromEntries(
+    Object.entries(env).filter(
+      ([key]) =>
+        (os === 'win32' ? key.toUpperCase() : key) !==
+        'CLAUDE_CODE_OAUTH_TOKEN',
+    ),
+  ) as T;
+}
+
 type ClaudeCredentials = {
   claudeAiOauth?: {
     accessToken?: unknown;

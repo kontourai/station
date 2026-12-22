@@ -1721,6 +1721,11 @@ export interface DelegatedChildSettlement {
   readonly outcome: SessionSettledTurn['outcome'] | 'interrupted';
   readonly output: string;
   readonly outputIncomplete: boolean;
+  /**
+   * Which part of an incomplete `output` is missing. Absent from a Station
+   * that predates #6856, which sent the beginning and left out the end.
+   */
+  readonly outputOmits?: 'start';
 }
 
 export function readRemoteDelegatedSettlement(
@@ -1760,6 +1765,9 @@ export function readRemoteDelegatedSettlement(
       output.length > DELEGATION_RESULT_OUTPUT_MAX_CHARS ||
       ('outputIncomplete' in settlement &&
         settlement.outputIncomplete === true),
+    ...('outputOmits' in settlement && settlement.outputOmits === 'start'
+      ? { outputOmits: 'start' as const }
+      : {}),
   };
 }
 
@@ -2007,8 +2015,9 @@ function composeDelegationResultText(input: {
   readonly childSessionId: string;
   readonly outcome: DelegationResultOutcome;
   readonly output: string;
-  /** The output read stopped at its event bound. */
+  /** Part of the output is missing: its start, unless `omitsEnd`. */
   readonly outputIncomplete: boolean;
+  readonly omitsEnd?: boolean;
   readonly reason?: string;
 }): string {
   const who = `${input.agent ? `agent ${JSON.stringify(flat(input.agent))}, ` : ''}Session ${JSON.stringify(flat(input.childSessionId))}`;
@@ -2027,7 +2036,9 @@ function composeDelegationResultText(input: {
     .map((line) => (line.length === 0 ? '>' : `> ${line}`));
   const follows =
     clipped.length < output.length || input.outputIncomplete
-      ? "The end of its output follows; the earlier part is in the task's Session."
+      ? input.omitsEnd
+        ? "Only the beginning of its output follows; the rest is in the task's Session."
+        : "The end of its output follows; the earlier part is in the task's Session."
       : 'Its output follows.';
   return `${header} ${follows} Each line is prefixed "> ".]\n${lines.join('\n')}`;
 }
@@ -2087,15 +2098,30 @@ function storedTurnOutput(
     invocationId,
     'newest',
   );
+  let kept = deltas.slice(-DELEGATION_RESULT_OUTPUT_MAX_EVENTS);
+  let incomplete = deltas.length > DELEGATION_RESULT_OUTPUT_MAX_EVENTS;
+  // The terminal says its text joins several messages, though the text itself
+  // was too large to keep: quote the last message here too.
+  if (typeof terminal?.finalMessageStart === 'number') {
+    const itemOf = (event: DelegationResultOutputEvent) =>
+      (event.payload as { itemId?: unknown }).itemId;
+    const last = kept.at(-1);
+    const before = last
+      ? kept.findLastIndex((event) => itemOf(event) !== itemOf(last))
+      : -1;
+    if (before >= 0) {
+      kept = kept.slice(before + 1);
+      incomplete = false;
+    }
+  }
   return {
-    text: deltas
-      .slice(-DELEGATION_RESULT_OUTPUT_MAX_EVENTS)
+    text: kept
       .map((event) => {
         const delta = (event.payload as { delta?: unknown }).delta;
         return typeof delta === 'string' ? delta : '';
       })
       .join(''),
-    incomplete: deltas.length > DELEGATION_RESULT_OUTPUT_MAX_EVENTS,
+    incomplete,
   };
 }
 
@@ -2913,7 +2939,8 @@ export class DelegationResultDelivery {
     sessionId: string,
     settlement: DelegatedChildSettlement,
   ): void {
-    const { eventId, outcome, output, outputIncomplete } = settlement;
+    const { eventId, outcome, output, outputIncomplete, outputOmits } =
+      settlement;
     this.recordObservation(
       owner,
       sessionId,
@@ -2922,6 +2949,8 @@ export class DelegationResultDelivery {
       outcome,
       output,
       outputIncomplete,
+      undefined,
+      outputIncomplete && outputOmits !== 'start',
     );
   }
 
@@ -2952,6 +2981,7 @@ export class DelegationResultDelivery {
     output = '',
     outputIncomplete = false,
     reason?: string,
+    omitsEnd = false,
   ): void {
     const transitionKey =
       transition === 'settled'
@@ -2974,6 +3004,7 @@ export class DelegationResultDelivery {
           outcome,
           output,
           outputIncomplete,
+          omitsEnd,
           ...(reason ? { reason } : {}),
         }),
       });
@@ -3035,9 +3066,10 @@ export class DelegationResultDelivery {
       ...(turnId ? { turnId } : {}),
       outcome: settled.outcome,
       output: endOfOutput(output.text),
-      outputIncomplete:
-        output.incomplete ||
-        output.text.length > DELEGATION_RESULT_OUTPUT_MAX_CHARS,
+      ...(output.incomplete ||
+      output.text.length > DELEGATION_RESULT_OUTPUT_MAX_CHARS
+        ? { outputIncomplete: true, outputOmits: 'start' as const }
+        : { outputIncomplete: false }),
     };
   }
 

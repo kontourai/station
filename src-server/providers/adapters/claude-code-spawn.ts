@@ -35,7 +35,7 @@ const STDERR_DRAIN_GRACE_MS = 200;
  * may be saving a refreshed login, which a kill would lose. With the kill
  * confirmation below this stays under the 5 s `station stop` allows Station.
  */
-const TERMINATE_GRACE_MS = 3_000;
+export const TERMINATE_GRACE_MS = 3_000;
 /** Delivered to `exit` listeners once stderr has drained. */
 const EXIT_AFTER_STDERR_DRAINED = 'station-exit-after-stderr-drained';
 
@@ -69,7 +69,8 @@ export type ClaudeEngineProcess = {
   /** The redacted end of the engine's stderr, empty when it wrote none. */
   stderrTail: () => string;
   /** Prevent future spawns and require the owned engine processes to exit. */
-  terminate: () => Promise<void>;
+  /** Asks the engine to exit, then kills it once `graceMs` has passed. */
+  terminate: (graceMs?: number) => Promise<void>;
   /**
    * Whether an engine process was spawned and none is running now: the
    * process's own `exit`, observed. False before a spawn.
@@ -310,12 +311,12 @@ export function createClaudeEngineProcess(
       noticeListeners.add(listener);
       return () => noticeListeners.delete(listener);
     },
-    async terminate() {
+    async terminate(graceMs = TERMINATE_GRACE_MS) {
       retired = true;
       await Promise.all(
         [...children].map((child) =>
           terminateProcessTree(child, {
-            graceMs: TERMINATE_GRACE_MS,
+            graceMs,
             killConfirmMs: 1_000,
             processGroup: false,
           }),
