@@ -104,6 +104,12 @@ async function taskLayoutPage(width = 390) {
             `,
             ProjectTaskRoomPresence:
               'export const ProjectTaskRoomPresence = () => null;',
+            ProjectTaskRoomContext: `
+              import { useSyncExternalStore } from 'react';
+              const room = { presenceError: 'Presence could not join this Task. Try again.', retryPresence: () => { window.retried = true; } };
+              const subscribe = (listen) => { addEventListener('presence', listen); return () => removeEventListener('presence', listen); };
+              export const useProjectTaskRoomContext = () => useSyncExternalStore(subscribe, () => window.refused ? room : null);
+            `,
             'project-task-rooms': `
               export const useProjectTaskRoomDocumentQuery = () => ({
                 data: { kind: 'snapshot', text: '# Goal\\nPrepare the release.\\n\\n## Done when\\n- [ ] Keep the release checklist' },
@@ -116,7 +122,7 @@ async function taskLayoutPage(width = 390) {
           builder.onResolve(
             {
               filter:
-                /(?:ProjectTaskRoomPresence|@kontourai\/station-sdk\/(?:project-task-rooms|project-access|project-shared-tasks))$/,
+                /(?:ProjectTaskRoomPresence|ProjectTaskRoomContext|@kontourai\/station-sdk\/(?:project-task-rooms|project-access|project-shared-tasks))$/,
             },
             (args) => {
               const name = args.path.split('/').at(-1) ?? '';
@@ -124,6 +130,11 @@ async function taskLayoutPage(width = 390) {
                 (name === 'project-access' ||
                   name === 'project-shared-tasks') &&
                 basename(args.importer) !== 'ProjectTaskSharingControl.tsx'
+              )
+                return;
+              if (
+                name === 'ProjectTaskRoomContext' &&
+                basename(args.importer) !== 'ProjectTaskRoomPresenceNotice.tsx'
               )
                 return;
               if (
@@ -295,6 +306,58 @@ test('the Share reason stays inside 390 px without resizing the Task header', as
     expect(
       await share.evaluate((node) => node === document.activeElement),
     ).toBe(true);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60_000);
+
+test('a refused presence sits below the Task controls without moving them', async () => {
+  const { browser, page, errors } = await taskLayoutPage();
+  try {
+    const controls = [
+      page.getByRole('button', {
+        name: 'Status: In review. Change status',
+      }),
+      page.getByRole('button', { name: 'Share', exact: true }),
+      page.getByRole('button', { name: 'Task actions' }),
+    ];
+    await controls[0].waitFor();
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      const boxes = () =>
+        Promise.all(controls.map((control) => control.boundingBox()));
+      const before = await boxes();
+      await page.evaluate(
+        'window.refused = true; dispatchEvent(new Event("presence"))',
+      );
+      const alert = page.getByRole('alert');
+      await alert.getByText('Presence could not join this Task.').waitFor();
+      expect(await boxes(), `${width}px: controls stay put`).toEqual(before);
+      const notice = (await alert.boundingBox())!;
+      for (const box of before)
+        expect(notice.y, `${width}px: below the controls`).toBeGreaterThan(
+          box!.y + box!.height - 1,
+        );
+      expect(notice.x + notice.width).toBeLessThanOrEqual(width);
+      const retry = alert.getByRole('button', { name: 'Retry' });
+      expect(
+        Math.round((await retry.boundingBox())!.height),
+      ).toBeGreaterThanOrEqual(44);
+      await controls[2].focus();
+      await page.keyboard.press('Tab');
+      expect(
+        await retry.evaluate((node) => node === document.activeElement),
+        `${width}px: Retry follows the controls`,
+      ).toBe(true);
+      await page.keyboard.press('Enter');
+      expect(await page.evaluate('window.retried')).toBe(true);
+      await page.evaluate(
+        'window.refused = false; window.retried = false; dispatchEvent(new Event("presence"))',
+      );
+      await alert.waitFor({ state: 'detached' });
+      expect(await boxes()).toEqual(before);
+    }
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
