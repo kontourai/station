@@ -1797,7 +1797,7 @@ describe('knowledge-index routes', () => {
       );
     });
 
-    test('returns 400 with no embedder configured (honest NO_EMBEDDER_ERROR, same as rebuild/migrate)', async () => {
+    test('with no embedder configured, searches local records instead of refusing', async () => {
       const app = routesApp(null);
       const res = await app.request('/index/search', {
         method: 'POST',
@@ -1806,14 +1806,10 @@ describe('knowledge-index routes', () => {
       });
       const body = await readJson<{
         success: boolean;
-        code: string;
-        error: string;
+        index: { mode: string };
       }>(res);
-      expect(res.status).toBe(400);
-      expect(body.success).toBe(false);
-      // #5915: callers branch on the stable code; the sentence may change.
-      expect(body.code).toBe('no_embedding_provider');
-      expect(body.error).toMatch(/embedding provider/i);
+      expect(res.status).toBe(200);
+      expect(body).toMatchObject({ success: true, index: { mode: 'local' } });
     });
 
     test('returns 400 for a missing/empty query', async () => {

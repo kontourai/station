@@ -276,6 +276,9 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'device-helper-url': 'station',
   'android-sdk-location': 'station',
   'java-location': 'station',
+  // Retired Feature Previews that became settings (2026-12-21).
+  'storage-size-samples': 'station',
+  'plugin-tool-gateway': 'station',
   'default-skill-registries': 'station',
   'workspace-checkpoints': 'station',
   'usage-limit-auto-resume': 'station',

@@ -518,16 +518,22 @@ vi.mock('@kontourai/station-sdk', async () => {
               },
             ]
           : []),
-        ...(storagePreviewEnabled
-          ? [
-              {
-                id: 'storage-report',
-                label: 'Database storage report',
-                description: 'Show database sizes.',
-                enabled: true,
-              },
-            ]
-          : []),
+        // Graduated entries a personal Station lists: Settings shows the
+        // settings that replaced these previews only beside them.
+        {
+          id: 'storage-report',
+          label: 'Database storage report',
+          description: 'Show database sizes.',
+          enabled: storagePreviewEnabled,
+          graduated: true,
+        },
+        {
+          id: 'plugin-tool-gateway',
+          label: 'Plugin tools for external engines',
+          description: 'Now a setting.',
+          enabled: false,
+          graduated: true,
+        },
       ],
       refetch: vi.fn(),
     }),

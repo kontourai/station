@@ -185,7 +185,7 @@ test('a local needs_input item carries no environment and keeps its chat link (c
   expect(item?.openHref).toBe(`/projects/campfit?chat=${threadId}&dock=open`);
 });
 
-test('peer finishes notify only readers of the sending Station’s receipt, once, with Fleet enabled', async () => {
+test('peer finishes notify only readers of the sending Station’s receipt, once', async () => {
   const { service, home, store, bus } = fixture();
   const logger = createLogger({ name: 'peer-finish', level: 'error' });
   const notifications = new NotificationService(bus, home, 999_999);
@@ -232,11 +232,6 @@ test('peer finishes notify only readers of the sending Station’s receipt, once
         }),
     };
   };
-  const old = start('old');
-  old.observe('completed');
-  await notifications.drainAsyncDispatch();
-  expect(await inbox('owner')).toEqual([]);
-  old.observe('completed');
   start('subtask', 'parent').observe('completed');
   const run = start('remote-conversation');
   run.observe('running');
