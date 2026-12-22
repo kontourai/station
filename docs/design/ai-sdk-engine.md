@@ -62,9 +62,14 @@ below.
   appends every write, so a tool turn is stored as one record per step.
   VoltAgent stores it the same way. Read back as is, a 12-call turn reached
   the next prompt as 84 tool calls and lost its question (#6883). The prompt
-  view and native-memory history now read each message once, as its last
-  stored version at that version's position, and apply the history limit
-  afterwards (`latestMessageVersions`); stored files are not rewritten.
+  view and native-memory history now read each message once
+  (`latestMessageVersions`): a run of consecutive records with one id keeps
+  its last record, and where a mid-turn steer was stored between two step
+  records, the later record keeps only the parts the earlier one lacks, so
+  the steer stays after the tool result it followed and before the response
+  to it (the order `session-api.md` requires; moving the whole response to
+  either side of the steer broke it). The history limit applies afterwards;
+  stored files are not rewritten.
 - **Tool output form.** VoltAgent stores a tool part's output in the
   model-message form `{ type: 'json', value }` and unwraps it before its
   model call. The AI SDK engine stores and reads the same form, so a
