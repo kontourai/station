@@ -1,0 +1,7 @@
+{
+  "revision": "7fb9a03d067589d3eab39136ee8b6ed9066bda33",
+
+  "notes": [
+    {"path":"docs/guides/visual-assistance.md","note":"Checked this page for engine-selection, step-limit, message-count, history and span claims the change could affect: /invoke resolves maxSteps through the same rule, unchanged for voltagent and strands. No claim on this page needed a change.","inputs":["docs/guides/visual-assistance.md","src-server/routes/agents/invoke.ts"]}
+  ]
+}

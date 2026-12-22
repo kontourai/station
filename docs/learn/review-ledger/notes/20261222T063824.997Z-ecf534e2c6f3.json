@@ -1,0 +1,7 @@
+{
+  "revision": "7fb9a03d067589d3eab39136ee8b6ed9066bda33",
+
+  "notes": [
+    {"path":"docs/reference/config.md","note":"Edited: runtime lists ai-sdk, an unknown value boots VoltAgent, and maxSteps, defaultMaxTurns, topP and tool filters name the AI SDK runtime beside VoltAgent, checked against the selector, the step-limit rule and the adapter. Also affected: contracts config.ts adds ai-sdk to AppConfig.runtime and the stationRuntimeAppliesStepLimit rule; the settings registry reads the runtime values from STATION_RUNTIMES (now with ai-sdk); runtime stays userFacing false and no other setting changed; resolveStationRunMaxSteps now asks stationRuntimeAppliesStepLimit: unchanged for voltagent and strands, ai-sdk gets the VoltAgent limit; runtime-initialize.ts now selects each runtime value by name at startup (voltagent, strands, ai-sdk, passing the prompt policy to the AI SDK engine as to VoltAgent); an unknown value boots VoltAgent with a warning; station-runtime.ts only widens its private framework field type to include AiSdkFramework; no behavior changed; Strands' direct history read applies latestMessageVersions (#6883); its writes and loop are unchanged; app.schema.json adds ai-sdk to the runtime enum only.","inputs":["docs/reference/config.md","packages/contracts/src/config.ts","packages/contracts/src/settings-registry.ts","schemas/app.schema.json","src-server/constants.ts","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/frameworks/strands-adapter.ts"]}
+  ]
+}

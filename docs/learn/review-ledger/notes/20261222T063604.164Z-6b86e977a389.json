@@ -1,0 +1,7 @@
+{
+  "revision": "7fb9a03d067589d3eab39136ee8b6ed9066bda33",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked this page for engine-selection, step-limit, message-count, history and span claims the change could affect: runtime-initialize.ts now selects each runtime value by name at startup (voltagent, strands, ai-sdk, passing the prompt policy to the AI SDK engine as to VoltAgent); an unknown value boots VoltAgent with a warning. No claim on this page needed a change.","inputs":["docs/guides/e2e-coverage-matrix.md","src-server/runtime/bootstrap/runtime-initialize.ts"]}
+  ]
+}

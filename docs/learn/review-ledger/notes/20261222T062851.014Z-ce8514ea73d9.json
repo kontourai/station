@@ -1,0 +1,7 @@
+{
+  "revision": "7fb9a03d067589d3eab39136ee8b6ed9066bda33",
+
+  "notes": [
+    {"path":"docs/conformance/station-runtime-conformance.md","note":"Regenerated with npm run conduit:conformance:generate; conduit:conformance:check passes. Three rows pass the probe; the Strands and VoltAgent rows changed only in the session-start, before-model, after-tool and stop decision cells (native to unavailable). Also affected: the conformance evidence was regenerated (three rows, all passing the probe); the generator adds a host-bound station-ai-sdk row for the installed ai version; the Conduit adapter adds an ai-sdk kind and declares influence per phase (a native decision on before-tool only), moving the session-start, before-model, after-tool and stop decision cells to unavailable.","inputs":["docs/conformance/station-runtime-conformance.md","docs/conformance/station-runtime-conformance.json","scripts/generate-runtime-conformance.mjs","src-server/runtime/frameworks/conduit-framework-adapter.ts"]}
+  ]
+}

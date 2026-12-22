@@ -1,0 +1,7 @@
+{
+  "revision": "7fb9a03d067589d3eab39136ee8b6ed9066bda33",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Edited: the step cap and maxSteps name the AI SDK runtime beside VoltAgent, and the durable journal names the AI SDK adapter; checked against stationRuntimeAppliesStepLimit and the AI SDK adapter's bindDurableAgent. Also affected: the chat route now runs the agent inside its station.chat span's context so engine spans nest under it; the span's name, attributes and lifetime are unchanged; runtime-initialize.ts now selects each runtime value by name at startup (voltagent, strands, ai-sdk, passing the prompt policy to the AI SDK engine as to VoltAgent); an unknown value boots VoltAgent with a warning; station-runtime.ts only widens its private framework field type to include AiSdkFramework; no behavior changed; the Agent editor's step-limit field is disabled, with its Strands copy, only where stationRuntimeAppliesStepLimit says no; Strands' direct history read applies latestMessageVersions (#6883); its writes and loop are unchanged.","inputs":["docs/guides/agent-configuration.md","src-server/routes/chat/chat-primary-stream.ts","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/frameworks/strands-adapter.ts","src-ui/src/views/agent-editor/AgentEditorModelSection.tsx"]}
+  ]
+}

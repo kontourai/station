@@ -1,0 +1,7 @@
+{
+  "revision": "7fb9a03d067589d3eab39136ee8b6ed9066bda33",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Edited: maxSteps limits steps on the VoltAgent and AI SDK runtimes; checked against stationRuntimeAppliesStepLimit. Also affected: runtime-initialize.ts now selects each runtime value by name at startup (voltagent, strands, ai-sdk, passing the prompt policy to the AI SDK engine as to VoltAgent); an unknown value boots VoltAgent with a warning; station-runtime.ts only widens its private framework field type to include AiSdkFramework; no behavior changed.","inputs":["docs/guides/connections.md","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/bootstrap/station-runtime.ts"]}
+  ]
+}

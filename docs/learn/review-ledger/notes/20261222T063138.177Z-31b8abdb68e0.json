@@ -1,0 +1,7 @@
+{
+  "revision": "7fb9a03d067589d3eab39136ee8b6ed9066bda33",
+
+  "notes": [
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Checked this page for engine-selection, step-limit, message-count, history and span claims the change could affect: the Conduit adapter adds an ai-sdk kind and declares influence per phase (a native decision on before-tool only), moving the session-start, before-model, after-tool and stop decision cells to unavailable; the generator adds a host-bound station-ai-sdk row for the installed ai version. No claim on this page needed a change.","inputs":["docs/design/harness-conduit-alignment.md","scripts/generate-runtime-conformance.mjs","src-server/runtime/frameworks/conduit-framework-adapter.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "7fb9a03d067589d3eab39136ee8b6ed9066bda33",
+
+  "notes": [
+    {"path":"docs/design/conduit-runtime-integration.md","note":"Edited: names the AI SDK caller and three engines, and per-phase influence (only before-tool decides); checked against conduit-framework-adapter.ts and the regenerated matrix. Also affected: the conformance evidence was regenerated (three rows, all passing the probe); the generator adds a host-bound station-ai-sdk row for the installed ai version; the Conduit projection test runs on three engines and pins the per-phase influence; the Conduit adapter adds an ai-sdk kind and declares influence per phase (a native decision on before-tool only), moving the session-start, before-model, after-tool and stop decision cells to unavailable; Strands' direct history read applies latestMessageVersions (#6883); its writes and loop are unchanged.","inputs":["docs/design/conduit-runtime-integration.md","docs/conformance/station-runtime-conformance.json","scripts/generate-runtime-conformance.mjs","src-server/runtime/frameworks/__tests__/conduit-framework-adapter.test.ts","src-server/runtime/frameworks/conduit-framework-adapter.ts","src-server/runtime/frameworks/strands-adapter.ts"]}
+  ]
+}

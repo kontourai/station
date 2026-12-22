@@ -1,0 +1,7 @@
+{
+  "revision": "7fb9a03d067589d3eab39136ee8b6ed9066bda33",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked this page for engine-selection, step-limit, message-count, history and span claims the change could affect: contracts config.ts adds ai-sdk to AppConfig.runtime and the stationRuntimeAppliesStepLimit rule; resolveStationRunMaxSteps now asks stationRuntimeAppliesStepLimit: unchanged for voltagent and strands, ai-sdk gets the VoltAgent limit; /invoke resolves maxSteps through the same rule, unchanged for voltagent and strands; the conversation list's messageCount counts distinct message ids and the title prompt reads each message once (#6883); monitoring.ts counts an agent's messages by distinct id rather than stored records (#6883); station-runtime.ts only widens its private framework field type to include AiSdkFramework; no behavior changed; the chat route now runs the agent inside its station.chat span's context so engine spans nest under it; the span's name, attributes and lifetime are unchanged. No claim on this page needed a change.","inputs":["docs/reference/api.md","packages/contracts/src/config.ts","src-server/constants.ts","src-server/routes/agents/invoke.ts","src-server/routes/chat/chat-primary-stream.ts","src-server/routes/chat/conversations.ts","src-server/routes/operations/monitoring.ts","src-server/runtime/bootstrap/station-runtime.ts"]}
+  ]
+}
