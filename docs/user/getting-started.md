@@ -2657,9 +2657,8 @@ Inbox opens on **Needs attention**. Select a row to review it beside the list.
 On a phone, use **Back to list** to return. **All** includes your mentions and
 activity. Search, or choose **Filters** to narrow the list by Project,
 category or date. Choose **Group by Project** to keep related rows together.
-Opening a mention in its room marks it read. With the Attention snooze preview
-on, snoozed requests and updates are listed under **Snoozed** below the list,
-each with **Wake now**.
+Opening a mention in its room marks it read. Snoozed requests and updates are
+listed under **Snoozed** below the list, each with **Wake now**.
 
 For an approval that Station can verify, the row shows the command before
 **Allow once**. Expand a clipped command with **Show all** before allowing it.
