@@ -12998,11 +12998,15 @@ export function configureRuntimeRoutes(
     buildProjectResolutionRouteDeps(context).resolver;
   // #6000: adding an installed plugin's pane as a person's own app, and
   // #5462 its layout.
-  const paneAppsPreview = context.featurePreviews.bind({
+  // Plugin apps graduated on 2026-12-21. Clients read this entry from the
+  // Station they add an app on, so an older Station that still refuses
+  // these routes answers with its own preview choice instead.
+  context.featurePreviews.keepGraduated({
     id: 'pane-apps',
     label: 'Plugin apps',
     description:
-      'Add a plugin screen that needs no project to your apps in the sidebar.',
+      'Now part of Apps › Library. This switch can no longer be changed.',
+    enabled: () => true,
   });
   context.app.route(
     '/api/me',
@@ -13072,8 +13076,6 @@ export function configureRuntimeRoutes(
       canSeePlugin: canSeePluginForRequest,
       listPluginPanes: () =>
         layoutCatalog.listPluginWorkspacePaneContributions(),
-      paneAppsEnabled: () =>
-        paneAppsPreview.select({ enabled: () => true, disabled: () => false }),
       // #5462: an installed, enabled plugin layout, for adding it as an app.
       resolvePluginLayout: (plugin, layoutSlug) => {
         const item = layoutCatalog

@@ -2731,8 +2731,7 @@ host answers the route 404. `useAddPluginPaneAppMutation()` posts
 `{ plugin, paneId }` to `/api/me/layouts/from-plugin-pane` and answers the
 caller's Board that renders that pane, the one it already made when the pane
 was added before. It invalidates `['me', 'layouts']`. The server refuses a pane
-that needs a project, a plugin the caller cannot see, and every call while the
-`pane-apps` Feature Preview is off. `isWorkspacePaneAppScreen` from the Pane
+that needs a project and a plugin the caller cannot see. `isWorkspacePaneAppScreen` from the Pane
 subpath says which panes qualify.
 
 ### `usePluginPaneAppRemovalCapability()`, `usePluginPaneAppBoardsQuery(plugin, config?)` and `useRemovePluginPaneAppsMutation(options?)`
@@ -2754,8 +2753,8 @@ are still unchanged, and invalidates `['me', 'layouts']`.
 `/api/me/layouts/from-plugin-layout` (client: `addPluginLayoutApp`) and
 answers the caller's Board made from that plugin layout, the one it already
 made when the layout was added before. It invalidates `['me', 'layouts']`. The
-server refuses a layout that needs a repository, a plugin the caller cannot
-see, and every call while the `pane-apps` Feature Preview is off.
+server refuses a layout that needs a repository and a plugin the caller cannot
+see.
 
 ### `useConversationsQuery(agentSlug: string | undefined, config?)`
 

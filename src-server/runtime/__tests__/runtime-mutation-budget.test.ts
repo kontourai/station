@@ -1159,9 +1159,7 @@ function uploadInit(body: ReadableStream<Uint8Array>): RequestInit {
     duplex: 'half',
   } as RequestInit;
 }
-it.each([
-  ['/api/projects/missing/walkthroughs/import?filename=a.mp4', 404],
-])(
+it.each([['/api/projects/missing/walkthroughs/import?filename=a.mp4', 404]])(
   'composed upload refuses before reading: %s',
   async (path, status) => {
     const { request } = await uploadHarness();

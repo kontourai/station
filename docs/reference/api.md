@@ -4081,9 +4081,8 @@ belongs to the caller alone and is kept beside the Boards, under
 `layouts/personal-order/`. A Board created later is listed after the ordered
 ones, and a deleted one drops out. A duplicate slug or one the caller does not
 hold answers 400 with `code: "invalid_order"` and keeps the stored order.
-Extra body fields answer 400. While the `pane-apps` Feature Preview is off, the
-route answers 404 with `code: "feature_preview_disabled"` and writes nothing.
-Hosts that serve it advertise the `personalAppOrder` capability flag. A Board
+Extra body fields answer 400. Hosts that serve it advertise the
+`personalAppOrder` capability flag. A Board
 whose slug is `reorder` stays addressable through `GET`, `PUT` and `DELETE`.
 
 ### Create a Board
@@ -4151,10 +4150,11 @@ Board. A slug another Board uses is numbered past (`drops-2`).
 
 A plugin the caller cannot see and a pane that is not installed share one 404.
 A pane whose every mode needs a project, task or other context answers 400 with
-`code: "pane_needs_context"`. Extra body fields answer 400. While the
-`pane-apps` Feature Preview is off, the route answers 404 with
-`code: "feature_preview_disabled"` and writes nothing. Hosts that serve it
-advertise the `pluginPaneApps` capability flag.
+`code: "pane_needs_context"`. Extra body fields answer 400. Hosts that serve it
+advertise the `pluginPaneApps` capability flag. A Station from before Plugin
+apps graduated on 2026-12-21 answers these routes 404 with
+`code: "feature_preview_disabled"` while its `pane-apps` preview is off; the
+graduated `pane-apps` catalog entry reads on everywhere else.
 
 The Board records how it was made in `config.paneApp`
 (`{ plugin, paneId, component, name }`). A copy of the Board
@@ -4178,9 +4178,8 @@ The POST takes `{ "plugin": "drops", "slugs": ["drops"] }`, the slugs the
 remove question named, and deletes each one that is still unchanged. It
 answers `{ plugin, removed, kept }`; a slug that is not such a Board is
 skipped. Apps › Discover and Apps › Library call it after the plugin's removal
-succeeds. Extra body fields answer 400. Both routes answer the
-`feature_preview_disabled` 404 while `pane-apps` is off. Hosts that serve them
-advertise the `pluginPaneAppRemoval` capability flag.
+succeeds. Extra body fields answer 400. Hosts that serve them advertise the
+`pluginPaneAppRemoval` capability flag.
 ### Add a plugin layout as an app
 
 ```http
@@ -4203,9 +4202,8 @@ numbered past (`enterprise-2`).
 A plugin the caller cannot see and a layout that is not installed share one
 404. A layout that needs a repository answers 400 with
 `code: "layout_needs_project"`: add it to a project instead. Extra body fields
-answer 400. While the `pane-apps` Feature Preview is off, the route answers 404
-with `code: "feature_preview_disabled"` and writes nothing. Hosts that serve it
-advertise the `pluginLayoutApps` capability flag.
+answer 400. Hosts that serve it advertise the `pluginLayoutApps` capability
+flag.
 
 ### Promote a Board into a project
 

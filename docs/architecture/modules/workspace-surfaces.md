@@ -1417,7 +1417,7 @@ This serializes one running Station process over its store; it is not a claim
 of cross-process coordination.
 
 The [personal routes](../../../src-server/routes/me/personal-layouts.ts) resolve the
-request's authenticated principal. Behind the `pane-apps` preview,
+request's authenticated principal.
 `POST /api/me/layouts/from-plugin-pane` adds a visible installed plugin pane
 that needs no project as one such Board, idempotently, recording
 `config.paneApp`.
