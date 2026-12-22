@@ -143,8 +143,13 @@
   color: var(--k-text);
   cursor: pointer;
 }
-.personal-board__templates > button:hover {
+.personal-board__templates > button:hover:not(:disabled) {
   border-color: var(--k-focus);
+}
+/* Project watch waits for a Project: it must not look like the others. */
+.personal-board__templates > button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 .personal-board__templates > button > span {
   color: var(--k-text-muted);
