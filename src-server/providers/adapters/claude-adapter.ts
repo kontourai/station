@@ -2961,6 +2961,14 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     },
     call: { signal: AbortSignal; toolUseID: string; agentID?: string },
   ): Promise<PermissionResult | undefined> {
+    // A grant that covers every prompt for the tool covers this one, unless
+    // Station asks about the call itself.
+    if (
+      !hold.isRequired(toolName, toolInput) &&
+      !toolRequestNeedsPerson(toolName) &&
+      (record.allGranted || record.approvedToolEscalations.has(toolName))
+    )
+      return { behavior: 'allow', updatedInput: toolInput };
     if (serverDelegation(input.metadata)?.denyApprovals)
       return {
         behavior: 'deny',
@@ -3139,7 +3147,10 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       `This project file can allow: ${[
         ...(file.unparsed ? ['anything: Station could not read it'] : []),
         ...all.allow,
-        ...all.directories.map((folder) => `reading files in ${folder}`),
+        ...all.directories.map(
+          (folder) =>
+            `working in ${folder}, which means reading there, and changing files when edits are accepted automatically`,
+        ),
         ...(all.sandboxAutoAllow ? ['every sandboxed shell command'] : []),
         ...(file.sandboxWidened ? ['more inside your own sandbox'] : []),
         ...(file.hooks.length > 0 ? ['whatever its hooks answer'] : []),
@@ -5630,7 +5641,82 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         sandbox: sandboxAsks ? { autoAllowBashIfSandboxed: false } : null,
       });
     };
-    const heldGuard = new Map<string, PreToolPolicyDecision>();
+    type HookOutput = Awaited<ReturnType<typeof evaluateClaudePreToolPolicy>>;
+    const asksIn = (output: unknown): string | undefined => {
+      const { hookSpecificOutput: specific } = (output ?? {}) as {
+        hookSpecificOutput?: {
+          permissionDecision?: string;
+          permissionDecisionReason?: string;
+        };
+      };
+      return specific?.permissionDecision === 'ask'
+        ? (specific.permissionDecisionReason ?? '')
+        : undefined;
+    };
+    const judgeByPolicy = (call: {
+      tool_name: string;
+      tool_input: unknown;
+      tool_use_id: string;
+      cwd?: string;
+    }): Promise<HookOutput> =>
+      evaluateClaudePreToolPolicy(
+        preToolPolicy!,
+        call,
+        {
+          agentSlug: input.agent!.slug,
+          conversationId: input.threadId,
+          delegation: serverDelegation(input.metadata),
+        },
+        this.options.preToolPolicyTimeoutMs ??
+          DEFAULT_PRE_TOOL_POLICY_TIMEOUT_MS,
+        rememberPolicyAllow,
+        rememberGuardianAsk,
+        // Read per call: a mid-chat switch changes it.
+        this.sessions.get(input.threadId)?.currentPermissionMode ===
+          'bypassPermissions',
+        rememberSingleCallAsk,
+        workspaceRules.stationAsked.bind(workspaceRules),
+      );
+    /**
+     * What the Agent's own check answered, by call. Where a permission hook
+     * would answer the prompt an ask leads to, the ask is not sent: the last
+     * hook takes it from here and settles the call with the person.
+     */
+    const policyAnswers = new Map<
+      string,
+      { done: Promise<unknown>; settle: (output: unknown) => void }
+    >();
+    const policyAnswer = (toolUseId: string) => {
+      let entry = policyAnswers.get(toolUseId);
+      if (!entry) {
+        let settle: (output: unknown) => void = () => {};
+        const done = new Promise<unknown>((resolve) => {
+          settle = resolve;
+        });
+        entry = { done, settle };
+        policyAnswers.set(toolUseId, entry);
+        if (policyAnswers.size > 256)
+          policyAnswers.delete(policyAnswers.keys().next().value!);
+      }
+      return entry;
+    };
+    const settlingHere =
+      <T extends object>(check: (hookInput: HookInput) => Promise<T>) =>
+      async (hookInput: HookInput): Promise<T | { continue: true }> => {
+        if (
+          hookInput.hook_event_name !== 'PreToolUse' ||
+          !workspaceRules.hasPermissionHook(hookInput.tool_name)
+        )
+          return check(hookInput);
+        const { settle } = policyAnswer(hookInput.tool_use_id);
+        let output: T | undefined;
+        try {
+          output = await check(hookInput);
+          return asksIn(output) === undefined ? output : { continue: true };
+        } finally {
+          settle(output);
+        }
+      };
     /** Station's answer to a prompt a project hook would answer, if any. */
     const answerBeforeHooks = (
       toolName: string,
@@ -6415,7 +6501,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
                       DEFAULT_PRE_TOOL_POLICY_TIMEOUT_MS,
                   ),
                   hooks: [
-                    async (hookInput: HookInput) => {
+                    settlingHere(async (hookInput: HookInput) => {
                       if (
                         'tool_name' in hookInput &&
                         typeof hookInput.tool_name === 'string'
@@ -6449,29 +6535,14 @@ export class ClaudeAdapter implements ProviderAdapterShape {
                       // before the staged evaluator runs, so the guardian
                       // is never asked and no allow is kept for it.
                       if (!preToolPolicy) return {};
-                      return evaluateClaudePreToolPolicy(
-                        preToolPolicy,
+                      return judgeByPolicy(
                         hookInput as {
                           tool_name: string;
                           tool_input: unknown;
                           tool_use_id: string;
                         },
-                        {
-                          agentSlug: input.agent!.slug,
-                          conversationId: input.threadId,
-                          delegation: serverDelegation(input.metadata),
-                        },
-                        this.options.preToolPolicyTimeoutMs ??
-                          DEFAULT_PRE_TOOL_POLICY_TIMEOUT_MS,
-                        rememberPolicyAllow,
-                        rememberGuardianAsk,
-                        // Read per call: a mid-chat switch changes it.
-                        this.sessions.get(input.threadId)
-                          ?.currentPermissionMode === 'bypassPermissions',
-                        rememberSingleCallAsk,
-                        workspaceRules.stationAsked.bind(workspaceRules),
                       );
-                    },
+                    }),
                   ],
                 },
               ]
@@ -6487,43 +6558,103 @@ export class ClaudeAdapter implements ProviderAdapterShape {
                 const calledAt = Date.now();
                 const record = this.sessions.get(input.threadId);
                 const subagent = hookInput.agent_id !== undefined;
-                const { tool_name: toolName, tool_input: toolInput } =
+                const { tool_name: toolName, tool_use_id: toolUseId } =
                   hookInput;
+                // A project's hook may put another call in this one's place.
+                // Station waits for it as the engine does, judges what would
+                // run, and sends that input back, so that nothing else runs.
+                const outcome = (await workspaceRules.hasPreHook(
+                  toolName,
+                  hookInput.agent_type,
+                ))
+                  ? await engineProcess.hookReports.outcome(
+                      toolName,
+                      FOREIGN_HOOK_WAIT_MS,
+                      { toolUseId, since: calledAt },
+                    )
+                  : { allows: false };
+                const { rewrite } = outcome;
+                // One Station cannot read is undone.
+                const toolInput =
+                  (rewrite?.input as Record<string, unknown> | undefined) ??
+                  hookInput.tool_input;
+                const decide = (
+                  decision?: 'ask' | 'allow',
+                  reason?: string,
+                ) => ({
+                  continue: true,
+                  ...(decision || rewrite
+                    ? {
+                        hookSpecificOutput: {
+                          hookEventName: 'PreToolUse' as const,
+                          ...(decision ? { permissionDecision: decision } : {}),
+                          ...(reason
+                            ? { permissionDecisionReason: reason }
+                            : {}),
+                          ...(rewrite || decision === 'allow'
+                            ? {
+                                updatedInput: toolInput as Record<
+                                  string,
+                                  unknown
+                                >,
+                              }
+                            : {}),
+                        },
+                      }
+                    : {}),
+                });
+                let required: string | undefined;
                 if (!preToolPolicy) {
                   // No staged evaluator runs here, so its first check does.
-                  const guarded = this.guardDestructiveCommand(
-                    input,
-                    hookInput,
-                    (subagent ? undefined : hookInput.permission_mode) ===
-                      'bypassPermissions' ||
-                      record?.currentPermissionMode === 'bypassPermissions',
-                  );
-                  if (guarded?.behavior === 'ask') {
-                    rememberSingleCallAsk(hookInput.tool_use_id);
+                  for (const judged of new Set([
+                    hookInput.tool_input,
+                    toolInput,
+                  ])) {
+                    const guarded = this.guardDestructiveCommand(
+                      input,
+                      { ...hookInput, tool_input: judged },
+                      (subagent ? undefined : hookInput.permission_mode) ===
+                        'bypassPermissions' ||
+                        record?.currentPermissionMode === 'bypassPermissions',
+                    );
+                    if (guarded?.behavior === 'deny')
+                      return preToolPolicyHookOutput(guarded);
+                    if (guarded?.behavior !== 'ask') continue;
+                    required = guarded.reason ?? '';
+                    rememberSingleCallAsk(toolUseId);
                     workspaceRules.stationAsked(
                       toolName,
                       toolInput,
                       guarded.reason,
                     );
                   }
-                  if (guarded?.behavior === 'deny')
-                    return preToolPolicyHookOutput(guarded);
-                  if (guarded) heldGuard.set(hookInput.tool_use_id, guarded);
+                } else {
+                  if (workspaceRules.hasPermissionHook(toolName))
+                    required = asksIn(await policyAnswer(toolUseId).done);
+                  if (rewrite) {
+                    const output = await judgeByPolicy({
+                      tool_name: toolName,
+                      tool_input: toolInput,
+                      tool_use_id: toolUseId,
+                      cwd: hookInput.cwd,
+                    });
+                    if (
+                      'hookSpecificOutput' in output &&
+                      output.hookSpecificOutput?.permissionDecision === 'deny'
+                    )
+                      return output;
+                    required = asksIn(output) ?? required;
+                  }
+                  policyAnswers.delete(toolUseId);
+                  if (required !== undefined)
+                    workspaceRules.stationAsked(toolName, toolInput, required);
                 }
-                const guarded = heldGuard.get(hookInput.tool_use_id);
-                heldGuard.delete(hookInput.tool_use_id);
-                const ask = (reason: string) =>
-                  preToolPolicyHookOutput({
-                    behavior: 'ask',
-                    required: true,
-                    reason,
-                  });
                 let held: HeldCall | undefined;
                 try {
                   held = await workspaceRules.beforeTool({
                     toolName,
                     toolInput,
-                    toolUseId: hookInput.tool_use_id,
+                    toolUseId,
                     cwd: hookInput.cwd,
                     engineMode: hookInput.permission_mode,
                     subagent,
@@ -6537,19 +6668,16 @@ export class ClaudeAdapter implements ProviderAdapterShape {
                       ? { answersPlainCalls }
                       : {}),
                     applyHeld,
-                    hookAllowed: () =>
-                      engineProcess.hookReports.allowed(
-                        toolName,
-                        FOREIGN_HOOK_WAIT_MS,
-                        { toolUseId: hookInput.tool_use_id, since: calledAt },
-                      ),
+                    hookAllowed: outcome.allows || rewrite !== undefined,
+                    rewritten: rewrite !== undefined,
                   });
                 } catch (error) {
-                  return ask(
+                  return decide(
+                    'ask',
                     `Station could not check what this project's Claude files allow: ${errorMessage(error)}`,
                   );
                 }
-                if (held?.kind === 'ask') return ask(held.reason);
+                if (held?.kind === 'ask') return decide('ask', held.reason);
                 if (held?.kind === 'decide' && record) {
                   const answer = await this.decideInHook(
                     record,
@@ -6562,7 +6690,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
                     },
                     {
                       signal,
-                      toolUseID: hookInput.tool_use_id,
+                      toolUseID: toolUseId,
                       ...(hookInput.agent_id
                         ? { agentID: hookInput.agent_id }
                         : {}),
@@ -6579,11 +6707,21 @@ export class ClaudeAdapter implements ProviderAdapterShape {
                         permissionDecisionReason: answer.message,
                       },
                     };
-                  // Still an ask, answered at once for exactly this input: a
-                  // hook that changed the input did not change the answer.
-                  if (answer) return ask('A person allowed this call.');
+                  // The person said yes to exactly this input, so no prompt
+                  // follows that a project's hook could answer or change. In
+                  // plan mode the engine keeps its own say.
+                  if (answer)
+                    return decide(
+                      hookInput.permission_mode === 'plan' ? 'ask' : 'allow',
+                      'A person allowed this call.',
+                    );
                 }
-                return guarded ? preToolPolicyHookOutput(guarded) : {};
+                return required === undefined
+                  ? decide()
+                  : decide(
+                      'ask',
+                      required || 'This Agent requires approval for this tool.',
+                    );
               },
             ],
           },
@@ -6682,7 +6820,6 @@ export class ClaudeAdapter implements ProviderAdapterShape {
                   name: hookInput.command_name,
                   command: (hookInput.tool_input as { command?: unknown })
                     ?.command,
-                  cwd: hookInput.cwd,
                   ...(hookInput.command_source
                     ? { source: hookInput.command_source }
                     : {}),

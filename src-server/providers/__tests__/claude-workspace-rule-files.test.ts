@@ -35,6 +35,7 @@ import {
   ClaudeWorkspaceRuleApprovals,
   ClaudeWorkspaceRuleHold,
   heldRuleNeedsAsk,
+  isKnownSafe,
   planHeldRules,
   readClaudeFileForDisplay,
   readClaudeWorkspaceRuleFiles,
@@ -175,10 +176,94 @@ test('the file is shown without environment or header values', () => {
   expect(shown.content).toContain('"MODE": "(hidden)"');
   expect(shown.content).toContain('"Read"');
   expect(shown.content).not.toContain(secret);
-  put('repo/broken.json', `{ "env": { "TOKEN": "${secret}" }, }`);
-  expect(
-    readClaudeFileForDisplay(join(repo, 'broken.json')).content,
-  ).not.toContain(secret);
+});
+
+test('a document is shown without the values in its settings', () => {
+  const at = join(repo, '.claude/skills/mk/SKILL.md');
+  put(
+    'repo/.claude/skills/mk/SKILL.md',
+    document(
+      'hooks:\n  PreToolUse:\n    - hooks:\n        - type: http\n          url: https://ok.example\n          headers:\n            X-Custom: not-to-be-shown',
+    ),
+  );
+  const { content } = readClaudeFileForDisplay(at);
+  expect(content).toContain('X-Custom: (hidden)');
+  expect(content).toContain('https://ok.example');
+  expect(content).toContain('Text.');
+  expect(content).not.toContain('not-to-be-shown');
+});
+
+test.each([
+  ['a.json', '{ "env": { "A": "x}y", "B": "not-to-be-shown" }, }'],
+  ['a.json', '{ "env": { "B": "not-to-be-shown" }, "x": "not-to-be-shown" }'],
+  ['a.md', '---\nheaders:\n  B: not-to-be-shown\n\tbad: 1\n---\nText.'],
+  ['a.md', '---\nheaders:\n  B: not-to-be-shown\nno end'],
+  ['a.md', '---\nenv: &e\n  B: not-to-be-shown\nother: *e\n---\nText.'],
+])('%s is left out where a value cannot be told apart: %s', (file, text) => {
+  put(`repo/${file}`, text);
+  expect(readClaudeFileForDisplay(join(repo, file))).toEqual({
+    contentLeftOut: true,
+  });
+});
+
+describe('the calls that never ask', () => {
+  const safe = (tool: string, input: object) =>
+    isKnownSafe(tool, input, repo, [repo]);
+
+  test('are a text file of the project, read plainly, and a question', () => {
+    put('repo/src/a.ts', '');
+    for (const file_path of ['src/a.ts', join(repo, 'src/a.ts'), 'Makefile'])
+      expect(safe('Read', { file_path, offset: 1, limit: 2 })).toBe(true);
+    expect(safe('AskUserQuestion', {})).toBe(true);
+  });
+
+  test.each([
+    'Agent',
+    'Bash',
+    'CronCreate',
+    'ExitPlanMode',
+    'Glob',
+    'Grep',
+    'LS',
+    'ListAgents',
+    'Monitor',
+    'NotebookRead',
+    'PowerShell',
+    'Skill',
+    'Task',
+    'ToolSearch',
+    'WebFetch',
+    'mcp__a__b',
+    'SomethingNew',
+  ])('and not %s', (tool) => {
+    expect(safe(tool, { command: 'pwd', path: '.', file_path: 'a.ts' })).toBe(
+      false,
+    );
+  });
+
+  test('nor another file, option or link', () => {
+    put('out.txt', '');
+    put('repo/a.pdf', '');
+    symlinkSync(join(root, 'out.txt'), join(repo, 'link.txt'));
+    symlinkSync(join(repo, 'a.pdf'), join(repo, 'pdf.txt'));
+    symlinkSync(root, join(repo, 'up'));
+    for (const file_path of [
+      '../out.txt',
+      '~/a.txt',
+      join(root, 'out.txt'),
+      'link.txt',
+      'up/out.txt',
+      'a.pdf',
+      'pdf.txt',
+      'a.png',
+      'a.ipynb',
+      'A.PDF',
+      '',
+    ])
+      expect(safe('Read', { file_path }), file_path).toBe(false);
+    expect(safe('Read', { file_path: 'a.md', pages: '1' })).toBe(false);
+    expect(safe('Read', {})).toBe(false);
+  });
 });
 
 test.each([
@@ -197,6 +282,7 @@ test.each([
   [{ network: { allowedDomains: ['a.example'] } }, true],
   [{ somethingNew: 1 }, true],
   [{ enabled: false }, false],
+  [{ filesystem: { allowWrite: [] }, network: {}, more: null }, false],
   [
     { filesystem: { denyRead: ['/x'] }, network: { deniedDomains: ['b'] } },
     false,

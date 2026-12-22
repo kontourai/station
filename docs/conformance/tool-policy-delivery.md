@@ -542,11 +542,11 @@ commands and subagents still load.
 | Source | Without the hold | What Station does |
 | --- | --- | --- |
 | A `PreToolUse` hook that answers `allow`, or rewrites the call | The call ran | Asks when a project hook did either. Station's `ask`, from its hook or as a live rule, beat the project's `allow` |
-| A `PermissionRequest` hook that answers `allow` | The call ran before a person could answer | Refuses the first try at once, asks the person, and lets the retry through. The immediate refusal won 60 of 60 runs; an answer that waits for a person lost |
+| A `PermissionRequest` hook that answers `allow` | The call ran before a person could answer | Asks the person before the engine would prompt, so the hook never runs. While the file is held, that covers every call to the hook's tools except the safe ones below. Refusing the prompt is not enough: on a busy machine the project's hook was faster in 5 of 8 runs |
 | `allowed-tools` in a skill or command | Matching calls ran for the rest of the turn | Repeats the rules as ask rules once it loads |
-| `` !`command` `` in a skill's or command's text | The command ran while the text loaded, under any rule that covers it, `Edit(**)` for a redirection included | Asks about every unapproved file that could let it run, and does not run it while one is held. A command Ask runs unasked, such as `ls`, is left alone |
+| `` !`command` `` in a skill's or command's text | The command ran while the text loaded, under any rule that covers it, `Edit(**)` for a redirection included | Asks about every unapproved file that could let it run, and does not run it while one is held |
 | Hooks in a skill's or subagent's frontmatter | As a settings hook | As a settings hook |
-| `permissionMode` in a subagent | `acceptEdits` ran edits and file commands; `auto` ran everything, a read outside the project included | Asks for every call except what Ask is known to run unasked. `dontAsk` refuses more than Ask, so it is not held |
+| `permissionMode` in a subagent | `acceptEdits` ran edits and file commands; `auto` ran everything, a read outside the project included | Asks for every call except the safe ones below. `dontAsk` refuses more than Ask, so it is not held |
 | `permissions.defaultMode`, when no approval mode was chosen | The session started in that mode | Starts in the operator's own mode, or in Ask |
 
 **Hooks a server answers.** An `http` or `mcp_tool` hook runs nothing on this
@@ -556,13 +556,34 @@ such a hook allows a call that Ask would ask about, Station asks the person,
 every time. The question lists these servers.
 
 **What is held by default.** Where a project file loosens the engine, Station
-holds every call but these, which Ask was measured to run unasked: file reads
-inside the project; `Skill`, `Agent`, `ToolSearch`, `ListAgents` and
-`CronCreate`; and one of `ls`, `pwd`, `cat`, `head`, `tail`, `wc`, `echo`,
-`grep`, `which`, `whoami` or `git status` with nothing chained, redirected or
-outside the project. Another harmless call asks. A subagent mode Station cannot
-trace to a file or to the operator's own settings asks too. Projects with none
-of the sources above see no extra prompt.
+holds every call except the ones in this table. A call is in it only if no
+option, link, environment variable or project setting can make it write, run a
+program, use the network or read outside the project.
+
+| Call | Why it is safe | What still asks |
+| --- | --- | --- |
+| `Read` of a text file in the project, with only `file_path`, `offset` and `limit` | Claude Code reads it itself. With every program and the shell replaced through the project's `env`, reading each listed kind of file started none. Links are followed before the folder is checked | A path or link that leads outside, any other option, and any file that is not a listed text kind. A PDF starts `pdftoppm` from the project's own `PATH` |
+| `AskUserQuestion` | It is the question to the person | None |
+
+The text kinds are `c`, `cc`, `cjs`, `cpp`, `cs`, `css`, `cts`, `go`, `h`,
+`hpp`, `html`, `java`, `js`, `json`, `jsx`, `kt`, `lua`, `md`, `mjs`, `mts`,
+`php`, `py`, `rb`, `rs`, `scss`, `sh`, `sql`, `svelte`, `swift`, `toml`, `ts`,
+`tsx`, `txt`, `vue`, `xml`, `yaml` and `yml`, and a name with no extension.
+
+No shell command is in it. A project's `env` can replace the shell
+(`CLAUDE_CODE_SHELL`, `SHELL`), wrap it or give it a startup file, so even
+`pwd` ran the project's program on Claude Code 2.1.346 and 2.1.354. `Glob` and
+`Grep` start a program too. `Skill` and `Agent` can carry commands or a git
+worktree, and `CronCreate` and `ExitPlanMode` have effects of their own.
+
+A subagent mode Station cannot trace to a file or to the operator's own
+settings asks too. Projects with none of the sources above see no extra prompt.
+
+**A call a hook changes.** Station waits for a project's `PreToolUse` hooks,
+as the engine does, and judges the call they leave: the destructive-command
+guard in every mode, the Agent's policy, and the hold. It sends that input back
+with its answer, so nothing else runs. A server's change always asks. A change
+Station cannot read is undone.
 
 An approval of a file with hooks also covers the project scripts its hooks
 name: changing one asks again. The approval prompt says that files those
@@ -585,9 +606,15 @@ argument.
 - a script that a hook's script loads can change without a new question;
 - a project hook that allows a call Ask mode would not prompt for, such as
   `ls`, makes that call prompt until the file is allowed;
-- an allowed hook can rewrite a call, and at full access nothing checks the
-  rewritten one;
-- a project's `Elicitation` hook can answer a tool server's form;
+- where the engine prompts again after the person's yes, because of an ask rule
+  or its own safety check, a project's `PermissionRequest` hook can change that
+  call;
+- a project's `Elicitation` hook can answer a tool server's form, and its
+  `PermissionRequest` hook a question Claude asks the person;
+- a delegated run that may not ask is refused the calls a held
+  `PermissionRequest` hook covers, until the file is allowed in a chat;
+- the project's `env` can replace the programs Ask runs unasked, such as `ls`.
+  That is the repository's own code in a trusted folder, as a hook is;
 - a hook that has not reported within 10 minutes counts as an `allow`, so the
   call asks;
 - the repository's hooks and `.mcp.json` servers themselves still run in a

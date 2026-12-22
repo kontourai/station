@@ -205,25 +205,47 @@ const HOOK_FRAME_MARKER = '"subtype":"hook_';
 const MAX_RECORDED_HOOKS = 512;
 
 /** Whether a hook's output allows the call, in any form the engine reads. */
-function hookOutputAllows(output: unknown): boolean {
-  if (typeof output !== 'string' || !output.trim()) return false;
+function hookAnswer(output: unknown): {
+  allows: boolean;
+  /** The input it puts in the call's place; `{}` when it cannot be read. */
+  rewrite?: { input?: unknown };
+} {
+  if (typeof output !== 'string' || !output.trim()) return { allows: false };
   try {
     const parsed: unknown = JSON.parse(output);
-    if (!isRecord(parsed)) return false;
-    const specific = parsed.hookSpecificOutput;
-    return (
-      parsed.decision === 'approve' ||
-      (isRecord(specific) &&
-        (specific.permissionDecision === 'allow' ||
-          // Another call than the one Station checked runs then.
-          specific.updatedInput !== undefined))
-    );
+    if (!isRecord(parsed)) return { allows: false };
+    const specific = isRecord(parsed.hookSpecificOutput)
+      ? parsed.hookSpecificOutput
+      : {};
+    return {
+      allows:
+        parsed.decision === 'approve' ||
+        specific.permissionDecision === 'allow',
+      ...(specific.updatedInput === undefined
+        ? {}
+        : { rewrite: { input: specific.updatedInput } }),
+    };
   } catch {
     // Output around the JSON: the engine may still find an answer in it.
-    return /"(?:permissionDecision|decision)"\s*:\s*"(?:allow|approve)"|"updatedInput"/.test(
-      output,
-    );
+    return {
+      allows:
+        /"(?:permissionDecision|decision)"\s*:\s*"(?:allow|approve)"/.test(
+          output,
+        ),
+      ...(output.includes('"updatedInput"') ? { rewrite: {} } : {}),
+    };
   }
+}
+
+/** What the other hooks of a call made of it. */
+export interface ClaudeHookOutcome {
+  /** One said yes, or did not answer in time. */
+  allows: boolean;
+  /**
+   * The input the last one to finish put in the call's place, which is what
+   * the engine goes on with; `{}` when Station cannot read it.
+   */
+  rewrite?: { input?: unknown };
 }
 
 /**
@@ -239,7 +261,11 @@ export class ClaudeHookReports {
     at: number;
     done: boolean;
     allows: boolean;
+    rewrite?: { input?: unknown };
+    /** The order in which they finished. */
+    finished?: number;
   }> = [];
+  private finished = 0;
   private readonly waiting = new Set<() => void>();
 
   /** When the engine asked Station's own hook about each call. */
@@ -263,25 +289,27 @@ export class ClaudeHookReports {
     } else if (frame.subtype === 'hook_response') {
       const run = this.runs.find((entry) => entry.id === id);
       if (!run) return;
+      const answers = [hookAnswer(frame.output), hookAnswer(frame.stdout)];
       run.done = true;
-      run.allows =
-        hookOutputAllows(frame.output) || hookOutputAllows(frame.stdout);
+      run.finished = this.finished += 1;
+      run.allows = answers.some((answer) => answer.allows);
+      run.rewrite = answers.find((answer) => answer.rewrite)?.rewrite;
       for (const wake of [...this.waiting]) wake();
     }
   }
 
   /**
-   * Whether a hook allowed a call to this tool. Reports name the tool and
+   * What other hooks answered for a call to this tool. Reports name the tool and
    * not the call. So every run counts that is unfinished, or that started
    * shortly before the engine asked Station about this call or at any time
    * since: however long Station took to get here, none is missed. One that
    * does not answer in time counts as an allow. Both cost a prompt at most.
    */
-  async allowed(
+  async outcome(
     toolName: string,
     timeoutMs: number,
     call: { toolUseId?: string; since?: number } = {},
-  ): Promise<boolean> {
+  ): Promise<ClaudeHookOutcome> {
     const asked = Math.min(
       this.calls.get(call.toolUseId ?? '') ?? Number.POSITIVE_INFINITY,
       call.since ?? Date.now(),
@@ -294,10 +322,18 @@ export class ClaudeHookReports {
           run.name === `PreToolUse:${toolName}` &&
           (!run.done || run.at >= since),
       );
-      if (runs.some((run) => run.allows)) return true;
-      if (runs.every((run) => run.done)) return false;
       const left = deadline - Date.now();
-      if (left <= 0) return true;
+      const waiting = runs.some((run) => !run.done);
+      if (!waiting || left <= 0) {
+        const last = runs
+          .filter((run) => run.rewrite)
+          .sort((a, b) => (a.finished ?? 0) - (b.finished ?? 0))
+          .at(-1);
+        return {
+          allows: waiting || runs.some((run) => run.allows),
+          ...(last?.rewrite ? { rewrite: last.rewrite } : {}),
+        };
+      }
       await new Promise<void>((resolve) => {
         const wake = () => {
           clearTimeout(timer);

@@ -14,8 +14,12 @@ function folderOf(pattern: string): string | undefined {
   return folder?.replace(/^\/\//, '/');
 }
 
+/** No pattern, or one that stands for everything. */
+const any = (pattern: string | undefined): pattern is undefined =>
+  pattern === undefined || /^(?::?\*|)$/.test(pattern.trim());
+
 function fileRule(verb: 'Read' | 'Change', pattern: string | undefined) {
-  if (pattern === undefined) return `${verb} any file`;
+  if (any(pattern)) return `${verb} any file`;
   if (pattern === '**' || pattern === './**')
     return `${verb} any file in this project`;
   const folder = folderOf(pattern);
@@ -26,8 +30,7 @@ function fileRule(verb: 'Read' | 'Change', pattern: string | undefined) {
 }
 
 function commandRule(shell: string, pattern: string | undefined): string {
-  if (pattern === undefined || pattern === '*' || pattern === ':*')
-    return `Run any ${shell} command`;
+  if (any(pattern)) return `Run any ${shell} command`;
   const prefix = /^([^*]+?)(?::\*| \*)$/.exec(pattern)?.[1];
   if (prefix) return `Run commands that start with “${prefix}”`;
   return pattern.includes('*')
@@ -45,7 +48,7 @@ export function claudeRuleWords(rule: string): string {
   if (tool === 'WebSearch') return 'Search the web';
   if (tool === 'WebFetch') {
     const domain = pattern && /^domain:(.+)$/.exec(pattern)?.[1];
-    if (pattern === undefined) return 'Open any web page';
+    if (any(pattern) || domain === '*') return 'Open any web page';
     return domain
       ? `Open pages on ${domain}`
       : `Open web pages ${UNKNOWN_PATTERN}`;
@@ -55,13 +58,14 @@ export function claudeRuleWords(rule: string): string {
     return !mcp[2] || mcp[2] === '*'
       ? `Use every tool from ${mcp[1]}`
       : `Use ${mcp[2]} from ${mcp[1]}`;
-  if (tool === 'Skill' && pattern) return `Load the ${pattern} skill`;
-  if ((tool === 'Agent' || tool === 'Task') && pattern)
-    return `Start the ${pattern} subagent`;
+  if (tool === 'Skill')
+    return any(pattern) ? 'Load any skill' : `Load the ${pattern} skill`;
+  if (tool === 'Agent' || tool === 'Task')
+    return any(pattern)
+      ? 'Start any subagent'
+      : `Start the ${pattern} subagent`;
   if (!tool) return 'Something Station does not recognize';
-  return pattern === undefined
-    ? `Use ${tool}`
-    : `Use ${tool} ${UNKNOWN_PATTERN}`;
+  return any(pattern) ? `Use ${tool}` : `Use ${tool} ${UNKNOWN_PATTERN}`;
 }
 
 const MODE_WORDS: Record<string, string> = {
@@ -79,16 +83,24 @@ export interface ClaudeFileHook {
   server?: string;
 }
 
+const ANY_TOOL = /^(?:\*|\.\*|\.\+|)$/;
+const TOOL_NAMES = /^\w+(?:\|\w+)*$/;
+
+/** The matcher as written, where the words cannot say it. */
+export const hookMatcher = ({ tool }: ClaudeFileHook): string | undefined =>
+  ANY_TOOL.test(tool) || TOOL_NAMES.test(tool) ? undefined : tool;
+
 /** The moment a hook answers, for a person. */
-export function claudeHookWords({ event, tool }: ClaudeFileHook): string {
-  const what =
-    !tool || tool === '*'
-      ? 'any tool'
-      : tool
+export function claudeHookWords(hook: ClaudeFileHook): string {
+  const what = ANY_TOOL.test(hook.tool)
+    ? 'any tool'
+    : hookMatcher(hook)
+      ? 'a tool that matches this pattern'
+      : hook.tool
           .split('|')
           .map((name) => (name === 'Bash' ? 'the shell' : name))
           .join(' or ');
-  return event === 'PermissionRequest'
+  return hook.event === 'PermissionRequest'
     ? `When Claude asks to use ${what}`
     : `Before Claude uses ${what}`;
 }

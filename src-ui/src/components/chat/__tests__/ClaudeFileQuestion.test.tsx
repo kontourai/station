@@ -9,7 +9,11 @@ import {
 } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import ClaudeFileQuestion from '../ClaudeFileQuestion';
-import { claudeHookWords, claudeRuleWords } from '../claude-file-words';
+import {
+  claudeHookWords,
+  claudeRuleWords,
+  hookMatcher,
+} from '../claude-file-words';
 import { ToolCallDisplay } from '../ToolCallDisplay';
 
 afterEach(cleanup);
@@ -59,6 +63,12 @@ test.each([
   ['mcp__issues', 'Use every tool from issues'],
   ['mcp__issues__create_issue', 'Use create_issue from issues'],
   ['Skill(deploy)', 'Load the deploy skill'],
+  ['Skill(*)', 'Load any skill'],
+  ['Agent(*)', 'Start any subagent'],
+  ['Agent(review)', 'Start the review subagent'],
+  ['WebFetch(domain:*)', 'Open any web page'],
+  ['Bash()', 'Run any shell command'],
+  ['Read()', 'Read any file'],
   ['Newthing(a b)', 'Use Newthing when it matches this pattern'],
   ['(', 'Something Station does not recognize'],
 ])('%s reads as “%s”', (rule, words) => {
@@ -69,9 +79,15 @@ test('a hook says when it answers', () => {
   expect(claudeHookWords({ event: 'PreToolUse', tool: 'Edit|Write' })).toBe(
     'Before Claude uses Edit or Write',
   );
-  expect(claudeHookWords({ event: 'PermissionRequest', tool: '' })).toBe(
-    'When Claude asks to use any tool',
+  for (const tool of ['', '*', '.*', '.+'])
+    expect(claudeHookWords({ event: 'PermissionRequest', tool })).toBe(
+      'When Claude asks to use any tool',
+    );
+  const odd = { event: 'PreToolUse', tool: '(Bash|Edit)' };
+  expect(claudeHookWords(odd)).toBe(
+    'Before Claude uses a tool that matches this pattern',
   );
+  expect(hookMatcher(odd)).toBe('(Bash|Edit)');
 });
 
 describe('the question about a project’s Claude file', () => {
@@ -127,6 +143,20 @@ describe('the question about a project’s Claude file', () => {
       <ClaudeFileQuestion args={{ ...FILE, allow: ['Bash(a\u202eb:*)'] }} />,
     );
     expect(screen.getAllByText('«U+202E»').length).toBeGreaterThan(0);
+  });
+
+  test('says an extra folder can be changed, and why contents are missing', () => {
+    render(
+      <ClaudeFileQuestion
+        args={{
+          file: '/x/a.json',
+          additionalDirectories: ['/other'],
+          contentLeftOut: true,
+        }}
+      />,
+    );
+    expect(screen.getByText(/change it when edits are accepted/)).toBeTruthy();
+    expect(screen.getByText(/Contents not shown/)).toBeTruthy();
   });
 
   test('says so when Station could not read the file', () => {

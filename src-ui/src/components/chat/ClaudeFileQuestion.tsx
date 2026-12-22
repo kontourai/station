@@ -5,6 +5,7 @@ import {
   claudeHookWords,
   claudeModeWords,
   claudeRuleWords,
+  hookMatcher,
 } from './claude-file-words';
 import { RevealedText } from './ToolCallDisplay';
 import './ClaudeFileQuestion.css';
@@ -26,6 +27,7 @@ export interface ClaudeFileArgs {
   hooksAnsweredByServers?: ClaudeFileHook[];
   content?: string;
   contentIsCut?: boolean;
+  contentLeftOut?: boolean;
   sha256?: string;
 }
 
@@ -89,7 +91,8 @@ export default function ClaudeFileQuestion({
     exact: rule,
   }));
   const folders = (args.additionalDirectories ?? []).map((folder) => ({
-    words: 'Read any file in this folder',
+    words:
+      'Read this folder, and change it when edits are accepted automatically',
     exact: folder,
   }));
   const added: Entry[] = [
@@ -172,6 +175,7 @@ export default function ClaudeFileQuestion({
         title="Scripts here can approve tools"
         entries={(args.hooksThatCanAllow ?? []).map((hook) => ({
           words: claudeHookWords(hook),
+          exact: hookMatcher(hook),
         }))}
       >
         {scripts.length > 0 && (
@@ -194,7 +198,7 @@ export default function ClaudeFileQuestion({
         title="Servers here can approve tools"
         entries={(args.hooksAnsweredByServers ?? []).map((hook) => ({
           words: claudeHookWords(hook),
-          exact: hook.server,
+          exact: [hookMatcher(hook), hook.server].filter(Boolean).join(' '),
         }))}
       >
         <p>
@@ -221,6 +225,11 @@ export default function ClaudeFileQuestion({
             </div>
           )}
         </dl>
+        {args.contentLeftOut && (
+          <p>
+            Contents not shown: Station could not tell which parts are private.
+          </p>
+        )}
         {args.content !== undefined && (
           <>
             <p>

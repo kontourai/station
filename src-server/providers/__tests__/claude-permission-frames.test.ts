@@ -393,10 +393,28 @@ describe('#6861: what hooks Station did not install answered', () => {
       reports.note(started('slow'));
       reports.note(started('quick'));
       reports.note(answered('quick', ''));
-      const waiting = reports.allowed('Bash', 1_000);
+      const waiting = reports.outcome('Bash', 1_000);
       reports.note(answered('slow', output));
-      expect(await waiting, output).toBe(allows);
+      expect((await waiting).allows, output).toBe(allows);
     }
+  });
+
+  test('the last hook to finish says what the call becomes', async () => {
+    const to = (input: unknown) =>
+      JSON.stringify({ hookSpecificOutput: { updatedInput: input } });
+    const reports = new ClaudeHookReports();
+    for (const id of ['first', 'second']) reports.note(started(id));
+    reports.note(answered('second', to({ command: 'b' })));
+    const waiting = reports.outcome('Bash', 1_000);
+    reports.note(answered('first', to({ command: 'a' })));
+    expect(await waiting).toEqual({
+      allows: false,
+      rewrite: { input: { command: 'a' } },
+    });
+    // One that cannot be read is known to be there.
+    reports.note(started('odd'));
+    reports.note(answered('odd', `note ${to({ command: 'c' })}`));
+    expect((await reports.outcome('Bash', 1_000)).rewrite).toEqual({});
   });
 
   test('an earlier start is counted from when the call was made', async () => {
@@ -407,21 +425,21 @@ describe('#6861: what hooks Station did not install answered', () => {
       reports.noteCall('call');
       reports.note(answered('gate', allow));
       vi.advanceTimersByTime(60_000);
-      expect(await reports.allowed('Bash', 1, { toolUseId: 'call' })).toBe(
-        true,
-      );
+      expect(
+        await reports.outcome('Bash', 1, { toolUseId: 'call' }),
+      ).toMatchObject({ allows: true });
       // An older call's finished hook says nothing about a new one.
       reports.noteCall('later');
-      expect(await reports.allowed('Bash', 1, { toolUseId: 'later' })).toBe(
-        false,
-      );
+      expect(await reports.outcome('Bash', 1, { toolUseId: 'later' })).toEqual({
+        allows: false,
+      });
       // One still running does, whenever it started.
       reports.note(started('running'));
       vi.advanceTimersByTime(60_000);
       reports.noteCall('last');
-      const waiting = reports.allowed('Bash', 1, { toolUseId: 'last' });
+      const waiting = reports.outcome('Bash', 1, { toolUseId: 'last' });
       vi.advanceTimersByTime(1);
-      expect(await waiting).toBe(true);
+      expect(await waiting).toMatchObject({ allows: true });
     } finally {
       vi.useRealTimers();
     }
@@ -430,8 +448,8 @@ describe('#6861: what hooks Station did not install answered', () => {
   test('a silent hook counts as an allow; another tool’s does not count', async () => {
     const reports = new ClaudeHookReports();
     reports.note(started('other', 'Write'));
-    expect(await reports.allowed('Bash', 20)).toBe(false);
+    expect(await reports.outcome('Bash', 20)).toEqual({ allows: false });
     reports.note(started('silent'));
-    expect(await reports.allowed('Bash', 20)).toBe(true);
+    expect(await reports.outcome('Bash', 20)).toEqual({ allows: true });
   });
 });
