@@ -15,7 +15,14 @@ import {
 const WORK_BOARD_PERFORMANCE_BUILD_ENABLED =
   import.meta.env.VITE_STATION_INTERACTIVE_WORKSPACE_PERFORMANCE === '1';
 
-type Pan = { pointerId: number; x: number; y: number };
+type Pan = {
+  pointerId: number;
+  x: number;
+  y: number;
+  revision: number;
+  camera: SpatialBoard['camera'];
+  preview: SpatialBoard['camera'];
+};
 
 function isCanvasBackground(
   target: EventTarget | null,
@@ -40,7 +47,6 @@ export function SpatialBoardCanvas({
 }) {
   const camera = useSetSpatialBoardCameraMutation();
   const [preview, setPreview] = useState<SpatialBoard['camera'] | null>(null);
-  const latestPreview = useRef<SpatialBoard['camera'] | null>(null);
   const pan = useRef<Pan | null>(null);
   const plane = useMemo(() => spatialBoardPlaneGeometry(pins), [pins]);
   const displayed = preview ?? board.camera;
@@ -56,8 +62,10 @@ export function SpatialBoardCanvas({
       pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
+      revision: board.revision,
+      camera: board.camera,
+      preview: board.camera,
     };
-    latestPreview.current = board.camera;
     setPreview(board.camera);
   };
   const move = (event: PointerEvent<HTMLElement>) => {
@@ -65,28 +73,23 @@ export function SpatialBoardCanvas({
     if (!active || active.pointerId !== event.pointerId) return;
     const next = boundSpatialBoardCamera(
       {
-        ...board.camera,
-        x: board.camera.x + event.clientX - active.x,
-        y: board.camera.y + event.clientY - active.y,
+        ...active.camera,
+        x: active.camera.x + event.clientX - active.x,
+        y: active.camera.y + event.clientY - active.y,
       },
       plane,
     );
-    latestPreview.current = next;
+    active.preview = next;
     setPreview(next);
   };
   const finish = (event: PointerEvent<HTMLElement>, commit: boolean) => {
     const active = pan.current;
     if (!active || active.pointerId !== event.pointerId) return;
-    const next = latestPreview.current;
+    const { camera: start, preview: next } = active;
     pan.current = null;
-    latestPreview.current = null;
     setPreview(null);
-    if (
-      commit &&
-      next &&
-      (next.x !== board.camera.x || next.y !== board.camera.y)
-    )
-      camera.mutate({ expectedRevision: board.revision, camera: next });
+    if (commit && (next.x !== start.x || next.y !== start.y))
+      camera.mutate({ expectedRevision: active.revision, camera: next });
   };
   return (
     <section

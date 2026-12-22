@@ -207,7 +207,14 @@ function unexplainedReason(manifest) {
  * manifest for this exact run and attempt whose failures are fully
  * explained; every other case is a new failure.
  */
-export function classifyRun({ run, jobs, manifests, entries, issueStates }) {
+export function classifyRun({
+  run,
+  jobs,
+  manifests,
+  entries,
+  issueStates,
+  onExplained = undefined,
+}) {
   const fresh = [];
   const known = [];
   const matched = new Set();
@@ -278,6 +285,7 @@ export function classifyRun({ run, jobs, manifests, entries, issueStates }) {
       newFailure(unexplainedReason(manifest));
       continue;
     }
+    onExplained?.(job, manifest);
     const tests = manifest.phases.flatMap((phase) =>
       phase.groups.flatMap((group) => group.failedTests),
     );

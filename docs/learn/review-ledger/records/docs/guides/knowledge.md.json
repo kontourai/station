@@ -246,7 +246,41 @@
 
     "scripts/fixtures/knowledge-retrieval-missing.json",
 
-    "src-ui/src/views/project-page/ProjectKnowledgeSection.tsx"
+    "examples/meeting-notes/src/AskPane.tsx",
+
+    "examples/meeting-notes/src/__tests__/AskPane.test.tsx",
+
+    "src-server/routes/knowledge/__tests__/knowledge-document-import.routes.test.ts",
+
+    "src-ui/src/views/project-settings/__tests__/ProjectDocumentImport.test.tsx",
+
+    "examples/meeting-notes/src/meeting-notes.css",
+
+    "src-ui/src/views/project-page/ProjectKnowledgeSection.tsx",
+
+    "src-ui/src/__tests__/KnowledgeSourceSearch.test.tsx",
+
+    "src-ui/src/__tests__/project-page-utils.test.ts",
+
+    "src-ui/src/views/project-page/ProjectKnowledgeDocGroup.tsx",
+
+    "src-ui/src/views/project-page/ProjectKnowledgeRulesEditor.tsx",
+
+    "src-ui/src/views/project-page/ProjectKnowledgeNamespaceConfig.tsx",
+
+    "src-ui/src/views/project-page/ProjectKnowledgeViewerModal.tsx",
+
+    "src-ui/src/views/project-page/__tests__/ProjectKnowledgeSection.test.tsx",
+
+    "src-ui/src/views/project-page/types.ts",
+
+    "src-ui/src/views/project-page/utils.ts",
+
+    "tests/answer-quoting.spec.ts",
+
+    "src-ui/src/views/settings/MemoryReview.tsx",
+
+    "src-ui/src/views/settings/__tests__/MemoryReview.test.tsx"
   ],
 
   "checks": [

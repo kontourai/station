@@ -1,0 +1,7 @@
+{
+  "revision": "ee12e78e7775ae7e245db9539f068c69e242e2e8",
+
+  "notes": [
+    {"path":"docs/design/native-capabilities.md","note":"Added the Keyboard on Android bullet to Text-selection Cite and widened the JVM-test limit line: checked against SelectionCite.kt (raiseKeyboardUntil armed only after a dispatching Cite tap, KEYBOARD_WINDOW_MS 2000, inputOpened ignores TYPE_NULL connections and consumes the window once, appOrigin recheck before showSoftInput, reset on detach), KeyboardImageIntake.connection (the generated onCreateInputConnection entry calls inputOpened) and SelectionCiteTest. iOS is stated as unchanged and unverified on a device; device evidence for Android was gathered separately and is not claimed by the doc.","inputs":["docs/design/native-capabilities.md","src-desktop/plugins/media-intake/android/src/main/java/io/kontourai/station/mediaintake/SelectionCite.kt"]}
+  ]
+}

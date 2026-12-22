@@ -416,7 +416,13 @@
 
     "src-ui/src/components/DecisionChoices.tsx",
 
-    "src-ui/src/components/DecisionChoices.css"
+    "src-ui/src/components/DecisionChoices.css",
+
+    "src-ui/src/pages/UsageLayout.tsx",
+
+    "src-ui/src/lib/account-display.ts",
+
+    "src-ui/src/views/settings/SystemSection.tsx"
   ],
 
   "checks": [

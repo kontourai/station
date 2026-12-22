@@ -42,6 +42,7 @@ import { listVerifiedWorktrees } from '../../services/projects/verified-worktree
 import { readWorkspaceDiff } from '../../services/projects/workspace-diff-service.js';
 import { codingOps } from '../../telemetry/metrics.js';
 import { mapWithConcurrency } from '../../utils/bounded-async.js';
+import { childProcessEnvironment } from '../../utils/child-process-environment.js';
 import { execGit } from '../../utils/git-exec.js';
 import { isCanonicalPathWithin } from '../../utils/path-containment.js';
 import { expandTilde } from '../../utils/paths.js';
@@ -1460,6 +1461,9 @@ export function createCodingRoutes(
           : ['-c', command];
       const result = await execFile(shell, args, {
         cwd: dir,
+        // #6019 S3: the operator's command, never the server's credentials
+        // or supervisor settings.
+        env: childProcessEnvironment(),
         encoding: 'utf-8',
         timeout: 30000,
         maxBuffer: 1024 * 1024,

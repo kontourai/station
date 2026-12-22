@@ -17,6 +17,7 @@ import { registerAutomationProposalTools } from './station-control-automation-pr
 import { registerBasisTools } from './station-control-basis-tools.js';
 import { registerBoardTools } from './station-control-board-tools.js';
 import { registerCatalogTools } from './station-control-catalog-tools.js';
+import { registerComputerTools } from './station-control-computer-tools.js';
 import { registerDeclarePullRequestTools } from './station-control-declare-pull-request-tools.js';
 import { registerDeviceTools } from './station-control-device-tools.js';
 import {
@@ -445,6 +446,7 @@ export function createSelectedStationControlMcpServer(
     return server;
   }
   registerDeviceTools(registry);
+  registerComputerTools(registry);
   registerAgentTools(registry);
   registerWorkDiscoveryTools(registry);
   registerBoardTools(registry);

@@ -168,8 +168,10 @@ child already on its opener's route uses the existing layer's scoped guard once
 before returning; Cancel leaves history, placement, state and focus unchanged.
 A replacement layer, new owner guard or withdrawn caller admission supersedes
 that close. Same-path Up adds no history; desktop Up already at its opener is
-a no-op. Back's caption uses any verified relation's captured opener label,
-including Files, routes, plugins and conversations.
+a no-op. Direct Files records its canonical layout pane path and shares
+this same-path return. Back's caption uses the verified opener label for
+routes, plugins and conversations. When a preview replaces docked Files,
+**Back** leaves the phone layer and **Up to Files** restores the tree.
 An older record without that reference gains it only when the same exact
 Project-pane caller reopens its target. After guards answer, the existing lock
 rechecks the caller's Station, Project, installed generation, occurrence, target

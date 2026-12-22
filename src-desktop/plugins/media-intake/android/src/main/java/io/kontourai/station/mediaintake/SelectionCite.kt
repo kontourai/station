@@ -1,8 +1,12 @@
 package io.kontourai.station.mediaintake
 
+import android.os.SystemClock
+import android.text.InputType
 import android.view.ActionMode
 import android.view.Menu
 import android.view.MenuItem
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.webkit.WebView
 import java.util.WeakHashMap
 
@@ -42,6 +46,10 @@ object SelectionCite {
   private val available = WeakHashMap<WebView, Boolean>()
   private val labels = WeakHashMap<WebView, String>()
   private val openModes = WeakHashMap<WebView, MutableSet<ActionMode>>()
+  /** Until when (uptime ms) the page's next editable focus raises the keyboard, after a Cite tap. */
+  private val raiseKeyboardUntil = WeakHashMap<WebView, Long>()
+  /** Covers the page's lazy import and animation frame before it focuses the composer. */
+  internal const val KEYBOARD_WINDOW_MS = 2_000L
 
   internal fun isAvailable(view: WebView): Boolean =
     available[view] == true && KeyboardImageIntake.appOrigin(view.url)
@@ -70,6 +78,27 @@ object SelectionCite {
     available.remove(view)
     labels.remove(view)
     openModes.remove(view)
+    raiseKeyboardUntil.remove(view)
+  }
+
+  /**
+   * Called for every input connection the view opens. The first editable
+   * field the page focuses within [KEYBOARD_WINDOW_MS] of a Cite tap gets the
+   * soft keyboard: the page puts the caret after the new anchor, but Chromium
+   * raises the keyboard only for a focus that follows a touch on the page,
+   * and a native menu tap is not one.
+   */
+  internal fun inputOpened(view: WebView, info: EditorInfo) {
+    val until = raiseKeyboardUntil[view] ?: return
+    if (SystemClock.uptimeMillis() > until) { raiseKeyboardUntil.remove(view); return }
+    if (info.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_NULL) return
+    raiseKeyboardUntil.remove(view)
+    // Once the connection is open, so the keyboard binds to the field just focused.
+    view.post {
+      if (KeyboardImageIntake.appOrigin(view.url)) {
+        view.context.getSystemService(InputMethodManager::class.java)?.showSoftInput(view, 0)
+      }
+    }
   }
 
   // Chromium uses framework ids; older providers expose these resource names.
@@ -217,6 +246,7 @@ object SelectionCite {
         view.evaluateJavascript(appScript("window.dispatchEvent(new CustomEvent('$EVENT'))")) {
           if (open === mode) mode.finish()
         }
+        raiseKeyboardUntil[view] = SystemClock.uptimeMillis() + KEYBOARD_WINDOW_MS
         return true
       }
     }

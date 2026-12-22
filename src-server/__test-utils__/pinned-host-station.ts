@@ -248,6 +248,50 @@ export async function startPinnedHostStation(options: {
           hiddenCount: 0,
         });
       });
+      // Stand-ins for the reads the desktop app makes on its own (the
+      // tray's client count, the notification feed, the nearby admission
+      // check and a plugin bundle), in the shapes their readers parse. The
+      // real authentication middleware admits each, so a reader that reaches
+      // one with a 200 was admitted with its credential; each names the
+      // credential's mint kind where the shape has room.
+      (app as unknown as ProbeApp).get('/api/client-presence/summary', (c) =>
+        c.json({
+          connectedClients: 1,
+          connectedDevices: 1,
+          observedAt: Date.now(),
+        }),
+      );
+      (app as unknown as ProbeApp).get('/api/notifications/deliveries', (c) => {
+        const principal = getRuntimeAuthenticatedRequestPrincipal(c.req.raw);
+        return c.json({
+          success: true,
+          data: {
+            surface: 'desktop',
+            entries: [],
+            cursor: 0,
+            epoch: principal?.mintKind ?? 'none',
+            now: new Date().toISOString(),
+          },
+        });
+      });
+      (app as unknown as ProbeApp).get(
+        '/api/feature-previews/desktop-nearby/admission',
+        (c) => {
+          const principal = getRuntimeAuthenticatedRequestPrincipal(c.req.raw);
+          return c.json({
+            success: true,
+            data: { enabled: principal?.mintKind === 'desktop-host' },
+          });
+        },
+      );
+      (app as unknown as ProbeApp).get(
+        '/api/plugins/probe/bundle.js',
+        (c) =>
+          new Response(
+            `/* ${getRuntimeAuthenticatedRequestPrincipal(c.req.raw)?.mintKind ?? 'none'} */`,
+            { headers: { 'content-type': 'application/javascript' } },
+          ),
+      );
       // The startup guard production runs: an unclassified route stops boot.
       assertRuntimeHttpRouteCoverage(
         (app as unknown as { routes: RuntimeHttpRouteRegistration[] }).routes,
