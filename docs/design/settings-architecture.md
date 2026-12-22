@@ -653,7 +653,9 @@ first; provenance reports resolution, it does not define it.
 
 ### 4.1 Save-model convention (station#settings-revamp slice 4)
 
-Project settings uses `DraftSaveBar` for Save, Discard and the write outcome.
+Project settings uses `DraftSaveBar` for Save, Discard and the write outcome. On
+a phone it mounts in the shell's footer slot, so the page ends where the bar
+begins, including when a refused save makes the bar wrap.
 General, Workspace, Chat defaults, Tools, Views preferences and Pull requests
 share a draft. Adding or removing a view, archiving a Project and other
 confirmed actions apply when confirmed.
