@@ -1,0 +1,15 @@
+{
+  "revision": "730629a8c4952fb080a8925b4a36c9e4737fdbb1",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the README links, the extensibility audit's kernel, trust and operational-contribution rows, the integrating guide's plugin route and Getting started. The guide change adds how an install or recovery review names a dependency permission. None of these pages describes that wording, and permission tiers, grants and approval owners are unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the README links, the extensibility audit's kernel, trust and operational-contribution rows, the integrating guide's plugin route and Getting started. The guide change adds how an install or recovery review names a dependency permission. None of these pages describes that wording, and permission tiers, grants and approval owners are unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the README links, the extensibility audit's kernel, trust and operational-contribution rows, the integrating guide's plugin route and Getting started. The guide change adds how an install or recovery review names a dependency permission. None of these pages describes that wording, and permission tiers, grants and approval owners are unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the README links, the extensibility audit's kernel, trust and operational-contribution rows, the integrating guide's plugin route and Getting started. The guide change adds how an install or recovery review names a dependency permission. None of these pages describes that wording, and permission tiers, grants and approval owners are unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Plugins row of the coverage matrix. The spec keeps its preview, failed-source and refusal cases and adds a keyboard decline of the permission review that returns focus to Install plugin and sends no install request. The listed specs and tiers are unchanged.","inputs":["tests/plugin-preview.spec.ts"]}
+  ]
+}

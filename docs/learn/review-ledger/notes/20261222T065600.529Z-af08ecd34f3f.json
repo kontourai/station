@@ -1,0 +1,7 @@
+{
+  "revision": "730629a8c4952fb080a8925b4a36c9e4737fdbb1",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Traced both install paths and recovery through pendingInstallPermissions and the recovery mapper to PermissionRequestModal. Each row shows describePermission's text, the original identifier and the dependency that asks for it. An identifier outside PERMISSION_LABELS reads Custom permission. Approval payloads still carry the original permission names. Trusted grants keep the separate host review. Focused component and hook tests cover this. No live publisher or native host was used.","inputs":["docs/guides/plugins.md","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/settings-pages.ts","src-ui/src/components/modals/PermissionRequestModal.tsx","src-ui/src/core/permission-vocabulary.ts"]}
+  ]
+}

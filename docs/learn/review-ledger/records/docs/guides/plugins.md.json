@@ -280,7 +280,11 @@
 
     "src-server/routes/me/personal-layouts.ts",
 
-    "src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"
+    "src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx",
+
+    "src-ui/src/components/modals/PermissionRequestModal.tsx",
+
+    "src-ui/src/core/permission-vocabulary.ts"
   ],
 
   "checks": [
