@@ -1,0 +1,7 @@
+{
+  "revision": "81229cadfacf7984c33da5a8c118167aeabe1d64",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Compared translated Usage layout controls with saved-view persistence and device reset. Metric and widget values stay stable in storage, the conflict warning preserves concurrent updates and reset remains device-local.","inputs":["docs/user/settings.md","src-ui/src/pages/UsageLayout.tsx","src-ui/src/views/settings/SystemSection.tsx"]}
+  ]
+}
