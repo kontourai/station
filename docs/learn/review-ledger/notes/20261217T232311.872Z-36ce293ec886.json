@@ -1,0 +1,7 @@
+{
+  "revision": "a2daab7c10dea32e0996d1b19a960e45842c0f92",
+
+  "notes": [
+    {"path":"docs/design/README.md","note":"Regenerated the design index with npm run docs:index to add harness-conduit-alignment.md; navigation and authority-order prose unchanged and still accurate.","inputs":["docs/design/README.md"]}
+  ]
+}

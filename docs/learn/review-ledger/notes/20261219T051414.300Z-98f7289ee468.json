@@ -1,0 +1,23 @@
+{
+  "revision": "713d67041fb648d0ec3872f7f6e22db94428c757",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked c292d76cc4's agents.ts change: the Agent route's Station tools refusal now sends STATION_TOOLS_PERSON_REQUIRED_MESSAGE instead of error.message, and StationToolsPersonRequired's constructor passes that same constant to super, so the 403 body (success false, persisted false, code, error text) is byte-identical. No route, status, field or wording any citing page states changed.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Checked c292d76cc4's agents.ts change: the Agent route's Station tools refusal now sends STATION_TOOLS_PERSON_REQUIRED_MESSAGE instead of error.message, and StationToolsPersonRequired's constructor passes that same constant to super, so the 403 body (success false, persisted false, code, error text) is byte-identical. No route, status, field or wording any citing page states changed.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked c292d76cc4's agents.ts change: the Agent route's Station tools refusal now sends STATION_TOOLS_PERSON_REQUIRED_MESSAGE instead of error.message, and StationToolsPersonRequired's constructor passes that same constant to super, so the 403 body (success false, persisted false, code, error text) is byte-identical. No route, status, field or wording any citing page states changed.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked c292d76cc4's agents.ts change: the Agent route's Station tools refusal now sends STATION_TOOLS_PERSON_REQUIRED_MESSAGE instead of error.message, and StationToolsPersonRequired's constructor passes that same constant to super, so the 403 body (success false, persisted false, code, error text) is byte-identical. No route, status, field or wording any citing page states changed.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked c292d76cc4's agents.ts change: the Agent route's Station tools refusal now sends STATION_TOOLS_PERSON_REQUIRED_MESSAGE instead of error.message, and StationToolsPersonRequired's constructor passes that same constant to super, so the 403 body (success false, persisted false, code, error text) is byte-identical. No route, status, field or wording any citing page states changed.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked c292d76cc4's agents.ts change: the Agent route's Station tools refusal now sends STATION_TOOLS_PERSON_REQUIRED_MESSAGE instead of error.message, and StationToolsPersonRequired's constructor passes that same constant to super, so the 403 body (success false, persisted false, code, error text) is byte-identical. No route, status, field or wording any citing page states changed.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked c292d76cc4's agents.ts change: the Agent route's Station tools refusal now sends STATION_TOOLS_PERSON_REQUIRED_MESSAGE instead of error.message, and StationToolsPersonRequired's constructor passes that same constant to super, so the 403 body (success false, persisted false, code, error text) is byte-identical. No route, status, field or wording any citing page states changed.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked c292d76cc4's agents.ts change: the Agent route's Station tools refusal now sends STATION_TOOLS_PERSON_REQUIRED_MESSAGE instead of error.message, and StationToolsPersonRequired's constructor passes that same constant to super, so the 403 body (success false, persisted false, code, error text) is byte-identical. No route, status, field or wording any citing page states changed.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked c292d76cc4's agents.ts change: the Agent route's Station tools refusal now sends STATION_TOOLS_PERSON_REQUIRED_MESSAGE instead of error.message, and StationToolsPersonRequired's constructor passes that same constant to super, so the 403 body (success false, persisted false, code, error text) is byte-identical. No route, status, field or wording any citing page states changed.","inputs":["src-server/routes/agents/agents.ts"]}
+  ]
+}

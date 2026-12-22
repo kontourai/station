@@ -1,0 +1,7 @@
+{
+  "revision": "736a301d0974bfc3105f59bbc183fa816ab5d3b7",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"SDK work-state client claims re-read after the server-side preview recheck on writes: a refused write is still a 404 feature_preview_disabled, which the client already reports with an update/preview remedy; no prose change needed.","inputs":["docs/reference/sdk.md","src-server/routes/chat/__tests__/conversation-work-state.test.ts","src-server/routes/chat/conversation-work-state.ts"]}
+  ]
+}

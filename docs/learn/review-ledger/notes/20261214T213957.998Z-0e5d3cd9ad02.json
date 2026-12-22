@@ -1,0 +1,17 @@
+{
+  "revision": "90e138b861a1715824dac8dd11f7d8481ea61b85",
+
+  "notes": [
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the selection and review flow against the documented submission boundary. Send feedback still rechecks the chosen comments before submitting and preserves unrelated drafts. The mounted test now verifies that the header close button disappears while feedback is being sent. No change to access or request contents.","inputs":["src-ui/src/views/account/GuestReviewSelection.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the selection and review flow against the documented submission boundary. Send feedback still rechecks the chosen comments before submitting and preserves unrelated drafts. The mounted test now verifies that the header close button disappears while feedback is being sent. No change to access or request contents.","inputs":["src-ui/src/views/account/GuestReviewSelection.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the selection and review flow against the documented submission boundary. Send feedback still rechecks the chosen comments before submitting and preserves unrelated drafts. The mounted test now verifies that the header close button disappears while feedback is being sent. No change to access or request contents.","inputs":["src-ui/src/views/account/GuestReviewSelection.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the selection and review flow against the documented submission boundary. Send feedback still rechecks the chosen comments before submitting and preserves unrelated drafts. The mounted test now verifies that the header close button disappears while feedback is being sent. No change to access or request contents.","inputs":["src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the selection and review flow against the documented submission boundary. Send feedback still rechecks the chosen comments before submitting and preserves unrelated drafts. The mounted test now verifies that the header close button disappears while feedback is being sent. No change to access or request contents.","inputs":["src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the selection and review flow against the documented submission boundary. Send feedback still rechecks the chosen comments before submitting and preserves unrelated drafts. The mounted test now verifies that the header close button disappears while feedback is being sent. No change to access or request contents.","inputs":["src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]}
+  ]
+}

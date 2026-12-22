@@ -88,7 +88,11 @@
 
     "src-ui/src/hooks/web-push-browser-registration.ts",
 
-    "src-ui/src/__tests__/browser-push-settings.browser.test.tsx"
+    "src-ui/src/__tests__/browser-push-settings.browser.test.tsx",
+
+    "src-ui/src/app-shell/AfterFirstView.tsx",
+
+    "src-ui/src/app-shell/after-home-paint.ts"
   ],
 
   "checks": [

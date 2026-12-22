@@ -1,14 +1,12 @@
 /**
- * #3159: the page bounds and the reference parse of `read_conversation`.
+ * #3159: the page bounds of `read_conversation`. The reference parse is
+ * covered beside its owner, `@kontourai/station-contracts/surface-deep-link`.
  * The route's admission is proven through the real MCP boundary in
  * `runtime-routes-station-control-conversation-read.test.ts`.
  */
 import type { ConversationMessage } from '@kontourai/station-shared/conversation-message';
 import { describe, expect, test } from 'vitest';
-import {
-  parseConversationReferenceIds,
-  readConversationPage,
-} from '../conversation-reference-read.js';
+import { readConversationPage } from '../conversation-reference-read.js';
 import {
   READ_CONVERSATION_MAX_LIMIT,
   READ_CONVERSATION_MESSAGE_TEXT_MAX_BYTES,
@@ -61,24 +59,6 @@ describe('read_conversation bounds', () => {
     );
     expect(only!.text).not.toContain('�');
     expect(page.nextOffset).toBeUndefined();
-  });
-});
-
-describe('parseConversationReferenceIds', () => {
-  test('reads exactly the link the composer writes, decoded', () => {
-    expect(
-      parseConversationReferenceIds(
-        'See [A chat](/activity?session=conv%3A1) and [B](/activity?session=conv-2).',
-      ),
-    ).toEqual(['conv:1', 'conv-2']);
-  });
-
-  test('matches identities, not prefixes or bare URLs', () => {
-    const ids = parseConversationReferenceIds(
-      '[x](/activity?session=abcd) /activity?session=bare [y](/activity?session=%E0%A4%A)',
-    );
-    expect(ids).toEqual(['abcd']);
-    expect(ids).not.toContain('abc');
   });
 });
 

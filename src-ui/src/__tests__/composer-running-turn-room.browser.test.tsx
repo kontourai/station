@@ -20,17 +20,13 @@ const composerControls = ({
   name: 'composer-controls',
   setup(builder) {
     const modules: Record<string, string> = {
-      KeyboardShortcutsContext:
-        'export const setShortcutContext = () => {}; export const withShortcutHint = (label) => label;',
       UnconfirmedDiscardConfirm:
         'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
     };
     const names = [
       'ComposerIconAction',
-      'SessionModelPicker',
       'PortableDraftsMenu',
-      'FileMentionAutocomplete',
-      'SessionReferencePicker',
+      'MentionAutocomplete',
       'ComposerAttachmentStrip',
       'SlashCommandSelector',
       'ModelCatalogUnavailableState',
@@ -52,7 +48,7 @@ const composerControls = ({
         `export const useChatWorkspacePreview = () => ({enabled:${workspace}});`;
       if (!fullToolbar) {
         modules.FileAttachmentInput = `export const FileAttachmentInput=()=><div className="attachment-wrapper"><button type="button" aria-label="Attach files" /></div>;`;
-        modules.VoiceOrb = `export const VoiceOrb=()=><button type="button" className="voice-orb" aria-label="Speak message" />;`;
+        modules.VoiceOrb = `export const VoiceOrb=()=><button type="button" className="voice-orb" aria-label="Dictate message" />;`;
         modules.ComposerActionsMenu = `export const ComposerActionsMenu=()=><button type="button" className="composer-actions-menu__trigger" aria-label="Composer actions" />;`;
       }
     }
@@ -86,10 +82,11 @@ function runningTurn(
     function App(){
       const textareaRef=useRef(null);
       const actionsTrigger=useRef(null);
+      const [pickerOpen,setPickerOpen]=React.useState(false);
       const noop=()=>{};
       return <div className="chat-dock__body" style={{height:700,width:${width},display:'flex',flexDirection:'column',justifyContent:'flex-end'}}>
         <ChatInputArea agentSlug="claude" sessionId="fixture" input=${JSON.stringify(input)} textareaRef={textareaRef} attachments={[]} disabled={false} turnInFlight={true} busyFollowUp="steer" onQueueFollowUp={noop} modelSupportsAttachments={true} fontSize={14} dockHeight={700} apiBase="http://station.test" canModelSelect={true}
-          availableModels={[{id:'claude-opus-4-5',name:'Claude Opus 4.5 with extended context'}]} agentDefaultModel="claude-opus-4-5" modelQuery={null} commandQuery={null} slashCommands={[]}
+          availableModels={[{id:'claude-opus-4-5',name:'Claude Opus 4.5 with extended context'}]} agentDefaultModel="claude-opus-4-5" modelQuery={pickerOpen ? '' : null} commandQuery={null} slashCommands={[]}
           agentLabel="Claude Code" agentIcon={<svg width="24" height="24"/>}
           ${differentDefault ? 'agentEngineMove={{to:"Alternate engine",nextTurn:false}}' : ''}
           ${
@@ -107,7 +104,7 @@ function runningTurn(
                 </button>}`
               : ''
           }
-          onInputChange={noop} onSend={noop} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={noop} onModelReset={noop} onModelClose={noop} onModelOpen={noop} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={noop}/>
+          onInputChange={noop} onSend={noop} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={noop} onModelReset={noop} onModelClose={()=>setPickerOpen(false)} onModelOpen={()=>setPickerOpen(true)} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={noop}/>
       </div>;
     }
     createRoot(document.getElementById('root')).render(<App/>);
@@ -155,7 +152,7 @@ async function runningTurnGeometry(
     },
   );
   try {
-    await page.waitForSelector('[data-testid="run-setup-trigger"]');
+    await page.waitForSelector('.agent-model-trigger');
     expect(errors).toEqual([]);
     // The real cascade: the composer's container and tokens live in index.css.
     await applyComposerStyles(page);
@@ -167,9 +164,7 @@ async function runningTurnGeometry(
       const capsule = document.querySelector('.chat-input__capsule')!;
       const submit = document.querySelector('.chat-input__submit-controls')!;
       const whisper = document.querySelector('.chat-input__whisper-controls');
-      const trigger = document.querySelector(
-        '[data-testid="run-setup-trigger"]',
-      )!;
+      const trigger = document.querySelector('.agent-model-trigger')!;
       const modeStyle = mode ? getComputedStyle(mode) : null;
       const sendStyle = send ? getComputedStyle(send) : null;
       return {
@@ -246,7 +241,7 @@ test('Autopilot and Agent & model remain reachable in a busy phone composer with
     await applyComposerStyles(page);
     const capsule = page.locator('.chat-input__capsule');
     expect((await capsule.boundingBox())!.height).toBeLessThan(88);
-    const trigger = page.getByTestId('run-setup-trigger');
+    const trigger = page.locator('.agent-model-trigger');
     const triggerBox = (await trigger.boundingBox())!;
     expect(triggerBox.width).toBeGreaterThanOrEqual(44);
     expect(triggerBox.height).toBeGreaterThanOrEqual(44);

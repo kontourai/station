@@ -1,0 +1,49 @@
+{
+  "path": "packages/shared/src/troubleshoot-playbook.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "The reviewable copy of the troubleshooting playbook (v2) that Station ships to an agent: the in-app Station Assistant fetches it through get_troubleshoot_playbook, and an interactive station triage run writes it to playbook.md in the run directory. Its tool names, CLI commands, run-directory files, log locations, log-grant behavior, role condition and report fields were checked against the troubleshoot tools, service, CLI and contract.",
+
+  "limits": "This review does not establish how a model behaves when given the playbook, and no conversation, CLI run or test was executed. The gh commands and the GitHub triage-permission check it names were not run.",
+
+  "sources": [
+    "packages/shared/src/troubleshoot-playbook.ts",
+
+    "packages/shared/src/__tests__/troubleshoot-playbook.test.ts",
+
+    "packages/shared/src/triage-context.ts",
+
+    "packages/contracts/src/troubleshoot.ts",
+
+    "src-server/tools/station-control-troubleshoot-tools.ts",
+
+    "src-server/tools/station-control-operations-tools.ts",
+
+    "src-server/tools/station-control-tool-families.ts",
+
+    "src-server/services/infra/troubleshoot-service.ts",
+
+    "src-server/routes/system/diagnostics.ts",
+
+    "packages/cli/src/commands/triage.ts",
+
+    "packages/cli/src/cli.ts",
+
+    "packages/cli/src/help.ts",
+
+    "packages/cli/src/__tests__/triage.test.ts",
+
+    "src-server/tools/__tests__/station-control-troubleshoot-tools.test.ts",
+
+    "src-ui/src/views/DeveloperView.tsx",
+
+    "src-ui/src/views/SettingsView.tsx",
+
+    ".github/ISSUE_TEMPLATE/troubleshoot-report.yml"
+  ],
+
+  "checks": []
+}

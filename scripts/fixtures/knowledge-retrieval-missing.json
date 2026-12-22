@@ -1,0 +1,385 @@
+{
+  "documents": {
+    "page-001.md": "June 2024. The Redwood pilot shipped 32 audio guides to the city museum. Each guide needed a pair of AA cells. I ran inventory with Mel Ari.",
+    "page-002.md": "Redwood pilot, June 2025. We now lend 18 headsets at the science center. Ash Chen checks returns at 16:30 on Thursdays. Loan renewals go to the front desk.",
+    "page-003.md": "Gallery desk handover. The city museum rents folding stools for $4, payable by card. Its lift closes at 4:30 pm. Mel Ortiz checks the reserved seating list.",
+    "page-004.md": "City museum summer catalog. Mel Ari reviewed the Portuguese captions. Helen picked a blue binding for the spiral edition. Printing quote expires September 6.",
+    "page-005.md": "Mica team budget notes, January 2026. The directors proposed a $9,600 ceiling for lab equipment. The board postponed the vote pending the lease renewal.",
+    "page-006.md": "March decision, Mica. The board approved a lab equipment cap of $8,250, replacing the January proposal. Parts and delivery are included. Travel stays on a separate line.",
+    "page-007.md": "Mica lease renewal. The board voted to renew the lab lease for 18 months at the same monthly rate. The next inspection is on March 8, 2027.",
+    "page-008.md": "Mica travel receipts. The regional pass was $47.50 and covered all three conference days. Cab rides need an itemized receipt. The receipts are in the gray binder.",
+    "page-009.md": "Paloma lunch club used to meet on Monday. From April onward the club meets on Wednesday at the library courtyard. Bring a cup and napkin.",
+    "page-010.md": "Paloma meal preferences. Ren Wu avoids peanuts, while Ren Park avoids raw onions. I owe Ren Park a lunch for the borrowed bike basket.",
+    "page-011.md": "Paloma book club meets at 12:15 on the last Monday. Ren Wu has the library room code. Next up is The Long Crossing by Lee Vale.",
+    "page-012.md": "Library courtyard booking. The room inside seats 25. Priya left the folding tables in the east shed for the lunch club. Use the side entrance for deliveries.",
+    "page-013.md": "OPS-408 production incident on Iris checkout. Cache invalidation was skipped after the region switch. Owner is Ada Lee. We rolled back to build 6.14.2.",
+    "page-014.md": "OPS-4080 on Iris checkout involved a stalled retry loop, fixed by Ada Lin. Alerting is set at 45 seconds for the payment queue.",
+    "page-015.md": "OPS-409 staging incident. The Iris checkout banner stayed visible after rollback because the test clock was frozen. Notify Team Coral during office hours.",
+    "page-016.md": "Iris release 6.14.20 fixes the currency picker on tablets and changes the help center link to https://iris.example/help/billing. Offline checkout remains experimental.",
+    "page-017.md": "Security review, Atlas. Audit exports are encrypted with the Bluefin key. Custody rotates every 90 days. The operational contact is Paula Greer.",
+    "page-018.md": "Atlas reporting. Exporting a weekly report as CSV is free for members. We keep the reports in a shared drive for 28 days. The PDF option is still in design.",
+    "page-019.md": "Bluefin key handoff. The next custody change is May 17. Follow the signed paper checklist in the small red safe. Use the south office for all handoffs.",
+    "page-020.md": "Atlas outdoor maps. All north ridge trails now have GPX downloads. The old PDF labels put the east spring on the wrong side of the creek.",
+    "page-021.md": "Photo ingest checklist. Camera A, called Minnow, writes RAW stills at 6048 × 4024. Archive the originals in the storage locker before formatting cards.",
+    "page-022.md": "Camera B is the loaner phone. Its travel case is tagged MINNOW-14. The field team uses 1080p video at 30 frames per second. Ask Jules for the charger.",
+    "page-023.md": "Minnow gallery export. Web thumbnails are 480 by 320 pixels, under 85 KB each. Keep the file suffix lowercase. The archive sync runs at midnight.",
+    "page-024.md": "Storage locker handover. The archive is on shelf C4. The camera shelf is C2. Transfer logs go in the blue envelope at reception, not in the locker.",
+    "page-025.md": "Trail survey near Grey Peak. Cedar Pass starts at the ranger station, climbs 420 meters and reaches the west lookout after 7 km. The return leg uses the same path.",
+    "page-026.md": "Cedar Lodge arrival. Check-in starts at 3 pm. The shuttle takes 35 minutes from Grey Peak airport. Ask for the breakfast voucher at reception.",
+    "page-027.md": "Cedar Pass winter race. Race registration opens October 15 at 9 am. Anyone volunteering at the west lookout can borrow a radio. Headlamp inspection is mandatory.",
+    "page-028.md": "Grey Peak bike shop. A half-day rental costs $26 with a helmet. The rain poncho is extra. The mechanics recommend 38 psi for our rental tires.",
+    "page-029.md": "Dog care for Piper. Her food is in the tall bin. On Sundays, Bea walks her before breakfast. Emergency contact is the South Street animal hospital.",
+    "page-030.md": "Piper at the animal hospital, July 6. Her weight was 17 kg. Follow-up is due in six weeks. Bring proof of vaccination.",
+    "page-031.md": "Cat care for Pippa. Give her 65 g of food in the morning. Her sitter Bea lives on Oak Lane and has a spare key.",
+    "page-032.md": "South Street pet shop order. Dry food and a mesh harness came to $53.90. Pickup window is Friday from 11 am to 1 pm.",
+    "page-033.md": "Fern Street unit 4B. The laundry door sticks when the weather is damp. Maintenance assigned Sam Rivera to replace the hinge on February 10.",
+    "page-034.md": "Fern Street unit 4D. The laundry dryer makes a scraping noise. Maintenance ordered a replacement belt. The supplier estimates two weeks for delivery.",
+    "page-035.md": "Fern Street recycling calendar. Glass pickup is every other Friday. Leave paper and cardboard in the downstairs bay. E-waste goes to the depot on Court Road.",
+    "page-036.md": "Court Road depot volunteer shift. Sam Rivers handles sign-in. Open on Saturday from 8:00 to 13:00. Bring a photo ID and wear closed shoes.",
+    "page-037.md": "Pottery class. Aisha wants a speckled white glaze on her serving bowl. The tall green vase belongs to Min. Kiln reservations go through Dani.",
+    "page-038.md": "November pottery firing. Use cone 6 for the stoneware mugs. The kiln takes 12 hours to cool after this cycle. Counted 16 mugs and 9 bowls.",
+    "page-039.md": "Harbor craft fair price list. Stoneware mugs are $18 each or two for $32. Ceramic bowls are for display only. Booth fee was covered by the arts council.",
+    "page-040.md": "Harbor café starts serving lunch at 11:45. Aisha has a reservation for six guests under the name Tangerine. Min is bringing the cake.",
+    "page-041.md": "The Glass Garden rehearsal schedule. The brass players warm up in Studio 2. String players gather in Studio 4. Ira Cole will conduct the matinee.",
+    "page-042.md": "Glass Garden fundraiser. Balcony tickets are €15. The raffle runs until the first interval. All proceeds pay for the van repairs.",
+    "page-043.md": "Glass Garden evening show, new plan. Iris Cole replaces the guest conductor. Doors at 18:45, performance at 19:30. Stage entrance is on Mill Lane.",
+    "page-044.md": "Studio 4 maintenance log. The piano tuner visits once per quarter. The north window latch was replaced on August 8. Please water the fern every Wednesday.",
+    "page-045.md": "Weekend recipes. For the olive loaf I like 260 ml of warm water, bread flour and fresh rosemary. Bake at 215 degrees Celsius for 32 minutes.",
+    "page-046.md": "Bakery order. Bread flour comes in 5 kg bags, rye flour in 2 kg bags. Pickup is at the warehouse, door 14. Quote valid until May 20.",
+    "page-047.md": "Rye loaf experiment, batch three. Use 7 g of dried yeast. The dough rests overnight in the fridge. Serve with the smoked butter.",
+    "page-048.md": "Kitchen equipment. The small oven thermometer reads 8 degrees hot. The large oven was calibrated by Nolan at the last service. Both run on gas.",
+    "page-049.md": "Viaje a Córdoba. El tren del viernes sale a las 07:25 del andén 9. El billete de ida costó 31 euros. Llevar el pasaporte.",
+    "page-050.md": "Córdoba, regreso. Vuelvo en autobús el martes. El asiento es el 12A. La parada queda frente al mercado municipal.",
+    "page-051.md": "Réunion du collectif vélo. Julien garde la clé du local. Le prochain atelier commence à 14 h 30 samedi. Apportez une pompe.",
+    "page-052.md": "Atelier photo du samedi. La cotisation annuelle est de 70 euros. Noémie prête un trépied aux nouveaux membres.",
+    "page-053.md": "大阪出張のメモ。新幹線は東京駅を午前九時に出発。宿泊先は中之島ホテル。会議は二階の梅の間。",
+    "page-054.md": "京都出張。花見会館で講演を行う。開始は午後二時。最寄り駅は三条駅。",
+    "page-055.md": "Orchid webhook field list. The event plan.paused stores a pause reason as pause_hint. Retry on HTTP 503 and log the delivery UUID.",
+    "page-056.md": "Orchid webhook migration. The event plan.resumed requires a region field and a merchant token. The sandbox replies with HTTP 202.",
+    "page-057.md": "Orchid contacts. File support requests through https://orchid.example/support. Priority requests go to the account lead at nightdesk@orchid.example.",
+    "page-058.md": "Orchid changelog. Revision r39 adds a dark mode to the billing page. Revision r40 changes German tax labels. Publishing is paused for the weekend.",
+    "page-059.md": "Brookside school spring drive. Volunteers load backpacks at the sports hall. The collection truck is vehicle AX-71. Confirm route details with the driver before noon.",
+    "page-060.md": "Vehicle AX-71. Driver is Tanya Brook. Drop off at Dock 6 before 10 pm. Return the orange trolley to the depot after unloading.",
+    "page-061.md": "Brookside school fall drive. Volunteers collect winter coats at the old gym. The collection van is vehicle AX-17. Check the radio before leaving.",
+    "page-062.md": "Vehicle AX-17. Driver is Toby Brook. Use Dock 3 for the evening run. Park the van next to the lime tree when done.",
+    "page-063.md": "Friday rowing club brief. Use the Cormorant boat for the novice race. Dock access starts at dawn. Get safety equipment from the club shed.",
+    "page-064.md": "Cormorant maintenance. Life jackets are purple. Boat inspection due July 24. The steering cable was replaced by Elise last month.",
+    "page-065.md": "Gannet maintenance. Life jackets are yellow. Inspection due June 4. Replace the stern light before practice.",
+    "page-066.md": "Friday sailing club briefing. The novice race will use Gannet this season. Our club shed is closed for roof repairs. Wear a windbreaker."
+  },
+  "cases": [
+    [
+      "page-001.md",
+      "How many guides did the Redwood pilot ship in 2024?",
+      "32 audio guides"
+    ],
+    ["page-001.md", "Redwood pilot battery type", "AA cells"],
+    ["page-002.md", "Who checks Redwood headset returns?", "Ash Chen"],
+    [
+      "page-002.md",
+      "What time are Redwood pilot returns checked on Thursday?",
+      "16:30"
+    ],
+    [
+      "page-002.md",
+      "How many headsets are on loan at the science center?",
+      "18 headsets"
+    ],
+    [
+      "page-003.md",
+      "What does it cost to rent a stool at the city museum?",
+      "$4"
+    ],
+    [
+      "page-004.md",
+      "Which captions did Mel Ari review for the city museum?",
+      "Portuguese captions"
+    ],
+    [null, "How much does the city museum charge for audio guides?", null],
+    [null, "Who checked the Redwood returns in 2023?", null],
+    [null, "How many spare AA cells were lost in the Redwood pilot?", null],
+    [null, "Did Mel Ortiz approve the Portuguese captions?", null],
+    [null, "What date was the spiral edition printed?", null],
+    [
+      "page-005.md",
+      "What was the proposed January ceiling for Mica lab equipment?",
+      "$9,600"
+    ],
+    [
+      "page-006.md",
+      "How much did the Mica board approve for lab equipment?",
+      "$8,250"
+    ],
+    [
+      "page-006.md",
+      "Mica approved equipment budget includes delivery?",
+      "Parts and delivery are included"
+    ],
+    ["page-007.md", "How long is the renewed Mica lease?", "18 months"],
+    ["page-008.md", "Where are the Mica travel receipts?", "gray binder"],
+    [
+      "page-008.md",
+      "What receipt does Mica need for a cab ride?",
+      "itemized receipt"
+    ],
+    [null, "What is the Mica lab monthly rent?", null],
+    [null, "How much did Mica spend on cab rides?", null],
+    [null, "What was the approved Mica travel budget?", null],
+    [null, "Who chaired the Mica lease renewal meeting?", null],
+    ["page-009.md", "When does Paloma lunch club meet now?", "Wednesday"],
+    [
+      "page-009.md",
+      "What should I bring to Paloma lunch club?",
+      "cup and napkin"
+    ],
+    ["page-010.md", "What does Ren Wu avoid eating?", "peanuts"],
+    ["page-010.md", "Why do I owe Ren Park lunch?", "borrowed bike basket"],
+    [
+      "page-011.md",
+      "Which book is next at Paloma book club?",
+      "The Long Crossing"
+    ],
+    ["page-012.md", "Where did Priya put the folding tables?", "east shed"],
+    [null, "What time does Paloma lunch club start?", null],
+    [null, "What is the library room code for Paloma book club?", null],
+    [null, "How many people fit in the library courtyard?", null],
+    [null, "Which ingredient does Ren Liu avoid?", null],
+    ["page-013.md", "What caused OPS-408?", "Cache invalidation was skipped"],
+    ["page-013.md", "Which build did OPS-408 roll back to?", "6.14.2"],
+    ["page-014.md", "Who fixed the retry loop in OPS-4080?", "Ada Lin"],
+    [
+      "page-015.md",
+      "Why did the checkout banner stay visible on staging?",
+      "test clock was frozen"
+    ],
+    [
+      "page-016.md",
+      "Where is the new Iris help center link?",
+      "https://iris.example/help/billing"
+    ],
+    [
+      "page-016.md",
+      "What was fixed for tablets in 6.14.20?",
+      "currency picker"
+    ],
+    [null, "How long was the OPS-408 outage?", null],
+    [null, "Who approved the rollback of OPS-409?", null],
+    [null, "What was the Iris release date for 6.14.20?", null],
+    [null, "Which version fixed OPS-4080?", null],
+    [null, "OPS-480 outage summary", null],
+    [null, "What changed in Iris release 6.14.21?", null],
+    ["page-017.md", "Which key encrypts Atlas audit exports?", "Bluefin key"],
+    ["page-018.md", "How long do we keep Atlas weekly reports?", "28 days"],
+    [
+      "page-018.md",
+      "Is exporting Atlas weekly CSV reports free?",
+      "free for members"
+    ],
+    [
+      "page-019.md",
+      "Where is the Bluefin handoff checklist kept?",
+      "small red safe"
+    ],
+    ["page-020.md", "Which Atlas trails have GPX downloads?", "north ridge"],
+    [null, "How long are Atlas audit exports retained?", null],
+    [null, "Which key encrypts Atlas weekly CSV reports?", null],
+    [null, "Who has the Bluefin safe combination?", null],
+    [null, "How much is the Atlas PDF export for guests?", null],
+    ["page-021.md", "What is the photo resolution of Minnow?", "6048 × 4024"],
+    ["page-022.md", "Who should I ask for the loaner phone charger?", "Jules"],
+    [
+      "page-023.md",
+      "What size in pixels are Minnow web thumbnails?",
+      "480 by 320 pixels"
+    ],
+    ["page-023.md", "When does Minnow archive sync run?", "midnight"],
+    ["page-024.md", "Where do transfer logs go?", "blue envelope at reception"],
+    [null, "How much does the Minnow camera weigh?", null],
+    [null, "How much storage does the loaner phone have?", null],
+    [null, "What is the frame rate for Camera A video?", null],
+    [null, "Which day is the storage locker inspected?", null],
+    [
+      "page-025.md",
+      "How far is the west lookout from the Cedar Pass trailhead?",
+      "7 km"
+    ],
+    ["page-025.md", "How much elevation does Cedar Pass gain?", "420 meters"],
+    [
+      "page-026.md",
+      "How long is the shuttle from Grey Peak airport to Cedar Lodge?",
+      "35 minutes"
+    ],
+    ["page-027.md", "When does winter race registration open?", "October 15"],
+    ["page-028.md", "How much is a half day bike rental at Grey Peak?", "$26"],
+    [
+      "page-028.md",
+      "What tire pressure does Grey Peak bike shop recommend?",
+      "38 psi"
+    ],
+    [null, "How long does hiking Cedar Pass take?", null],
+    [null, "How far is Cedar Lodge from the airport?", null],
+    [null, "What is the winter race entry fee?", null],
+    [null, "What time is Cedar Lodge checkout?", null],
+    [null, "How much extra is the poncho at Grey Peak?", null],
+    ["page-029.md", "Who walks Piper on Sundays?", "Bea"],
+    ["page-029.md", "Where do I find Piper’s food?", "tall bin"],
+    ["page-030.md", "How heavy was Piper on July 6?", "17 kg"],
+    ["page-030.md", "How long until Piper needs a follow-up?", "six weeks"],
+    ["page-031.md", "How much food does Pippa get every morning?", "65 g"],
+    [
+      "page-032.md",
+      "When can I collect the mesh harness?",
+      "Friday from 11 am to 1 pm"
+    ],
+    [null, "How many grams of food should Piper get?", null],
+    [null, "What is the phone number for South Street animal hospital?", null],
+    [null, "How much did Piper’s follow-up visit cost?", null],
+    [null, "Where does Pippa go for vaccinations?", null],
+    ["page-033.md", "Who is replacing the laundry hinge in 4B?", "Sam Rivera"],
+    [
+      "page-034.md",
+      "Which part was ordered for the dryer in unit 4D?",
+      "replacement belt"
+    ],
+    [
+      "page-035.md",
+      "Where do I take e-waste from Fern Street?",
+      "depot on Court Road"
+    ],
+    ["page-036.md", "Who handles depot volunteer sign-in?", "Sam Rivers"],
+    [null, "How much was the dryer repair for unit 4D?", null],
+    [null, "Who replaced the hinge in unit 4A?", null],
+    [null, "What day is paper picked up on Fern Street?", null],
+    [null, "What is the street number of the Court Road depot?", null],
+    ["page-037.md", "Who handles kiln reservations?", "Dani"],
+    [
+      "page-037.md",
+      "What glaze did Aisha choose for the serving bowl?",
+      "speckled white"
+    ],
+    [
+      "page-038.md",
+      "How long does the kiln need to cool after the November firing?",
+      "12 hours"
+    ],
+    [
+      "page-039.md",
+      "What is the price for two mugs at Harbor craft fair?",
+      "two for $32"
+    ],
+    [
+      "page-040.md",
+      "What name is on Aisha’s Harbor café reservation?",
+      "Tangerine"
+    ],
+    [null, "How much did the Harbor craft fair booth cost?", null],
+    [null, "How many tall green vases were fired in November?", null],
+    [null, "Who made the pottery mugs?", null],
+    [null, "What time is Aisha’s café reservation?", null],
+    [
+      "page-041.md",
+      "Which studio do the Glass Garden strings use?",
+      "Studio 4"
+    ],
+    ["page-041.md", "Who will conduct the Glass Garden matinee?", "Ira Cole"],
+    [
+      "page-042.md",
+      "What do Glass Garden raffle proceeds pay for?",
+      "van repairs"
+    ],
+    ["page-043.md", "Who conducts the Glass Garden evening show?", "Iris Cole"],
+    [
+      "page-043.md",
+      "What time do doors open for the Glass Garden evening show?",
+      "18:45"
+    ],
+    [
+      "page-044.md",
+      "How often does the Studio 4 piano tuner visit?",
+      "once per quarter"
+    ],
+    [null, "What time does the Glass Garden matinee start?", null],
+    [null, "How much does a Glass Garden raffle ticket cost?", null],
+    [null, "Where is the Glass Garden orchestra staying?", null],
+    [null, "Who replaced the Studio 4 window latch?", null],
+    ["page-045.md", "How long should the olive loaf bake?", "32 minutes"],
+    ["page-045.md", "How much water for the olive loaf?", "260 ml"],
+    ["page-046.md", "How big are the rye flour bags?", "2 kg"],
+    [
+      "page-047.md",
+      "How much dried yeast did I use in rye batch three?",
+      "7 g"
+    ],
+    ["page-048.md", "Which oven did Nolan calibrate?", "large oven"],
+    [null, "How much flour goes into the olive loaf?", null],
+    [null, "How long does the rye loaf bake?", null],
+    [null, "What is the rye loaf baking temperature?", null],
+    [null, "How much is a 5 kg bag of bread flour?", null],
+    ["page-049.md", "¿A qué hora sale el tren a Córdoba el viernes?", "07:25"],
+    ["page-049.md", "¿Cuánto costó el billete de ida a Córdoba?", "31 euros"],
+    [
+      "page-050.md",
+      "¿Dónde está la parada del autobús de regreso?",
+      "frente al mercado municipal"
+    ],
+    ["page-051.md", "Qui garde la clé du local vélo ?", "Julien"],
+    ["page-052.md", "Qui prête un trépied pour l’atelier photo ?", "Noémie"],
+    ["page-053.md", "大阪出張の宿泊先はどこ？", "中之島ホテル"],
+    ["page-054.md", "京都出張の講演会場", "花見会館"],
+    [null, "¿Cuánto cuesta el autobús de regreso de Córdoba?", null],
+    [null, "À quelle heure commence l’atelier photo ?", null],
+    [null, "Qui organise la réunion du collectif vélo ?", null],
+    [null, "大阪出張の宿泊費はいくら？", null],
+    [
+      "page-055.md",
+      "Which field holds the reason for plan.paused?",
+      "pause_hint"
+    ],
+    [
+      "page-056.md",
+      "What HTTP status does the sandbox return for plan.resumed?",
+      "HTTP 202"
+    ],
+    [
+      "page-057.md",
+      "What email address handles Orchid priority requests?",
+      "nightdesk@orchid.example"
+    ],
+    ["page-058.md", "What changed in Orchid r40?", "German tax labels"],
+    [null, "What fields are required for plan.cancelled?", null],
+    [null, "What changed in Orchid r41?", null],
+    [null, "How many times does Orchid retry a webhook?", null],
+    [null, "What is the Orchid account lead’s phone number?", null],
+    ["page-059.md", "Which vehicle collects Brookside backpacks?", "AX-71"],
+    ["page-060.md", "Who drives AX-71?", "Tanya Brook"],
+    [
+      "page-061.md",
+      "Where are the Brookside winter coats collected?",
+      "old gym"
+    ],
+    [
+      "page-062.md",
+      "Where should the AX-17 driver park?",
+      "next to the lime tree"
+    ],
+    [
+      "page-063.md",
+      "Which boat do novices use for the Friday race?",
+      "Cormorant"
+    ],
+    ["page-064.md", "Who replaced the steering cable on Cormorant?", "Elise"],
+    ["page-065.md", "What color are the Gannet life jackets?", "yellow"],
+    ["page-066.md", "Why is the sailing club shed closed?", "roof repairs"],
+    [null, "How many backpacks did Brookside school collect?", null],
+    [null, "What is Tanya Brook’s licence number?", null],
+    [null, "What time is the AX-17 evening run?", null],
+    [null, "What date was Gannet last inspected?", null],
+    [null, "What is the sailing club membership fee?", null],
+    [null, "How do I reach the locksmith in Verona?", null],
+    [null, "What is the access code on my emergency satellite beacon?", null],
+    [null, "What color did we choose for the nursery curtains?", null],
+    [null, "How much is the annual membership at the ice rink?", null],
+    [null, "When is the Bergen ceramics symposium?", null],
+    [null, "Where did I leave my prescription glasses?", null]
+  ]
+}

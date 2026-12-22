@@ -1,0 +1,7 @@
+{
+  "revision": "7cbc008db0b23a427e9b1ce937ecc114819961f7",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"Checked the general routing table against the existing one-step Project Review queue address. A Project-only link reaches the Tasks review lane, and a link with an item selector reaches the Project Review detail.","inputs":["docs/design/pane-relationships.md","src-ui/src/__tests__/app-routing.test.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "19c0144e31158af42e3e30ec431a0fb240e01e3d",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Its only api.md citation is the terminal socket operator transport section, which the Project checkout freshness edits (upstreamCommit, FETCH_HEAD wording) do not touch; no terminal claim changes.","inputs":["docs/design/terminal.md","docs/reference/api.md"]}
+  ]
+}

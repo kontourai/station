@@ -333,7 +333,7 @@ describe('VoltAgent lifecycle hooks', () => {
 
     async function* rawStream() {
       yield {
-        type: 'tool-result',
+        type: 'tool-result' as const,
         toolCallId: 'call-real-policy-denied',
         toolName: 'lookup',
         output: errorResult,

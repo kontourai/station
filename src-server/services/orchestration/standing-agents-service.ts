@@ -7,6 +7,7 @@ import {
 import {
   type CreateStandingAgent,
   type CreateStandingAgentRoutine,
+  isOrbitDashboard,
   ORBIT_PATCHES,
   type OrbitAgendaItem,
   type OrbitRunReceipt,
@@ -145,11 +146,13 @@ function publicRecord({
   createRequestId: _request,
   removing: _removing,
   reachFrom,
+  dashboard,
   patch,
   ...agent
 }: StoredAgent): StandingAgentRecord {
   return {
     ...agent,
+    ...(isOrbitDashboard(dashboard) ? { dashboard } : {}),
     ...(patch && ORBIT_PATCHES.includes(patch) ? { patch } : {}),
     channels: reachFrom ?? [],
   };
@@ -254,6 +257,7 @@ export class StandingAgentsService {
 
   inventory(userId: string, operator: boolean) {
     return {
+      supportsDashboard: true,
       supportsPatches: true,
       supportsRoutineTimezone: true,
       supportsCreateRequestId: true,

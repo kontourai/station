@@ -13,7 +13,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import {
   afterEach,
   beforeAll,
@@ -34,6 +34,7 @@ import {
 } from '../hooks/useStartSelection';
 import { writeSnooze } from '../utils/activity-snooze-store';
 import { TERMINAL_LINGER_MS } from '../views/home/home-lane-model';
+import { loadHomeTaskStatus } from '../views/home/home-task-status-loader';
 import * as homeLanes from '../views/home/useHomeWorkLanes';
 import { peerRecordSummary } from './fixtures/peer-delegation-record';
 
@@ -98,20 +99,46 @@ vi.mock('../contexts/useShowSurface', () => ({
   useShowSurface: () => showSurface,
   useShowSurfacePage: () => showSurfacePage,
 }));
+// Recent work loads after the composer paints. These tests read the list
+// itself, so they start once that first view has already passed.
+vi.mock('../app-shell/AfterFirstView', () => ({
+  AfterFirstView: ({ children }: { children: ReactNode }) => children,
+}));
 
+import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { HomeView } from '../views/HomeView';
 
 // #2312: Draft rows carry "Discard draft", a server mutation, so Home renders
 // under the QueryClient production mounts it in.
-function renderHomeView(
+async function settleRecentWork() {
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
+  const pendingRecentWork = () =>
+    document.querySelector(
+      'section[aria-busy="true"][aria-label="Recent work"]',
+    );
+  if (vi.isFakeTimers()) {
+    expect(pendingRecentWork()).toBeNull();
+    return;
+  }
+  await waitFor(() => {
+    expect(pendingRecentWork()).toBeNull();
+  });
+}
+
+async function renderHomeView(
   props: ComponentProps<typeof HomeView>,
   queryClient = new QueryClient(),
 ) {
-  return render(
+  const rendered = render(
     <QueryClientProvider client={queryClient}>
       <HomeView {...props} />
     </QueryClientProvider>,
   );
+  await settleRecentWork();
+  return rendered;
 }
 
 const fixtures = vi.hoisted(() => ({
@@ -367,6 +394,10 @@ vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   StationHttpError: (
     await importOriginal<typeof import('@kontourai/station-sdk/client')>()
   ).StationHttpError,
+  // The failure translator a failed read's warning is keyed through.
+  envelopeReasons: (
+    await importOriginal<typeof import('@kontourai/station-sdk/client')>()
+  ).envelopeReasons,
   // U1: the layouts read Home makes before routing a row to its Coding layout.
   listProjectLayouts: (_apiBase: string, slug: string) => {
     return (
@@ -538,10 +569,18 @@ function continueRow(): HTMLElement {
   return row;
 }
 
+// Durable Tasks are worded by a derivation Home loads once Tasks arrive
+// (`home-task-status-loader.test.tsx` covers that wait); these tests read
+// the loaded wording.
+beforeAll(async () => {
+  await loadHomeTaskStatus();
+  await import('../components/home/HomeRecentWorkSection');
+});
+
 describe('HomeView', () => {
   test.each(['ready', 'closed'] as const)(
     'shows an idle delegation with %s transport under Just finished until its result is read',
-    (transportStatus) => {
+    async (transportStatus) => {
       const endedAt = '2026-11-18T20:00:00Z';
       vi.useFakeTimers({ now: new Date('2026-11-18T20:01:00Z') });
       const conversationId = 'task:directory-delegation';
@@ -582,7 +621,7 @@ describe('HomeView', () => {
       };
       fixtures.conversationInventory = [inventory];
       const props = { continuation: null, onNavigate: vi.fn() };
-      const first = renderHomeView(props);
+      const first = await renderHomeView(props);
       expect(queryContinue()).toBeNull();
       expect(
         within(
@@ -598,7 +637,7 @@ describe('HomeView', () => {
           readState: { version: 19, seenVersion: 19, unread: false },
         },
       ];
-      renderHomeView(props);
+      await renderHomeView(props);
       expect(within(continueRow()).getByText(title)).toBeTruthy();
       expect(
         screen.queryByRole('region', { name: /^Just finished/ }),
@@ -606,7 +645,7 @@ describe('HomeView', () => {
     },
   );
 
-  test('a built-in Home render error offers kernel recovery actions', () => {
+  test('a built-in Home render error offers kernel recovery actions', async () => {
     const enterSafeMode = vi.fn();
     const onNavigate = vi.fn();
     const consoleError = vi
@@ -681,13 +720,13 @@ describe('HomeView', () => {
     fixtures.refreshSetup.mockClear();
   });
 
-  test('a failed setup read says what happened in plain words and retries', () => {
+  test('a failed setup read says what happened in plain words and retries', async () => {
     // What Chromium's Response.json() rejects with when a proxy answers with
     // an HTML page: the composer used to print this sentence verbatim.
     fixtures.setupError = new SyntaxError(
       `Failed to execute 'json' on 'Response': Unexpected token '<', "<!DOCTYPE "... is not valid JSON`,
     );
-    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    await renderHomeView({ continuation: null, onNavigate: vi.fn() });
     const alert = screen
       .getAllByRole('alert')
       .find((node) => node.classList.contains('start-composer__alert'));
@@ -708,7 +747,7 @@ describe('HomeView', () => {
     fixtures.setupError = parse;
     // refreshSetup rethrows the same query error (throwOnError).
     fixtures.refreshSetup.mockRejectedValueOnce(parse);
-    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    await renderHomeView({ continuation: null, onNavigate: vi.fn() });
     const alert = () =>
       screen
         .getAllByRole('alert')
@@ -725,11 +764,11 @@ describe('HomeView', () => {
     ).toBeTruthy();
   });
 
-  test('shows guided start/open actions with a concrete selected identity', () => {
+  test('shows guided start/open actions with a concrete selected identity', async () => {
     const onNavigate = vi.fn();
     const newChat = vi.fn((event: Event) => event.preventDefault());
     window.addEventListener('station:open-new-chat', newChat, { once: true });
-    renderHomeView({ continuation: null, onNavigate });
+    await renderHomeView({ continuation: null, onNavigate });
 
     expect(
       screen.getByRole('textbox', { name: 'What would you like done?' }),
@@ -758,9 +797,9 @@ describe('HomeView', () => {
     expect(onNavigate).toHaveBeenCalledWith({ type: 'project-new' });
   });
 
-  test('Project creation advertises more than a folder and opens the shared flow', () => {
+  test('Project creation advertises more than a folder and opens the shared flow', async () => {
     const onNavigate = vi.fn();
-    renderHomeView({ continuation: null, onNavigate });
+    await renderHomeView({ continuation: null, onNavigate });
     const entry = screen.getByRole('button', {
       name: /New Project.*Repository, folder, documents or tools/i,
     });
@@ -768,10 +807,10 @@ describe('HomeView', () => {
     expect(onNavigate).toHaveBeenCalledWith({ type: 'project-new' });
   });
 
-  test('a phone can open Project creation without advertising its unavailable folder picker', () => {
+  test('a phone can open Project creation without advertising its unavailable folder picker', async () => {
     platformRef.mobile = true;
     const onNavigate = vi.fn();
-    renderHomeView({ continuation: null, onNavigate });
+    await renderHomeView({ continuation: null, onNavigate });
     const entry = screen.getByRole('button', {
       name: /New Project.*Repository, documents, tools or blank/i,
     });
@@ -780,11 +819,11 @@ describe('HomeView', () => {
     expect(onNavigate).toHaveBeenCalledWith({ type: 'project-new' });
   });
 
-  test('renders shimmer cards while Home actions are unresolved instead of claiming an agent is absent', () => {
+  test('renders shimmer cards while Home actions are unresolved instead of claiming an agent is absent', async () => {
     fixtures.agents = [];
     fixtures.agentsLoaded = false;
     fixtures.defaultAgent = undefined;
-    const { container } = renderHomeView({
+    const { container } = await renderHomeView({
       continuation: null,
       onNavigate: vi.fn(),
     });
@@ -816,8 +855,8 @@ describe('HomeView', () => {
     ).toBeNull();
   });
 
-  test('keeps retired starter cards off Home, including developer mode', () => {
-    const defaultHome = renderHomeView({
+  test('keeps retired starter cards off Home, including developer mode', async () => {
+    const defaultHome = await renderHomeView({
       continuation: null,
       onNavigate: vi.fn(),
     });
@@ -827,17 +866,17 @@ describe('HomeView', () => {
     defaultHome.unmount();
 
     fixtures.developerToolsEnabled = true;
-    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    await renderHomeView({ continuation: null, onNavigate: vi.fn() });
     expect(screen.queryByText('Inspect an approval')).toBeNull();
     expect(screen.queryByText('Inspect review evidence')).toBeNull();
     expect(screen.queryByText('Run a scheduled readiness check')).toBeNull();
     expect(screen.queryByText('Start your first task')).toBeNull();
   });
 
-  test('degrades a still-pending recent-work lane to an actionable host-slow state', () => {
+  test('degrades a still-pending recent-work lane to an actionable host-slow state', async () => {
     vi.useFakeTimers();
     fixtures.sessionsLoading = true;
-    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    await renderHomeView({ continuation: null, onNavigate: vi.fn() });
     expect(
       screen.getByRole('status', { name: 'Loading recent work' }),
     ).toBeTruthy();
@@ -857,7 +896,7 @@ describe('HomeView', () => {
   // Continue card naming "New chat" that a reload erased, because
   // Home read the same unfiltered selection the inboxes do. Home takes
   // `useOpenWorkChats`; swapping it back for `useOpenChats` reddens this.
-  test('a chat nothing has been put into produces no continue-work card', () => {
+  test('a chat nothing has been put into produces no continue-work card', async () => {
     fixtures.chats = {
       'claude:1788672912443': {
         agentSlug: 'codex-agent',
@@ -865,11 +904,11 @@ describe('HomeView', () => {
         title: 'New chat',
       },
     };
-    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    await renderHomeView({ continuation: null, onNavigate: vi.fn() });
     expect(queryContinue()).toBeNull();
   });
 
-  test('the same chat produces the card once its first turn promotes it', () => {
+  test('the same chat produces the card once its first turn promotes it', async () => {
     // The discriminating pair: identical fixture but for the conversation id
     // the first successful turn assigns, so the absence above is the predicate
     // and not an empty Home.
@@ -881,7 +920,7 @@ describe('HomeView', () => {
         title: 'New chat',
       },
     };
-    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    await renderHomeView({ continuation: null, onNavigate: vi.fn() });
     expect(continueRow().textContent).toContain('New chat');
   });
 
@@ -960,7 +999,7 @@ describe('HomeView', () => {
       focus,
     });
     const onNavigate = vi.fn();
-    const home = renderHomeView({ continuation: null, onNavigate });
+    const home = await renderHomeView({ continuation: null, onNavigate });
     // The row itself, by keyboard: Enter on the focused row is a click.
     const row = within(
       screen.getByRole('region', { name: 'Recent work' }),
@@ -1053,7 +1092,7 @@ describe('HomeView', () => {
       focus,
     });
     const onNavigate = vi.fn();
-    renderHomeView({ continuation: null, onNavigate });
+    await renderHomeView({ continuation: null, onNavigate });
     fireEvent.click(
       within(screen.getByRole('region', { name: 'Recent work' })).getByRole(
         'button',
@@ -1070,7 +1109,7 @@ describe('HomeView', () => {
     unregister();
   });
 
-  test('orders real timestamps and focuses an active chat continuation', () => {
+  test('orders real timestamps and focuses an active chat continuation', async () => {
     fixtures.sessions = [
       {
         threadId: 'older-thread',
@@ -1105,7 +1144,7 @@ describe('HomeView', () => {
     const unregister = openChatsStore.registerNavigation({
       focus,
     });
-    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    await renderHomeView({ continuation: null, onNavigate: vi.fn() });
     const continueButton = continueRow();
     expect(continueButton.textContent).toContain('Task-first home');
     expect(continueButton.textContent).toMatch(/Station\s+Codex/);
@@ -1137,10 +1176,10 @@ describe('HomeView', () => {
     ['Model not reported', 'Codex', 'Codex'],
   ])(
     'the compact start composer names the default selection (%s) on Agent & model',
-    (modelLabel, expected, accessibleName) => {
+    async (modelLabel, expected, accessibleName) => {
       fixtures.defaultModelLabel = modelLabel;
       fixtures.sessions = [workSession()];
-      renderHomeView({ continuation: null, onNavigate: vi.fn() });
+      await renderHomeView({ continuation: null, onNavigate: vi.fn() });
       const form = screen.getByRole('form', { name: 'Start work' });
       expect(form.classList.contains('start-composer--compact')).toBe(true);
       expect(
@@ -1158,21 +1197,21 @@ describe('HomeView', () => {
 
   // Second review: one item of work. Continue holds it, so there is no empty
   // Recent work region, and View Activity is still on the page.
-  test('one item of work shows Continue with View Activity and no empty Recent work', () => {
+  test('one item of work shows Continue with View Activity and no empty Recent work', async () => {
     fixtures.sessions = [workSession()];
-    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    await renderHomeView({ continuation: null, onNavigate: vi.fn() });
     expect(screen.queryByRole('region', { name: 'Recent work' })).toBeNull();
     expect(screen.getByRole('region', { name: 'Continue' })).toBeTruthy();
     expect(continueRow().textContent).toContain(CODEX_SESSION_TITLE);
     expect(screen.queryByRole('button', { name: 'View Activity' })).toBeNull();
   });
 
-  test('with no Agent to offer the chip asks for one and Start still goes (first run)', () => {
+  test('with no Agent to offer the chip asks for one and Start still goes (first run)', async () => {
     fixtures.defaultAgent = undefined;
     fixtures.sessions = [workSession()];
     const newChat = vi.fn((event: Event) => event.preventDefault());
     window.addEventListener('station:open-new-chat', newChat, { once: true });
-    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    await renderHomeView({ continuation: null, onNavigate: vi.fn() });
     const form = screen.getByRole('form', { name: 'Start work' });
     expect(
       within(form).getByRole('button', {
@@ -1213,7 +1252,7 @@ describe('HomeView', () => {
     ],
   ])(
     'Home resolves its start identity in the context Start opens in: %s',
-    (_name, picked, binding, expected) => {
+    async (_name, picked, binding, expected) => {
       fixtures.projects = [
         {
           id: 'p1',
@@ -1224,7 +1263,7 @@ describe('HomeView', () => {
       ];
       fixtures.chatDockProjectSlug = binding;
       seedHomeStartProjectForTests(picked);
-      renderHomeView({ continuation: null, onNavigate: vi.fn() });
+      await renderHomeView({ continuation: null, onNavigate: vi.fn() });
       expect(fixtures.selectionInputs.length).toBeGreaterThan(0);
       for (const input of fixtures.selectionInputs) {
         expect(input.selectedContext).toBe(expected);
@@ -1233,10 +1272,10 @@ describe('HomeView', () => {
     },
   );
 
-  test('names no Agent while the start context is unresolved: a skeleton chip, and Start waits', () => {
+  test('names no Agent while the start context is unresolved: a skeleton chip, and Start waits', async () => {
     fixtures.selectedContextResolved = false;
     fixtures.sessions = [workSession()];
-    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    await renderHomeView({ continuation: null, onNavigate: vi.fn() });
     const form = screen.getByRole('form', { name: 'Start work' });
     expect(within(form).queryByRole('button', { name: /^Agent:/ })).toBeNull();
     expect(
@@ -1254,7 +1293,7 @@ describe('HomeView', () => {
     );
   });
 
-  test('uses honest identity fallbacks and selects exact orchestration continuation', () => {
+  test('uses honest identity fallbacks and selects exact orchestration continuation', async () => {
     fixtures.agents = [];
     fixtures.defaultAgent = undefined;
     fixtures.defaultModelLabel = 'Model not reported';
@@ -1272,7 +1311,7 @@ describe('HomeView', () => {
       },
     ];
     const onNavigate = vi.fn();
-    renderHomeView({ continuation: null, onNavigate });
+    await renderHomeView({ continuation: null, onNavigate });
     expect(screen.getAllByText('Agent not reported').length).toBeGreaterThan(0);
     fireEvent.click(continueRow());
     expect(showSurface).toHaveBeenCalledWith('chat', {
@@ -1283,7 +1322,7 @@ describe('HomeView', () => {
 
   // #2310 review M3: the newest session is a Draft (nothing ever sent). The
   // card must continue the most recent WORK, not an empty session.
-  test('the Continue card skips a newer Draft', () => {
+  test('the Continue card skips a newer Draft', async () => {
     fixtures.agents = [];
     fixtures.defaultAgent = undefined;
     fixtures.defaultModelLabel = 'Model not reported';
@@ -1314,7 +1353,7 @@ describe('HomeView', () => {
         updatedAt: '2026-07-14T00:00:00Z',
       },
     ];
-    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    await renderHomeView({ continuation: null, onNavigate: vi.fn() });
     fireEvent.click(continueRow());
     expect(showSurface).toHaveBeenCalledWith('chat', {
       session: 'worked-thread',
@@ -1324,7 +1363,7 @@ describe('HomeView', () => {
   // #2310 (verifier finding): the partition routes a Draft ONLY to `drafts`,
   // so if Home stopped rendering that section the row would vanish from Home
   // with every other test green. Render it and find the row inside it.
-  test('Home lists a Draft under its own Drafts section, and not under a live lane', () => {
+  test('Home lists a Draft under its own Drafts section, and not under a live lane', async () => {
     fixtures.continueDecoy = true;
     fixtures.agents = [];
     fixtures.defaultAgent = undefined;
@@ -1356,7 +1395,7 @@ describe('HomeView', () => {
         draft: true,
       },
     ];
-    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    await renderHomeView({ continuation: null, onNavigate: vi.fn() });
 
     // Folded by default behind the shared disclosure toggle (C13).
     const toggle = screen.getByRole('button', { name: 'Drafts · 1' });
@@ -1430,7 +1469,10 @@ describe('HomeView', () => {
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     // #2312 review: a dock tab open on the Draft closes with it.
     activeChatsStore.initChat('fresh-draft');
-    renderHomeView({ continuation: null, onNavigate: vi.fn() }, queryClient);
+    await renderHomeView(
+      { continuation: null, onNavigate: vi.fn() },
+      queryClient,
+    );
 
     const draftsToggle = screen.getByRole('button', { name: 'Drafts · 2' });
     fireEvent.click(draftsToggle);
@@ -1482,7 +1524,7 @@ describe('HomeView', () => {
   // `agentSlug`, not `read-only-attached`) should reopen into the chat
   // overlay via the shared focus action instead of always jumping to the
   // Sessions view — the third divergent destination the issue flagged.
-  test('rehydrates a rehydratable orchestration continuation instead of navigating to Sessions', () => {
+  test('rehydrates a rehydratable orchestration continuation instead of navigating to Sessions', async () => {
     fixtures.sessions = [
       {
         threadId: 'rehydratable-thread',
@@ -1505,7 +1547,7 @@ describe('HomeView', () => {
     const unregister = openChatsStore.registerNavigation({
       focus,
     });
-    renderHomeView({ continuation: null, onNavigate });
+    await renderHomeView({ continuation: null, onNavigate });
 
     fireEvent.click(continueRow());
 
@@ -1525,7 +1567,7 @@ describe('HomeView', () => {
 
   // archive#1297: a `read-only-attached` session still can't be rehydrated
   // same Sessions fallback as before.
-  test('still navigates to Sessions for a read-only-attached orchestration continuation', () => {
+  test('still navigates to Sessions for a read-only-attached orchestration continuation', async () => {
     fixtures.sessions = [
       {
         threadId: 'attached-thread',
@@ -1543,7 +1585,7 @@ describe('HomeView', () => {
       },
     ];
     const onNavigate = vi.fn();
-    renderHomeView({ continuation: null, onNavigate });
+    await renderHomeView({ continuation: null, onNavigate });
 
     fireEvent.click(continueRow());
 
@@ -1557,14 +1599,14 @@ describe('HomeView', () => {
   // lifecycle record, whose agent slug and conversation id are the peer's.
   // Continuing it opens the Activity detail (where its request can be
   // answered on the paired Station), never a local chat on the peer's ids.
-  test('opens a paired-Station record in Activity instead of rehydrating a chat', () => {
+  test('opens a paired-Station record in Activity instead of rehydrating a chat', async () => {
     fixtures.sessions = [peerRecordSummary() as never];
     const onNavigate = vi.fn();
     const focus = vi.fn();
     const unregister = openChatsStore.registerNavigation({
       focus,
     });
-    renderHomeView({ continuation: null, onNavigate });
+    await renderHomeView({ continuation: null, onNavigate });
 
     fireEvent.click(continueRow());
 
@@ -1576,9 +1618,9 @@ describe('HomeView', () => {
     unregister();
   });
 
-  test('does not show a false empty state while orchestration sessions load and Tasks are empty', () => {
+  test('does not show a false empty state while orchestration sessions load and Tasks are empty', async () => {
     fixtures.sessionsLoading = true;
-    const { container } = renderHomeView({
+    const { container } = await renderHomeView({
       continuation: null,
       onNavigate: vi.fn(),
     });
@@ -1592,9 +1634,9 @@ describe('HomeView', () => {
     ).toBeNull();
   });
 
-  test('does not show a false empty state while Tasks load and sessions are empty', () => {
+  test('does not show a false empty state while Tasks load and sessions are empty', async () => {
     fixtures.tasksLoading = true;
-    const { container } = renderHomeView({
+    const { container } = await renderHomeView({
       continuation: null,
       onNavigate: vi.fn(),
     });
@@ -1608,10 +1650,10 @@ describe('HomeView', () => {
     ).toBeNull();
   });
 
-  test('a confirmed empty Station leads with its first conversation, what Station found, and two plain links', () => {
+  test('a confirmed empty Station leads with its first conversation, what Station found, and two plain links', async () => {
     fixtures.projects = [];
     const onNavigate = vi.fn();
-    renderHomeView({ continuation: null, onNavigate });
+    await renderHomeView({ continuation: null, onNavigate });
     expect(
       screen.getByRole('heading', { name: 'Start your first conversation' }),
     ).toBeTruthy();
@@ -1650,21 +1692,21 @@ describe('HomeView', () => {
     });
   });
 
-  test('a Home with work keeps its "Runs on" row', () => {
-    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+  test('a Home with work keeps its "Runs on" row', async () => {
+    await renderHomeView({ continuation: null, onNavigate: vi.fn() });
     expect(screen.getByText(/^Runs on /)).toBeTruthy();
   });
 
-  test('a fresh home never opens a dialog or leaves Home on its own', () => {
+  test('a fresh home never opens a dialog or leaves Home on its own', async () => {
     fixtures.projects = [];
     const onNavigate = vi.fn();
-    renderHomeView({ continuation: null, onNavigate });
+    await renderHomeView({ continuation: null, onNavigate });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(onNavigate).not.toHaveBeenCalled();
   });
 
-  test('uses the canonical actionable empty state for first work', () => {
-    const { container } = renderHomeView({
+  test('uses the canonical actionable empty state for first work', async () => {
+    const { container } = await renderHomeView({
       continuation: null,
       onNavigate: vi.fn(),
     });
@@ -1681,8 +1723,8 @@ describe('HomeView', () => {
    * the dock's own "Start a chat". The empty state now names the card instead
    * of being a third one.
    */
-  test('the first-work empty state points at the start card rather than duplicating it', () => {
-    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+  test('the first-work empty state points at the start card rather than duplicating it', async () => {
+    await renderHomeView({ continuation: null, onNavigate: vi.fn() });
 
     expect(
       screen.queryByRole('button', { name: 'Start your first chat' }),
@@ -1695,7 +1737,7 @@ describe('HomeView', () => {
     ).toHaveLength(1);
   });
 
-  test('separates Running from terminal Just finished work with counts', () => {
+  test('separates Running from terminal Just finished work with counts', async () => {
     fixtures.continueDecoy = true;
     const recentTerminalAt = new Date(Date.now() - 60_000).toISOString();
     fixtures.sessions = [
@@ -1729,7 +1771,7 @@ describe('HomeView', () => {
       },
     ];
 
-    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    await renderHomeView({ continuation: null, onNavigate: vi.fn() });
 
     const active = screen.getByRole('region', { name: 'Working · 1' });
     const recentlyFinished = screen.getByRole('region', {
@@ -1746,10 +1788,10 @@ describe('HomeView', () => {
     expect(within(active).queryByText('Repair the failed run')).toBeNull();
   });
 
-  test('uses the canonical error state when either settled source cannot load and no work is available', () => {
+  test('uses the canonical error state when either settled source cannot load and no work is available', async () => {
     fixtures.tasksError = true;
     const onNavigate = vi.fn();
-    const { container } = renderHomeView({
+    const { container } = await renderHomeView({
       continuation: null,
       onNavigate,
     });
@@ -1761,7 +1803,7 @@ describe('HomeView', () => {
     expect(onNavigate).not.toHaveBeenCalled();
   });
 
-  test('renders available durable work when sessions are unavailable', () => {
+  test('renders available durable work when sessions are unavailable', async () => {
     fixtures.sessionsError = true;
     fixtures.tasks = [
       {
@@ -1778,7 +1820,7 @@ describe('HomeView', () => {
     ];
     const onNavigate = vi.fn();
 
-    renderHomeView({ continuation: null, onNavigate });
+    await renderHomeView({ continuation: null, onNavigate });
 
     // Shown once: in the Continue card, not again in the list below it.
     expect(screen.getAllByText('Durable local work')).toHaveLength(1);
@@ -1800,7 +1842,7 @@ describe('HomeView', () => {
     });
   });
 
-  test('uses only exact persisted session correlations to open durable Tasks', () => {
+  test('uses only exact persisted session correlations to open durable Tasks', async () => {
     fixtures.tasks = [
       {
         id: 'task-1',
@@ -1837,7 +1879,7 @@ describe('HomeView', () => {
     ];
     const onNavigate = vi.fn();
 
-    renderHomeView({ continuation: null, onNavigate });
+    await renderHomeView({ continuation: null, onNavigate });
 
     expect(screen.queryByText('Raw correlated chat')).toBeNull();
     // Shown once: the Continue card holds it, the list leaves it out.
@@ -1891,9 +1933,9 @@ describe('HomeView lane wiring (review finding: snooze/shelf/settled-tail intera
    * for details — and keeps the 44px Details + one action only where there
    * is no hover to reveal them with.
    */
-  test('a fine pointer gets the hover chrome: no Details button, snooze behind hover', () => {
+  test('a fine pointer gets the hover chrome: no Details button, snooze behind hover', async () => {
     fixtures.continueDecoy = true;
-    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    await renderHomeView({ continuation: null, onNavigate: vi.fn() });
     const recent = screen.getByRole('region', { name: 'Recent work' });
     const [row] = within(recent).getAllByTestId('inbox-row');
     expect(row.className).toContain('inbox-row--hover');
@@ -1926,7 +1968,7 @@ describe('HomeView lane wiring (review finding: snooze/shelf/settled-tail intera
       onchange: null,
     }));
     try {
-      renderHomeView({ continuation: null, onNavigate: vi.fn() });
+      await renderHomeView({ continuation: null, onNavigate: vi.fn() });
       const recent = screen.getByRole('region', { name: 'Recent work' });
       const [row] = within(recent).getAllByTestId('inbox-row');
       expect(row.className).toContain('inbox-row--touch');
@@ -1957,7 +1999,7 @@ describe('HomeView lane wiring (review finding: snooze/shelf/settled-tail intera
 
   test('snooze button opens the preset menu; selecting a preset moves the row to the snoozed shelf and persists the wake time', async () => {
     fixtures.continueDecoy = true;
-    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    await renderHomeView({ continuation: null, onNavigate: vi.fn() });
     const recent = screen.getByRole('region', { name: 'Recent work' });
 
     fireEvent.click(
@@ -2008,11 +2050,11 @@ describe('HomeView lane wiring (review finding: snooze/shelf/settled-tail intera
       vi.useRealTimers();
     });
 
-    test('shelf expand + wake: a pre-snoozed item shows its wake time and returns to active when woken', () => {
+    test('shelf expand + wake: a pre-snoozed item shows its wake time and returns to active when woken', async () => {
       fixtures.continueDecoy = true;
       writeSnooze(RUNNING_SESSION.threadId, NOW + 60 * 60 * 1000, NOW);
 
-      renderHomeView({ continuation: null, onNavigate: vi.fn() });
+      await renderHomeView({ continuation: null, onNavigate: vi.fn() });
       const recent = screen.getByRole('region', { name: 'Recent work' });
 
       expect(within(recent).queryByText(ITEM_TITLE)).toBeNull();
@@ -2031,7 +2073,7 @@ describe('HomeView lane wiring (review finding: snooze/shelf/settled-tail intera
       expect(within(recent).getByText(ITEM_TITLE)).toBeTruthy();
     });
 
-    test('settled-tail "Show more" reveals items beyond the first page', () => {
+    test('settled-tail "Show more" reveals items beyond the first page', async () => {
       fixtures.continueDecoy = true;
       fixtures.sessions = [];
       fixtures.tasks = Array.from({ length: 7 }, (_, index) => ({
@@ -2046,7 +2088,7 @@ describe('HomeView lane wiring (review finding: snooze/shelf/settled-tail intera
         updatedAt: `2026-07-${String(20 - index).padStart(2, '0')}T00:00:00Z`,
       }));
 
-      renderHomeView({ continuation: null, onNavigate: vi.fn() });
+      await renderHomeView({ continuation: null, onNavigate: vi.fn() });
 
       // Advance past the linger window so every item settles.
       act(() => {
@@ -2086,7 +2128,7 @@ describe('HomeView lane wiring (review finding: snooze/shelf/settled-tail intera
       );
     });
 
-    test('a settled failed row still says Failed', () => {
+    test('a settled failed row still says Failed', async () => {
       fixtures.continueDecoy = true;
       fixtures.sessions = [
         {
@@ -2105,7 +2147,7 @@ describe('HomeView lane wiring (review finding: snooze/shelf/settled-tail intera
         },
       ];
 
-      renderHomeView({ continuation: null, onNavigate: vi.fn() });
+      await renderHomeView({ continuation: null, onNavigate: vi.fn() });
       act(() => {
         vi.advanceTimersByTime(TERMINAL_LINGER_MS + 60_000);
       });
@@ -2162,7 +2204,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
   // a two-station fixture (local + two remote environments) shows a
   // merged list with a provenance badge, through the real component render
   // (mocked SDK data, real buildHomeWorkItems/HomeView pipeline).
-  test('AC1: merges sessions from two connected remote environments into the list with environment badges', () => {
+  test('AC1: merges sessions from two connected remote environments into the list with environment badges', async () => {
     fixtures.sessions = [
       {
         threadId: 'local-thread',
@@ -2195,7 +2237,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
     };
 
     const onNavigate = vi.fn();
-    renderHomeView({ continuation: null, onNavigate });
+    await renderHomeView({ continuation: null, onNavigate });
     const recent = screen.getByRole('region', { name: 'Recent work' });
 
     expect(within(recent).getByText('Station: Home media')).toBeTruthy();
@@ -2225,7 +2267,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
     });
   });
 
-  test("AC1: clicking a remote-session card does not navigate — it's a read-only card", () => {
+  test("AC1: clicking a remote-session card does not navigate — it's a read-only card", async () => {
     fixtures.remoteSessionsResult = {
       environments: [
         {
@@ -2241,7 +2283,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
     const unregister = openChatsStore.registerNavigation({
       focus,
     });
-    renderHomeView({ continuation: null, onNavigate });
+    await renderHomeView({ continuation: null, onNavigate });
     const recent = screen.getByRole('region', { name: 'Recent work' });
 
     fireEvent.click(within(recent).getByText(CODEX_SESSION_TITLE));
@@ -2257,7 +2299,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
   // read-only remote card (no local work at all), the primary CTA — which
   // can only ever continue a LOCAL item — must not render rather than
   // silently target a remote card that no-ops on click.
-  test('AC1: the Continue card does not render when only remote sessions exist', () => {
+  test('AC1: the Continue card does not render when only remote sessions exist', async () => {
     fixtures.remoteSessionsResult = {
       environments: [
         {
@@ -2268,7 +2310,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
       ],
       unavailable: [],
     };
-    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    await renderHomeView({ continuation: null, onNavigate: vi.fn() });
 
     expect(queryContinue()).toBeNull();
   });
@@ -2277,7 +2319,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
   // /`useTasksQuery` data) with the remote query still pending
   // (`useRemoteSessionsQuery` returning `data: undefined`, this suite's
   // default) — proving the remote read never blocks or delays it.
-  test('AC2: the local list renders while the remote-session query is still pending', () => {
+  test('AC2: the local list renders while the remote-session query is still pending', async () => {
     fixtures.continueDecoy = true;
     fixtures.sessions = [
       {
@@ -2296,7 +2338,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
     ];
     fixtures.remoteSessionsResult = undefined; // still pending
 
-    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    await renderHomeView({ continuation: null, onNavigate: vi.fn() });
     const recent = screen.getByRole('region', { name: 'Recent work' });
 
     expect(within(recent).getByText(CODEX_SESSION_TITLE)).toBeTruthy();
@@ -2307,14 +2349,14 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
 
   test.each([false, true])(
     'explains denied remote inventory alongside local work when present (%s)',
-    (hasLocalWork) => {
+    async (hasLocalWork) => {
       fixtures.projects = [];
       fixtures.continueDecoy = hasLocalWork;
       if (hasLocalWork) fixtures.sessions = [REMOTE_SESSION];
       fixtures.remoteSessionsError = new StationHttpError(403, undefined, {
         code: 'insufficient_scope',
       });
-      renderHomeView({ continuation: null, onNavigate: vi.fn() });
+      await renderHomeView({ continuation: null, onNavigate: vi.fn() });
 
       const recent = within(
         screen.getByRole('region', { name: 'Recent work' }),
@@ -2337,10 +2379,57 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
     },
   );
 
-  test('can retry a temporary remote-inventory failure on a fresh Station', () => {
+  test('a temporary remote-inventory failure can be hidden until it changes; a refusal cannot', async () => {
     fixtures.projects = [];
     fixtures.remoteSessionsError = new StationHttpError(503);
-    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    const hide = { name: 'Hide until it changes' };
+    const ui = () => (
+      <QueryClientProvider client={new QueryClient()}>
+        <HiddenWarningsPreviewContext.Provider value={true}>
+          <AuthorityPersistenceContext.Provider
+            value={{
+              status: 'verified',
+              namespace: 'home-remote-test',
+              observation: null,
+            }}
+          >
+            <HomeView continuation={null} onNavigate={vi.fn()} />
+          </AuthorityPersistenceContext.Provider>
+        </HiddenWarningsPreviewContext.Provider>
+      </QueryClientProvider>
+    );
+    try {
+      const { rerender, unmount } = render(ui());
+      await settleRecentWork();
+      fireEvent.click(screen.getByRole('button', hide));
+      expect(
+        screen.queryByRole('button', { name: 'Retry remote work' }),
+      ).toBeNull();
+      rerender(ui());
+      await settleRecentWork();
+      expect(
+        screen.queryByRole('button', { name: 'Retry remote work' }),
+      ).toBeNull();
+      unmount();
+
+      fixtures.remoteSessionsError = new StationHttpError(403, undefined, {
+        code: 'insufficient_scope',
+      });
+      render(ui());
+      await settleRecentWork();
+      expect(screen.getByRole('alert').textContent).toContain(
+        'Ask the Station operator for access to remote work.',
+      );
+      expect(screen.queryByRole('button', hide)).toBeNull();
+    } finally {
+      localStorage.clear();
+    }
+  });
+
+  test('can retry a temporary remote-inventory failure on a fresh Station', async () => {
+    fixtures.projects = [];
+    fixtures.remoteSessionsError = new StationHttpError(503);
+    await renderHomeView({ continuation: null, onNavigate: vi.fn() });
     expect(
       screen.getByRole('heading', { name: 'Start your first conversation' }),
     ).toBeTruthy();
@@ -2352,7 +2441,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
   // a remote fetch failure (a connected environment the server could
   // not reach in time) still never blocks the local list, and degrades to
   // an unobtrusive note rather than an error state.
-  test('AC2/R3: an unreachable connected environment shows an unobtrusive note beside a normally-rendered local list', () => {
+  test('AC2/R3: an unreachable connected environment shows an unobtrusive note beside a normally-rendered local list', async () => {
     fixtures.continueDecoy = true;
     fixtures.sessions = [
       {
@@ -2374,7 +2463,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
       unavailable: [{ environmentId: 'env-a', environmentName: 'Home media' }],
     };
 
-    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    await renderHomeView({ continuation: null, onNavigate: vi.fn() });
     const recent = screen.getByRole('region', { name: 'Recent work' });
 
     expect(within(recent).getByText(CODEX_SESSION_TITLE)).toBeTruthy();
@@ -2384,7 +2473,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
     ).toBeTruthy();
   });
 
-  test('shows a pairing note and first-conversation guidance on a fresh Station', () => {
+  test('shows a pairing note and first-conversation guidance on a fresh Station', async () => {
     fixtures.projects = [];
     fixtures.remoteSessionsResult = {
       environments: [],
@@ -2398,7 +2487,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
       ],
     };
 
-    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    await renderHomeView({ continuation: null, onNavigate: vi.fn() });
 
     expect(
       screen.getByText(/Home media requires a peer credential/i),
@@ -2416,7 +2505,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
   // (this suite's baseline `remoteSessionsResult: undefined`, exercised
   // throughout the rest of this file's existing suite) never introduces any
   // remote-only markup.
-  test('AC3: no remote-session markup appears when no remote environments are connected', () => {
+  test('AC3: no remote-session markup appears when no remote environments are connected', async () => {
     fixtures.sessions = [
       {
         threadId: 'local-thread',
@@ -2434,7 +2523,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
     ];
     fixtures.remoteSessionsResult = { environments: [], unavailable: [] };
 
-    renderHomeView({ continuation: null, onNavigate: vi.fn() });
+    await renderHomeView({ continuation: null, onNavigate: vi.fn() });
 
     expect(
       document.querySelector(

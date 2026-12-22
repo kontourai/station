@@ -2,7 +2,10 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
-import { scrollBrowserFixture } from './scroll-browser-fixture';
+import {
+  captureSettledScreenshot,
+  scrollBrowserFixture,
+} from './scroll-browser-fixture';
 
 // The production Browser pane on a session that was closed elsewhere (an
 // agent closed the page it opened), against a fake Station.
@@ -91,12 +94,10 @@ test('a closed Browser session reads as closed: dimmed chrome, centred message, 
       await page
         .getByRole('button', { name: 'Reopen www.google.com' })
         .waitFor();
-      await page.evaluate(() =>
-        Promise.all(document.getAnimations().map((a) => a.finished)),
+      await captureSettledScreenshot(
+        page,
+        `${out}/browser-closed-${width}-${theme}.png`,
       );
-      await page.screenshot({
-        path: `${out}/browser-closed-${width}-${theme}.png`,
-      });
       const geometry = await page.evaluate(() => {
         const box = (selector: string) =>
           document.querySelector(selector)!.getBoundingClientRect();

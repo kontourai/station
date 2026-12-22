@@ -368,6 +368,33 @@ export class ConfigLoader {
     return loadAppConfigFile(this.projectHomeDir);
   }
 
+  private appConfigSyncSnapshot:
+    | { signature: string | null; config: AppConfig }
+    | undefined;
+
+  /**
+   * The effective app config, read synchronously, for a consumer that
+   * decides inside a synchronous branch (an engine start's TMPDIR). It reads
+   * the stored file as {@link loadAppConfig} would, with the managed policy
+   * overlaid, but runs no migration and never creates the file: a home with
+   * no `app.json` reads as `{}`. The parsed file is reused until its
+   * signature changes. Throws when the file cannot be read or parsed.
+   */
+  readAppConfigSync(): AppConfig {
+    const path = join(this.projectHomeDir, 'config', 'app.json');
+    const signature = this.appConfigFileSignature(path);
+    if (this.appConfigSyncSnapshot?.signature !== signature) {
+      const config =
+        signature === null
+          ? ({} as AppConfig)
+          : (JSON.parse(
+              readTextFileBounded(path, APP_CONFIG_MAX_BYTES, 'app config'),
+            ) as AppConfig);
+      this.appConfigSyncSnapshot = { signature, config };
+    }
+    return overlayManagedAppSettings(this.appConfigSyncSnapshot.config);
+  }
+
   /**
    * Save application configuration
    */

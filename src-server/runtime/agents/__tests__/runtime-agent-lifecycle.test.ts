@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
+import type { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
 import { ManagedModelUnavailableError } from '../../plugins/runtime-provider-resolution.js';
 import {
   reloadRuntimeAgents,
@@ -21,7 +22,7 @@ function stagedAgentCallbacks(
         bundle: {
           agent,
           tools: [],
-          memoryAdapter: {},
+          memoryAdapter: {} as FileMemoryAdapter,
           fixedTokens: { systemPromptTokens: 0, mcpServerTokens: 0 },
         },
         hooks: {} as any,
@@ -411,7 +412,7 @@ describe('reloadRuntimeAgents', () => {
             bundle: {
               agent: createAgent(slug),
               tools: [],
-              memoryAdapter: {},
+              memoryAdapter: {} as FileMemoryAdapter,
               fixedTokens: { systemPromptTokens: 0, mcpServerTokens: 0 },
             },
             hooks: {} as any,

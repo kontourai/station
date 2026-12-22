@@ -7229,6 +7229,104 @@ describe('station#1182: runtime-reported model', () => {
     await adapter.stopAll();
   });
 
+  test('applies an advertised mode on the idle session and publishes the observation without sending a turn', async () => {
+    const { adapter, processes } = createAdapter({
+      newSessionModes: {
+        currentModeId: 'ask',
+        availableModes: [
+          { id: 'ask', name: 'Ask' },
+          { id: 'plan', name: 'Plan' },
+          { id: 'bypassPermissions', name: 'Bypass permissions' },
+        ],
+      },
+    });
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+    await adapter.startSession({
+      provider: 'acp',
+      threadId: 'thread-live-mode',
+      cwd: '/tmp/project',
+      metadata: { connectionId: 'kiro' },
+      confinement: 'host',
+    });
+    await nextEvent(iterator, 'session.started');
+    await nextEvent(iterator, 'session.configured');
+    const access = { current: () => true, mayGrantFullAccess: () => false };
+    await expect(
+      adapter.setLiveEngineMode(
+        'thread-live-mode',
+        'bypassPermissions',
+        access,
+      ),
+    ).resolves.toEqual({ state: 'refused', reason: 'permission-required' });
+    expect(processes[0].setModeCalls).toEqual([]);
+    await expect(
+      adapter.setLiveEngineMode('thread-live-mode', 'plan', access),
+    ).resolves.toEqual({ state: 'applied', modeId: 'plan' });
+    expect(processes[0].setModeCalls).toEqual(['plan']);
+    expect(await nextEvent(iterator, 'engine mode')).toMatchObject({
+      method: 'session.engine-mode-observed',
+      modeId: 'plan',
+    });
+    await adapter.stopAll();
+  });
+
+  test('serializes live mode changes with turns and refuses unknown modes', async () => {
+    const { adapter, processes } = createAdapter({
+      newSessionModes: {
+        currentModeId: 'ask',
+        availableModes: [
+          { id: 'ask', name: 'Ask' },
+          { id: 'plan', name: 'Plan' },
+        ],
+      },
+    });
+    const threadId = 'thread-live-mode-contention';
+    await adapter.startSession({
+      provider: 'acp',
+      threadId,
+      cwd: '/tmp/project',
+      metadata: { connectionId: 'kiro' },
+    });
+    const access = { current: () => true, mayGrantFullAccess: () => false };
+    await expect(
+      adapter.setLiveEngineMode(threadId, 'unknown', access),
+    ).resolves.toEqual({ state: 'refused', reason: 'unsupported-mode' });
+    const process = processes[0];
+    const originalSetMode = process.setMode.bind(process);
+    let finishMode!: () => void;
+    vi.spyOn(process, 'setMode').mockImplementationOnce(async (modeId) => {
+      await new Promise<void>((resolve) => {
+        finishMode = resolve;
+      });
+      await originalSetMode(modeId);
+    });
+    const change = adapter.setLiveEngineMode(threadId, 'plan', access);
+    try {
+      expect(finishMode).toBeTypeOf('function');
+      await expect(
+        adapter.setLiveEngineMode(threadId, 'plan', access),
+      ).resolves.toEqual({ state: 'refused', reason: 'busy' });
+      await expect(
+        adapter.sendTurn({ threadId, input: 'wait' }),
+      ).rejects.toBeInstanceOf(SendTurnRefusedError);
+      finishMode();
+      await expect(change).resolves.toEqual({
+        state: 'applied',
+        modeId: 'plan',
+      });
+      await adapter.sendTurn({ threadId, input: 'start' });
+      await expect(
+        adapter.setLiveEngineMode(threadId, 'ask', access),
+      ).resolves.toEqual({ state: 'refused', reason: 'busy' });
+      expect(process.setModeCalls).toEqual(['plan']);
+      process.resolvePrompt('end_turn');
+    } finally {
+      finishMode?.();
+      await change;
+      await adapter.stopAll();
+    }
+  });
+
   test('applies a later advertised session mode on the next turn (station#1945)', async () => {
     const { adapter, processes } = createAdapter({
       newSessionModes: {
@@ -7545,6 +7643,121 @@ describe('station#1684: station-control over ACP HTTP MCP', () => {
     // The credential must not have leaked into the session record the
     // orchestration layer persists.
     expect(JSON.stringify(session)).not.toContain(TOKEN);
+
+    await adapter.stopAll();
+  });
+
+  // #6067: the default orchestration set. An ACP engine cannot filter one
+  // server's tools, so the credential is the only bound.
+  const DEFAULT_TOOLS = ['read_conversation', 'delegate_task'];
+  const agentWithDefaultTools = {
+    slug: 'my-agent',
+    toolServers: [
+      {
+        ...agentWithStationControl.toolServers[0]!,
+        stationDefault: true as const,
+        allowedTools: DEFAULT_TOOLS,
+        toolNames: [...DEFAULT_TOOLS, 'create_agent'],
+      },
+    ],
+  };
+
+  test('the default orchestration set asks the mint for a credential held to its list, and delivers it only when the mint says it is', async () => {
+    const mintStationControlMcpAuth = vi.fn(
+      (_thread, _tenant, _generation, allowedTools?: readonly string[]) => ({
+        url: STATION_CONTROL_URL,
+        token: TOKEN,
+        ...(allowedTools ? { allowedTools: [...allowedTools] } : {}),
+      }),
+    );
+    const { adapter, processes } = createAdapter({
+      mcpHttpCapability: true,
+      mintStationControlMcpAuth,
+    });
+
+    await adapter.startSession({
+      provider: 'acp',
+      threadId: 'thread-default-set',
+      cwd: '/tmp/project',
+      metadata: { connectionId: 'kiro' },
+      agent: agentWithDefaultTools,
+    });
+
+    expect(mintStationControlMcpAuth).toHaveBeenCalledTimes(1);
+    expect(mintStationControlMcpAuth).toHaveBeenCalledWith(
+      'thread-default-set',
+      undefined,
+      undefined,
+      DEFAULT_TOOLS,
+    );
+    expect(
+      stationControlEntry(processes[0]?.newSessionMcpServers),
+    ).toMatchObject({ type: 'http', name: 'station-control' });
+
+    await adapter.stopAll();
+  });
+
+  test('a mint that does not say it held the credential to the default set delivers nothing and is revoked', async () => {
+    // The whole server would be served: an unwired or older mint closure.
+    const mintStationControlMcpAuth = vi.fn(() => ({
+      url: STATION_CONTROL_URL,
+      token: TOKEN,
+    }));
+    const revokeStationControlMcpAuth = vi.fn();
+    const { adapter, processes } = createAdapter({
+      mcpHttpCapability: true,
+      mintStationControlMcpAuth,
+      revokeStationControlMcpAuth,
+    });
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+    const session = await adapter.startSession({
+      provider: 'acp',
+      threadId: 'thread-default-unbounded',
+      cwd: '/tmp/project',
+      metadata: { connectionId: 'kiro' },
+      agent: agentWithDefaultTools,
+    });
+
+    expect(session.status).toBe('ready');
+    expect(mintStationControlMcpAuth).toHaveBeenCalledTimes(1);
+    expect(
+      stationControlEntry(processes[0]?.newSessionMcpServers),
+    ).toBeUndefined();
+    expect(JSON.stringify(processes[0]?.newSessionMcpServers)).not.toContain(
+      TOKEN,
+    );
+    expect(revokeStationControlMcpAuth).toHaveBeenCalledWith(
+      'thread-default-unbounded',
+    );
+    const configured = await configuredEvent(iterator);
+    expect(JSON.stringify(configured.metadata)).toContain('delivery-failed');
+
+    await adapter.stopAll();
+  });
+
+  test('a mint that held the credential to a different list delivers nothing', async () => {
+    const mintStationControlMcpAuth = vi.fn(() => ({
+      url: STATION_CONTROL_URL,
+      token: TOKEN,
+      allowedTools: [...DEFAULT_TOOLS, 'create_agent'],
+    }));
+    const { adapter, processes } = createAdapter({
+      mcpHttpCapability: true,
+      mintStationControlMcpAuth,
+    });
+
+    await adapter.startSession({
+      provider: 'acp',
+      threadId: 'thread-default-wider',
+      cwd: '/tmp/project',
+      metadata: { connectionId: 'kiro' },
+      agent: agentWithDefaultTools,
+    });
+
+    expect(
+      stationControlEntry(processes[0]?.newSessionMcpServers),
+    ).toBeUndefined();
 
     await adapter.stopAll();
   });

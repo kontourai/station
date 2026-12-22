@@ -1,0 +1,7 @@
+{
+  "revision": "e5540eaeb1398ed40f7a1a76184bba3b5004797d",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the merged runtime search route and provider. The 19 runtime search tests cover scoped Tasks and linked chat history with current access checks and snapshot failures. No live forge calls were tested.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-server/services/search/runtime-search.ts","src-ui/src/components/search/WorkspaceSearchPalette.tsx","src-ui/src/components/search/GlobalFind.tsx","src-server/services/search/__tests__/runtime-search.test.ts"]}
+  ]
+}

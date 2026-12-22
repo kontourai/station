@@ -1,0 +1,7 @@
+{
+  "revision": "e3eb49884b56c637ef39d33dcface64022afcd53",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Checked after sdk.md moved the Third-party history setting hooks to their own subpath: this guide cites sdk.md generally and names neither subpath.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]}
+  ]
+}

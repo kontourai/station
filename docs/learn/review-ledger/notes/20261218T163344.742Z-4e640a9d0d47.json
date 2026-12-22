@@ -1,0 +1,9 @@
+{
+  "revision": "70865e2ffedc8959f5a7232f6fb98deca6900fb9",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the final graph chooser, error wording and flat graph surface against setup and navigation. The steps, link directions and limits are unchanged.","inputs":["docs/guides/knowledge.md","src-ui/src/__tests__/memory-sources.browser.test.tsx","src-ui/src/views/KnowledgeMap.css","src-ui/src/views/KnowledgeMap.tsx","src-ui/src/views/KnowledgeSearchPanel.tsx"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"The final chooser label and error wording use the same source selection and retry paths. Checked the production browser fixture against the rollout coverage table.","inputs":["docs/plans/memory-and-sources.md","src-ui/src/__tests__/memory-sources.browser.test.tsx","src-ui/src/views/KnowledgeSearchPanel.tsx"]}
+  ]
+}

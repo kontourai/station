@@ -1,0 +1,17 @@
+{
+  "revision": "bce82be8c3e97e0f44510cc2cb44723295132d17",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Compared the package keys and registry metadata. Only Flow Agents moves from 11.3.0 to 11.5.0. Its npm gitHead matches the reviewed release and I verified the downloaded sha512 against the new lock. No mobile SDK, analytics destination or install script approval changes.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/privacy-policy.md","note":"Compared the package keys and registry metadata. Only Flow Agents moves from 11.3.0 to 11.5.0. Its npm gitHead matches the reviewed release and I verified the downloaded sha512 against the new lock. No mobile SDK, analytics destination or install script approval changes.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Compared the package keys and registry metadata. Only Flow Agents moves from 11.3.0 to 11.5.0. Its npm gitHead matches the reviewed release and I verified the downloaded sha512 against the new lock. No mobile SDK, analytics destination or install script approval changes.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the normalized snapshot diff. Flow Agents now uses the already pinned yaml 2.9.1 at runtime, and Console resolves its existing Flow Agents peer to the new release. Inspection uses offline parsing with no provider, telemetry or remote resolution. The existing mobile and privacy claims remain accurate.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Reviewed the normalized snapshot diff. Flow Agents now uses the already pinned yaml 2.9.1 at runtime, and Console resolves its existing Flow Agents peer to the new release. Inspection uses offline parsing with no provider, telemetry or remote resolution. The existing mobile and privacy claims remain accurate.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Reviewed the normalized snapshot diff. Flow Agents now uses the already pinned yaml 2.9.1 at runtime, and Console resolves its existing Flow Agents peer to the new release. Inspection uses offline parsing with no provider, telemetry or remote resolution. The existing mobile and privacy claims remain accurate.","inputs":["pnpm-lock.yaml#/snapshots"]}
+  ]
+}

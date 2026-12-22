@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { scaledPx } from '../../lib/font-preferences';
 import { countWords } from '../../utils/text-display';
-import { BrainGlyph } from '../icons/Glyph';
+import { ArrowDownGlyph, ArrowRightGlyph, BrainGlyph } from '../icons/Glyph';
+import { reasoningHeadline } from './reasoning-headline';
+import './ReasoningSection.css';
 
 interface ReasoningSectionProps {
   content: string;
@@ -99,9 +101,13 @@ export function ReasoningSection({
     intent === 'user-open' ||
     (intent === 'automatic' && autoExpand && !hasAnswerText);
   const wordCount = countWords(content);
-  const summary = `Reasoning · ${wordCount.toLocaleString()} ${
+  const words = `${wordCount.toLocaleString()} ${
     wordCount === 1 ? 'word' : 'words'
   }`;
+  // A closed step says what it is about ("Checking the adapter's tool
+  // names"), so a reader can skim the run and open only the step they care
+  // about. Open, the body says it, so the row is just "Reasoning".
+  const headline = isOpen ? undefined : reasoningHeadline(content);
 
   // Reasoning is activity, not answer: it renders as one more quiet line in
   // the reading column, at the same weight as a collapsed tool-call batch,
@@ -114,6 +120,13 @@ export function ReasoningSection({
         className="reasoning-section__summary"
         aria-expanded={isOpen}
         aria-controls={detailsId}
+        // The glyph that marks this row as reasoning is decorative, so the
+        // name says it.
+        aria-label={
+          headline
+            ? `Reasoning: ${headline} · ${words}`
+            : `Reasoning · ${words}`
+        }
         onClick={() => {
           // The effect above owns registration (including re-keying as the
           // reasoning grows); this only records the choice.
@@ -123,9 +136,12 @@ export function ReasoningSection({
         <span className="tool-call__glyph" aria-hidden="true">
           <BrainGlyph />
         </span>
-        <span className="reasoning-section__label">{summary}</span>
+        <span className="reasoning-section__label">
+          {headline ?? 'Reasoning'}
+        </span>
+        <span className="reasoning-section__meta">{` · ${words}`}</span>
         <span className="reasoning-section__chevron" aria-hidden="true">
-          {isOpen ? '⌄' : '›'}
+          {isOpen ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
         </span>
       </button>
       {isOpen && (

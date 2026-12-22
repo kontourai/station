@@ -51,8 +51,9 @@ The tool opens the existing engine-specific pane. Complete the steps there:
    **Use recommended setup** and review them. The connection id, authored Agent
    and history stay in place. A connection with multiple possible variants is
    left for the person to choose, rather than silently selecting another mode.
-4. Choose **Add Station tools** if this Agent should use Station Control,
-   Knowledge and Docs. This is an explicit choice; it preserves the Agent's
+4. Choose **Add knowledge and docs** if this Agent should search your Station
+   knowledge and read Station's docs. The tools for chats and delegated tasks
+   are the Agent's own **Station tools**, on its Tools tab. This is an explicit choice; it preserves the Agent's
    prompt, existing tools and tool restrictions. Selection is not delivery
    proof. Then start its chat, or return to the originating chat for a check.
 
@@ -259,7 +260,7 @@ When Station resolves a new execution for an ACP-bound Agent, the adapter:
    first turn delivered. Orchestration therefore treats the notice as a new
    start of the engine's context: the next turn carries the Agent's authored
    prompt, Station's instructions, any Task brief, the workload budget and
-   the chat-host-images line again, once
+   the Chat images from the host line again, once
    (`turnStartedSinceEngineContextBegan`). The notice says the instructions
    follow only when the start carries any. The note about work a previous
    engine left running keeps its own rule, since it describes a predecessor
@@ -313,7 +314,7 @@ Each configured ACP engine connection owns **one persisted default Agent** in th
 
 This is a deliberate, adapter-inherited scope reduction: per-mode virtual agents (the previous `{connectionId}-{modeId}` slug shape, e.g. `kiro-chat` / `kiro-agent`) could not be routed through the orchestration seam regardless of slug format, so collapsing to one agent per connection is the shape the adapter can serve today.
 
-Advertised session modes are honored on that one agent (station#1945). `ProviderSessionStartInput`/`ProviderSendTurnInput` carry the requested id as `modelOptions.mode`. The adapter prefers `session/set_config_option` when the fresh session advertised a `category: "mode"` config option, and otherwise calls `session/set_mode`. Ids and labels are whatever the agent advertised — Station does not map them onto `ask`/`auto`/`never`. The composer shows that advertised picker, captioned Mode, when the connection has modes, and shows nothing when it advertised none. It sits beside the approval control, not in place of it: OpenCode's `build` and `plan` are agents, a choice separate from how much asks ([which side decides](#which-side-decides-which-calls-ask)). Remaining permission-policy gaps (engines that never advertise modes, ACP v2 dropping `session/set_mode`, `_meta.permission`) are tracked in station#1944.
+Advertised session modes are honored on that one agent (station#1945). `ProviderSessionStartInput`/`ProviderSendTurnInput` carry the requested id as `modelOptions.mode`. The adapter prefers `session/set_config_option` when the fresh session advertised a `category: "mode"` config option, and otherwise calls `session/set_mode`. Ids and labels are whatever the agent advertised — Station does not map them onto `ask`/`auto`/`never`. In replies, **Agent & model** lists the modes the live engine reports. Choosing one on an idle session sends a dedicated mode request and applies it without sending a message. Station checks the same confinement and managed approval limits before applying a full-access mode. OpenCode's `build` and `plan` select a session mode, while the footer's approval control says who decides [which actions ask](#which-side-decides-which-calls-ask). Remaining permission-policy gaps (engines that never advertise modes, ACP v2 dropping `session/set_mode`, `_meta.permission`) are tracked in station#1944.
 
 The current Agent catalog reports `engineId`, `engineDisplayName` and
 `engineConnectionType` for engine grouping and connection-method display. For an

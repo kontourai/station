@@ -1,0 +1,7 @@
+{
+  "revision": "6a152d6220dad6eb59f900ac919c0865ea6ed037",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Ranking rule now lives in AutocompleteSelector; it orders commands and /model, and @ files keep the host index order from #6621","inputs":["docs/design/chat-composer.md","src-ui/src/components/AutocompleteSelector.tsx","src-ui/src/components/ModelSelector.tsx"]}
+  ]
+}

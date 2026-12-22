@@ -22,7 +22,6 @@ import {
   type StationRoute,
   type StationTailnetPublishError,
 } from '@kontourai/station-contracts/station-routes';
-import type { HonoServerConfig } from '@voltagent/server-hono';
 import type { Context } from 'hono';
 import {
   createTailnetExposureQueue,
@@ -37,6 +36,7 @@ import {
   requireFeaturePreview,
 } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import type { StationHttpApp } from '../bootstrap/station-http-app.js';
 
 const HOST_REACHABILITY_PREVIEW = {
   id: 'host-reachability',
@@ -92,7 +92,7 @@ function failureBody(outcome: {
   };
 }
 
-type HonoApp = Parameters<NonNullable<HonoServerConfig['configureApp']>>[0];
+type HonoApp = StationHttpApp;
 
 export function configureStationReachabilityRoutes(
   app: HonoApp,

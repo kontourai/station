@@ -1,5 +1,5 @@
 import { isAbsolute, join, relative, sep } from 'node:path';
-import type { WorkingMemoryScope } from '@voltagent/core';
+import type { WorkingMemoryScope } from '../../domain/conversation-memory-storage.js';
 
 /**
  * Characters Windows refuses in a file name. Native engine conversation ids

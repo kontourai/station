@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine.md","note":"strands-adapter.ts resets per-invocation usage (#5497), station-agent-adapter.ts refuses undeclared attachments and answers a durable request from a session grant (#6079), and system-status-routes.ts drops the e2e build-provenance fixture for readinessFixture. Strands still sums metadata usage, the finishReason vocabulary is unchanged, and /capabilities and /runtime still default to voltagent; cited line numbers moved but the page pins them to cfded76c8d and says they drift.","inputs":["docs/design/ai-sdk-engine.md","src-server/runtime/frameworks/strands-adapter.ts","src-server/providers/adapters/station-agent-adapter.ts","src-server/routes/system/system-status-routes.ts","package.json"]}
+  ]
+}

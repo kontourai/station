@@ -1,0 +1,9 @@
+{
+  "revision": "49b361137b6850f204bed9c46014bc63afdb0c50",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the approval context after preserving the authenticated guardian reason in the inline card. The configuration policy and its approval transport remain as described.","inputs":["docs/guides/agent-configuration.md","src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the exact request and update action callers. Inline answers still use the inspected event identity and the accepted command receipt, and Flow recovery retains the existing evaluate route.","inputs":["docs/reference/session-api.md","src-ui/src/components/attention/AttentionCard.tsx"]}
+  ]
+}

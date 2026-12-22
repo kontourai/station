@@ -3,7 +3,10 @@ import { resolve } from 'node:path';
 import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
-import { scrollBrowserFixture } from './scroll-browser-fixture';
+import {
+  captureSettledScreenshot,
+  scrollBrowserFixture,
+} from './scroll-browser-fixture';
 
 const occupants: Plugin = {
   name: 'coding-tool-occupants',
@@ -83,14 +86,9 @@ for (const theme of ['dark', 'light']) {
       await trigger.click();
       const dialog = page.getByRole('dialog', { name: 'Tools' });
       await dialog.waitFor();
-      await page.evaluate(() =>
-        Promise.all(
-          document.getAnimations().map((animation) => animation.finished),
-        ),
-      );
+      await captureSettledScreenshot(page, `${out}/picker-${theme}.png`);
       const sheet = await dialog.boundingBox();
       expect(sheet!.y + sheet!.height).toBeGreaterThan(800);
-      await page.screenshot({ path: `${out}/picker-${theme}.png` });
       await page.getByRole('button', { name: 'Files', exact: true }).click();
       await page
         .getByRole('button', { name: 'Switch tool, current: Files' })

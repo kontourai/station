@@ -33,26 +33,11 @@ const exactReplace = (source, before, after) => {
   return source.replace(before, after);
 };
 export function removeEmptyRender(source) {
-  const ast = ts.createSourceFile(
-    'component.tsx',
+  return exactReplace(
     source,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TSX,
+    'showEmpty && !narrowed && !snoozedCount ? (',
+    'false ? (',
   );
-  const edits = [];
-  const visit = (node) => {
-    if (
-      ts.isConditionalExpression(node) &&
-      /\.length\s*===\s*0/.test(node.condition.getText(ast))
-    )
-      edits.push([node.whenTrue.getStart(ast), node.whenTrue.end]);
-    ts.forEachChild(node, visit);
-  };
-  visit(ast);
-  if (edits.length !== 1) throw new Error('Expected one empty-render branch');
-  const [start, end] = edits[0];
-  return source.slice(0, start) + 'null' + source.slice(end);
 }
 export const MUTATIONS = [
   {
@@ -1502,7 +1487,7 @@ export const MUTATIONS = [
       'the latest-any slot seeks once per requested thread instead of ranking history',
     files: [
       {
-        path: 'src-server/services/orchestration/event-store.ts',
+        path: 'src-server/services/orchestration/session-projection-reader.ts',
         change: (source) => {
           const start = source.indexOf('  private fetchLatestAnyEvent(');
           const end = source.indexOf('\n  /**', start);
@@ -1629,15 +1614,11 @@ export const MUTATIONS = [
 
   {
     id: 'empty-render',
-    test: 'src-ui/src/__tests__/notification-empty-states.test.tsx',
-    failure: 'renders both empty lanes with filtered=false',
+    test: 'src-ui/src/__tests__/NotificationsPage.test.tsx',
+    failure: 'an empty inbox says Nothing needs you',
     files: [
       {
-        path: 'src-ui/src/components/attention/AttentionSection.tsx',
-        change: removeEmptyRender,
-      },
-      {
-        path: 'src-ui/src/components/notifications/NotificationSection.tsx',
+        path: 'src-ui/src/pages/NotificationsPage.tsx',
         change: removeEmptyRender,
       },
     ],

@@ -3127,3 +3127,58 @@ describe('Claude Code Artifact publish link on tool.completed', () => {
     }
   });
 });
+
+describe('claude-adapter-events — connector display names', () => {
+  // Built, not typed: a literal override character in source is the hazard.
+  const RLO = String.fromCodePoint(0x202e);
+  test("a tool call carries Claude Code's display names from tool_use_meta, cleaned and bounded", () => {
+    const record = makeRecord();
+    const events: CanonicalRuntimeEvent[] = [];
+    mapClaudeSdkMessage({
+      provider: 'claude',
+      record,
+      message: {
+        type: 'assistant',
+        parent_tool_use_id: null,
+        message: {
+          content: [
+            {
+              type: 'tool_use',
+              id: 'toolu-fc',
+              name: 'mcp__claude_ai_Firecrawl__firecrawl_scrape',
+              input: { url: 'https://example.com' },
+            },
+            { type: 'tool_use', id: 'toolu-sh', name: 'Bash', input: {} },
+          ],
+        },
+        tool_use_meta: [
+          {
+            id: 'toolu-fc',
+            display_name: `Firecrawl${RLO} scrape ${'x'.repeat(200)}`,
+            server_display_name: 'Firecrawl',
+            icon_url: 'https://example.com/icon.png',
+          },
+          { id: 'toolu-unknown', display_name: 'Elsewhere' },
+          { display_name: 'No id' },
+          'not an entry',
+        ],
+        uuid: 'u-meta',
+        session_id: 's-1',
+      } as unknown as SDKMessage,
+      publish: (event) => events.push(event),
+    });
+    const started = events.filter((event) => event.method === 'tool.started');
+    expect(started).toHaveLength(2);
+    const [connector, shell] = started as Extract<
+      CanonicalRuntimeEvent,
+      { method: 'tool.started' }
+    >[];
+    expect(connector?.toolServerTitle).toBe('Firecrawl');
+    expect(connector?.toolTitle?.startsWith('Firecrawl scrape x')).toBe(true);
+    expect([...(connector?.toolTitle ?? '')].length).toBeLessThanOrEqual(80);
+    expect(connector?.toolTitle).not.toContain(RLO);
+    // A call the meta does not name carries no titles.
+    expect(shell).not.toHaveProperty('toolTitle');
+    expect(shell).not.toHaveProperty('toolServerTitle');
+  });
+});

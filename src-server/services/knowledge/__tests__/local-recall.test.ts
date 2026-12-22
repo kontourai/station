@@ -107,6 +107,68 @@ test('indexed hits, scores and citations agree with a direct multi-root scan, in
   note.expires_at = '2020-01-01T00:00:00Z';
   expect(check('invoices')).toEqual([]);
   delete note.expires_at;
+  note.created_at = '2020-01-01T00:00:00Z';
+  note.ttl_seconds = 1;
+  expect(check('invoices')).toEqual([]);
+  note.expires_at = '2999-01-01T00:00:00Z';
+  expect(check('invoices')[0].recordId).toBe(note.id);
   note.status = 'retired';
   expect(check('refund escalation')).toEqual([]);
+});
+
+test('a small result limit preserves citation ties, repeated stems and passage order from the full scan', async () => {
+  const { provider, root } = await folderSource();
+  const adapter = await provider.adapterFor(root.id);
+  const records = (await adapter.listByType('raw')).reverse();
+  for (const note of records) {
+    note.body = `${'Filler. '.repeat(80)}Deploys, DEPLOY, deployment. Rollback procedure.`;
+  }
+  records[0].links = [{ kind: 'cites', target_id: records[1].id }];
+  records[records.length - 1].body = 'Rollback deployment';
+  const batch = { rootId: root.id, adapter, records };
+  const query = 'rollback deployment';
+  const all = rankLocalRecords(
+    [batch, { ...batch, rootId: 'empty', records: [] }],
+    query,
+    records.length,
+  );
+  expect(all).toHaveLength(records.length);
+  expect(all[0].recordId).toBe(records[records.length - 1].id);
+  expect(all[1].recordId).toBe(records[1].id);
+  expect(all[1].excerpt).toContain('Deploys, DEPLOY, deployment. Rollback');
+  for (const limit of [1, 5, 16, 17])
+    expect(rankLocalRecords([batch], query, limit)).toEqual(
+      all.slice(0, limit),
+    );
+});
+
+test('a partial word index still searches the last note and restarts on a same-size edit', async () => {
+  const { provider, root } = await folderSource();
+  const adapter = await provider.adapterFor(root.id);
+  const records = await adapter.listByType('raw');
+  // Cross the half-million character build budget before the final note.
+  for (const record of records) record.body = 'padding '.repeat(1100);
+  const last = records.length - 1;
+  records[0].body = 'Amber workshop';
+  records[last].body = 'Coral workshop';
+  const batch = { rootId: root.id, adapter, records };
+  const search = (query: string) => rankLocalRecords([batch], query, 5);
+  const lookups = vi.spyOn(postings, 'recallPostings');
+  try {
+    const expected = [
+      { recordId: records[last].id, excerpt: 'Coral workshop' },
+    ];
+    expect(search('coral')).toMatchObject(expected);
+    const partial = lookups.mock.results[0].value;
+    expect(partial(0)).toBeDefined();
+    expect(partial(last)).toBeUndefined();
+    records[0].body = 'Ivory workshop';
+    expect(search('amber')).toEqual([]);
+    expect(search('coral')).toMatchObject(expected);
+    const complete = lookups.mock.results[2].value;
+    expect(complete(last)?.literal).toBe(0);
+    expect(search('ivory')).toMatchObject([{ recordId: records[0].id }]);
+  } finally {
+    lookups.mockRestore();
+  }
 });

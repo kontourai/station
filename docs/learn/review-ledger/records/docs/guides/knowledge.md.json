@@ -72,8 +72,6 @@
 
     "src-ui/src/views/page-layout.css",
 
-    "src-ui/src/views/project-settings/KnowledgeSection.tsx",
-
     "src-ui/src/views/settings/KnowledgeStoreSection.tsx",
 
     "src-server/tools/station-knowledge-tools.ts",
@@ -226,7 +224,63 @@
 
     "src-server/services/knowledge/recall-postings.ts",
 
-    "src-server/services/knowledge/recall-precision.ts"
+    "src-server/services/knowledge/recall-precision.ts",
+
+    "src-ui/src/views/KnowledgeMap.tsx",
+
+    "src-ui/src/views/KnowledgeMap.css",
+
+    "src-ui/src/__tests__/KnowledgeConnectionView.test.tsx",
+
+    "src-server/routes/knowledge/knowledge-record-routes.ts",
+
+    "src-server/routes/knowledge/__tests__/knowledge-record.routes.test.ts",
+
+    "src-server/services/knowledge/source-graph.ts",
+
+    "src-server/services/knowledge/folder-links.ts",
+
+    "src-server/services/knowledge/__tests__/source-graph.test.ts",
+
+    "src-server/services/knowledge/__tests__/folder-links.test.ts",
+
+    "scripts/fixtures/knowledge-retrieval-missing.json",
+
+    "examples/meeting-notes/src/AskPane.tsx",
+
+    "examples/meeting-notes/src/__tests__/AskPane.test.tsx",
+
+    "src-server/routes/knowledge/__tests__/knowledge-document-import.routes.test.ts",
+
+    "src-ui/src/views/project-settings/__tests__/ProjectDocumentImport.test.tsx",
+
+    "examples/meeting-notes/src/meeting-notes.css",
+
+    "src-ui/src/views/project-page/ProjectKnowledgeSection.tsx",
+
+    "src-ui/src/__tests__/KnowledgeSourceSearch.test.tsx",
+
+    "src-ui/src/__tests__/project-page-utils.test.ts",
+
+    "src-ui/src/views/project-page/ProjectKnowledgeDocGroup.tsx",
+
+    "src-ui/src/views/project-page/ProjectKnowledgeRulesEditor.tsx",
+
+    "src-ui/src/views/project-page/ProjectKnowledgeNamespaceConfig.tsx",
+
+    "src-ui/src/views/project-page/ProjectKnowledgeViewerModal.tsx",
+
+    "src-ui/src/views/project-page/__tests__/ProjectKnowledgeSection.test.tsx",
+
+    "src-ui/src/views/project-page/types.ts",
+
+    "src-ui/src/views/project-page/utils.ts",
+
+    "tests/answer-quoting.spec.ts",
+
+    "src-ui/src/views/settings/MemoryReview.tsx",
+
+    "src-ui/src/views/settings/__tests__/MemoryReview.test.tsx"
   ],
 
   "checks": [

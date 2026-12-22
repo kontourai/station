@@ -158,6 +158,65 @@ is disabled on native hosts, which receive no shared text, and it never gates
 image intake; the web adapter reports `image-share-intake` unsupported, so
 `takeSharedImages` is `unsupported` there.
 
+### Text-selection Cite
+
+The media-intake plugin also adds a **Cite** item to the system
+text-selection menu: first in Android's floating selection toolbar and first
+in the iOS edit menu. The page owns every decision about what is citable,
+and what the item says, through
+[`cite-menu.ts`](../../src-ui/src/platform/native/cite-menu.ts):
+
+- **Availability.** The page reports whether its current selection is citable
+  with the plugin's `set_cite_available` command (`{ available, label }`).
+  The command is in the
+  plugin's default permission, which the per-platform capability files grant
+  to the bundled app origin only. The native side offers Cite only while the
+  last report is true, the webview is on the app origin and the selection is
+  read-only: the system offers Copy but neither Cut nor Paste. An editable
+  field or a bare caret never shows it, whatever the page reports. A changed
+  report rebuilds an open menu (Android invalidates the action mode; iOS
+  reloads the visible edit menu). Android forgets the report when the WebView
+  detaches.
+- **Label.** The same report carries the item's label from the page's locale
+  catalog, and a new label is sent even when availability did not change.
+  Both shells use it only when it is one non-empty line (no control
+  characters or line or paragraph separators) of at most 40 Unicode code
+  points after trimming, and otherwise show "Cite".
+- **Order on Android.** The framework's floating toolbar always sorts the item
+  with id `android.R.id.textAssist` (the text classifier's smart action, such
+  as Translate) first, whatever its menu order. While Cite is shown, that item
+  is replaced by a copy under another id with the same group, order, title,
+  icon and intent, placed after Cite. A tap on the copy is passed to Chromium
+  as its original item. When Cite goes away, the original id comes back. The
+  smart action keeps working; a smart action that is not first shows no icon.
+- **Tap.** The shell evaluates an origin-guarded script that dispatches
+  `station:native-cite` on `window`. Android finishes its action mode only
+  after that script returns, because Chromium clears the DOM selection when the
+  mode is destroyed; WebKit keeps the selection when its menu closes. The page
+  reads `window.getSelection()` in its listener.
+- **Keyboard on Android.** The page then puts the caret after the new anchor
+  in the composer, but Chromium raises the soft keyboard only for a focus that
+  follows a touch on the page, and a native menu tap is not one. So a Cite tap
+  that dispatched arms the WebView for two seconds: the first editable field
+  the page focuses in that window, seen as the input connection Wry's
+  generated `onCreateInputConnection` override opens, gets
+  `InputMethodManager.showSoftInput`. The window is used once, and is
+  forgotten when the WebView detaches or after a stale tap that dispatched
+  nothing. No page command is involved. iOS has no equivalent; whether a
+  Cite from its edit menu raises the keyboard has not been checked on a
+  device.
+- **Detection.** The plugin's init script defines a read-only
+  `__STATION_NATIVE_CITE_MENU__` marker so the page can tell synchronously that
+  this shell carries the hook. The marker selects UI and authorizes nothing.
+- **Mechanism.** Android composes the item into the same `startActionMode`
+  wrapper Wry's generated `RustWebView` override already calls for image
+  paste. iOS adds it in `buildMenu(with:)` for the `UIMenuSystem.context`
+  builder, installed on the Tauri webview's own class only.
+
+JVM tests cover the Android placement, label, availability, dispatch and
+keyboard-window rules. They do not prove the rendered toolbar, the keyboard
+appearing, or the iOS edit menu; those need device evidence.
+
 ### Nearby Station discovery
 
 The [native adapter](../../src-ui/src/platform/native/connectionDiscovery.ts)
@@ -326,6 +385,36 @@ revoke a Station key already explicitly committed by the user. Late routing
 grant results retain the existing exact-grant retirement/quarantine path.
 Compilation and focused host tests do not establish installed iOS delivery,
 mobile storage behavior or a completed collaborator journey.
+
+## Desktop input activity
+
+The optional `audio-input-activity` report entry advertises `permission-required`
+when the host can query local metadata. Missing entries disable the SDK feature.
+The [desktop activation adapter](../../src-ui/src/platform/native/tauriPluginActivation.ts)
+supplies the ports only to locally installed in-process bundles. Web, mobile,
+remote profiles, frames and drafts receive no activity port. In-process code
+shares the main window's trust domain. The native dialog therefore names Station
+and loaded apps together. An asserted plugin ID cannot isolate that code.
+
+The [native command](../../src-desktop/src/audio_activity.rs) checks the main
+window and requires an affirmative dialog for each new watch. The opaque grant
+expires after 90 seconds without a sample. The [SDK adapter](../../src-ui/src/platform/native/audioActivity.ts)
+requests a snapshot about every two seconds, releases the grant on cancellation
+and forwards only browser and communication input flags. It opens no audio
+stream and sends no device, process, tab or meeting identifiers to the plugin.
+Recording and device notifications require their own choices.
+
+- [macOS](../../src-desktop/src/audio_activity/macos.rs) uses Core Audio process
+  input activity where that property exists.
+- [Windows](../../src-desktop/src/audio_activity/windows.rs) reads active shared
+  capture sessions. Unattributed and shared WebView processes are omitted.
+- [Linux](../../src-desktop/src/audio_activity/linux.rs) checks the user's local
+  [PipeWire graph](../../src-desktop/src/audio_activity/linux/pipewire.rs) with
+  `/usr/bin/pw-dump` or uses `/usr/bin/pactl` with JSON support on PulseAudio.
+  Only running device sources count. Filtered or virtual inputs can be missed.
+
+The flags are hints. App names can be spoofed, unknown apps are ignored and
+muting can interrupt the signal. No access decision may depend on this data.
 
 ## Least privilege and threat boundary
 

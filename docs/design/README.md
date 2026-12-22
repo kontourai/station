@@ -32,6 +32,7 @@ category.
 - [agent-engine-unification.md](agent-engine-unification.md) — Design: Agent–engine unification
 - [agent-interaction-capabilities.md](agent-interaction-capabilities.md) — Agent browser and computer access
 - [ai-sdk-engine-consolidation.md](ai-sdk-engine-consolidation.md) — Design: Consolidate Station's engine on the AI SDK
+- [ai-sdk-engine.md](ai-sdk-engine.md) — Design: Station's AI SDK engine
 - [ai-ui-bridge-expansion.md](ai-ui-bridge-expansion.md) — AI↔UI bridge expansion — scoping
 - [answer-share-permalinks.md](answer-share-permalinks.md) — Scoped answer share permalinks (archive#1423)
 - [approval-posture-server-ordered.md](approval-posture-server-ordered.md) — Design: server-ordered approval posture
@@ -67,6 +68,7 @@ category.
 - [first-release-settings.md](first-release-settings.md) — First-release design: Settings, Developer and Usage
 - [first-release-station.md](first-release-station.md) — First-release design: Station: devices, people and other Stations
 - [first-release.md](first-release.md) — Station for its first release: the agreed design
+- [harness-conduit-alignment.md](harness-conduit-alignment.md) — Design: Align Station's coding harnesses on Conduit
 - [hosted-execution-isolation.md](hosted-execution-isolation.md) — Hosted execution and plugin isolation
 - [identity.md](identity.md) — Design: Identity (pluggable sources, local-first invariant)
 - [inference-fleet.md](inference-fleet.md) — Design: the inference fleet — receipted model routing across your Stations

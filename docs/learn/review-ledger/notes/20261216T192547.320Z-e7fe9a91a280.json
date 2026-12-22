@@ -1,0 +1,51 @@
+{
+  "revision": "db5b8662caf1d4ada8e5efbad734993cdd1927be",
+
+  "notes": [
+    {"path":"README.md","note":"The installation and recovery link still leads to the plugin guide. The new setup actions need no change to the top-level tutorial links.","inputs":["README.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"AppsLibrary still reads personal layouts and opens the saved slug. Rendering its icon through the same component as the sidebar changes no owner or route.","inputs":["docs/architecture/module-map.md","src-ui/src/views/apps/AppsLibrary.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the StartMenus Project picker. It continues to use ProjectIcon and the existing search and focus behavior. Removed an obsolete comment about another renderer.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-start/StartMenus.tsx"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"The updated plugin guide uses the existing layout, preview and SDK APIs. It adds no kernel extension point or required-slot fallback.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed LayoutHeader identity, the app renderer, sidebar chips and personal layout wrapper. A rendered mark and an agent repair link leave placement, project context and prompt launch capability intact.","inputs":["docs/design/placement.md","packages/sdk/src/components/LayoutHeader.tsx","src-ui/src/components/project-sidebar/ProjectLayoutChips.tsx","src-ui/src/layouts/index.tsx","src-ui/src/views/PersonalBoardView.tsx"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Checked preview against synchronizePluginAgentDefinitions. A same-owner marker and previous manifest declaration avoid a false conflict. Install still checks ownership and consent before publishing.","inputs":["docs/design/plugin-installation-lifecycle.md","src-server/services/plugins/plugin-source.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Compared sidebar, app library and personal board rendering with the guide. The same personal records, slug and project view actions are used. Opening an app and choosing where it saves are distinct decisions.","inputs":["docs/design/shell-ownership-and-boards.md","docs/user/personal-boards.md","src-ui/src/components/project-sidebar/ProjectLayoutChips.tsx","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx","src-ui/src/views/PersonalBoardView.tsx","src-ui/src/views/apps/AppsLibrary.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The Apps row still belongs to the viewer and uses the saved Board. Rendering the icon locally adds no default grant, distribution rule or shell destination.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Checked the layout renderer. Component keys and external bundle loading still use the public tutorial contract. Station resolves an optional mark for the header.","inputs":["docs/guides/build-your-first-plugin.md","src-ui/src/layouts/index.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Plugin setup instructions and the SDK error example still route integrators to the documented public APIs. No change to authentication, scope or RPC payloads.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Compared the release snapshot byte for byte with the merged external catalog. Checked the install preview owner and manifest tests, app placement, explicit permissions, setup actions and the scope selector in an isolated Station.","inputs":["docs/guides/plugins.md","src-server/services/plugins/plugin-source.ts","src-ui/src/layouts/index.tsx","examples/registry/kontour.json","src-server/providers/registries/__tests__/register-manifest-registry.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The renderer supplies a React node to its header in memory. Layout JSON still uses a string. No new endpoint, request field or response type.","inputs":["docs/reference/api.md","src-ui/src/layouts/index.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the optional ReactNode identity icon against the header and its caller. Agent tool 404 handling explains an unavailable runtime without replaying a request. Tool-not-found and successful envelopes retain their behavior.","inputs":["docs/reference/sdk.md","packages/sdk/src/api-agent-runtime.ts","packages/sdk/src/components/LayoutHeader.tsx"]},
+
+    {"path":"docs/reference/shared.md","note":"The SDK HTTP helper recognizes a missing active agent. The shared MCP connection and manager still route and return protocol results independently.","inputs":["docs/reference/shared.md","packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"docs/third-party/provider-icons.md","note":"Reviewed BrandIcon marks and CSS. The new stroke override applies only to layout marks. Provider attribution, bundled assets and local-only image handling remain intact.","inputs":["docs/third-party/provider-icons.md","src-ui/src/components/icons/BrandIcon.css","src-ui/src/components/icons/BrandIcon.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The sidebar still has one row per app and navigation through Apps. The guide now covers setup and store choice without changing the first-run instructions.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Verified the personal sidebar, Library launch, About menu path and Project placement. Opening an existing view leaves the original personal entry intact. Explicitly documented app storage choice.","inputs":["docs/user/personal-boards.md","src-ui/src/__tests__/ProjectSidebarBoards.test.tsx","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx","src-ui/src/layouts/index.tsx","src-ui/src/views/PersonalBoardView.tsx","src-ui/src/views/apps/AppsLibrary.tsx"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"The calendar, email and CRM tool callers still pass the contributed agent and tool identifiers. A missing active agent now yields an actionable SDK error. No successful return shape changed.","inputs":["examples/enterprise-layout/README.md","packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"examples/knowledge-docs-starter/README.md","note":"The starter still opens a chat draft over its static rows. It does not use the raw tool error branch or gain a new model call.","inputs":["examples/knowledge-docs-starter/README.md","packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"The local text example invokes its agent through the SDK. The missing-agent change affects callTool only. Recording setup belongs to the separate catalog package.","inputs":["examples/meeting-notes/README.md","packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"examples/registry/README.md","note":"Compared catalog identity, count, tags and packaging. Meeting Notes now pins 1.1.1. The six external listings, example filters and optional Project Board packaging remain as described.","inputs":["examples/registry/README.md","examples/registry/kontour.json"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The new SDK descriptions reflect existing exports. Checked the optional header prop and tool failure branch against the public barrel and package guidance.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the documented callTool signature, arguments and success value. The new error message applies only when the server cannot locate an active agent.","inputs":["packages/sdk/README.md","packages/sdk/src/api-agent-runtime.ts"]}
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "revision": "a86700fe86213a6ecced6b79217c3514be3d71f8",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"#5842 adds ensureStationHomeSchemaAsync, a yielding abort-aware lock wait running the same admission checks; ensureStationHomeSchemaSync/ensureStationHomeSchema behavior, marker format, reset/migration refusals and lock path are unchanged. Citing pages describe home schema markers, reset and channel homes; their claims remain accurate.","inputs":["packages/shared/src/station-home-schema.ts"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"#5842 adds ensureStationHomeSchemaAsync, a yielding abort-aware lock wait running the same admission checks; ensureStationHomeSchemaSync/ensureStationHomeSchema behavior, marker format, reset/migration refusals and lock path are unchanged. Citing pages describe home schema markers, reset and channel homes; their claims remain accurate.","inputs":["packages/shared/src/station-home-schema.ts"]},
+
+    {"path":"docs/design/instance-registry.md","note":"#5842 adds ensureStationHomeSchemaAsync, a yielding abort-aware lock wait running the same admission checks; ensureStationHomeSchemaSync/ensureStationHomeSchema behavior, marker format, reset/migration refusals and lock path are unchanged. Citing pages describe home schema markers, reset and channel homes; their claims remain accurate.","inputs":["packages/shared/src/station-home-schema.ts"]},
+
+    {"path":"docs/glossary.md","note":"#5842 adds ensureStationHomeSchemaAsync, a yielding abort-aware lock wait running the same admission checks; ensureStationHomeSchemaSync/ensureStationHomeSchema behavior, marker format, reset/migration refusals and lock path are unchanged. Citing pages describe home schema markers, reset and channel homes; their claims remain accurate.","inputs":["packages/shared/src/station-home-schema.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"#5842 adds ensureStationHomeSchemaAsync, a yielding abort-aware lock wait running the same admission checks; ensureStationHomeSchemaSync/ensureStationHomeSchema behavior, marker format, reset/migration refusals and lock path are unchanged. Citing pages describe home schema markers, reset and channel homes; their claims remain accurate.","inputs":["packages/shared/src/station-home-schema.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"#5842 adds ensureStationHomeSchemaAsync, a yielding abort-aware lock wait running the same admission checks; ensureStationHomeSchemaSync/ensureStationHomeSchema behavior, marker format, reset/migration refusals and lock path are unchanged. Citing pages describe home schema markers, reset and channel homes; their claims remain accurate.","inputs":["packages/shared/src/station-home-schema.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"#5842 adds ensureStationHomeSchemaAsync, a yielding abort-aware lock wait running the same admission checks; ensureStationHomeSchemaSync/ensureStationHomeSchema behavior, marker format, reset/migration refusals and lock path are unchanged. Citing pages describe home schema markers, reset and channel homes; their claims remain accurate.","inputs":["packages/shared/src/station-home-schema.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"#5842 adds ensureStationHomeSchemaAsync, a yielding abort-aware lock wait running the same admission checks; ensureStationHomeSchemaSync/ensureStationHomeSchema behavior, marker format, reset/migration refusals and lock path are unchanged. Citing pages describe home schema markers, reset and channel homes; their claims remain accurate.","inputs":["packages/shared/src/station-home-schema.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"#5842 adds ensureStationHomeSchemaAsync, a yielding abort-aware lock wait running the same admission checks; ensureStationHomeSchemaSync/ensureStationHomeSchema behavior, marker format, reset/migration refusals and lock path are unchanged. Citing pages describe home schema markers, reset and channel homes; their claims remain accurate.","inputs":["packages/shared/src/station-home-schema.ts"]}
+  ]
+}

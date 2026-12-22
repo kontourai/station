@@ -20,6 +20,8 @@ export type SettingsSectionId =
   | 'plugin-visibility'
   // Configuration the Browser and Device panes keep out of their chrome.
   | 'browser-devices'
+  // An operator-approved native window for one Agent session (Cua Driver).
+  | 'computer-access'
   // #1973: machines this Station runs simulators and emulators on over SSH.
   | 'device-hosts'
   | 'host-runtime'
@@ -87,7 +89,8 @@ export interface SettingsCatalogEntry {
     | 'developer'
     | 'experimental-trust'
     | 'experimental-station-routes'
-    | 'chat-workspace';
+    | 'chat-workspace'
+    | 'project-sharing-setting';
   /**
    * Also shown only with Developer tools on, whatever `conditional` says. For
    * a target that needs two facts at once (the operator, and the developer
@@ -160,6 +163,13 @@ export const SETTINGS_SECTIONS = [
     title: 'Browser & devices',
     group: 'this-station',
     synonyms: ['simulator', 'emulator', 'web browser'],
+  },
+  // Operator-only: approves Agent use of the operator's own desktop windows.
+  {
+    id: 'computer-access',
+    title: 'Computer access',
+    group: 'this-station',
+    synonyms: ['computer use', 'desktop', 'window', 'cua'],
   },
   // #1973: operator-only, like plugin visibility: the hosts are machines
   // Station reaches with the operator's own ssh keys.
@@ -415,6 +425,13 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['logLevel'],
   },
   {
+    id: 'project-sharing',
+    title: 'Project sharing with local accounts',
+    section: 'system',
+    // Rendered only while its Feature Preview is on (AccountSharingSection).
+    conditional: 'project-sharing-setting',
+  },
+  {
     id: 'local-accounts',
     title: 'Accounts and sign-in',
     section: 'system',
@@ -566,6 +583,13 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['simulator emulator hub agent device access share project'],
   },
   {
+    id: 'computer-access',
+    title: 'Computer access',
+    section: 'computer-access',
+    conditional: 'operator',
+    keywords: ['computer use desktop window agent cua driver approve'],
+  },
+  {
     id: 'device-hosts',
     title: 'Device hosts',
     section: 'device-hosts',
@@ -650,6 +674,14 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'host-runtime',
     keywords: ['activity claude code codex transcripts no project attached'],
     configKeys: ['attachedSessionsOutsideProjects'],
+  },
+  {
+    id: 'external-session-history',
+    title: 'Third-party history',
+    section: 'host-runtime',
+    keywords: [
+      'other tools history import claude code codex opencode grok acp consent',
+    ],
   },
   {
     id: 'device-helper-url',
@@ -805,6 +837,13 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['approvalGuardian'],
   },
   {
+    id: 'chat-server-log-approval',
+    title: 'Log requests in chat',
+    section: 'permissions',
+    keywords: ['server logs', 'diagnostics', 'read_logs', 'agent approval'],
+    configKeys: ['chatServerLogApproval'],
+  },
+  {
     id: 'default-model',
     title: 'Default model',
     section: 'agent-runs',
@@ -900,6 +939,13 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['claude', 'artifact', 'publish', 'claude.ai', 'page'],
   },
   {
+    id: 'chat-host-images',
+    title: 'Chat images from the host',
+    section: 'agent-runs',
+    configKeys: ['chatHostImages'],
+    keywords: ['image', 'screenshot', 'picture', 'reply', 'temporary folder'],
+  },
+  {
     id: 'review-guides',
     title: 'Review guides',
     section: 'agent-runs',
@@ -985,30 +1031,15 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['chat streaming steady cadence', 'smooth reveal'],
     configKeys: ['featureSettings'],
   },
-  // The five below had a device-settings contract row and no catalog row, so
+  // The rows below had a device-settings contract row and no catalog row, so
   // Settings' own search could not find them at all. Where they COULD be
   // changed splits: the in-chat gear panel was the only surface for
-  // `chat-show-reasoning`, `chat-show-tool-details` and `chat-dock-auto-hide`
-  // (`components/chat/ChatSettingsPanel.tsx` renders those three alongside
-  // font size and answer delivery; its other controls act on the session
-  // rather than setting a device key). `diff-style` and `diff-wrap`
+  // `chat-dock-auto-hide` (`components/chat/ChatSettingsPanel.tsx` renders it
+  // alongside font size and answer delivery; its other controls act on the
+  // session rather than setting a device key). `diff-style` and `diff-wrap`
   // were never on that panel at all — they were reachable only from
   // `DiffPanel`'s own toolbar, whose style toggle and Wrap button write these
   // same two device keys, and had no Settings home.
-  {
-    id: 'chat-show-reasoning',
-    title: 'Show reasoning',
-    section: 'chat',
-    keywords: ['thinking', 'chain of thought'],
-    configKeys: ['chatShowReasoning'],
-  },
-  {
-    id: 'chat-show-tool-details',
-    title: 'Show tool details',
-    section: 'chat',
-    keywords: ['tool calls', 'arguments', 'results'],
-    configKeys: ['chatShowToolDetails'],
-  },
   {
     id: 'show-estimated-costs',
     title: 'Show estimated costs',
@@ -1083,6 +1114,9 @@ const SETTINGS_CATALOG_SOURCE = [
       'density',
       'dark mode',
       'light mode',
+      'motion',
+      'animation',
+      'transitions',
     ],
   },
   {
@@ -1273,7 +1307,7 @@ const SETTINGS_MESSAGES = {
   scopePersonal: 'Managed by the Station operator.',
   scopeDevice: 'Saved to this device.',
   scopeMixed: 'Exports and imports include this Station and this device.',
-  scopeTemporary: 'Available only for this browser session.',
+  scopeTemporary: 'Available only for this session.',
   scopeInformational: 'Status and guidance for this Station.',
   unavailableHaptics:
     'Available on a mobile device with haptic feedback support.',
@@ -1318,6 +1352,7 @@ const SETTING_SCOPE_OVERRIDES: Readonly<
   Partial<Record<SettingsCatalogId, NonNullable<SettingsCatalogEntry['scope']>>>
 > = {
   'backup-restore': 'mixed',
+  'project-sharing': 'station',
   // #2144 slice 6 item F: in the Station's System section, but it writes
   // this device's store and nothing on the Station.
   'reset-device-defaults': 'device',
@@ -1554,6 +1589,7 @@ export function matchingSettingsRows(
     experimentalTrustEnabled?: boolean;
     experimentalStationRoutesEnabled?: boolean;
     chatWorkspaceEnabled?: boolean;
+    projectSharingSettingEnabled?: boolean;
   } = {},
 ): readonly SettingsCatalogEntry[] {
   const needle = query.trim().toLowerCase();
@@ -1575,6 +1611,11 @@ export function matchingSettingsRows(
     )
       return false;
     if (entry.conditional === 'chat-workspace' && !options.chatWorkspaceEnabled)
+      return false;
+    if (
+      entry.conditional === 'project-sharing-setting' &&
+      options.projectSharingSettingEnabled !== true
+    )
       return false;
     if (entry.conditional === 'operator' && options.isOperator !== true) {
       return false;
@@ -1623,6 +1664,7 @@ export function settingsPaletteCommands(options: {
   experimentalTrustEnabled?: boolean;
   experimentalStationRoutesEnabled?: boolean;
   chatWorkspaceEnabled?: boolean;
+  projectSharingSettingEnabled?: boolean;
 }): readonly SettingsPaletteCommand[] {
   // #2067: plugin visibility is deliberately NOT filtered by
   // `conditional: 'operator'` here. Filtering on an operator fact the palette
@@ -1648,7 +1690,9 @@ export function settingsPaletteCommands(options: {
       (entry.conditional !== 'experimental-station-routes' ||
         options.experimentalStationRoutesEnabled === true) &&
       (entry.conditional !== 'chat-workspace' ||
-        options.chatWorkspaceEnabled === true),
+        options.chatWorkspaceEnabled === true) &&
+      (entry.conditional !== 'project-sharing-setting' ||
+        options.projectSharingSettingEnabled === true),
   ).map((entry) => {
     const unavailable = unavailableSettingsPlatform(entry, options);
     return {

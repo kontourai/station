@@ -1,0 +1,7 @@
+{
+  "revision": "e51822b66fd3ed321e81de50e9343d3f21903bc1",
+
+  "notes": [
+    {"path":"docs/plans/multiplayer-access-control.md","note":"Checked this PR's rows against the code: account-bound-device-gate.ts admits only GET/POST shared-work presence leaves, shared-task-change-stream.ts guardSharedTaskHint refilters queued presence frames, GuestTaskPresence.tsx shows Show me here and Hide me, the shared-task-presence route test exists, and the multiplayer-validation anchors for presence, three-computer checks, local checks and December 11 observations resolve.","inputs":["docs/plans/multiplayer-access-control.md","src-server/routes/projects/shared-task-change-stream.ts","src-server/runtime/bootstrap/account-bound-device-gate.ts","src-server/services/projects/task-room-shared-inbox.ts","src-server/services/projects/task-room-shared-service.ts","src-server/runtime/frameworks/shared-ollama.ts","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]}
+  ]
+}

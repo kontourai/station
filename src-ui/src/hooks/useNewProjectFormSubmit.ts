@@ -20,7 +20,7 @@ export function useNewProjectFormSubmit(state: NewProjectModalState) {
     draft.repositoryAcquisition &&
     draft.repositoryAcquisition.recoveryKey !== recoveryKey
       ? submission.hasCreatedProject
-        ? 'Return to the Station account that created this Project to finish its starter.'
+        ? 'Return to the Station account that created this Project to open it.'
         : 'Station access changed. Choose the repository again before creating the Project.'
       : undefined;
 
@@ -34,7 +34,7 @@ export function useNewProjectFormSubmit(state: NewProjectModalState) {
       event.preventDefault();
       return;
     }
-    void submission.submit(event, {
+    return submission.submit(event, {
       name: resolvedName,
       slug: draft.derivedSlug,
       icon: draft.icon.trim() || undefined,

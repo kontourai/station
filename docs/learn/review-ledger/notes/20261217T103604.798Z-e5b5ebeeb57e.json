@@ -1,0 +1,9 @@
+{
+  "revision": "12fde6c82252a6092cdb5b68998082dd31d28865",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Re-checked the citing pages' links into Settings: the edit only rewords one sentence in the Hide warnings until they change section; feature preview rows and anchors are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Re-checked the citing pages' links into Settings: the edit only rewords one sentence in the Hide warnings until they change section; feature preview rows and anchors are unchanged.","inputs":["docs/user/settings.md"]}
+  ]
+}

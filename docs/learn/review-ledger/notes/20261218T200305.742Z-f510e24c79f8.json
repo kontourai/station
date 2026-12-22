@@ -1,0 +1,11 @@
+{
+  "revision": "b545a835db6b36b06d0077c6264e4d34e369ce99",
+
+  "notes": [
+    {"path":"docs/design/local-host-trust.md","note":"Formatting only since the last review: one spread expression was joined onto a single line. The readiness line may still carry tlsPort and pin when the pinned listener is up, and has the same three fields in the same order otherwise.","inputs":["src-server/runtime/bootstrap/readiness-handshake.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Formatting only since the last review: one spread expression was joined onto a single line. The readiness line may still carry tlsPort and pin when the pinned listener is up, and has the same three fields in the same order otherwise.","inputs":["src-server/runtime/bootstrap/readiness-handshake.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Formatting only since the last review: one spread expression was joined onto a single line. The readiness line may still carry tlsPort and pin when the pinned listener is up, and has the same three fields in the same order otherwise.","inputs":["src-server/runtime/bootstrap/readiness-handshake.ts"]}
+  ]
+}

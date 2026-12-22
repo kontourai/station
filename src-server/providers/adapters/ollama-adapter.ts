@@ -35,6 +35,7 @@ import type {
 import { OllamaLLMProvider } from '../llm/ollama-provider.js';
 import { providerFailure } from '../provider-failure.js';
 import { AsyncEventQueue } from '../sessions/async-event-queue.js';
+import { refuseUndeclaredAttachments } from '../sessions/chat-attachments.js';
 import {
   refuseUnboundSteppedTurn,
   type SteppedModelProvider,
@@ -289,6 +290,8 @@ export class OllamaAdapter implements ProviderAdapterShape {
         `Ollama adapter cannot send turn for missing session: ${input.threadId}`,
       );
     }
+    // #3837: refused before the model is invoked, never dropped.
+    refuseUndeclaredAttachments(this.metadata, input.attachments);
 
     const now = new Date().toISOString();
     const turnId = crypto.randomUUID();

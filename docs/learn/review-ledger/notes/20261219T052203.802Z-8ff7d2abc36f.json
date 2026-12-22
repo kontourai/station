@@ -1,0 +1,7 @@
+{
+  "revision": "ce6fce865638765bc1a578f2e566de9e6bc99a42",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked: conversation-reference-read.ts changed only its header comment naming the composer's @ menu as an entry point; admission order and link forms match main.","inputs":["docs/guides/self-configuring-agent.md","src-server/routes/chat/conversation-reference-read.ts"]}
+  ]
+}

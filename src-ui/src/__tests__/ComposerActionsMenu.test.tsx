@@ -101,7 +101,7 @@ describe('ComposerActionsMenu', () => {
 
   test('opens by pointer and groups its items: message, project work, conversation', () => {
     renderMenu({
-      onOpenConversationReference: vi.fn(),
+      onStartMention: vi.fn(),
       onOpenTerminal: vi.fn(),
       onOpenCodingLayout: vi.fn(),
       onOpenHandoff: vi.fn(),
@@ -120,10 +120,16 @@ describe('ComposerActionsMenu', () => {
       within(group)
         .getAllByRole('menuitem')
         .map((item) => item.getAttribute('aria-label') ?? item.textContent);
+    // #6606: one Mention row replaces Reference chat…; `@` is its key.
     expect(names(groups[0]!)).toEqual([
-      'Reference chat…',
+      'Mention a file or chat',
       'Open command launcher',
     ]);
+    expect(
+      within(groups[0]!).getByRole('menuitem', {
+        name: 'Mention a file or chat',
+      }),
+    ).toBeTruthy();
     expect(names(groups[1]!)).toEqual([
       'Open terminalBottom dock',
       'Open in CodingMoves this chat',
@@ -312,5 +318,26 @@ describe('ComposerActionsMenu side chat row (preview)', () => {
     expect(row.textContent).not.toContain('Re-reads this chat');
     fireEvent.click(row);
     expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  test('#6606: Mention a file or chat closes the menu and starts a mention; absent without a handler', () => {
+    const props = renderMenu({ onStartMention: vi.fn() });
+    fireEvent.click(screen.getByRole('button', { name: 'Composer actions' }));
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Mention a file or chat' }),
+    );
+    expect(props.onStartMention).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu', { name: 'Composer actions' })).toBeNull();
+  });
+
+  test('#6606: without mentions the row is absent and Reference chat… never returns', () => {
+    renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'Composer actions' }));
+    expect(
+      screen.queryByRole('menuitem', { name: /Mention a file or chat/ }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('menuitem', { name: /Reference chat/ }),
+    ).toBeNull();
   });
 });

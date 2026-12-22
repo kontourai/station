@@ -1,0 +1,29 @@
+{
+  "path": "examples/freefall/README.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Setup and safety notes for an optional local MCP tool server that lets an agent ask Freefall for desktop guidance on a Mac. Checked the three tools, the Guide-only restriction, the shared Python environment and the test description against the bridge and its test, and the Station steps against the tool server dialog.",
+
+  "limits": "This review does not establish Freefall's own behavior, its default port, its consent or dry-run capture, or its charges. The Python test was not run, no desktop was driven, and no repository script runs that test.",
+
+  "sources": [
+    "examples/freefall/bridge.py",
+
+    "examples/freefall/test_bridge.py",
+
+    "src-ui/src/views/integrations/AddToolServerDialog.tsx",
+
+    "src-ui/src/views/customize/CustomizeLanding.tsx",
+
+    "src-ui/src/views/integrations/IntegrationEditorPanel.tsx",
+
+    "docs/guides/visual-assistance.md",
+
+    "examples/README.md"
+  ],
+
+  "checks": []
+}

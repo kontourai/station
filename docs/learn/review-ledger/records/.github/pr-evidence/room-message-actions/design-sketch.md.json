@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/room-message-actions/design-sketch.md",
+
+  "kind": "design",
+
+  "state": "classified",
+
+  "summary": "A design sketch written before PR #4852 was coded: the message row with reaction pills and an action bar, the quick emoji picker, the phone actions, the deleted-message tombstone, edit mode and Project channel attachments. Classed as design because it is a drawn target, not captured evidence; its pull request has since merged. Added on 2026-11-15 by commit c8a361dcf8.",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The sketch has no section saying what changed during implementation. Its drawings were not compared with the running app.",
+
+  "sources": [],
+
+  "checks": []
+}

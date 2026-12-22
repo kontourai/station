@@ -364,6 +364,43 @@ export function proposalGitHubIssueRef(goal: string): string | null {
     : null;
 }
 
+/** An explicit request to run one ready Flow item on one saved Station. */
+export interface FlowFleetRequest {
+  requestId: string;
+  localProjectId: string;
+  portableProjectId: string;
+  resourceId: string;
+  workItemRef: string;
+  environmentId: string;
+  peerUpdatedAt: number;
+  agentId: string;
+}
+
+/** The sending Station keeps this correlation separate from a local Task Session. */
+export interface FlowFleetAssignment extends FlowFleetRequest {
+  state: 'queued' | 'claiming' | 'sent' | 'accepted' | 'releasing' | 'closed';
+  outcome?:
+    | 'refused'
+    | 'canceled'
+    | 'completed'
+    | 'aborted'
+    | 'error'
+    | 'exited'
+    | 'interrupted';
+  taskId?: string;
+  turnId?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type FlowFleetAction =
+  | { action: 'send'; input: FlowFleetRequest }
+  | {
+      action: 'retry' | 'cancel' | 'check';
+      requestId: string;
+      localProjectId: string;
+    };
+
 export type TrackerKind = 'linear' | 'jira';
 export type TrackerStatus = Exclude<
   import('./task-graph.js').TaskStatus,

@@ -27,7 +27,7 @@ export function termKey(word: string) {
   // Match related verbs and nouns (e.g. deploy/deployment and
   // escalate/escalation), but avoid stripping short roots like "ring".
   return singular.replace(
-    /^([a-z]{4,}?)(?:ing|ed|e|ion|ive|ation|ate|ative|al|ly|ity|ic|ment|able|ness)$/,
+    /^([a-z]{4,}?)(?:ing|ed|e|ion|ive|ation|ate|ative|ance|ence|al|ly|ity|ic|ment|able|ness)$/,
     '$1',
   );
 }
@@ -43,6 +43,13 @@ function variant(term: string) {
 }
 
 function queryTerms(phrase: string) {
+  // ASCII contains no East Asian scripts or combining marks. Keep ticket
+  // boundaries identical without loading Unicode property tables.
+  if (!/[\u0080-\uffff]/.test(phrase))
+    return (
+      phrase.match(/(?<![a-z0-9])[a-z][a-z0-9]*-\d+(?![a-z0-9])|[a-z0-9]+/g) ??
+      []
+    );
   const separated = phrase.replace(
     new RegExp(`${eastAsian.source}+`, 'gu'),
     ' $& ',
@@ -69,6 +76,9 @@ export function recallQuery(text: string) {
   const subject = all.filter(
     (word) => word !== order && !questionWords.has(word),
   );
+  // A question about who performs an action can use the job title in a note.
+  const actor = /^who ([a-z]{4,}?)e?s\b/.exec(phrase)?.[1];
+  if (actor) subject.push(`${actor}er`);
   const unique = [...new Set((subject.length ? subject : all).map(termKey))];
   const tickets = unique.filter((term) => term.includes('-'));
   const terms = [
@@ -80,13 +90,14 @@ export function recallQuery(text: string) {
   const references = [
     ...new Set(
       phrase.match(
-        /#\d+|[\p{Script=Latin}\p{M}\d]+(?:[._][\p{Script=Latin}\p{M}\d]+)+/gu,
+        /#\d+|[\p{Script=Latin}\p{M}\d]+(?:[._][\p{Script=Latin}\p{M}\d]+)+|\b[rv]\d+\b/gu,
       ) ?? [],
     ),
   ]
     .filter(
       (key) =>
         key.startsWith('#') ||
+        /^[rv]\d+$/.test(key) ||
         /^v?\d+\.\d+\.\d+$|^v\d+\.\d+$/.test(key) ||
         (key.length >= 5 && /\p{L}/u.test(key)),
     )
@@ -117,8 +128,8 @@ export function recallQuery(text: string) {
     /\d(?:%|\/\d|,\d{3}\b)/.test(phrase);
   const shortLookup = terms.length <= 6 && !ratio;
   const clock = question ? clockConstraint(phrase) : undefined;
-  // A single proper name can disambiguate two similar subjects. Acronyms
-  // and multiword names often appear as abbreviations or expanded terms.
+  // Multiword names may be abbreviated. For a requested value, at least
+  // one named term should identify whose price, date, etc. we found.
   const acronyms = new Set(
     text.match(/\b[A-Z]{3,}\b/g)?.map((word) => termKey(word.toLowerCase())),
   );
@@ -134,15 +145,31 @@ export function recallQuery(text: string) {
           .map((word) => word[0].replace(/(?<![siau])s$/, 's?'))
       : [];
   const subjectPattern =
-    names.length === 1 &&
+    (names.length === 1 || (names.length > 1 && evidence)) &&
     terms.length > 1 &&
     !tickets.length &&
     !references.length
       ? new RegExp(
-          `(?<![\\p{L}\\p{M}\\p{N}])${names[0]}(?![\\p{L}\\p{M}\\p{N}])`,
+          `(?<![\\p{L}\\p{M}\\p{N}])(?:${names.join('|')})(?![\\p{L}\\p{M}\\p{N}])`,
           'iu',
         )
       : undefined;
+  // A letter or alphanumeric unit label can distinguish otherwise identical
+  // devices or locations. An omitted label is fine, a conflicting one isn't.
+  const label = /\b([a-zA-Z]{3,}) ([A-HJ-Z]|\d+[a-zA-Z])\b/.exec(text);
+  const itemLabel =
+    label && !questionWords.has(label[1].toLowerCase()) && question
+      ? {
+          any: new RegExp(`\\b${label[1]} (?:[a-z]|\\d+[a-z])\\b`, 'i'),
+          expected: new RegExp(`\\b${label[0]}\\b`, 'i'),
+        }
+      : undefined;
+  // A shared verb alone cannot identify what someone booked, bought or requested.
+  const action =
+    question &&
+    /\b(?:did|do|does|can|could|will|would|should|may) (?:i|we|you|they|he|she) ([a-z]+)\b/.exec(
+      phrase,
+    )?.[1];
   const attribute =
     /^what(?:'s| is) (?:the )?(?:[a-z-]+ ){0,4}([a-z]+) (?:of|for|at)\b/.exec(
       phrase,
@@ -152,11 +179,13 @@ export function recallQuery(text: string) {
     phrase,
     mixedScript: eastAsian.test(phrase),
     subjectPattern,
+    itemLabel,
     acronyms,
     clock,
     terms,
     tickets,
     references,
+    action: action && termKey(action),
     attribute: question && attribute && termKey(attribute),
     pattern: patterns.length ? new RegExp(patterns.join('|'), 'giu') : null,
     // Numbers in short lookups, questions and explicit # references are
@@ -195,10 +224,28 @@ function* occurrences(text: string, query: RecallQuery) {
   }
 }
 
+// An indexed miss has no occurrences. Share its read-only result across
+// rows instead of allocating two maps for every unmatched heading.
+const noCounts: ReadonlyMap<string, number> = new Map();
+const emptyPassage = {
+  counts: noCounts,
+  anchor: 0,
+  ticketAnchor: undefined,
+  coverage: 0,
+  width: Infinity,
+};
+
 // Track distinct nearby terms for the citation, but count occurrences
 // throughout the record for relevance. Pair matches overlap by one character.
 function passage(text: string, query: RecallQuery, indexed?: Occurrence[]) {
+  if (indexed?.length === 0) return emptyPassage;
   const counts = new Map<string, number>();
+  if (indexed?.length === 1) {
+    const { key, index: anchor } = indexed[0];
+    counts.set(key, 1);
+    const ticketAnchor = key.includes('-') ? anchor : undefined;
+    return { counts, anchor, ticketAnchor, coverage: 1, width: 0 };
+  }
   const recent = new Map<string, number>();
   let anchor = 0;
   let ticketAnchor: number | undefined;
@@ -217,7 +264,8 @@ function passage(text: string, query: RecallQuery, indexed?: Occurrence[]) {
     )
       break;
     if (recent.size < coverage) continue;
-    const start = Math.min(...recent.values());
+    let start = index;
+    for (const position of recent.values()) start = Math.min(start, position);
     const span = index - start;
     if (recent.size > coverage || span < width) {
       anchor = start;
@@ -311,7 +359,8 @@ function match(record: KitRecord, query: RecallQuery, indexed?: IndexedBody) {
     return;
   const heading = passage(metadata, query, indexed?.heading);
   const body = passage(record.body, query, indexed?.occurrences);
-  const seen = new Set([...heading.counts.keys(), ...body.counts.keys()]);
+  const seen = new Set(heading.counts.keys());
+  for (const term of body.counts.keys()) seen.add(term);
   const measured =
     query.asksForMeasure &&
     body.coverage > 0 &&
@@ -356,7 +405,8 @@ function match(record: KitRecord, query: RecallQuery, indexed?: IndexedBody) {
   const weak =
     !query.tickets.length &&
     !query.references.length &&
-    query.terms.length >= 3 &&
+    (query.terms.length >= 3 ||
+      (query.terms.length === 2 && !!query.action && seen.has(query.action))) &&
     seen.size === 1 &&
     !heading.counts.size &&
     !measured &&
@@ -397,6 +447,11 @@ export function matchesRecallEvidence(
     !query.subjectPattern.test(recallHeading(record, true))
   )
     return false;
+  if (
+    query.itemLabel?.any.test(excerpt) &&
+    !query.itemLabel.expected.test(excerpt)
+  )
+    return false;
   if (query.clock && !query.clock.pattern.test(excerpt)) return false;
   if (query.evidence) {
     let value = excerpt;
@@ -422,6 +477,23 @@ function timePreference(record: KitRecord, order: RecallQuery['order']) {
   return 0;
 }
 
+// Link two already relevant excerpts by an exact identifier or a named
+// object in the question. Both excerpts must come from the same root.
+function sharedReferences(text: string, query: RecallQuery, anchor: boolean) {
+  const keys = new Set<string>();
+  for (const { 0: key, 1: noun, index } of text.matchAll(
+    /\b[A-Z]{2,}-\d+\b|\b[A-Z][a-z]{3,} ([a-z]{3,})\b/g,
+  )) {
+    if (
+      !noun ||
+      (query.terms.includes(termKey(noun)) &&
+        (!anchor || /[a-z] $/.test(text.slice(0, index))))
+    )
+      keys.add(key);
+  }
+  return keys;
+}
+
 export function matchRootRecords(
   rootId: string,
   records: KitRecord[],
@@ -429,25 +501,59 @@ export function matchRootRecords(
   indexed?: (index: number) => IndexedBody | undefined,
 ) {
   const matches = [];
+  const related = [];
+  const references = new Set<string>();
+  const allowRelated =
+    query.subjectPattern &&
+    !query.evidence &&
+    !query.clock &&
+    !query.numbers.length &&
+    query.terms.length >= 3;
+  const plan = allowRelated ? { ...query, subjectPattern: undefined } : query;
   // A link may break a tie between current matches within this root. Never
   // follow it to another registration or read an extra record to resolve it.
   const cited = new Set<string>();
   for (const [index, record] of records.entries()) {
-    const result = match(record, query, indexed?.(index));
+    const result = match(record, plan, indexed?.(index));
     if (!result) continue;
-    for (const link of record.links ?? [])
-      if (link.target_id !== record.id) cited.add(link.target_id);
-    matches.push({
+    const candidate = {
       ...result,
+      cited: false,
       length: record.body.length,
       hit: { ...result.hit, rootId },
       time: timePreference(record, query.order),
-    });
+    };
+    if (allowRelated && result.hit.score !== 5) {
+      if (!matchesRecallEvidence(query, record, result.hit.excerpt)) {
+        related.push(candidate);
+        continue;
+      }
+      if (result.seen.size * 2 >= query.terms.length)
+        for (const key of sharedReferences(result.hit.excerpt, query, true))
+          references.add(key);
+    }
+    for (const link of record.links ?? [])
+      if (link.target_id !== record.id) cited.add(link.target_id);
+    matches.push(candidate);
   }
-  return matches.map((candidate) => ({
-    ...candidate,
-    cited: cited.has(candidate.hit.recordId),
-  }));
+  if (references.size)
+    for (const candidate of related) {
+      const keys = sharedReferences(candidate.hit.excerpt, query, false);
+      if (
+        [...keys].some(
+          (key) =>
+            references.has(key) &&
+            (candidate.seen.size >= 2 || !key.includes(' ')),
+        )
+      ) {
+        candidate.weak = false;
+        matches.push(candidate);
+      }
+    }
+  if (cited.size)
+    for (const candidate of matches)
+      candidate.cited = cited.has(candidate.hit.recordId);
+  return matches;
 }
 
 // Compare all authorized roots on one scale. Statistics live for one query
@@ -486,6 +592,7 @@ export function rankMatches(
           (query.evidence &&
             query.terms.length >= 4 &&
             !query.subjectPattern) ||
+          term === query.action ||
           query.asksForMeasure ||
           eastAsian.test(term) ||
           (df.get(term) ?? 0) > Math.max(1, count / 10) ||

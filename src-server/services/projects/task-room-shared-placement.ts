@@ -250,6 +250,11 @@ export function sharedWorkState<B>(
 ): SharedWorkState {
   const kind = turn.disposition?.kind;
   if (kind === 'withdrawn' || kind === 'refused') return kind;
+  if (
+    turn.disposition?.kind === 'no-answer' &&
+    turn.disposition.reason === 'cancelled'
+  )
+    return 'refused';
   if (kind) return 'placed';
   if (turn.placed?.dispatched) return 'unconfirmed';
   return turn.placed ? 'placing' : 'waiting';

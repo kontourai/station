@@ -1,6 +1,6 @@
 # Basis and session surfaces: remaining epic work
 
-Status: in progress. This plan tracks the remaining Station work for [#418](https://github.com/kontourai/station/issues/418); it is not a shipped-feature claim.
+Status: delivered. The branch `feat/basis-epic-418` merged as [#4052](https://github.com/kontourai/station/pull/4052) on 2026-10-23; the epic [#418](https://github.com/kontourai/station/issues/418) remains open. The sections below are that branch's dated working record. This plan tracked the remaining Station work for #418; it is not a shipped-feature claim.
 
 ## Delivery
 

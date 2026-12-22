@@ -101,7 +101,6 @@ function TranscriptHarness({ sessionId }: { sessionId: string }) {
         activeSession={transcriptSession}
         fontSize={13}
         showReasoning
-        showToolDetails
       />
     </div>
   );

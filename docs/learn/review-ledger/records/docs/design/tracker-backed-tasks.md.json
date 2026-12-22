@@ -1,0 +1,61 @@
+{
+  "path": "docs/design/tracker-backed-tasks.md",
+
+  "kind": "design",
+
+  "state": "source-reviewed",
+
+  "summary": "Specification for tracker-backed Tasks (epic #4003, closed): the division of work between a tracker item and a Station Task, Task memory, the Session brief, lead wake, learning promotion, GitHub follow-up polling, issue import and reviewed tracker updates. It was checked against the Task memory contract and store, migrations 020 to 022, the brief renderer, the GitHub observer, the follow-up poller, reader, store and wake, and the Task routes. The glossary links here for Task memory, Task brief, learning candidates and tracker follow-ups; the decisions are docs/decisions/task-tracker-followups.md and docs/decisions/agent-authored-tracker-updates.md.",
+
+  "limits": "Source inspection only; no tests, GitHub calls or tracker sign-ins were run. The Jira and Linear preview, the GitHub update review rules and the learning promotion state machine were confirmed only at the level of their owning files, routes and error codes. No release, provider or runtime qualification is established.",
+
+  "sources": [
+    "packages/contracts/src/task-memory.ts",
+
+    "src-server/services/orchestration/task-memory-store.ts",
+
+    "src-server/services/orchestration/__tests__/task-memory-store.test.ts",
+
+    "src-server/domain/migrations/020-task-memory.ts",
+
+    "src-server/domain/migrations/021-task-learning-dismissals.ts",
+
+    "src-server/domain/migrations/022-task-learning-promotions.ts",
+
+    "src-server/services/orchestration/task-question-wake.ts",
+
+    "src-server/routes/orchestration/task-memory.ts",
+
+    "src-server/services/projects/task-brief.ts",
+
+    "src-server/services/projects/task-brief-source.ts",
+
+    "src-server/routes/schemas/schema-definitions/runtime.ts",
+
+    "src-server/services/work-item-providers/github-work-item-observer.ts",
+
+    "src-server/services/work-item-providers/task-follow-up-poller.ts",
+
+    "src-server/services/work-item-providers/task-follow-up-store.ts",
+
+    "src-server/services/work-item-providers/task-follow-up-wake.ts",
+
+    "src-server/services/work-item-providers/github-follow-up-reader.ts",
+
+    "src-server/services/work-item-providers/__tests__/task-follow-ups.test.ts",
+
+    "src-server/runtime/routes/runtime-route-support.ts",
+
+    "src-server/routes/orchestration/tasks.ts",
+
+    "src-server/services/projects/task-learning.ts",
+
+    "src-server/services/projects/tracker-account.ts",
+
+    "docs/glossary.md",
+
+    "docs/decisions/task-tracker-followups.md"
+  ],
+
+  "checks": []
+}

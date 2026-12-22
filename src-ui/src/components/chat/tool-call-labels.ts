@@ -16,6 +16,15 @@
  * this doesn't invent a second naming scheme.
  */
 import {
+  type EngineToolActivity,
+  engineToolPhrase,
+  externalServerLabel,
+  externalToolOf,
+  externalToolPhrase,
+  isEngineBuiltinTool,
+  type ToolPhrasePhase,
+} from '@kontourai/station-contracts/engine-tool-phrases';
+import {
   type StationToolPhase,
   stationToolOf,
   stationToolPhrase,
@@ -161,6 +170,11 @@ type ToolContentPart = ToolCallPhaseInput & {
   activityAt?: string;
   name?: string;
   toolName?: string;
+  toolKind?: unknown;
+  server?: unknown;
+  toolTitle?: unknown;
+  args?: unknown;
+  input?: unknown;
   progressMessage?: string;
 };
 
@@ -208,10 +222,29 @@ export function deriveToolProgressSummary(
     typeof latest.progressMessage === 'string'
       ? latest.progressMessage.trim()
       : '';
-  return {
-    label: progressMessage || `${WORK_STATUS_WORDS.working} · ${toolName}`,
-    toolName,
+  if (progressMessage) return { label: progressMessage, toolName };
+  // The same words as the running row: "Updating the plan", "Running npm
+  // test", never a bare tool name.
+  const view = toolDisplayView(latest);
+  const identity = {
+    toolName: view.toolName,
+    toolKind: latest.toolKind,
+    args: view.args,
+    server: latest.server,
   };
+  const label = view.toolName
+    ? callLabel(
+        classifyToolCall(identity),
+        view.toolName,
+        view.args,
+        'running',
+        {
+          server: latest.server,
+          title: latest.toolTitle,
+        },
+      )
+    : `${WORK_STATUS_WORDS.working} · ${toolName}`;
+  return { label, toolName };
 }
 
 /**
@@ -695,6 +728,9 @@ export function classifyToolCall(call: ToolCallIdentity): ToolCallKind {
   // run …", never "Ran …".
   if (stationToolOfCall(call)) return 'station';
   if (hasCommandArgument(call.args)) return 'exec';
+  // An engine built-in whose name a generic verb reads as jargon (TodoWrite,
+  // update_plan, WebFetch, Skill, ToolSearch) is worded by its phrase.
+  if (isEngineBuiltinTool(call.toolName, call.server)) return 'other';
   const engineKind =
     typeof call.toolKind === 'string' &&
     Object.hasOwn(ENGINE_KIND, call.toolKind)
@@ -1014,6 +1050,25 @@ function extractTarget(
  * (no target, or a label that names the tool too). A live row whose pulse
  * already says it is running can show the target alone.
  */
+/**
+ * A command label led by the engine's own description ("Show system
+ * information · uname -a"), split so a row can show the command quieter than
+ * the description. `undefined` for any other label. The text is unchanged:
+ * the description and the command still both show (#4266).
+ */
+export function describedCommandParts(
+  kind: ToolCallKind,
+  args: unknown,
+  label: string,
+): { description: string; command: string } | undefined {
+  if (kind !== 'exec') return undefined;
+  const description = commandDescription(args);
+  const lead = description ? `${description} · ` : '';
+  return description && label.startsWith(lead) && label.length > lead.length
+    ? { description, command: label.slice(lead.length) }
+    : undefined;
+}
+
 export function runningCallLabelParts(
   kind: ToolCallKind,
   args: unknown,
@@ -1030,6 +1085,9 @@ export function runningCallLabelParts(
 export interface StationCallNaming {
   /** The MCP server, when the engine reports it apart from a bare name. */
   server?: unknown;
+  /** The engine's own display name for the tool (`MessagePart.toolTitle`),
+   * used for another server's tool whose name has no known verb. */
+  title?: unknown;
   /** A Session's title by its id, when the reader knows it. */
   sessionTitle?: (sessionId: string) => string | undefined;
 }
@@ -1078,6 +1136,24 @@ export function callLabel(
           (resolved === 'failed' && !RAN_EVEN_WHEN_FAILED.has(kind))
         ? cfg.pendingVerb
         : cfg.verb;
+  if (kind === 'other') {
+    // The same three forms as the verb above, so a failed or proposed call
+    // never reads as done.
+    const phrasePhase: ToolPhrasePhase =
+      verb === cfg.progressiveVerb
+        ? 'running'
+        : verb === cfg.pendingVerb
+          ? 'pending'
+          : 'done';
+    const server = station?.server;
+    const builtin = engineToolPhrase(toolName, phrasePhase, { args, server });
+    if (builtin) return builtin.text;
+    const external = externalToolOf(toolName, server);
+    if (external)
+      return externalToolPhrase(external, phrasePhase, args, {
+        title: station?.title,
+      });
+  }
   // What a user is asked to allow is shown whole (see `commandTarget`).
   const trimEnv = resolved !== 'proposed';
   const codeModeTarget =
@@ -1116,4 +1192,34 @@ export function callLabel(
     }`;
   }
   return `${verb} ${formatToolName(toolName)}`;
+}
+
+/**
+ * The other MCP server a call belongs to, as a person would name it
+ * ("GitHub"), for the chip beside its row. Station's own tools and engine
+ * built-ins have none.
+ */
+export function toolCallServerLabel(
+  toolName: string | undefined,
+  server?: unknown,
+  /** The engine's own name for the server (`MessagePart.toolServerTitle`). */
+  serverTitle?: unknown,
+): string | undefined {
+  const external = externalToolOf(toolName, server);
+  if (!external) return undefined;
+  const title = typeof serverTitle === 'string' ? displayText(serverTitle) : '';
+  return title
+    ? truncateDisplay(title, 32)
+    : externalServerLabel(external.server);
+}
+
+/** What an engine built-in call does ("plan", "web-fetch"), if it is one. */
+export function engineToolActivityOf(
+  toolName: string | undefined,
+  server?: unknown,
+  /** The call's arguments: some built-ins are worded only for some calls
+   * (an `http_request` that reads, not one that deletes). */
+  args?: unknown,
+): EngineToolActivity | undefined {
+  return engineToolPhrase(toolName, 'done', { server, args })?.activity;
 }

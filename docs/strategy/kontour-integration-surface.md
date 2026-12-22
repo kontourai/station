@@ -226,6 +226,14 @@ with Flow 6.0.0. The GitHub Task updates preview loads
 Station requires a single command for a status label change and checks
 the resulting label on the issue.*
 
+*Version note (2026-12-17). Station pins `@kontourai/flow-agents@11.5.0`
+with Flow 6.0.0. The [Project inspection preview](../user/settings.md#open-factory)
+loads `./open-factory-inspection` on demand. Station shows the repository's
+requested access and workflow without granting access or running any stages.
+The separate [rehearsal preview](../user/settings.md#factory-runs-rehearsal)
+loads `./open-factory-plan` on an authorized request. Station enforces its
+read-only host limits and operator gates. The host runs no model.*
+
 - Four policy classes as canonical scripts under `scripts/hooks/`: `workflow-steering.js` (non-blocking context injection), `quality-gate.js` (post-write lint/format), `stop-goal-fit.js` (blocking with `FLOW_AGENTS_GOAL_FIT_STRICT=true`), `config-protection.js` (blocking on protected config writes).
 - Two invocation forms; **Form 2 (native import) is Station's path**: `const {run} = require('.../config-protection.js'); run(rawJson, {truncated, maxStdin})` → string or `{exitCode, stderr?, stdout?}`. The Strands TS adapter (`integrations/strands-ts/src/policy.ts`, `PolicyGate.checkToolCall`) is the reference for native embedding with fail-open fallback.
 - Adapter contract: event wiring (host events → hooks), adapter wrapper (host payload → canonical payload, exit code → host response), telemetry wrapper, install script. Env contract: `FLOW_AGENTS_HOOK_RUNTIME`, `SA_HOOK_PROFILE` (`minimal|standard|strict`), `SA_DISABLED_HOOKS`.

@@ -13,36 +13,292 @@
  * those hooks into its native lifecycle system. Adding a new framework means
  * implementing the hook wiring, not reimplementing business logic.
  */
+import type { LanguageModelV3 } from '@ai-sdk/provider';
 import type {
   AgentDelegationContext,
   AgentSpec,
 } from '@kontourai/station-contracts/agent';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import type { FleetRoutingReceiptEnvelope } from '@kontourai/station-contracts/fleet-routing-receipt';
+import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import type {
   ConnectionReadinessEvidence,
   ProviderConnectionConfig,
 } from '@kontourai/station-contracts/tool';
+import type {
+  MCPConnection,
+  MCPLocalConnectionCustody,
+} from '@kontourai/station-shared/mcp';
+import type { UIMessage } from 'ai';
 import type { FleetCandidateResolution } from '../services/inference/fleet-candidate-service.js';
 import type { EventStore } from '../services/orchestration/event-store.js';
-import type { MCPToolLoaderProvenance } from '../services/orchestration/mcp-tool-provenance.js';
+import type {
+  MCPToolLoaderProvenance,
+  MCPToolProvenanceGeneration,
+} from '../services/orchestration/mcp-tool-provenance.js';
 import type { PluginActivationSession } from '../services/plugins/plugin-activation-composition.js';
+import type { IntegrationSecretResolver } from '../services/secrets/secret-binding-administration.js';
 import type { Logger } from '../utils/logger.js';
+import type { StationTemplatePrompt } from './agents/runtime-template-variables.js';
 import type { UnsealedFleetRoutingEnvelope } from './conversation/fleet-routing-envelope.js';
 
 // ── Stream Events ──────────────────────────────────────
 
-/**
- * Framework-agnostic stream chunk.
+/*
+ * Station's stream events (#6653).
  *
- * Intentionally mirrors Vercel AI SDK's TextStreamPart shape so the existing
- * streaming pipeline (handlers, SSE output) works unchanged. The framework
- * adapter maps its native events INTO this format.
+ * `IStreamChunk` is what an `IAgent`'s `fullStream` yields and what the
+ * streaming pipeline (`runtime/streaming/handlers/`), the durable owner, the
+ * recovery path and the `/chat` SSE writer read. It is Station's own union,
+ * not a copy of any engine's: each adapter maps its native events into it
+ * (`voltagent-adapter.ts` from the AI SDK's `TextStreamPart`,
+ * `strands-stream-events.ts` from Strands' `AgentStreamEvent`), and a
+ * compile-time check in the VoltAgent adapter fails when an AI SDK part no
+ * longer fits the variant Station types it as.
+ *
+ * The variants below are exactly the events something in Station reads by
+ * type. Each lists only the fields a consumer reads or a producer is known
+ * to set; a field some producer omits is optional. Reading a field a variant
+ * does not declare is a type error, so a new consumer must add the field
+ * here first. `runtime/streaming/__tests__/stream-event-union.test.ts` pins
+ * the inventory.
  */
-export interface IStreamChunk {
-  type: string;
-  [key: string]: any;
+
+/** A text block opened. VoltAgent forwards the model's; Strands synthesizes one. */
+export interface TextStartStreamEvent {
+  type: 'text-start';
+  id?: string;
 }
+
+/** Text the model produced. Strands deltas carry no `id`. */
+export interface TextDeltaStreamEvent {
+  type: 'text-delta';
+  id?: string;
+  text: string;
+}
+
+/** A text block closed. */
+export interface TextEndStreamEvent {
+  type: 'text-end';
+  id?: string;
+}
+
+/** A reasoning block opened (an engine's, or `ReasoningHandler`'s from `<thinking>`). */
+export interface ReasoningStartStreamEvent {
+  type: 'reasoning-start';
+  id?: string;
+}
+
+/** Reasoning text. Strands deltas carry no `id`. */
+export interface ReasoningDeltaStreamEvent {
+  type: 'reasoning-delta';
+  id?: string;
+  text: string;
+}
+
+/**
+ * A reasoning block closed. `MetadataHandler` reports `text` when present;
+ * no current producer sets it.
+ */
+export interface ReasoningEndStreamEvent {
+  type: 'reasoning-end';
+  id?: string;
+  text?: string;
+}
+
+/**
+ * The model called a tool. Strands reports `input` as `{}` (its tool-start
+ * event precedes the arguments); `ToolCallHandler` adds `server` and `tool`
+ * parsed from `toolName`.
+ */
+export interface ToolCallStreamEvent {
+  type: 'tool-call';
+  toolCallId: string;
+  toolName: string;
+  input: unknown;
+  server?: string | null;
+  tool?: string;
+}
+
+/**
+ * A tool call's outcome. `error` is the safe, adapter-chosen text
+ * ({@link GENERIC_TOOL_FAILURE_MESSAGE} unless the denial reason is
+ * Station-composed); `policyDenied` is archive#3091's badge. Strands results
+ * carry no `toolName` and may carry no `toolCallId`. `status` is read by
+ * `MetadataHandler`, though neither engine sets it today.
+ */
+export interface ToolResultStreamEvent {
+  type: 'tool-result';
+  toolCallId?: string;
+  toolName?: string;
+  output?: unknown;
+  error?: string;
+  policyDenied?: true;
+  status?: 'success' | 'error';
+}
+
+/** A model step began. SSE writes only its `type`; Strands sets `id: '0'`. */
+export interface StartStepStreamEvent {
+  type: 'start-step';
+  id?: string;
+}
+
+/** A model step ended. SSE writes only its `type`; Strands sets `id: '0'`. */
+export interface FinishStepStreamEvent {
+  type: 'finish-step';
+  id?: string;
+}
+
+/**
+ * The finish reasons Station names. Engines also report their own words
+ * (Strands: `end_turn`, `tool_use` and so on), which pass through unchanged:
+ * `CompletionHandler` records the value as is and the relay maps anything it
+ * does not recognize to `other`.
+ */
+export type StationFinishReason =
+  | 'stop'
+  | 'length'
+  | 'tool-calls'
+  | 'content-filter'
+  | 'error'
+  | 'other'
+  | typeof TOOL_DENIED_FINISH_REASON;
+
+/** The turn (VoltAgent) or one model message (Strands) finished. */
+export interface FinishStreamEvent {
+  type: 'finish';
+  // `string & {}` keeps the named reasons visible while admitting an engine's own.
+  finishReason?: StationFinishReason | (string & {});
+}
+
+/**
+ * An engine-reported failure. VoltAgent emits it for a model error after
+ * output started; Strands throws instead. `error` is the raw cause and never
+ * reaches SSE (`streamErrorPartCause`).
+ */
+export interface ErrorStreamEvent {
+  type: 'error';
+  error?: unknown;
+}
+
+/**
+ * Token usage for one Strands model message. VoltAgent reports usage only on
+ * the `usage` result promise. Still written to SSE, so it stays a stream
+ * event until a slice removes it from the wire deliberately.
+ */
+export interface UsageStreamEvent {
+  type: 'usage';
+  promptTokens?: number;
+  completionTokens?: number;
+}
+
+/**
+ * Station asks the person to approve a tool call (`stream-orchestrator.ts`
+ * injects it). The type string is the same as the AI SDK's own approval
+ * part, whose shape differs; neither engine forwards that part, because
+ * Station tools never set `needsApproval`.
+ */
+export interface ToolApprovalRequestStreamEvent {
+  type: 'tool-approval-request';
+  approvalId: string;
+  allowedDecisions: readonly AllowedApprovalDecision[];
+  toolName: string;
+  server?: string | null;
+  tool?: string;
+  toolDescription?: string;
+  guardianReason?: string;
+  toolArgs?: unknown;
+  purpose?: string;
+}
+
+/** A tool server asks the person for structured input (#3284). */
+export interface McpElicitationRequestStreamEvent {
+  type: 'mcp-elicitation-request';
+  approvalId: string;
+  inputRequest: unknown;
+}
+
+/** The engine events Station reads by type. */
+export type EngineStreamEvent =
+  | TextStartStreamEvent
+  | TextDeltaStreamEvent
+  | TextEndStreamEvent
+  | ReasoningStartStreamEvent
+  | ReasoningDeltaStreamEvent
+  | ReasoningEndStreamEvent
+  | ToolCallStreamEvent
+  | ToolResultStreamEvent
+  | StartStepStreamEvent
+  | FinishStepStreamEvent
+  | FinishStreamEvent
+  | ErrorStreamEvent
+  | UsageStreamEvent;
+
+/** Events Station itself injects into a running stream. */
+export type StationInjectedStreamEvent =
+  | ToolApprovalRequestStreamEvent
+  | McpElicitationRequestStreamEvent;
+
+/** Every event a Station consumer reads by type. */
+export type StationStreamEvent = EngineStreamEvent | StationInjectedStreamEvent;
+
+/**
+ * Engine events no Station consumer reads by type. They still reach SSE
+ * clients unchanged; dropping any of them from the wire is a behavior change
+ * for a later slice, after checking `src-ui` and the SDK for readers.
+ * `tool-call-delta` is Strands' (an AI SDK 4 name); `input-guardrail-blocked`
+ * is VoltAgent's.
+ */
+export const PASSTHROUGH_STREAM_CHUNK_TYPES = [
+  'start',
+  'tool-input-start',
+  'tool-input-delta',
+  'tool-input-end',
+  'tool-error',
+  'tool-output-denied',
+  'source',
+  'file',
+  'abort',
+  'raw',
+  'input-guardrail-blocked',
+  'tool-call-delta',
+] as const;
+
+export type PassthroughStreamChunkType =
+  (typeof PASSTHROUGH_STREAM_CHUNK_TYPES)[number];
+
+/** An event forwarded to SSE without any consumer reading its fields. */
+export interface PassthroughStreamChunk {
+  type: PassthroughStreamChunkType;
+  [key: string]: unknown;
+}
+
+/** One chunk of an `IAgent`'s `fullStream`. */
+export type IStreamChunk = StationStreamEvent | PassthroughStreamChunk;
+
+/**
+ * The `type` of every part in an engine's native stream union `P` that does
+ * not enter `IStreamChunk` unchanged: a part Station types by name whose
+ * shape no longer fits that variant, or a part name that is neither typed
+ * nor listed in {@link PASSTHROUGH_STREAM_CHUNK_TYPES}. `never` when the
+ * engine's parts all fit. An adapter that forwards its native parts without
+ * mapping them (VoltAgent) requires this to be `never` at the cast.
+ *
+ * `tool-approval-request` is exempt: the AI SDK's part of that name has a
+ * different shape from Station's injected event, and neither engine forwards
+ * it because Station tools never set `needsApproval`.
+ */
+export type UnmappedStreamParts<P> = P extends { type: infer T extends string }
+  ? T extends StationStreamEvent['type']
+    ? T extends ToolApprovalRequestStreamEvent['type']
+      ? never
+      : P extends Extract<StationStreamEvent, { type: T }>
+        ? never
+        : T
+    : T extends PassthroughStreamChunkType
+      ? never
+      : T
+  : never;
 
 /**
  * archive#3113: the single fixed message either engine adapter substitutes
@@ -103,6 +359,11 @@ interface IConversation {
   metadata?: Record<string, any>;
 }
 
+/**
+ * The conversation memory an `IAgent` exposes (`getMemory()`): a smaller view
+ * of Station's storage contract (`ConversationMemoryStorage`), with the same
+ * message shape. `durableStationMemory` adapts storage to it.
+ */
 export interface IMemory {
   getConversation(id: string): Promise<IConversation | null>;
   createConversation(opts: {
@@ -110,17 +371,20 @@ export interface IMemory {
     resourceId: string;
     userId: string;
     title?: string;
-    metadata?: any;
+    metadata?: Record<string, unknown>;
   }): Promise<IConversation>;
   getConversations(resourceId: string): Promise<IConversation[]>;
-  getMessages(userId: string, conversationId: string): Promise<any[]>;
+  getMessages(userId: string, conversationId: string): Promise<UIMessage[]>;
   addMessage(
-    msg: any,
+    message: UIMessage,
     userId: string,
     conversationId: string,
-    metadata?: any,
+    context?: MemoryOperationContext,
   ): Promise<void>;
-  updateConversation(id: string, updates: any): Promise<void>;
+  updateConversation(
+    id: string,
+    updates: Parameters<ConversationMemoryStorage['updateConversation']>[1],
+  ): Promise<void>;
   clearMessages(userId: string, conversationId?: string): Promise<void>;
   removeLastMessage?(userId: string, conversationId: string): Promise<void>;
 }
@@ -496,9 +760,9 @@ export interface DispatchFleetRouting {
 export interface AgentCreationConfig {
   appConfig: AppConfig;
   projectHomeDir: string;
-  usageAggregator?: any;
-  modelCatalog?: any;
-  approvalRegistry?: any;
+  usageAggregator?: import('../analytics/usage-aggregator.js').UsageAggregator;
+  modelCatalog?: BedrockModelCatalog;
+  approvalRegistry?: ApprovalRegistry;
   listProviderConnections?: () => ProviderConnectionConfig[];
   /** Live connection evidence for Dispatch candidate grading. */
   dispatchEvidenceSource?: DispatchEvidenceSource;
@@ -510,26 +774,101 @@ export interface AgentCreationConfig {
   hooks?: IAgentHooks;
 }
 
+/** The runtime state and services an engine needs to build a registered Agent. */
+export interface AgentCreationOptions {
+  processedPrompt: string | (() => string);
+  templatePrompt?: StationTemplatePrompt;
+  memoryAdapter: FileMemoryAdapter;
+  configLoader: ConfigLoader;
+  mcpConfigs: Map<string, MCPConnection>;
+  mcpCustody: MCPLocalConnectionCustody;
+  mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>;
+  integrationMetadata: Map<
+    string,
+    { type: string; transport?: string; toolCount?: number }
+  >;
+  toolNameMapping: Map<
+    string,
+    {
+      original: string;
+      normalized: string;
+      server: string | null;
+      tool: string;
+    }
+  >;
+  toolNameReverseMapping: Map<string, string>;
+  mcpToolProvenanceGeneration?: MCPToolProvenanceGeneration;
+  approvalRegistry: ApprovalRegistry;
+  agentFixedTokens: Map<
+    string,
+    { systemPromptTokens: number; mcpServerTokens: number }
+  >;
+  memoryAdapters: Map<string, FileMemoryAdapter>;
+  logger: any;
+  /** Actually-bound Station listener port used in OAuth redirect registration. */
+  serverPort: number;
+  guardTools?: (tools: ITool[]) => ITool[];
+  runtimeOwnedStation?: boolean;
+  /** Runtime-composed only; never exposed through ToolDef/configuration. */
+  integrationSecretResolver?: IntegrationSecretResolver;
+}
+
+/** What loading an Agent's tools reads from {@link AgentCreationOptions}. */
+export type AgentToolLoadOptions = Pick<
+  AgentCreationOptions,
+  | 'configLoader'
+  | 'mcpConfigs'
+  | 'mcpCustody'
+  | 'mcpConnectionStatus'
+  | 'integrationMetadata'
+  | 'toolNameMapping'
+  | 'toolNameReverseMapping'
+  | 'mcpToolProvenanceGeneration'
+  | 'integrationSecretResolver'
+  | 'logger'
+  | 'serverPort'
+  | 'runtimeOwnedStation'
+>;
+
 export interface AgentBundle {
   agent: IAgent;
   tools: ITool[];
-  memoryAdapter: any; // FileMemoryAdapter
+  memoryAdapter: FileMemoryAdapter;
   fixedTokens: { systemPromptTokens: number; mcpServerTokens: number };
 }
+
+/**
+ * A model an engine runs on. Station's model contract is the AI SDK provider
+ * specification, so every engine accepts a `LanguageModelV3`. An engine may
+ * instead hand back its own wrapper around one (Strands: `VercelModel`, or
+ * its native `BedrockModel`); that wrapper is opaque outside the adapter, and
+ * a caller only passes it back to the same framework's `createTempAgent`.
+ */
+export type EngineModel = LanguageModelV3 | EngineOwnedModel;
+
+/** An engine's own model object. Only the adapter that created it reads it. */
+export type EngineOwnedModel = object;
 
 export interface IAgentFramework {
   createAgent(
     slug: string,
     spec: AgentSpec,
     config: AgentCreationConfig,
-    opts: any, // Framework-specific options
+    opts: AgentCreationOptions,
   ): Promise<AgentBundle>;
   destroyAgent(slug: string): Promise<void>;
-  loadTools(slug: string, spec: AgentSpec, opts: any): Promise<ITool[]>;
+  loadTools(
+    slug: string,
+    spec: AgentSpec,
+    opts: AgentToolLoadOptions,
+  ): Promise<ITool[]>;
   shutdown(): Promise<void>;
 
-  /** Create a model provider instance for the given spec */
-  createModel(spec: AgentSpec, config: AgentCreationConfig): Promise<any>;
+  /** Create the model the given spec runs on */
+  createModel(
+    spec: AgentSpec,
+    config: AgentCreationConfig,
+  ): Promise<EngineModel>;
 
   /** Create a lightweight agent for one-shot invocations (no persistence) */
   createTempAgent(opts: {
@@ -546,8 +885,8 @@ export interface IAgentFramework {
     agentId?: string;
     name: string;
     instructions: string | (() => string);
-    templatePrompt?: import('./agents/runtime-template-variables.js').StationTemplatePrompt;
-    model: any;
+    templatePrompt?: StationTemplatePrompt;
+    model: EngineModel;
     tools?: ITool[];
     maxSteps?: number;
     /**
@@ -556,7 +895,7 @@ export interface IAgentFramework {
      * framework's own in-process default, which is what left Model-connection
      * agents with no conversation history at all (archive#914).
      */
-    memoryAdapter?: StorageAdapter;
+    memoryAdapter?: ConversationMemoryStorage;
     /**
      * archive#1834: the shared beforeToolCall gate for this agent's tools.
      * Any temp agent given tools MUST also be given hooks — omitting them
@@ -574,9 +913,12 @@ export interface IAgentFramework {
 // Shared state passed to extracted route modules so they can
 // access runtime internals without importing StationRuntime.
 
-import type { StorageAdapter, Tool } from '@voltagent/core';
 import type { FileMemoryAdapter } from '../adapters/file/memory-adapter.js';
 import type { ConfigLoader } from '../domain/config-loader.js';
+import type {
+  ConversationMemoryStorage,
+  MemoryOperationContext,
+} from '../domain/conversation-memory-storage.js';
 import type { IStorageAdapter } from '../domain/storage-adapter.js';
 import type { BedrockModelCatalog } from '../providers/llm/bedrock-models.js';
 import type { ACPManager } from '../services/acp/acp-bridge.js';
@@ -651,7 +993,7 @@ export interface RuntimeContext {
   // Maps
   activeAgents: Map<string, any>;
   agentSpecs: Map<string, AgentSpec>;
-  agentTools: Map<string, Tool<any>[]>;
+  agentTools: Map<string, ITool[]>;
   memoryAdapters: Map<string, FileMemoryAdapter>;
   mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>;
   integrationMetadata: Map<
@@ -668,7 +1010,7 @@ export interface RuntimeContext {
     }
   >;
   toolNameReverseMapping: Map<string, string>;
-  globalToolRegistry: Map<string, Tool<any>>;
+  globalToolRegistry: Map<string, ITool>;
   agentFixedTokens: Map<
     string,
     { systemPromptTokens: number; mcpServerTokens: number }

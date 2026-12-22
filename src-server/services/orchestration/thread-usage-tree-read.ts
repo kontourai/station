@@ -33,10 +33,16 @@ import { usageReceiptsForEventRow } from './session-transcript-reads.js';
  * conversation in it. A tree past this is refused, never cut: a cut total
  * would read as complete.
  */
-const THREAD_USAGE_TREE_MAX_USAGE_EVENTS = 5_000;
+export const THREAD_USAGE_TREE_MAX_USAGE_EVENTS = 5_000;
 
 export interface ThreadUsageTreeReadDeps {
   stationId: string;
+  /**
+   * The usage-observation bound; {@link THREAD_USAGE_TREE_MAX_USAGE_EVENTS}
+   * when absent. Injectable so the bound itself can be proven at a small
+   * scale (#4492); the service reads with the default.
+   */
+  maxUsageEvents?: number;
   /**
    * The conversation read rule: every session in its lineage readable, so a
    * tree never discloses part of a conversation.
@@ -81,6 +87,7 @@ export interface ThreadUsageTreeReadDeps {
         provider?: string;
         title?: string;
         pairedStation: boolean;
+        stationName?: string;
       }
     | undefined;
   describeConversation: (threadIds: readonly string[]) => {
@@ -201,6 +208,8 @@ export function readThreadUsageTree(
 ): ThreadUsageTreeReadOutcome {
   if (!deps.canReadConversation(conversationId, authority))
     return { status: 'not-found' };
+  const maxUsageEvents =
+    deps.maxUsageEvents ?? THREAD_USAGE_TREE_MAX_USAGE_EVENTS;
   let nodes = 0;
   let usageEvents = 0;
   const visited = new Set<string>();
@@ -224,17 +233,14 @@ export function readThreadUsageTree(
     countNodes(1);
     const threadIds = [...new Set([id, ...deps.conversationThreadIds(id)])];
     for (const threadId of threadIds) visited.add(threadId);
-    const remaining = THREAD_USAGE_TREE_MAX_USAGE_EVENTS - usageEvents;
+    const remaining = maxUsageEvents - usageEvents;
     const rows = deps.listUsageReceiptEventsForThreads(
       threadIds,
       remaining + 1,
     );
     usageEvents += rows.length;
-    if (usageEvents > THREAD_USAGE_TREE_MAX_USAGE_EVENTS)
-      throw new TreeTooLarge(
-        'usage-events',
-        THREAD_USAGE_TREE_MAX_USAGE_EVENTS,
-      );
+    if (usageEvents > maxUsageEvents)
+      throw new TreeTooLarge('usage-events', maxUsageEvents);
     const receipts = rows.flatMap((row) =>
       usageReceiptsForEventRow(row, deps.stationId),
     );
@@ -304,6 +310,7 @@ export function readThreadUsageTree(
           countNodes(1);
           owner.source.delegates.push({
             location: 'paired-station',
+            stationName: delegate.stationName,
             item: delegate.item,
             ...(delegate.provider ? { provider: delegate.provider } : {}),
           });

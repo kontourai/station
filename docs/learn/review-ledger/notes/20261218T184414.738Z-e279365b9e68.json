@@ -1,0 +1,7 @@
+{
+  "revision": "88d7bff47b30b581bc1f64cb55a2d43409bceb61",
+
+  "notes": [
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked after GuestAnswerReview.tsx moved to sharedAnswerReviewQueryKey and the GuestTaskAgent test refetches ['shared-answer-review']. The quote, reply, resolve, feedback and roles rows describe unchanged behavior; only the cache key name changed.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/account/GuestAnswerReview.tsx","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]}
+  ]
+}

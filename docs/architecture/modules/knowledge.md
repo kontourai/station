@@ -40,7 +40,7 @@ resolution and the response guard checks it at release. Project tool detection
 adds Knowledge tools when an enabled S3 source exists, preserving Agent tool
 restrictions. S3 data tools are omitted when the default-off server flag is
 unset. [Routes](../../../src-server/routes/projects/project-s3-source-routes.ts)
-and [Sources UI](../../../src-ui/src/views/project-settings/ProjectS3Sources.tsx)
+and [S3 prefixes panel](../../../src-ui/src/views/project-settings/ProjectS3Sources.tsx)
 own selection and live object reads. Local SDK fixtures do not qualify AWS.
 
 The [document import service](../../../src-server/services/knowledge/knowledge-document-import-service.ts)
@@ -50,7 +50,7 @@ identities after lost acknowledgements, and requires explicit uncertain retry.
 The [routes](../../../src-server/routes/knowledge/knowledge-document-import-routes.ts)
 bind current operator authority; shared file transactions recheck that scope
 after lock waits and before publication, including receipt-read repairs. The
-[Sources UI](../../../src-ui/src/views/project-settings/ProjectDocumentImport.tsx)
+[Knowledge libraries panel](../../../src-ui/src/views/project-settings/ProjectDocumentImport.tsx)
 previews files and retains per-request browser recovery pointers scoped to the
 endpoint, account and Project. No import implicitly rebuilds the retrieval index.
 
@@ -87,14 +87,17 @@ the cached adapter. File storage registers newly allocated root IDs
 with create-only conflict checks; concurrent providers cannot overwrite a registered
 root. Exact disconnect compares the observed root inside the registry mutation and
 refuses a changed incarnation. Neither removal form deletes source files. There is
-no atomic replacement operation exposed by this interface. Project Settings Sources
+no atomic replacement operation exposed by this interface. The Project Files tab
 composes repository repair and knowledge registration through scoped SDK requests. New Project
 roots carry the server-resolved Project ID; member reads and automatic tool
 delivery match that ID. Legacy unbound roots require an explicit operator
 attachment, guarded by exact registry comparison, before joining that Project.
 New managed paths use Project IDs so a replacement slug cannot reuse its
-predecessor's default storage. Legacy upload/migration stays in Project knowledge;
-Sources owns registration and attachment.
+predecessor's default storage. The Knowledge section owns legacy upload and migration.
+Knowledge libraries owns registration, attachment and document import.
+The Rules & Steering editor reads the body of `project-rules.md` in the rules
+namespace by ID and updates that document in place. It creates the file only
+when absent and leaves other rules documents intact.
 
 An internally registered author-private root carries its owner in the registry
 and root identity. In personal mode, root and record reads admit that owner or
@@ -308,7 +311,8 @@ admits only an exact target approved by its constructor-captured host policy, re
 before file access and before returning content. Caller-supplied booleans,
 principal-shaped objects, localhost, and registry membership do not confer access. The
 runtime captures a personal-root policy requiring a real middleware-bound local-operator
-Request: an internal principal or a credential with home possession. It also requires
+Request: an internal principal, a credential with home possession, or a device
+credential with current owner-device standing. It also requires
 personal runtime/request context, current credentials and route scope, an exact route
 target, and the matching registered root incarnation. The source-observation GET and SDK
 query feed the Memory record browser's optional host action and source-only dialog. No
@@ -373,7 +377,8 @@ precondition, never authority. Guarded release and SDK cache keys also bind the
 Project incarnation and host authority.
 
 The [mounted panel](../../../src-ui/src/views/learning-review/LearningReviewPanel.tsx)
-is an off-by-default personal POSIX preview in Sources. It retains explicit
+is an off-by-default personal POSIX preview under Project Files → Folder and
+repositories. It retains explicit
 unsupported, restricted, unavailable, corrupt and not-captured states, and exact
 owner receipt references. Approval does not imply activation; activation
 registers guidance, rather than installing or deploying an asset. Empty effect
@@ -430,6 +435,7 @@ transcription deadline; other terminal failures remain terminal.
 [MCP reads](../../../src-server/tools/station-control-walkthrough-tools.ts) share
 HTTP fetchers. MCP reads images in bounded pages. The Activity operation row
 shows import progress and reopens the Project. Task Browser clips use the
-separate Task-scoped store and Review player described below.
+separate Task-scoped store and Review player described under
+[TaskReviewThreads](work-and-projects.md#taskreviewthreads).
 See the [guide](../../guides/walkthroughs.md#verification-limits) for evidence owners
 and explicit recognition, hosted and publication limits.

@@ -3,6 +3,7 @@ import SwiftRs
 import Tauri
 import UIKit
 import UniformTypeIdentifiers
+import WebKit
 
 /// The chat-attachment contract's bounds
 /// (`packages/contracts/src/chat-attachment.ts`), pinned there by
@@ -13,6 +14,12 @@ let maxTotalImageBytes = 15 * 1024 * 1024
 let maxImageNameLength = 160
 
 private struct IntakeRefused: Error { let message: String }
+
+/// A missing or unusable `label` shows the fallback title (`SelectionCite.label`).
+private struct CiteAvailabilityArgs: Decodable {
+  let available: Bool
+  let label: String?
+}
 
 /// The admitted representations, in preference order, with the MIME type and
 /// extension each is delivered as. HEIC, TIFF and other types are not
@@ -43,6 +50,21 @@ func sniffImageMimeType(_ data: Data) -> String? {
 /// iOS Share Extension lands; the native host reports `image-share-intake`
 /// disabled on iOS, so the web layer does not call it in practice.
 class MediaIntakePlugin: Plugin {
+  override func load(webview: WKWebView) {
+    SelectionCite.install(on: webview)
+  }
+
+  /// Whether the page's current selection is citable; see `SelectionCite`.
+  /// The ACL admits only the bundled app origin. Malformed arguments hide
+  /// Cite and still fail the call.
+  @objc public func setCiteAvailable(_ invoke: Invoke) {
+    let args = try? invoke.parseArgs(CiteAvailabilityArgs.self)
+    DispatchQueue.main.async {
+      SelectionCite.setAvailable(args?.available == true, label: args?.label)
+      if args == nil { invoke.reject("Cite availability must be a boolean.") } else { invoke.resolve() }
+    }
+  }
+
   @objc public func takeSharedImages(_ invoke: Invoke) {
     invoke.resolve(["files": []])
   }

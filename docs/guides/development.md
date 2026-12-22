@@ -773,7 +773,7 @@ when mount namespaces do not share the default temporary directory. This bounds
 these script entry points, not arbitrary commands or direct Biome invocations.
 
 
-The pinned MCP client 2.4.0 patch adds a spawn callback at the physical process
+The pinned MCP client 2.5.0 patch adds a spawn callback at the physical process
 boundary. Its protocol-negotiation sibling inherits that callback, so probe and
 session processes each own a fresh scope. Retain the patch until the upstream
 client supports equivalent process ownership across negotiation and session
@@ -1378,8 +1378,8 @@ replaces a deleted file or a file replaces the parent directory of a deleted
 child. Readiness keeps those deletions in scope for boundary checks and
 continues scanning new or modified files for content rules.
 
-`npm run ci:fast` runs affected tests
-against `STATION_CI_FAST_BASE` first, then fixed runtime, lockfile, workflow,
+`npm run ci:fast` runs the state-primitives ratchet first, then affected
+tests against `STATION_CI_FAST_BASE`, then fixed runtime, lockfile, workflow,
 evidence-check registration, generated-output, documentation,
 verification-policy, lint, governance and typecheck invariants. It is not
 the full static/build chain or full Vitest corpus.
@@ -1454,7 +1454,10 @@ npm run ui:first-paint -- <base-worktree>/dist-ui-first-paint dist-ui-first-pain
 If a feature needs more JavaScript before Home paints, explain the increase
 in its PR and get the owner's approval. A designated maintainer applies
 `first-paint-approved`, and a designated maintainer submits an approving
-review on the current PR head. The single-PR queue check verifies that head
+review on the current PR head. GitHub refuses an author's own approving
+review, so a designated maintainer may instead comment
+`first-paint-approved <full head SHA>` on the PR; that comment approves only
+the head it names. The single-PR queue check verifies that head
 against GitHub's queue entry and checks the latest review state per reviewer.
 If approval arrived after a failed PR check, rerun the complete PR CI run
 once so its trusted admission job can read the updated review and label.
@@ -1543,6 +1546,14 @@ Pushes that touch orchestration transfer inputs run the transfer gate from
 for baseline preparation and the slow-hardware override. Do not `--no-verify`
 past it: no required CI check re-runs it.
 
+Git holds its connection to the remote open while the hook runs. When the
+hook's checks wait several minutes for a heavy-check slot, GitHub can close an
+SSH connection before git sends anything, and the push fails after every check
+passed. Push again without changing anything: the hook recorded the pass for
+those exact refs and that clean checkout, and does not repeat the checks. See
+[the recorded pass](testing.md#pre-push-orchestration-transfer-gate) for what
+invalidates the record and how to avoid the wait.
+
 ## Observability
 
 Every runtime feature should include OpenTelemetry instrumentation unless the plan explicitly explains why telemetry is not applicable. Add instruments in `src-server/telemetry/metrics.ts` using the existing `station.<domain>.<metric>` naming pattern.
@@ -1594,7 +1605,7 @@ Its `kind` says what happened:
 | `scroll` | A scroll event, labelled `programmatic` when it lands on the transcript list's own last write, otherwise `reader`. The virtualizer's own scroll writes are not noted, so they read as `reader`. |
 | `layout-shift` | A Chromium layout-shift entry and the rows or elements it names as sources. A chat switch does not record the browser's buffered entries twice. |
 | `rows`, `sibling` | Rows mounted or removed in the transcript, and elements added beside it in the chat body. |
-| `phase` | A named step: `pin-layout`, `pin-raf`, `content-repin`, `content-reanchor`, `clamp-repin`, `older-request`, `older-commit`, `scroll-to-bottom-*`, `turn-jump`, `virtualizer-*`, `dock-loading`, `lazy-chunk-resolved`, `markdown-renderer-resolved`, and `highlight-applied`. |
+| `phase` | A named step: `pin-layout`, `pin-raf`, `content-repin`, `settled-repin`, `content-reanchor`, `clamp-repin`, `older-request`, `older-commit`, `scroll-to-bottom-*`, `turn-jump`, `virtualizer-*`, `dock-loading`, `lazy-chunk-resolved`, `markdown-renderer-resolved`, and `highlight-applied`. |
 
 Records name elements without user content. A row appears as its role and a
 one-way hash of its key, because a row key can embed message text. Other

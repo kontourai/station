@@ -1,8 +1,8 @@
+import type { LayoutMetadata } from '@kontourai/station-contracts/layout';
 import {
   useAddProjectLayoutFromPluginMutation,
   useDeletePersonalLayoutMutation,
   usePersonalAppOrderCapability,
-  usePersonalLayoutsQuery,
   usePluginsQuery,
   usePromotePersonalLayoutMutation,
   useReorderPersonalLayoutsMutation,
@@ -11,62 +11,24 @@ import {
 import type { PointerEvent, ReactNode, RefObject } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { boardPath } from '../../app-shell/board-route';
-import { resolveViewFromPath } from '../../app-shell/routing';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
-import { useOnline, useOnReconnect } from '../../hooks/useOnline';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { regionLabel } from '../../regions/region-model';
 import type { DockMode } from '../../types';
 import { describeStationFailure } from '../../utils/stationFailure';
-import { Button } from '../Button';
 import { DashboardGlyph } from '../icons/Glyph';
-import { LazyBoundary } from '../LazyBoundary';
-import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
-import {
-  HeldReadNote,
-  ReadFailure,
-  SkeletonBlock,
-  SkeletonList,
-  useRetainedReadFailure,
-} from '../state';
-import {
-  offerUndoableAction,
-  usePendingUndoKeys,
-} from '../undo/undoable-actions';
+import { LayoutIcon } from '../icons/LayoutIcon';
+import { offerUndoableAction } from '../undo/undoable-actions';
+import { boardUndoKey } from './ProjectSidebarApps';
 import { useSidebarPillRegions } from './pill-region-open';
 import { sidebarLayoutPaneId } from './pill-region-placement';
-import './ProjectSidebarBoards.css';
 
-const loadAppsLibrary = () =>
-  import('../../views/apps/AppsLibrary').then((module) => ({
-    default: module.AppsLibrary,
-  }));
-
-/**
- * The panel's **Boards** section (#2062; design record D3 in
- * `docs/design/shell-ownership-and-boards.md`).
- *
- * A Board is a Layout owned by a principal rather than a project — the
- * project-less place the workspace map lists after Projects. This is NOT a
- * destination-registry entry, and that is the registry's own rule rather than
- * a shortcut: `sidebar: { order }` registers a fixed PLACE (Activity is the
- * only one), while a list of records the user creates and deletes at runtime
- * is rendered here the way Projects are —
- * a `sidebar__section-label` header with a `+`, then a row per record.
- *
- * D3's section is the viewer's personal Boards first, then instance-shared
- * ones. Only the personal half exists: slice #2061 shipped `/api/me/layouts`
- * and nothing lists instance-owned Layouts — there is a `{kind:'instance'}`
- * owner in the contract and a `layouts/instance/` directory in storage, but
- * no route, no client and no caller. So this section renders the personal
- * list, and "the instance shares none" is true by construction rather than by
- * a check. No placeholder marks a shared Board: a "Shared" label on a list
- * that cannot contain one would be a label nothing derives. When the
- * instance-sharing route lands, the marking lands with it.
- */
 interface ProjectSidebarBoardsProps {
+  rows: LayoutMetadata[];
+  visibleRows: LayoutMetadata[];
+  refetch: () => Promise<unknown>;
   collapsed: boolean;
   isMobile: boolean;
   navigate: (path: string) => void;
@@ -82,9 +44,6 @@ const titleIfClipped =
     event.currentTarget.title =
       label && label.scrollWidth > label.clientWidth ? name : '';
   };
-
-/** Where the Discover row goes: Apps › Discover. */
-const DISCOVER_PATH = '/apps/discover';
 
 /** What a row can be doing instead of resting. */
 type RowMode =
@@ -118,9 +77,6 @@ function useRowMenu(
 function besideChatRegion(regions: readonly DockMode[]): DockMode {
   return regions.includes('right') ? 'right' : regions[0]!;
 }
-
-/** The General Undo identity of one of the viewer's Boards (#4688). */
-const boardUndoKey = (slug: string) => `personal-board:${slug}`;
 
 /** Where deleting the open Board leaves the viewer (#4458). */
 const HOME_PATH = '/';
@@ -197,41 +153,19 @@ function BoardRowMenu({
   );
 }
 
-export function ProjectSidebarBoards({
+export default function ProjectSidebarBoards({
+  rows,
+  visibleRows,
+  refetch,
   collapsed,
   isMobile,
   navigate,
   activePath,
   onAfterNavigate,
 }: ProjectSidebarBoardsProps) {
-  const {
-    data: boards,
-    isPending,
-    refetch,
-    error,
-    errorUpdatedAt,
-    dataUpdatedAt,
-    fetchStatus,
-  } = usePersonalLayoutsQuery();
-  // A failed read keeps its own state until Station confirms the list: the
-  // "Apps you add…" hint is for a list that answered empty, never for one
-  // that could not be read (SH-04).
-  const failure = useRetainedReadFailure(
-    { data: boards, error, errorUpdatedAt, fetchStatus },
-    { held: true },
-  );
-  // Offline with nothing held is neither empty nor loading: one "Offline" row
-  // that asks again when the connection returns.
-  const online = useOnline();
   const { projects } = useProjects();
   const [mode, setMode] = useState<RowMode>({ kind: 'rest' });
-  const [libraryTrigger, setLibraryTrigger] =
-    useState<HTMLButtonElement | null>(null);
   const surfaceFlags = useSurfaceVisibilityFlags();
-  const appsEnabled = surfaceFlags.has('apps-library');
-  // Turning the preview off closes the launcher, so turning it on again does
-  // not reopen it unasked.
-  if (!appsEnabled && libraryTrigger) setLibraryTrigger(null);
   /**
    * #5463: with Plugin apps on, a row's menu is an app's menu (`apps-02`
    * change 3): Open, Open beside chat, Add to a project as a view…, Move up,
@@ -397,20 +331,6 @@ export function ProjectSidebarBoards({
   const deleteBoard = useDeletePersonalLayoutMutation();
   const promoteBoard = usePromotePersonalLayoutMutation();
 
-  const rows = Array.isArray(boards) ? boards : [];
-  // #4688: a Board deleted or moved with Undo still pending is gone from
-  // here, while the server keeps it until the Undo window closes. Slugs are
-  // still derived from `rows`: the server still holds those addresses.
-  const pendingUndo = usePendingUndoKeys();
-  const visibleRows = rows.filter(
-    (row) => !pendingUndo.has(boardUndoKey(row.slug)),
-  );
-  // An empty list on screen is nothing held, whether it never loaded or the
-  // last answer was `[]`: offline, the section says "Offline", not the online
-  // hint, and asks again when the connection returns.
-  const offlineNothingHeld = !online && visibleRows.length === 0;
-  useOnReconnect(() => void refetch(), offlineNothingHeld);
-
   /**
    * Delete and Move to project are deferred behind Undo. The write runs when
    * the notice closes, so Undo cancels it rather than recreating the Board.
@@ -473,11 +393,6 @@ export function ProjectSidebarBoards({
     });
   };
 
-  const openBoard = (slug: string) => {
-    navigate(boardPath(slug));
-    if (isMobile) onAfterNavigate?.();
-  };
-
   const commitRename = (slug: string, name: string) => {
     setMode({ kind: 'rest' });
     const trimmed = name.trim();
@@ -486,63 +401,8 @@ export function ProjectSidebarBoards({
     renameBoard.mutate({ layoutSlug: slug, update: { name: trimmed } });
   };
 
-  // The Discover row stands for the whole Apps page, Library included.
-  const discoverCurrent = resolveViewFromPath(activePath).type === 'apps';
-
-  const library = appsEnabled && libraryTrigger && (
-    <LazyBoundary
-      load={loadAppsLibrary}
-      pending={<SkeletonBlock label="Opening Apps" />}
-      componentProps={{
-        returnFocusTarget: libraryTrigger,
-        onClose: () => setLibraryTrigger(null),
-        onOpen: (slug) => {
-          setLibraryTrigger(null);
-          openBoard(slug);
-        },
-      }}
-    />
-  );
-
-  const content = (
+  return (
     <>
-      <div className="sidebar__section-label sidebar__section-label--boards">
-        <span className="sidebar__section-label-text">Apps</span>
-      </div>
-      {/* Discover is how apps are added. The Apps library preview keeps its one
-          entry until the Apps destination replaces it; the rail has no room
-          for a labelled button. */}
-      {appsEnabled && !collapsed && (
-        <Button
-          className="apps-library-entry"
-          onClick={(event) => setLibraryTrigger(event.currentTarget)}
-        >
-          Your apps
-        </Button>
-      )}
-      {offlineNothingHeld && boards === undefined && !collapsed && (
-        <HeldReadNote since={0} />
-      )}
-      {online && isPending && !failure && (
-        <SkeletonList count={2} iconOnly={collapsed} label="Loading apps" />
-      )}
-      {online && failure && visibleRows.length === 0 && (
-        <ReadFailure
-          thing="apps"
-          mark="glyph"
-          failure={failure}
-          onRetry={() => void refetch()}
-        />
-      )}
-      {!collapsed &&
-        online &&
-        Array.isArray(boards) &&
-        !failure &&
-        visibleRows.length === 0 && (
-          <p className="sidebar__boards-description">
-            Apps you add get their own screen here.
-          </p>
-        )}
       {visibleRows.map((board, rowIndex) => {
         const path = boardPath(board.slug);
         const isActive = activePath === path;
@@ -642,7 +502,11 @@ export function ProjectSidebarBoards({
                   }}
                 >
                   <span aria-hidden="true" className="sidebar__board-glyph">
-                    {board.icon ?? <DashboardGlyph />}
+                    {board.plugin || board.icon ? (
+                      <LayoutIcon layout={board} size={20} />
+                    ) : (
+                      <DashboardGlyph />
+                    )}
                   </span>
                   <span className="sidebar__project-name">{board.name}</span>
                 </button>
@@ -997,55 +861,6 @@ export function ProjectSidebarBoards({
           </div>
         );
       })}
-      {boards !== undefined && !collapsed && (
-        <HideableHeldReadNote
-          since={dataUpdatedAt}
-          failed={Boolean(failure?.held && visibleRows.length)}
-          warning={{
-            id: 'sidebar-apps',
-            label: 'Apps could not be refreshed',
-            facts: [failure?.detail],
-          }}
-          retrying={failure?.retrying}
-          onRefresh={failure?.retryable ? () => void refetch() : undefined}
-        />
-      )}
-      <button
-        type="button"
-        className={`sidebar__project-btn${
-          discoverCurrent ? ' sidebar__project-btn--active' : ''
-        }`}
-        aria-current={discoverCurrent ? 'page' : undefined}
-        aria-label="Discover"
-        title={collapsed ? 'Discover' : undefined}
-        onClick={() => {
-          navigate(DISCOVER_PATH);
-          if (isMobile) onAfterNavigate?.();
-        }}
-      >
-        <span aria-hidden="true" className="sidebar__board-glyph">
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-        </span>
-        <span className="sidebar__project-name">Discover</span>
-      </button>
-    </>
-  );
-  // The rail shows each app's icon and Discover in place.
-  return (
-    <>
-      {content}
-      {library}
     </>
   );
 }

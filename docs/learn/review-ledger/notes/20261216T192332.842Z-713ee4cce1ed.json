@@ -1,0 +1,13 @@
+{
+  "revision": "6520e8ac6a03d065cf7d88747f4f9d576709d029",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the Orbit pin controls against PinnedRows and useCustomizePins. The Pinned in Orbit heading groups direct workspace links, the menu reorders within that group, and the 32-pin account cap still includes Customize pins. Verified with three pins among 17 agents.","inputs":["docs/user/settings.md","src-ui/src/components/project-sidebar/PinnedRows.tsx","src-ui/src/views/customize/useCustomizePins.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the sidebar sequence with the expanded desktop and phone layouts and the collapsed rail. Pinned in Orbit appears after the first agent pin with Orbit enabled. The rail retains the accessible heading and shows a divider.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the feature preview and agent efficiency guides against the linked settings section. Grouping pins changes sidebar presentation only. The preview defaults, authority and model credit guidance still apply.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the feature preview and agent efficiency guides against the linked settings section. Grouping pins changes sidebar presentation only. The preview defaults, authority and model credit guidance still apply.","inputs":["docs/user/settings.md"]}
+  ]
+}

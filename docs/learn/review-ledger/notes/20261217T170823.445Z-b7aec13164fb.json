@@ -1,0 +1,19 @@
+{
+  "revision": "6adf475dc10b80c8d9364c6febcd4e101dcc10f8",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed Codex approval policy and reviewer against ComposerModeSheet and ApprovalModeChip. The reported reviewer and policy stay visible above the rows, the selected mode explains the engine and the comparison opens independently. Focused tests cover Unknown, Automatic and You. No change to provider enforcement or tool policy delivery.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/components/badges/ComposerModeSheet.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Updated the approval picker and timed grant description. Checked the shared sheet, draft Autopilot preview gate, current Station guard and preference acknowledgement. Chromium exercised timer selection and cancellation without changing the mode, saving and clearing against the live preference route, and Full access confirmation on desktop and phone. The send fixture captures the first request without running a provider.","inputs":["docs/design/chat-composer.md","src-ui/src/components/conversation/AutopilotPostureControl.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed spec ownership and mixed real and fixture evidence. Composer capabilities stays in product and now runs exclusively because it writes and restores a real account preference. The coverage matrix describes bucket ownership and representative journeys, with no claim that this spec runs alongside others. Manifest tests and the focused exclusive run passed.","inputs":["docs/guides/e2e-coverage-matrix.md","scripts/__tests__/e2e-manifest.test.ts","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked focus preservation and responsive modal guidance. The shared approval surface keeps the same anchor, dialog history and focus behavior with tighter header padding. Chromium checked keyboard comparison, Escape focus return, row alignment and timer targets at phone and desktop widths. No responsive contract changed.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/control-surfaces.css"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the UX-02 chat and UX-13 preferences routes and campaign evidence boundaries. The product manifest makes one composer spec exclusive for a saved preference round trip. The bucket and campaign scope stay unchanged. Focused browser results do not establish whole-app acceptance.","inputs":["docs/plans/whole-app-ux-campaign.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Compared the product execution profile change with PR_BROWSER_SMOKE_CONTRACT. Moving composer capabilities to exclusive execution in the product suite changes none of the PR smoke selections, interception boundaries or retry rules. The manifest tests passed.","inputs":["docs/testing/browser-smoke.md","scripts/__tests__/e2e-manifest.test.ts","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/user/getting-started.md","note":"Updated personal approval defaults. Traced the per-engine preference patch and clearing with null, then checked Agent and Project precedence in useStartApproval and resolveEffectiveApprovalMode. The isolated browser run saved Ask first, verified the server value and a fresh composer, then cleared it. Full access kept its explicit confirmation.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

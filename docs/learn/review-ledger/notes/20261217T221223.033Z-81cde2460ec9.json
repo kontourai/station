@@ -1,0 +1,7 @@
+{
+  "revision": "c14d6f1d20d5aca6a07044d1b8328eecfba4ede8",
+
+  "notes": [
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Checked the macOS launch denial against the approval posture design. The same workspace app runs before and after the confined attempt. Its marker proves each launch without a process-exit race. Inside Seatbelt the executable is readable, LaunchServices refuses it and the marker stays absent. This fixture change leaves the profile and the stated limits on credential custody unchanged.","inputs":["src-server/security/confinement/__tests__/seatbelt.process.test.ts"]}
+  ]
+}

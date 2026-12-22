@@ -488,6 +488,156 @@ describe('FeedbackService', () => {
   });
 });
 
+// #203: the in-memory generation belongs to one FeedbackService. Two services
+// on one store stand in for two Station processes sharing a home: B's clear,
+// re-rate or removal must hold against A's in-flight analysis.
+describe('FeedbackService analysis shared across services on one store (#203)', () => {
+  let dir: string;
+  let a: InstanceType<typeof FeedbackService>;
+  let b: InstanceType<typeof FeedbackService>;
+
+  beforeEach(() => {
+    dir = temp('feedback-shared-');
+    a = new FeedbackService(dir);
+    b = new FeedbackService(dir);
+  });
+
+  afterEach(() => {
+    a.stop();
+    b.stop();
+  });
+
+  /** Analyzes every pending rating in one reply, then the summary. */
+  const replyAll = (prompt: string, value: string) => {
+    const count = Number(/<ratings count="(\d+)">/.exec(prompt)?.[1] ?? 0);
+    return prompt.includes('JSON array')
+      ? JSON.stringify(
+          Array.from({ length: count }, (_, index) => ({
+            index: index + 1,
+            analysis: value,
+          })),
+        )
+      : JSON.stringify({ reinforce: [value], avoid: [] });
+  };
+
+  /** A's analyzer pauses on the given phase until released. */
+  function pausedAnalyzer(phase: 'mini' | 'full', value = 'stale') {
+    const entered = signal();
+    const release = signal();
+    a.setAnalyzeCallback(async (prompt) => {
+      if (prompt.includes('JSON array') === (phase === 'mini')) {
+        entered.resolve();
+        await release.promise;
+      }
+      return replyAll(prompt, value);
+    });
+    return { entered, release };
+  }
+
+  test.each(['mini', 'full'] as const)(
+    "another service's clear during the %s response is never undone",
+    async (phase) => {
+      a.rateMessage(ratingInput);
+      if (phase === 'full') {
+        // The rating is analyzed first, so the paused call is the summary.
+        a.setAnalyzeCallback(async (prompt) => modelReply(prompt, 'first'));
+        await a.runAnalysisPipeline();
+        a.rateMessage({ ...ratingInput, conversationId: 'second' });
+      }
+      const model = pausedAnalyzer(phase);
+      const pending = a.runAnalysisPipeline();
+      await model.entered.promise;
+
+      b.clearAnalysis();
+      const cleared = readFileSync(join(dir, 'feedback', 'feedback.json'));
+      model.release.resolve();
+
+      await expect(pending).resolves.toBeNull();
+      expect(readFileSync(join(dir, 'feedback', 'feedback.json'))).toEqual(
+        cleared,
+      );
+      for (const service of [a, b]) {
+        expect(service.getSummary()).toBeNull();
+        expect(service.getRatings().map((rating) => rating.analysis)).toEqual(
+          phase === 'full' ? [undefined, undefined] : [undefined],
+        );
+      }
+      // A clear does not stop analysis for good: the next run starts from the
+      // new epoch and publishes.
+      a.setAnalyzeCallback(async (prompt) => modelReply(prompt, 'fresh'));
+      await a.runAnalysisPipeline();
+      expect(b.getSummary()?.reinforce).toEqual(['fresh']);
+    },
+  );
+
+  test('a summary whose analyzed input changed in another service publishes nothing', async () => {
+    a.rateMessage(ratingInput);
+    a.rateMessage({ ...ratingInput, conversationId: 'kept' });
+    a.setAnalyzeCallback(async (prompt) => replyAll(prompt, 'first'));
+    await a.runAnalysisPipeline();
+    const prior = b.getSummary();
+    expect(prior?.analyzedCount).toBe(2);
+    // A new rating forces a fresh summary; pause A on it.
+    a.rateMessage({ ...ratingInput, conversationId: 'third' });
+    const model = pausedAnalyzer('full', 'stale');
+    const pending = a.runAnalysisPipeline();
+    await model.entered.promise;
+
+    // B withdraws one rating the paused summary was computed from.
+    expect(b.removeRating('kept', 0)).toBe(true);
+    model.release.resolve();
+    await pending;
+
+    expect(b.getSummary()).toBeNull();
+    expect(
+      b
+        .getRatings()
+        .map((rating) => rating.conversationId)
+        .sort(),
+    ).toEqual(['race', 'third']);
+  });
+
+  test('a rating another service adds during the summary keeps the summary and the rating', async () => {
+    a.rateMessage(ratingInput);
+    const model = pausedAnalyzer('full', 'current');
+    const pending = a.runAnalysisPipeline();
+    await model.entered.promise;
+
+    b.rateMessage({ ...ratingInput, conversationId: 'during' });
+    model.release.resolve();
+    await pending;
+
+    expect(b.getSummary()?.reinforce).toEqual(['current']);
+    const during = b
+      .getRatings()
+      .find((rating) => rating.conversationId === 'during');
+    expect(during).toBeDefined();
+    expect(during?.analyzedAt).toBeUndefined();
+  });
+
+  test('a legacy store without an epoch reads as epoch 0 and gains one on clear', () => {
+    a.rateMessage(ratingInput);
+    const file = join(dir, 'feedback', 'feedback.json');
+    expect(
+      JSON.parse(readFileSync(file, 'utf8')).analysisEpoch,
+    ).toBeUndefined();
+    b.clearAnalysis();
+    expect(JSON.parse(readFileSync(file, 'utf8')).analysisEpoch).toBe(1);
+    a.clearAnalysis();
+    expect(JSON.parse(readFileSync(file, 'utf8')).analysisEpoch).toBe(2);
+  });
+
+  test('a malformed epoch makes the store unavailable rather than resetting it', () => {
+    a.rateMessage(ratingInput);
+    const file = join(dir, 'feedback', 'feedback.json');
+    const data = JSON.parse(readFileSync(file, 'utf8'));
+    writeFileSync(file, JSON.stringify({ ...data, analysisEpoch: -1 }), {
+      mode: 0o600,
+    });
+    expect(() => b.getRatings()).toThrow('Feedback evidence is unavailable');
+  });
+});
+
 test('raw rating revisions remain inspectable across edits, exclude analysis/position, and explicit deletion withdraws all versions without revival', async () => {
   const root = temp('feedback-history-');
   const service = new FeedbackService(root);

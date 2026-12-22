@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/chat-continuation-state/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Before and after Chromium captures of the chat composer for #2168, #4240 and #2487, at 1440 and 390 pixels in both themes, showing the wording after an Agent moves when no next Session is authorized. Added on 2026-11-18 by commit b7f8c611e5 (PR #5222, fix(chat): report authoritative continuation state).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says no live provider, remote host or native engine startup was exercised.",
+
+  "sources": [],
+
+  "checks": []
+}

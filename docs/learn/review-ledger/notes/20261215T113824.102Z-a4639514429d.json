@@ -1,0 +1,7 @@
+{
+  "revision": "4dd1a3752c4025910b60e1964743e616df4b3f62",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked the merged work-item-provider and attention-request-instance citations against issue import source parsing and per-opening request identity. Focused identity, proposal and direct import tests passed. The separate free-claim assertion expected POSIX separators on Windows. No live GitHub import tested.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

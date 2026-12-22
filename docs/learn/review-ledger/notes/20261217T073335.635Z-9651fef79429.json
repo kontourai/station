@@ -1,0 +1,11 @@
+{
+  "revision": "d6e5007970bdca7b772a30d1f4658c75cf6c9753",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Added pullRequestWording (GitLab '!n'/merge request, otherwise '#n'/pull request). Checked every citing page: contracts.md now names it; link identity, sources, snapshots and search (settings.md still accepts #n and !n) are unchanged.","inputs":["packages/contracts/src/conversation-pull-request-links.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Added pullRequestWording (GitLab '!n'/merge request, otherwise '#n'/pull request). Checked every citing page: contracts.md now names it; link identity, sources, snapshots and search (settings.md still accepts #n and !n) are unchanged.","inputs":["packages/contracts/src/conversation-pull-request-links.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Added pullRequestWording (GitLab '!n'/merge request, otherwise '#n'/pull request). Checked every citing page: contracts.md now names it; link identity, sources, snapshots and search (settings.md still accepts #n and !n) are unchanged.","inputs":["packages/contracts/src/conversation-pull-request-links.ts"]}
+  ]
+}

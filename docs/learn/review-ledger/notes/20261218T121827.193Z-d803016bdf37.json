@@ -1,0 +1,7 @@
+{
+  "revision": "c60ca5d832769e6ec7d097b9661badf9ee49e1f6",
+
+  "notes": [
+    {"path":"docs/plans/feature-preview-review.md","note":"feature-previews.md adds the desktop-shell Desktop input activity preview, which has no config/feature-previews record and is outside this Station-wide January review; no change.","inputs":["docs/plans/feature-preview-review.md","docs/guides/feature-previews.md"]}
+  ]
+}

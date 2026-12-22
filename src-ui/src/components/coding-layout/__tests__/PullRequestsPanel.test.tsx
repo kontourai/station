@@ -10,6 +10,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   CurrentBranchPullRequestLine,
@@ -84,10 +85,12 @@ vi.mock('../PullRequestReviewPanel', () => ({
     target,
     onBack,
     focusTitleOnOpen,
+    stackContext,
   }: {
     target: { host: string; ref: string; repositoryRootHint?: string };
     onBack?: () => void;
     focusTitleOnOpen?: boolean;
+    stackContext?: ReactNode;
   }) => (
     <section
       aria-label="Pull request review"
@@ -100,6 +103,7 @@ vi.mock('../PullRequestReviewPanel', () => ({
           Back to pull requests
         </button>
       )}
+      {stackContext}
     </section>
   ),
 }));
@@ -261,6 +265,135 @@ test('filtering the rail keeps the same review mounted through a list reload', a
   );
   expect(screen.getByRole('alert')).toBeTruthy();
 });
+
+/** Mount once and re-render the same tree, as a catalog refetch does. */
+function mountToggling() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const tree = () => (
+    <QueryClientProvider client={client}>
+      <PullRequestsPanel
+        projectSlug="station"
+        activeRepoRoot="/repos/station"
+      />
+    </QueryClientProvider>
+  );
+  const rendered = render(tree());
+  return () => rendered.rerender(tree());
+}
+
+test('turning the workspace preview off keeps the open review as the whole pane, and Back still reaches the list', async () => {
+  workspacePreview = true;
+  const toggle = mountToggling();
+  fireEvent.click(
+    screen.getByRole('button', { name: /Ship repository PR actions/ }),
+  );
+  await screen.findByRole('region', { name: 'Pull request review' });
+  // On: the list stays beside the review.
+  expect(
+    screen.getByRole('navigation', { name: 'Pull request navigation' }),
+  ).toBeTruthy();
+
+  workspacePreview = false;
+  toggle();
+  const review = await screen.findByRole('region', {
+    name: 'Pull request review',
+  });
+  expect(review.textContent).toContain(
+    'Reviewing github.com #17 in /repos/station',
+  );
+  // Off: the legacy whole-pane review, with nothing orphaned beside it.
+  expect(
+    screen.queryByRole('navigation', { name: 'Pull request navigation' }),
+  ).toBeNull();
+  expect(screen.queryByRole('searchbox')).toBeNull();
+  fireEvent.click(
+    within(review).getByRole('button', { name: 'Back to pull requests' }),
+  );
+  const row = await screen.findByRole('button', {
+    name: 'Ship repository PR actions',
+  });
+  expect(document.activeElement).toBe(row);
+  expect(
+    screen.queryByRole('region', { name: 'Pull request review' }),
+  ).toBeNull();
+
+  // On again: the list, with no stale selection reopening a review.
+  workspacePreview = true;
+  toggle();
+  expect(
+    screen.getByRole('navigation', { name: 'Pull request navigation' }),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole('region', { name: 'Pull request review' }),
+  ).toBeNull();
+});
+
+test('turning the workspace preview on while a review is open keeps it, beside the list', async () => {
+  const toggle = mountToggling();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Ship repository PR actions' }),
+  );
+  await screen.findByRole('region', { name: 'Pull request review' });
+  expect(screen.queryByRole('navigation')).toBeNull();
+  workspacePreview = true;
+  toggle();
+  const review = await screen.findByRole('region', {
+    name: 'Pull request review',
+  });
+  expect(review.textContent).toContain('Reviewing github.com #17');
+  const rail = screen.getByRole('navigation', {
+    name: 'Pull request navigation',
+  });
+  // The rail marks the pull request the review shows.
+  expect(
+    within(rail)
+      .getByRole('button', { name: /Ship repository PR actions/ })
+      .getAttribute('aria-current'),
+  ).toBe('true');
+});
+
+test.each([
+  ['on', true],
+  ['off', false],
+])(
+  'a pull request linked to the chat earlier reopens with the workspace preview %s',
+  async (_label, enabled) => {
+    workspacePreview = enabled;
+    links = [
+      {
+        provider: 'github',
+        host: 'github.com',
+        repository: { owner: 'kontourai', name: 'docs' },
+        ref: '7',
+        source: 'explicit',
+        linkedAt: '2026-10-01T00:00:00Z',
+        linkedBy: 'operator',
+        observedAt: '2026-10-01T00:00:00Z',
+        status: {
+          state: 'current',
+          title: 'Document the thing',
+          pullRequestState: 'OPEN',
+        },
+      },
+    ];
+    const onOpenLinkedAsPane = vi.fn(() => false);
+    mount({ onOpenLinkedAsPane });
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Document the thing/ }),
+    );
+    // A dock pane is offered first; when it refuses, the inline review opens.
+    expect(onOpenLinkedAsPane).toHaveBeenCalledWith(links[0]);
+    const review = await screen.findByRole('region', {
+      name: 'Pull request review',
+    });
+    // Another repository than the checkout's: no checkout hint is claimed.
+    expect(review.textContent).toBe(
+      'Reviewing github.com #7Back to pull requests',
+    );
+  },
+);
 
 test('shows Closed for a formerly draft pull request', () => {
   workspacePreview = true;
@@ -572,6 +705,82 @@ describe('PullRequestsPanel', () => {
     );
   });
 
+  // #4834: GitLab's merge requests read as `!n`, in text and accessible names.
+  test('a GitLab checkout’s rows and links read as merge requests (!n)', async () => {
+    const gitlab = {
+      provider: 'gitlab',
+      host: 'gitlab.com',
+      url: 'https://gitlab.com/kontourai/station/-/merge_requests/17',
+    };
+    listQuery.data = result([pullRequest(gitlab)]);
+    links = [
+      {
+        ...gitlab,
+        repository: { owner: 'kontourai', name: 'docs' },
+        ref: '7',
+        source: 'explicit',
+        observedAt: '2026-10-01T00:00:00Z',
+        status: { state: 'unavailable', reason: 'Not readable' },
+      },
+    ];
+    mount();
+    await screen.findByText('Linked to this chat');
+    const [linked, listed] = rows();
+    expect(linked.textContent).toContain('gitlab.com/kontourai/docs !7');
+    expect(
+      within(linked).getByRole('button', { name: 'More actions for !7' }),
+    ).toBeTruthy();
+    expect(listed.textContent).toContain('!17');
+    expect(listed.textContent).not.toContain('#17');
+    expect(
+      within(listed).getByRole('button', { name: 'More actions for !17' }),
+    ).toBeTruthy();
+    // The rail's search finds a merge request by the number as GitLab writes it.
+    cleanup();
+    links = [];
+    workspacePreview = true;
+    listQuery.data = result([
+      pullRequest(gitlab),
+      pullRequest({ ...gitlab, ref: '18', title: 'Independent work' }),
+    ]);
+    mount();
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Search loaded pull requests' }),
+      { target: { value: '!17' } },
+    );
+    expect(rows().map((row) => row.textContent)).toEqual([
+      expect.stringContaining('Ship repository PR actions'),
+    ]);
+  });
+
+  test('a GitLab stack names the merge request it is based on as !n', async () => {
+    const gitlab = { provider: 'gitlab', host: 'gitlab.com' };
+    listQuery.data = result([
+      pullRequest({
+        ...gitlab,
+        ref: '16',
+        title: 'Base layer',
+        sourceBranch: 'feat/base',
+      }),
+      pullRequest({
+        ...gitlab,
+        ref: '17',
+        title: 'Child layer',
+        sourceBranch: 'feat/child',
+        targetBranch: 'feat/base',
+      }),
+    ]);
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Child layer' }));
+    const review = await screen.findByRole('region', {
+      name: 'Pull request review',
+    });
+    expect(
+      within(review).getByRole('button', { name: 'Based on !16' }),
+    ).toBeTruthy();
+    expect(review.textContent).not.toContain('Based on #16');
+  });
+
   test('linking is one field behind a plus: a number reads against the checkout’s repository', async () => {
     mount();
     expect(screen.queryByRole('textbox')).toBeNull();
@@ -720,6 +929,24 @@ describe('CurrentBranchPullRequestLine', () => {
     expect(onOpen).toHaveBeenCalledWith(
       expect.objectContaining({ ref: '17', host: 'github.com' }),
     );
+  });
+
+  test('names a GitLab branch’s merge request as an MR (!n)', () => {
+    listQuery.data = result([
+      pullRequest({ provider: 'gitlab', host: 'gitlab.com' }),
+    ]);
+    render(
+      <CurrentBranchPullRequestLine
+        projectSlug="station"
+        activeRepoRoot="/repos/station"
+        onOpen={vi.fn()}
+      />,
+    );
+    const line = screen.getByRole('button', {
+      name: 'Open merge request !17: Ship repository PR actions',
+    });
+    expect(line.textContent).toContain('MR !17');
+    expect(line.textContent).not.toContain('#17');
   });
 
   test('renders nothing when the branch has no open pull request, or there is no remote', () => {

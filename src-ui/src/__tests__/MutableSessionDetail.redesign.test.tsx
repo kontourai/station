@@ -31,6 +31,7 @@ const acknowledge = vi.hoisted(() => vi.fn());
 const attention = vi.hoisted(() => ({ items: [] as unknown[] }));
 const receipts = vi.hoisted(() => ({ data: [] as unknown[] }));
 const runProbes = vi.hoisted(() => ({
+  workflows: vi.fn((_slug?: string) => ({ data: [] })),
   flow: vi.fn((..._args: unknown[]) => ({ data: null })),
   builder: vi.fn((..._args: unknown[]) => ({ data: null })),
 }));
@@ -63,7 +64,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     error: null,
     refetch: vi.fn(),
   }),
-  useWorkflowTasksQuery: () => ({ data: [] }),
+  useWorkflowTasksQuery: runProbes.workflows,
   useSessionFlowRunQuery: runProbes.flow,
   useSessionBuilderRunQuery: runProbes.builder,
   useOrchestrationCommandReceiptsQuery: () => ({
@@ -227,6 +228,7 @@ async function renderDetail(
 beforeEach(() => {
   resetSequencedLiveEventsForTests();
   attention.items = [];
+  runProbes.workflows.mockClear();
   receipts.data = [];
   station.hold = { held: false };
   station.reads = [];
@@ -485,7 +487,7 @@ describe('needs you: one failure card', () => {
         blockedReason: 'The model provider returned an error (HTTP 500).',
       }),
     );
-    expect(screen.getAllByTestId('session-failure')).toHaveLength(1);
+    expect(await screen.findAllByTestId('session-failure')).toHaveLength(1);
     expect(screen.getByTestId('session-failure').textContent).toContain(
       'The model provider returned an error (HTTP 500).',
     );
@@ -616,11 +618,16 @@ describe('fix round', () => {
         hasActiveTurn: false,
         delegation: {
           taskId: 'task:peer-2',
+          projectSlug: 'shared-slug',
           environmentKind: 'peer',
           mode: 'isolated-child',
         },
       }),
     );
+    expect(runProbes.workflows).toHaveBeenCalledWith(undefined);
+    expect(runProbes.workflows).not.toHaveBeenCalledWith('shared-slug');
+    expect(screen.queryByTestId('pr-links-stub')).toBeNull();
+    expect(screen.queryByLabelText('Reading linked pull requests')).toBeNull();
     for (const probe of [runProbes.flow, runProbes.builder]) {
       expect(probe).toHaveBeenCalled();
       expect(
@@ -640,9 +647,15 @@ describe('fix round', () => {
     runProbes.flow.mockClear();
     await renderDetail(
       baseSession({
-        delegation: { taskId: 'task:local-1', mode: 'isolated-child' },
+        delegation: {
+          taskId: 'task:local-1',
+          mode: 'isolated-child',
+          projectSlug: 'shared-slug',
+        },
       }),
     );
+    expect(runProbes.workflows).toHaveBeenCalledWith('shared-slug');
+    expect(await screen.findByTestId('pr-links-stub')).toBeTruthy();
     expect(
       runProbes.flow.mock.calls.some(
         (call) => (call[2] as { enabled?: boolean }).enabled === true,

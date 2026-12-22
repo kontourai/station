@@ -253,7 +253,8 @@ export function assertSupportedE2EPlatform(platform = process.platform) {
 }
 
 const E2E_SETTLEMENT_MS = 5_000;
-const E2E_STARTUP_DEADLINE_MS = 120_000;
+export const E2E_STARTUP_DEADLINE_MS = 120_000;
+export const E2E_STARTUP_DEADLINE_ENV = 'STATION_E2E_STARTUP_DEADLINE_MS';
 // The CLI can spend 5s on each of two tracked process groups, then 15s on
 // managed shutdown convergence. Leave bounded time for CLI startup and I/O.
 const E2E_STOP_DEADLINE_MS = 45_000;
@@ -261,6 +262,26 @@ const E2E_STOP_SETTLEMENT_MS = 7_500;
 const E2E_LEASE_DIRECTORY = '.kontourai/e2e-runs';
 const E2E_STARTUP_CAPTURE_BYTES = 16 * 1024;
 const E2E_STARTUP_FAILURE_TAIL_BYTES = 4 * 1024;
+
+/**
+ * The bound on `./station start`, with a per-host override (#3225). Start
+ * always rebuilds (basis generation, server and UI bundles), so on a loaded
+ * host the build alone can outrun the default and surface as a startup
+ * failure. The override is a liveness bound, not a performance budget: it must
+ * stay a finite positive integer of milliseconds, so a hung start still fails,
+ * and a malformed value fails the run before anything launches rather than
+ * silently restoring the default.
+ */
+export function e2eStartupDeadlineMs(env = process.env) {
+  const raw = env[E2E_STARTUP_DEADLINE_ENV];
+  if (raw === undefined || raw.trim() === '') return E2E_STARTUP_DEADLINE_MS;
+  const value = Number(raw.trim());
+  if (!/^\d+$/.test(raw.trim()) || !Number.isSafeInteger(value) || value <= 0)
+    throw new Error(
+      `${E2E_STARTUP_DEADLINE_ENV} must be a positive integer of milliseconds; got ${JSON.stringify(raw)}.`,
+    );
+  return value;
+}
 
 /**
  * A successful launcher exit alone is not settlement: it may have left an
@@ -856,7 +877,12 @@ export function renderE2EStartupFailureTail(
 // successful run needs one concise handoff, while failures still need enough
 // text to classify an instance-registry collision. The owned process and
 // settlement protocol is identical to run(); only presentation is different.
-async function runCapturing(command, args, options = {}) {
+export async function runCapturing(
+  command,
+  args,
+  options = {},
+  deadlineMs = E2E_STARTUP_DEADLINE_MS,
+) {
   const execution = startOwned(
     command,
     args,
@@ -880,7 +906,7 @@ async function runCapturing(command, args, options = {}) {
   let result;
   try {
     result = await awaitOwnedCommandDeadline(execution, command, {
-      deadlineMs: E2E_STARTUP_DEADLINE_MS,
+      deadlineMs,
     });
   } catch (error) {
     result = { status: 1, error };
@@ -2413,6 +2439,9 @@ export function e2eProviderConfigEnv(
     CODEX_HOME: retainHostAuthentication
       ? inheritedEnv.CODEX_HOME
       : roots.codex,
+    // #3467: the Grok session source prefers STATION_EXTERNAL_GROK_SOURCE_ROOT,
+    // but GROK_HOME is isolated too so nothing falls back to the real home.
+    GROK_HOME: retainHostAuthentication ? inheritedEnv.GROK_HOME : roots.grok,
   };
 }
 
@@ -2577,6 +2606,7 @@ async function main() {
   const humanOnly = isHumanOnlyTaskRecoverySelection(suite, specs);
   const stationE2EEnv = suiteStationE2EEnv(suite, specs);
   assertSupportedE2EPlatform();
+  const startupDeadlineMs = e2eStartupDeadlineMs();
   assertPlaywrightBrowsersInstalled(process.cwd());
   if (!humanOnly) {
     const prunedResults = sweepRetainedE2ETestResults(process.cwd());
@@ -2764,6 +2794,7 @@ async function main() {
                 groupSampler.unref?.();
               },
             },
+            startupDeadlineMs,
           );
           const activeAttempt = lifecycleAttempts.at(-1);
           if (activeAttempt) {
@@ -2967,6 +2998,7 @@ async function main() {
               ...establishedUserPlaywrightEnv(suite),
               CLAUDE_CONFIG_DIR: claudeConfigDir,
               CODEX_HOME: codexConfigDir,
+              GROK_HOME: grokHomeDir,
               ...(humanOnly
                 ? e2eProviderConfigEnv(
                     suite,

@@ -1,0 +1,59 @@
+{
+  "path": "packages/supervisor/README.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Package README for the private process supervisor that holds a Station instance's listening sockets across core server generations. Its status, launch adoption, drain behavior, workload host, build and protocol claims were checked against the package source, its tests, the CLI launch code, the core server's supervisor link and the build configuration, and compared with the supervisor decision and design documents.",
+
+  "limits": "No supervisor was started and no test or build was run, so handoff, rollback, crash restart and drain behavior are established by reading code and test names only. Windows behavior, Desktop adoption and the later design phases are not established.",
+
+  "sources": [
+    "packages/supervisor/package.json",
+
+    "packages/supervisor/build-options.mjs",
+
+    "packages/supervisor/src/index.ts",
+
+    "packages/supervisor/src/main.ts",
+
+    "packages/supervisor/src/protocol.ts",
+
+    "packages/supervisor/src/generation-manager.ts",
+
+    "packages/supervisor/src/workload-host.ts",
+
+    "packages/supervisor/src/catcher.ts",
+
+    "packages/supervisor/src/__tests__/bundle.test.ts",
+
+    "packages/supervisor/src/__tests__/handoff.test.ts",
+
+    "packages/supervisor/src/__tests__/rollback.test.ts",
+
+    "packages/supervisor/src/__tests__/crash-restart.test.ts",
+
+    "packages/supervisor/src/__tests__/workloads.test.ts",
+
+    "packages/cli/src/commands/supervisor-launch.ts",
+
+    "packages/cli/src/commands/lifecycle.ts",
+
+    "src-server/runtime/bootstrap/supervisor-link.ts",
+
+    "src-server/services/terminal/supervisor-shell-host.ts",
+
+    "src-server/services/terminal/pty-workload-host.ts",
+
+    "src-server/tools/station-pty-host.ts",
+
+    "esbuild.config.mjs",
+
+    "docs/decisions/process-supervisor.md",
+
+    "docs/design/process-supervisor.md"
+  ],
+
+  "checks": []
+}

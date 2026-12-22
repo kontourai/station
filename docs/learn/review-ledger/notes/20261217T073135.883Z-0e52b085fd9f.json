@@ -1,0 +1,17 @@
+{
+  "revision": "d6e5007970bdca7b772a30d1f4658c75cf6c9753",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the new header New chat action (Ready, on engines only; opens New chat with the engine's Agent via useStartChatWithEngine, sends nothing) against every citing page. connections.md now describes it; the smoke reference's 'opening New Chat never sends a prompt' still holds; walkthrough and captures do not show a Ready engine's header.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the new header New chat action (Ready, on engines only; opens New chat with the engine's Agent via useStartChatWithEngine, sends nothing) against every citing page. connections.md now describes it; the smoke reference's 'opening New Chat never sends a prompt' still holds; walkthrough and captures do not show a Ready engine's header.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Checked the new header New chat action (Ready, on engines only; opens New chat with the engine's Agent via useStartChatWithEngine, sends nothing) against every citing page. connections.md now describes it; the smoke reference's 'opening New Chat never sends a prompt' still holds; walkthrough and captures do not show a Ready engine's header.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Checked the new header New chat action (Ready, on engines only; opens New chat with the engine's Agent via useStartChatWithEngine, sends nothing) against every citing page. connections.md now describes it; the smoke reference's 'opening New Chat never sends a prompt' still holds; walkthrough and captures do not show a Ready engine's header.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the new header New chat action (Ready, on engines only; opens New chat with the engine's Agent via useStartChatWithEngine, sends nothing) against every citing page. connections.md now describes it; the smoke reference's 'opening New Chat never sends a prompt' still holds; walkthrough and captures do not show a Ready engine's header.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the new header New chat action (Ready, on engines only; opens New chat with the engine's Agent via useStartChatWithEngine, sends nothing) against every citing page. connections.md now describes it; the smoke reference's 'opening New Chat never sends a prompt' still holds; walkthrough and captures do not show a Ready engine's header.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]}
+  ]
+}

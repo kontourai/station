@@ -1,0 +1,715 @@
+.agent-model-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  min-inline-size: var(--touch-target-min, 44px);
+  max-inline-size: 100%;
+  min-block-size: var(--touch-target-min, 44px);
+}
+
+.agent-model-trigger__marks {
+  display: inline-flex;
+  position: relative;
+  flex: none;
+}
+
+.chat-input[data-phone-compact] .agent-model-trigger__model {
+  display: none;
+}
+
+.chat-input[data-phone-compact] .agent-model-trigger .brand-icon,
+.chat-input[data-phone-compact]
+  .agent-model-trigger:not(:hover):not([aria-expanded="true"]) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.chat-input[data-phone-compact] .agent-model-trigger {
+  padding-inline: var(--k-space-1);
+  justify-content: center;
+}
+
+.agent-model-trigger__safety {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  color: var(--k-caution);
+}
+
+.agent-model-trigger__model {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "Default differs" stays whole; the model gives way before it. */
+.agent-model-trigger__notice {
+  flex: none;
+  white-space: pre;
+  color: var(--k-text-muted);
+}
+
+/* The phone bar shows only the marks, so the notice is a dot on them. */
+.agent-model-trigger__notice-dot {
+  display: none;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--k-caution);
+}
+
+.chat-input[data-phone-compact] .agent-model-trigger__notice {
+  display: none;
+}
+
+.chat-input[data-phone-compact] .agent-model-trigger__notice-dot {
+  display: block;
+}
+
+.composer-popover-panel.agent-model-picker {
+  --composer-popover-width: min(
+    760px,
+    calc(
+      var(--responsive-boundary-right, 100vw) -
+      var(--responsive-boundary-left, 0px) -
+      var(--k-space-3)
+    )
+  );
+  display: flex;
+  flex-direction: column;
+  max-block-size: min(460px, 75dvh);
+}
+
+.agent-model-picker__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1.25fr);
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+.agent-model-picker__body[data-options="false"] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+}
+
+.agent-model-picker__rail,
+.agent-model-picker__models,
+.agent-model-picker__options {
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: auto;
+  padding: var(--k-space-2);
+}
+
+.agent-model-picker__rail .brand-icon,
+.agent-model-picker__models .brand-icon {
+  border: 0;
+  background: transparent;
+}
+
+.agent-model-picker__rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-1);
+  border-inline-end: 1px solid var(--k-line);
+}
+
+.agent-model-picker__rail button,
+.agent-model-picker__row > button:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--k-space-2);
+  min-inline-size: 0;
+  inline-size: 100%;
+  text-align: start;
+  border-radius: var(--st-radius-control, var(--k-radius-md));
+}
+
+.agent-model-picker__rail [data-rail] {
+  position: relative;
+}
+
+.agent-model-picker__rail hr {
+  inline-size: 64%;
+  border: 0;
+  border-block-start: 1px solid var(--k-line);
+  margin: var(--k-space-1) auto;
+}
+
+.agent-model-picker__rail details summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--touch-target-min, 44px);
+  min-block-size: var(--touch-target-min, 44px);
+  border-radius: var(--st-radius-control, var(--k-radius-md));
+  color: var(--k-text-muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+.agent-model-picker__rail details summary::-webkit-details-marker {
+  display: none;
+}
+
+.agent-model-picker__models {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-1);
+}
+
+.agent-model-picker__models section > strong,
+.agent-model-picker__models > strong {
+  display: block;
+  padding: var(--k-space-2) var(--k-space-2) var(--k-space-1);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+}
+
+.agent-model-picker__row {
+  display: flex;
+  align-items: center;
+  border-radius: var(--st-radius-control, var(--k-radius-md));
+}
+
+.agent-model-picker__row:has([aria-current="true"]) {
+  background: color-mix(in srgb, var(--st-accent) 14%, transparent);
+}
+
+.agent-model-picker__row > button:first-child {
+  flex: 1;
+  padding-inline: var(--k-space-2);
+  background: transparent;
+}
+
+.agent-model-picker__row > button:last-child {
+  flex: none;
+  background: transparent;
+  color: var(--k-text-muted);
+}
+
+.agent-model-picker__row > button[aria-pressed="true"] {
+  color: var(--k-caution);
+}
+
+.agent-model-picker__route-mark {
+  padding: 0 var(--k-space-1);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-sm, var(--k-radius-md));
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.agent-model-picker__owner-label {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.agent-model-picker__check {
+  margin-inline-start: auto;
+  flex: none;
+  color: var(--st-accent);
+}
+
+.agent-model-picker__row [aria-current="true"] {
+  color: var(--k-text);
+  font-weight: 600;
+}
+
+.agent-model-picker__rail [aria-pressed="true"] {
+  background: color-mix(in srgb, var(--st-accent) 14%, transparent);
+  color: var(--k-text);
+}
+
+.agent-model-picker__rail [aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block: 22%;
+  inline-size: 3px;
+  border-radius: var(--st-radius-pill);
+  background: var(--st-accent);
+}
+
+.agent-model-picker__rail [data-unavailable] {
+  color: var(--k-text-muted);
+}
+
+.agent-model-picker__search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  margin-block-end: var(--k-space-2);
+}
+
+.agent-model-picker__search-icon {
+  position: absolute;
+  inset-inline-start: var(--k-space-2);
+  color: var(--k-text-muted);
+  pointer-events: none;
+}
+
+.agent-model-picker__search {
+  inline-size: 100%;
+  min-block-size: var(--k-space-8, 36px);
+  padding: var(--k-space-1) var(--k-space-2);
+  padding-inline-start: calc(var(--k-space-2) * 2 + var(--st-icon-sm, 14px));
+  border: 1px solid color-mix(in srgb, var(--k-line) 85%, transparent);
+  border-radius: var(--st-radius-card, var(--k-radius-md));
+  background: var(--k-panel-raised, var(--k-panel));
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
+}
+
+.agent-model-picker__options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+  border-inline-start: 1px solid var(--k-line);
+}
+
+.agent-model-picker__meta-note {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+/* Segmented radio pills (visually hidden native radios retain full keyboard & ARIA semantics). */
+.agent-model-picker__option.model-runtime-choices {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-1);
+}
+
+.agent-model-picker__option.model-runtime-choices > legend {
+  inline-size: 100%;
+  margin-block-end: var(--k-space-1);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+}
+
+.agent-model-picker__option.model-runtime-choices > label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--k-space-8, 32px);
+  padding: var(--k-space-1) var(--k-space-3);
+  border: 1px solid color-mix(in srgb, var(--k-line) 85%, transparent);
+  border-radius: var(--st-radius-control);
+  background: var(--k-panel-raised, var(--k-panel));
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  cursor: pointer;
+}
+
+.agent-model-picker__option.model-runtime-choices > label > input {
+  position: absolute;
+  opacity: 0;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  pointer-events: none;
+}
+
+.agent-model-picker__option.model-runtime-choices > label:has(input:checked) {
+  border-color: var(--st-accent);
+  background: color-mix(in srgb, var(--st-accent) 16%, var(--k-panel));
+  color: var(--k-text);
+  font-weight: 600;
+}
+
+.agent-model-picker__option.model-runtime-choices
+  > label:has(input:focus-visible) {
+  outline: 2px solid var(--st-accent);
+  outline-offset: 2px;
+}
+
+.agent-model-picker__option.model-runtime-choices > button {
+  padding: var(--k-space-1) var(--k-space-2);
+  border: 0;
+  border-radius: var(--st-radius-control);
+  background: transparent;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  cursor: pointer;
+}
+
+.agent-model-picker__option.model-runtime-choices > button:hover {
+  color: var(--k-text);
+  background: var(--st-line);
+}
+
+.agent-model-picker__option:not(.model-runtime-choices) {
+  position: relative;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  min-block-size: var(--k-space-8, 32px);
+  padding: var(--k-space-1) var(--k-space-3);
+  border: 1px solid color-mix(in srgb, var(--k-line) 85%, transparent);
+  border-radius: var(--st-radius-control);
+  background: var(--k-panel-raised, var(--k-panel));
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.agent-model-picker__option:not(.model-runtime-choices)::before {
+  content: "";
+  inline-size: 6px;
+  block-size: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--k-text-muted);
+  opacity: 0.45;
+}
+
+.agent-model-picker__option:not(.model-runtime-choices):has(input:checked) {
+  border-color: var(--st-accent);
+  background: color-mix(in srgb, var(--st-accent) 16%, var(--k-panel));
+  color: var(--k-text);
+  font-weight: 500;
+}
+
+.agent-model-picker__option:not(.model-runtime-choices):has(
+  input:checked
+)::before {
+  background: var(--st-accent);
+  opacity: 1;
+}
+
+.agent-model-picker__option:not(.model-runtime-choices):has(
+  input:focus-visible
+) {
+  outline: 2px solid var(--st-accent);
+  outline-offset: 2px;
+}
+
+.agent-model-picker__option:not(.model-runtime-choices) > label {
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.agent-model-picker__option:not(.model-runtime-choices) .cb {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.agent-model-picker__autopilot-slot .choice-trigger {
+  min-block-size: var(--k-space-8, 32px);
+  padding: var(--k-space-1) var(--k-space-3);
+  border: 1px solid color-mix(in srgb, var(--k-line) 85%, transparent);
+  border-radius: var(--st-radius-control);
+  background: var(--k-panel-raised, var(--k-panel));
+  font-size: var(--k-text-sm);
+}
+
+.agent-model-picker__header,
+.agent-model-picker__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+  padding: var(--k-space-2) var(--k-space-3);
+}
+
+.agent-model-picker__header {
+  border-block-end: 1px solid var(--k-line);
+}
+
+.agent-model-picker__footer {
+  border-block-start: 1px solid var(--k-line);
+  flex-wrap: wrap;
+}
+
+.agent-model-picker__footer-speed:empty,
+.agent-model-picker__footer-autopilot:empty,
+.agent-model-picker__footer-approvals:empty {
+  display: none;
+}
+
+.agent-model-picker__footer .choice-trigger,
+.agent-model-picker__summary-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  min-block-size: var(--k-space-8, 32px);
+  padding: var(--k-space-1) var(--k-space-3);
+  border: 1px solid color-mix(in srgb, var(--k-line) 85%, transparent);
+  border-radius: var(--st-radius-control);
+  background: var(--k-panel-raised, var(--k-panel));
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.agent-model-picker__summary-toggle[aria-expanded="true"] {
+  border-color: var(--st-accent);
+  background: color-mix(in srgb, var(--st-accent) 16%, var(--k-panel));
+  font-weight: 500;
+}
+
+.agent-model-picker__summary-caret {
+  color: inherit;
+}
+
+.agent-model-picker__summary-toggle[aria-expanded="true"]
+  .agent-model-picker__summary-caret {
+  transform: rotate(180deg);
+}
+
+.agent-model-picker:not([data-compact]) .agent-model-picker__compact-done {
+  display: none;
+}
+
+.agent-model-picker[data-compact] .agent-model-picker__body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.agent-model-picker[data-compact]
+  .agent-model-picker__body[data-options="false"] {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.agent-model-picker[data-compact] .agent-model-picker__rail {
+  grid-column: 1;
+  grid-row: 1;
+  align-items: center;
+  inline-size: calc(var(--touch-target-min, 44px) + var(--k-space-2));
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: var(--k-space-2) var(--k-space-1);
+}
+
+.agent-model-picker[data-compact] .agent-model-picker__rail > div {
+  inline-size: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.agent-model-picker[data-compact] .agent-model-picker__rail [data-rail] {
+  justify-content: center;
+  inline-size: var(--touch-target-min, 44px);
+  min-inline-size: var(--touch-target-min, 44px);
+  min-block-size: var(--touch-target-min, 44px);
+  padding-inline: 0;
+}
+
+.agent-model-picker[data-compact] .agent-model-picker__rail-label,
+.agent-model-picker[data-compact] .agent-model-picker__rail [data-rail] small {
+  display: none;
+}
+
+.agent-model-picker[data-compact] .agent-model-picker__models {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.agent-model-picker[data-compact] .agent-model-picker__options {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  border-inline-start: 0;
+  border-block-start: 1px solid var(--k-line);
+  padding: var(--k-space-2) var(--k-space-3);
+  max-block-size: min(224px, 34dvh);
+  overflow-y: auto;
+  background: var(--k-panel);
+}
+
+.agent-model-picker[data-compact] .agent-model-picker__footer {
+  justify-content: space-between;
+  gap: 0 var(--k-space-1);
+  padding: var(--k-space-1) var(--k-space-3);
+  flex: none;
+}
+
+.agent-model-picker[data-compact] .agent-model-picker__footer > * {
+  max-inline-size: 100%;
+}
+
+.agent-model-picker[data-compact] .agent-model-picker__search {
+  min-block-size: var(--touch-target-min, 44px);
+  border-radius: var(--st-radius-control);
+}
+
+.agent-model-picker[data-compact] .agent-model-picker__search::placeholder {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-md);
+}
+
+.agent-model-picker[data-compact]
+  :is(
+    .agent-model-picker__header,
+    .agent-model-picker__compact-done,
+    .agent-model-picker__row > button
+  ) {
+  font-size: var(--k-text-md);
+}
+
+.agent-model-picker[data-compact] .agent-model-picker__footer .choice-trigger,
+.agent-model-picker[data-compact] .agent-model-picker__summary-toggle,
+.agent-model-picker[data-compact]
+  .agent-model-picker__option:not(.model-runtime-choices),
+.agent-model-picker[data-compact]
+  .agent-model-picker__option.model-runtime-choices
+  > label {
+  min-block-size: var(--touch-target-min, 44px);
+  padding: 0 var(--k-space-2);
+  border: 0 solid transparent;
+  --picker-inset: calc(var(--k-space-3) / 2);
+  border-block-width: var(--picker-inset);
+  /* Keep the transparent touch inset outside the visible corners. */
+  border-radius:
+    var(--st-radius-control) /
+    calc(var(--st-radius-control) + var(--picker-inset));
+  background-color: color-mix(in srgb, var(--k-text) 7%, transparent);
+  background-clip: padding-box;
+  font-size: var(--k-text-sm);
+  line-height: 1.4;
+  font-weight: 500;
+}
+
+.agent-model-picker[data-compact]
+  .agent-model-picker__option.model-runtime-choices
+  > label {
+  flex: 1 0 auto;
+  min-inline-size: var(--touch-target-min, 44px);
+}
+
+.agent-model-picker[data-compact]
+  .agent-model-picker__option.model-runtime-choices
+  > label:has(input:checked),
+.agent-model-picker[data-compact]
+  .agent-model-picker__option:not(.model-runtime-choices):has(input:checked),
+.agent-model-picker[data-compact]
+  .agent-model-picker__summary-toggle[aria-expanded="true"] {
+  color: var(--st-on-accent);
+  background-color: var(--st-accent);
+}
+
+.agent-model-picker[data-compact]
+  .agent-model-picker__option.model-runtime-choices
+  > button {
+  padding-inline: var(--k-space-2);
+  color: var(--k-text-muted);
+}
+
+.agent-model-picker[data-compact] .agent-model-picker__compact-done {
+  display: inline-flex;
+}
+
+.agent-model-picker[data-compact] button {
+  min-block-size: var(--touch-target-min, 44px);
+}
+
+[data-sheet] .composer-popover-panel.agent-model-picker {
+  /* Reserve the drawer space so opening options keeps the search field still. */
+  block-size: min(560px, 78dvh);
+  max-block-size: 84dvh;
+}
+
+.agent-model-picker__rail [data-rail] > span,
+.agent-model-picker__row > button:first-child > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.agent-model-picker__row > button[aria-pressed="false"] {
+  opacity: 0;
+}
+
+.agent-model-picker__row:hover > button,
+.agent-model-picker__row:focus-within > button,
+.agent-model-picker__row:has([aria-current="true"]) > button[aria-pressed] {
+  opacity: 1;
+}
+
+.agent-model-picker[data-compact]
+  .agent-model-picker__row
+  > button[aria-pressed="false"] {
+  opacity: 0.45;
+}
+
+.agent-model-picker__summary-caret {
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.agent-model-picker__row,
+.agent-model-picker__rail [data-rail],
+.agent-model-picker__option {
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+
+.agent-model-picker[data-compact] .agent-model-picker__options {
+  animation: picker-options-enter var(--motion-base) var(--ease-standard);
+}
+
+@keyframes picker-options-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--k-space-1));
+  }
+}
+
+/* Between the compact sheet (below 560px) and desktop, a phone-width or
+   touch dock still uses the wider picker layout; its controls keep the
+   44px touch target the rest of the composer keeps there. */
+.agent-model-picker[data-touch-targets]:not([data-compact])
+  :is(
+    .agent-model-picker__footer .choice-trigger,
+    .agent-model-picker__summary-toggle,
+    .agent-model-picker__option:not(.model-runtime-choices),
+    .agent-model-picker__option.model-runtime-choices > label,
+    .agent-model-picker__autopilot-slot .choice-trigger,
+    .agent-model-picker__search
+  ) {
+  min-block-size: var(--touch-target-min, 44px);
+}
+
+/* New chat's execution Station choice sits above the rail, inset like the
+   header and footer rather than against the sheet's edge. */
+.agent-model-picker__environment {
+  display: grid;
+  gap: var(--k-space-1);
+  padding: var(--k-space-2) var(--k-space-3);
+  border-block-end: 1px solid var(--k-line);
+  font-size: var(--k-text-sm);
+  color: var(--k-text-muted);
+}
+
+/* The Agent's engine move, stated where the person chooses a model. */
+.agent-model-picker__engine-note {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--k-space-2);
+  margin: 0;
+  padding-block-end: var(--k-space-2);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* Where the Agent now points is its own line, however short. */
+.agent-model-picker__engine-move {
+  flex-basis: 100%;
+}

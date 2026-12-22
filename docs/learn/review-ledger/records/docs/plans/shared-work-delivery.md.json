@@ -1,0 +1,15 @@
+{
+  "path": "docs/plans/shared-work-delivery.md",
+
+  "kind": "design",
+
+  "state": "classified",
+
+  "summary": "Program-level delivery ledger for shared Task channels under #3034: a completion rule, sixteen tracks with their deliverables, backlog ownership as read on 2026-09-30 and a six-step delivery sequence. It defers live state to GitHub and makes no claims about specific code, so the review checked its links and the state of the issues it names.",
+
+  "limits": "Purpose and issue state only. The record does not establish that any track is delivered or what the code does for any of them. No tests were run.",
+
+  "sources": [],
+
+  "checks": []
+}

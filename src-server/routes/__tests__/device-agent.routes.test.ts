@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { DeviceToolchainStatus } from '@kontourai/station-contracts/device-toolchain';
 import type { MobileDeviceInventory } from '@kontourai/station-contracts/mobile-device';
 import { McpServer } from '@modelcontextprotocol/server';
 import { Hono } from 'hono';
@@ -13,6 +14,7 @@ import {
   mintStationControlMcpToken,
   revokeStationControlMcpToken,
 } from '../../runtime/mcp/station-control-mcp-token.js';
+import { setRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import { createBrowserPrincipalAuthorizer } from '../../services/browser/browser-agent-authority.js';
 import { DeviceAccessProposals } from '../../services/devices/device-access-proposals.js';
 import {
@@ -32,7 +34,10 @@ import {
   syntheticTool,
   writeFakeInstall,
 } from '../../services/devices/toolchain/__tests__/fake-tool-install.js';
-import { DeviceToolchain } from '../../services/devices/toolchain/device-toolchain.js';
+import {
+  DeviceToolchain,
+  DeviceToolInstallError,
+} from '../../services/devices/toolchain/device-toolchain.js';
 import { DeviceToolchainService } from '../../services/devices/toolchain/device-toolchain-service.js';
 import {
   claimAgentControl,
@@ -410,26 +415,39 @@ function harness(
   });
   const operatorRoutes =
     options.consentService &&
-    new Hono().route(
-      '/api/mobile-devices',
-      createDeviceToolchainRoutes({
-        ...proposalOptions,
-        service: options.consentService,
-        access: {
-          authorizeOperator: async (request) =>
-            request.headers.get('authorization') === 'Bearer operator',
-          authorizeProject: async () => ({
-            kind: 'project-admin',
-            principalId: 'admin',
-          }),
-          resolveProject: () => ({ id: 'project' }),
-          shares: access.shares,
-        },
-        shares: { list: () => [], add: vi.fn(), remove: vi.fn() },
-        listProjects: () => [],
-        isRequestPrincipalCurrent: () => true,
-      }),
-    );
+    new Hono()
+      // Station's own agent caller: authenticated as the internal principal,
+      // which the operator authorizer below admits as the operator.
+      .use('/api/mobile-devices/*', async (c, next) => {
+        if (c.req.header('x-test-station-agent') === '1')
+          setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+            kind: 'internal',
+            credential: 'internal-token',
+            authority: undefined,
+            source: 'bearer',
+          } as never);
+        await next();
+      })
+      .route(
+        '/api/mobile-devices',
+        createDeviceToolchainRoutes({
+          ...proposalOptions,
+          service: options.consentService,
+          access: {
+            authorizeOperator: async (request) =>
+              request.headers.get('authorization') === 'Bearer operator',
+            authorizeProject: async () => ({
+              kind: 'project-admin',
+              principalId: 'admin',
+            }),
+            resolveProject: () => ({ id: 'project' }),
+            shares: access.shares,
+          },
+          shares: { list: () => [], add: vi.fn(), remove: vi.fn() },
+          listProjects: () => [],
+          isRequestPrincipalCurrent: () => true,
+        }),
+      );
   const humanDevices = createMobileDeviceRoutes(host, {
     isRequestPrincipalCurrent: () => active,
     access: {
@@ -520,13 +538,14 @@ function harness(
   });
   return {
     run,
-    setAccessPreview: () => {
-      accessPreview = true;
+    setAccessPreview: (value = true) => {
+      accessPreview = value;
     },
     decideAccess: (
       id: string,
       credential: string,
       decision: 'approve' | 'decline',
+      caller: 'person' | 'station-agent' = 'person',
     ) =>
       operatorRoutes!.request(
         `/api/mobile-devices/toolchain/agent-access-proposals/${id}`,
@@ -535,10 +554,48 @@ function harness(
           headers: {
             authorization: `Bearer ${credential}`,
             'content-type': 'application/json',
+            ...(caller === 'station-agent'
+              ? { 'x-test-station-agent': '1' }
+              : {}),
           },
           body: JSON.stringify({ decision }),
         },
       ),
+    readAccessProposal: (id: string, credential: string) =>
+      operatorRoutes!.request(
+        `/api/mobile-devices/toolchain/agent-access-proposals/${id}`,
+        { headers: { authorization: `Bearer ${credential}` } },
+      ),
+    /** The operator's Device setup switch, the revocation path. */
+    setAgentAccessRoute: (enabled: boolean) =>
+      operatorRoutes!.request('/api/mobile-devices/toolchain/agent-access', {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer operator',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(
+          enabled ? { enabled, consent: true } : { enabled },
+        ),
+      }),
+    /** Device setup's retry for an installed-but-failed tool. */
+    retryAgentDevice: () =>
+      operatorRoutes!.request('/api/mobile-devices/toolchain/update', {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer operator',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ tool: 'agent-device' }),
+      }),
+    toolchainStatus: async () =>
+      (
+        (await readJson(
+          await operatorRoutes!.request('/api/mobile-devices/toolchain', {
+            headers: { authorization: 'Bearer operator' },
+          }),
+        )) as { data: DeviceToolchainStatus }
+      ).data,
     humanDevices,
     raw: (operation: string, body: unknown) =>
       routes.request(`/${operation}`, {
@@ -2039,4 +2096,234 @@ test('device access requests require operator consent and report approval, decli
     expect(runInstall).toHaveBeenCalledTimes(1);
     expect(toolchain.installedEntry('agent-device')).toBeDefined();
   });
+});
+
+async function accessApprovalHarness(
+  install: (dir: string) => Promise<void> = async (dir) => {
+    writeFakeInstall(dir, syntheticTool('agent-device'));
+  },
+) {
+  const stationHome = await makeTempDir('station-device-approval-');
+  const runInstall = vi.fn(async ({ dir }: { dir: string }) => install(dir));
+  const toolchain = new DeviceToolchain({
+    stationHome,
+    pins: syntheticPins(),
+    installer: { run: runInstall },
+  });
+  const service = new DeviceToolchainService({
+    stationHome,
+    toolchain,
+    probePlatforms: async () => [],
+  });
+  disposals.push(() => service.shutdown());
+  const h = harness('sdk-in-process', { consentService: service });
+  h.setAccessPreview();
+  const request = async (proposalId?: string) =>
+    parsed(
+      await h.run(
+        'request_device_agent_access',
+        proposalId ? { proposalId } : {},
+      ),
+    );
+  return { h, service, toolchain, runInstall, request };
+}
+
+test('a Station agent holding operator credentials cannot approve a device access request, and another session cannot read it', async () => {
+  const { h, service, runInstall, request } = await accessApprovalHarness();
+  const pending = (await request()).proposal;
+  expect(pending).toMatchObject({ state: 'pending' });
+
+  const byAgent = await h.decideAccess(
+    pending.id,
+    'operator',
+    'approve',
+    'station-agent',
+  );
+  expect(byAgent.status).toBe(403);
+  expect(await readJson(byAgent)).toEqual({
+    success: false,
+    code: 'access-denied',
+  });
+  expect(service.agentAccessEnabled()).toBe(false);
+  expect(await request(pending.id)).toMatchObject({
+    proposal: { state: 'pending' },
+  });
+
+  // A different bound session learns nothing about this session's request.
+  h.asAnotherAgent();
+  expect(await request(pending.id)).toEqual({
+    ok: false,
+    code: 'proposal-unavailable',
+  });
+  expect(runInstall).not.toHaveBeenCalled();
+});
+
+test('turning the preview off with a pending request refuses its decision and installs nothing', async () => {
+  const { h, service, runInstall, request } = await accessApprovalHarness();
+  const pending = (await request()).proposal;
+  h.setAccessPreview(false);
+
+  const decided = await h.decideAccess(pending.id, 'operator', 'approve');
+  expect(decided.status).toBe(404);
+  expect(await readJson(decided)).toEqual({
+    success: false,
+    code: 'unavailable',
+  });
+  expect((await h.readAccessProposal(pending.id, 'operator')).status).toBe(404);
+  expect(await request(pending.id)).toMatchObject({
+    ok: false,
+    code: 'feature_preview_disabled',
+    previewId: 'device-access-chat-approval',
+  });
+  expect(service.agentAccessEnabled()).toBe(false);
+  expect(parsed(await h.run('device_list'))).toMatchObject({
+    ok: false,
+    code: 'agent-access-disabled',
+  });
+  expect(runInstall).not.toHaveBeenCalled();
+});
+
+test('an approval whose agent-device install fails reports the failure, and revoking stops device control on the next action', async () => {
+  const { h, service, toolchain, runInstall, request } =
+    await accessApprovalHarness(async () => {
+      throw new DeviceToolInstallError('install-failed', 'npm exited 1');
+    });
+  const pending = (await request()).proposal;
+  expect((await h.decideAccess(pending.id, 'operator', 'approve')).status).toBe(
+    200,
+  );
+  await vi.waitFor(async () => {
+    expect(runInstall).toHaveBeenCalledTimes(1);
+    expect((await h.toolchainStatus()).agentDevice).toMatchObject({
+      state: 'failed',
+      reason: 'install-failed',
+      detail: 'npm exited 1',
+      retryable: true,
+    });
+  });
+  expect(toolchain.installedEntry('agent-device')).toBeUndefined();
+  // The chat card and the agent both learn the install failed. The approval
+  // itself stands, and the failure detail (it can name host paths) stays in
+  // Device setup.
+  const failedInstall = {
+    state: 'approved',
+    install: { state: 'failed', reason: 'install-failed', retryable: true },
+  };
+  const byAgent = await request(pending.id);
+  expect(byAgent).toMatchObject({ ok: true, proposal: failedInstall });
+  const byOperator = await readJson(
+    await h.readAccessProposal(pending.id, 'operator'),
+  );
+  expect(byOperator).toMatchObject({ success: true, data: failedInstall });
+  expect(JSON.stringify([byAgent, byOperator])).not.toContain('npm exited');
+  // Documented contract (docs/reference/browser-and-devices.md): Agent access
+  // is the operator's opt-in for the live device tools, which run through the
+  // device hub, not agent-device. The failed install does not withdraw it.
+  expect(service.agentAccessEnabled()).toBe(true);
+  const id = await h.open();
+
+  // The operator's Device setup switch revokes it: the open session's next
+  // action and any new open are refused, and the agent must ask again.
+  expect((await h.setAgentAccessRoute(false)).status).toBe(200);
+  expect(
+    parsed(await h.run('device_screenshot', { deviceSessionId: id })),
+  ).toMatchObject({ ok: false, code: 'agent-access-disabled' });
+  expect(parsed(await h.run('device_open', h.device))).toMatchObject({
+    ok: false,
+    code: 'agent-access-disabled',
+  });
+  expect(await request()).toMatchObject({
+    ok: true,
+    proposal: { state: 'pending' },
+  });
+  expect(runInstall).toHaveBeenCalledTimes(1);
+});
+
+test('an approval reports its agent-device install while it runs and once it is installed', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const { h, toolchain, runInstall, request } = await accessApprovalHarness(
+    async (dir) => {
+      await gate;
+      writeFakeInstall(dir, syntheticTool('agent-device'));
+    },
+  );
+  const pending = (await request()).proposal;
+  expect(pending).not.toHaveProperty('install');
+
+  const decided = await h.decideAccess(pending.id, 'operator', 'approve');
+  expect(await readJson(decided)).toMatchObject({
+    success: true,
+    data: { state: 'approved', install: { state: 'installing' } },
+  });
+  await vi.waitFor(() => expect(runInstall).toHaveBeenCalledTimes(1));
+  expect(await request(pending.id)).toMatchObject({
+    proposal: { state: 'approved', install: { state: 'installing' } },
+  });
+
+  release();
+  const installed = {
+    state: 'approved',
+    install: {
+      state: 'installed',
+      version: toolchain.pin('agent-device').version,
+    },
+  };
+  await vi.waitFor(async () =>
+    expect(await request(pending.id)).toMatchObject({ proposal: installed }),
+  );
+  expect(
+    await readJson(await h.readAccessProposal(pending.id, 'operator')),
+  ).toMatchObject({ success: true, data: installed });
+});
+
+test('a retry from Device setup after a failed install shows on the approved proposal, and is refused once access is revoked', async () => {
+  let attempts = 0;
+  const { h, service, toolchain, request } = await accessApprovalHarness(
+    async (dir) => {
+      attempts += 1;
+      if (attempts === 1)
+        throw new DeviceToolInstallError('install-failed', 'npm exited 1');
+      writeFakeInstall(dir, syntheticTool('agent-device'));
+    },
+  );
+  const pending = (await request()).proposal;
+  expect((await h.decideAccess(pending.id, 'operator', 'approve')).status).toBe(
+    200,
+  );
+  await vi.waitFor(async () =>
+    expect(await request(pending.id)).toMatchObject({
+      proposal: { install: { state: 'failed', retryable: true } },
+    }),
+  );
+
+  // The chat card's Retry uses Device setup's update path: it reinstalls
+  // without changing the access choice.
+  expect((await h.retryAgentDevice()).status).toBe(202);
+  await vi.waitFor(async () =>
+    expect(await request(pending.id)).toMatchObject({
+      proposal: {
+        state: 'approved',
+        install: {
+          state: 'installed',
+          version: toolchain.pin('agent-device').version,
+        },
+      },
+    }),
+  );
+  expect(attempts).toBe(2);
+  expect(service.agentAccessEnabled()).toBe(true);
+
+  // After a revocation a stale card's Retry cannot turn access back on.
+  expect((await h.setAgentAccessRoute(false)).status).toBe(200);
+  const refused = await h.retryAgentDevice();
+  expect(refused.status).toBe(409);
+  expect(await readJson(refused)).toEqual({
+    success: false,
+    code: 'not-set-up',
+  });
+  expect(service.agentAccessEnabled()).toBe(false);
+  expect(attempts).toBe(2);
 });

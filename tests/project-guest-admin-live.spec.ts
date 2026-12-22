@@ -266,7 +266,7 @@ test.describe
         ).toBeVisible({ timeout: 15_000 });
         await expect(
           guest.getByRole('note').filter({
-            hasText: 'approve this browser for managing collaborators',
+            hasText: 'Participate in shared Projects',
           }),
         ).toBeVisible();
         // Account binding starts read-only; administration requires a
@@ -398,7 +398,7 @@ test.describe
           .click();
         await expect(
           guest.getByRole('note').filter({
-            hasText: 'approve this browser for managing collaborators',
+            hasText: 'Participate in shared Projects',
           }),
         ).toBeVisible({ timeout: 15_000 });
         await expect(

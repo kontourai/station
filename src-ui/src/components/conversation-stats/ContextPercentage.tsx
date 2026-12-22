@@ -16,10 +16,18 @@ import {
   type ChatUsageAccountBinding,
 } from './ChatUsageAccount';
 import { ChatContextMeter } from './ChatUsageContext';
-import { ContextCacheInspector } from './ContextCacheInspector';
-import { ConversationUsage } from './ConversationUsage';
 import { formatReportedCost, getContextWindowColor } from './utils';
 import './ContextPercentage.css';
+
+const loadConversationUsage = () =>
+  import('./ConversationUsage').then((module) => ({
+    default: module.ConversationUsage,
+  }));
+
+const loadContextCache = () =>
+  import('./ContextCacheInspector').then((module) => ({
+    default: module.ContextCacheInspector,
+  }));
 
 const loadUsageInventory = () =>
   import('./ChatUsageInventory').then((module) => ({
@@ -247,17 +255,23 @@ export function ChatDetailsUsage() {
       )}
       {account && scope && <ChatUsageAccount binding={account} scope={scope} />}
       {reportsStats ? (
-        <ConversationUsage
-          stats={stats}
-          tree={tree.data}
-          treeError={treeError}
-          treeLoading={tree.isLoading}
-          retryTree={() => void tree.refetch()}
-          engineName={engineName}
-          modelLabel={modelLabel}
-          accountKind={account?.kind}
-          hasContext={percentage !== null}
-          sparse={sparse}
+        <LazyBoundary
+          load={loadConversationUsage}
+          shareAcrossMounts
+          surface={{ id: 'chat-usage', label: 'chat usage' }}
+          pending={<SkeletonList count={1} label="Loading chat usage" />}
+          componentProps={{
+            stats,
+            tree: tree.data,
+            treeError,
+            treeLoading: tree.isLoading,
+            retryTree: () => void tree.refetch(),
+            engineName,
+            modelLabel,
+            accountKind: account?.kind,
+            hasContext: percentage !== null,
+            sparse,
+          }}
         />
       ) : percentage === null ? (
         <Empty variant="compact" label="Usage hasn’t been reported" />
@@ -273,10 +287,11 @@ export function ChatDetailsUsage() {
         />
       )}
       {usage.source.showContextCache && scope && (
-        <ContextCacheInspector
-          apiBase={apiBase}
-          conversationId={conversationId}
-          requestScope={scope}
+        <LazyBoundary
+          load={loadContextCache}
+          componentProps={{ apiBase, conversationId, requestScope: scope }}
+          surface={{ id: 'context-cache', label: 'context and cache' }}
+          pending={<SkeletonList count={1} label="Reading context and cache" />}
         />
       )}
     </div>

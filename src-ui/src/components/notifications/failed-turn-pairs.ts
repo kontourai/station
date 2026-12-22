@@ -10,24 +10,30 @@ export function failedTurnPairs(
   items: readonly AttentionItem[],
   notifications: readonly Notification[],
 ): ReadonlyMap<string, readonly string[]> {
-  const byThread = new Map<string, string>();
+  const byThread = new Map<
+    string,
+    Extract<AttentionItem, { kind: 'session-failed' }>
+  >();
   for (const item of items) {
     if (item.kind !== 'session-failed') continue;
-    byThread.set(item.source.threadId, item.id);
-    for (const id of item.earlierFailureThreadIds ?? [])
-      byThread.set(id, item.id);
+    byThread.set(item.source.threadId, item);
+    for (const id of item.earlierFailureThreadIds ?? []) byThread.set(id, item);
   }
   const pairs = new Map<string, string[]>();
   if (byThread.size === 0) return pairs;
   for (const notification of notifications) {
     if (notification.category !== 'turn-failed') continue;
     const threadId = notification.metadata?.threadId;
-    const itemId =
+    const item =
       typeof threadId === 'string' ? byThread.get(threadId) : undefined;
-    if (!itemId) continue;
-    const ids = pairs.get(itemId) ?? [];
-    ids.push(notification.id);
-    pairs.set(itemId, ids);
+    if (!item) continue;
+    if (
+      threadId === item.source.threadId &&
+      (item.code || notification.metadata?.failureCode) &&
+      (!item.turnId || item.turnId !== notification.metadata?.turnId)
+    )
+      continue;
+    pairs.set(item.id, [...(pairs.get(item.id) ?? []), notification.id]);
   }
   return pairs;
 }

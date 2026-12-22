@@ -4,16 +4,22 @@
      above the chat dock while dialogs and system blockers still supersede
      both surfaces. */
   z-index: var(--layer-notification);
-  top: calc(var(--app-toolbar-height, 46px) + var(--safe-top, 0px) + 8px);
+  /* Under the app toolbar or a Project bar, whichever sits lower, and under a
+     full-screen chat's own bar when there is one
+     (`--notice-chat-bar-clearance`, ChatDockHeader.css). */
+  --notification-top: calc(
+    max(
+      calc(var(--app-toolbar-height, 46px) + var(--safe-top, 0px)),
+      var(--notification-project-bar-edge, 0px)
+    ) +
+    var(--notice-chat-bar-clearance, 0px) +
+    8px
+  );
+  top: var(--notification-top);
   right: var(--toast-right-offset, 20px);
   display: flex;
   width: min(400px, calc(100vw - 40px));
-  max-height: calc(
-    100dvh -
-    var(--app-toolbar-height, 46px) -
-    var(--safe-top, 0px) -
-    24px
-  );
+  max-height: calc(100dvh - var(--notification-top) - 16px);
   flex-direction: column;
   gap: 8px;
   pointer-events: none;
@@ -171,6 +177,10 @@
   overflow-wrap: anywhere;
   font-size: var(--st-body);
   line-height: var(--st-leading);
+}
+
+.toast-card .provider-ambiguity-link {
+  font-size: var(--k-text-sm);
 }
 
 .toast-card__detail {
@@ -378,8 +388,13 @@
   color: var(--st-link);
 }
 
-.toast-card .toast-card__action--link {
+/* Three classes: the shared small ghost button sets its own side padding with
+   two (`.button--small.button--ghost`), in a sheet that loads on either side
+   of this one. Its 1px side border is transparent and still moved the label
+   1px right of the message, so the link has none. */
+.toast-card .toast-card__action.toast-card__action--link {
   padding-inline: 0;
+  border-inline-width: 0;
 }
 
 .toast-card .toast-card__action--link[data-touch-target] {
@@ -548,14 +563,26 @@
 
 @media (max-width: 640px) {
   .notification-container {
-    right: max(10px, var(--safe-right, 0px));
-    left: max(10px, var(--safe-left, 0px));
+    /* The stack's own 8px on every side: its top offset, the gap between
+       cards and the gutter of the chat bar it stands under. */
+    right: max(var(--k-space-2), var(--safe-right, 0px));
+    left: max(var(--k-space-2), var(--safe-left, 0px));
     width: auto;
+    max-height: calc(100dvh - var(--notification-top) - 8px);
+  }
+
+  /* Keep the Inbox heading and settings reachable while an Undo is offered. */
+  :root:has(.inbox-frame)
+    .notification-container:has(> .toast-stack):not(
+      :has(> .notification-approval-queue)
+    ) {
+    top: auto;
+    bottom: calc(var(--dock-bottom-clearance) + var(--k-space-2));
     max-height: calc(
       100dvh -
-      var(--app-toolbar-height, 46px) -
-      var(--safe-top, 0px) -
-      16px
+      var(--app-toolbar-total-height) -
+      var(--dock-bottom-clearance) -
+      var(--k-space-4)
     );
   }
 
@@ -570,6 +597,14 @@
 
   .toast-card {
     padding: 12px;
+  }
+
+  /* × ends on the card's edge, which stands on the gutter the chat bar above
+     keeps: its 44px box is the column of the bar's last control, so the two
+     marks stand one over the other. It sat 5px inside the card. Inside the
+     card's border, so the card never scrolls sideways. */
+  .toast-card .toast-card__dismiss {
+    margin-inline-end: calc(-1 * var(--k-space-3));
   }
 
   /* The approval queue's decision buttons share the row. A transient toast's
@@ -613,7 +648,7 @@
     display: none;
   }
 
-  .toast-card--turn .toast-card__message,
+  .toast-card--turn:not(.toast-card--provider-refusal) .toast-card__message,
   .toast-card--turn .toast-card__conversation span {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -637,7 +672,7 @@
 
   .toast-card--turn .toast-card__dismiss {
     order: 2;
-    margin: 0;
+    margin: 0 calc(-1 * var(--k-space-1)) 0 0;
   }
 }
 

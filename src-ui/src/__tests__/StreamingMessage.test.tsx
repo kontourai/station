@@ -275,8 +275,9 @@ describe('StreamingMessage', () => {
       />,
     );
 
+    // The running row's own words, not "Working · run tests".
     expect(screen.getByRole('status').textContent).toContain(
-      'Working · run tests',
+      'Running run tests',
     );
   });
 
@@ -308,6 +309,10 @@ describe('StreamingMessage', () => {
       />,
     );
 
+    // Neither the running label nor the older "Working · <tool>" form.
+    expect(screen.getByRole('status').textContent).not.toContain(
+      'Running run tests',
+    );
     expect(document.body.textContent).not.toContain('Working · run tests');
   });
 

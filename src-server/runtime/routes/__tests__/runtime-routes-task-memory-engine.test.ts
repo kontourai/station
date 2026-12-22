@@ -33,6 +33,7 @@ import { NotificationService } from '../../../services/notifications/notificatio
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
+import { restartContinuationEntry } from '../../../services/orchestration/restart-continuation.js';
 import { UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION } from '../../../services/orchestration/session-owner-attribution.js';
 import { taskQuestionWakeKey } from '../../../services/orchestration/task-question-wake.js';
 import { composeTaskDispatcher } from '../../../services/projects/task-dispatch-composition.js';
@@ -192,6 +193,9 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
     const context = deepStub({
       eventBus,
       featurePreviews: {
+        // configureRuntimeRoutes subscribes to preview changes at setup.
+        subscribe: () => () => {},
+        generation: () => 0,
         bind: bindPreview,
         taskInboxActions: bindPreview({ id: 'task-inbox-actions' }),
       },
@@ -927,6 +931,29 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
         ),
       ),
     ).toBe(false);
+  });
+
+  test('the production inbox refuses automatic continuation without a current interruption', async () => {
+    const e = await setup();
+    e.enabledPreviews.add('continue-unattended-after-restart');
+    const { sessionId } = await e.dispatchedTask();
+    const conversationId =
+      e.store.conversationForSession(sessionId)?.conversationId ?? sessionId;
+    const entry = restartContinuationEntry({
+      conversationId,
+      threadId: sessionId,
+      owner: LOCAL_OPERATOR_PRINCIPAL_ID,
+      boundaryId: 'turn-boundary:stale',
+      origin: 'task-dispatch',
+    });
+    const inbox = support.options?.threadInbox?.();
+    expect(inbox?.submit(entry).outcome).toBe('queued');
+    const read = () =>
+      e.store.threadInboxStore().read(conversationId, entry.clientTurnId);
+    await vi.waitFor(() => expect(read()?.state).toBe('refused'));
+    expect(JSON.parse(String(read()?.outcome))).toMatchObject({
+      reasonCode: 'restart_continuation_stale',
+    });
   });
 
   test("the production inbox asks pull request feedback's placement re-check before placing a queued prf- message", async () => {

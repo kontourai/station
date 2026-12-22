@@ -1,0 +1,11 @@
+{
+  "revision": "258a4145da79b74103d29710768b972e7ab3854a",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked Connect for tasks against both local review paths. The sender offers native review only to an eligible desktop host. A browser needs its separate review listener. Neither path contacts the receiver before approval.","inputs":["docs/guides/connections.md","src-server/routes/environments/peer-enrollment-review.ts","src-server/services/peers/__tests__/peer-enrollment-routes.test.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Traced the peer enrollment route tests through browser review, native review and receiver confirmation. The initiating sign-in still owns continuation and no exchanged bearer appears in the response. A browser cannot switch to native approval when its listener is unavailable.","inputs":["docs/reference/connect.md","src-server/services/peers/__tests__/peer-enrollment-routes.test.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Verified that enrollment, native eligibility, review and decision use the same host authority. Browser consent still requires the exact transaction cookie on a separate origin. An ordinary paired device cannot request a connection and approval on the receiver remains independent.","inputs":["docs/security/remote-access-threat-model.md","src-server/routes/environments/peer-enrollment-review.ts","src-server/routes/consent/consent-native-routes.ts"]}
+  ]
+}

@@ -52,14 +52,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mount() {
+function mount(orbitId?: string) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   clients.push(client);
   return render(
     <QueryClientProvider client={client}>
-      <StandingAgentsView agents={[]} />
+      <StandingAgentsView agents={[]} orbitId={orbitId} />
     </QueryClientProvider>,
   );
 }
@@ -113,8 +113,10 @@ test('reviews a new Orbit agent and edits notes in Setup', async () => {
   );
 
   mount();
-  fireEvent.click(await screen.findByRole('button', { name: 'Add to Orbit' }));
-  fireEvent.change(screen.getByLabelText('Starter role'), {
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Create Orbit agent' }),
+  );
+  fireEvent.change(screen.getByLabelText('Starting point'), {
     target: { value: 'morning-brief' },
   });
   fireEvent.change(screen.getByLabelText('What should this agent handle?'), {
@@ -176,7 +178,9 @@ test('explains the update path when a host does not support the Standing Agents 
   expect(
     await screen.findByText('Check Feature previews or update this Station.'),
   ).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Add to Orbit' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Create Orbit agent' }),
+  ).toBeNull();
 });
 
 test('creates and removes a signed-webhook routine from the inspector', async () => {
@@ -444,7 +448,9 @@ test('submits the existing chat and its Agent to an older host and shows a refus
     }),
   );
   mount();
-  fireEvent.click(await screen.findByRole('button', { name: 'Add to Orbit' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Create Orbit agent' }),
+  );
   fireEvent.click(
     screen.getByRole('button', { name: 'Choose an existing chat' }),
   );
@@ -642,4 +648,62 @@ test('stitches the latest attempt for each visible occurrence and opens the sele
   expect(context.navigate).toHaveBeenCalledWith('/automations/brief?run=run-2');
   fireEvent.click(patch.getByRole('button', { name: /Manual/ }));
   expect(screen.queryByText('Missing release file')).toBeNull();
+});
+
+test('finds an agent by task in a large collection and opens its own route', async () => {
+  const agents = Array.from({ length: 32 }, (_, i) => ({
+    id: `agent-${i}`,
+    name: `Assistant ${i}`,
+    agentSlug: 'writer',
+    instructions: i === 31 ? 'Track expiring contracts' : 'Review reports',
+    host: { kind: 'local' },
+    home: { started: false },
+  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json({ success: true, data: { agents, peers: [] } }),
+    ),
+  );
+  mount('agent-12');
+  const switcher = await screen.findByRole('button', {
+    name: /Switch Orbit agent, Assistant 12, 32 agents/,
+  });
+  expect(screen.queryByText('Assistant 31')).toBeNull();
+  fireEvent.click(switcher);
+  const input = screen.getByRole('searchbox', { name: 'Search Orbit agents' });
+  fireEvent.change(input, { target: { value: 'missing' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
+  expect(input).toBe(document.activeElement);
+  fireEvent.change(input, { target: { value: 'EXPIRING' } });
+  expect(screen.getByRole('button', { name: /Assistant 31/ })).toBeTruthy();
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(context.navigate).toHaveBeenCalledWith('/standing-agents/agent-31');
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+test('a missing Orbit link never opens the first agent', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json({
+        success: true,
+        data: {
+          agents: [
+            {
+              id: 'other',
+              name: 'Other',
+              host: { kind: 'local' },
+              home: { started: true },
+            },
+          ],
+          peers: [],
+        },
+      }),
+    ),
+  );
+  mount('missing');
+  expect(await screen.findByText('Orbit agent unavailable')).toBeTruthy();
+  expect(screen.queryByText('Other')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'All Orbit agents' }));
+  expect(context.navigate).toHaveBeenCalledWith('/standing-agents');
 });

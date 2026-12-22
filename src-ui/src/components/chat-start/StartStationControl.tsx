@@ -3,14 +3,16 @@ import {
   effectiveExecutionStationId,
   useExecutionStations,
 } from '../../hooks/useExecutionStationCatalog';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { STATION_FLEET_PREVIEW } from '../../views/station/station-sections';
 import { ArrowDownGlyph, MonitorGlyph } from '../icons/Glyph';
 
 /**
  * Names the Station this start runs on ("Runs on brian-media"). When the
  * server reports another Station this caller may run on, it is a picker
  * trigger: `onOpen` opens the start menus' Station list, which only chooses
- * the destination — Start still does the starting. With nothing else to
- * choose after successful reads, it is plain text. Failed discovery keeps
+ * the destination — Start still does the starting. Fleet keeps setup reachable
+ * even before the first remote Station is added. Failed discovery keeps
  * the list reachable so its error and retry action are not hidden.
  */
 interface StationChoiceInput {
@@ -35,6 +37,7 @@ export function useStartStationChoice({
   canChoose,
   projectSelected = false,
 }: StationChoiceInput) {
+  const fleet = useSurfaceVisibilityFlags().has(STATION_FLEET_PREVIEW);
   const { stations, nameFor, settled, stationsUnavailable } =
     useExecutionStations({
       projectSelected,
@@ -43,7 +46,6 @@ export function useStartStationChoice({
     environmentId,
     defaultEnvironment,
   );
-  const selected = stations.find((station) => station.id === selectedId);
   // A remembered choice keeps its real name even when it is no longer
   // offered (or the lists that offer it could not be read).
   const name =
@@ -55,26 +57,24 @@ export function useStartStationChoice({
   const choosable =
     canChoose &&
     settled &&
-    (stationsUnavailable ||
+    (fleet ||
+      stationsUnavailable ||
       stations.length > 1 ||
-      !selected ||
       selectedId !== 'current');
-  return { choosable, label };
+  return { choosable, label, stations };
 }
 
-export function StartStationControl({
-  disabled,
-  onOpen,
-  hideWhenFixed = false,
-  ...input
-}: StationChoiceInput & {
+interface StationTriggerProps {
   disabled?: boolean;
   onOpen: (trigger: HTMLElement) => void;
-  /** Render nothing when there is nothing else to choose (first-run Home). */
-  hideWhenFixed?: boolean;
-}) {
-  const { choosable, label } = useStartStationChoice(input);
-  if (!choosable && hideWhenFixed) return null;
+}
+
+export function StationChoiceTrigger({
+  disabled,
+  onOpen,
+  choosable,
+  label,
+}: StationTriggerProps & ReturnType<typeof useStartStationChoice>) {
   if (!choosable)
     return (
       <span className="choice-trigger start-composer__station start-composer__station--fixed">

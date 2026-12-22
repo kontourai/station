@@ -39,6 +39,10 @@
 // tool asks with `always: ["*"]`: later requests for it are not sent, and a
 // `{ "always": <permission> }` line is recorded. `debug agent` records a
 // `{ "debugAgent": <name> }` line.
+//
+// #6076: an action written `<verb> [always-only]: <target>` asks with only
+// the `always` and `reject` options, as an engine that offers no one-call
+// allow would.
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 
@@ -277,10 +281,13 @@ async function prompt(sessionId, text) {
   // The action is the last `<verb>: <target>` line: Station may put its own
   // context ahead of the typed text.
   const match = [
-    ...text.matchAll(/^(run|edit|patch|fetch|task|mcp):\s*(.+)$/gm),
+    ...text.matchAll(
+      /^(run|edit|patch|fetch|task|mcp)( \[always-only\])?:\s*(.+)$/gm,
+    ),
   ].at(-1);
   if (!match) return { stopReason: 'end_turn' };
-  const target = match[2].trim();
+  const alwaysOnly = match[2] !== undefined;
+  const target = match[3].trim();
   const action =
     match[1] === 'mcp'
       ? { ...ACTIONS.mcp, permission: target, title: target }
@@ -337,7 +344,9 @@ async function prompt(sessionId, text) {
         rawInput,
       },
       options: [
-        { optionId: 'once', kind: 'allow_once', name: 'Allow once' },
+        ...(alwaysOnly
+          ? []
+          : [{ optionId: 'once', kind: 'allow_once', name: 'Allow once' }]),
         { optionId: 'always', kind: 'allow_always', name: 'Always allow' },
         { optionId: 'reject', kind: 'reject_once', name: 'Reject' },
       ],

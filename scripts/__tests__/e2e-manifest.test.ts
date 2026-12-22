@@ -219,6 +219,7 @@ describe('e2e manifest', () => {
       'tests/cross-runtime-chat-switching.spec.ts': expect.any(String),
       'tests/daily-driver-scenarios.spec.ts': expect.any(String),
       'tests/daily-driver-switching.spec.ts': expect.any(String),
+      'tests/lane-q-provider-refusal.spec.ts': expect.any(String),
       // #1541: the two placement specs are read-only against the shared
       // instance; their only writes are their own browser context's
       // localStorage — the `regionArrangement` device setting and the
@@ -228,6 +229,7 @@ describe('e2e manifest', () => {
       'tests/browser-relay-route-acceptance.spec.ts': expect.any(String),
       'tests/buffered-answer-delivery.spec.ts': expect.any(String),
       'tests/task-first-home.spec.ts': expect.any(String),
+      'tests/boot-stability.spec.ts': expect.any(String),
     });
     expect(new Set(classified).size).toBe(classified.length);
     expect(new Set(classified)).toEqual(new Set(productSpecs));
@@ -259,6 +261,8 @@ describe('e2e manifest', () => {
       'tests/paired-device-presentation.spec.ts',
       'tests/agents-copy-existing.spec.ts',
       'tests/agents-editor-roundtrip.spec.ts',
+      // Saves and restores the operator’s Codex approval default on the shared Station.
+      'tests/composer-capabilities.spec.ts',
       'tests/pending-message-queue.spec.ts',
       'tests/skills-command-surface.spec.ts',
       'tests/mobile-surface-sweep.spec.ts',

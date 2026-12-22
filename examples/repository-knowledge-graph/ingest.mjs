@@ -14,6 +14,7 @@ import { invokedDirectly } from '../../scripts/lib/module-entry.mjs';
 import {
   GRAPH_AGENT,
   GRAPH_LIMITS,
+  graphLimitError,
   validateKnowledgeSnapshot,
 } from './graph.mjs';
 
@@ -36,6 +37,14 @@ export function isolatedOrigin(apiBase) {
   return url.origin;
 }
 
+const BASE_DEADLINE_MILLISECONDS = 15 * 60_000;
+const MAX_DEADLINE_MILLISECONDS = 24 * 60 * 60_000;
+
+const duration = (milliseconds) =>
+  milliseconds < 60_000
+    ? `${Math.ceil(milliseconds / 1000)}-second`
+    : `${Math.ceil(milliseconds / 60_000)}-minute`;
+
 function comparable(record, includeLinks = true) {
   return {
     id: record.id,
@@ -51,7 +60,13 @@ function comparable(record, includeLinks = true) {
   };
 }
 
-/** A dedicated single-writer root is required; the public API has no bulk transaction. */
+/**
+ * A dedicated single-writer root is required; the public API has no bulk
+ * transaction. The default deadline is 15 minutes for listing, rate-limit waits
+ * and verification, plus one paced slot for every write the snapshot can need,
+ * so pacing alone never exhausts it. A run that still stops keeps its confirmed
+ * writes, and rerunning the same snapshot resumes.
+ */
 export async function ingestKnowledgeSnapshot({
   snapshot,
   apiBase,
@@ -59,6 +74,7 @@ export async function ingestKnowledgeSnapshot({
   credential,
   apply = false,
   paceMilliseconds = 250,
+  deadlineMilliseconds,
   onProgress = () => {},
 }) {
   validateKnowledgeSnapshot(snapshot);
@@ -71,6 +87,18 @@ export async function ingestKnowledgeSnapshot({
     paceMilliseconds > 1000
   )
     throw new Error('Invalid ingestion pacing.');
+  // One create per record, plus one link request per record with links.
+  const writeBudget =
+    snapshot.records.length +
+    snapshot.records.filter((record) => record.links.length).length;
+  deadlineMilliseconds ??=
+    BASE_DEADLINE_MILLISECONDS + writeBudget * paceMilliseconds;
+  if (
+    !Number.isInteger(deadlineMilliseconds) ||
+    deadlineMilliseconds < 1 ||
+    deadlineMilliseconds > MAX_DEADLINE_MILLISECONDS
+  )
+    throw new Error('Invalid ingestion deadline.');
   const options = {
     credential,
     credentialOrigin: apiBase,
@@ -78,11 +106,25 @@ export async function ingestKnowledgeSnapshot({
     authentication: 'required',
     redirect: 'error',
     maxResponseBytes: GRAPH_LIMITS.outputBytes,
-    signal: AbortSignal.timeout(15 * 60_000),
+    signal: AbortSignal.timeout(deadlineMilliseconds),
   };
-  const root = (await listKnowledgeRoots(apiBase, options)).find(
-    (item) => item.id === rootId,
-  );
+  const missing = [];
+  const pendingLinks = [];
+  const completed = [];
+  let linkedRecords = 0;
+  let stage = 'reading the root';
+  const stoppedAtDeadline = (error) =>
+    new Error(
+      `Ingestion stopped at its ${duration(deadlineMilliseconds)} deadline while ${stage}: ${completed.length} of ${missing.length} record creates and ${linkedRecords} of ${pendingLinks.length} link updates confirmed. Confirmed writes are kept. Run the same command again to resume; it skips what is already written, writes the rest and then verifies. Pass --deadline-minutes=<n> to allow a longer run.`,
+      { cause: error },
+    );
+  const beforeDeadline = (request) =>
+    request.catch((error) => {
+      throw options.signal.aborted ? stoppedAtDeadline(error) : error;
+    });
+  const root = (
+    await beforeDeadline(listKnowledgeRoots(apiBase, options))
+  ).find((item) => item.id === rootId);
   if (
     root?.adapterId !== 'kit-default-store' ||
     root.scope.kind !== 'project' ||
@@ -93,12 +135,14 @@ export async function ingestKnowledgeSnapshot({
     );
   const existing = new Map();
   for (const type of ['raw', 'compiled', 'concept', 'snapshot', 'person']) {
-    for (const record of await listKnowledgeRecordsByType(
-      apiBase,
-      rootId,
-      type,
-      { includeRetired: true },
-      options,
+    for (const record of await beforeDeadline(
+      listKnowledgeRecordsByType(
+        apiBase,
+        rootId,
+        type,
+        { includeRetired: true },
+        options,
+      ),
     )) {
       if (
         record.provenance?.agent !== GRAPH_AGENT ||
@@ -114,8 +158,6 @@ export async function ingestKnowledgeSnapshot({
         );
     }
   }
-  const missing = [];
-  const pendingLinks = [];
   let unchanged = 0;
   let present = 0;
   for (const record of snapshot.records) {
@@ -153,11 +195,12 @@ export async function ingestKnowledgeSnapshot({
         (count, item) => count + item.links.length,
         0,
       ),
+      plannedWrites: missing.length + pendingLinks.length,
+      deadlineMinutes: Math.ceil(deadlineMilliseconds / 60_000),
       unchanged,
       retainedOtherSnapshots: existing.size - present,
       snapshot: snapshot.inputDigest,
     };
-  const completed = [];
   const admission = { rateLimitWaits: 0, retryAfterMilliseconds: 0 };
   let nextWriteAt = performance.now();
   const waitForWrite = async () => {
@@ -197,6 +240,7 @@ export async function ingestKnowledgeSnapshot({
       expected.links.some((candidate) => isDeepStrictEqual(link, candidate)),
     );
   try {
+    stage = 'creating records';
     for (const record of missing) {
       let retry = false;
       while (true) {
@@ -245,6 +289,7 @@ export async function ingestKnowledgeSnapshot({
           totalCreates: missing.length,
         });
     }
+    stage = 'linking records';
     for (const { record, links } of pendingLinks) {
       let remaining = links;
       let retry = false;
@@ -289,7 +334,9 @@ export async function ingestKnowledgeSnapshot({
           retry = true;
         }
       }
+      linkedRecords++;
     }
+    stage = 'verifying';
     onProgress({ stage: 'verifying', records: snapshot.records.length });
     const graph = await getKnowledgeGraph(apiBase, rootId, options);
     const nodeIds = new Set(graph.nodes.map((node) => node.id));
@@ -336,6 +383,7 @@ export async function ingestKnowledgeSnapshot({
       snapshot: snapshot.inputDigest,
     };
   } catch (error) {
+    if (options.signal.aborted) throw stoppedAtDeadline(error);
     throw new Error(
       `Ingestion incomplete after ${completed.length} confirmed creates; earlier records are retained. Rerun the same snapshot to inspect/reconcile; a transport failure may have applied the last write. ${error instanceof StationHttpError ? `HTTP ${error.status}.` : 'Readback or transport did not complete.'}`,
       { cause: error },
@@ -416,7 +464,9 @@ export async function recallKnowledgeSnapshot({
 export async function main(args = process.argv.slice(2)) {
   const flags = new Map();
   for (const arg of args) {
-    const match = /^--(input|api-base|root|query)=(.+)$/.exec(arg);
+    const match = /^--(input|api-base|root|query|deadline-minutes)=(.+)$/.exec(
+      arg,
+    );
     if (match && !flags.has(match[1])) flags.set(match[1], match[2]);
     else if (arg === '--apply' && !flags.has('apply')) flags.set('apply', true);
     else throw new Error(`Unknown or duplicate ingestion option: ${arg}`);
@@ -425,9 +475,22 @@ export async function main(args = process.argv.slice(2)) {
     throw new Error('--input=<snapshot.json> is required.');
   if (flags.has('query') && flags.has('apply'))
     throw new Error('Recall cannot apply an import.');
+  if (flags.has('query') && flags.has('deadline-minutes'))
+    throw new Error('--deadline-minutes applies to an import, not recall.');
+  const deadlineMinutes = flags.has('deadline-minutes')
+    ? Number(flags.get('deadline-minutes'))
+    : undefined;
+  if (
+    deadlineMinutes !== undefined &&
+    !(Number.isInteger(deadlineMinutes) && deadlineMinutes >= 1)
+  )
+    throw new Error('--deadline-minutes must be a whole number of minutes.');
   const bytes = readFileSync(flags.get('input'));
   if (bytes.length > GRAPH_LIMITS.outputBytes)
-    throw new Error('Snapshot exceeds byte limit.');
+    throw graphLimitError(
+      'The snapshot file',
+      `${GRAPH_LIMITS.outputBytes} bytes`,
+    );
   const input = {
     snapshot: JSON.parse(bytes.toString('utf8')),
     apiBase: flags.get('api-base'),
@@ -439,6 +502,8 @@ export async function main(args = process.argv.slice(2)) {
     : await ingestKnowledgeSnapshot({
         ...input,
         apply: flags.get('apply') === true,
+        deadlineMilliseconds:
+          deadlineMinutes === undefined ? undefined : deadlineMinutes * 60_000,
       });
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
 }

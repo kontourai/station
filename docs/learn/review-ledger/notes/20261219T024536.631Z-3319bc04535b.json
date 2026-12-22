@@ -1,0 +1,7 @@
+{
+  "revision": "7322880d6b240ea677d69c0a273b57b7628d8978",
+
+  "notes": [
+    {"path":"docs/design/extensibility-audit.md","note":"Export count raised from 96 to 97 for the external-session-history-settings-query subpath; checked against packages/sdk/package.json exports and extensibility-inventory-contract.test.ts.","inputs":["docs/design/extensibility-audit.md"]}
+  ]
+}

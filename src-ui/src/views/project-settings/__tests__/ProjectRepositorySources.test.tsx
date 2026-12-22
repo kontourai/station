@@ -1,8 +1,9 @@
 /** @vitest-environment jsdom */
 import type { IntegrationActionState } from '@kontourai/station-contracts/integration-status';
-import type {
-  ProjectIdentityView,
-  ProjectResolutionView,
+import {
+  PROJECT_IDENTITY_NOT_PREPARED_CODE,
+  type ProjectIdentityView,
+  type ProjectResolutionView,
 } from '@kontourai/station-contracts/project-identity';
 import { _setApiBase } from '@kontourai/station-sdk';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
@@ -16,6 +17,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { stationQueryDefaults } from '../../../lib/queryDefaults';
 import { ProjectRepositorySources } from '../ProjectRepositorySources';
 
 const clients: QueryClient[] = [];
@@ -32,6 +34,9 @@ function mount(
   options: {
     legacyActionState?: IntegrationActionState;
     compact?: boolean;
+    identityNotPrepared?: boolean;
+    /** The app's retry policy instead of the test default of none. */
+    appRetry?: boolean;
   } = {},
 ) {
   const authority = {
@@ -49,6 +54,8 @@ function mount(
     resolution,
     failResolution: false,
     failAuth: false,
+    identityNotPrepared: options.identityNotPrepared ?? false,
+    identityReads: 0,
     previewsEnabled: true,
   };
   vi.stubGlobal(
@@ -105,10 +112,21 @@ function mount(
               },
           { status: replies.failAuth ? 503 : 200 },
         );
-      if (path.endsWith('/identity'))
+      if (path.endsWith('/identity')) {
+        replies.identityReads += 1;
+        if (replies.identityNotPrepared)
+          return Response.json(
+            {
+              success: false,
+              error: 'This Project has no prepared portable identity.',
+              code: PROJECT_IDENTITY_NOT_PREPARED_CODE,
+            },
+            { status: 404 },
+          );
         return new Response(
           JSON.stringify({ success: true, data: replies.identity }),
         );
+      }
       if (path.endsWith('/resolution'))
         return new Response(
           JSON.stringify(
@@ -122,7 +140,12 @@ function mount(
     }),
   );
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    defaultOptions: {
+      queries: options.appRetry
+        ? { ...stationQueryDefaults(), retryDelay: 0 }
+        : { retry: false },
+      mutations: { retry: false },
+    },
   });
   clients.push(client);
   render(
@@ -341,7 +364,7 @@ test('failed refresh retains source identity but withdraws cached verified paths
   });
   await screen.findByText('/srv/code/station');
   replies.failResolution = true;
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh sources' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh repositories' }));
   await screen.findByText('Checkout details unavailable');
   expect(screen.getByText('Station repository')).toBeTruthy();
   expect(
@@ -390,3 +413,20 @@ test.each([true, false])(
     expect(screen.queryByRole('button', { name: /repair|clone/i })).toBeNull();
   },
 );
+
+test('a Project created before portable identity reads as having no recorded repositories, asked once, never as a failure', async () => {
+  const replies = mount(
+    project(),
+    { posture: 'not-backing' },
+    { identityNotPrepared: true, appRetry: true, compact: true },
+  );
+  await screen.findByText('Repositories not recorded yet');
+  // The verified absence is not retried: a retry only moved the section a
+  // second later, from its placeholder to an error it was not.
+  await new Promise((settle) => setTimeout(settle, 50));
+  expect(replies.identityReads).toBe(1);
+  expect(screen.queryByText("Couldn't load repositories")).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Retry repositories' }),
+  ).toBeNull();
+});

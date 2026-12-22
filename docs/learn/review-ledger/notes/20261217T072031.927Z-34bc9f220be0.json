@@ -1,0 +1,7 @@
+{
+  "revision": "b6ec9a0d911b520c84676f9126c6b2a45a975b09",
+
+  "notes": [
+    {"path":"src-ui/AGENTS.md","note":"ConversationBody remains the shared body for dock, attached session and coding tab; no ownership change.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

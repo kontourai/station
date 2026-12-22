@@ -11,6 +11,8 @@ import {
   type ManagedListenerAdmission,
 } from '../../../security/managed-network-exposure.js';
 import { execGitSync } from '../../../utils/git-exec.js';
+import { createLogger } from '../../../utils/logger.js';
+import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { ProjectService } from '../../projects/project-service.js';
 import { TaskGraphService } from '../../projects/task-graph-service.js';
 import {
@@ -48,6 +50,7 @@ const gitHash = (type: string, value: Buffer) =>
     .update(value)
     .digest('hex');
 
+const REPAIR_PREVIEW = 'isolated-github-repairs';
 const REPAIR_PROJECT = {
   id: '7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f',
   slug: 'station',
@@ -130,7 +133,17 @@ async function fixture(
   const ledger = createAutomationLedger({
     directory: join(home, 'automation'),
   });
-  let enabled = true;
+  // The real preview switch, as runtime support binds it.
+  const previews = new FeaturePreviewRegistry(
+    home,
+    createLogger({ name: 'repair-test' }),
+  );
+  const preview = previews.bind({
+    id: REPAIR_PREVIEW,
+    label: 'Isolated GitHub repairs',
+    description: 'Fixture',
+  });
+  await previews.setEnabled(REPAIR_PREVIEW, true);
   const worker = vi.fn(
     async (input: RepairWorkerInput): Promise<RepairWorkerEvidence> => {
       await input.assertCurrent();
@@ -162,7 +175,8 @@ async function fixture(
           'malicious',
         );
       }
-      if (options.failure === 'authority') enabled = false;
+      if (options.failure === 'authority')
+        await previews.setEnabled(REPAIR_PREVIEW, false);
       return {
         receipt: {
           container_removed: true,
@@ -304,7 +318,9 @@ async function fixture(
   });
   const controller = new IsolatedRepairController({
     home,
-    enabled: () => enabled,
+    enabled: () =>
+      preview.select({ enabled: () => true, disabled: () => false }),
+    generation: () => previews.generation(REPAIR_PREVIEW),
     policy,
     ledger: () => ledger,
     tasks,
@@ -511,9 +527,8 @@ async function fixture(
     request,
     app,
     applyPatch,
-    disable: () => {
-      enabled = false;
-    },
+    previews,
+    disable: () => previews.setEnabled(REPAIR_PREVIEW, false),
   };
 }
 
@@ -661,7 +676,7 @@ test('revocation preserves operator inspection and historical repository attribu
   await expect(
     context.controller.publish(context.retained.runId, grant.id, operator),
   ).rejects.toThrow();
-  context.disable();
+  await context.disable();
   await context.controller.store.configure(
     {
       expectedRevision: 2,
@@ -712,6 +727,81 @@ test('revocation preserves operator inspection and historical repository attribu
       }).request('http://fixture.test/')
     ).status,
   ).toBe(404);
+});
+
+test('turning the preview off ends an unconsumed publication grant; turning it back on publishes nothing until the operator grants again', async () => {
+  const context = await fixture();
+  context.applyPatch();
+  const key = generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+  }).privateKey.export({ type: 'pkcs8', format: 'pem' });
+  vi.stubEnv('STATION_SYNTHETIC_APP_KEY', String(key));
+  const input = await reviewedPublicationInput(context);
+  const granted = await context.request(
+    `${context.retained.runId}/grant`,
+    input,
+  );
+  expect(granted.status).toBe(200);
+  const held = context.controller.store.read(context.retained.runId)!.grant!;
+  // Off and on again with no tick in between.
+  await context.previews.setEnabled(REPAIR_PREVIEW, false);
+  await context.previews.setEnabled(REPAIR_PREVIEW, true);
+  expect(
+    (
+      await context.request(`${context.retained.runId}/publish`, {
+        grantId: held.id,
+      })
+    ).status,
+  ).toBe(409);
+  expect(context.calls).toHaveLength(0);
+  expect(
+    context.controller.store.read(context.retained.runId)?.grant?.consumedAt,
+  ).toBeUndefined();
+  // The next tick revokes it durably and returns the run to review.
+  await context.controller.tick();
+  const revoked = context.controller.store.read(context.retained.runId)!;
+  expect(revoked.phase).toBe('reviewed');
+  expect(revoked.grant).toMatchObject({ id: held.id });
+  expect(revoked.grant?.revokedAt).toBeTruthy();
+  // A grant given after the choice change publishes as before.
+  const regranted = await context.request(
+    `${context.retained.runId}/grant`,
+    input,
+  );
+  expect(regranted.status).toBe(200);
+  const fresh = context.controller.store.read(context.retained.runId)!.grant!;
+  expect(fresh.id).not.toBe(held.id);
+  const published = await context.request(`${context.retained.runId}/publish`, {
+    grantId: fresh.id,
+  });
+  expect(published.status).toBe(200);
+  expect(await published.json()).toMatchObject({
+    data: { outcome: 'published' },
+  });
+});
+
+test('a grant held while the preview is off is revoked by the next tick, before it is turned back on', async () => {
+  const context = await fixture();
+  const input = await reviewedPublicationInput(context);
+  expect(
+    (await context.request(`${context.retained.runId}/grant`, input)).status,
+  ).toBe(200);
+  const held = context.controller.store.read(context.retained.runId)!.grant!;
+  await context.disable();
+  await context.controller.tick();
+  const revoked = context.controller.store.read(context.retained.runId)!;
+  expect(revoked.phase).toBe('reviewed');
+  expect(revoked.grant).toMatchObject({ id: held.id });
+  expect(revoked.grant?.revokedAt).toBeTruthy();
+  await context.previews.setEnabled(REPAIR_PREVIEW, true);
+  expect(
+    (
+      await context.request(`${context.retained.runId}/publish`, {
+        grantId: held.id,
+      })
+    ).status,
+  ).toBe(409);
+  expect(context.calls).toHaveLength(0);
 });
 
 test('publication cancellation revokes authority while an unknown HTTP effect settles; it never reports that a remote effect was undone', async () => {

@@ -1,0 +1,91 @@
+{
+  "path": "docs/design/ai-sdk-engine.md",
+
+  "kind": "design",
+
+  "state": "source-reviewed",
+
+  "summary": "Proposal (status: proposed 2026-12-18, implementation not started) for slice 4 of #6634: a Station engine that calls the AI SDK `streamText` loop directly behind an `ai-sdk-engine` Feature Preview. Its description of what the VoltAgent and Strands engines, the durable journal bindings, the stream handlers, the `runtime` setting and the observability wiring do today was checked against the framework adapters, runtime types, durable agent modules, chat route, relay adapter, contracts and bootstrap code at this checkout.",
+
+  "limits": "Source inspection only; no tests, builds or generators were run and no provider was called. Conduit v0.9.0 sources, the ai@6.0.350 and ai@7.1.14 packages, npm registry dates and whether AI SDK spans nest under Station's OpenTelemetry pipeline were not read or exercised. The recommendations, the slice breakdown and the test plan are proposal content and are not qualified by this review. The evidence snapshot treats #6640 and #6647 as unmerged; both have merged.",
+
+  "sources": [
+    "src-server/runtime/types.ts",
+
+    "src-server/constants.ts",
+
+    "src-server/runtime/frameworks/voltagent-adapter.ts",
+
+    "src-server/runtime/frameworks/strands-adapter.ts",
+
+    "src-server/runtime/frameworks/strands-stream-events.ts",
+
+    "src-server/runtime/frameworks/strands-tool-loader.ts",
+
+    "src-server/runtime/frameworks/framework-model-factory.ts",
+
+    "src-server/runtime/frameworks/conduit-framework-adapter.ts",
+
+    "src-server/runtime/tools/mcp-tool-names.ts",
+
+    "src-server/runtime/conversation/stream-orchestrator.ts",
+
+    "src-server/runtime/conversation/inbox-model-step.ts",
+
+    "src-server/runtime/streaming/handlers/MetadataHandler.ts",
+
+    "src-server/runtime/streaming/handlers/CompletionHandler.ts",
+
+    "src-server/routes/chat/chat-primary-stream.ts",
+
+    "src-server/providers/adapters/station-agent-adapter.ts",
+
+    "src-server/runtime/agents/durable-agent-owner.ts",
+
+    "src-server/runtime/agents/durable-agent-memory.ts",
+
+    "src-server/runtime/agents/durable-agent-invocation.ts",
+
+    "src-server/runtime/agents/durable-agent-tools.ts",
+
+    "src-server/runtime/agents/durable-agent-lifecycle.ts",
+
+    "src-server/runtime/agents/durable-agent-recovery.ts",
+
+    "src-server/runtime/agents/__tests__/durable-agent-conformance.test.ts",
+
+    "src-server/__test-utils__/durable-engine-registry.ts",
+
+    "packages/agent-runtime/src/turn-model.ts",
+
+    "packages/agent-runtime/package.json",
+
+    "src-server/runtime/bootstrap/runtime-initialize.ts",
+
+    "src-server/runtime/bootstrap/station-runtime.ts",
+
+    "src-server/runtime/bootstrap/voltagent-observability.ts",
+
+    "src-server/telemetry.ts",
+
+    "src-server/routes/agents/invoke-global.ts",
+
+    "src-server/routes/system/system-status-routes.ts",
+
+    "packages/contracts/src/config.ts",
+
+    "packages/contracts/src/settings-registry.ts",
+
+    "schemas/app.schema.json",
+
+    "patches/voltagent-core-2.11.0.patch",
+
+    "src-server/runtime/frameworks/__tests__/voltagent-memory-order.test.ts",
+
+    "scripts/generate-runtime-conformance.mjs",
+
+    "package.json"
+  ],
+
+  "checks": []
+}

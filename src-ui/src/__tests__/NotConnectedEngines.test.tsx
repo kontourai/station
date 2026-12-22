@@ -203,6 +203,15 @@ describe('a saved engine that never connected', () => {
     ).toBeTruthy();
   });
 
+  test('Sign in is a page-level action at the default size, like Install (#5882)', () => {
+    render(<Page index={0} custom />);
+    const signIn = screen.getByRole('button', {
+      name: 'Sign in to Stub Engine',
+    });
+    expect(signIn.className).toContain('button');
+    expect(signIn.className).not.toContain('button--small');
+  });
+
   test('an engine that is slow to connect is a warning callout under its own title', () => {
     const original = unregistered[0];
     unregistered[0] = { ...unregistered[0], status: 'slow' } as never;

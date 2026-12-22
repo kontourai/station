@@ -1,0 +1,51 @@
+{
+  "path": "docs/design/ai-sdk-engine-consolidation.md",
+
+  "kind": "design",
+
+  "state": "classified",
+
+  "summary": "Open proposal (tracking issue #6634) to own the HTTP shell and storage interface, add an AI SDK engine behind a Feature Preview, and retire VoltAgent and then Strands. Its inventory of how Station uses VoltAgent, Strands and the AI SDK today was checked against the framework adapters, runtime bootstrap, package manifests and workspace configuration; the configuration reference still owns the `runtime` setting.",
+
+  "limits": "Source inspection only; no tests were run and no provider was exercised. npm registry versions and dates, the Hono 5 migration facts and the external Strands issue counts were not re-read. The proposal's slices, costs and options are not shipped behavior and are not qualified by this review.",
+
+  "sources": [
+    "src-server/runtime/frameworks/voltagent-adapter.ts",
+
+    "src-server/runtime/frameworks/strands-adapter.ts",
+
+    "src-server/runtime/frameworks/conduit-framework-adapter.ts",
+
+    "src-server/runtime/frameworks/framework-model-factory.ts",
+
+    "src-server/runtime/frameworks/strands-durable-model.ts",
+
+    "src-server/runtime/types.ts",
+
+    "src-server/runtime/bootstrap/runtime-initialize.ts",
+
+    "src-server/runtime/bootstrap/runtime-http.ts",
+
+    "src-server/runtime/bootstrap/voltagent-observability.ts",
+
+    "src-server/adapters/file/memory-adapter.ts",
+
+    "src-server/security/pairing-route-scopes.ts",
+
+    "packages/sdk/src/api-agent-runtime.ts",
+
+    "packages/cli/src/commands/ui-proxy-prefixes.ts",
+
+    "packages/agent-runtime/package.json",
+
+    "package.json",
+
+    "pnpm-workspace.yaml",
+
+    "docs/reference/config.md",
+
+    "src-server/runtime/bootstrap/station-http-server.ts"
+  ],
+
+  "checks": []
+}

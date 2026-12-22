@@ -1,0 +1,29 @@
+{
+  "revision": "12fde6c82252a6092cdb5b68998082dd31d28865",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Re-checked after the review fixes: ChatDock now passes each failed read with its own last-answer time (orchestration, conversations, tasks, remote dataUpdatedAt) for the Inbox warning fingerprint. Reads, refresh, retry, held rows, placement, shortcuts, API calls and config described by the citing pages are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Re-checked after the review fixes: ChatDock now passes each failed read with its own last-answer time (orchestration, conversations, tasks, remote dataUpdatedAt) for the Inbox warning fingerprint. Reads, refresh, retry, held rows, placement, shortcuts, API calls and config described by the citing pages are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Re-checked after the review fixes: ChatDock now passes each failed read with its own last-answer time (orchestration, conversations, tasks, remote dataUpdatedAt) for the Inbox warning fingerprint. Reads, refresh, retry, held rows, placement, shortcuts, API calls and config described by the citing pages are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Re-checked after the review fixes: ChatDock now passes each failed read with its own last-answer time (orchestration, conversations, tasks, remote dataUpdatedAt) for the Inbox warning fingerprint. Reads, refresh, retry, held rows, placement, shortcuts, API calls and config described by the citing pages are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Re-checked after the review fixes: ChatDock now passes each failed read with its own last-answer time (orchestration, conversations, tasks, remote dataUpdatedAt) for the Inbox warning fingerprint. Reads, refresh, retry, held rows, placement, shortcuts, API calls and config described by the citing pages are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Re-checked after the review fixes: ChatDock now passes each failed read with its own last-answer time (orchestration, conversations, tasks, remote dataUpdatedAt) for the Inbox warning fingerprint. Reads, refresh, retry, held rows, placement, shortcuts, API calls and config described by the citing pages are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Re-checked after the review fixes: ChatDock now passes each failed read with its own last-answer time (orchestration, conversations, tasks, remote dataUpdatedAt) for the Inbox warning fingerprint. Reads, refresh, retry, held rows, placement, shortcuts, API calls and config described by the citing pages are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Re-checked after the review fixes: ChatDock now passes each failed read with its own last-answer time (orchestration, conversations, tasks, remote dataUpdatedAt) for the Inbox warning fingerprint. Reads, refresh, retry, held rows, placement, shortcuts, API calls and config described by the citing pages are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Re-checked after the review fixes: ChatDock now passes each failed read with its own last-answer time (orchestration, conversations, tasks, remote dataUpdatedAt) for the Inbox warning fingerprint. Reads, refresh, retry, held rows, placement, shortcuts, API calls and config described by the citing pages are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Re-checked after the review fixes: ChatDock now passes each failed read with its own last-answer time (orchestration, conversations, tasks, remote dataUpdatedAt) for the Inbox warning fingerprint. Reads, refresh, retry, held rows, placement, shortcuts, API calls and config described by the citing pages are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Re-checked after the review fixes: ChatDock now passes each failed read with its own last-answer time (orchestration, conversations, tasks, remote dataUpdatedAt) for the Inbox warning fingerprint. Reads, refresh, retry, held rows, placement, shortcuts, API calls and config described by the citing pages are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Re-checked after the review fixes: ChatDock now passes each failed read with its own last-answer time (orchestration, conversations, tasks, remote dataUpdatedAt) for the Inbox warning fingerprint. Reads, refresh, retry, held rows, placement, shortcuts, API calls and config described by the citing pages are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

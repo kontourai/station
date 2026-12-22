@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import {
   appendFileSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -11,9 +13,9 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join, relative } from 'node:path';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
-import { execGitSync } from '../../../utils/git-exec.js';
+import * as gitExec from '../../../utils/git-exec.js';
 import { createProjectCheckoutFreshnessReader } from '../project-checkout-freshness.js';
 
 const temp = trackTempDirs();
@@ -28,18 +30,33 @@ function git(cwd: string, args: string[], date?: Date): string {
   const stamp = date
     ? `@${Math.floor(date.getTime() / 1000)} +0000`
     : undefined;
-  return execGitSync(
-    ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args],
-    {
-      cwd,
-      encoding: 'utf-8',
-      // The fixture's upstream is a local bare repository.
-      hardening: { allowFileProtocol: true },
-      ...(stamp
-        ? { env: { GIT_AUTHOR_DATE: stamp, GIT_COMMITTER_DATE: stamp } }
-        : {}),
-    },
-  )
+  return gitExec
+    .execGitSync(
+      [
+        '-c',
+        'user.name=Test',
+        '-c',
+        'user.email=test@example.com',
+        // A commit or fetch can start git's detached auto-maintenance, which
+        // creates and removes `objects/maintenance.lock` while a test
+        // snapshots `.git` (#6705). The reader under test runs only
+        // read-only plumbing, which never starts maintenance.
+        '-c',
+        'gc.auto=0',
+        '-c',
+        'maintenance.auto=false',
+        ...args,
+      ],
+      {
+        cwd,
+        encoding: 'utf-8',
+        // The fixture's upstream is a local bare repository.
+        hardening: { allowFileProtocol: true },
+        ...(stamp
+          ? { env: { GIT_AUTHOR_DATE: stamp, GIT_COMMITTER_DATE: stamp } }
+          : {}),
+      },
+    )
     .toString()
     .trim();
 }
@@ -477,6 +494,29 @@ describe('project checkout freshness', () => {
     });
   });
 
+  test('an upstream naming an annotated tag reports the commit it compared, not the tag object', async () => {
+    const { checkout, land } = fixture();
+    land(2);
+    git(checkout, ['fetch', '-q']);
+    git(checkout, ['tag', '-a', 'release', '-m', 'release', 'origin/main']);
+    const commit = git(checkout, ['rev-parse', 'origin/main']);
+    // The fixture would not prove the peel if the tag were lightweight.
+    expect(git(checkout, ['rev-parse', 'refs/tags/release'])).not.toBe(commit);
+    git(checkout, ['config', 'branch.main.remote', '.']);
+    git(checkout, ['config', 'branch.main.merge', 'refs/tags/release']);
+    const result = await createProjectCheckoutFreshnessReader().read(
+      checkout,
+      THRESHOLDS,
+    );
+    expect(result).toMatchObject({
+      status: 'not-stale',
+      upstreamCommit: commit,
+      behind: 2,
+      ahead: 0,
+    });
+    expect(result).not.toHaveProperty('upstreamFetchedAt');
+  });
+
   test('an upstream a refspec maps outside refs/remotes is still read', async () => {
     const { checkout, land } = fixture();
     git(checkout, [
@@ -635,6 +675,51 @@ describe('project checkout freshness', () => {
     });
   });
 
+  test('a fetch during the read keeps each comparison pinned and recovers on retry', async () => {
+    const { checkout, land } = fixture();
+    const compared = git(checkout, ['rev-parse', 'origin/main']);
+    land(1);
+    const original = gitExec.execGit;
+    let fetched: string | undefined;
+    const run = vi
+      .spyOn(gitExec, 'execGit')
+      .mockImplementation(async (args, options) => {
+        const result = await original(args, options);
+        if (!fetched && args.includes('--left-right')) {
+          git(checkout, ['fetch', '-q']);
+          fetched = git(checkout, ['rev-parse', 'origin/main']);
+        }
+        return result;
+      });
+    try {
+      const result = await createProjectCheckoutFreshnessReader().read(
+        checkout,
+        THRESHOLDS,
+      );
+      expect(fetched).toBeDefined();
+      expect(fetched).not.toBe(compared);
+      expect(result).toMatchObject({
+        upstreamCommit: fetched,
+        behind: 1,
+        ahead: 0,
+      });
+      // The repository guard retries with a fresh snapshot after the fetch.
+      // No snapshot should resolve the upstream again to match FETCH_HEAD.
+      const resolutions = run.mock.calls.filter(
+        ([args]) =>
+          args.includes('rev-parse') &&
+          args.some((arg) => arg.startsWith('refs/remotes/origin/main')),
+      );
+      const comparisons = run.mock.calls.filter(([args]) =>
+        args.includes('--left-right'),
+      );
+      expect(comparisons.length).toBeGreaterThanOrEqual(2);
+      expect(resolutions).toHaveLength(comparisons.length);
+    } finally {
+      run.mockRestore();
+    }
+  });
+
   test('a fetch of another remote does not count as a fetch of the upstream', async () => {
     const { root, checkout } = fixture();
     git(checkout, ['fetch', '-q']);
@@ -707,6 +792,45 @@ describe('project checkout freshness', () => {
       THRESHOLDS,
     );
     expect(result).toMatchObject({ status: 'stale', behind: 4, ahead: 1 });
+  });
+
+  test('a read leaves every ref, reflog, fetch record and index byte as it was', async () => {
+    const { checkout, land } = fixture();
+    land(4);
+    git(checkout, ['commit', '-q', '--allow-empty', '-m', 'local']);
+    git(checkout, ['fetch', '-q']);
+    // Every entry under the checkout, `.git` included: path, kind, size,
+    // modification time and content.
+    const snapshot = () =>
+      readdirSync(checkout, { recursive: true, withFileTypes: true })
+        .map((entry) => {
+          const path = join(entry.parentPath, entry.name);
+          const stats = statSync(path, { bigint: true });
+          return [
+            relative(checkout, path),
+            entry.isDirectory() ? 'dir' : 'file',
+            String(stats.size),
+            String(stats.mtimeNs),
+            entry.isFile()
+              ? createHash('sha256').update(readFileSync(path)).digest('hex')
+              : '',
+          ].join(' ');
+        })
+        .sort();
+    const refs = () =>
+      git(checkout, ['for-each-ref', '--format=%(refname) %(objectname)']);
+    const before = { files: snapshot(), refs: refs() };
+    expect(
+      before.files.some((row) => row.startsWith(join('.git', 'FETCH_HEAD'))),
+    ).toBe(true);
+    const reader = createProjectCheckoutFreshnessReader({ ttlMs: 0 });
+    await expect(reader.read(checkout, THRESHOLDS)).resolves.toMatchObject({
+      status: 'stale',
+      behind: 4,
+      ahead: 1,
+    });
+    await reader.read(checkout, THRESHOLDS);
+    expect({ files: snapshot(), refs: refs() }).toEqual(before);
   });
 
   test('a branch with no upstream is unknown, not an error', async () => {

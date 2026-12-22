@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-assets/nightly-update-recovery/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Before and after Chromium captures of the update dialog with an injected installer failure, at 390 and 1440 pixels in both themes. Added on 2026-11-20 by commit 8a985b3b44 (PR #5336, fix: improve Nightly update recovery, clipboard, and notification actions).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says the fixture supplied update state and server ownership and that native installer behavior is outside the capture.",
+
+  "sources": [],
+
+  "checks": []
+}

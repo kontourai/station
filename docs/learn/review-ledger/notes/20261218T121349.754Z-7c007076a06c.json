@@ -1,0 +1,9 @@
+{
+  "revision": "ffb1401cb8dc64d2247f18fae3cbeb9452a3a604",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Session API gains the live engine-mode route section; linked pages still accurate","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Session API gains the live engine-mode route section; linked pages still accurate","inputs":["docs/reference/session-api.md"]}
+  ]
+}

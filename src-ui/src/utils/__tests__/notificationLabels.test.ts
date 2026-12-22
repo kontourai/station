@@ -2,11 +2,11 @@ import { describe, expect, test } from 'vitest';
 import { notificationCategoryLabel } from '../notificationLabels';
 
 describe('notificationCategoryLabel', () => {
-  test('the scheduler notices speak of automations, not the scheduler', () => {
+  test('automation settings and failures use their visible category labels', () => {
     expect(notificationCategoryLabel('scheduler-unhealthy')).toBe(
       'Automations',
     );
-    expect(notificationCategoryLabel('job-failure')).toBe('Automation failed');
+    expect(notificationCategoryLabel('job-failure')).toBe('Failed');
   });
 
   test('a kind with no entry reads as one sentence, never a slug or Title Case', () => {
@@ -18,9 +18,9 @@ describe('notificationCategoryLabel', () => {
     expect(notificationCategoryLabel('Some_NEW-Kind')).toBe('Some new kind');
   });
 
-  test('the existing entries are unchanged', () => {
+  test('an approval request uses the Needs approval label', () => {
     expect(notificationCategoryLabel('approval-request')).toBe(
-      'Approval request',
+      'Needs approval',
     );
   });
 });

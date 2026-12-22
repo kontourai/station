@@ -1,0 +1,9 @@
+{
+  "revision": "366a9a68b9547978697afe7b16802ce43de8db71",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Reviewed the chooser tests against the current region model. They now supply the Device preview result and use the displayed action labels while retaining the placement, focus and dismissal assertions.","inputs":["docs/design/placement.md","src-ui/src/components/header/__tests__/RegionToolbarControls.test.tsx","src-ui/src/workspace-panes/__tests__/RegionPaneHost.project.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the sidebar row and backdrop fixtures. The reorder handle retains its own flex slot and 44px coarse-pointer target. Only the hidden desktop row menu leaves the flex layout.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/menu-dismiss-backdrop.hit-test.test.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.css"]}
+  ]
+}

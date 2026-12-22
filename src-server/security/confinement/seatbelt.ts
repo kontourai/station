@@ -9,13 +9,10 @@
  * data, and every write is denied except the workspace, the git subset a
  * worktree needs, and Station-owned temp and configuration directories.
  *
- * What it does not do: it does not hide arbitrary operator files (reads are
- * broad; `container` is the level that does), and it does not stop Apple
- * Events to unconfined applications or attacks on the operator's other
- * processes through broadly allowed Mach services. Its network is open,
- * unless the start's policy restricts it (#4769): then the only outbound
- * connection allowed is IPv4 TCP to this host's own addresses at the egress
- * broker's port, and Mach lookups are an allow-list (`seatbeltNetworkRules`).
+ * Arbitrary operator files remain readable. Both network policies limit
+ * Mach service lookup, including credential services. The full policy
+ * allows DNS and direct networking. A broker policy permits only outbound
+ * IPv4 TCP to this host at the broker port.
  */
 import { spawnSync } from 'node:child_process';
 import {
@@ -151,24 +148,45 @@ export async function discoverSeatbeltGitLayout(
 
 /**
  * The operator's secret stores and Station's own data, unreadable from the
- * profile: credentials Station's own guards treat as secrets
+ * profile at the path as named and at its resolved target: credentials Station's own guards treat as secrets
  * (`git-guards.ts`), the engines' global credential files, the login
  * Keychain (a confined engine never reads the operator's Keychain login),
  * Station's root and runtime home, and the short per-user session temp
  * roots, which hold other sessions' temp directories (the session's own
  * directory there is re-opened by its write grant). `readable` re-opens
- * Station's installed binaries inside the root.
+ * Station's installed binaries inside the root, and `readableLinks` lets a
+ * path through a Station root that is a link resolve to them.
  */
 export function seatbeltHiddenPaths(
   options: { home?: string; stationRoot?: string; stationHome?: string } = {},
-): { hidden: string[]; readable: string[] } {
+): { hidden: string[]; readable: string[]; readableLinks: string[] } {
   const stationRoot = options.stationRoot ?? resolveStationRoot();
+  // #4807: each path both as named (its directory resolved, its own name
+  // not) and resolved. A rule on a link's resolved target does not cover the
+  // link's own path once the host replaces the link (by rename) with a real
+  // file: the path then resolves to that file, which no rule names.
+  const asNamed = (path: string) =>
+    join(canonicalPath(dirname(path)), basename(path));
+  const installs = canonicalPath(join(stationRoot, 'installs'));
+  // The installer names its install root through the Station root as named
+  // (`STATION_INSTALL_ROOT`), so when that root is a link, its installs
+  // stay readable through the link too: the link itself may be read (only
+  // its metadata, which resolving it needs) and the installs tree under the
+  // named root is re-opened. Everything else under the root stays hidden.
+  const namedRoot = asNamed(stationRoot);
+  const rootIsLink = namedRoot !== canonicalPath(stationRoot);
   return {
     hidden: [
-      ...hiddenSecretPaths(options).map(canonicalPath),
+      ...new Set(
+        hiddenSecretPaths(options).flatMap((path) => [
+          asNamed(path),
+          canonicalPath(path),
+        ]),
+      ),
       ...shortSessionTmpRoots(),
     ],
-    readable: [canonicalPath(join(stationRoot, 'installs'))],
+    readable: rootIsLink ? [installs, join(namedRoot, 'installs')] : [installs],
+    readableLinks: rootIsLink ? [namedRoot] : [],
   };
 }
 
@@ -227,6 +245,8 @@ export interface SeatbeltGrantInput {
   git?: SeatbeltGitLayout;
   hidden: readonly string[];
   readable: readonly string[];
+  /** Links on the way to a readable tree whose own metadata stays readable. */
+  readableLinks?: readonly string[];
 }
 
 /**
@@ -316,6 +336,9 @@ export function seatbeltGrants(
     writeDeniedNames: [...SEATBELT_ENGINE_CONFIG_NAMES],
     hidden: [...input.hidden],
     readable: [...input.readable],
+    ...(input.readableLinks?.length
+      ? { readableLinks: [...input.readableLinks] }
+      : {}),
   };
 }
 
@@ -378,11 +401,20 @@ const SEATBELT_RESTRICTED_MACH_SERVICES: readonly string[] = [
   'com.apple.system.opendirectoryd.membership',
 ];
 
-/** The Mach rules a restricted profile adds after `(allow mach*)`. */
-const SEATBELT_RESTRICTED_MACH_RULES: readonly string[] = [
-  '(deny mach-lookup)',
-  `(allow mach-lookup ${SEATBELT_RESTRICTED_MACH_SERVICES.map((name) => `(global-name "${name}")`).join(' ')})`,
-];
+// Both policies limit Mach lookups independently of socket access. Direct
+// clients need the DNS service. A broker resolves names on the host.
+function machRules(services: readonly string[]) {
+  return [
+    '(deny mach-lookup)',
+    `(allow mach-lookup ${services.map((name) => `(global-name "${name}")`).join(' ')})`,
+  ];
+}
+
+const BROKER_MACH_RULES = machRules(SEATBELT_RESTRICTED_MACH_SERVICES);
+const DIRECT_MACH_RULES = machRules([
+  ...SEATBELT_RESTRICTED_MACH_SERVICES,
+  'com.apple.dnssd.service',
+]);
 
 /**
  * #4769: the network rules of a profile. Without a broker port, the network
@@ -402,21 +434,19 @@ const SEATBELT_RESTRICTED_MACH_RULES: readonly string[] = [
  *   in `nsurlsessiond`) would otherwise carry them outside the sandbox.
  */
 export function seatbeltNetworkRules(brokerPort?: number): string[] {
-  if (brokerPort === undefined) return [SEATBELT_OPEN_NETWORK];
+  if (brokerPort === undefined)
+    return [SEATBELT_OPEN_NETWORK, ...DIRECT_MACH_RULES];
   if (!Number.isInteger(brokerPort) || brokerPort < 1 || brokerPort > 65_535)
     throw new Error('The egress broker port is not a TCP port.');
   return [
     `(allow network-outbound (remote tcp4 "localhost:${brokerPort}"))`,
-    ...SEATBELT_RESTRICTED_MACH_RULES,
+    ...BROKER_MACH_RULES,
   ];
 }
 
 /**
- * #4769: what a built profile lets the process reach: `full` when it holds
- * the open-network rule, no other network rule and no Mach restriction;
- * `restricted` when its only network rule is one broker rule and it carries
- * exactly the restricted Mach rules; `undefined` for anything else (a
- * profile Station did not build).
+ * Only recognize a network mode with its exact Mach lookup restrictions.
+ * An open socket policy alone does not prove the credential boundary.
  */
 export function seatbeltProfileNetwork(
   profile: string | undefined,
@@ -425,20 +455,17 @@ export function seatbeltProfileNetwork(
   const rules = lines.filter((line) => /^\((allow|deny) network/.test(line));
   const mach = lines.filter((line) => /^\((allow|deny) mach/.test(line));
   if (rules.length !== 1) return undefined;
-  if (rules[0] === SEATBELT_OPEN_NETWORK)
-    return mach.length === 1 && mach[0] === '(allow mach*)'
-      ? 'full'
-      : undefined;
-  return /^\(allow network-outbound \(remote tcp4 "localhost:[1-9][0-9]{0,4}"\)\)$/.test(
-    rules[0]!,
-  ) &&
-    mach.length === 1 + SEATBELT_RESTRICTED_MACH_RULES.length &&
-    mach[0] === '(allow mach*)' &&
-    SEATBELT_RESTRICTED_MACH_RULES.every(
-      (rule, index) => mach[index + 1] === rule,
+  const direct = rules[0] === SEATBELT_OPEN_NETWORK;
+  if (
+    !direct &&
+    !/^\(allow network-outbound \(remote tcp4 "localhost:[1-9][0-9]{0,4}"\)\)$/.test(
+      rules[0]!,
     )
-    ? 'restricted'
-    : undefined;
+  )
+    return undefined;
+  const expected = direct ? DIRECT_MACH_RULES : BROKER_MACH_RULES;
+  if (!sameArgs(mach, ['(allow mach*)', ...expected])) return undefined;
+  return direct ? 'full' : 'restricted';
 }
 
 /**
@@ -446,7 +473,7 @@ export function seatbeltProfileNetwork(
  * is load-bearing: deny everything, allow the broad base, hide the secret
  * stores, re-open the readable and writable grants, and finally deny the
  * writes no grant may cover. `brokerPort` (#4769) replaces the open network
- * with the egress broker alone; without it the profile is unchanged.
+ * with the egress broker alone. Both modes restrict Mach lookups.
  */
 export function seatbeltProfile(
   grants: ConfinementSpawnSpec['grants'],
@@ -475,6 +502,7 @@ export function seatbeltProfile(
     '(allow file-write-data (literal "/dev/null") (literal "/dev/dtracehelper"))',
     ...rule('deny', 'file-read*', 'subpath', grants.hidden),
     ...rule('allow', 'file-read*', 'subpath', grants.readable),
+    ...rule('allow', 'file-read-metadata', 'literal', grants.readableLinks),
     ...rule('allow', 'file-read* file-write*', 'subpath', grants.writable),
     ...rule('allow', 'file-read* file-write*', 'literal', grants.writableFiles),
     ...rule('deny', 'file-write*', 'subpath', grants.writeDenied),
@@ -784,12 +812,8 @@ export function observeSeatbeltPosture(
     !sameArgs(evidence.spawned.args, confined.args)
   )
     return 'configured-but-failed';
-  // #4769: a restricted start is confined only if the profile it was
-  // spawned with restricts the network.
-  if (
-    confined.network === 'broker' &&
-    seatbeltProfileNetwork(evidence.spawned.args[1]) !== 'restricted'
-  )
+  const expectedNetwork = confined.network === 'broker' ? 'restricted' : 'full';
+  if (seatbeltProfileNetwork(evidence.spawned.args[1]) !== expectedNetwork)
     return 'configured-but-failed';
   return seatbeltWriteGrantKinds(confined.grants, evidence.bounds)
     ? 'confined'
@@ -836,7 +860,7 @@ export function probeSeatbelt(sandboxExec: string = SANDBOX_EXEC): {
     const workspace = join(root, 'workspace');
     const common = join(root, 'repository.git');
     mkdirSync(workspace);
-    const { hidden, readable } = seatbeltHiddenPaths();
+    const { hidden, readable, readableLinks } = seatbeltHiddenPaths();
     const spec = confineWithSeatbelt(
       {
         command: '/usr/bin/true',
@@ -854,6 +878,7 @@ export function probeSeatbelt(sandboxExec: string = SANDBOX_EXEC): {
           },
           hidden,
           readable,
+          readableLinks,
         }),
         network: 'full',
       },

@@ -1,0 +1,7 @@
+{
+  "revision": "62815310e7e430602bc5e9d4d59671c0541c6b64",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Verified the exact desktop and browser action labels against PeerEnrollmentReview, with matching dialog and host wording checks. Approval sequence and receiver permissions stay the same.","inputs":["docs/guides/connections.md"]}
+  ]
+}

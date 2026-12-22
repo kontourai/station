@@ -619,9 +619,13 @@ Device access.
 The server-held peer ceremony is composed by
 [PeerEnrollmentService](../../src-server/services/peers/peer-enrollment-service.ts)
 and the [peer routes](../../src-server/routes/environments/peer-credential-routes.ts).
-The controlling operator submits a stable UUID, exact origin and expected
-environment identity. Proofs and exchanged bearers stay in private server
-records; only enrollment metadata crosses the API. A reported environment ID is
+The sender submits a stable UUID, exact origin and expected environment
+identity. The operator can start directly. The **Local task connections**
+preview lets a local launcher or desktop sign-in request a separate
+[review](../../src-server/routes/environments/peer-enrollment-review.ts)
+before the sender requests task access from the receiver. Only that sign-in or the operator
+can continue the resulting exchange. Proofs and exchanged bearers stay in
+private server records. Only enrollment metadata crosses the API. A reported environment ID is
 not signing-key verification. Redirects are refused, and public addresses require
 HTTPS; private/loopback HTTP remains supported for personal setup.
 
@@ -1009,6 +1013,13 @@ WebSockets. The terminal socket is admitted by a single-use ticket minted over
 authenticated HTTP instead. A `401` returns the connection to its masked
 credential-required recovery state. Reconnect/session continuity beyond this
 credential recovery is tracked in #303.
+
+The desktop app is the one exception to that first step for a Station it
+enrolled over the pinned local listener: its webview can neither trust that
+listener's certificate nor hold the credential, so the shell reads the
+public handshake for it over the pinned connection, with no credential, and
+carries its requests, sockets and uploads too
+([trust design](../design/local-host-trust.md)).
 
 The pairing client and UI health probe observe
 `compatibility.capabilities.clientProtocolHeader` in the public handshake

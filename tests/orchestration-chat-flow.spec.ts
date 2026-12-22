@@ -5,13 +5,15 @@ import {
 } from '@kontourai/station-contracts/http';
 import type { ConversationOpenResolution } from '@kontourai/station-contracts/orchestration';
 import { ORCHESTRATION_STREAM_CAUGHT_UP_EVENT } from '@kontourai/station-contracts/runtime-events';
+import { WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-coding-panels';
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
-import { expect, type Locator } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { monitorBrowserHealth } from './helpers/browser-health';
 import { openCodingView } from './helpers/coding-stack';
 import { backgroundPaint, contrastRatio } from './helpers/color-contrast';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
+  CODING_LAYOUT,
   emitMockOrchestrationEvent,
   installMockOrchestrationConversationEventWindow,
   installMockOrchestrationEventWindow,
@@ -25,7 +27,22 @@ import {
   FIRST_RENDER_TIMEOUT_MS,
   openChooserFromToggle,
 } from './helpers/region-placement';
+import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
+
+const isDevConversationRoute = (url: URL) =>
+  url.pathname === '/chats/conv-1' && url.searchParams.get('project') === 'dev';
+
+async function openDevConversationInDock(page: Page) {
+  await page
+    .locator('#chat-workspace-pane')
+    .getByRole('button', { name: 'More', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: 'Open in dock' }).click();
+  await expect(page).toHaveURL(
+    (url) => url.pathname === '/' && url.searchParams.get('chat') === 'conv-1',
+  );
+}
 
 const answerBasisProjection = {
   version: 'surface.basis-projection/v1',
@@ -73,6 +90,7 @@ test.describe('Orchestration Chat Flow', () => {
         sessionId: 'session-1',
         conversationId: 'conv-1',
         agentSlug: 'dev-agent',
+        projectSlug: 'dev',
         model: 'claude-sonnet',
         provider: 'codex',
         providerOptions: {
@@ -159,6 +177,24 @@ test.describe('Orchestration Chat Flow', () => {
           json: { success: true, data: answerBasisProjection },
         }),
     );
+    // J-4.3 retires the built-in Coding view. A declared Project stack still
+    // owns a persisted pane host and must restore Basis with the Project ID.
+    await page.route('**/api/projects/dev/layouts/code', (route) => {
+      if (route.request().method() !== 'GET')
+        return rejectUnexpectedFixtureRequest(route);
+      return route.fulfill({
+        json: {
+          success: true,
+          data: {
+            ...CODING_LAYOUT,
+            type: 'answer-evidence',
+            name: 'Answer evidence',
+            presentation: 'stack',
+            drillIns: [WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID],
+          },
+        },
+      });
+    });
     await page.goto('/projects/dev/layouts/code');
     await expect
       .poll(
@@ -209,8 +245,7 @@ test.describe('Orchestration Chat Flow', () => {
       window.localStorage.setItem(key, JSON.stringify(document));
     }, persistedKey!);
     await page.reload();
-    // The Coding layout lands on its Chat page; the restored pane is a
-    // drill-in of it (#928 coding stack).
+    // The restored pane is a drill-in of the declared stack.
     await openCodingView(page, /Basis/);
     await expect(page.locator('.station-basis-pane')).toBeVisible();
     await expect(page.getByRole('dialog', { name: 'Basis' })).toHaveCount(0);
@@ -312,30 +347,15 @@ test.describe('Orchestration Chat Flow', () => {
       return route.fulfill({ json: { success: true, data } });
     });
 
+    // J-4.3 keeps the saved Coding link through the standalone Chats route.
+    await enableChatWorkspacePreview(page);
     await page.goto('/projects/dev/layouts/code?chat=conv-1');
-    await page.evaluate(() => {
-      sessionStorage.setItem(
-        'activeChats',
-        JSON.stringify([
-          {
-            sessionId: 'session-1',
-            conversationId: 'conv-1',
-            agentSlug: 'dev-agent',
-            model: 'claude-sonnet',
-            provider: 'codex',
-            providerOptions: {
-              reasoningEffort: 'high',
-              fastMode: false,
-            },
-            orchestrationSessionStarted: true,
-            ephemeralMessages: [],
-            inputHistory: [],
-          },
-        ]),
-      );
+    await expect(page).toHaveURL(isDevConversationRoute, {
+      timeout: FIRST_RENDER_TIMEOUT_MS,
     });
     await page.reload();
-    await openChatRegion(page);
+    await expect(page.locator('#chat-workspace-pane')).toBeVisible();
+    await expect(page.locator('#chat-dock')).toHaveCount(0);
     await waitForMockOrchestrationSse(page);
     await expect(page.getByText('Ready.', { exact: true })).toBeVisible();
 
@@ -437,7 +457,7 @@ test.describe('Orchestration Chat Flow', () => {
     // approval" trigger over the pane. This request is bound to no transcript
     // row, so the pill has no card to reveal and opens the queue instead.
     const approvalQueue = page.getByRole('button', {
-      name: 'Needs you — show the request',
+      name: 'Needs approval · Review',
       exact: true,
     });
     await expect(approvalQueue).toBeVisible();
@@ -495,12 +515,8 @@ test.describe('Orchestration Chat Flow', () => {
       page.getByRole('dialog', { name: 'Needs approval' }),
     ).toBeHidden();
 
-    // Answering the visible chat must preserve Coding and its focus context.
-    await expect(page).toHaveURL(
-      (url) =>
-        url.pathname === '/projects/dev/layouts/code' &&
-        url.searchParams.get('chat') === 'conv-1',
-    );
+    // Answering preserves the standalone Chats destination and focus.
+    await expect(page).toHaveURL(isDevConversationRoute);
     await expect(page.locator('#chat-workspace-pane')).toBeVisible();
     await expect(page.locator('#chat-dock')).toHaveCount(0);
     await expect
@@ -514,9 +530,7 @@ test.describe('Orchestration Chat Flow', () => {
     });
 
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.getByRole('button', { name: 'Home', exact: true }).click();
-    await expect(page).toHaveURL((url) => url.pathname === '/');
-    await openChatRegion(page);
+    await openDevConversationInDock(page);
     await expect(page.locator('#chat-dock')).toBeVisible();
     await expect(page.locator('#chat-workspace-pane')).toHaveCount(0);
 
@@ -746,30 +760,19 @@ test.describe('Orchestration Chat Flow', () => {
         },
       ],
     });
+    // J-4.3 sends the saved Coding link to the Project dock when the preview
+    // is off. This journey exercises that placement's phone request sheet.
     await page.goto('/projects/dev/layouts/code?chat=conv-1');
-    await page.evaluate(() => {
-      sessionStorage.setItem(
-        'activeChats',
-        JSON.stringify([
-          {
-            sessionId: 'session-1',
-            conversationId: 'conv-1',
-            agentSlug: 'dev-agent',
-            model: 'claude-sonnet',
-            provider: 'codex',
-            providerOptions: {
-              reasoningEffort: 'high',
-              fastMode: false,
-            },
-            orchestrationSessionStarted: true,
-            ephemeralMessages: [],
-            inputHistory: [],
-          },
-        ]),
-      );
-    });
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === '/projects/dev' &&
+        url.searchParams.get('chat') === 'conv-1' &&
+        url.searchParams.get('dock') === 'open',
+      { timeout: FIRST_RENDER_TIMEOUT_MS },
+    );
     await page.reload();
-    await openChatRegion(page);
+    await expect(page.locator('#chat-dock')).toBeVisible();
+    await expect(page.locator('#chat-workspace-pane')).toHaveCount(0);
     await waitForMockOrchestrationSse(page);
     await expect(page.getByText('Ready.', { exact: true })).toBeVisible();
     await page.addStyleTag({
@@ -907,8 +910,7 @@ test.describe('Orchestration Chat Flow', () => {
     };
 
     await page.setViewportSize({ width: 360, height: 800 });
-    await expect(page.locator('#chat-workspace-pane')).toBeVisible();
-    await expect(page.locator('#chat-dock')).toHaveCount(0);
+    await expect(page.locator('#chat-dock')).toBeVisible();
     const sheet = page.getByRole('dialog', { name: 'Needs approval' });
     await expect(sheet).toBeVisible();
     await sheet.getByRole('button', { name: 'Close and answer later' }).click();
@@ -1007,11 +1009,6 @@ test.describe('Orchestration Chat Flow', () => {
       { sequence: 5 },
     );
     await page.setViewportSize({ width: 1280, height: 800 });
-    // Navigate through the app and place Chat through its public region
-    // owner. A browser reload can retain the Coding pane instead of landing
-    // the ambient shell under the hosted smoke fixture.
-    await page.getByRole('button', { name: 'Home', exact: true }).click();
-    await expect(page).toHaveURL(/\/(?:\?.*)?$/);
     const rightChooser = await openChooserFromToggle(page, 'Right');
     await rightChooser.getByRole('menuitem', { name: /^Chat( |$)/ }).click();
     await expect(rightChooser).toBeHidden();

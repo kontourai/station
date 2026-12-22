@@ -1,31 +1,113 @@
 import { stationReadinessReason } from '@kontourai/station-contracts/environment-security';
+import {
+  type PeerCredentialSummary,
+  StationHttpError,
+  useRemovePeerCredentialMutation,
+} from '@kontourai/station-sdk';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
+import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { StatusChip } from '../../components/StatusChip';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { Tag } from '../../components/Tag';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
+import { useThisStationName } from '../../hooks/useActiveStationName';
+import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { STATION_READINESS_WATCH_MS } from '../../hooks/useExecutionStationCatalog';
 import { copyToClipboard } from '../../lib/clipboard';
 import { peerStationLabel } from '../../utils/peerEnvironmentOptions';
 import { PEER_CREDENTIAL_COMMAND } from '../connections-hub/peer-credential-command';
 import {
-  peerHealth,
   peerTaskAccess,
   StationHostIcon,
   StationPeerSetup,
-  stationHealthBadges,
 } from './StationPeerSetup';
+import { peerHealth, stationHealthBadges } from './station-health';
 import { useStationPeers } from './useStationData';
+
+function RemoveTaskConnection({
+  peer,
+  revision,
+  scope,
+}: {
+  peer: PeerCredentialSummary;
+  revision: string;
+  scope: NonNullable<ReturnType<typeof useStationPeers>['scope']>;
+}) {
+  const sender = useThisStationName() ?? 'this Station';
+  const [open, setOpen] = useState(false);
+  const remove = useRemovePeerCredentialMutation();
+  const status =
+    remove.error instanceof StationHttpError ? remove.error.status : undefined;
+  const reviewAgain = status === 409 || status === 404;
+  const name = peerStationLabel(peer);
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="ghost"
+        aria-label={`Remove task connection to ${name}`}
+        onClick={() => {
+          remove.reset();
+          setOpen(true);
+        }}
+      >
+        Remove
+      </Button>
+      <ConfirmModal
+        isOpen={open}
+        variant="danger"
+        title={`Remove the connection to ${name}?`}
+        message={`${sender} will forget this task connection. To revoke access, open Devices with access on ${name}.`}
+        details={
+          <>
+            <div>
+              {peer.apiBase} · {peer.environmentId}
+            </div>
+            <div>Running work may continue.</div>
+          </>
+        }
+        confirmLabel="Remove connection"
+        pending={remove.isPending}
+        confirmDisabled={!scope.isCurrent() || reviewAgain}
+        error={
+          reviewAgain
+            ? 'This connection changed. Close and review the updated list.'
+            : remove.isError
+              ? 'Couldn’t remove the connection. Check your operator access and try again.'
+              : null
+        }
+        onCancel={() => setOpen(false)}
+        onConfirm={() => {
+          if (!scope.isCurrent() || reviewAgain || remove.isPending) return;
+          remove.mutate(
+            {
+              environmentId: peer.environmentId,
+              removalRevision: revision,
+              requestScope: {
+                apiBase: scope.apiBase,
+                authorityKey: scope.authorityKey,
+              },
+            },
+            { onSuccess: () => setOpen(false) },
+          );
+        }}
+      />
+    </>
+  );
+}
 
 export function StationOtherStations() {
   const { observation, reobserve } = useAuthorityPersistence();
-  const { peers, forbidden, operator, canRead } = useStationPeers(
-    STATION_READINESS_WATCH_MS,
-  );
+  const { peers, forbidden, operator, canRead, canEnroll, scope } =
+    useStationPeers(STATION_READINESS_WATCH_MS);
+  const now = useCoarseNow(undefined, {
+    intervalMs: STATION_READINESS_WATCH_MS,
+    enabled: canRead,
+  });
   const [copied, setCopied] = useState<boolean | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
   if (!observation)
@@ -59,14 +141,7 @@ export function StationOtherStations() {
     );
   return (
     <div className="station-section">
-      {operator ? (
-        <StationPeerSetup />
-      ) : (
-        <p>
-          You can view task connections. Adding one requires operator access on
-          this Station.
-        </p>
-      )}
+      <StationPeerSetup canEnroll={canEnroll} />
       {peers.data.length === 0 ? (
         <Empty
           variant="compact"
@@ -76,7 +151,7 @@ export function StationOtherStations() {
       ) : (
         <PageGroupList>
           {peers.data.map((peer) => {
-            const status = peerHealth(peer.readiness);
+            const status = peerHealth(peer.readiness, now, peers.dataUpdatedAt);
             const badge = stationHealthBadges[status];
             return (
               <PageRow
@@ -96,6 +171,20 @@ export function StationOtherStations() {
                   <StatusChip tone={badge.tone}>{badge.label}</StatusChip>
                 }
                 tag={<Tag>{peerTaskAccess(peer)}</Tag>}
+                control={
+                  operator && scope && peer.removalRevision ? (
+                    <RemoveTaskConnection
+                      key={JSON.stringify([
+                        scope.apiBase,
+                        scope.authorityKey,
+                        peer.removalRevision,
+                      ])}
+                      peer={peer}
+                      revision={peer.removalRevision}
+                      scope={scope}
+                    />
+                  ) : undefined
+                }
               />
             );
           })}

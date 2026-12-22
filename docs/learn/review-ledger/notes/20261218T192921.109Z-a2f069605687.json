@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"scripts/README.md","note":"verification-policy-gate.mjs adds CI_FAST_EARLY_COMMANDS, vitest-resource-manifest.mjs classifies two more process tests, owned-process.mjs treats only ESRCH as a settled group, and testing.md rewords the ci:fast order. The README names these only by role (process-tree ownership, child-process test classification, verification entry points), and those roles still hold.","inputs":["scripts/README.md","scripts/verification-policy-gate.mjs","scripts/vitest-resource-manifest.mjs","scripts/lib/owned-process.mjs","docs/guides/testing.md"]}
+  ]
+}

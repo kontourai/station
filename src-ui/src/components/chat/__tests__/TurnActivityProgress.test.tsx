@@ -127,4 +127,31 @@ describe('TurnActivityProgress', () => {
     // A failed call is not said to have declared anything.
     expect(row().textContent).toBe('Last: Declare a pull request · failed');
   });
+
+  test('a running built-in or other-server tool reads as its phrase, not its name', () => {
+    const now = Date.now();
+    render(
+      <TurnActivityProgress
+        activity={{
+          conversationId: 'c1',
+          asOfSequence: 3,
+          openTurn: {
+            threadId: 'c1',
+            turnId: 't1',
+            startedAt: new Date(now - 60_000).toISOString(),
+          },
+          runningTools: [
+            {
+              name: 'mcp__github__create_pull_request',
+              callId: 'call-1',
+              startedAt: new Date(now - 1_000).toISOString(),
+            },
+          ],
+        }}
+      />,
+    );
+    const row = screen.getByTestId('turn-activity-progress');
+    expect(row.textContent).toMatch(/^Creating pull request · \d/u);
+    expect(row.textContent).not.toContain('mcp');
+  });
 });

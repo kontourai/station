@@ -1,0 +1,9 @@
+{
+  "revision": "238e89f06f638700705ddbdbbee09c6f657f6803",
+
+  "notes": [
+    {"path":"docs/user/concepts.md","note":"Softened the Home/board sentence: Home and the inbox use the board's words and lanes for what the run and the Task say, and differ where the board files by a pull request. Checked deriveTaskLane PR rungs against buildHomeWorkItems (pullRequests undefined).","inputs":["docs/user/concepts.md"]},
+
+    {"path":"docs/user/settings.md","note":"Offline paragraph now says a page holding Station-saved settings says they couldn't load with Retry; checked SettingsView.tsx page-level error and the inline Station chat settings error, and their tests.","inputs":["docs/user/settings.md"]}
+  ]
+}

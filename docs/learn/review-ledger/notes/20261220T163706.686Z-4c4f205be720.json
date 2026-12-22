@@ -1,0 +1,45 @@
+{
+  "revision": "27d36bc033bcddc880463b1329012655800fa244",
+
+  "notes": [
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Compared canonical records and derived indexes with the guide. Project rules now read a document by ID and edits leave other files in place. Neither this read nor registry refresh changes the index contract.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","docs/guides/knowledge.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the KnowledgeStoreProvider and document import links. The import hint names the file library and the Project Files owner is unchanged. No registration, route or module moved.","inputs":["docs/architecture/module-map.md","src-ui/src/views/project-settings/ProjectDocumentImport.tsx"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Traced Project Files import, library attachment and legacy Rules & Steering separately. The editor reads the canonical filename by ID and the update hook preserves that ID. Learning review still belongs to Folder and repositories.","inputs":["docs/architecture/modules/knowledge.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Compared the historical Project composer frames and the current Files subtree. The new key scopes document state to one Station, authority and Project. Start and Chat dock actions are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Checked K5 Ask and the legacy document caller. Answers still use scoped search and fresh source reads. The document editor no longer assembles a replacement from search excerpts.","inputs":["docs/design/knowledge-foundation.md","examples/meeting-notes/src/AskPane.tsx","src-ui/src/views/project-page/ProjectKnowledgeSection.tsx"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Reviewed example evidence navigation and the installed plugin test. The inline source has its own Close control and returns focus. Graph and canonical record selection still use the shared recall views.","inputs":["docs/design/knowledge-recall-ui.md","tests/meeting-notes.spec.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Reviewed IndexedDB notification, expiry and reconnect. The browser test denies shelf reads, checks the expanded answer and heading disappear, then restores reads and opens the saved copy again. Delivery and queue persistence are unchanged.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/components/OfflineReadingBoundary.tsx","src-ui/src/__tests__/offline-reading.browser.test.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked Files navigation, removal confirmation, category storage, preserving other rules, citation withdrawal and Meeting Notes source focus against the mounted callers. Scope changes protect drafts and the registry refresh does not rerun model queries.","inputs":["docs/guides/knowledge.md","examples/meeting-notes/src/AskPane.tsx","examples/meeting-notes/src/__tests__/AskPane.test.tsx","src-ui/src/components/KnowledgeSourceSearch.tsx","src-ui/src/views/project-page/ProjectKnowledgeSection.tsx","src-ui/src/views/project-settings/ProjectDocumentImport.tsx","src-ui/src/__tests__/KnowledgeSourceSearch.test.tsx","src-ui/src/__tests__/project-page-utils.test.ts","src-ui/src/views/project-page/ProjectKnowledgeDocGroup.tsx","src-ui/src/views/project-page/ProjectKnowledgeRulesEditor.tsx","src-ui/src/views/project-page/ProjectKnowledgeNamespaceConfig.tsx","src-ui/src/views/project-page/ProjectKnowledgeViewerModal.tsx","src-ui/src/views/project-page/__tests__/ProjectKnowledgeSection.test.tsx","src-ui/src/views/project-page/types.ts","src-ui/src/views/project-page/utils.ts","tests/answer-quoting.spec.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked Project setup, New Task and scope selection against ProjectPage. Only the Files document surface is keyed by Station and Project, and the changed CSS selectors belong to Knowledge.","inputs":["docs/guides/starter-work.md","src-ui/src/views/ProjectPage.css","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Compared the historical backlog screenshot and repository graph walkthrough with ProjectPage. The changed document controls belong to Files and do not change the Tasks route or the Library example.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/ProjectPage.css","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"Checked the source-scope plan against direct, indexed and mixed searches. Visible matches trigger a registry refresh without sending the query again. Current selection and registration identity still limit eligibility.","inputs":["docs/plans/memory-and-sources.md","docs/guides/knowledge.md","src-ui/src/components/KnowledgeSourceSearch.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the Project pane opener and return path. The new key only remounts document state in Files. Catalog selection, exact opener identity and workspace routing remain unchanged.","inputs":["docs/reference/sdk.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the knowledge failure table against the mounted editor. A refused document read offers Retry. A failed update keeps the draft and Save Rules retries the same document.","inputs":["docs/user/concepts.md","src-ui/src/views/project-page/ProjectKnowledgeSection.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed device opt-in, disconnected access, failed storage reads and clearing against the settings and offline reader. The Project changes are confined to Files, with no change to initial setup or navigation.","inputs":["docs/user/getting-started.md","src-ui/src/components/OfflineReadingBoundary.tsx","src-ui/src/views/ProjectPage.css","src-ui/src/views/ProjectPage.tsx","src-ui/src/views/settings/OfflineReadingSection.tsx"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Compared Ask, the mounted example test and keyboard behavior. Opening a source now focuses Close inside the result. Closing restores the trigger and re-opening still requires a fresh read.","inputs":["examples/meeting-notes/README.md","examples/meeting-notes/src/AskPane.tsx","examples/meeting-notes/src/RootPicker.tsx","examples/meeting-notes/src/__tests__/AskPane.test.tsx"]},
+
+    {"path":"examples/related-reports/README.md","note":"Checked the Reports example's related-pane contract. The Files document key does not affect the Project pane catalog, the Reports opener or its return identity.","inputs":["examples/related-reports/README.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"examples/related-terminal/README.md","note":"Compared the terminal launcher's Project binding with the pane catalog caller. No terminal binding or request capability changed with the Files document key.","inputs":["examples/related-terminal/README.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Inspected the earlier Tasks view and manifest at 61f5a2371d. Its one saved Task in Backlog is outside the Knowledge-specific Files styling. Retained the original image and evidence limits.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/views/ProjectPage.css","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Inspected the phone baseline at c5f0c9ec70 in the manifest and the image with separate Project start actions. It remains a historical comparison outside the Files document subtree.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Inspected the 390px inline composer comparison captured after c9a03dc150. The caption preserves its historical status. The scoped Knowledge change does not move those start controls.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/views/ProjectPage.tsx"]}
+  ]
+}

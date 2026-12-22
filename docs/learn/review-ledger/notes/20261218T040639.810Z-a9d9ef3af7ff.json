@@ -1,0 +1,7 @@
+{
+  "revision": "878423c2fe6a3d8c607a859ba0517e59a56a07fb",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Only the guide's wording about who spells the link changed; the session API link still holds","inputs":["docs/reference/session-api.md","docs/guides/self-configuring-agent.md"]}
+  ]
+}

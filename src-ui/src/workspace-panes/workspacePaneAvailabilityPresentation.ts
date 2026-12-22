@@ -92,6 +92,7 @@ const REASON_LABELS: Record<WorkspacePaneAvailabilityReasonCode, string> = {
   'missing-project': 'Choose a Project before opening this pane.',
   'missing-task': 'Choose a Task before opening this pane.',
   'missing-workspace': 'Choose a workspace before opening this pane.',
+  'missing-plugin-manifest': 'Choose a project folder with a plugin.json file.',
   'missing-git-repository': 'Choose a Git repository before opening this pane.',
   'context-unknown': 'Required workspace context has not been confirmed.',
   'configuration-missing':

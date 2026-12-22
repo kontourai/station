@@ -6,6 +6,8 @@
  * is named by a title the reader supplies, otherwise "a Session".
  */
 
+import { pullRequestWording } from './conversation-pull-request-links.js';
+
 export {
   STATION_TOOL_SERVERS,
   type StationToolServer,
@@ -101,6 +103,26 @@ const read = (object: PhraseEntry['object']) => entry(...READ, object);
 const listed = (object: string) => entry(...LISTED, fixed(object));
 
 const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
+  // Computer access
+  computer_request_access: entry(
+    'Requested',
+    'Requesting',
+    'Request',
+    fixed('computer access'),
+  ),
+  computer_status: read(fixed('computer access status')),
+  computer_screenshot: entry(
+    'Took',
+    'Taking',
+    'Take',
+    fixed('a window screenshot'),
+  ),
+  computer_act: entry(
+    'Acted',
+    'Acting',
+    'Act',
+    fixed('in the approved window'),
+  ),
   // Devices
   request_device_agent_access: entry(
     'Requested',
@@ -669,11 +691,14 @@ const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
     'Declare',
     ({ args }) => {
       // GitLab calls them merge requests, numbered with `!`.
-      const gitlab = text(args, 'provider')?.toLowerCase() === 'gitlab';
       const ref = text(args, 'ref');
+      const wording = pullRequestWording({
+        provider: text(args, 'provider') ?? '',
+        ref: ref ?? '',
+      });
       if (ref && /^[1-9]\d*$/u.test(ref))
-        return gitlab ? `MR !${ref}` : `PR #${ref}`;
-      return gitlab ? 'a merge request' : 'a pull request';
+        return `${wording.abbreviation} ${wording.reference}`;
+      return `a ${wording.noun}`;
     },
   ),
   get_task_brief: read(fixed('the Task brief')),

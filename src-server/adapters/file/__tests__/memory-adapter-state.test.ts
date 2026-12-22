@@ -1,8 +1,8 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { WorkflowStateEntry } from '@voltagent/core';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import type { WorkflowStateEntry } from '../../../domain/conversation-memory-storage.js';
 import { MemoryAdapterPaths } from '../memory-adapter-paths.js';
 import {
   deleteWorkingMemoryState,

@@ -1,0 +1,7 @@
+{
+  "revision": "4be1f4a8b04844d6987d73792a2cec123adaf5f5",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Contracts reference row split changes no integration step; links still valid","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md"]}
+  ]
+}

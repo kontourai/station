@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/lite-engine-tokens-round2.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Second review-fix evidence for daily engine token throughput: conservative baselines for resumed cumulative counters, the accessible Lite description, failing regressions before repair and three coverage controls. It marks itself historical and says round 3 supersedes its adoption handling. Added on 2026-11-05 by commit 3876f626e5 (PR #4591).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note calls itself local source and component evidence, not live-provider, installed-shell, receiver-deployment, billing or release qualification.",
+
+  "sources": [],
+
+  "checks": []
+}

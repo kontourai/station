@@ -314,6 +314,7 @@ describe('#2494: the Claude adapter confines a full-access workspace start with 
     const shortBase = canonicalPath(makeShortDir('st'));
     shortBases.paths = [shortBase];
     mockPlatform.mockReturnValue('linux');
+    vi.stubEnv('DBUS_SESSION_BUS_ADDRESS', undefined);
   });
 
   afterEach(async () => {
@@ -418,30 +419,50 @@ describe('#2494: the Claude adapter confines a full-access workspace start with 
     const starting = startConfined('confined-proxy', {
       agent: { slug: 'oauth-agent', toolServers: [def] },
     });
+    // The SDK (0.3.345, #6424) sends MCP servers in the `initialize` control
+    // request on the child's stdin and launches it with --await-initialize,
+    // not as --mcp-config on argv. The confined child must still get both.
     await vi.waitFor(() =>
       expect(query.initializationResult).toHaveBeenCalled(),
     );
+    await vi.waitFor(() =>
+      expect(FakeClaudeChild.newest?.spawnArgs.args).toContain(
+        '--await-initialize',
+      ),
+    );
     const child = FakeClaudeChild.newest!;
     expect(child.spawnArgs.command).toBe('/usr/bin/sandbox-exec');
-    // The SDK sends MCP servers in the first control request over stdin.
+    expect(child.spawnArgs.args).not.toContain('--mcp-config');
     let stdin = '';
-    await vi.waitFor(() => {
-      stdin += child.stdin.read() ?? '';
-      expect(stdin).toContain('\n');
+    child.stdin.on('data', (chunk: Buffer) => {
+      stdin += chunk.toString('utf8');
     });
-    expect(stdin).not.toContain('remote-bearer-canary');
-    const frame = JSON.parse(stdin.split('\n', 1)[0]!);
-    expect(frame).toMatchObject({
-      type: 'control_request',
-      request: { subtype: 'initialize' },
+    const initialize = await vi.waitFor(() => {
+      const request = stdin
+        .split('\n')
+        .flatMap((line) => {
+          try {
+            return [JSON.parse(line)];
+          } catch {
+            return [];
+          }
+        })
+        .find(
+          (frame) =>
+            frame?.type === 'control_request' &&
+            frame.request?.subtype === 'initialize',
+        )?.request;
+      expect(request?.mcpServers?.remote).toBeDefined();
+      return request;
     });
-    const url = frame.request.mcpServers.remote.url;
+    // The remote bearer never reaches the engine, by any channel.
+    for (const channel of [child.spawnArgs, spawnedEnv(), stdin])
+      expect(JSON.stringify(channel)).not.toContain('remote-bearer-canary');
+    expect(JSON.stringify(spawnedEnv())).not.toContain('STATION_MCP_OAUTH_');
+    const url = initialize.mcpServers.remote.url;
     expect(JSON.stringify(child.spawnArgs)).not.toContain(url);
     expect(url).toContain('/mcp/oauth-proxy/remote/confined-proxy?token=');
-    expect(JSON.stringify(child.spawnArgs)).not.toContain(
-      'remote-bearer-canary',
-    );
-    expect(JSON.stringify(spawnedEnv())).not.toContain('STATION_MCP_OAUTH_');
+    expect(url).not.toContain('confined-mcp.example');
     vi.stubGlobal(
       'fetch',
       async (input: string | URL | Request, init?: RequestInit) => {
@@ -739,6 +760,25 @@ describe('#2494: the Claude adapter confines a full-access workspace start with 
       await expect(start).rejects.toThrow('home folder');
     },
   );
+
+  test('refuses an abstract session bus alternative before starting Claude without disclosing the address', async () => {
+    createAdapter({ serverProvider: true });
+    vi.stubEnv(
+      'DBUS_SESSION_BUS_ADDRESS',
+      'unix:path=/run/user/1000/bus;unix:abstract=private-session-id',
+    );
+    const start = startConfined('abstract-bus', {
+      confinementPlan: BUBBLEWRAP_PLAN,
+    });
+    await expect(start).rejects.toMatchObject({
+      code: 'confinement_not_observed',
+      message: expect.stringContaining(
+        'cannot isolate this D-Bus session address',
+      ),
+    });
+    await expect(start).rejects.not.toThrow('private-session-id');
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
 
   test('#4770: a bubblewrap workspace whose .git is a symbolic link is refused before spawning, naming why', async () => {
     createAdapter({ serverProvider: true });

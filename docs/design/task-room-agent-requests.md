@@ -19,7 +19,11 @@ choice. **Plan** starts in preview; editing remains an explicit action.
 The [personal host](../../src-server/services/projects/task-room-shared-host.ts)
 binds the preview to the [shared routes](../reference/api.md#shared-task-agent-requests).
 The guest composer offers **Ask agent** only after a successful capability
-check for this publication. An absent or disabled host leaves **Reply** alone.
+check for this publication. With no eligible model, a current reader who has
+published answers available can open **Past answers**. That view omits
+request and editing controls. The host checks the original publication
+and current access on reads, including [discussion links](../guides/deployment-authentication.md).
+An absent or disabled host leaves **Reply** alone.
 In **Ask agent**, Enter adds a line. Only the send button submits an
 agent request. **Refine** attaches the selected answer to the draft.
 The [SDK](../reference/sdk.md#shared-task-agent-request-negotiation) keeps
@@ -28,7 +32,7 @@ the same publication ID on every call.
 | Step | What Station checks or records |
 | --- | --- |
 | Open | A direct local account session, its approved participating browser, current Project membership with execute permission, the published Task and its creation time. Native continuation grants and personal credentials cannot stand in for that session. |
-| Choose | An eligible Project Agent and an installed local model from its [approved selection](../guides/agent-configuration.md#inspect-shared-task-models). The selection binds both saved configuration generations to the EventStore epoch. Reverting a saved change does not revive the old generation. |
+| Choose | An eligible Project Agent and an installed local model from its [approved selection](../guides/agent-configuration.md#inspect-shared-task-models). The guest keeps the selected definition fingerprint. Acceptance binds both saved configuration generations to the EventStore epoch. Reverting a saved change does not revive the old generation. |
 | Ask | The requester, operation ID, exact Brief and selected answer references. A new thread gets opaque IDs that cannot open a personal Run. Only the original account session and Device can look up or withdraw their request. |
 | Refine | The next person opens the published answer under their own authority. The [request service](../../src-server/services/projects/task-room-shared-service.ts) checks the thread and reads the exact publication. Earlier private prompts stay out of shared history. |
 | Dispatch | The [inbox](../../src-server/services/projects/task-room-shared-inbox.ts) claims the expected row. The [local adapter](../../src-server/runtime/frameworks/shared-ollama.ts) checks authority again after SDK preparation, before a single provider request. It sends the authored instructions and bounded text without tools, hooks, private memory, redirects, credentials or automatic retries. |
@@ -48,6 +52,65 @@ these storage owners have no such guarantee. On restart Station rechecks
 the original sign-in, Device grant, membership revision and saved selections.
 A replacement sign-in cannot resume the old work.
 
+### Review a published answer
+
+**Task review** adds [comments](../guides/agent-configuration.md#comment-on-a-shared-answer)
+to **Shared Task agents**. Turning off **Task review** leaves discussion and
+ordinary Agent requests available. Reading, posting or selecting comments
+requires both previews and Project execute permission on a participating browser.
+
+| Action | Scope |
+| --- | --- |
+| **Reply** in discussion | A human message in the shared Task |
+| **Comments** on an answer | Threads on this publication and answer version only. The count includes resolved threads. |
+| **Quote** | A unique literal passage of the Markdown source, or the exact occurrence selected in **Plain text** |
+| **Refine** | A new Agent request without comments |
+| **Select feedback** | Preview individual comments or replies from open threads on one answer. Only **Send feedback** submits the selection. |
+| **View answer** | Open a published revision from its source thread. Each revision has its own review. |
+
+Changing threads or answers with an unsaved note requires a discard decision.
+After an unconfirmed write, check the thread before choosing **Start fresh**.
+A new publication cannot inherit earlier comments. The [review routes](../reference/api.md#shared-answer-comments)
+give members no access to private Runs, Plans, summaries, captures or personal
+review delivery.
+
+### Send selected comments
+
+The [picker](../../src-ui/src/views/account/GuestReviewSelection.tsx) starts
+empty for new feedback. It shows the original Agent and model, selected text,
+Brief and answer. A Contributor can include another person's feedback. The
+picker refreshes the threads before sending and clears stale selections.
+If the Brief changes, preview it again. When a retry confirms the request
+was never sent, the picker restores the instructions and still-valid selection
+on the same answer. A separate question draft stays intact.
+
+The journal checks for an accepted request before Station
+[checks the selection](../../src-server/services/projects/shared-answer-review-selection.ts)
+for a new reservation. Resolving a selected thread blocks a new send and
+preserves the receipt for an accepted request. Station checks the selection
+again after placement. One mismatch blocks the whole set.
+
+The [model request](../../src-server/services/projects/task-room-shared-inference.ts)
+includes the Brief, the selected answer once, new instructions and
+`selectedComments`. Earlier assistant messages stay out of this request.
+The comment field contains only numbered, JSON-quoted bodies
+in selection order. Author IDs, anchors, thread IDs, resolution reasons and
+unselected replies stay out of that field.
+
+Station checks open threads and exact events until the provider call starts.
+A resolution that prevents dispatch releases the request without an answer.
+A later resolution leaves the request in progress. Original access and both
+previews must remain valid through publication. A lost grant can leave the
+outcome unconfirmed.
+
+The [restart test](../../src-server/services/identity/__tests__/local-account-provider.test.ts)
+discards the acknowledgement while feedback is queued, stops the shared
+Task host and reopens the same Station home. It checks the saved selection,
+one model request for the revision and one reply credited to the requester
+on the selected comment. Retrying the original operation returns the placed
+record. The test recreates the services in one process with controlled
+inbox scheduling and simulated Ollama responses.
+
 ### Private shared reservation
 
 The [request journal](../../src-server/services/projects/task-room-work-module.ts)
@@ -59,12 +122,17 @@ The first reservation promotes the same file to `station.task-room-work-store/v5
 It preserves personal records and holds shared rows outside personal lists,
 reply admissions and publication lookups. Older readers reject v5. Under the
 file lock, the [reservation owner](../../src-server/services/projects/task-room-shared-reservation.ts)
-checks the submitted request digest, binds the Task and thread, and saves the
-selected Brief and ordered published answers. It checks each published byte
-digest and retains a separate digest of the combined context. Retry uses the
-stored binding and bytes without refreshing an edited Brief or substituting
-a newer answer. Changed intent conflicts. Lost authority after publication or
-while returning a replay leaves the outcome unconfirmed.
+looks up the submitted request digest first. For new work it compares the
+selected definition fingerprint with the live Agent, checks that the thread
+still matches the original Agent and provider generations, and saves the
+selected Brief and ordered published answers. The private intent retains
+each selected comment's thread, ordinal and body under the input digest.
+Neither the inbox entry nor the request status record includes that list.
+The journal checks each published byte digest and retains a separate digest
+of the combined context. Retry uses the stored binding and bytes without
+refreshing an edited Brief or substituting a newer answer. Changed intent
+conflicts. Lost authority after publication or while returning a replay
+leaves the outcome unconfirmed.
 
 A shared original fits in 64 KiB of compact JSON. Each reservation also sets
 aside 192 KiB for later inference input and 4 KiB for its terminal outcome.
@@ -537,8 +605,14 @@ Authorized history resolves human labels from the durable pairing registry and
 Agent names and run identities from the Agent/Session owners. Shared guest history
 keeps the pre-room anonymized Participant labels and excludes standalone status
 and thread-reply fragments. A returning guest can withdraw a waiting
-shared request from **Ask agent** without restoring its prompt. Shared
-answers are available through the checked publication reader. Losing
+shared request from **Ask agent** without restoring its prompt. Each row
+shows the original Agent and model. A short code distinguishes requests
+but only the full operation and checked selection authorize withdrawal.
+A follow-up names a numbered answer only when its entire reference matches
+a visible publication. Once Station reports an uncertain dispatch, even
+an empty refresh keeps retry unavailable for that operation.
+
+Shared answers are available through the checked publication reader. Losing
 execute access removes them from the member view, including room history.
 Publication side-effect failures are logged and do
 not turn an acknowledged dispatch or saved status into a client error. An answer
@@ -652,9 +726,9 @@ real-provider, native-device, public-sharing or installed-release behavior.
 
 ## Room action hierarchy and draft ownership
 
-Overview is the default Task view and includes kept deliverables. Conversation
-holds the shared discussion, Plan holds the shared document, Work chats links
-separately authorized conversations, and Details holds identity and execution
+Overview is the default Task view. It shows kept work in Activity and separately
+authorized conversations in Linked chats. Chat holds the shared discussion,
+Plan holds the shared document, and Details holds identity and execution
 inspection. Opening an
 agent thread replaces its navigation button with answer-local Keep and run
 inspection actions. Every answer in that thread can be kept, including its first

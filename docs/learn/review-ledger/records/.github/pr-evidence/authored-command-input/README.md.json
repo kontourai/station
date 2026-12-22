@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/authored-command-input/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Before and after Chromium captures of the keyboard shortcut Settings editor for #2767 and #2771, at 1440 and 390 pixels in both themes, showing a captured Control+Space shortcut with its registered condition. Added on 2026-11-18 by commit c80863e7a6 (PR #5216, fix(input): preserve command arguments and dispatch saved shortcuts).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says the fixture does not exercise OS-level keyboard interception or a native shell.",
+
+  "sources": [],
+
+  "checks": []
+}

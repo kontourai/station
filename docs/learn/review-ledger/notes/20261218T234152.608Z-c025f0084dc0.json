@@ -1,0 +1,17 @@
+{
+  "revision": "5cfa5342242f6c345b263f0a788d54351bea9e72",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Merging main moved the pinned local listener hooks (#6019) from the deleted VoltAgent server provider into stationHttpServer: an optional fifth pinnedHost argument that attaches the pinned TLS listener to the same app and detaches it on stop, and plain listeners now run each request outside the pinned scope. With no pinnedHost, and with the pinned-local-host preview off, the server starts, listens and stops exactly as before.","inputs":["src-server/runtime/bootstrap/station-http-server.ts"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Merging main moved the pinned local listener hooks (#6019) from the deleted VoltAgent server provider into stationHttpServer: an optional fifth pinnedHost argument that attaches the pinned TLS listener to the same app and detaches it on stop, and plain listeners now run each request outside the pinned scope. With no pinnedHost, and with the pinned-local-host preview off, the server starts, listens and stops exactly as before.","inputs":["src-server/runtime/bootstrap/station-http-server.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Merging main moved the pinned local listener hooks (#6019) from the deleted VoltAgent server provider into stationHttpServer: an optional fifth pinnedHost argument that attaches the pinned TLS listener to the same app and detaches it on stop, and plain listeners now run each request outside the pinned scope. With no pinnedHost, and with the pinned-local-host preview off, the server starts, listens and stops exactly as before.","inputs":["src-server/runtime/bootstrap/station-http-server.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Merging main moved the pinned local listener hooks (#6019) from the deleted VoltAgent server provider into stationHttpServer: an optional fifth pinnedHost argument that attaches the pinned TLS listener to the same app and detaches it on stop, and plain listeners now run each request outside the pinned scope. With no pinnedHost, and with the pinned-local-host preview off, the server starts, listens and stops exactly as before.","inputs":["src-server/runtime/bootstrap/station-http-server.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Merging main moved the pinned local listener hooks (#6019) from the deleted VoltAgent server provider into stationHttpServer: an optional fifth pinnedHost argument that attaches the pinned TLS listener to the same app and detaches it on stop, and plain listeners now run each request outside the pinned scope. With no pinnedHost, and with the pinned-local-host preview off, the server starts, listens and stops exactly as before.","inputs":["src-server/runtime/bootstrap/station-http-server.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Merging main moved the pinned local listener hooks (#6019) from the deleted VoltAgent server provider into stationHttpServer: an optional fifth pinnedHost argument that attaches the pinned TLS listener to the same app and detaches it on stop, and plain listeners now run each request outside the pinned scope. With no pinnedHost, and with the pinned-local-host preview off, the server starts, listens and stops exactly as before.","inputs":["src-server/runtime/bootstrap/station-http-server.ts"]}
+  ]
+}

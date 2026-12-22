@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/desktop-ux-shelves/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Before and after Chromium captures of Settings and Inbox, plus after-only frames of turn navigation and a candidate Task family navigation, at 390 and 1440 pixels in both themes. Added on 2026-11-06 by commit c4108a67e6 (PR #4620, feat(ui): group active chats and unify project settings).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says the images come from production React owners with controlled data and do not establish native window lifecycle, live provider or installed-device acceptance.",
+
+  "sources": [],
+
+  "checks": []
+}

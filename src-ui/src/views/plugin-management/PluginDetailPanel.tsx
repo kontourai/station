@@ -1,3 +1,4 @@
+import type { LayoutMetadata } from '@kontourai/station-contracts/layout';
 import {
   type PluginLocalSourceStatus,
   permissionTier,
@@ -7,13 +8,16 @@ import type {
   PluginSettingField,
 } from '@kontourai/station-sdk';
 import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
+import type { MouseEvent } from 'react';
 import { lazy, Suspense, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { DetailHeader } from '../../components/DetailHeader';
-import { Skeleton } from '../../components/state';
+import { LayoutIcon } from '../../components/icons/LayoutIcon';
+import { ErrorState, Skeleton } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
 import { AppDetailFacts, installedAppFacts } from './AppDetailFacts';
+import { InstalledAppActions } from './InstalledAppActions';
 import { LayoutAppAction, PaneAppAction } from './PaneAppAction';
 import {
   type PluginPermissionEntry,
@@ -70,6 +74,9 @@ function UpdatePreview({
 }
 export function PluginDetailPanel({
   selected,
+  apps,
+  projectViews = [],
+  retrySettings,
   updates,
   message,
   settingsData,
@@ -111,6 +118,9 @@ export function PluginDetailPanel({
   onReinstallFromSource?: () => void;
   reinstallPending?: boolean;
   selected: Plugin;
+  apps?: LayoutMetadata[];
+  projectViews?: Array<{ slug: string; name: string; open: () => void }>;
+  retrySettings?: () => void;
   updates: PluginUpdateSummary[];
   message: PluginMessage | null;
   settingsData:
@@ -159,7 +169,7 @@ export function PluginDetailPanel({
    * or null when the picker has to ask (no projects, or several).
    */
   layoutTargetProjectName: string | null;
-  onAddLayout: () => void;
+  onAddLayout: (event: MouseEvent<HTMLButtonElement>) => void;
   addLayoutPending: boolean;
 }) {
   const [managed, setManaged] = useState<string | null>(null);
@@ -217,6 +227,26 @@ export function PluginDetailPanel({
   const providersExpanded = expandedProviders.has(selected.name);
   const contributions = pluginContributions(selected);
   const appFacts = installedAppFacts(selected);
+  const needsReview =
+    !!selected.permissions?.missing.length ||
+    selected.permissions?.contentBinding === 'changed';
+  const permissions = (
+    <PluginPermissionsSection
+      granted={grantedPermissionEntries(selected)}
+      missing={selected.permissions?.missing ?? []}
+      revoking={revokingPermissions}
+      contentBinding={selected.permissions?.contentBinding}
+      withheld={selected.permissions?.withheld}
+      onRevoke={onRevokePermission}
+      onReviewPermissions={onReviewPermissions}
+    />
+  );
+  // The list only identifies the owning plugin. Never assume which screen a
+  // row belongs to when a plugin offers several targets.
+  const placed =
+    !!apps?.length &&
+    contributions.filter((entry) => entry.appPaneId || entry.layoutSlug)
+      .length === 1;
 
   return (
     <div className="detail-panel">
@@ -232,6 +262,14 @@ export function PluginDetailPanel({
       )}
 
       <DetailHeader
+        icon={
+          <LayoutIcon
+            size={32}
+            layout={
+              apps?.[0] ?? { name: selected.displayName || selected.name }
+            }
+          />
+        }
         title={selected.displayName || selected.name}
         subtitle={selected.description}
         badge={{
@@ -289,14 +327,33 @@ export function PluginDetailPanel({
           projectName={localSourceProjectName ?? localSource.projectSlug}
         />
       )}
-      {selected.retainedOnRemoval && (
-        <p>
-          Updates preserve stored data. Removing this plugin retains its data
-          and prior code versions.
-        </p>
-      )}
-
       <div className="detail-panel__body">
+        {needsReview && permissions}
+        {apps && (
+          <InstalledAppActions
+            key={selected.name}
+            plugin={selected}
+            apps={apps}
+          />
+        )}
+        {projectViews.map((view) => (
+          <div key={view.slug} className="plugins__launch">
+            <span>
+              {view.name}
+              {projectViews.length > 1 && ` · ${view.slug}`}
+            </span>
+            <Button onClick={view.open}>
+              Open in {layoutTargetProjectName}
+            </Button>
+          </div>
+        ))}
+        {retrySettings && (
+          <ErrorState
+            variant="compact"
+            title="Couldn't load app settings"
+            action={<Button onClick={retrySettings}>Retry</Button>}
+          />
+        )}
         <div className="detail-panel__caps">
           {/* Layouts, agents and connection types are listed by name under
               "What it adds", so they get no manifest-syntax chip here. */}
@@ -312,12 +369,6 @@ export function PluginDetailPanel({
 
         {selected.retainedOnRemoval && (
           <UpdatePreview name={selected.name} onManaged={setManaged} />
-        )}
-        {appFacts && (
-          <AppDetailFacts
-            facts={appFacts}
-            capabilities={selected.capabilities ?? []}
-          />
         )}
 
         {/* #1536 G2: manifest chips did not say that a layout arrived, what
@@ -347,12 +398,15 @@ export function PluginDetailPanel({
                     >
                       {addLayoutPending
                         ? 'Adding…'
-                        : layoutTargetProjectName
-                          ? `Add to ${layoutTargetProjectName}`
-                          : 'Add to project…'}
+                        : projectViews.length
+                          ? 'Add another view'
+                          : layoutTargetProjectName
+                            ? `Add to ${layoutTargetProjectName}`
+                            : 'Add to project…'}
                     </Button>
                   )}
                   {contribution.kind === 'layout' &&
+                    !placed &&
                     contribution.layoutSlug &&
                     appFacts?.opensAs.includes('screen') && (
                       <LayoutAppAction
@@ -361,7 +415,7 @@ export function PluginDetailPanel({
                         layoutName={contribution.name}
                       />
                     )}
-                  {contribution.appPaneId && (
+                  {!placed && contribution.appPaneId && (
                     <PaneAppAction
                       pluginName={selected.name}
                       workspacePaneId={contribution.appPaneId}
@@ -372,6 +426,13 @@ export function PluginDetailPanel({
               ))}
             </ul>
           </div>
+        )}
+
+        {appFacts && (
+          <AppDetailFacts
+            facts={appFacts}
+            capabilities={selected.capabilities ?? []}
+          />
         )}
 
         {selected.providers && selected.providers.length > 0 && (
@@ -489,24 +550,19 @@ export function PluginDetailPanel({
           </div>
         ) : null}
 
+        {selected.retainedOnRemoval && (
+          <p className="plugins__retention">
+            Updates preserve stored data. Removing this plugin retains its data
+            and prior code versions.
+          </p>
+        )}
+
         <PluginRegistryTrustSection
           trust={selected.registryTrust}
           context="installed"
         />
 
-        {/* archive#3815: what this plugin HOLDS, not only what it still
-            wants. The old control here surfaced the pending ask alone, so a
-            permission disappeared from the product the moment it was
-            granted. */}
-        <PluginPermissionsSection
-          granted={grantedPermissionEntries(selected)}
-          missing={selected.permissions?.missing ?? []}
-          revoking={revokingPermissions}
-          contentBinding={selected.permissions?.contentBinding}
-          withheld={selected.permissions?.withheld}
-          onRevoke={onRevokePermission}
-          onReviewPermissions={onReviewPermissions}
-        />
+        {!needsReview && permissions}
       </div>
     </div>
   );

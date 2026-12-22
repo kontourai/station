@@ -5,6 +5,7 @@
  * a real engine process are covered by
  * `runtime-routes-station-control-conversation-read.test.ts`.
  */
+import { conversationReferenceUrl } from '@kontourai/station-contracts/conversation-reference';
 import type { ConversationMessage } from '@kontourai/station-shared/conversation-message';
 import { Hono } from 'hono';
 import { describe, expect, test } from 'vitest';
@@ -241,7 +242,63 @@ const cursorFor = (conversationId: string, offset: number) =>
   ).toString('base64url');
 
 describe('read_conversation admission', () => {
-  test('a person’s reference to one of a conversation’s sessions admits the conversation', async () => {
+  test('the link the composer sends today admits a referenced chat in another Project (#5900)', async () => {
+    // `conversationReferenceUrl` is the helper the composer's wire format
+    // calls (`composer-mention-wire.ts`), so this is the exact link a person
+    // sends by choosing a chat from the `@` menu or dropping one on the
+    // composer.
+    const link = `[Earlier](${conversationReferenceUrl('S1')})`;
+    expect(link).toBe('[Earlier](/?surface=chat&session=S1)');
+    const read = app(AGENT, [
+      {
+        thread: 'caller',
+        prompt: `Compare with ${link}.`,
+        actor: { kind: 'operator' },
+      },
+    ]);
+    // C1 is the owner's, in project-2; the caller is bound to project-1.
+    expect(await read('/api/conversations/C1/read')).toMatchObject({
+      status: 200,
+      body: {
+        success: true,
+        data: { conversationId: 'C1', access: 'reference', messageCount: 1 },
+      },
+    });
+    expect(await read('/api/conversations/S1/read')).toMatchObject({
+      status: 200,
+      body: { data: { conversationId: 'C1', access: 'reference' } },
+    });
+  });
+
+  test('the current link form written by an agent, not a person, admits nothing', async () => {
+    const read = app(AGENT, [
+      {
+        thread: 'caller',
+        prompt: `See [Earlier](${conversationReferenceUrl('S1')}).`,
+        actor: { kind: 'internal' },
+      },
+    ]);
+    expect(await read('/api/conversations/C1/read')).toMatchObject({
+      status: 403,
+      body: { code: 'conversation_out_of_scope', reason: 'other-project' },
+    });
+  });
+
+  test('a current-form link to a longer id sharing the prefix is not a reference', async () => {
+    const read = app(AGENT, [
+      {
+        thread: 'caller',
+        prompt: `See [Other](${conversationReferenceUrl('S10')}).`,
+        actor: { kind: 'operator' },
+      },
+    ]);
+    expect(await read('/api/conversations/C1/read')).toMatchObject({
+      status: 403,
+      body: { code: 'conversation_out_of_scope' },
+    });
+  });
+
+  test('a person’s legacy `/activity` reference to one of a conversation’s sessions still admits the conversation', async () => {
     const read = app(AGENT, [
       {
         thread: 'caller',

@@ -13,6 +13,7 @@ import {
   test,
   vi,
 } from 'vitest';
+import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import {
   acpConnectionUpdateSchema,
   connectionUpdateSchema,
@@ -27,6 +28,8 @@ import {
   completedReviewRequest,
   reviewReceipt,
 } from './helpers/review-evidence-fixtures.js';
+
+const makeTempDir = trackTempDirs();
 
 describe('CLI surface commands over HTTP', () => {
   let server: ReturnType<typeof createServer>;
@@ -1570,6 +1573,54 @@ describe('CLI surface commands over HTTP', () => {
       runCli(['schedule', 'run', 'daily-report', `--api-base=${apiBase}`]),
     ).rejects.toThrow(
       'Scheduler job failed. Inspect the associated run for details. Run ID: schedule:built-in:daily-report:failed-1',
+    );
+  });
+
+  test('never sends the desktop app’s host-enrolled credential, which only a pinned client may use', async () => {
+    const { runCli } = await import('../cli.js');
+    const previousCredentialStore = getProfileCredentialStore();
+    const previousHome = process.env.STATION_HOME;
+    const previousRoot = process.env.STATION_ROOT;
+    const profileHome = makeTempDir('station-host-enrolled-');
+    const credential = 'host-enrolled-secret';
+    const reads: string[] = [];
+    try {
+      process.env.STATION_HOME = profileHome;
+      process.env.STATION_ROOT = profileHome;
+      setProfileCredentialStore({
+        get: (ref) => {
+          reads.push(ref.id);
+          return credential;
+        },
+        set: () => {},
+        delete: () => {},
+        status: () => 'available',
+      });
+      for (const id of ['host-enrolled:app', 'Host-Enrolled:app']) {
+        upsertProfile({
+          name: 'this-computer',
+          endpoint: apiBase,
+          credentialRef: { kind: 'station-bearer', id },
+          makeDefault: true,
+          force: true,
+        });
+        await expect(
+          runCli(['connections', 'models', '--station=this-computer']),
+        ).rejects.toThrow('The CLI cannot use it;');
+        expect(
+          getProfileCredentialStore().status({ kind: 'station-bearer', id }),
+        ).toBe('unavailable');
+      }
+    } finally {
+      setProfileCredentialStore(previousCredentialStore);
+      if (previousHome === undefined) delete process.env.STATION_HOME;
+      else process.env.STATION_HOME = previousHome;
+      if (previousRoot === undefined) delete process.env.STATION_ROOT;
+      else process.env.STATION_ROOT = previousRoot;
+    }
+    expect(reads).toEqual([]);
+    expect(JSON.stringify(state.authorizationHeaders)).not.toContain(
+      credential,
     );
   });
 

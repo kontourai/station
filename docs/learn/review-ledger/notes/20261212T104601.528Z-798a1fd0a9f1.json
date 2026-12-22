@@ -1,0 +1,331 @@
+{
+  "revision": "075331bcce50a4ef1a2ef9f9b01cd5c570b31657",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Verified the launcher and desktop peer review paths, the separate receiver approval, and recovery in the same tab after reloading. Opening setup cannot restore an old credential.","inputs":["docs/guides/connections.md","src-server/routes/environments/peer-enrollment-review.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/peers/__tests__/peer-enrollment-routes.test.ts","src-server/tools/station-control-delegation.ts","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the two consent origins and scoped transaction paths. Verified the board issue exclusion on local and peer dispatch, and the difference between a full claim ledger and an occupied runner.","inputs":["docs/security/remote-access-threat-model.md","src-server/routes/environments/peer-enrollment-review.ts","src-server/runtime/consent/consent-listener.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/flow-assignment-store.ts","src-server/services/projects/fleet-placement.ts","src-server/services/projects/flow-fleet-dispatch.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked single-sender board issue exclusion, separate Flow claim roots and explicit retry or cancellation. No claim of cross-home exclusion.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/projects/flow-fleet-dispatch.ts","src-server/tools/station-control-delegation.ts","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked cancellation against the original Project incarnation. A change of folder blocks retries. The open issue exclusion covers board-verified GitHub identities on this sender.","inputs":["docs/reference/api.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/consent/consent-listener.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/projects/task-graph-service.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the receiver writer, persisted first-turn capacity rejections and the missing-receipt case. An idle Session alone proves no outcome. The refused record drops the matched preparation evidence.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/delegation-attempt-claim-store.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Station Fleet entry against global History and Project setup. Replaced links to unpublished relative pages with repository links.","inputs":["docs/user/settings.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked profile selection in global History, navigation guards and independent permissions on the original Station. The chooser requires a saved Device profile and excludes Project-scoped History.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ConversationHistory.tsx","src-ui/src/components/chat/StationHistoryChooser.tsx","src-ui/src/connections/history-profile.ts","src-ui/src/__tests__/station-history-chooser.browser.test.tsx"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Checked the only new composition dependency. TaskGraphService reads the active issue holder from the existing orchestration event store. Bootstrap order, workspace resolver, local lifecycle and plugin activation remain the same.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r2b-evidence.md","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp.md","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-cancelled.png","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-approve-desktop.png","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-approve-loopback.png","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-approve.png","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-change.png","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-cors-add.png","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-cors-remove.png","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-deny.png","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-redirect-add.png","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-redirect-remove.png","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-revoke.png","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed both cookie names at the decision boundary. Only the task connection add transaction uses the new path-specific cookie. Operator and promoted-device authorization, origin validation, render nonce, and other decisions retain their prior checks.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Confirmed the Flow ports re-resolve the Project folder and compare to the workspace that owns the claim. Reviewed the existing route guards and unchanged mount paths for all other handlers.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Confirmed each task connection decision uses its own HttpOnly cookie at the exact review path. The initiating sign-in and the destination remain bound to the review.","inputs":["src-server/routes/environments/peer-enrollment-review.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Confirmed each task connection decision uses its own HttpOnly cookie at the exact review path. The initiating sign-in and the destination remain bound to the review.","inputs":["src-server/routes/environments/peer-enrollment-review.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Examined Session startup and first-turn failure. A persisted sendTurn capacity rejection for the same thread records refusal, keeps the Task reference and clears the matched version. Any missing or mismatched receipt remains unresolved.","inputs":["src-server/services/orchestration/delegation-attempt-claim-store.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Examined Session startup and first-turn failure. A persisted sendTurn capacity rejection for the same thread records refusal, keeps the Task reference and clears the matched version. Any missing or mismatched receipt remains unresolved.","inputs":["src-server/services/orchestration/delegation-attempt-claim-store.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Examined Session startup and first-turn failure. A persisted sendTurn capacity rejection for the same thread records refusal, keeps the Task reference and clears the matched version. Any missing or mismatched receipt remains unresolved.","inputs":["src-server/services/orchestration/delegation-attempt-claim-store.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Examined Session startup and first-turn failure. A persisted sendTurn capacity rejection for the same thread records refusal, keeps the Task reference and clears the matched version. Any missing or mismatched receipt remains unresolved.","inputs":["src-server/services/orchestration/delegation-attempt-claim-store.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Examined Session startup and first-turn failure. A persisted sendTurn capacity rejection for the same thread records refusal, keeps the Task reference and clears the matched version. Any missing or mismatched receipt remains unresolved.","inputs":["src-server/services/orchestration/delegation-attempt-claim-store.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Examined Session startup and first-turn failure. A persisted sendTurn capacity rejection for the same thread records refusal, keeps the Task reference and clears the matched version. Any missing or mismatched receipt remains unresolved.","inputs":["src-server/services/orchestration/delegation-attempt-claim-store.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Examined Session startup and first-turn failure. A persisted sendTurn capacity rejection for the same thread records refusal, keeps the Task reference and clears the matched version. Any missing or mismatched receipt remains unresolved.","inputs":["src-server/services/orchestration/delegation-attempt-claim-store.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Examined Session startup and first-turn failure. A persisted sendTurn capacity rejection for the same thread records refusal, keeps the Task reference and clears the matched version. Any missing or mismatched receipt remains unresolved.","inputs":["src-server/services/orchestration/delegation-attempt-claim-store.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the unique active index keyed by canonical board issue, Project-filtered listing, update order and atomic state change. Closed request IDs remain non-reusable.","inputs":["src-server/services/orchestration/flow-assignment-store.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked a shared browser cookie jar across two simultaneous request reviews and another consent. The opposite cookie is rejected, distinct approve and deny decisions leave exactly one pending request at the receiver.","inputs":["src-server/services/peers/__tests__/peer-enrollment-routes.test.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked a shared browser cookie jar across two simultaneous request reviews and another consent. The opposite cookie is rejected, distinct approve and deny decisions leave exactly one pending request at the receiver.","inputs":["src-server/services/peers/__tests__/peer-enrollment-routes.test.ts"]},
+
+    {"path":"docs/design/station-topology.md","note":"Verified direct-only resolution in the actual forwarder. A new overlapping SSH profile cannot cause a tunnel while comparing Stations, including after inventory was read.","inputs":["src-server/services/projects/fleet-placement.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Verified direct-only resolution in the actual forwarder. A new overlapping SSH profile cannot cause a tunnel while comparing Stations, including after inventory was read.","inputs":["src-server/services/projects/fleet-placement.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked folder change before dispatch, queued-only cancellation after a move and authenticated claim release. A full attempt ledger rejects the original POST before insertion. A contradictory reply stays fenced.","inputs":["src-server/services/projects/flow-fleet-dispatch.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked folder change before dispatch, queued-only cancellation after a move and authenticated claim release. A full attempt ledger rejects the original POST before insertion. A contradictory reply stays fenced.","inputs":["src-server/services/projects/flow-fleet-dispatch.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed local Task claim acquisition against durable fleet assignments. Only verified board items compare across Projects. A typed reference still compares within the same Project. Existing claim, release and retry behavior is preserved for unrelated local Tasks.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed local Task claim acquisition against durable fleet assignments. Only verified board items compare across Projects. A typed reference still compares within the same Project. Existing claim, release and retry behavior is preserved for unrelated local Tasks.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed local Task claim acquisition against durable fleet assignments. Only verified board items compare across Projects. A typed reference still compares within the same Project. Existing claim, release and retry behavior is preserved for unrelated local Tasks.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed local Task claim acquisition against durable fleet assignments. Only verified board items compare across Projects. A typed reference still compares within the same Project. Existing claim, release and retry behavior is preserved for unrelated local Tasks.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed local Task claim acquisition against durable fleet assignments. Only verified board items compare across Projects. A typed reference still compares within the same Project. Existing claim, release and retry behavior is preserved for unrelated local Tasks.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed local Task claim acquisition against durable fleet assignments. Only verified board items compare across Projects. A typed reference still compares within the same Project. Existing claim, release and retry behavior is preserved for unrelated local Tasks.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed local Task claim acquisition against durable fleet assignments. Only verified board items compare across Projects. A typed reference still compares within the same Project. Existing claim, release and retry behavior is preserved for unrelated local Tasks.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified the original POST distinguishes an exact claim-capacity refusal from malformed responses. The initial turn rejection retains its Task reference. Unknown starts and accepted turns never authorize replay.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Verified the original POST distinguishes an exact claim-capacity refusal from malformed responses. The initial turn rejection retains its Task reference. Unknown starts and accepted turns never authorize replay.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"Verified the original POST distinguishes an exact claim-capacity refusal from malformed responses. The initial turn rejection retains its Task reference. Unknown starts and accepted turns never authorize replay.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Verified the original POST distinguishes an exact claim-capacity refusal from malformed responses. The initial turn rejection retains its Task reference. Unknown starts and accepted turns never authorize replay.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Verified the original POST distinguishes an exact claim-capacity refusal from malformed responses. The initial turn rejection retains its Task reference. Unknown starts and accepted turns never authorize replay.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Verified the original POST distinguishes an exact claim-capacity refusal from malformed responses. The initial turn rejection retains its Task reference. Unknown starts and accepted turns never authorize replay.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Verified the original POST distinguishes an exact claim-capacity refusal from malformed responses. The initial turn rejection retains its Task reference. Unknown starts and accepted turns never authorize replay.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Verified the original POST distinguishes an exact claim-capacity refusal from malformed responses. The initial turn rejection retains its Task reference. Unknown starts and accepted turns never authorize replay.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Verified the original POST distinguishes an exact claim-capacity refusal from malformed responses. The initial turn rejection retains its Task reference. Unknown starts and accepted turns never authorize replay.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Verified the original POST distinguishes an exact claim-capacity refusal from malformed responses. The initial turn rejection retains its Task reference. Unknown starts and accepted turns never authorize replay.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Verified the original POST distinguishes an exact claim-capacity refusal from malformed responses. The initial turn rejection retains its Task reference. Unknown starts and accepted turns never authorize replay.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Verified the original POST distinguishes an exact claim-capacity refusal from malformed responses. The initial turn rejection retains its Task reference. Unknown starts and accepted turns never authorize replay.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Verified the original POST distinguishes an exact claim-capacity refusal from malformed responses. The initial turn rejection retains its Task reference. Unknown starts and accepted turns never authorize replay.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Verified the original POST distinguishes an exact claim-capacity refusal from malformed responses. The initial turn rejection retains its Task reference. Unknown starts and accepted turns never authorize replay.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Verified the original POST distinguishes an exact claim-capacity refusal from malformed responses. The initial turn rejection retains its Task reference. Unknown starts and accepted turns never authorize replay.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Verified the original POST distinguishes an exact claim-capacity refusal from malformed responses. The initial turn rejection retains its Task reference. Unknown starts and accepted turns never authorize replay.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified the original POST distinguishes an exact claim-capacity refusal from malformed responses. The initial turn rejection retains its Task reference. Unknown starts and accepted turns never authorize replay.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified the original POST distinguishes an exact claim-capacity refusal from malformed responses. The initial turn rejection retains its Task reference. Unknown starts and accepted turns never authorize replay.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Verified the original POST distinguishes an exact claim-capacity refusal from malformed responses. The initial turn rejection retains its Task reference. Unknown starts and accepted turns never authorize replay.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed reload and return-to-Station coverage under a fresh activation. Only the matching sign-in can recover the pending request and it still checks the server before acting.","inputs":["src-ui/src/__tests__/ConnectStationDialog.test.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed reload and return-to-Station coverage under a fresh activation. Only the matching sign-in can recover the pending request and it still checks the server before acting.","inputs":["src-ui/src/__tests__/ConnectStationDialog.test.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed reload and return-to-Station coverage under a fresh activation. Only the matching sign-in can recover the pending request and it still checks the server before acting.","inputs":["src-ui/src/__tests__/ConnectStationDialog.test.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked that the browser retains the request reference under the sign-in recovery partition. It uses current request authority on each read and never displays a stale approval number on a different Station.","inputs":["src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked that the browser retains the request reference under the sign-in recovery partition. It uses current request authority on each read and never displays a stale approval number on a different Station.","inputs":["src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked that the browser retains the request reference under the sign-in recovery partition. It uses current request authority on each read and never displays a stale approval number on a different Station.","inputs":["src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]}
+  ]
+}

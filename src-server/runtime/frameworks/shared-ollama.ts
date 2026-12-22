@@ -108,8 +108,10 @@ export function fitsSharedOllamaTurn(
  * returns an SDK error, partial output, or a retryable provider response. */
 export async function generateSharedOllamaText(
   input: SharedOllamaInput,
-): Promise<string> {
+  allowDispatch?: () => boolean,
+): Promise<string | { kind: 'withheld' }> {
   let canSend = false;
+  let withheld = false;
   try {
     const { current, signal, ...value } = input;
     if (signal.aborted || current() !== true) refuse();
@@ -151,6 +153,12 @@ export async function generateSharedOllamaText(
         signal.aborted
       )
         refuse();
+      // Only this single-use, pre-fetch refusal proves no request escaped.
+      // Never infer that from an SDK error, timeout or missing response.
+      if (allowDispatch && allowDispatch() !== true) {
+        withheld = true;
+        refuse();
+      }
       const response = await send(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -216,6 +224,7 @@ export async function generateSharedOllamaText(
       refuse();
     return delivered;
   } catch {
+    if (withheld) return { kind: 'withheld' };
     refuse();
   } finally {
     canSend = false;
@@ -270,10 +279,18 @@ export async function installedSharedOllamaModels(
           new TextDecoder('utf-8', { fatal: true }).decode(read.bytes),
         ),
       );
+    // Never treat a conflicting pair of local and remote rows as local.
+    const seen = new Set<string>();
+    const duplicate = new Set<string>();
+    for (const { name } of result.models) {
+      if (seen.has(name)) duplicate.add(name);
+      seen.add(name);
+    }
     return new Set(
       result.models
         .filter(
           (entry) =>
+            !duplicate.has(entry.name) &&
             entry.name === entry.model &&
             entry.remote_host === undefined &&
             entry.remote_model === undefined &&

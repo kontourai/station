@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
-import type { HonoServerConfig } from '@voltagent/server-hono';
+import type { StationHttpApp } from '../runtime/bootstrap/station-http-app.js';
 import { API_DOCS_PATH } from '../runtime/routes/api-docs-launch.js';
 import { requiredExternalSurfaceCapability } from '../security/pairing-route-scopes.js';
 import { buildOpenApiSpec, httpMethods } from './spec.js';
 
-type App = Parameters<NonNullable<HonoServerConfig['configureApp']>>[0];
+type App = StationHttpApp;
 function access(method: string, path: string) {
   const rule = requiredExternalSurfaceCapability('http', method, path);
   if (rule?.scope)

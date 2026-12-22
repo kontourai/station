@@ -48,6 +48,7 @@ export function useStandingAgentRoutines(
   scope: ApiRequestScope,
   agentId: string,
   enabled: boolean,
+  refetchInterval?: number,
 ) {
   return useApiQuery(
     [...queryKey(scope), 'routines', agentId],
@@ -58,7 +59,7 @@ export function useStandingAgentRoutines(
           { requestScope: scope, signal },
         ),
       ),
-    { enabled, refetchOnMount: 'always' },
+    { enabled, refetchOnMount: 'always', refetchInterval },
   );
 }
 

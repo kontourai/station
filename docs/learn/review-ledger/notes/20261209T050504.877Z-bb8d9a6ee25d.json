@@ -1,0 +1,23 @@
+{
+  "revision": "7c7e490842226790469e0cfe1df68e4a0b20af04",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the exact inspection and decision lifecycle. The request keeps its pending label until its accepted receipt, then shows the decision. The archived walkthrough presents the unchanged inspection flow and is labeled for its earlier layout.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the exact inspection and decision lifecycle. The request keeps its pending label until its accepted receipt, then shows the decision. The archived walkthrough presents the unchanged inspection flow and is labeled for its earlier layout.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Reviewed the Inbox and bell geometry and the existing motion rules. The Update titles and menu inset now match Needs you. Swipe, row entrance and completion keep the same transition owners.","inputs":["src-ui/src/components/notifications/NotificationHistory.css"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the bell decision against the live attention and stored notification reads. The row retains its position while the bell is open, and its actioned mirror stays out of Updates. The next decision and badge still come from the scoped attention projection.","inputs":["src-ui/src/components/notifications/NotificationHistory.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the current Inbox against the walkthrough and recent-message recall contract. A failed or partial read keeps readable rows and explains the gap. The empty Updates section is omitted, and the archived request inspector media still depicts the earlier layout.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the current Inbox against the walkthrough and recent-message recall contract. A failed or partial read keeps readable rows and explains the gap. The empty Updates section is omitted, and the archived request inspector media still depicts the earlier layout.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the current Inbox against the walkthrough and recent-message recall contract. A failed or partial read keeps readable rows and explains the gap. The empty Updates section is omitted, and the archived request inspector media still depicts the earlier layout.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the current Inbox against the walkthrough and recent-message recall contract. A failed or partial read keeps readable rows and explains the gap. The empty Updates section is omitted, and the archived request inspector media still depicts the earlier layout.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the current Inbox against the walkthrough and recent-message recall contract. A failed or partial read keeps readable rows and explains the gap. The empty Updates section is omitted, and the archived request inspector media still depicts the earlier layout.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]}
+  ]
+}

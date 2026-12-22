@@ -1,0 +1,219 @@
+.open-factory-run {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.open-factory-run__muted {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.open-factory-run__warning {
+  color: var(--k-caution);
+}
+
+.open-factory-run__line {
+  margin: 0;
+}
+
+.open-factory-run__facts,
+.open-factory-run__io {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: var(--k-space-2) var(--k-space-4);
+  margin: 0;
+}
+
+.open-factory-run__facts > div,
+.open-factory-run__io > div {
+  min-inline-size: 0;
+}
+
+.open-factory-run__facts dt,
+.open-factory-run__io dt {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.open-factory-run__facts dd,
+.open-factory-run__io dd {
+  margin: 0;
+}
+
+.open-factory-run__group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-2);
+  padding-block-start: var(--k-space-3);
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+}
+
+.open-factory-run__group-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin: 0;
+}
+
+.open-factory-run__list,
+.open-factory-run__stages,
+.open-factory-run__steps,
+.open-factory-run__plain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.open-factory-run__steps {
+  gap: var(--k-space-4);
+}
+
+.open-factory-run__step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-3);
+  min-inline-size: 0;
+}
+
+.open-factory-run__card,
+.open-factory-run__answer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-2);
+  min-inline-size: 0;
+  padding: var(--k-space-2) var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+}
+
+.open-factory-run__answer {
+  border-color: var(--k-caution);
+}
+
+.open-factory-run__card > p,
+.open-factory-run__answer > p,
+.open-factory-run__gate > p {
+  margin: 0;
+}
+
+.open-factory-run__head,
+.open-factory-run__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-1) var(--k-space-2);
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.open-factory-run__row {
+  justify-content: space-between;
+}
+
+.open-factory-run__name {
+  font-weight: 600;
+}
+
+.open-factory-run__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-1) var(--k-space-2);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.open-factory-run__gate {
+  display: grid;
+  gap: var(--k-space-2);
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--k-space-2);
+  border: 0;
+  border-radius: var(--k-radius-sm);
+  background: var(--k-caution-soft);
+}
+
+.open-factory-run__gate > legend {
+  float: inline-start;
+  inline-size: 100%;
+  padding: 0;
+}
+
+.open-factory-run__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: var(--k-space-2) var(--k-space-3);
+  align-items: end;
+}
+
+.open-factory-run__choices {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.open-factory-run__verbatim {
+  display: block;
+  white-space: pre-wrap;
+  font-family: var(--k-font-mono);
+  font-size: var(--k-text-sm);
+}
+
+.open-factory-run__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--k-text-sm);
+}
+
+.open-factory-run__table caption {
+  text-align: start;
+  padding-block-end: var(--k-space-1);
+}
+
+.open-factory-run__table tbody th {
+  font-weight: 500;
+}
+
+.open-factory-run__folded-body {
+  padding-block-start: var(--k-space-2);
+}
+
+.open-factory-run__folded .disclosure-toggle {
+  max-inline-size: 100%;
+  min-block-size: var(--touch-target-min, auto);
+}
+
+/* The support matrix stacks: one feature per block, its verdict and note under it. */
+.open-factory-run__table thead {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.open-factory-run__table tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--k-space-1) var(--k-space-2);
+  padding-block: var(--k-space-2);
+  border-block-end: var(--k-border-thin) solid var(--k-line);
+}
+
+.open-factory-run__table th,
+.open-factory-run__table td {
+  padding: 0;
+  border: 0;
+  text-align: start;
+}
+
+.open-factory-run__table td:last-child {
+  grid-column: 1 / -1;
+  color: var(--k-text-muted);
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "4be1f4a8b04844d6987d73792a2cec123adaf5f5",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Composer imports the reference URL from conversation-reference; the link a person sends is unchanged","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/composer-mention-wire.ts","src-ui/src/components/chat/composer-mentions.ts"]}
+  ]
+}

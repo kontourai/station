@@ -144,7 +144,6 @@ function listFor(planRawText: string) {
       activeSession={session(planRawText)}
       fontSize={14}
       showReasoning={false}
-      showToolDetails={false}
     />
   );
 }
@@ -237,7 +236,6 @@ describe('ChatMessageList row memoisation', () => {
           activeSession={{ ...session(''), messages: messages() }}
           fontSize={14}
           showReasoning={false}
-          showToolDetails={false}
         />,
       );
     const view = render(tree());
@@ -267,7 +265,6 @@ describe('ChatMessageList row memoisation', () => {
           renderOverride={renderOverride}
           fontSize={14}
           showReasoning={false}
-          showToolDetails={false}
         />,
       ),
     );
@@ -319,7 +316,6 @@ describe('ChatMessageList row memoisation', () => {
           activeSession={{ ...session(plan), messages }}
           fontSize={14}
           showReasoning={false}
-          showToolDetails={false}
         />,
       );
     const view = render(tree('one'));

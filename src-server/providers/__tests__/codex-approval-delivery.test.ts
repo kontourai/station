@@ -535,6 +535,11 @@ describe('#2880: Codex decision delivery', () => {
       (process: FakeCodexProcess) =>
         process.emit('error', new Error('spawn gone')),
     ],
+    [
+      'stdin error',
+      (process: FakeCodexProcess) =>
+        process.stdin.emit('error', new Error('write EPIPE')),
+    ],
   ])(
     'a cancel reply written after the %s door settles unacknowledged at once',
     async (_door, die) => {
@@ -568,6 +573,171 @@ describe('#2880: Codex decision delivery', () => {
           (event) => event.code === CODEX_DECISION_UNACKNOWLEDGED_CODE,
         ),
       ).toEqual([]);
+      await harness.adapter.stopAll();
+    },
+  );
+
+  /**
+   * #776 with an interrupt in flight: the door leaves the open approval to
+   * the interrupt's #2316 cancel reply, and it still resolves cancelled,
+   * exactly once, carrying that reply's acknowledgement contract.
+   */
+  test.each([
+    ['exit', (process: FakeCodexProcess) => process.emit('exit', 1)],
+    [
+      'process error',
+      (process: FakeCodexProcess) =>
+        process.emit('error', new Error('spawn gone')),
+    ],
+    [
+      'stdin error',
+      (process: FakeCodexProcess) =>
+        process.stdin.emit('error', new Error('write EPIPE')),
+    ],
+  ])(
+    'an approval open when the %s door runs during an interrupt resolves cancelled once, through the cancel reply (#776)',
+    async (_door, die) => {
+      const harness = await startedAdapter();
+      await emit(harness.process, commandApproval(9));
+      const requestId = await openedRequestId(harness.events);
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+      const interrupt = harness.adapter
+        .interruptTurn(THREAD, 'turn-1')
+        .catch(() => undefined);
+      await vi.advanceTimersByTimeAsync(0);
+      die(harness.process);
+      await interrupt;
+      await vi.advanceTimersByTimeAsync(2_000);
+
+      expect(
+        of(harness.events, 'request.resolved').filter(
+          (event) => event.requestId === requestId,
+        ),
+      ).toEqual([
+        expect.objectContaining({
+          requestId,
+          status: 'cancelled',
+          acknowledgement: 'engine',
+        }),
+      ]);
+      expect(repliesTo(harness.process, 9)).toEqual([
+        expect.objectContaining({ result: { decision: 'cancel' } }),
+      ]);
+      await harness.adapter.stopAll();
+    },
+  );
+
+  /**
+   * #776, the `approvalsLeftToInterrupt` guard on purpose: the exit door
+   * defers to the in-flight interrupt and rejects it, and a stdin error door
+   * fires before the rejected interrupt's `finally` runs (the session is
+   * still registered, so that door runs in full). It must defer too, rather
+   * than resolve the approval with no reply. The reap here confirms exit on
+   * a later turn of the event loop, so only the explicit stdin door can
+   * reach the guard.
+   */
+  test('a stdin error door after the exit door still leaves the approval to the in-flight interrupt (#776)', async () => {
+    const harness = await startedAdapter();
+    const process = harness.process;
+    process.kill = (signal: NodeJS.Signals = 'SIGTERM') => {
+      process.killed = true;
+      process.signalCode = signal;
+      setImmediate(() => process.emit('exit', 0));
+      return true;
+    };
+    await emit(process, commandApproval(9));
+    const requestId = await openedRequestId(harness.events);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    const interrupt = harness.adapter
+      .interruptTurn(THREAD, 'turn-1')
+      .catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    process.emit('exit', 1);
+    process.stdin.emit('error', new Error('write EPIPE'));
+    await interrupt;
+    await new Promise((resolve) => setImmediate(resolve));
+    await vi.advanceTimersByTimeAsync(2_000);
+
+    // The stdin door ran in full: it ended the session as a process error.
+    expect(of(harness.events, 'session.exited')).toEqual([
+      expect.objectContaining({ reason: 'process-error' }),
+    ]);
+    expect(
+      of(harness.events, 'request.resolved').filter(
+        (event) => event.requestId === requestId,
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        status: 'cancelled',
+        acknowledgement: 'engine',
+      }),
+    ]);
+    expect(repliesTo(process, 9)).toEqual([
+      expect.objectContaining({ result: { decision: 'cancel' } }),
+    ]);
+    expect(of(harness.events, 'request.delivery')).toEqual([
+      expect.objectContaining({
+        requestId,
+        outcome: 'unacknowledged',
+        reason: 'no-acknowledgement',
+        waitedMs: 0,
+      }),
+    ]);
+    await harness.adapter.stopAll();
+  });
+
+  /**
+   * #776: an interrupt that already finished owns nothing. An approval
+   * opened after it is resolved by the door itself: cancelled, with no
+   * reply and no acknowledgement, since Station made no decision.
+   */
+  test.each([
+    ['exit', (process: FakeCodexProcess) => process.emit('exit', 1)],
+    [
+      'process error',
+      (process: FakeCodexProcess) =>
+        process.emit('error', new Error('spawn gone')),
+    ],
+    [
+      'stdin error',
+      (process: FakeCodexProcess) =>
+        process.stdin.emit('error', new Error('write EPIPE')),
+    ],
+  ])(
+    'an approval opened after an interrupt finished is resolved by the %s door (#776)',
+    async (_door, die) => {
+      const harness = await startedAdapter();
+      const interrupt = harness.adapter.interruptTurn(THREAD, 'turn-1');
+      const interruptRpc = await waitFor(
+        () =>
+          harness.process.stdin.lines
+            .map((line) => JSON.parse(line))
+            .find((line) => line.method === 'turn/interrupt'),
+        'turn/interrupt',
+      );
+      await emit(harness.process, { id: interruptRpc.id, result: {} });
+      await interrupt;
+      await emit(harness.process, commandApproval(10, 'cmd-2'));
+      const requestId = await openedRequestId(harness.events);
+
+      die(harness.process);
+      const resolved = await waitFor(
+        () =>
+          of(harness.events, 'request.resolved').find(
+            (event) => event.requestId === requestId,
+          ),
+        'request.resolved',
+      );
+
+      expect(resolved).toMatchObject({ requestId, status: 'cancelled' });
+      expect(resolved).not.toHaveProperty('acknowledgement');
+      expect(
+        of(harness.events, 'request.resolved').filter(
+          (event) => event.requestId === requestId,
+        ),
+      ).toHaveLength(1);
+      expect(repliesTo(harness.process, 10)).toEqual([]);
+      expect(of(harness.events, 'request.delivery')).toEqual([]);
       await harness.adapter.stopAll();
     },
   );

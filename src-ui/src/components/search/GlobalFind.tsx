@@ -37,22 +37,16 @@ import {
 } from '../command-palette-utils';
 import { Dialog } from '../Dialog';
 import { LinkedPullRequestMark } from '../pull-requests/LinkedPullRequestMark';
+import { StatusChip } from '../StatusChip';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
+import {
+  buildWorkSearchRow,
+  type WorkSearchProject,
+  workSearchProjectName,
+  workSearchSourceLabel,
+} from './work-search-row';
 import '../CommandPalette.css';
 import './GlobalFind.css';
-
-function searchSourceLabel(id: string) {
-  switch (id) {
-    case 'station.tasks':
-      return 'Tasks';
-    case 'station.messages':
-      return 'Messages';
-    case 'station.linked-pull-requests':
-      return 'Linked pull requests';
-    default:
-      return 'Unsupported source';
-  }
-}
 
 export function SearchSourceWarnings({
   data,
@@ -64,9 +58,18 @@ export function SearchSourceWarnings({
   );
   if (warnings.length)
     return warnings.map((source) => (
-      <p role="status" key={source.providerId}>
-        {searchSourceLabel(source.providerId)}:{' '}
-        {source.state === 'partial' ? 'first results only' : source.state}
+      <p
+        className="workspace-search__source"
+        role="status"
+        key={source.providerId}
+      >
+        {workSearchSourceLabel(source.providerId)}
+        {source.state === 'partial' &&
+        source.providerId !== 'station.linked-pull-requests' ? (
+          <StatusChip tone="caution">Partial</StatusChip>
+        ) : (
+          `: ${source.state === 'partial' ? 'first results only' : source.state}`
+        )}
       </p>
     ));
   switch (data.state) {
@@ -89,7 +92,7 @@ export interface GlobalFindShell {
   runCommand: (command: PaletteCommand, options?: { beside?: boolean }) => void;
   ask?: PaletteCommand;
   keyboardLegend?: ReactNode;
-  projects: readonly { slug: string; name?: string }[];
+  projects: readonly WorkSearchProject[];
   selectedProject?: string | null;
   connectedSearch: () => void;
   notice: string | null;
@@ -184,26 +187,6 @@ export function searchResultLabel(
   );
 }
 
-export function workResultLabel(row: UnifiedSearchResult, project?: string) {
-  return {
-    title: row.title,
-    ...(row.kind === 'message'
-      ? { messageExcerpt: row.snippet }
-      : { detail: row.snippet }),
-    group: [
-      row.kind === 'message'
-        ? 'Message'
-        : row.kind === 'session'
-          ? 'Linked pull request'
-          : 'Task',
-      project,
-      row.currentness.state !== 'current' && row.currentness.state,
-    ]
-      .filter(Boolean)
-      .join(' · '),
-  };
-}
-
 export function restoreSearchPosition(list: HTMLElement, position: number) {
   list.scrollTop = position;
   list
@@ -224,6 +207,7 @@ export function GlobalFind({
   searchesStation,
   ready,
   search,
+  searchFailure,
   rows,
   scope,
   opening,
@@ -244,6 +228,7 @@ export function GlobalFind({
   searchesStation: boolean;
   ready: boolean;
   search: ReturnType<typeof useUnifiedSearchQuery>;
+  searchFailure: ReactNode;
   rows: UnifiedSearchResult[];
   scope: ReturnType<typeof useHostRequestAuthorityScope>;
   opening: boolean;
@@ -280,7 +265,7 @@ export function GlobalFind({
     cancelWhenInactive: true,
   });
   const projectName = (id: string) =>
-    shell.projects.find((project) => project.slug === id)?.name || id;
+    workSearchProjectName(shell.projects, id) ?? id;
   const projectChoices = new Set(shell.projects.map((project) => project.slug));
   if (projectId) projectChoices.add(projectId);
   if (shell.selectedProject) projectChoices.add(shell.selectedProject);
@@ -441,15 +426,8 @@ export function GlobalFind({
       continue;
     }
     candidates.push({
-      id: row.key,
+      ...buildWorkSearchRow(row, shell.projects, projectId),
       workMatch: true,
-      exactId:
-        row.openIntent.kind === 'task' ? row.openIntent.taskId : undefined,
-      ...workResultLabel(
-        row,
-        row.scope?.projectId && projectName(row.scope.projectId),
-      ),
-      action: row.kind === 'message' ? 'Read matched message' : 'Open Task',
       activate: () => void activate(row.openIntent),
     });
   }
@@ -564,7 +542,7 @@ export function GlobalFind({
           search.data?.state === 'complete');
   return (
     <Dialog
-      title={projectId ? 'Search Project' : 'Search this Station'}
+      title={projectId ? 'Search project' : 'Search this Station'}
       closeLabel="Close search"
       onClose={onClose}
       initialFocusRef={input}
@@ -639,7 +617,7 @@ export function GlobalFind({
             onProject(event.currentTarget.value || undefined);
           }}
         >
-          <option value="">All Projects</option>
+          <option value="">All projects</option>
           {[...projectChoices].map((id) => (
             <option key={id} value={id}>
               {projectName(id)}
@@ -674,14 +652,7 @@ export function GlobalFind({
           description="Sign in to search Tasks and messages."
         />
       )}
-      {ready && (search.isError || search.data?.state === 'unavailable') && (
-        <ErrorState
-          title="Work search unavailable"
-          action={
-            <Button onClick={() => void search.refetch()}>Retry search</Button>
-          }
-        />
-      )}
+      {searchFailure}
       {wantChats && inventory.isFetching && (
         <SkeletonBlock count={1} label="Loading chats" />
       )}

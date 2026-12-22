@@ -30,7 +30,7 @@ allowlisted preflight. Anonymous GET receives a 401 metadata challenge before
 session handling. It supports `2025-06-18` and `2025-11-25`, JSON/SSE and
 session-bound resumption. Unknown methods return JSON-RPC `-32601` at HTTP 200;
 uncatalogued calls return `-32602` “Unknown tool” at HTTP 200 without a scope
-challenge. Outside artifacts cannot authenticate the internal, VoltAgent,
+challenge. Outside artifacts cannot authenticate the internal,
 engine-proxy or general Station routes, and Device/internal tokens cannot
 substitute on the outside resource.
 

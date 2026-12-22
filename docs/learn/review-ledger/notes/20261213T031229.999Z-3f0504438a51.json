@@ -1,0 +1,7 @@
+{
+  "revision": "c1f52123dc9f2aa41d806cd4cfc38d988f3ec401",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the reply toolbar’s long model label against the direct picker chip. The existing row now shrinks the new chip beside Send on narrow and wide viewports.","inputs":["src-ui/src/components/control-surfaces.css"]}
+  ]
+}

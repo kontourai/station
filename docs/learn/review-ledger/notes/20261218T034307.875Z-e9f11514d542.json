@@ -1,0 +1,17 @@
+{
+  "revision": "18fe35ef30d347ddbdc75fc6aa9df115f2d901b1",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The only change to testing.md adds a paragraph after the jsdom hook test example: jsdom suites run without window.matchMedia because vitest.setup.ts removes jsdom 31.1's native one. None of these pages mentions jsdom, matchMedia or the setup file. Their routes into testing.md still resolve and their claims are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"The only change to testing.md adds a paragraph after the jsdom hook test example: jsdom suites run without window.matchMedia because vitest.setup.ts removes jsdom 31.1's native one. None of these pages mentions jsdom, matchMedia or the setup file. Their routes into testing.md still resolve and their claims are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"The only change to testing.md adds a paragraph after the jsdom hook test example: jsdom suites run without window.matchMedia because vitest.setup.ts removes jsdom 31.1's native one. None of these pages mentions jsdom, matchMedia or the setup file. Their routes into testing.md still resolve and their claims are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"The only change to testing.md adds a paragraph after the jsdom hook test example: jsdom suites run without window.matchMedia because vitest.setup.ts removes jsdom 31.1's native one. None of these pages mentions jsdom, matchMedia or the setup file. Their routes into testing.md still resolve and their claims are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The only change to testing.md adds a paragraph after the jsdom hook test example: jsdom suites run without window.matchMedia because vitest.setup.ts removes jsdom 31.1's native one. None of these pages mentions jsdom, matchMedia or the setup file. Their routes into testing.md still resolve and their claims are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The only change to testing.md adds a paragraph after the jsdom hook test example: jsdom suites run without window.matchMedia because vitest.setup.ts removes jsdom 31.1's native one. None of these pages mentions jsdom, matchMedia or the setup file. Their routes into testing.md still resolve and their claims are unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}

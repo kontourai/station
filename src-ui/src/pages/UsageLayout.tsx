@@ -1,15 +1,20 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { MS_PER_DAY } from '@kontourai/station-contracts/time';
 import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { Button } from '../components/Button';
-import { SettingsGlyph } from '../components/icons/Glyph';
+import {
+  ArrowDownGlyph,
+  ArrowUpGlyph,
+  SettingsGlyph,
+} from '../components/icons/Glyph';
 import { ErrorState } from '../components/state';
 import {
   periodRange,
   USAGE_PERIOD_OPTIONS,
   type UsagePeriod,
 } from '../components/usage-stats/period';
-import { readDisplay, saveDisplay } from '../lib/account-display';
+import { readDisplay, updateDisplay } from '../lib/account-display';
 
 const widgets = ['Summary', 'Daily records', 'Comparison'] as const;
 type Widget = (typeof widgets)[number];
@@ -59,7 +64,9 @@ export function bounds(layout: Layout) {
   };
 }
 type View = { name: string; layout: Layout };
-function valid({ name, layout: l }: View) {
+function valid(view: View) {
+  if (!view) return false;
+  const { name, layout: l } = view;
   return (
     typeof name === 'string' &&
     l &&
@@ -76,6 +83,14 @@ function valid({ name, layout: l }: View) {
     l.hidden.every((w) => widgets.includes(w))
   );
 }
+function parseViews(raw: string | null): View[] {
+  try {
+    const data = JSON.parse(raw ?? '[]');
+    return Array.isArray(data) ? data.filter(valid) : [];
+  } catch {
+    return [];
+  }
+}
 export function LayoutEditor({
   layout,
   change,
@@ -87,22 +102,35 @@ export function LayoutEditor({
 }) {
   const [name, setName] = useState('');
   const [error, setError] = useState('');
-  const [views, setViews] = useState<View[]>(() => {
-    try {
-      const data = JSON.parse(readDisplay(storageKey) ?? '[]');
-      return Array.isArray(data) ? data.filter(valid) : [];
-    } catch {
-      return [];
+  const [views, setViews] = useState(() => parseViews(readDisplay(storageKey)));
+  function persist(action: 'save' | 'delete', view: View) {
+    // A second tab may have edited this same list since the editor opened.
+    let conflict = false;
+    let next: View[] = [];
+    const saved = updateDisplay(storageKey, (raw) => {
+      const current = parseViews(raw);
+      const match = current.find((item) => item.name === view.name);
+      if (action === 'save' && !match) next = [...current, view];
+      else if (
+        action === 'delete' &&
+        JSON.stringify(match) === JSON.stringify(view)
+      )
+        next = current.filter((item) => item !== match);
+      else {
+        conflict = true;
+        next = current;
+      }
+      return next;
+    });
+    if (!saved) {
+      setError(`Could not save views ${currentDeviceNoun().location}.`);
+      return;
     }
-  });
-  function persist(next: View[]) {
-    if (saveDisplay(storageKey, next)) {
-      setViews(next);
-      setError('');
-      setName('');
-    } else {
-      setError('Could not save views in this browser.');
-    }
+    setViews(next);
+    setError(
+      conflict ? 'Saved views changed. Review the list and try again.' : '',
+    );
+    if (!conflict && action === 'save') setName('');
   }
   function patch(partial: Partial<Layout>) {
     change({ ...layout, ...partial });
@@ -180,7 +208,7 @@ export function LayoutEditor({
                 key={delta}
                 size="sm"
                 variant="ghost"
-                aria-label={'Move ' + w + (delta < 0 ? ' up' : ' down')}
+                aria-label={`Move ${w} ${delta < 0 ? 'up' : 'down'}`}
                 disabled={!order[i + delta]}
                 onClick={() => {
                   const reordered = [...order];
@@ -189,7 +217,7 @@ export function LayoutEditor({
                   patch({ order: reordered });
                 }}
               >
-                {delta < 0 ? '↑' : '↓'}
+                {delta < 0 ? <ArrowUpGlyph /> : <ArrowDownGlyph />}
               </Button>
             ))}
           </div>
@@ -229,7 +257,7 @@ export function LayoutEditor({
               (!bounds(layout) && layout.period !== 'all') ||
               views.some((v) => v.name === name.trim())
             }
-            onClick={() => persist([...views, { name: name.trim(), layout }])}
+            onClick={() => persist('save', { name: name.trim(), layout })}
           >
             Save view
           </Button>
@@ -241,8 +269,8 @@ export function LayoutEditor({
             </Button>
             <Button
               variant="ghost"
-              aria-label={'Delete ' + view.name}
-              onClick={() => persist(views.filter((v) => v !== view))}
+              aria-label={`Delete ${view.name}`}
+              onClick={() => persist('delete', view)}
             >
               Delete
             </Button>

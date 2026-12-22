@@ -5,6 +5,7 @@ import {
   MessageGlyph,
   PeopleGlyph,
   ShieldGlyph,
+  SparkleGlyph,
 } from '../icons/Glyph';
 import type { GrantableProjectRole } from './projectRoles';
 
@@ -32,16 +33,22 @@ export function InvitationAccess({ role }: { role: GrantableProjectRole }) {
         </span>
       )}
       {(role === 'contributor' || role === 'admin') && (
-        <span>
-          <EditGlyph />
-          Edit shared work. Agent requests need separate compute access.
-        </span>
+        <>
+          <span>
+            <EditGlyph />
+            Edit room notes and channels, but not Task briefs.
+          </span>
+          <span>
+            <SparkleGlyph />
+            Agent requests need separate compute access.
+          </span>
+        </>
       )}
       {role === 'admin' && (
         <span>
           <ShieldGlyph />
-          Manage members and shared layouts. Project approvals exclude Device
-          approval.
+          Manage members and shared layouts. Only the operator approves
+          browsers.
         </span>
       )}
     </div>

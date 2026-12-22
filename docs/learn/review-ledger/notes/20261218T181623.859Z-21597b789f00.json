@@ -1,0 +1,7 @@
+{
+  "revision": "0d29c54ba44e1c170be39fdd8ec41b8681fde946",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked after packages/sdk/src/query-domains/taskReview.ts added sharedAnswerReviewQueryKey. The map's TaskReviewThreads entry still routes to work-and-projects; no ownership or seam row depends on the query module's export list.","inputs":["docs/architecture/module-map.md","packages/sdk/src/query-domains/taskReview.ts"]}
+  ]
+}

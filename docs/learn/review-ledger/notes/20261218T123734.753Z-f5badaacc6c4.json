@@ -1,0 +1,7 @@
+{
+  "revision": "dab04ae4da60af5c7f798aea7f29c925f286b251",
+
+  "notes": [
+    {"path":"docs/design/station-routes.md","note":"Checked after merging main's fleet connections (#6324). StationRouteLearning.test.tsx only adds a case proving a cancelled native routes read neither refreshes native routes nor applies advertisements when its body arrives late, covering the abort checks in useStationRoutes. The route model, admission, refresh failure handling and guided setup claims are unchanged; native and physical results remain NOT_VERIFIED.","inputs":["docs/design/station-routes.md","src-ui/src/components/connections/__tests__/StationRouteLearning.test.tsx"]}
+  ]
+}

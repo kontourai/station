@@ -1,0 +1,7 @@
+{
+  "revision": "28a1cf26585f77ab36d7a7005f311847c01108a3",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Rechecked Project checkout freshness after the reader peels the upstream to the commit it compares and reuses that commit for the fetch-record match. The section's claims hold: off answers 404 feature_preview_disabled with previewId and settingsPath and reads nothing; a shared member and an unknown Project get 404 Project not found before any git read (route tests cover both switch values). No prose change: the page does not describe upstreamCommit's object kind.","inputs":["docs/reference/api.md","src-server/services/projects/project-checkout-freshness.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "7dc30d8cad50a7a82f9ad439598417edb023fb11",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Checked that the same code-specific metadata controls headline wrapping and the Station-specific recovery link. The phone fixture still renders the complete reason and usable action.","inputs":["src-ui/src/components/notifications/NotificationContainer.tsx"]}
+  ]
+}

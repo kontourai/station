@@ -2,7 +2,10 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
-import { scrollBrowserFixture } from './scroll-browser-fixture';
+import {
+  captureSettledScreenshot,
+  scrollBrowserFixture,
+} from './scroll-browser-fixture';
 
 // The production desktop inbox list with every section collapsed and the
 // open chat in one of them, as in the owner's screenshot.
@@ -68,10 +71,10 @@ test('collapsed inbox sections stack from the top and keep the open chat visible
       );
       await page.setViewportSize({ width: 360, height: 800 });
       await page.getByText('Is this machine getting overwhelmed?').waitFor();
-      await page.evaluate(() =>
-        Promise.all(document.getAnimations().map((a) => a.finished)),
+      await captureSettledScreenshot(
+        page,
+        `${out}/inbox-collapsed-${theme}.png`,
       );
-      await page.screenshot({ path: `${out}/inbox-collapsed-${theme}.png` });
       const geometry = await page.evaluate(() => {
         const scroll = document
           .querySelector('[data-testid="scroll"]')!

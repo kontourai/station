@@ -26,8 +26,9 @@ import {
   WORKSPACE_SPATIAL_BOARD_PANE_DESCRIPTOR,
   WORKSPACE_SPATIAL_BOARD_PANE_SOURCE_ID,
 } from '@kontourai/station-contracts/workspace-spatial-board';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type { DistributionProfileService } from '../../plugins/distribution-profile-service';
+import { isPortableKitPaneId } from '../portable-kit-workspace-panes';
 import { readCurrentWorkspacePaneCatalog } from '../workspace-pane-catalog';
 import { KNOWN_WORKSPACE_PANE_DECLARATIONS } from '../workspace-pane-known-declarations';
 
@@ -1330,5 +1331,262 @@ describe('plugin visibility projects the catalogue by absence', () => {
         'pane-not-available-to-viewer',
       );
     }
+  });
+
+  /**
+   * #2901. A Kit and an installed plugin can share a name, and the Kit's
+   * portable pane carries that name as its `pluginId`. The exemption used to
+   * test the NAME, so the Kit pane took the plugin's per-viewer verdict.
+   */
+  const namedKit = (contributionRef: string) =>
+    ({
+      contributionRef,
+      incarnation: 1,
+      lifecycle: 'installed',
+      contribution: {
+        spec: { package_ref: `npm:@example/${contributionRef}@2.4.0` },
+      },
+      experience: {
+        standardViews: [
+          {
+            id: 'run_summary',
+            kind: 'standard-view',
+            projection: 'run_summary',
+            schemaRef: 'https://example.test/run-summary.json',
+          },
+        ],
+      },
+    }) as any;
+  const sharedName = 'partner-review';
+  const portableDescriptorId = `pane:plugin%3A${sharedName}:portable:run_summary`;
+  const kitEntries = (
+    snapshot: ReturnType<typeof readCurrentWorkspacePaneCatalog>,
+  ) =>
+    snapshot.availability.filter(
+      (entry) => entry.descriptorId === portableDescriptorId,
+    );
+
+  test('a Kit named like a plugin the viewer cannot see stays visible, and the plugin pane stays hidden (#2901)', () => {
+    const withoutViewer = readCurrentWorkspacePaneCatalog(
+      source([sharedName]),
+      'project-a',
+      undefined,
+      [namedKit(sharedName)],
+    );
+    const canSeePlugin = vi.fn((pluginId: string) => pluginId !== sharedName);
+    const snapshot = readCurrentWorkspacePaneCatalog(
+      source([sharedName]),
+      'project-a',
+      { canSeePlugin },
+      [namedKit(sharedName)],
+    );
+    const kit = kitEntries(snapshot);
+    expect(kit).toHaveLength(1);
+    expect(kit[0]!.input.pluginVisibility).toBeUndefined();
+    expect(kit[0]!.availability.reason.code).not.toBe(
+      'pane-not-available-to-viewer',
+    );
+    // The Kit's verdict is exactly the one a composition with no viewer
+    // computes: nothing about the same-named plugin reached it.
+    expect(kit).toEqual(kitEntries(withoutViewer));
+    // The plugin's own pane is still withheld from this viewer, by absence.
+    const pluginPaneId = pluginDescriptor(sharedName).id;
+    expect(
+      snapshot.descriptors.some((entry) => entry.id === pluginPaneId),
+    ).toBe(false);
+    expect(
+      snapshot.availability.some(
+        (entry) => entry.descriptorId === pluginPaneId,
+      ),
+    ).toBe(false);
+    expect(JSON.stringify(snapshot)).not.toContain(
+      pluginContribution(sharedName).id,
+    );
+    // And the grant record was never asked about the Kit pane.
+    for (const [, candidate] of canSeePlugin.mock.calls as unknown as Array<
+      [string, { descriptor: { id: string } } | undefined]
+    >) {
+      expect(candidate?.descriptor.id).not.toBe(portableDescriptorId);
+    }
+  });
+
+  test('a Kit named like a plugin the viewer can see gets no plugin-visibility fact, while the plugin pane does (#2901)', () => {
+    const snapshot = readCurrentWorkspacePaneCatalog(
+      source([sharedName]),
+      'project-a',
+      { canSeePlugin: () => true },
+      [namedKit(sharedName)],
+    );
+    const kit = kitEntries(snapshot);
+    expect(kit).toHaveLength(1);
+    expect(kit[0]!.input.pluginVisibility).toBeUndefined();
+    const pluginPane = snapshot.availability.filter(
+      (entry) => entry.descriptorId === pluginDescriptor(sharedName).id,
+    );
+    expect(pluginPane).toHaveLength(1);
+    expect(pluginPane[0]!.input.pluginVisibility).toBe('visible');
+  });
+
+  describe('portable Kit pane ids and plugin pane ids cannot collide (#2901)', () => {
+    const directSource = (descriptor: unknown) =>
+      ({
+        listLayouts: () => [],
+        listPluginWorkspacePaneContributions: () => [
+          {
+            id: pluginContribution(sharedName).id,
+            pluginName: sharedName,
+            enabled: true as const,
+            descriptor,
+            contribution: pluginContribution(sharedName),
+          },
+        ],
+        resolveForCatalog: () => {
+          throw new Error('direct Pane declarations must not resolve a Layout');
+        },
+      }) as unknown as DistributionProfileService;
+
+    /** What the catalogue says about the Kit pane when no plugin collides. */
+    const kitOnly = (kit = namedKit(sharedName)) => {
+      const snapshot = readCurrentWorkspacePaneCatalog(
+        source([]),
+        'project-a',
+        { canSeePlugin: () => true },
+        [kit],
+      );
+      return {
+        descriptor: snapshot.descriptors.find(
+          (entry) => entry.id === portableDescriptorId,
+        ),
+        instances: snapshot.instances.filter(
+          (entry) => entry.descriptorId === portableDescriptorId,
+        ),
+        availability: kitEntries(snapshot),
+      };
+    };
+    const kitView = (
+      snapshot: ReturnType<typeof readCurrentWorkspacePaneCatalog>,
+    ) => ({
+      descriptor: snapshot.descriptors.find(
+        (entry) => entry.id === portableDescriptorId,
+      ),
+      instances: snapshot.instances.filter(
+        (entry) => entry.descriptorId === portableDescriptorId,
+      ),
+      availability: kitEntries(snapshot),
+    });
+
+    test('a plugin pane that declares a Kit pane id is refused, and the catalogue still answers', () => {
+      const impostor = parseWorkspacePaneDescriptor({
+        ...pluginDescriptor(sharedName),
+        id: portableDescriptorId,
+      })!;
+      const snapshot = readCurrentWorkspacePaneCatalog(
+        directSource(impostor),
+        'project-a',
+        { canSeePlugin: () => true },
+        [namedKit(sharedName)],
+      );
+      // The install preflight refuses this id namespace by shape.
+      expect(isPortableKitPaneId(portableDescriptorId)).toBe(true);
+      expect(isPortableKitPaneId(pluginDescriptor(sharedName).id)).toBe(false);
+      // The Kit pane is exactly what it is with no plugin installed, and the
+      // plugin's declaration left no occurrence under the Kit's identity.
+      expect(kitView(snapshot)).toEqual(kitOnly());
+      expect(kitView(snapshot).descriptor?.renderer.kind).toBe('standard-data');
+      expect(
+        snapshot.instances.some((entry) =>
+          entry.instanceId.startsWith('instance:plugin:'),
+        ),
+      ).toBe(false);
+    });
+
+    test('a plugin layout whose adapted pane id matches a Kit pane id keeps its other panes and cannot take the Kit identity', () => {
+      const layout: LayoutCatalogItem = {
+        ...plugin,
+        id: `plugin:${sharedName}:portable`,
+        plugin: sharedName,
+        slug: 'portable',
+        sourceIdentity: pluginContribution(sharedName).sourceIdentity,
+        contribution: {
+          ...pluginContribution(sharedName),
+          id: `plugin:${sharedName}:portable`,
+        },
+        lifecycle: {
+          itemId: `plugin:${sharedName}:portable`,
+          state: 'installed',
+          source: sharedName,
+        },
+      };
+      const layoutSource = {
+        listLayouts: () => [layout],
+        listPluginWorkspacePaneContributions: () => [],
+        resolveForCatalog: () => ({
+          item: layout,
+          pluginName: sharedName,
+          definition: {
+            name: 'Portable',
+            slug: 'portable',
+            type: 'review',
+            tabs: [
+              {
+                id: 'run_summary',
+                label: 'Run summary',
+                component: { kind: 'plugin-component', name: 'run-summary' },
+              },
+              {
+                id: 'other',
+                label: 'Other',
+                component: { kind: 'plugin-component', name: 'other' },
+              },
+            ],
+          },
+        }),
+      } as unknown as DistributionProfileService;
+      // The adapter mints `pane:plugin%3A<plugin>:<layout slug>:<tab>`, which
+      // for this layout's first tab is the Kit pane's own id.
+      const withoutKit = readCurrentWorkspacePaneCatalog(
+        layoutSource,
+        'project-a',
+      ).descriptors.map((entry) => entry.id);
+      expect(withoutKit).toContain(portableDescriptorId);
+      const otherPaneId = `pane:plugin%3A${sharedName}:portable:other`;
+      expect(withoutKit).toContain(otherPaneId);
+
+      const snapshot = readCurrentWorkspacePaneCatalog(
+        layoutSource,
+        'project-a',
+        { canSeePlugin: () => true },
+        [namedKit(sharedName)],
+      );
+      expect(kitView(snapshot)).toEqual(kitOnly());
+      // The layout's other pane is untouched.
+      expect(snapshot.descriptors.map((entry) => entry.id)).toContain(
+        otherPaneId,
+      );
+      expect(
+        snapshot.availability.some(
+          (entry) => entry.descriptorId === otherPaneId,
+        ),
+      ).toBe(true);
+    });
+
+    test('a plugin pane that copies the Kit descriptor exactly is refused, and a disabled Kit pane stays disabled', () => {
+      const disabledKit = { ...namedKit(sharedName), lifecycle: 'disabled' };
+      const kitDescriptor = kitOnly(disabledKit).descriptor!;
+      expect(kitDescriptor).toBeDefined();
+      const snapshot = readCurrentWorkspacePaneCatalog(
+        directSource(kitDescriptor),
+        'project-a',
+        { canSeePlugin: () => true },
+        [disabledKit],
+      );
+      const view = kitView(snapshot);
+      expect(view).toEqual(kitOnly(disabledKit));
+      // One occurrence, the Kit's, answering from the Kit's own record.
+      expect(view.instances).toHaveLength(1);
+      expect(view.instances[0]!.instanceId).toMatch(/^instance:kit:/);
+      expect(view.availability[0]!.input.distribution).toBe('disabled');
+      expect(view.availability[0]!.input.pluginVisibility).toBeUndefined();
+    });
   });
 });

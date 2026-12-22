@@ -2,12 +2,16 @@ import { type ReactNode, useId, useMemo, useState } from 'react';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { attentionWord } from '../../views/home/work-status';
 import { BrainGlyph, PlugGlyph } from '../icons/Glyph';
+import { reasoningHeadline } from './reasoning-headline';
 import { useStationSessionTitle } from './station-session-titles';
 import { ToolCallBatchTiming } from './ToolCallBatchTiming';
 import { ToolCallGlyph } from './ToolCallDisplay';
 import { ToolCallElapsed } from './ToolCallElapsed';
 import { classifyToolCallRun, type ToolCallGroup } from './tool-call-groups';
-import { runningCallLabelParts } from './tool-call-labels';
+import {
+  engineToolActivityOf,
+  runningCallLabelParts,
+} from './tool-call-labels';
 import type { ToolCallLike, ToolCallRun } from './tool-call-runs';
 import { toolDisplayView } from './tool-display-view';
 import { useRunWithObservedRunningCalls } from './useObservedRunningToolCalls';
@@ -26,6 +30,20 @@ export interface ToolCallBatchProps<P extends ToolCallLike> {
    * transcript, between the calls it originally sat between. */
   renderInterlude?: (part: P, index: number) => ReactNode;
   disclosure?: { open: boolean; toggle: () => void };
+  /** The run belongs to the turn in progress: a collapsed batch shows what
+   * the agent is thinking above the calls it is running. */
+  live?: boolean;
+}
+
+/** The headline of the run's latest reasoning step, if it has one. */
+function latestThought(group: ToolCallGroup): string | undefined {
+  let latest: { index: number; content: string } | undefined;
+  for (const { part, index } of group.interludes) {
+    if (part.type !== 'reasoning' || typeof part.content !== 'string') continue;
+    if (!latest || index > latest.index)
+      latest = { index, content: part.content };
+  }
+  return latest ? reasoningHeadline(latest.content) : undefined;
 }
 
 /**
@@ -44,6 +62,7 @@ export function ToolCallBatch<P extends ToolCallLike>({
   renderCall,
   renderInterlude,
   disclosure,
+  live = false,
 }: ToolCallBatchProps<P>) {
   const previewEnabled = useChatWorkspacePreview().enabled;
   const run = useRunWithObservedRunningCalls(recordedRun);
@@ -57,6 +76,7 @@ export function ToolCallBatch<P extends ToolCallLike>({
     () => classifyToolCallRun(run, { sessionTitle }),
     [run, sessionTitle],
   );
+  const thought = useMemo(() => latestThought(group), [group]);
 
   if (group.calls.length === 1 && group.interludes.length === 0) {
     const only = group.calls[0];
@@ -151,6 +171,17 @@ export function ToolCallBatch<P extends ToolCallLike>({
           ›
         </span>
       </button>
+      {/* While the turn runs, the latest reasoning step's headline says why
+          the calls below are happening; opening the batch shows every step
+          in full. Once the turn settles it folds into the summary. */}
+      {!isOpen && (live || group.inProgress) && thought && (
+        <div className="tool-call-batch__child tool-call-batch__thought">
+          <span className="tool-call__glyph" aria-hidden="true">
+            <BrainGlyph />
+          </span>
+          <span className="tool-call-batch__thought-text">{thought}</span>
+        </div>
+      )}
       {!isOpen && <LiveCallRows group={group} />}
       {!isOpen &&
         group.calls
@@ -387,7 +418,15 @@ function LiveCallRow({
           : undefined
       }
     >
-      <ToolCallGlyph kind={call.kind} className="tool-call__glyph" />
+      <ToolCallGlyph
+        kind={call.kind}
+        activity={engineToolActivityOf(
+          toolDisplayView(call.part).toolName,
+          call.part.server,
+          toolDisplayView(call.part).args,
+        )}
+        className="tool-call__glyph"
+      />
       <span
         className={
           active

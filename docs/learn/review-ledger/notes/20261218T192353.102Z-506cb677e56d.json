@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"docs/design/event-content-spill.md","note":"approval-inbox.ts now binds one card per request key, superseding the older card, and sends expectedRequestEventId with a cleared card's decline (#6083); orchestration.ts answers an aborted Session-group request with 499 instead of 403. Neither contradicts the spilled-request re-read, Deny-only notification actions with 409 for an accept without a digest, or delegation-result wiring claims; the approximate approval-inbox.ts line references shift by about 20 lines.","inputs":["docs/design/event-content-spill.md","src-server/routes/orchestration/orchestration.ts","src-server/services/approvals/approval-inbox.ts","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

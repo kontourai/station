@@ -40,7 +40,9 @@
 
     "src-ui/src/components/conversation/SharedTaskHistoryList.tsx",
 
-    "src-ui/src/components/conversation/__tests__/SharedTaskHistoryList.test.tsx"
+    "src-ui/src/components/conversation/__tests__/SharedTaskHistoryList.test.tsx",
+
+    "src-server/routes/orchestration/task-room-shared-http.ts"
   ],
 
   "checks": [

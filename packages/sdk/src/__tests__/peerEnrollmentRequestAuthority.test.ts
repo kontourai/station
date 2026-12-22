@@ -6,6 +6,7 @@ import {
 } from '../client/http';
 import {
   cancelPeerEnrollment,
+  canReviewPeerEnrollment,
   completePeerEnrollment,
   getPeerEnrollment,
   startPeerEnrollment,
@@ -30,6 +31,35 @@ afterEach(() => {
 });
 
 describe('peer enrollment caller authority', () => {
+  it('asks the captured sender for review eligibility and keeps older senders operator only', async () => {
+    setClientCredentialResolver(() => ({
+      origin: controller.apiBase,
+      credential: 'controller-credential',
+      requestAuthority: { ...controller, isCurrent: () => true },
+    }));
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(
+        Response.json({ success: true, data: { canEnroll: true } }),
+      )
+      .mockResolvedValueOnce(new Response('Not found', { status: 404 }))
+      .mockResolvedValueOnce(
+        Response.json({ success: true, data: { canEnroll: 'true' } }),
+      );
+    vi.stubGlobal('fetch', fetch);
+    const read = () =>
+      canReviewPeerEnrollment(controller.apiBase, { requestScope: controller });
+    await expect(read()).resolves.toBe(true);
+    expect(fetch.mock.calls[0][0]).toBe(
+      `${controller.apiBase}/api/environments/peers/enrollments`,
+    );
+    expect(
+      new Headers(fetch.mock.calls[0][1]?.headers).get('authorization'),
+    ).toBe('Bearer controller-credential');
+    await expect(read()).resolves.toBe(false);
+    await expect(read()).resolves.toBe(false);
+  });
+
   it('starts on the captured controlling Station, not the destination', async () => {
     setClientCredentialResolver(() => ({
       origin: controller.apiBase,

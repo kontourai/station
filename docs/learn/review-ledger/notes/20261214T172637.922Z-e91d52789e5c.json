@@ -1,0 +1,15 @@
+{
+  "revision": "5c071ffff458dd213f3fec17b6042217eb77ba05",
+
+  "notes": [
+    {"path":"docs/design/task-room-agent-requests.md","note":"Traced the recorded unconfirmed outcome in GuestPendingRequests. The static Answer unconfirmed badge avoids asserting an active run. A mounted Chromium check with simulated responses verified Check status keeps the same operation after a failed or empty refresh.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/views/account/GuestPendingRequests.tsx","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the recovery copy and guide against both a lost send and a recorded dispatch. Only the latter shows Answer unconfirmed and explains that Station will not resend the request.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Rechecked the usage guide. Clarifying the uncertain answer state does not alter how the Agent is selected, displayed or persisted.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Rechecked the mounted guest row and exact status cache assertion against the shared Agent journey. The new label makes no claim of provider progress or a published result and does not change live qualification requirements.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/account/GuestPendingRequests.tsx","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Verified that the new uncertain-answer wording in the guest tests affects no settings or preview roles. The shared Agent and Task review entries retain the same conditions.","inputs":["docs/user/settings.md","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]}
+  ]
+}

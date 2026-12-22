@@ -15,6 +15,7 @@ import {
   adoptNativeEngineConnection,
   loadOrCreateAgentRegistry,
   registerEngineConnection,
+  saveNativeEngineConnection,
   unregisterEngineConnection,
 } from '../../../domain/agent-registry.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
@@ -178,6 +179,98 @@ describe('Connection Routes', () => {
     });
     expect(await adoptNativeEngineConnection(loader, 'muse')).toBe('declined');
     loader.dispose();
+  });
+
+  // #5832: the native engine save holds the registry from its collision check
+  // through the settings write to the registration.
+  test('a peer registering a native engine during its save waits, so the settings are written once and never put back', async () => {
+    const home = makeTempDir('station-connection-native-lock-');
+    const loader = new ConfigLoader({
+      projectHomeDir: home,
+      watchFiles: false,
+    });
+    try {
+      await loadOrCreateAgentRegistry(loader);
+      const settingsWrites: unknown[] = [];
+      let peer: Promise<unknown> | undefined;
+      const service = createConnectionServiceForTest(
+        {
+          listProviderConnections: () => [],
+          saveProviderConnection: vi.fn(),
+          deleteProviderConnection: vi.fn(),
+          checkHealth: vi.fn(async () => true),
+        },
+        () => [new CodexAdapter()],
+        async () => [],
+        () => ({ connections: [] }),
+        () => loader.loadAppConfig(),
+        (updates: Parameters<ConfigLoader['updateAppConfig']>[0]) =>
+          loader.updateAppConfig(updates),
+        undefined,
+        undefined,
+        [],
+        async (mutate: Parameters<ConfigLoader['mutateAppConfig']>[0]) => {
+          // A peer registers the same id under another source once the save
+          // has read the registry and begun writing the settings.
+          // Settled into a value at once, so its refusal is never unhandled.
+          peer ??= registerEngineConnection(loader, 'codex', {
+            kind: 'user-acp',
+          }).then(
+            () => 'registered',
+            (error: unknown) => error,
+          );
+          await new Promise((resolve) => setTimeout(resolve, 150));
+          const saved = await loader.mutateAppConfig(mutate);
+          settingsWrites.push(saved.agentConnections);
+          return saved;
+        },
+        {
+          load: () => loadOrCreateAgentRegistry(loader),
+          register: (id: ReturnType<typeof engineConnectionId>) =>
+            registerEngineConnection(loader, id),
+          unregister: (id: ReturnType<typeof engineConnectionId>) =>
+            unregisterEngineConnection(loader, id),
+          saveNative: (
+            id: ReturnType<typeof engineConnectionId>,
+            writeSettings: () => Promise<void>,
+          ) => saveNativeEngineConnection(loader, id, writeSettings),
+        },
+      );
+      const app = withOperatorPrincipal(createConnectionRoutes(service));
+
+      const response = await app.request('/codex', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          id: 'codex',
+          kind: 'agent',
+          type: 'codex',
+          name: 'Codex',
+          enabled: false,
+          description: '',
+          capabilities: ['agent-runtime'],
+          config: { defaultModel: 'fixture-model' },
+        }),
+      });
+
+      expect(response.status, await response.text()).toBe(200);
+      expect(settingsWrites).toEqual([
+        {
+          codex: expect.objectContaining({
+            enabled: false,
+            config: expect.objectContaining({ defaultModel: 'fixture-model' }),
+          }),
+        },
+      ]);
+      expect(await peer).toMatchObject({
+        code: 'ENGINE_CONNECTION_BINDING_COLLISION',
+      });
+      expect(
+        (await loadOrCreateAgentRegistry(loader)).engineConnections,
+      ).toEqual([{ id: 'codex', source: { kind: 'native' } }]);
+    } finally {
+      loader.dispose();
+    }
   });
 
   test('engine inventory hides environment values and changing the default model keeps them', async () => {

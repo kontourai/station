@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/workload-owned-stdio-transport.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for `createWorkloadOwnedStdioTransport` in `@kontourai/station-shared/mcp`, its three named refusals, and the `UNSAVED_TOOL_SERVER_SECURE_FIELD` message exported from the contracts package.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. Spawn-time placeholder resolution and the absence of argv in spawn errors were not exercised.",
+
+  "sources": [],
+
+  "checks": []
+}

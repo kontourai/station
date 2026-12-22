@@ -25,6 +25,7 @@ For full field reference see [docs/reference/config.md](../reference/config.md).
 | `execution.sharedTurns` | Exact models approved for the [Shared Task agents preview](#inspect-shared-task-models) |
 | `tools` | MCP server IDs, allow-list, auto-approve list |
 | `tools.stationInstructions` | Include Station-written guidance on supported engines with Station Control. Defaults to on. See [orchestration instructions](self-configuring-agent.md#orchestration-instructions). |
+| `tools.stationDefaults` | Whether this Agent has the **Station tools** server, [Station's default tools](self-configuring-agent.md#station-tools-in-your-own-chats). Absent means Station's default, which is attached; `false` removes it; `true` adds it back. Its tool selection is `station-orchestration_<tool>` entries in `tools.available`. It never grants anything beyond that set. |
 | Step cap | Top-level `maxSteps` for VoltAgent, 1–100 |
 | `guardrails` | `maxTokens`, `temperature` |
 | `audience` | Who besides the operator may list, read and use the Agent; absent means operator only ([reference](../reference/config.md#audience)) |
@@ -50,8 +51,36 @@ instructions. Keep secrets out of them.
    for personal work unchanged. If the row says **Check setup**, open the
    Agent and review its audience, model and shared Task policy before trying again.
 3. Have a Contributor open the published Task on a participating browser
-   and choose **Ask agent**. Another authorized Contributor can choose
+   and choose **Ask agent**. Enter adds a line. Use the send arrow to submit.
+   Another authorized Contributor can choose
    the numbered answer and **Refine**. **Reply** stays a human message.
+
+To check a request, reopen **Ask agent**. Match its short code, Agent and
+model. A follow-up shows the answer number when that answer is still
+available. Choose **Withdraw** while the request is waiting. **Answer
+unconfirmed** means Station recorded the request and may still receive
+an answer. Station won’t resend it. Check for a published answer before
+asking again.
+
+To change the list, open **Project settings → Agents → Manage models** as
+the operator. Select the local tags to share on the saved connection, then
+choose **Save**. Unavailable tags stay visible until you remove them.
+If the connection has a default, change it in **Connections** before choosing
+a different tag. Station checks the installed tags when you save.
+
+To stop shared requests, choose **Turn off…** and confirm **Turn off**.
+This works even when Ollama is offline. The Agent, its personal model,
+audience and past answers stay in place. Either change invalidates waiting
+requests. Work that has started may continue. If the last model goes
+offline or is removed, eligible Contributors can open **Past answers**
+while the preview stays enabled. They can still use **Reply**.
+
+After you turn sharing off, the settings page links to the retained Agent
+for the rest of this visit. **Set up** creates a new Agent and suggests an
+unused name. If an Agent or model changes while a Contributor is writing,
+their draft stays put. They must choose again before sending. Use **Detach
+answer** to keep a draft as a new question when the original answer can
+no longer be refined. Selected comments stay with their original answer.
 
 For [API setup](../reference/api.md#create-agent), include these fields
 alongside the Project slug, name and instructions in `prompt`. Substitute
@@ -83,6 +112,47 @@ endpoints, provider credentials, model options and runtime options.
 Changes to a selection require a fresh thread. See the
 [access checks](../plans/multiplayer-access-control.md#release-conditions-for-shared-agent-work).
 
+### Comment on a shared answer
+
+On a personal Station, [set up a shared Agent](#inspect-shared-task-models)
+and enable **Task review** alongside **Shared Task agents** in **Settings →
+Advanced → Feature previews**. Publish the Task and invite a **Contributor**.
+In **Devices → Change access**, allow **Participate in shared Projects** on
+their approved browser. This choice applies across that browser's Projects.
+Viewers and Commenters cannot read shared answers or their comments.
+
+As a Contributor, open **Ask agent** and choose a numbered answer. With
+three or more answers, use **Latest** to jump to the newest or choose from
+the **Answer history** list. The newest appears first,
+with the requester and Agent. New answers leave your selection and draft in
+place. To send a draft attached to a different answer, return to that answer
+or choose **Detach answer** to start a new conversation.
+
+| To | Choose |
+| --- | --- |
+| Comment on the answer | **Comments** → write a note → **Post**. For another thread, choose **Add comment**. |
+| Quote a passage | Select text → **Quote** → write a note → **Post**. For repeated text, select the occurrence in **Plain text**. |
+| Respond to a teammate | **Reply** → write a response → **Post** |
+| Close or revisit a thread | Choose **Resolve** and give a reason, or choose **Reopen**. Confirm the change. |
+
+Resolving a thread leaves the Task status unchanged. **Refine**
+starts a request without comments. Any eligible Contributor can also send
+selected comments, including a teammate's, to the original Agent and model.
+
+1. Open **Comments → Select feedback**. Select up to eight notes or replies
+   from open threads on this answer.
+2. Choose **Preview**. Check the selected text, Agent and model.
+   Expand **Task brief and selected answer** to inspect the context.
+3. Write **Instructions for agent** and choose **Send feedback**.
+   If the selection changed, choose again. For an unconfirmed send, use
+   **Check status**. You can withdraw while the request is waiting.
+
+After publication, the source thread shows the Agent and whether you or a
+teammate requested the reply. Choose **View answer** to open it. The new
+revision starts without comments. Sending leaves the source thread open.
+Choose **Back to comments** to return to the discussion that led to this
+revision. You can also choose any earlier answer and open **Comments**.
+
 ### MCP Tool Configuration
 
 In **Customize › Agents**, open an Agent and choose **Tools**. Use **Add tool
@@ -100,14 +170,67 @@ Individual tool decisions and Station's permission checks still apply.
 Autopilot can still run a tool without asking. Other engines use their own
 approval rules.
 
-Station Control is provided to Station Assistant and explicitly designated
-coordinator sessions through their authorized delivery paths. Ordinary Agents
-and Project tool defaults cannot attach it. If changing the engine or owning
+Station Control is provided by Station, never attached: in full to Station
+Assistant and explicitly designated coordinator sessions, and, with the
+**Station tools in chats** Feature Preview on (off by default), as a small set
+(find, read, fork and settle chats, and delegate work) to each chat a person
+starts, on any Agent. Ordinary Agents and Project tool defaults cannot attach
+it. The reason was not recorded with the rule; the
+[decision record](../decisions/html-replies.md#review-findings-and-the-default)
+gives the inferred one: it is the whole admin catalog, so attaching it like
+any tool server would let "Run without asking" or a Project's tool defaults
+grant every admin tool. See [Station tools in your own chats](self-configuring-agent.md#station-tools-in-your-own-chats)
+for the set, its limits and how to turn it on. Muse Code and the GitHub
+Copilot SDK engine receive that small set and no other tool server from
+Station: the tool servers an Agent lists are still not delivered to them. If changing the engine or owning
 Project makes a tool setting unavailable, Save explains what must be reviewed
 before applying the change. The check includes the destination Project's
 inherited tools. For Board authoring, use an authorized chat and review the
 private proposal before applying it in the Board. See
 [Personal Boards](../user/personal-boards.md).
+
+That small set is a row in the Agent's **Tools** tab, **Station tools**, beside
+the Agent's other tool servers. Station adds it to every Agent and marks it
+**Added by Station**. **Remove** takes it off this Agent, and **Add tool
+server** puts it back; both wait for Save, and Discard undoes them. **Choose
+tools** narrows it to any of its eleven tools, each with a line saying what it
+does and, for the two that start work elsewhere, what happens outside the
+chat's own Project on this Agent's engine: Claude Code asks you first, and
+every other engine works only in the chat's own Project or folder. It has no
+other tools to choose. **Details** says
+how the tools reach this Agent's engine and shows the exact guidance Station
+adds for the tools chosen, which changes as you choose. When a new chat on
+this Agent would not get the tools, the row stays, and its status and one line
+give the reason: **Off** when **Station tools in chats** is off for this
+Station (with a link to Feature previews), **Needs update** when the engine
+needs an update, **No tools** when no tool is chosen, and **Unavailable** when
+the engine cannot take them or the Station is hosted. Station Assistant's row
+reads **Already included**: it already has every Station tool. A chat another
+agent starts or delegates
+never gets the set, and tools that manage Agents, Connections, Projects and
+plugins are not part of it.
+
+The row is the Agent's own configuration, read the same way everywhere:
+`tools.stationDefaults` says whether the Agent has the server, and
+`station-orchestration_<tool>` entries in `tools.available` are its tool
+selection, as for any server. The id `station-orchestration` is reserved. It
+is never stored in `tools.mcpServers` and never reviewed as an installed
+source, and it can never name a tool outside the set or the whole
+`station-control` server. A tool list that names none of its tools leaves it
+with none, as it would any server: the row then reads **No tools**. The
+[Agent tool routes](../reference/api.md#add-tool-to-agent) and the
+`update_agent` tool accept the id; `GET /api/agents/:slug` and `get_agent`
+show the state the Agent's own configuration gives it as `stationTools`
+(`attachment` is `default`, `attached` or `removed`, with the tools it
+names), Station's default included. That is the Agent's setting, not whether
+a chat gets the tools: with **Station tools in chats** off, on a hosted
+Station or on an engine that cannot take them, `get_agent` still reads
+`default` with the eleven tools; the row and
+`GET /api/agents/:slug/station-tools` give the reason a chat would get none.
+Only a person adds the server or widens its tools. `update_agent`, from any
+agent, can remove it or narrow it; a save that names only this switch, or
+only `stationInstructions`, keeps the Agent's servers, tool selection and
+approval rules.
 
 New chats use saved tool settings. Withdrawing a server or approval can also
 affect running chats. Copying an Agent preserves its portable configuration
@@ -205,7 +328,9 @@ the browser runs outside that session's sandbox, so it is not offered there. Cod
 the default-off **Codex browser and device tools** Feature Preview, which also
 moves a new Codex Session's Station Control onto that bound channel; ACP remains
 unavailable. The editor's engine status may not reflect that preview. Browser
-access is independent of attaching MCP sources. See the [bound-channel decision](../decisions/browser-agent-actions-and-bound-channel.md)
+access is independent of attaching MCP sources. [Computer access](computer-access.md)
+is not an editor setting: the operator approves one window per Session in
+Settings, and the same bound channel carries its tools. See the [bound-channel decision](../decisions/browser-agent-actions-and-bound-channel.md)
 and the [broader capability proposal](../design/agent-interaction-capabilities.md).
 
 On Claude Code, an authentic built-in Station browser request can offer **Allow the Station browser for this session** beside the per-tool choice. It covers later plain calls from that same in-process server while the session record lives. An explicit Ask rule, an escalation, a question or a plan exit still requires its own decision. Station offers and honors this grant only after the engine reports exactly one `station-browser` server with SDK provenance; a matching name alone is insufficient. Stopping or restarting the session drops the grant.

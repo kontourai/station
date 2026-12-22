@@ -1,0 +1,7 @@
+{
+  "revision": "e15239f1e500fbeb8881d9d0fb64096a0e553120",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Reviewed the Gallery hit-target audit and its browser controls. A bounded full-width scroller now follows the same reachability rule as a narrow one when its visible edge ends above the collapsed dock and the row can scroll clear. The browser fixture clicks the revealed control and the existing checks still cover non-scrolling, sticky and fixed occlusion. The findings judge and allowance policy remain as documented.","inputs":["docs/guides/testing.md","scripts/__tests__/gallery-ui-audit.browser.test.ts"]}
+  ]
+}

@@ -214,12 +214,25 @@ async function mount(
   await page.addStyleTag({ content: stylesheet });
   await page.addScriptTag({ content: script });
   await page.evaluate(() => document.fonts.ready);
+  // Desktop shows Attach; a phone folds it into the bar's `+` (#6559).
   await expect(
     page
       .getByRole('region', { name: 'First request' })
-      .getByRole('button', { name: 'Attach files' }),
+      .getByRole('button', { name: /^(Attach files|Composer actions)$/ }),
   ).toBeEnabled();
   return { sent };
+}
+
+/** Opens the phone bar's `+` and chooses Attach files. */
+async function attachOnPhone(region: import('@playwright/test').Locator) {
+  await region
+    .getByRole('button', { name: 'Composer actions', exact: true })
+    .click();
+  await region
+    .page()
+    .getByRole('menu', { name: 'Composer actions' })
+    .getByRole('menuitem', { name: /^Attach files/ })
+    .click();
 }
 
 test('file-only answers retain upload failure and retry one immutable send without touching another draft', async ({
@@ -231,9 +244,7 @@ test('file-only answers retain upload failure and retry one immutable send witho
   const second = page.getByRole('region', { name: 'Second request' });
   await second.getByRole('textbox').fill('Separate answer');
   const firstFileChooser = page.waitForEvent('filechooser');
-  await first
-    .getByRole('button', { name: 'Attach files', exact: true })
-    .click();
+  await attachOnPhone(first);
   await (await firstFileChooser).setFiles({
     name: 'answer.txt',
     mimeType: 'text/plain',

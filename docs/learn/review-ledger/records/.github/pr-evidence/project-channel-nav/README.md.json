@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/project-channel-nav/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Before and after gallery captures for #4794, #4795 and #4814 of Project channels and Task rooms in the sidebar and on phones, with ten critiques fixed after viewing them. Images are linked from an orphan asset branch at a pinned commit. Added on 2026-11-13 by commit 8302b74c46 (PR #4855).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says the scenes had no tracked baseline and no pixel comparison, and do not qualify physical devices or native shells. The image links are web addresses that were not fetched.",
+
+  "sources": [],
+
+  "checks": []
+}

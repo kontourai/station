@@ -1,0 +1,7 @@
+{
+  "revision": "d6e5007970bdca7b772a30d1f4658c75cf6c9753",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"connections.md gained three lines on a Ready engine page's New chat header action. machine-relationships.md links the guide for connection setup and makes no claim about engine page header actions; its device, SSH and sharing distinctions are unchanged.","inputs":["docs/guides/connections.md"]}
+  ]
+}

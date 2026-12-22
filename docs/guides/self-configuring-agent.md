@@ -64,24 +64,104 @@ connection supports tool servers. Preview starts Chromium and publishing stores 
 and respect the engine's approval policy. The [visual replies guide](../user/html-replies.md)
 owns limits, theme variables, Chromium prerequisites and page deletion semantics.
 
-## Add Station tools from a chat
+## Station tools in your own chats
 
-With the **Station tools from chat** Feature Preview (`chat-station-tools`) on,
-a chat's More menu offers **Add Station tools** when its Agent does not attach
-`station-control`. It attaches the server to that Agent through
-`POST /agents/:slug/tools` and, when the Agent has no `tools.mcpLoading` yet,
-sets it to `on-demand`, so Claude loads each tool's definition only when it
-needs one. The change is to the Agent, so every chat that uses it is affected.
+With the **Station tools in chats** Feature Preview on (it is off by default
+while its [review findings](../decisions/html-replies.md#review-findings-and-the-default)
+are open), each chat you start gets a small set of `station-control` tools on
+any Agent, so it can find and read your chats, fork one, settle or reopen one
+when you ask, and hand work to another Agent on any engine:
+`list_conversations`, `read_conversation`, `search_conversations`,
+`list_active_work`, `get_session_digest`, `fork_conversation`,
+`settle_conversation`, `list_delegation_targets`, `delegate_task`, `get_task`
+and `list_delegated_tasks`. Nothing in the set creates or changes Agents,
+Connections, Projects, plugins, schedules or credentials, and each tool acts
+with your access. The chat also gets the matching
+[orchestration instructions](#orchestration-instructions). An Agent still
+cannot list `station-control` itself.
 
-A running Claude chat that a person owns gains the server before its next
-message: Station re-resolves the Agent the way a start does and adds the same
-per-Session `station-control` a start would, with the same tool selection and
-network narrowing. A Session no person owns (agent-started, delegated or
-unowned) never gains it mid-run. If the add cannot be confirmed, the message
-still sends, the chat shows one warning
-(`agent_station_tools_unavailable`) and that Session does not try again; a new
-chat starts with the tools. Other engines get the tools in new chats. Station
-Instructions are not added mid-run.
+The set is the Agent's **Station tools** server, a row in its **Tools** tab
+that Station adds by default. You can remove it from an Agent, add it back,
+or choose which of its tools the Agent takes, and the row shows how the tools
+reach the engine and the guidance Station adds. See
+[the Agent guide](agent-configuration.md#mcp-tool-configuration).
+
+The set is fixed when a conversation starts and stays with it, including after
+you hand the conversation to another Agent or engine. Only a chat you start
+yourself gets it. A delegated task, a chat an agent or a schedule started, and
+a chat on a hosted Station never do, and a conversation that began before the
+set existed keeps what it had.
+
+Engines differ in how they are held to the list:
+
+- Claude Code: an in-process server that registers only the set. Its
+  credential never leaves Station, and for the Station operator it reaches the
+  operator's other Projects.
+- Codex, and engines connected over ACP (including OpenCode): a per-Session
+  credential that serves only the set, in the chat's own Project or the global
+  space. An ACP engine gets it when it advertises HTTP MCP support.
+- Muse Code and the GitHub Copilot SDK engine: the same per-Session
+  credential, passed as one HTTP MCP server when the session is created.
+  Muse takes it when its `muse serve` host grants session MCP servers; a
+  session on the `muse exec` fallback, or on an older Muse, gets nothing.
+  Copilot takes it when the Copilot runtime lists the server as configured.
+  A chat that does not get it shows a `station-control` entry in its engine
+  MCP status that says to update the engine, and gets no instructions for
+  tools it lacks. Neither engine is given any other tool server.
+- Remote Task engines (cloud agents that run on a vendor's machines) and
+  Agents on Station's own engine get nothing.
+
+To start without the set:
+
+- For every chat: leave **Station tools in chats** off in Settings → Advanced →
+  Feature previews. It is off by default.
+- For one Agent: choose **Remove** on **Station tools** in the Agent's Tools
+  tab and save. That stores `tools.stationDefaults: false`, which you can also
+  set in its `agent.json`, with `station agents update`, with
+  `DELETE /agents/:slug/tools/station-orchestration`, or with the
+  `update_agent` tool's `stationTools: false`. A save that omits the field
+  keeps the removal, and a save that names only this switch keeps the
+  Agent's other tool settings. Adding the set back, or giving the Agent more
+  of its tools, is yours to do: `update_agent` and any other request that is
+  not a person's can only remove or narrow it, and is refused otherwise
+  (`AGENT_STATION_TOOLS_PERSON_REQUIRED`).
+- For some of the tools: use **Choose tools** on that row, or list
+  `station-orchestration_<tool>` entries in `tools.available`.
+- For one chat: send `"stationTools": "none"` in the body of the
+  `POST /api/orchestration/chat` request that starts it.
+
+What a chat can do with the set follows your access, with these limits:
+
+- New work starts unasked only in the chat's own Project, or in the folder
+  the chat runs in when it has no Project. On Claude Code, a `delegate_task`
+  or a `fork_conversation` aimed at another Project, another folder or
+  another Station, and a copy of a chat that is outside the chat's own
+  Project, waits for you: Station puts **Approve** and **Decline** on the
+  chat, naming the Agent, the place and the chat being copied. Answer it in
+  the Station app within 45 seconds; it cannot be answered from the command
+  line. One approval is for that one call, and the question closes when
+  nobody answers. On every other engine the same call is refused and starts
+  nothing; ask for it in Station yourself.
+- The Agent it names must be available where the task runs: owned by that
+  Project, or global and admitted by the Project's Agent list.
+- It hands work to Station Assistant, which holds Station Control, only in a
+  Project whose Agent list names it, and only after you approve.
+- A task it starts never acts as you: it is an agent-started task, with no
+  Station tools of its own.
+- `settle_conversation` settles or reopens only that chat and the tasks it
+  delegated.
+- It reads nothing on another Station: `list_delegation_targets`,
+  `list_delegated_tasks` and `get_task` refuse a saved Environment.
+
+Reads follow your access and do not ask, so a chat can read what you can
+read on this Station. On Claude Code that is every Project you can use; on
+Codex, OpenCode and other ACP engines it is the chat's own Project.
+
+An Agent that selects individual tools (`tools.available`) gets only the tools
+of the set that its list names; `station-control_*` names them all. The
+[decision record](../decisions/html-replies.md#default-orchestration-tools-amendment-2026-12-18-6067)
+says why each tool is in the set, what it costs in context and what is still
+owed.
 
 ## What `station-control` gives you
 
@@ -115,8 +195,8 @@ Instructions are not added mid-run.
 - `respond_to_task_request` for an open approval or permission request from a
   delegated worker
 - `coordinator_picture_read` and `coordinator_picture_update` for the bound
-  designated coordinator, when the **Coordinator chat** and **Coordinator
-  working picture** previews are enabled. They keep short, person-scoped notes about readable conversations;
+  designated coordinator, when the **Coordinator chat** preview is enabled.
+  They keep short, person-scoped notes about readable conversations;
   Station rechecks source access on reads and updates. Notes are the
   coordinator's account, not authoritative live status. See [Houston's
   working picture](../user/houston.md#working-picture).
@@ -286,6 +366,9 @@ person's route, so it needs the **Open and Settled inbox** preview (refused with
 `feature_preview_disabled` otherwise) and a conversation the owner can read
 (another person's reads as not found). An agent settles only when the person
 asks. The person's next message, a question, a failure or a stop reopens it.
+A conversation that is waiting on the person's answer or approval is refused
+with `conversation_needs_you` and stays open. Report it to the person; no
+tool answers an approval for them.
 
 ### Dispatch authority
 
@@ -351,6 +434,15 @@ route's answer as it was sent:
 | `host` | The target, or a Session of its conversation, runs unconfined (`host`). |
 | `remote` | The target is on another Station; only a bound operator reaches one. |
 | `other-conversation` | A check-back or an automation's `target` names, or belongs to, a conversation that is not the caller's own. |
+| `default-tools-needs-approval` | A chat's [default Station tools](#station-tools-in-your-own-chats) asked for work that needs the person first: outside the chat's own Project and folder, on Station Assistant in a Project that names it, or anywhere when the chat's Agent sets these tools to ask. Station put the question on the chat (**Approve** or **Decline**) and nobody answered while the call waited (45 seconds), so the question was closed. Nothing started. One approval is for one call: the same call asks the person again. |
+| `default-tools-declined` | The person declined that question. Nothing started. |
+| `default-tools-approval-unavailable` | Station could not put that question on the chat. Nothing started. |
+| `default-tools-own-project` | A chat's default Station tools on an engine that holds a header credential (Codex, OpenCode and other ACP engines, Muse, the Copilot SDK) aimed outside the chat's own Project or folder. Those engines stay in the chat's own scope, with or without approval. Also, on every engine, a chat's default Station tools naming a saved Environment to list its targets or read a task there (`environmentId` on `list_delegation_targets`, `list_delegated_tasks` or `get_task`). |
+| `default-tools-no-folder` | A chat with no Project named no place to work, and Station has no folder on record for it. |
+| `default-tools-agent` | A chat's default Station tools named Station Assistant, which holds Station Control, where no Project's Agent list names it. |
+| `agent-unavailable` | The Agent a chat's default Station tools name is not available where the task would run: another Project owns it, that Project's Agent list leaves it out, or Station cannot read the Agent. The message names the Agent and the Project when it can. Applies only to a chat's default Station tools; Station Assistant, a coordinator and every other caller delegate as before. |
+| `default-tools-conversation` | A chat's default Station tools tried to settle or reopen a chat that is neither its own nor a task it delegated. |
+| `default-tools-changed` | What a chat's default Station tools asked to start changed while the person was being asked, or before the engine started. Nothing was started; the same call can be made again. |
 
 The copy names no Project. `target-unavailable` also refuses a bound caller
 that is not acting for the operator. `remote` is given only to a caller acting
@@ -444,10 +536,16 @@ repeats the folder decision; tool approval does not bypass them.
 
 ### Reading a referenced conversation
 
-When a person references another conversation in a message (the composer's
-conversation picker, or a conversation dragged in from the inbox),
+When a person references another conversation in a message (a chat chosen
+from the composer's `@` menu, or a conversation dragged in from the inbox),
 the message carries a link to it, its id, and a line telling the receiving
-Agent to read it with `read_conversation`. The read returns up to 50 messages
+Agent to read it with `read_conversation`. The link is
+`[title](/?surface=chat&session=<id>)`, spelled as `conversationReferenceUrl` in
+[`@kontourai/station-contracts/conversation-reference`](../../packages/contracts/src/conversation-reference.ts);
+the reference rule below matches links with that module's
+`parseConversationReferenceIds`, which also reads the
+`/activity?session=<id>` form in messages sent before chats moved off
+Activity. The read returns up to 50 messages
 per page, at most 64 KB serialized, oldest first, with a `nextCursor` for the
 next page. A `limit` above 50 is refused, not truncated. A message whose text
 exceeds 16 KB once serialized is clipped and reports its full size. Every page states that the
@@ -1253,9 +1351,10 @@ observed, interrupted and resumed through the owning execution environment.
 Because **Delegate** is opened from a chat's task context, the sheet identifies
 the new task as a **Child worker of** that chat and sends its session ID as the
 parent linkage. The result is the same resumable task exposed by
-`delegate_task`, not a separate UI-only job. Use **Open task** from the
-confirmation to follow its existing session, approvals, output, and interrupt
-controls.
+`delegate_task`, not a separate UI-only job. Use **Open task** in the confirmation
+to return to a local Session or the sender’s record of a peer task. With
+**Paired Station chats** off, peer results are read-only. If the remote
+connection returns no sender record, follow the task on the receiving Station.
 
 ## Orchestration instructions
 
@@ -1286,11 +1385,10 @@ Delivery depends on the engine:
   `system-prompt-append`. An Agent with no authored prompt is not given an
   append, because that would switch Claude to its preset prompt; it uses the
   first-turn channel instead.
-- Muse receives no Station Control tools or guidance. The GitHub Copilot SDK
-  engine currently receives no Station guidance because it does not support
-  Station Control delivery. OpenCode exposes a delivery limitation in the
-  thread when Station Control is configured because the guidance resolver
-  has no OpenCode assurance mapping.
+- Muse and the GitHub Copilot SDK engine receive the guidance on the first
+  message, and only for a chat whose [default Station tools](#station-tools-in-your-own-chats)
+  were delivered. OpenCode receives the guidance on its first
+  message, as an ACP engine does.
 - Codex and ACP: prepended to the Session's first message (receipt channel
   `first-turn`), after the Agent prompt. Codex has no `additionalContext` channel
   here; the existing first-message path is used.

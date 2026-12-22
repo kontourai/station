@@ -156,8 +156,6 @@
 
     "scripts/__tests__/verified-pnpm-bootstrap.test.ts",
 
-    "patches/modelcontextprotocol-client-2.4.0.patch",
-
     "src-server/providers/adapters/codex-adapter.ts",
 
     "src-server/services/infra/managed-engine-workspace.ts",
@@ -175,8 +173,6 @@
     "scripts/run-test-mutations.mjs",
 
     "src-server/services/orchestration/no-project-chat-folder.ts",
-
-    "src-server/runtime/frameworks/voltagent-hono-runtime.ts",
 
     "src-server/services/terminal/terminal-gateway.ts",
 
@@ -200,13 +196,17 @@
 
     "scripts/ui-bundle-delta-report.mjs",
 
+    "patches/modelcontextprotocol-client-2.5.0.patch",
+
     "factory.yaml",
 
     "workers/foreman/worker.md",
 
     "scripts/open-factory-review.mjs",
 
-    "scripts/__tests__/open-factory-review.test.ts"
+    "scripts/__tests__/open-factory-review.test.ts",
+
+    "src-server/runtime/bootstrap/station-http-server.ts"
   ],
 
   "checks": [

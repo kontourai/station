@@ -73,19 +73,29 @@ independently of Draft references. Clickable prototypes require publishing tools
 
 ## Images saved on the host
 
-With the **Chat images from the host** Feature Preview on by default (**Settings →
-Advanced → Feature previews**), a Markdown image in a reply whose address is an
-absolute path on the Station host, or a `file:` URL, is shown on every device,
-including the phone app, without a Project. When the reply finishes, Station
-reads each named image once and keeps a copy as a chat attachment, so it is
-served like an image you attached: only to people who can read that chat.
+With **Chat images from the host** on (**Settings → Agent runs**, on by
+default), a Markdown image in a reply whose address is an absolute path on the
+Station host, or a `file:` URL, is shown on every device, including the phone
+app, without a Project. When the reply finishes, Station reads each named image
+once and keeps a copy as a chat attachment, so it is served like an image you
+attached: only to people who can read that chat.
+
+Only the Station operator can change the setting. Turning it off stops new
+copies and the per-session temporary folders below; copies already made stay
+with their chat. While it is off, replies show their images as they did before
+this feature, and stored copies appear again when it is turned back on. A chat
+on another Station follows that Station's setting, since its copies are kept
+there. The setting replaced the **Chat images from the host** Feature Preview
+on December 18, 2026: a Station whose operator had turned the preview off keeps
+it off, and every other Station has it on. Restoring Station defaults turns it
+on.
 
 Station reads an image only when, after following every symbolic link, it is
 inside the chat's working folder, a verified Git worktree of it, or the chat's
 own temporary folder, not inside a folder every user can write to, and it has
 no second hard link. Packages that pnpm installs are hard links into its
 shared store, so images inside them are refused; copy one out first. Agents started while the
-preview is on get that temporary folder as `$TMPDIR` (Claude under macOS
+setting is on get that temporary folder as `$TMPDIR` (Claude under macOS
 confinement keeps its confinement's own temporary folder, and that exact folder
 is the one read). It is removed when the session ends, including when its
 engine dies on its own (Claude, Codex and ACP engines); a confined Claude's
@@ -114,10 +124,10 @@ the reason: outside the working and temporary folders, missing, not an image,
 too large, too many pixels, too many images, in a folder every user can write
 to, a file with more than one hard link, unreadable, or the chat's attachment storage is full. While a reply is still streaming the image shows "Image appears
 when the reply finishes". For a path Station has no record of (a reply from
-before the preview was on), a Project conversation falls back to the Project
+before the setting was on), a Project conversation falls back to the Project
 file reader described above.
 
-While the preview is on, the agent's first turn includes one line asking it to
+While the setting is on, the agent's first turn includes one line asking it to
 save images where they can render and reference them by absolute path. The line
 names `$TMPDIR` only when that session's agent was started with a temporary
 folder Station reads; a chat with neither a working-folder root nor such a
@@ -138,6 +148,10 @@ outside Station. Browsers retain transient activation for roughly five seconds;
 the request need not come from clicking the link itself.
 The Open button waits 500 ms; Cancel mutes further link requests from that reply
 until its viewer is remounted.
+With the **Citations** preview on, selecting text in a reply after you have
+interacted with it offers **Cite**, which quotes that text in your reply as
+coming from the visual reply. On iPhone and iPad, tap inside the reply once
+before selecting.
 
 Scripts run in an opaque sandbox with no Station session or tool bridge.
 On the phone or another computer the reply renders in that same opaque
@@ -177,9 +191,11 @@ page in it. See the [security and deletion decision](https://github.com/kontoura
 
 ## Which Agents receive the tools
 
-Station provides Station Control automatically to **Station Assistant** and
-designated coordinator sessions. Ordinary Agents and Project tool defaults
-cannot attach it. The runtime default Agent also loads Station Control.
+Station provides the whole of Station Control, visual replies included,
+automatically to **Station Assistant** and designated coordinator sessions.
+Ordinary Agents and Project tool defaults cannot attach it. The runtime
+default Agent also loads Station Control. The small set of Station tools every
+chat you start gets by default does not include visual replies.
 
 Claude Code, Codex and ACP connections can receive these tools when the engine
 supports MCP passthrough. A connection that cannot carry MCP servers reports

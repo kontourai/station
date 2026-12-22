@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/lite-engine-tokens-fix.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "First review-fix evidence for daily engine token throughput in Lite telemetry: the corrected scope, cache treatment and empty-field omission, the failing regressions seen before repair, a runtime wiring deletion control and a rendered notice. It marks itself historical and points to round 2. Added on 2026-11-05 by commit 3876f626e5 (PR #4591, feat(telemetry): add a Cloudflare Worker Lite receiver with visual dashboards).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note ends with its own NOT_VERIFIED list and records a code-health attempt that was interrupted with no verdict.",
+
+  "sources": [],
+
+  "checks": []
+}

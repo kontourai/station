@@ -9,10 +9,8 @@ overrides:
   libxmljs2@0.37.0>node-gyp: 13.2.0
   '@voltagent/cli@0.1.21>update-notifier': '-'
   '@gitlab/gitlab-ai-provider@3.6.1>zod': 4.6.7
-  '@voltagent/a2a-server@2.0.3>zod': 4.6.7
   '@voltagent/scorers@2.1.0>autoevals': 0.6.2
   '@voltagent/core@2.10.0 || 2.11.0>zod-from-json-schema-v3': npm:zod-from-json-schema@0.5.6
-  '@voltagent/server-core@2.1.20>zod-from-json-schema-v3': npm:zod-from-json-schema@0.5.6
   '@voltagent/cli@0.1.21>uuid': 11.1.1
   '@voltagent/core@2.10.0 || 2.11.0>uuid': 11.1.1
   '@voltagent/core@2.10.0 || 2.11.0>@opentelemetry/api-logs': 0.219.0
@@ -22,10 +20,10 @@ overrides:
   '@voltagent/core@2.10.0 || 2.11.0>@opentelemetry/sdk-logs': 0.219.0
   '@voltagent/logger@2.0.2>@opentelemetry/api-logs': 0.219.0
   '@voltagent/logger@2.0.2>@opentelemetry/sdk-logs': 0.219.0
-  '@github/copilot-sdk>koffi': 3.3.8
-  '@kontourai/survey>@modelcontextprotocol/server': 2.4.0
+  '@github/copilot-sdk>koffi': 3.5.0
+  '@kontourai/survey>@modelcontextprotocol/server': 2.5.0
   http-cache-semantics: 4.3.0
-  '@modelcontextprotocol/client': 2.4.0
+  '@modelcontextprotocol/client': 2.5.0
   '@modelcontextprotocol/sdk': 1.32.2
   '@modelcontextprotocol/client>zod': ^4.6.6
   '@modelcontextprotocol/core>zod': ^4.6.6
@@ -71,18 +69,16 @@ overrides:
   express-rate-limit>ip-address: ^10.5.1
   socks>ip-address: ^10.5.1
   '@kontourai/bearing>csv-parse': ^7.0.2
-  '@voltagent/server-hono>@hono/node-server': 2.1.11
   cacache@20>glob: ^14.0.3
   cacache@21: ^21.0.2
 
 patchedDependencies:
   '@gitlab/gitlab-ai-provider@3.6.1': 8ba9becd1c6602e2fc9c47ecfb30078d46ea16b3b2a84ef0952b6dbcb231c4b1
   '@homebridge/ciao@1.3.12': e64290ee64e181207ab90e416cad6921794c9ececaf663aa5f777842e1278ab0
-  '@modelcontextprotocol/client@2.4.0': 2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835
+  '@modelcontextprotocol/client@2.5.0': 2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835
   '@vitest/runner@4.1.12': 9b6cf6c4e3aaefd7dc627ae0896ea8ad7c958d3752915f84b9963e898ce0c00a
   '@voltagent/core@2.10.0': 8eda67a9681b85cf7adbeb5669184db3412ccc9f1954e068ac32ee5dd409170a
   '@voltagent/core@2.11.0': 2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38
-  '@voltagent/server-hono@2.0.14': 1ed9acb7ad00289d710ebe5f24822fef3f189794d80d8ec34469405808622ce5
   better-auth@1.7.15: fec6289daf64d0485b2ccc9ed4709da7dfbc7feabcabf9869eb143658d8db59e
   http-cache-semantics@4.3.0: 88d463d98aef02aa04f4263556dea7fe3fb8cf07121e1ea7a8e424e8bbeb7c15
   js-yaml@3.15.2: aaa638645f3fd548080d82130060918173c4ead501413be8c5a20478a13b1992
@@ -93,17 +89,17 @@ importers:
   .:
     dependencies:
       '@agentclientprotocol/sdk':
-        specifier: ^2.9.1
-        version: 2.9.1(@modelcontextprotocol/server@2.4.0)(zod@4.6.7)
+        specifier: ^2.15.0
+        version: 2.15.0(@modelcontextprotocol/server@2.5.0)(zod@4.6.7)
       '@ai-sdk/amazon-bedrock':
-        specifier: ^4.0.225
-        version: 4.0.225(zod@4.6.7)
+        specifier: ^4.0.226
+        version: 4.0.226(zod@4.6.7)
       '@ai-sdk/anthropic':
         specifier: ^3.0.148
         version: 3.0.148(zod@4.6.7)
       '@ai-sdk/google':
-        specifier: ^3.0.154
-        version: 3.0.154(zod@4.6.7)
+        specifier: ^3.0.155
+        version: 3.0.155(zod@4.6.7)
       '@ai-sdk/openai-compatible':
         specifier: ^2.0.96
         version: 2.0.96(zod@4.6.7)
@@ -111,8 +107,8 @@ importers:
         specifier: ^4.0.69
         version: 4.0.69(zod@4.6.7)
       '@anthropic-ai/claude-agent-sdk':
-        specifier: ^0.3.345
-        version: 0.3.345(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7)
+        specifier: ^0.3.346
+        version: 0.3.346(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7)
       '@anthropic-ai/sdk':
         specifier: ^0.122.0
         version: 0.122.0(zod@4.6.7)
@@ -157,7 +153,7 @@ importers:
         version: link:packages/agent-runtime
       '@kontourai/bearing':
         specifier: 0.2.0
-        version: 0.2.0(playwright@1.65.1)
+        version: 0.2.0(playwright@1.66.0)
       '@kontourai/conduit':
         specifier: 0.8.0
         version: 0.8.0
@@ -166,7 +162,7 @@ importers:
         version: 0.4.0
       '@kontourai/console-server':
         specifier: ^1.1.0
-        version: 1.1.0(@kontourai/flow-agents@11.4.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7))(supports-color@7.2.0)
+        version: 1.1.0(@kontourai/flow-agents@11.5.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7))(supports-color@7.2.0)
       '@kontourai/console-ui':
         specifier: ^0.3.0
         version: 0.3.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -178,7 +174,7 @@ importers:
         version: 0.1.0-next.7
       '@kontourai/dispatch':
         specifier: 0.8.1
-        version: 0.8.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.65.1))(@kontourai/datum@0.8.1(playwright@1.65.1))
+        version: 0.8.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(@kontourai/datum@0.8.1(playwright@1.66.0))
       '@kontourai/ephemeris':
         specifier: 0.4.1
         version: 0.4.1(@kontourai/flow@6.0.0(supports-color@7.2.0))
@@ -187,19 +183,19 @@ importers:
         version: 0.8.0
       '@kontourai/fieldwork':
         specifier: 0.15.0
-        version: 0.15.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)
+        version: 0.15.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)
       '@kontourai/flow':
         specifier: 6.0.0
         version: 6.0.0(supports-color@7.2.0)
       '@kontourai/flow-agents':
-        specifier: 11.4.0
-        version: 11.4.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
+        specifier: 11.5.0
+        version: 11.5.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
       '@kontourai/monument':
         specifier: ^0.1.0
         version: link:packages/monument
       '@kontourai/relay':
-        specifier: 0.8.0
-        version: 0.8.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))
+        specifier: 0.9.0
+        version: 0.9.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))
       '@kontourai/station-basis-pane':
         specifier: ^0.3.0
         version: link:packages/basis-pane
@@ -231,23 +227,23 @@ importers:
         specifier: 0.7.0
         version: 0.7.0
       '@kontourai/ui':
-        specifier: ^1.19.0
-        version: 1.20.1(react@19.3.1)
+        specifier: ^1.21.0
+        version: 1.21.0(react@19.3.1)
       '@kontourai/veritas':
         specifier: 1.12.4
         version: 1.12.4(@kontourai/survey@9.0.0(supports-color@7.2.0)(typescript@7.0.2))(supports-color@7.2.0)(zod@4.6.7)
       '@modelcontextprotocol/client':
-        specifier: 2.4.0
-        version: 2.4.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835)
+        specifier: 2.5.0
+        version: 2.5.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835)
       '@modelcontextprotocol/ext-apps':
-        specifier: ^2.0.4
-        version: 2.0.4(@modelcontextprotocol/client@2.4.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835))(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+        specifier: ^2.1.0
+        version: 2.1.0(@modelcontextprotocol/client@2.5.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835))(@modelcontextprotocol/core@2.5.0)(@modelcontextprotocol/server@2.5.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(supports-color@7.2.0)(zod@4.6.7)
       '@modelcontextprotocol/server':
-        specifier: ^2.4.0
-        version: 2.4.0
+        specifier: ^2.5.0
+        version: 2.5.0
       '@napi-rs/keyring':
         specifier: 2.1.2
         version: 2.1.2
@@ -307,16 +303,16 @@ importers:
         version: 4.14.2
       '@strands-agents/sdk':
         specifier: ^1.28.0
-        version: 1.28.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@aws-sdk/client-s3@3.1189.0)(@cedar-policy/cedar-wasm@4.15.0)(@modelcontextprotocol/client@2.4.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835))(@opentelemetry/api@1.9.1)(@opentelemetry/exporter-metrics-otlp-http@0.221.0(@opentelemetry/api@1.9.1))(@opentelemetry/exporter-trace-otlp-http@0.221.0(@opentelemetry/api@1.9.1))(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.1(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@smithy/types@4.21.0)(express@5.2.1(supports-color@7.2.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(turndown@7.2.4)(zod@4.6.7)
+        version: 1.28.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@aws-sdk/client-s3@3.1189.0)(@cedar-policy/cedar-wasm@4.15.0)(@modelcontextprotocol/client@2.5.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835))(@opentelemetry/api@1.9.1)(@opentelemetry/exporter-metrics-otlp-http@0.221.0(@opentelemetry/api@1.9.1))(@opentelemetry/exporter-trace-otlp-http@0.221.0(@opentelemetry/api@1.9.1))(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.1(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@smithy/types@4.21.0)(express@5.2.1(supports-color@7.2.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(turndown@7.2.4)(zod@4.6.7)
       '@tanstack/query-async-storage-persister':
-        specifier: ^5.108.4
-        version: 5.108.4
+        specifier: ^5.108.7
+        version: 5.108.7
       '@tanstack/react-query':
-        specifier: ^5.108.4
-        version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
+        specifier: ^5.108.7
+        version: 5.108.7(@types/react@19.3.3)(react@19.3.1)
       '@tanstack/react-query-persist-client':
-        specifier: ^5.108.4
-        version: 5.108.4(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1)
+        specifier: ^5.108.7
+        version: 5.108.7(@tanstack/react-query@5.108.7(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1)
       '@tanstack/react-virtual':
         specifier: 3.14.34
         version: 3.14.34(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -343,19 +339,16 @@ importers:
         version: 3.2.0
       '@voltagent/core':
         specifier: ^2.11.0
-        version: 2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
+        version: 2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.347(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
       '@voltagent/logger':
         specifier: ^2.0.2
         version: 2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0)
-      '@voltagent/server-hono':
-        specifier: ^2.0.14
-        version: 2.0.14(patch_hash=1ed9acb7ad00289d710ebe5f24822fef3f189794d80d8ec34469405808622ce5)(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.346(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)
       agent-skills-ts-sdk:
         specifier: ^2.5.0
         version: 2.5.0
       ai:
-        specifier: ^6.0.346
-        version: 6.0.346(zod@4.6.7)
+        specifier: ^6.0.347
+        version: 6.0.347(zod@4.6.7)
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -396,8 +389,8 @@ importers:
         specifier: 3.3.1
         version: 3.3.1
       koffi:
-        specifier: 3.3.8
-        version: 3.3.8
+        specifier: 3.5.0
+        version: 3.5.0
       neo4j-driver:
         specifier: ^6.3.2
         version: 6.3.2
@@ -414,8 +407,8 @@ importers:
         specifier: ^13.2.0
         version: 13.2.0
       playwright-core:
-        specifier: 1.65.1
-        version: 1.65.1
+        specifier: 1.66.0
+        version: 1.66.0
       react-markdown:
         specifier: ^10.1.0
         version: 10.1.0(@types/react@19.3.3)(react@19.3.1)(supports-color@7.2.0)
@@ -452,7 +445,7 @@ importers:
         version: 3.0.19
       '@axe-core/playwright':
         specifier: ^4.14.1
-        version: 4.14.1(playwright-core@1.65.1)
+        version: 4.14.1(playwright-core@1.66.0)
       '@biomejs/biome':
         specifier: ^2.6.10
         version: 2.6.10
@@ -460,8 +453,8 @@ importers:
         specifier: 7.1.0
         version: 7.1.0
       '@changesets/cli':
-        specifier: ^3.1.0
-        version: 3.1.0
+        specifier: ^3.2.0
+        version: 3.2.0
       '@changesets/config':
         specifier: 4.1.0
         version: 4.1.0
@@ -487,14 +480,14 @@ importers:
         specifier: 2.5.0
         version: 2.5.0
       '@playwright/test':
-        specifier: ^1.65.1
-        version: 1.65.1
+        specifier: ^1.66.0
+        version: 1.66.0
       '@shikijs/types':
         specifier: ^4.6.1
         version: 4.6.1
       '@tailwindcss/vite':
         specifier: ^4.3.5
-        version: 4.3.5(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 4.3.5(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))
       '@tauri-apps/cli':
         specifier: ^2.13.1
         version: 2.13.1
@@ -539,7 +532,7 @@ importers:
         version: 3.3.1
       '@vitejs/plugin-react':
         specifier: ^5.2.0
-        version: 5.2.0(supports-color@7.2.0)(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.2.0(supports-color@7.2.0)(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))
       '@vitest/coverage-v8':
         specifier: 4.1.12
         version: 4.1.12(vitest@4.1.12)
@@ -548,7 +541,7 @@ importers:
         version: 4.1.12(patch_hash=9b6cf6c4e3aaefd7dc627ae0896ea8ad7c958d3752915f84b9963e898ce0c00a)
       '@voltagent/cli':
         specifier: ^0.1.21
-        version: 0.1.21(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@types/node@26.6.12)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(@voltagent/scorers@2.1.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.346(zod@4.6.7))(ws@8.23.2)(zod@4.6.7))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
+        version: 0.1.21(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@types/node@26.6.12)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(@voltagent/scorers@2.1.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.347(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.347(zod@4.6.7))(ws@8.23.2)(zod@4.6.7))(ai@6.0.347(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
       better-call:
         specifier: 1.4.4
         version: 1.4.4(zod@4.6.7)
@@ -559,11 +552,11 @@ importers:
         specifier: 6.2.9
         version: 6.2.9
       fallow:
-        specifier: ^3.56.0
-        version: 3.56.0
+        specifier: ^3.58.0
+        version: 3.58.0
       glob:
-        specifier: ^14.0.8
-        version: 14.0.8
+        specifier: ^15.0.3
+        version: 15.0.5
       js-tiktoken:
         specifier: 1.0.21
         version: 1.0.21
@@ -604,8 +597,8 @@ importers:
         specifier: 0.0.10
         version: 0.0.10
       tsx:
-        specifier: ^4.23.15
-        version: 4.23.15
+        specifier: ^4.23.16
+        version: 4.23.16
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -614,10 +607,10 @@ importers:
         version: typescript@5.9.3
       vite:
         specifier: ^7.3.8
-        version: 7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1)
+        version: 7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1)
       vitest:
         specifier: 4.1.12
-        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))
       yaml:
         specifier: 2.9.1
         version: 2.9.1
@@ -628,8 +621,8 @@ importers:
   examples/builder-delivery-viewer:
     dependencies:
       '@kontourai/flow-agents':
-        specifier: 11.4.0
-        version: 11.4.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
+        specifier: 11.5.0
+        version: 11.5.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
       '@kontourai/station-sdk':
         specifier: '*'
         version: link:../../packages/sdk
@@ -641,8 +634,8 @@ importers:
         version: 8.20.0
     devDependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.4
-        version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
+        specifier: ^5.108.7
+        version: 5.108.7(@types/react@19.3.3)(react@19.3.1)
       '@types/react':
         specifier: ^19.3.3
         version: 19.3.3
@@ -657,14 +650,14 @@ importers:
     dependencies:
       '@kontourai/fieldwork':
         specifier: 0.15.0
-        version: 0.15.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)
+        version: 0.15.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)
       '@kontourai/station-sdk':
         specifier: ^0.15.0
         version: link:../../packages/sdk
     devDependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.4
-        version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
+        specifier: ^5.108.7
+        version: 5.108.7(@types/react@19.3.3)(react@19.3.1)
       '@testing-library/react':
         specifier: ^16.3.3
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -682,7 +675,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: ^4.1.12
-        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))
 
   packages/agent-runtime:
     dependencies:
@@ -720,11 +713,11 @@ importers:
         specifier: ^6.3.0
         version: 6.3.0(supports-color@7.2.0)
       '@kontourai/ui':
-        specifier: ^1.19.0
-        version: 1.20.1(react@19.3.1)
+        specifier: ^1.21.0
+        version: 1.21.0(react@19.3.1)
       '@modelcontextprotocol/ext-apps':
-        specifier: ^2.0.4
-        version: 2.0.4(@modelcontextprotocol/client@2.4.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835))(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+        specifier: ^2.1.0
+        version: 2.1.0(@modelcontextprotocol/client@2.5.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835))(@modelcontextprotocol/core@2.5.0)(@modelcontextprotocol/server@2.5.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       react:
         specifier: ^18.0.0 || ^19.0.0
         version: 19.3.1
@@ -749,7 +742,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: 4.1.12
-        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))
 
   packages/board-pane:
     dependencies:
@@ -763,8 +756,8 @@ importers:
         specifier: ^0.15.0
         version: link:../sdk
       '@kontourai/ui':
-        specifier: ^1.19.0
-        version: 1.20.1(react@19.3.1)
+        specifier: ^1.21.0
+        version: 1.21.0(react@19.3.1)
       react:
         specifier: ^18.0.0 || ^19.0.0
         version: 19.3.1
@@ -777,7 +770,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: 4.1.12
-        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))
 
   packages/cli:
     dependencies:
@@ -785,8 +778,8 @@ importers:
         specifier: 2.1.2
         version: 2.1.2
       koffi:
-        specifier: 3.3.8
-        version: 3.3.8
+        specifier: 3.5.0
+        version: 3.5.0
       qrcode:
         specifier: ^1.5.4
         version: 1.5.4
@@ -804,8 +797,8 @@ importers:
         specifier: ^0.15.0
         version: link:../shared
       '@modelcontextprotocol/server':
-        specifier: ^2.4.0
-        version: 2.4.0
+        specifier: ^2.5.0
+        version: 2.5.0
       commander:
         specifier: ^15.1.0
         version: 15.1.0
@@ -813,8 +806,8 @@ importers:
         specifier: ^0.28.2
         version: 0.28.2
       tsx:
-        specifier: ^4.23.15
-        version: 4.23.15
+        specifier: ^4.23.16
+        version: 4.23.16
       typescript-api:
         specifier: npm:typescript@5.9.3
         version: typescript@5.9.3
@@ -860,19 +853,19 @@ importers:
         version: 7.0.2
       vitest:
         specifier: 4.1.12
-        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))
 
   packages/contracts:
     dependencies:
       '@kontourai/datum':
         specifier: 0.8.1
-        version: 0.8.1(playwright@1.65.1)
+        version: 0.8.1(playwright@1.66.0)
       '@kontourai/flow':
         specifier: 6.0.0
         version: 6.0.0(supports-color@7.2.0)
       '@kontourai/flow-agents':
-        specifier: 11.4.0
-        version: 11.4.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
+        specifier: 11.5.0
+        version: 11.5.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
       '@kontourai/surface':
         specifier: ^6.3.0
         version: 6.3.0(supports-color@7.2.0)
@@ -891,8 +884,8 @@ importers:
         specifier: 6.0.0
         version: 6.0.0(supports-color@7.2.0)
       '@kontourai/flow-agents':
-        specifier: 11.4.0
-        version: 11.4.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
+        specifier: 11.5.0
+        version: 11.5.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
       '@kontourai/station-contracts':
         specifier: ^0.15.0
         version: link:../contracts
@@ -906,8 +899,8 @@ importers:
         specifier: 0.7.0
         version: 0.7.0
       '@kontourai/ui':
-        specifier: ^1.19.0
-        version: 1.20.1(react@19.3.1)
+        specifier: ^1.21.0
+        version: 1.21.0(react@19.3.1)
       react:
         specifier: ^18.0.0 || ^19.0.0
         version: 19.3.1
@@ -916,8 +909,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@tanstack/react-query':
-        specifier: ^5.108.4
-        version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
+        specifier: ^5.108.7
+        version: 5.108.7(@types/react@19.3.3)(react@19.3.1)
       '@types/react':
         specifier: ^19.3.3
         version: 19.3.3
@@ -929,7 +922,7 @@ importers:
         version: typescript@5.9.3
       vitest:
         specifier: 4.1.12
-        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))
 
   packages/shared:
     dependencies:
@@ -940,8 +933,8 @@ importers:
         specifier: 0.7.0
         version: 0.7.0
       '@modelcontextprotocol/client':
-        specifier: 2.4.0
-        version: 2.4.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835)
+        specifier: 2.5.0
+        version: 2.5.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835)
       agent-skills-ts-sdk:
         specifier: ^2.5.0
         version: 2.5.0
@@ -952,8 +945,8 @@ importers:
         specifier: 6.3.1
         version: 6.3.1
       koffi:
-        specifier: 3.3.8
-        version: 3.3.8
+        specifier: 3.5.0
+        version: 3.5.0
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -987,12 +980,8 @@ importers:
 
 packages:
 
-  '@a2a-js/sdk@0.2.5':
-    resolution: {integrity: sha512-VTDuRS5V0ATbJ/LkaQlisMnTAeYKXAK6scMguVBstf+KIBQ7HIuKhiXLv+G/hvejkV+THoXzoNifInAkU81P1g==}
-    engines: {node: '>=18'}
-
-  '@agentclientprotocol/sdk@2.9.1':
-    resolution: {integrity: sha512-8iJdxGa3SunLfzqLLb3RfQFmr4hnmWeAyeAK6MbkJiXJbrRlMRgKsVnDl/7Hu48yu/30gAlytNDzh5W77rv5SA==}
+  '@agentclientprotocol/sdk@2.15.0':
+    resolution: {integrity: sha512-mB6TH8bRutv8sIO6/nfUzPbTGU+8wYgrK/YCl77CZppBw+LJngYIWVqho5W5ZdkUc7gApjw973HrRIAwfu6Cbg==}
     peerDependencies:
       '@modelcontextprotocol/server': ^2.4.0
       zod: ^3.25.76 || ^4.0.0
@@ -1006,8 +995,8 @@ packages:
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
 
-  '@ai-sdk/amazon-bedrock@4.0.225':
-    resolution: {integrity: sha512-rYa7pFNBBfn76h2C/s2r/umTow0XrUa2FdJc97xxgIMJ2t9r/LO8l5IOMmjKIcgE5+MBxJSUPf4vlFv8dC7CoA==}
+  '@ai-sdk/amazon-bedrock@4.0.226':
+    resolution: {integrity: sha512-SabBYnnj0ZzCTucsQXa5FoSic9z400JLcgtBBxKy4zRnMXdPJfJN/k2tEIGvX0JB5JEEo14btq2KPakgl8aukg==}
     engines: {node: '>=18'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -1078,14 +1067,8 @@ packages:
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
 
-  '@ai-sdk/gateway@3.0.241':
-    resolution: {integrity: sha512-a+YmzuIQvI78Y+x/fPulZcjSaLgPsZfaa/Phf23uWKXvrn4rrQ92Gkgq3vwvsLEVQHq0IdLyZblMzACbsauyEg==}
-    engines: {node: '>=18'}
-    peerDependencies:
-      zod: ^3.25.76 || ^4.1.8
-
-  '@ai-sdk/gateway@3.0.251':
-    resolution: {integrity: sha512-L5ffahDmCYzZ3+zVQm9BeBvn3nlHIy9H+4tQKGeKNTrjwG8YIXhsuLN4WN/YgKsr4ba8EawyURuwJJMmGMOuiw==}
+  '@ai-sdk/gateway@3.0.252':
+    resolution: {integrity: sha512-TEw+hiKhWwlB+0209t+6bEW6W/aFsqqI56onXWyso9i5JbYxoVU2zRI8MjiknFqyCA+ULjW9TXu3+uME3NneZQ==}
     engines: {node: '>=18'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -1102,14 +1085,8 @@ packages:
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
 
-  '@ai-sdk/google@3.0.149':
-    resolution: {integrity: sha512-GQLv70nGTuNT7Y0y5iIaG9TosRMqdXygFNh/QV59TuaOUxoylBaAeK/h3LHAOyCOBEN51Sz7LlPTwG2Nc4RADA==}
-    engines: {node: '>=18'}
-    peerDependencies:
-      zod: ^3.25.76 || ^4.1.8
-
-  '@ai-sdk/google@3.0.154':
-    resolution: {integrity: sha512-yjjJ2x6CsXgK4ii5MZwSRX2T9H099JdxKBTBEHbwD0oqHdn4TFOUTOlXarzHFcrq/+QOSEhWwSEpAg+OE1eAbw==}
+  '@ai-sdk/google@3.0.155':
+    resolution: {integrity: sha512-+zq+EpkJojlu04Sn3G478m2omx3xCwXOOvnw9Ux3j4blcBB3UrsToFX9gphAE+OLXMrBX2Q8kQVf2l3YOcCDJw==}
     engines: {node: '>=18'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -1156,8 +1133,8 @@ packages:
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
 
-  '@ai-sdk/openai@3.0.148':
-    resolution: {integrity: sha512-iTVC57ucVys8xlezAOyWDVM3QYqMELuVT0T7QO4GXVC2gW8zdZJW4zCV/BlCpPqQENIFSNUEK1YOHxl/WOAXRw==}
+  '@ai-sdk/openai@3.0.149':
+    resolution: {integrity: sha512-RzoO13bn85Su4M48NxdfQxrE+ab2BgkkQUFTIbLlfHebDzqNE5tImDzfafVCfqnsIolXouv2k/3YErgfjBfAgA==}
     engines: {node: '>=18'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -1254,52 +1231,52 @@ packages:
   '@antfu/install-pkg@2.1.0':
     resolution: {integrity: sha512-sdg9NxU3zR4Mnawfbc/x6GB5Wf17WYud5qOuEuxXjaKpYpMkISSJEjItGebXJ2bQ4DIcly4NYH23mtkGJjvKUw==}
 
-  '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.345':
-    resolution: {integrity: sha512-JbhBYM07Fr559YQjZ2Hqv9QwsYUsxZaCL84QqMPu+KMfX8RC9BzzbWyB2dKzp7k7nMvoZK0kjJJiTt8T0f2+yw==}
+  '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.346':
+    resolution: {integrity: sha512-dgpZvJPNB1QwztBSXsibH6nCFCc/XqT5+VI+GFxXle87+dU3HsWCSfA4aRPDkZnNxNBP1JQgnYJPfcNAjhmxLA==}
     cpu: [arm64]
     os: [darwin]
 
-  '@anthropic-ai/claude-agent-sdk-darwin-x64@0.3.345':
-    resolution: {integrity: sha512-ZabDmqeus88KVJP0UKNfeumK0+jyLpy9N8kl0oQkUIb6znMVCqzDh6PMPv/aJVPtgdIOJYcHJQpHXkwcgFRQzQ==}
+  '@anthropic-ai/claude-agent-sdk-darwin-x64@0.3.346':
+    resolution: {integrity: sha512-0lTc7hpaeb0kZxQJb/TkLx3FBwwwPYZsPsKpGbDgGtZDB2nAt2Eae/+EFnv8E8GD48sCpermub6QVqlB1qisvA==}
     cpu: [x64]
     os: [darwin]
 
-  '@anthropic-ai/claude-agent-sdk-linux-arm64-musl@0.3.345':
-    resolution: {integrity: sha512-2EyU8n805lm/szt77TRV7D3ReR37wRERxdrlPsW9fPwbywkf9WqtsK7JAUMlRRbBvRDoM6d1woSLx5JlM3Xpvg==}
+  '@anthropic-ai/claude-agent-sdk-linux-arm64-musl@0.3.346':
+    resolution: {integrity: sha512-RbXYXpflQlVmfhHOV+Ze5gGRuiKqwEi3AMKxMc9kjsWwYKzhlMPvCATAoon1olvqNpJbsV0l19/R1YWlO4V1QA==}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@anthropic-ai/claude-agent-sdk-linux-arm64@0.3.345':
-    resolution: {integrity: sha512-dvNxISOB/ILtQ7hx4gTDJE+o/bcawKn7joTfoycf0Hxpg90wffWQoDRglktJjYXlZG+Jh0h4t+ELczFQ4pzelQ==}
+  '@anthropic-ai/claude-agent-sdk-linux-arm64@0.3.346':
+    resolution: {integrity: sha512-KSK8+Ca6nPWW7FzmM49Q/G7xr62HOdz/cNZXQldhx0+xzOPx++mGGJpBOJo7dGQmWTbhJIcLb8t6SyUudqV2vg==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@anthropic-ai/claude-agent-sdk-linux-x64-musl@0.3.345':
-    resolution: {integrity: sha512-pVsJ3tq/DZ8o1D3/n94uq8prU58pEURQqtkPYKqQ/T4FzsLJJLjxuKT37bLacZA5RLNbnC7Xtxt9GnToR8+8Uw==}
+  '@anthropic-ai/claude-agent-sdk-linux-x64-musl@0.3.346':
+    resolution: {integrity: sha512-xmrdS5xDrXi22NYGnBMm+uWajmii9RKnylxG9bQkxGStjhPWv4jOCVNKv5Gw822N/A91kjABLWgPQORXQLSP6g==}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@anthropic-ai/claude-agent-sdk-linux-x64@0.3.345':
-    resolution: {integrity: sha512-FWVNBftMT4ffiMJM5EcpUV/h/Z0bCEwr+1+cZqlqwFbwIwSJ0eA28GaA+bjXq4HEGlKdP/r1Wwru6nJmN5B5SQ==}
+  '@anthropic-ai/claude-agent-sdk-linux-x64@0.3.346':
+    resolution: {integrity: sha512-Ow0f4RksQnKRG1zPh9nevFpmY+fn8Z+VOaHAy6z7AB8TZF7qb0UVSaxrrpBnPcJHdigYEXNr9Q71RRjDQWZ86w==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.345':
-    resolution: {integrity: sha512-qubRgJnMcQgyYXbmo6p6XQiiWypVk/lP1ziqyUfmdGfzoO+R/EH0ublVJqLunPEANYnOyMlo9Tq4kjCohbPJ3A==}
+  '@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.346':
+    resolution: {integrity: sha512-5tNmIIIiF8WrBMXt4t6VZG4iR/XuQ4aSnpARX+knObQ1bw/7bZsaIl5vtiiyS3HutuAHvLWwk5Rj/Kv6DEDL8g==}
     cpu: [arm64]
     os: [win32]
 
-  '@anthropic-ai/claude-agent-sdk-win32-x64@0.3.345':
-    resolution: {integrity: sha512-u5bfSe1d80X06hpOSx8rpyLHlmkgynfyOJ6oAqTUbOHwCoit+pAv5AVxx49Wm5fQv/K/yzVUlNaiFFU889EzVg==}
+  '@anthropic-ai/claude-agent-sdk-win32-x64@0.3.346':
+    resolution: {integrity: sha512-tYSWg3jXclYsZMFszL03jt7MqnF4wRnu4tdqLoeAfJ7x+zLMZbR8QHkbU2I61vppWgAFRnDCb9O989C+zb8paQ==}
     cpu: [x64]
     os: [win32]
 
-  '@anthropic-ai/claude-agent-sdk@0.3.345':
-    resolution: {integrity: sha512-Ei0IQf6mDshu2JVHuz6jMRxuNgJME8Ltr/f8vCnzNN38gFGGlIYxeRx/McYDS9fcGtPvjBwvVl9k92cukN7T0Q==}
+  '@anthropic-ai/claude-agent-sdk@0.3.346':
+    resolution: {integrity: sha512-WLrQu0V0WxareDXVlzk352Cv7Vmuri4GGyUIf1doTs9PfdIuk4zhbN6XzVbrNMJ0KIVIx6te/Fk0QcmPkCx0AQ==}
     engines: {node: '>=18.14.0'}
     peerDependencies:
       '@anthropic-ai/sdk': '>=0.93.0'
@@ -1801,8 +1778,8 @@ packages:
     resolution: {integrity: sha512-FdS99KzRb4fVUCeMcXcIyUCa6wkUHVyIqFEd1joVERZ+dOVHV77Aq4owRKnfb5LDJ1Ank1ZY+9b0qJG6jGHDIg==}
     engines: {node: ^22.11 || ^24 || >=26}
 
-  '@changesets/cli@3.1.0':
-    resolution: {integrity: sha512-5kiOk7//PkF2M0kdSR/cAlGVSCRH7BGTLjoR3KL/AVUw5/mnT0xFsCh1atajczKbup8tKDnG4UIW2ZpFHn62fw==}
+  '@changesets/cli@3.2.0':
+    resolution: {integrity: sha512-nvhvc22zwAbkKSmI41TWmPRpd749zFxabr8rxl7cV8cUrp5N5d8o+I3QhOR3tjjypweY1QpV0b4Q2FEeqzeAfA==}
     engines: {node: ^22.11 || ^24 || >=26, npm: '>=10.9.0', pnpm: '>=10.0.0', yarn: '>=4.5.2'}
     hasBin: true
 
@@ -1846,8 +1823,8 @@ packages:
     resolution: {integrity: sha512-UmpOTft7EIMCJRpLy5oy8rLNXdyhTBMMOaNi5t4B/2zEiluyys3pKc1jBXDE22SXmmwMgKtJ/m2qxgD/w1iJJA==}
     engines: {node: ^22.11 || ^24 || >=26}
 
-  '@changesets/write@1.1.0':
-    resolution: {integrity: sha512-kB0RCF6bybhXpkCi9Gc9gGksYRN/txIrTt6zJwMxhlcr1lCdZvhJz7QaMVLDaLPHBn+Jnr0CPivPPHfez5kLDA==}
+  '@changesets/write@1.1.1':
+    resolution: {integrity: sha512-IZOnD8uQMPUmVSYZcr7wKtZ31xDFuI1ftpAqZ7oHkKmy681jJstugmVqL/mlKU6s4CjC3r3gv2W9go6wancHPA==}
     engines: {node: ^22.11 || ^24 || >=26}
 
   '@chevrotain/cst-dts-gen@13.2.0':
@@ -2236,47 +2213,47 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@fallow-cli/darwin-arm64@3.56.0':
-    resolution: {integrity: sha512-W05YDwl/mC0+4riyEVjkwkZ5yvg9sxTXk5fiKvW6z/sVgeqnb1e7P/XMYYDb7vBlNj/cXDKmgHF9df3RMdJGVQ==}
+  '@fallow-cli/darwin-arm64@3.58.0':
+    resolution: {integrity: sha512-a4HKoPGBUKqrLRLeUUR7SErPDVk01V7FMobn/q4MMEZ262p2t3PBkXKHb2gFWxBs0T5Y0emUvLBhep3rR0xXEA==}
     cpu: [arm64]
     os: [darwin]
 
-  '@fallow-cli/darwin-x64@3.56.0':
-    resolution: {integrity: sha512-FwotlKqdJfCpzyKVHmHR9ZsN3FzDfux6gFs+N7OejeweMsh3lh28R9+6jNlJr6psSdpuBTYcmq/Ns/ZZbSHqbw==}
+  '@fallow-cli/darwin-x64@3.58.0':
+    resolution: {integrity: sha512-u7JYUVDeM1OKlS2jCgbQNUWqmRNehhB+Q7zuzeVG6S20eKV1WST1JXa7LoKk3NMXpW/NA9B6P2dbyqBVMG7Vdw==}
     cpu: [x64]
     os: [darwin]
 
-  '@fallow-cli/linux-arm64-gnu@3.56.0':
-    resolution: {integrity: sha512-vnw/vWPtEkijxv+KKAfFi/eY0r+Geh3NXRQzfBFaRz5+JUjJGm0aIWrOUxciTdzxYOa3z7FbpNsnxrHPGOfNsg==}
+  '@fallow-cli/linux-arm64-gnu@3.58.0':
+    resolution: {integrity: sha512-X1VuT/drnasRbvXcASI64zViGSUw0OW8XqZHh/v8dAlRicGLkGRYXZHyD7wXCw7grIGVSiiwV4Gyagq9Y8DYvw==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@fallow-cli/linux-arm64-musl@3.56.0':
-    resolution: {integrity: sha512-y7EchfIP3X1tm2rJKTO5W3bdmDiDIoGPUZ0FzJqTISEzjNJ42ip65ccsjZCwmTF2UvhLve7iEsBfY0CeiTKOCA==}
+  '@fallow-cli/linux-arm64-musl@3.58.0':
+    resolution: {integrity: sha512-coZ8peMUC0GTzJOdd71wCjw5hxrBnK6wxjYRg7Dr+VVgZ5Mr6MJEuPjp/P1RRVyaNCl1qEiiUpru1eK5bqs5hQ==}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@fallow-cli/linux-x64-gnu@3.56.0':
-    resolution: {integrity: sha512-F6AxFB2M7KeyaNklk6BGX2DZMLLpQpV4048CAfSghgmnnGq47LfRTU7rVHHkT04yWUSa0RvTLHnNti7CZcsBQw==}
+  '@fallow-cli/linux-x64-gnu@3.58.0':
+    resolution: {integrity: sha512-Wq5KetzYIIx3ssZmZ9VzUJloqSi7ZXY1hu30rYtU3shi6CJqOCU7o2d4Uj89Vz/F5FEcXckjQXt3lrpjEbE68w==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@fallow-cli/linux-x64-musl@3.56.0':
-    resolution: {integrity: sha512-n1cXVIY4ykahqWmGS9w2QPKkJCmS8f0c2Fcfc1cDb6rl7+irhFmW2MuoFfPF3TnpiJWy4t+1/+xfZCMQ1p4jaQ==}
+  '@fallow-cli/linux-x64-musl@3.58.0':
+    resolution: {integrity: sha512-oHaQKrdU8PRLbWt/Z1G4tJ3vGALWiUu/JpfOBng96Ixg+AXDstCXCf2sk1KMXlIf/O7fDrY94UitlrzAN6TdJg==}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@fallow-cli/win32-arm64-msvc@3.56.0':
-    resolution: {integrity: sha512-rLQm+naJ45KVTP7WAZrdXgtlYw2rdr2AIPLIyeb0SsnQr1mXS6XlFEXq8TLT2qmtkYSHRXmFTAoz+VCPUZzuww==}
+  '@fallow-cli/win32-arm64-msvc@3.58.0':
+    resolution: {integrity: sha512-W4GGmhq+aXGOHHWXrU+Ytamhm9mL20ZunA/G1R4Pa9agXnE12ZjP3eZ9scDoppHwnaFNVd7qqUInyEOH38llIA==}
     cpu: [arm64]
     os: [win32]
 
-  '@fallow-cli/win32-x64-msvc@3.56.0':
-    resolution: {integrity: sha512-YFrIRcb1gceI7JrYYj8kHYtylmyLET3aDBMAUm4ph34a9Z8nWwaprP6/Nt1x7ducTVYqV0UbiCyHB4pE5u7xhw==}
+  '@fallow-cli/win32-x64-msvc@3.58.0':
+    resolution: {integrity: sha512-64mR7/+5R+wwhBj8ddVvIBXGFzXvH8bY558YxW1eVF1ISRLiqqBbkdw4oCJMpwYi0b+HaN9hBGoUHKLSxCKanA==}
     cpu: [x64]
     os: [win32]
 
@@ -2323,11 +2300,6 @@ packages:
     engines: {node: '>=20'}
     peerDependencies:
       hono: ^4 || ^5.0.0-0
-
-  '@hono/swagger-ui@0.5.3':
-    resolution: {integrity: sha512-Hn90DOOJ62ICJQplQvCDVpi9Jcn6EhtRaiffyJIS53wA5RmRLtMCDQGVc0bor8vQD7JIwpkweWjs+3cycp+IvA==}
-    peerDependencies:
-      hono: '>=4.0.0'
 
   '@hpke/common@1.13.0':
     resolution: {integrity: sha512-PqaJR89RWJQmt/WOGuBLrcrtXtEMbWu91XIbxDjKDTDgKvqvhlxOzQ9BAf9a0Q+yqqbTtQ0pK6KUyVi2WMehbA==}
@@ -2485,8 +2457,8 @@ packages:
       '@anthropic-ai/sdk':
         optional: true
 
-  '@kontourai/flow-agents@11.4.0':
-    resolution: {integrity: sha512-/BcC9/l2QLUPrVEyh88CetzGurShzHeGb1mMdsU4+KTYLak2dj7/DEYH4HMK2YcTrupW5fiO24KvRXAKuQl9Qw==}
+  '@kontourai/flow-agents@11.5.0':
+    resolution: {integrity: sha512-IgUh/p1WSwtP43aHy4VWtJsElQWVZObUQTjSukLaFfNjdy/Fmk534W7BKbPDrHEgZ8dFUpDtgLkA5NOcZ2Zg+A==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -2540,6 +2512,16 @@ packages:
 
   '@kontourai/relay@0.8.0':
     resolution: {integrity: sha512-jyrRsiXVj1r4onM9O1AJBEAuvLzsVbwfpa9oHiS8w1vceecbd+t0GB5JcaNsd8zktvx3wwDhrJ5pT8Tebjd7gg==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      '@ai-sdk/provider': '>=3.0.0'
+      '@anthropic-ai/sdk': '>=0.40.0'
+    peerDependenciesMeta:
+      '@anthropic-ai/sdk':
+        optional: true
+
+  '@kontourai/relay@0.9.0':
+    resolution: {integrity: sha512-Zs8FowNFNOywVnlS3INOANB2uBvU2VPhHCkcaR3HLgwsZQ8q+r9mKhQV7Kd2OaU2KAN4aQDktgNTwtd5CNr7mw==}
     engines: {node: '>=22'}
     peerDependencies:
       '@ai-sdk/provider': '>=3.0.0'
@@ -2636,8 +2618,8 @@ packages:
       typescript:
         optional: true
 
-  '@kontourai/ui@1.20.1':
-    resolution: {integrity: sha512-V3GHhEKMclbZ7dnw3kFgatCbuQIK1q3wjTLObfVxQB8pb3yOmdTtkZof0RZ3Qi6IVHQZ37EOIg6Lj65cgWFEJQ==}
+  '@kontourai/ui@1.21.0':
+    resolution: {integrity: sha512-EKUibOhUbwtXz8qXss2Sxhsd5Y88PFj8AAYV55WFltJpND5PSUO6bu3lzqWh6VbSd2pmUO18PTa9vcQkt66lAw==}
     engines: {node: '>=22'}
     peerDependencies:
       react: ^19.0.0
@@ -2652,103 +2634,103 @@ packages:
       '@kontourai/survey':
         optional: true
 
-  '@koromix/koffi-android-arm64@3.3.8':
-    resolution: {integrity: sha512-Y0lt2JexRGXlg1PxFuegfi5p6bIcLMj7Mig0WapZRKEM3Yv2L9J3Ej4XHPYMsB0TRNttBRHiliaJOH6EedEIXg==}
+  '@koromix/koffi-android-arm64@3.5.0':
+    resolution: {integrity: sha512-OlO3+WVHnJnOi3+1r8itk19zU+0GOfU2gTnnE8NXJ6LSZthLPUXGqCWwOmEiNX2BIrTsaGN8Vaw7AXB2vU8UGA==}
     cpu: [arm64]
     os: [android]
 
-  '@koromix/koffi-android-x64@3.3.8':
-    resolution: {integrity: sha512-ZOwUZJoQ7Xd0rRF85Qc5XyIBjZPKGNLNgoTFakWdxn55AoZ6zdGEYvOXQMIN8JLjQ6qYUiQMtlFlusddZr+pjA==}
+  '@koromix/koffi-android-x64@3.5.0':
+    resolution: {integrity: sha512-nYvSjkGhTbJd3FeccSLvcNnlebd8yU+xC/abFlIYMe4gYL96Rk3phVFluN6btEzEyrdppofP7uiL7EWcHAmVsg==}
     cpu: [x64]
     os: [android]
 
-  '@koromix/koffi-darwin-arm64@3.3.8':
-    resolution: {integrity: sha512-7tzlnYSePCQW66iEIi+wgN9HgTiF431KL9wIDhH9b+32KOYZXBdA+JyDgRVi2E5AIyJ1hdkQFNg7YCAOft2mKw==}
+  '@koromix/koffi-darwin-arm64@3.5.0':
+    resolution: {integrity: sha512-EGWvbal8+RnOKZeHSI1QNlTq6Ce+H0CTwKalN2Up7WmM+GkjQZMXc9nR7Ozj2cezgYko7Q5uP+FZD1XkE8e41w==}
     cpu: [arm64]
     os: [darwin]
 
-  '@koromix/koffi-darwin-x64@3.3.8':
-    resolution: {integrity: sha512-Pw1EsCT9Yov4Szo4joLhABbQfqNgYhwfkhWZiIbEZ2b3sGyv9Yj2N0p00jOpdTfQ+u9QFFi8XhNivJbBTqMTPA==}
+  '@koromix/koffi-darwin-x64@3.5.0':
+    resolution: {integrity: sha512-Fni2JGhIkzg5Zd9+R18fMeoSxDn70JxIPebv+F+TiWitPg8k/aF4POH0XO1GCjOdc9IVkulcP+s9fpiH8Is1yQ==}
     cpu: [x64]
     os: [darwin]
 
-  '@koromix/koffi-freebsd-arm64@3.3.8':
-    resolution: {integrity: sha512-bpkvHfxUn5EqaHQO9k42lqO8+5t9aF8McgJyOsXx+vd/xicA0Zc0vP2kz0MjQu760ZdsR3WI4VFiNh2xHRP6Lw==}
+  '@koromix/koffi-freebsd-arm64@3.5.0':
+    resolution: {integrity: sha512-CiMrWyYIAFyxozCpGModg3ekxPp+K3H3SUXkDuRkyETEr5vLXJmG6T7aelU0B6XgAEq3z4o4WuL3A/2ehGDdIg==}
     cpu: [arm64]
     os: [freebsd]
 
-  '@koromix/koffi-freebsd-ia32@3.3.8':
-    resolution: {integrity: sha512-h2WI3Ofb+TioTqWDTMXPgtZ2LAghY2CPwZwMM3mZeGAzKygo9RxZ4PRGq8bvrdvinR4VN9ZK+H48m9GV3/u3mQ==}
+  '@koromix/koffi-freebsd-ia32@3.5.0':
+    resolution: {integrity: sha512-75N6YRf2Ha6QDFNuJjRl8/ZEKVUcnrbwqaN5owZBosWeCC0kT6OfdX73AG2CkN6NbRHRga4CqWjIOYW+MFJ2pA==}
     cpu: [ia32]
     os: [freebsd]
 
-  '@koromix/koffi-freebsd-x64@3.3.8':
-    resolution: {integrity: sha512-Z1VAr2CfWaHYfqJ1UlbZBH2IcPqZHilBSCgSqDmVhmyN/tSz5kSjaRfxcBGloJted3CCvsNFg8lOJiKkPiAUNQ==}
+  '@koromix/koffi-freebsd-x64@3.5.0':
+    resolution: {integrity: sha512-76B0IUhXCJQ20eN8xGUoQriPvum8tS2XIAp0XnWOF2JeJ9pj3qGFeF0wy4RS16IhUmojjwMz6KzLw44Gh8r6Pw==}
     cpu: [x64]
     os: [freebsd]
 
-  '@koromix/koffi-linux-arm64@3.3.8':
-    resolution: {integrity: sha512-7yknlwsy7X76+Qy7leuI+RTQfYHX1W8Uv+CFpyiMsdLnpaSCpNJDIpCr6/qnQzpLx93mRncB+VBBD2PB/IMX8g==}
+  '@koromix/koffi-linux-arm64@3.5.0':
+    resolution: {integrity: sha512-uZp7bpbzcoPz5dYD4dsAlcxDDA7FWUCKWQBCuUa2/jME/gOvkkAg44QtyNeg4/aHqJkuOdM+yjowVFU69o7Oig==}
     cpu: [arm64]
     os: [linux]
 
-  '@koromix/koffi-linux-arm@3.3.8':
-    resolution: {integrity: sha512-9c9IfIz5sFpzbuwV2HomSBWOakpbd9tJ3FChmE556KdPzw9iXrJoMT5JyzPnUe10Soag2NK6SMKrDafOsR6J2A==}
+  '@koromix/koffi-linux-arm@3.5.0':
+    resolution: {integrity: sha512-c+pVeVBz7fn0GcMBbjtwRz3ejCBzM9bLW0nBxHfypIY7jgOEPooDer4a/6lOsw8DpEQ1Oq4R0qNF4t8Ft5mUQg==}
     cpu: [arm]
     os: [linux]
 
-  '@koromix/koffi-linux-ia32@3.3.8':
-    resolution: {integrity: sha512-/AqDOcvQzeSDnwDsdqfJP2LjBgCX6CJZwSuYJc+YZCFFtUvsIDq9sRfSvyDy6xTC3HTkJKaT1SrrlE6Ji1aZCA==}
+  '@koromix/koffi-linux-ia32@3.5.0':
+    resolution: {integrity: sha512-ic8TLb5dFEWnMPjAG7WK3hjmUwVsH63bBn4rDJ85AGT9NTPDtYmzcmSuSa6GNrM+6X1CO5lDRpwcPh5kS0dykA==}
     cpu: [ia32]
     os: [linux]
 
-  '@koromix/koffi-linux-loong64@3.3.8':
-    resolution: {integrity: sha512-XgqxynMlKdcPZ5Hu0EyhFqfvEMcqm1RzLj8vbhRTtwV/GhrAMoToExzcF5uHXqiVL/EsWE1V/BmdrCfjlUsqtA==}
+  '@koromix/koffi-linux-loong64@3.5.0':
+    resolution: {integrity: sha512-KLx8Vceu9xneLOR79yRkkIPFNfNzmyAgSlmbgMvPyzyR7UaIp3ngHFjlbeAy7pGk/6h6Ujdo9cQdWtX2U4f6LA==}
     cpu: [loong64]
     os: [linux]
 
-  '@koromix/koffi-linux-ppc64@3.3.8':
-    resolution: {integrity: sha512-nzoG1pIu00cdwbMmQ+U4Tr1Xaej1L/XP39wG0nQMviDf/7tlZeM8i/yD1ggNHeSYao/CHcaJr0eW5IjmkfO10Q==}
+  '@koromix/koffi-linux-ppc64@3.5.0':
+    resolution: {integrity: sha512-bbmdfwn1jPJEXMZX6u7p7ZAdWgR3PzAsrQj5G/3qpWxQlw+huNjgz6mPNnPkBk5udubCr2WevIZChH5+doQ73g==}
     cpu: [ppc64]
     os: [linux]
 
-  '@koromix/koffi-linux-riscv64@3.3.8':
-    resolution: {integrity: sha512-i6CtjaydMXmhvUPz5gCCodgCBCQOA27Cs0mCTcodHzaJCmICqlmGr0y7ManHIeqTxzrDNIJERa0BFNBpoPpe4A==}
+  '@koromix/koffi-linux-riscv64@3.5.0':
+    resolution: {integrity: sha512-ld4vS+s+SBBOWTjP4iXagqv7HXAZESKX9wd6TWRnKirUoWDawPILJZZ9YyG2qxnbIxbWtcPdLVKkMSK678DQBg==}
     cpu: [riscv64]
     os: [linux]
 
-  '@koromix/koffi-linux-x64@3.3.8':
-    resolution: {integrity: sha512-0KyTCxjxzjdwCxTA8HdEFCLeJLZPQdOqpJQVvf2KJA8izmnDlM/g2NZd6jNJ4lwvuU8+R6fN7zW0OrwSM6pHzA==}
+  '@koromix/koffi-linux-x64@3.5.0':
+    resolution: {integrity: sha512-X7PbJvrqh9M6Z+lQsZB9Mr9YbOYlHVoUUdrS1wfXhAvXB3NYzPcqpoMHZMbdAbjoB8poW6/xCkZcOiPgjFEtNg==}
     cpu: [x64]
     os: [linux]
 
-  '@koromix/koffi-openbsd-arm64@3.3.8':
-    resolution: {integrity: sha512-HY1pfpsHrHL248y3TRg0FAa8MlSLuVMABkkieiKINqNvIWWvuMekZO/zQM+BtmgFQHXO+t/Hd0W55fzH/U2EYA==}
+  '@koromix/koffi-openbsd-arm64@3.5.0':
+    resolution: {integrity: sha512-0xdyotNdhLXLSuv17Vhn6ZzlTRkmvtyHlgVrt5+OscgCe+Ppf/lfBV14IGbXrv4HUteT5MrHAniVmx3ZSckAZA==}
     cpu: [arm64]
     os: [openbsd]
 
-  '@koromix/koffi-openbsd-ia32@3.3.8':
-    resolution: {integrity: sha512-745gBEJnFhO9N7mnRVRkd2NQnQGbBUKkEUsJcm2Di5KBkkTyfjf2BQSvzegJE+ab6gLnQ57ZEA0UwBBdS0MlrA==}
+  '@koromix/koffi-openbsd-ia32@3.5.0':
+    resolution: {integrity: sha512-vIpUqhFwLBtGD+O4/RRoSQeWXAM9bAdryJhjVwaGnUOFNZJpTaTOCRWmXE2xP+jPA7y7V23rzsiUXds36HuK6A==}
     cpu: [ia32]
     os: [openbsd]
 
-  '@koromix/koffi-openbsd-x64@3.3.8':
-    resolution: {integrity: sha512-bwcuk5PquAQGgR1DYAVrZwInSEeKuq0RXFylejAs5kQCJCBoyUOipkAJj4q4HYdOtCCxwqdrMm/+XwXrwtf3ZQ==}
+  '@koromix/koffi-openbsd-x64@3.5.0':
+    resolution: {integrity: sha512-poy+SQKuI2Fm52LNAJXvVoo39B6o3BIlUyQKewXinq1WEPorNgaJC1yDvupSSc752ZjV1v6XxBT3ezPlU8n58Q==}
     cpu: [x64]
     os: [openbsd]
 
-  '@koromix/koffi-win32-arm64@3.3.8':
-    resolution: {integrity: sha512-f43sCr9lxFIvkOEE0Br+Qr5+KH2XqRm/EAQgAflYprIsjCz4eBTPVwEjbuymyN/6iDEKyO7EDz/7xQgNiyvIyA==}
+  '@koromix/koffi-win32-arm64@3.5.0':
+    resolution: {integrity: sha512-Pnny5h5NiVdD1eIPsdUpaKKMJzYOjGjiSQ3pZM3GvR3TJYD+npGCQVJtxrTbwsD4o8c8AKt+YAZyZeiGxRpJdg==}
     cpu: [arm64]
     os: [win32]
 
-  '@koromix/koffi-win32-ia32@3.3.8':
-    resolution: {integrity: sha512-aBozU1HP1mWzanVAoo2fkJBLJsEVVs2b3/FbtqbotrgDFsBt8r71LNX+mKX7d4YASXMIAsUPG3iXBpNtk7+Y8Q==}
+  '@koromix/koffi-win32-ia32@3.5.0':
+    resolution: {integrity: sha512-0FvQaDyPa3IUk1odhFEspirPu/Pw9s+YbaRwqfjW1bllvWxahp0oeuLazJiY3wzNhF/hcgPGve/B3WezepxC1A==}
     cpu: [ia32]
     os: [win32]
 
-  '@koromix/koffi-win32-x64@3.3.8':
-    resolution: {integrity: sha512-Ef9XpIn/AfnZWMI1lvA6IOjCsTVRlako+BXosp4cRaLZZXkgjwiBVqYXXhqZix1G8e+27UAv97XBTmDEyfS7jA==}
+  '@koromix/koffi-win32-x64@3.5.0':
+    resolution: {integrity: sha512-eiQ6mC8nEPL9VzEk6PgvglH4CV/vEl0eSvkwGFg2XCTQeZ/9FpQBm5dB0kzCiiIfhfVdRrU4oHwi/AJRKHOUcg==}
     cpu: [x64]
     os: [win32]
 
@@ -2774,19 +2756,19 @@ packages:
   '@mixmark-io/domino@2.2.0':
     resolution: {integrity: sha512-Y28PR25bHXUg88kCV7nivXrP2Nj2RueZ3/l/jdx6J9f8J4nsEGcgX0Qe6lt7Pa+J79+kPiJU3LguR6O/6zrLOw==}
 
-  '@modelcontextprotocol/client@2.4.0':
-    resolution: {integrity: sha512-LgrD2OphHuG12vfKFKz6SOnq7bKHQmhGJIAYdD+MZBn2npHEyry6uD8zvktodtl5CQM85MO0anUyD9JwmUmxww==}
+  '@modelcontextprotocol/client@2.5.0':
+    resolution: {integrity: sha512-timRBD/kfCcYsLoo8IVonaNJmMx5HHBe74gpdCqShZwykkW9XyhUXbvO6M6Fq1KYrs3bOnJ8VKw36hji8lSscQ==}
     engines: {node: '>=20'}
 
-  '@modelcontextprotocol/core@2.4.0':
-    resolution: {integrity: sha512-z8QBKqdfXLPzkLQuG4xp8hrVEMm1PZ1IgxMN2sMbJiFiAKOWXnAzogXn2W4aqIBlP1ea6U5yiqVquvUNM1Cj6Q==}
+  '@modelcontextprotocol/core@2.5.0':
+    resolution: {integrity: sha512-rnEcZtyZm/TLb0jmeeHpq4vRGFqUWjwx/6Jrlp3Bd41xAIDD6V27h8E+551bI6NjRIBybN74dUA5rWdKlKeD4A==}
     engines: {node: '>=20'}
 
-  '@modelcontextprotocol/ext-apps@2.0.4':
-    resolution: {integrity: sha512-B+PcbuGiaf0e5I3uy4iO5tS3Abo+5w8JvZFzHMzQdq9yVwP836zJkw2+KCGOQ0r4TM1fuQi4JdnbuWjkS4aBvg==}
+  '@modelcontextprotocol/ext-apps@2.1.0':
+    resolution: {integrity: sha512-clOFd1i/9GfSacMDrmLZDWcFnQpIgUutCqwOx14j5dWq/UpaeIPrctHfG3rDBpSsuB6+1X0oszMG1/0Sc0GccA==}
     engines: {node: '>=20'}
     peerDependencies:
-      '@modelcontextprotocol/client': 2.4.0
+      '@modelcontextprotocol/client': 2.5.0
       '@modelcontextprotocol/core': ^2.0.0
       '@modelcontextprotocol/server': ^2.0.0
       react: ^17.0.0 || ^18.0.0 || ^19.0.0
@@ -2803,7 +2785,7 @@ packages:
   '@modelcontextprotocol/ext-tasks@0.2.2':
     resolution: {integrity: sha512-qpyxUGaameAdtFF09NVPhe82xo70kkED7Kel5c+jAfPTUAh/V5xzWjd9iRBIZFNhK+r9egGIFglDZh0kPbXeoA==}
     peerDependencies:
-      '@modelcontextprotocol/client': 2.4.0
+      '@modelcontextprotocol/client': 2.5.0
     peerDependenciesMeta:
       '@modelcontextprotocol/client':
         optional: true
@@ -2818,8 +2800,8 @@ packages:
       '@cfworker/json-schema':
         optional: true
 
-  '@modelcontextprotocol/server@2.4.0':
-    resolution: {integrity: sha512-rgR9yxSaAJ+bcsi/XroT/S2AfPiIWloXAnrdfYSCms9ivVju0ishu/wW0J21Ho6+ZOR1r7RyeRbjiRuF87ix5Q==}
+  '@modelcontextprotocol/server@2.5.0':
+    resolution: {integrity: sha512-+dFfxiExDbgLF9rvHgEHbgXUwtl2aGjHNcnPZpnlakm8CSqGj6a47tOJhHAvyk2dwiwZurvtszEtmfrfn3iI5g==}
     engines: {node: '>=20'}
 
   '@mymediset/sap-ai-provider@2.1.0':
@@ -3627,8 +3609,8 @@ packages:
   '@pinojs/redact@0.4.0':
     resolution: {integrity: sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg==}
 
-  '@playwright/test@1.65.1':
-    resolution: {integrity: sha512-y+NCIRm2LvY4slUVWvGh1nujJ8RF/hEisIsq2mtUPgdQC4L701bq5hZGMhrpeXjACvwvO9tj5dJqhvM6TP9lbw==}
+  '@playwright/test@1.66.0':
+    resolution: {integrity: sha512-P+EWb/ZNUIcVi5ohPAEZaNk1udV7Q+aW+AuQ4P2QKKOrU90AGjBL4TV0zZKNTON7KkEX6i7OQJisgwIqfozbAw==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -3662,35 +3644,6 @@ packages:
 
   '@protobufjs/utf8@1.1.2':
     resolution: {integrity: sha512-b1UQwcEZ4yCnMCD8DAL1VlbvBJE9/IX4FTIp7BG1xYpf29SLazLSrqUkj4w7Y5y7cCVP6E5tcqqcI0xemPkHug==}
-
-  '@redis/bloom@1.2.0':
-    resolution: {integrity: sha512-HG2DFjYKbpNmVXsa0keLHp/3leGJz1mjh09f2RLGGLQZzSHpkmZWuwJbAvo3QcRY8p80m5+ZdXZdYOSBLlp7Cg==}
-    peerDependencies:
-      '@redis/client': ^1.0.0
-
-  '@redis/client@1.6.1':
-    resolution: {integrity: sha512-/KCsg3xSlR+nCK8/8ZYSknYxvXHwubJrU82F3Lm1Fp6789VQ0/3RJKfsmRXjqfaTA++23CvC3hqmqe/2GEt6Kw==}
-    engines: {node: '>=14'}
-
-  '@redis/graph@1.1.1':
-    resolution: {integrity: sha512-FEMTcTHZozZciLRl6GiiIB4zGm5z5F3F6a6FZCyrfxdKOhFlGkiAqlexWMBzCi4DcRoyiOsuLfW+cjlGWyExOw==}
-    peerDependencies:
-      '@redis/client': ^1.0.0
-
-  '@redis/json@1.0.7':
-    resolution: {integrity: sha512-6UyXfjVaTBTJtKNG4/9Z8PSpKE6XgSyEb8iwaqDcy+uKrd/DGYHTWkUdnQDyzm727V7p21WUMhsqz5oy65kPcQ==}
-    peerDependencies:
-      '@redis/client': ^1.0.0
-
-  '@redis/search@1.2.0':
-    resolution: {integrity: sha512-tYoDBbtqOVigEDMAcTGsRlMycIIjwMCgD8eR2t0NANeQmgK/lvxNAvYyb6bZDD4frHRhIHkJu2TBRvB0ERkOmw==}
-    peerDependencies:
-      '@redis/client': ^1.0.0
-
-  '@redis/time-series@1.1.0':
-    resolution: {integrity: sha512-c1Q99M5ljsIuc4YdaCwfUEXsofakb9c8+Zse2qxTadu8TalLXuAESzLvFAvNVbkmSlvlzIQOLpBCmWI9wTOt+g==}
-    peerDependencies:
-      '@redis/client': ^1.0.0
 
   '@rolldown/pluginutils@1.0.0-rc.3':
     resolution: {integrity: sha512-eybk3TjzzzV97Dlj5c+XrBFW57eTNhzod66y9HrBlzJ6NsCrWCp/2kaPS3K9wJmurBC0Tdw4yPjXKZqlznim3Q==}
@@ -4106,7 +4059,7 @@ packages:
       '@cedar-policy/cedar-wasm': ^4.0.0
       '@cedar-policy/mcp-schema-generator-wasm': ^0.6.0
       '@google/genai': ^2.6.0
-      '@modelcontextprotocol/client': 2.4.0
+      '@modelcontextprotocol/client': 2.5.0
       '@opentelemetry/api': ^1.9.0
       '@opentelemetry/baggage-span-processor': ^0.5.0
       '@opentelemetry/exporter-metrics-otlp-http': ^0.221.0
@@ -4266,27 +4219,27 @@ packages:
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
 
-  '@tanstack/query-async-storage-persister@5.108.4':
-    resolution: {integrity: sha512-3OxWCRj+ix1dYmu+8LOfJvBNSWQuas7XfkkEPmWvIQJaYcg6+uXoybMWgokAd87h67B0uiZf2mPnXqP1tVdj+g==}
+  '@tanstack/query-async-storage-persister@5.108.7':
+    resolution: {integrity: sha512-NryoWcj0gOUXxBomRJnMD70IZTQJAJx1OQNZERyXjrh+Zbc/PsBM/NUFDlM4v1EvougRKGhfVRwQsaZs94LVLg==}
 
-  '@tanstack/query-core@5.108.4':
-    resolution: {integrity: sha512-2Ks5dlLWz4eXJrthOyG0qW3SLt3xx0RrQmAmN0rnmogiaaOYuWiAe6HAm9KE2b2v8nig+vraNz8fsfZ6fF6zFg==}
+  '@tanstack/query-core@5.108.7':
+    resolution: {integrity: sha512-xtKF9iDnfshAv9PCytGLAjt7CmZASPhDLa+7CacrrvvAo4ZEMyIlYxM0hcXHsWjoMzbLuPlqcgungQibpaDsyA==}
 
-  '@tanstack/query-persist-client-core@5.108.4':
-    resolution: {integrity: sha512-ZsATTbw5zRsbjobn2s24TA8v4WhPVz2X5X8d4F3ws+H3DmygPQx3JUOg4W8ym6RbLPd7JXgCzYTOaMlAbfcKXA==}
+  '@tanstack/query-persist-client-core@5.108.7':
+    resolution: {integrity: sha512-2vXYmIE4yOikIRlV0hBpApGdrjSV+LfbUw0nwzFpSGoP+yMUDDo1CfML9DrG332U6b5FQ+ymA/yQYLDiS0sBAg==}
 
-  '@tanstack/react-query-persist-client@5.108.4':
-    resolution: {integrity: sha512-q4C5sYcIH7JImZfL9fbhumwKFkHS51cEZWyGcuPTDPfwF74s3OQmoOzidkuu1ywmPr1EYqvrQiXPqyc0sh36cg==}
+  '@tanstack/react-query-persist-client@5.108.7':
+    resolution: {integrity: sha512-qPY5FyxRUIhaD284oSa8d722XYbohsKkkRXnodGs5H/+EmlJZSh74hDmI2gsbxVD5tkV5UcKnn9kDmXj/OHZlg==}
     peerDependencies:
-      '@tanstack/react-query': ^5.108.4
+      '@tanstack/react-query': ^5.108.7
       '@types/react': ^18 || ^19
       react: ^18 || ^19
     peerDependenciesMeta:
       '@types/react':
         optional: true
 
-  '@tanstack/react-query@5.108.4':
-    resolution: {integrity: sha512-GlTa94kfEKTVsbzXe58rFA3GZ0ZE7N1aFtbZAfOS3XxMv8YNn4C+8rsz40LorHLazdm5PsqCroWaYAR+ZkMXMQ==}
+  '@tanstack/react-query@5.108.7':
+    resolution: {integrity: sha512-vM3UWn7Q+0GYWrYl3ijwJMr6M77tbZfxNZjnsgT2yYAbr3D5jL7JqfLS/yWCICeAc3TWLCIvshTxH0i3+vqL5A==}
     peerDependencies:
       '@types/react': ^18 || ^19
       react: ^18 || ^19
@@ -4476,17 +4429,8 @@ packages:
   '@types/babel__traverse@7.28.0':
     resolution: {integrity: sha512-8PvcXf70gTDZBgt9ptxJ8elBeBjcLOAcOtoO/mPJjtji1+CdGbHgm77om1GrsPxsiE+uXIpNSK64UYaIwQXd4Q==}
 
-  '@types/body-parser@1.19.6':
-    resolution: {integrity: sha512-HLFeCYgz89uk22N5Qg3dvGvsv46B8GLvKKo1zKG4NybA8U2DiEO3w9lqGg29t/tfLRJpJ6iQxnVw4OnB7MoM9g==}
-
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
-
-  '@types/connect@3.4.38':
-    resolution: {integrity: sha512-K6uROf1LD88uDQqJCktA4yzL1YYAK6NgfsI0v/mTgyPKWsX1CnJ0XPSDhViejru1GcRkLWb8RlzFYJRqGUbaug==}
-
-  '@types/cors@2.8.19':
-    resolution: {integrity: sha512-mFNylyeyqN93lfe/9CSxOGREz8cpzAhH+E93xJ4xWQf62V8sQ/24reV2nyzUWM6H6Xji+GGHpkbLe7pVoUEskg==}
 
   '@types/d3-array@3.2.2':
     resolution: {integrity: sha512-hOLWVbm7uRza0BYXpIIW5pxfrKe0W+D5lrFiAEYR+pb6w3N2SwSMaJbXdUfSEv+dT4MfHBLtn5js0LAWaO6otw==}
@@ -4597,29 +4541,17 @@ packages:
   '@types/estree@1.0.9':
     resolution: {integrity: sha512-GhdPgy1el4/ImP05X05Uw4cw2/M93BCUmnEvWZNStlCzEKME4Fkk+YpoA5OiHNQmoS7Cafb8Xa3Pya8m1Qrzeg==}
 
-  '@types/express-serve-static-core@4.19.9':
-    resolution: {integrity: sha512-QP2ESEe/ImWY0HDwNAnK9PvEffUyhLTnWkk7KXzHfyeWAnlrDe1fN77bXl6ia8KT3wPlmA7t9/VPRpnf4Ex9sg==}
-
-  '@types/express@4.17.25':
-    resolution: {integrity: sha512-dVd04UKsfpINUnK0yBoYHDF3xu7xVH4BuDotC/xGuycx4CgbP48X/KF/586bcObxT0HENHXEU8Nqtu6NR+eKhw==}
-
   '@types/geojson@7946.0.16':
     resolution: {integrity: sha512-6C8nqWur3j98U6+lXDfTUWIfgvZU+EumvpHKcYjujKH7woYyLj2sUmff0tRhrqM7BohUw7Pz3ZB1jj2gW9Fvmg==}
 
   '@types/hast@3.0.5':
     resolution: {integrity: sha512-rp/ezSWaD1m44dPKICGhiskI13nVr7qTloFwDa/IYkhhf5nzwP+zIQcIJh3WIFSBOy/H1PzB40jPjMDksN4F+g==}
 
-  '@types/http-errors@2.0.5':
-    resolution: {integrity: sha512-r8Tayk8HJnX0FztbZN7oVqGccWgw98T/0neJphO91KkmOzug1KkofZURD4UaD5uH8AqcFLfdPErnBod0u71/qg==}
-
   '@types/json-schema@7.0.15':
     resolution: {integrity: sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA==}
 
   '@types/mdast@4.0.4':
     resolution: {integrity: sha512-kGaNbPh1k7AFzgpud/gMdvIm5xuECykRR+JnWKQno9TAXVa6WIVCGTPvYGekIDL4uwCZQSYbUxNBSb1aUo79oA==}
-
-  '@types/mime@1.3.5':
-    resolution: {integrity: sha512-/pyBZWSLD2n0dcHE3hq8s8ZvcETHtEuF+3E7XVt0Ig2nvsVQXdghHVcEkIWjy9A0wKfTn97a/PSDYohKIlnP/w==}
 
   '@types/ms@2.1.0':
     resolution: {integrity: sha512-GsCCIZDE/p3i96vtEqx+7dBUGXrc7zeSK3wwPHIaRThS+9OhWIXRqzs4d6k1SVU8g91DrNRWxWUGhp5KXQb2VA==}
@@ -4639,12 +4571,6 @@ packages:
   '@types/qrcode@1.5.6':
     resolution: {integrity: sha512-te7NQcV2BOvdj2b1hCAHzAoMNuj65kNBMz0KBaxM6c3VGBOhU0dURQKOtH8CFNI/dsKkwlv32p26qYQTWoB5bw==}
 
-  '@types/qs@6.15.1':
-    resolution: {integrity: sha512-GZHUBZR9hckSUhrxmp1nG6NwdpM9fCunJwyThLW1X3AyHgd9IlHb6VANpQQqDr2o/qQp6McZ3y/IA2rVzKzSbw==}
-
-  '@types/range-parser@1.2.7':
-    resolution: {integrity: sha512-hKormJbkJqzQGhziax5PItDUTMAM9uE2XXQmM37dyd4hVM+5aVl7oVxMVUiVQn2oCQFN/LKCZdvSM0pFRqbSmQ==}
-
   '@types/react-dom@19.3.0':
     resolution: {integrity: sha512-ZI7bU42mZXXKHn/qNLEw2IrbiINU7X5+vfgdixBHkCNpYWXjKgfQ/P+uyGb5CjOLB9UcnTeg3rylQtV2hym44Q==}
     peerDependencies:
@@ -4655,15 +4581,6 @@ packages:
 
   '@types/semver@7.8.0':
     resolution: {integrity: sha512-1mAINjtQCXXeLkJ9ehXkwOcBpqtLxiVtKhpUf83DdRNdQKV0iXZpaHYqRr7nj+wvxuJzoAmAwXI+sCNMv1CzLQ==}
-
-  '@types/send@0.17.6':
-    resolution: {integrity: sha512-Uqt8rPBE8SY0RK8JB1EzVOIZ32uqy8HwdxCnoCOsYrvnswqmFZ/k+9Ikidlk/ImhsdvBsloHbAlewb2IEBV/Og==}
-
-  '@types/send@1.2.1':
-    resolution: {integrity: sha512-arsCikDvlU99zl1g69TcAB3mzZPpxgw0UQnaHeC1Nwb015xp8bknZv5rIfri9xTOcMuaVgvabfIRA7PSZVuZIQ==}
-
-  '@types/serve-static@1.15.10':
-    resolution: {integrity: sha512-tRs1dB+g8Itk72rlSI2ZrW6vZg0YrLI81iQSTkMmOqnqCaNr/8Ek4VwWcN5vZgCYWbg/JJSGBlUaYGAOP73qBw==}
 
   '@types/ssh2@1.15.6':
     resolution: {integrity: sha512-oGdxhBqcRTwSTKFm+9EiKzkNVYRLEFkcW44lhguvBalGJbWfGnDt/ezwSUZc+SF9m9bMc3VyklNAtp7zICjS5w==}
@@ -4863,11 +4780,6 @@ packages:
   '@vitest/utils@4.1.12':
     resolution: {integrity: sha512-Q3awXrwOfEV+qc3WmO5ONyE0yO7Q1gQ9/oyHxGLZ/pl7N3NO/ZztqQwKLuwMkV+CA1JYSIeO3gkHnRDIo4AVaA==}
 
-  '@voltagent/a2a-server@2.0.3':
-    resolution: {integrity: sha512-nUBuIVx8rsV0x/GOfp3NyXhKYtcRBmlODlton9cDx7lO7OzzB6YTFrM3V0pEb+J9gTJ029Gf2GI6KTzSdgzLsg==}
-    peerDependencies:
-      '@voltagent/core': ^2.0.0
-
   '@voltagent/cli@0.1.21':
     resolution: {integrity: sha512-cOYSj9uOfxjk/4bkNC1tqBKbzVH6EFQaqULcLA+oVe4uklnXPVzR/NfmdomaxVGU7LK9C0vf4Af4RfPA7Ilhyw==}
     engines: {node: '>=20'}
@@ -4907,18 +4819,6 @@ packages:
   '@voltagent/logger@2.0.2':
     resolution: {integrity: sha512-WQKA257Sl+FEQKdIBay+b86jcBo1BzrE6V3XHuCEpDrml89Cu+itfuXwmWLcj6f2Mizr7DHWZgw1YOV2nTEezA==}
 
-  '@voltagent/mcp-server@2.2.0':
-    resolution: {integrity: sha512-N1Xtrnu8sLOjfPn4H/OJWk2bKf9ETrmw6kVfTEKJZx+q4WwxqJmtH4Advx4aBiP/ogjEVH0vBMi8qB9BrlFONg==}
-    peerDependencies:
-      '@voltagent/core': ^2.0.0
-      zod: ^3.25.0 || ^4.0.0
-
-  '@voltagent/resumable-streams@2.0.2':
-    resolution: {integrity: sha512-pQnS9iv3/9jNFrxATuZhEpX31oL89zhtDcgPmVxL9AMh1hsLkNgMoE9EuUupL2f4H40NfWtk/+7hugOI4VQDgQ==}
-    peerDependencies:
-      '@voltagent/core': ^2.0.0
-      ai: ^6.0.0
-
   '@voltagent/scorers@2.1.0':
     resolution: {integrity: sha512-jhfiqYdUXXqPAvRXzTYED5Q1Bv8gflhy6Te45PGHie6gV70ZbwCaHU8EeHHvdcl5HzSvPZlCOjMIlZ6bwqAkJQ==}
     peerDependencies:
@@ -4932,25 +4832,9 @@ packages:
   '@voltagent/sdk@2.0.3':
     resolution: {integrity: sha512-9kADUMdWOnrbrk0Ldke2jXLTUJEABsuV166JgS+WURorKVyy2t+ssK9qcsWtbMXZWMGifKTAgqgby8ect/MrBg==}
 
-  '@voltagent/server-core@2.1.20':
-    resolution: {integrity: sha512-ITumQPYiL+x5JdEaNKNIr08Qv/CgGsaI1EkNl/AlYljW2Hj7Zbv1yoeZbXzoyh+IapZGsM/uI9Kn+kqGxr116Q==}
-    peerDependencies:
-      '@voltagent/core': ^2.0.0
-      zod: ^3.25.0 || ^4.0.0
-
-  '@voltagent/server-hono@2.0.14':
-    resolution: {integrity: sha512-S/qGumW5ypYJEWLTRh3jc71ldRg68cUaqVnSwi6Man0qReJc69Iie18VRXRf1ct+RwUJxDMATGMSZ6yhqNW6CA==}
-    peerDependencies:
-      '@voltagent/core': ^2.0.0
-      zod: ^3.25.0 || ^4.0.0
-
   abbrev@5.0.0:
     resolution: {integrity: sha512-/XrFJgzQQQHpti1raDJC6m4ws6aNktmjBlhk8Fdlk7LwCEuDoieEJJY9OFHjfiFJFFRM2tK+Ky/IsfbbmlMu1w==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
-
-  accepts@1.3.8:
-    resolution: {integrity: sha512-PYAthTa2m2VKxuvSD3DPC/Gy+U+sOA1LAuT8mkmRuvw+NACSaeXEQ+NHcVF7rONl6qcaxV3Uuemwawk+7+SJLw==}
-    engines: {node: '>= 0.6'}
 
   accepts@2.0.0:
     resolution: {integrity: sha512-5cvg6CtKwfgdmVqY1WIiXKc3Q1bkRqGLi+2W/6ao+6Y7gu/RCwRuAhGEzh5B4KlszSuTLgZYuqFqo5bImjNKng==}
@@ -4992,14 +4876,8 @@ packages:
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
 
-  ai@6.0.336:
-    resolution: {integrity: sha512-QI/goioS6Y+chX/lyuiNb8zX0je9QVlV0rKH8KOeQ4Uv22AXeOM1awfHLp3LeMUWUWPiNcfPxnNox1su7W4sjQ==}
-    engines: {node: '>=18'}
-    peerDependencies:
-      zod: ^3.25.76 || ^4.1.8
-
-  ai@6.0.346:
-    resolution: {integrity: sha512-JuJViWfK3l86DWnunweLf15d1TI6luvsNcZXmRWhnm5Xs09ADMIMan+m+6aS3lfAd18xqoGhJm69P9VXH31y/Q==}
+  ai@6.0.347:
+    resolution: {integrity: sha512-ddiQrEs7SUFz69d6T5EN4lhWjTC9+lwY9ahKPhWSf9JE7QQ750Zd6ccy6aH00EpA0xpodUEYnooFjazm23BP2w==}
     engines: {node: '>=18'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -5047,9 +4925,6 @@ packages:
 
   aria-query@5.3.0:
     resolution: {integrity: sha512-b0P0sZPKtyu8HkeRAfCq0IfURZK+SuwMjY1UXGBU27wpAiTwQAIlq56IbIO+ytk/JjS1fMR14ee5WBBfKi5J6A==}
-
-  array-flatten@1.1.1:
-    resolution: {integrity: sha512-PCVAQswWemu6UdxsDFFX/+gVeYqKAod3D3UVm91jHwynguOwAvYPhx8nNlM++NqRcK6CxxpUafjmhIdKiHibqg==}
 
   asn1.js@5.4.1:
     resolution: {integrity: sha512-+I//4cYPccV8LdmBLiX8CYvf9Sp3vQsrqu2QNXRcrbiWvcx/UdlFiqUJJzxRQxgsZmvhXhn4cSKeSmoFjVdupA==}
@@ -5205,10 +5080,6 @@ packages:
 
   bn.js@4.12.5:
     resolution: {integrity: sha512-3aRg6/JxfffFD+OlOjOFR3Vo79l39ooBTFucxx+MT3dhCtzn3EmiUPQo+6/OZuI2jbXi3YKgmiTFBgChQMwIRQ==}
-
-  body-parser@1.20.9:
-    resolution: {integrity: sha512-FISIQxV5u91Y9gvuFq3q/tA/qTqLJn3AhRcEvyozyhJTh5OBFFtv827AdHU7Rbyct4r+Ba1/99oFa1Y3yuFsdw==}
-    engines: {node: '>= 0.8', npm: 1.2.8000 || >= 1.4.16}
 
   body-parser@2.4.0:
     resolution: {integrity: sha512-Ifk1KcLrxaGt1occQagQNFNNOqRt1LFuehEnHHzB8Z6cRgIxRU1TBaiIsUiCdA+gy5PL7Y1IX31DNKkRmxtXjQ==}
@@ -5385,10 +5256,6 @@ packages:
     resolution: {integrity: sha512-3Pe/CF1Nn94hyhIYpjtiLhdCoEoz0DqQ+988E9gmeEdQZlojxnOb74wctFyuwWQHzqyf9X7C7MG8juUpqBJT8w==}
     engines: {node: '>=0.8'}
 
-  cluster-key-slot@1.1.2:
-    resolution: {integrity: sha512-RMr0FhtfXemyinomL4hrWcYJxmX6deFdCxpJzhDttxgO1+bcCnkk+9drydLVDmAMG7NE6aN/fl4F7ucU/90gAA==}
-    engines: {node: '>=0.10.0'}
-
   color-convert@2.0.1:
     resolution: {integrity: sha512-RRECPsj7iu/xb5oKYcsFHSppFNnsj/52OVTRKb4zP5onXwVF3zVmmToNcOfGC+CRDpfK/U584fMg38ZHCaElKQ==}
     engines: {node: '>=7.0.0'}
@@ -5449,10 +5316,6 @@ packages:
     resolution: {integrity: sha512-N4oog6YJWbR9kGyXvS7jEykLDXIE2C0ILYqNBZBp9iwiJpoCBWYsuAdW6PPFn6w06jjnC+3JstVvWHO4cZqvRg==}
     engines: {node: '>=18'}
 
-  content-disposition@0.5.4:
-    resolution: {integrity: sha512-FveZTNuGw04cxlAiWbzi6zTAL/lhehaWbTtgluJh4/E95DqMwTmha3KZN1aAWA8cFIhHzMZUvLevkw5Rqk+tSQ==}
-    engines: {node: '>= 0.6'}
-
   content-disposition@1.1.0:
     resolution: {integrity: sha512-5jRCH9Z/+DRP7rkvY83B+yGIGX96OYdJmzngqnw2SBSxqCFPd0w2km3s5iawpGX8krnwSGmF0FW5Nhr0Hfai3g==}
     engines: {node: '>=18'}
@@ -5467,9 +5330,6 @@ packages:
 
   convert-source-map@2.0.0:
     resolution: {integrity: sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg==}
-
-  cookie-signature@1.0.7:
-    resolution: {integrity: sha512-NXdYc3dLr47pBkpUCHtKSwIOQXLVn8dZEuywboCOJY/osA0wFSLlSawr3KN8qXJEyX66FcONTH8EIlVuK0yyFA==}
 
   cookie-signature@1.2.2:
     resolution: {integrity: sha512-D76uU73ulSXrD1UXF4KE2TMxVVwhsnCgfAyTg9k8P6KGZjlXKrOLe4dJQKI3Bxi5wjesZoFXJWElNWBjPZMbhg==}
@@ -5690,14 +5550,6 @@ packages:
   dayjs@1.11.23:
     resolution: {integrity: sha512-QDTCU0M0MxR3hQfnlDJfwekQiaanm1ubOD231u73WBckQ/fsamwRLiE2GBz6D3a/xF1NgfiDLJjXBa1hYOYTtQ==}
 
-  debug@2.6.9:
-    resolution: {integrity: sha512-bC7ElrdJaJnPbAP+1EotYvqZsb3ecl5wi6Bfi6BJTUcNowp6cvspg0jXznRTKDjm/E7AdgFBVeAPVMNcKGsHMA==}
-    peerDependencies:
-      supports-color: '*'
-    peerDependenciesMeta:
-      supports-color:
-        optional: true
-
   debug@4.3.2:
     resolution: {integrity: sha512-mOp8wKcvj7XxC78zLgw/ZA+6TSgkoE2C/ienthhRD298T7UNwAg9diBpLRxC0mOezLl4B0xV7M0cCO6P/O0Xhw==}
     engines: {node: '>=6.0'}
@@ -5766,10 +5618,6 @@ packages:
   dequal@2.0.3:
     resolution: {integrity: sha512-0je+qPKHEMohvfRTCEo3CrPG6cAzAYgmzKyxRiYSSDkS6eGJdyVJm7WaYA5ECaAD9wLB2T4EEeymA5aFVcYXCA==}
     engines: {node: '>=6'}
-
-  destroy@1.2.0:
-    resolution: {integrity: sha512-2sJGJTaXIIaR1w4iJSNoN0hnMY7Gpc/n8D4qSCJw8QqFWXf7cuAgnEHxBpweaVcPevC2l3KpjYCx3NypQQgaJg==}
-    engines: {node: '>= 0.8', npm: 1.2.8000 || >= 1.4.16}
 
   detect-libc@2.1.2:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
@@ -5994,10 +5842,6 @@ packages:
     peerDependencies:
       express: '>= 4.11'
 
-  express@4.22.2:
-    resolution: {integrity: sha512-IuL+Elrou2ZvCFHs18/CIzy2Nzvo25nZ1/D2eIZlz7c+QUayAcYoiM2BthCjs+EBHVpjYjcuLDAiCWgeIX3X1Q==}
-    engines: {node: '>= 0.10.0'}
-
   express@5.2.1:
     resolution: {integrity: sha512-hIS4idWWai69NezIdRt2xFVofaF4j+6INOpJlVOLDO8zXGpUVEVzIYk12UUi2JzjEzWL3IOAxcTubgz9Po0yXw==}
     engines: {node: '>= 18'}
@@ -6017,8 +5861,8 @@ packages:
     resolution: {integrity: sha512-riYRHgdGy2MzV5yqahreP5RmPUFNSQqQvJo1NfJri+p3OjBE9x1wF4xx1Ibvr47AZEjHOsBUVSLl5ihaGkmEWg==}
     engines: {node: '>=18'}
 
-  fallow@3.56.0:
-    resolution: {integrity: sha512-Abd9zCIPpWCS0h98aJUTueWnzRl1bEtwyKPklSyQrRti/g2ZNwZlhIMgSaUBemYBlEtUMd5mR3lNg2sLNQPUoQ==}
+  fallow@3.58.0:
+    resolution: {integrity: sha512-vj1MjBVLC1wq2BYsxTMTV48JSvhgeWg7/0G9mk62YM3gXYquqXIm6kXiRFucKDhbA0bIMDN9iN8IK20Sj2zxlQ==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -6069,9 +5913,6 @@ packages:
     resolution: {integrity: sha512-7yAQpD2UMJzLi1Dqv7qFYnPbaPx7ZfFK6PiIxQ4PfkGPyNyl2Ugx+a/umUonmKqjhM4DnfbMvdX6otXq83soQQ==}
     engines: {node: ^12.20 || >= 14.13}
 
-  fetch-to-node@2.1.0:
-    resolution: {integrity: sha512-Wq05j6LE1GrWpT2t1YbCkyFY6xKRJq3hx/oRJdWEJpZlik3g25MmdJS6RFm49iiMJw6zpZuBOrgihOgy2jGyAA==}
-
   figlet@1.11.3:
     resolution: {integrity: sha512-7+OS4S6VjQXI2XRvfZlOdHhItd25lI0NgrR1j5UHfuyZfmMh44v65tMQUlb2bSriYGPCHAtGhuY5u23vqelvmg==}
     engines: {node: '>= 17.0.0'}
@@ -6087,10 +5928,6 @@ packages:
   fill-range@7.1.1:
     resolution: {integrity: sha512-YsGpe3WHLK8ZYi4tWDg2Jy3ebRz2rXowDxnld4bkQB00cc/1Zw9AWnC0i9ztDJitivtQvaI9KaLyKrc+hBW0yg==}
     engines: {node: '>=8'}
-
-  finalhandler@1.3.2:
-    resolution: {integrity: sha512-aA4RyPcd3badbdABGDuTXCMTtOneUCAYH/gxoYRTZlIJdF0YPWuGqiAsIrhNnnqdXGswYk6dGujem4w80UJFhg==}
-    engines: {node: '>= 0.8'}
 
   finalhandler@2.1.1:
     resolution: {integrity: sha512-S8KoZgRZN+a5rNwqTxlZZePjT/4cnm0ROV70LedRHZ0p8u9fRID0hJUZQpkKLzro8LfmC8sx23bY6tVNxv8pQA==}
@@ -6125,10 +5962,6 @@ packages:
 
   forwarded@0.2.0:
     resolution: {integrity: sha512-buRG0fpBtRHSTCOASe6hD258tEubFoRLb4ZNA6NxMVHNw2gOcwHo9wyablzMzOA5z9xA9L1KNjk/Nt6MT9aYow==}
-    engines: {node: '>= 0.6'}
-
-  fresh@0.5.2:
-    resolution: {integrity: sha512-zJ2mQYM18rEFOudeV4GShTGIQ7RbzA7ozbU9I/XBpm7kqgMywgmylMwXHxZJmkVoYkna9d2pVXVXPdYTP9ej8Q==}
     engines: {node: '>= 0.6'}
 
   fresh@2.0.0:
@@ -6166,10 +5999,6 @@ packages:
     resolution: {integrity: sha512-d2OI/dJJ3IIaeOz3c9jvr5j5G5beI5fQzbgilNiWhDKGwvJN9o10Qub70NkbF6PNJSUoNKZ77JKYGz0Fs4+9Lg==}
     engines: {node: '>=22'}
 
-  generic-pool@3.9.0:
-    resolution: {integrity: sha512-hymDOu5B53XvN4QT9dBmZxPX4CWhBPPLguTZ9MMFeFa/Kg0xWVfylOVNlJji/E7yTZWFd/q9GO5TxDLq156D7g==}
-    engines: {node: '>= 4'}
-
   gensync@1.0.0-beta.2:
     resolution: {integrity: sha512-3hN7NaskYvMDLQY55gnW3NQ+mesEAepTqlg+VEbj7zzqEMBVNhzcGYYeqFo/TlYz6eQiFcp1HcsCZO+nGgS8zg==}
     engines: {node: '>=6.9.0'}
@@ -6199,6 +6028,10 @@ packages:
   glob@14.0.8:
     resolution: {integrity: sha512-w68coPgTFGTQL94gtdcEn5pStLRCySYfa4ixIAjvGPBt5mAsLGc4idY61sWUiy8SO3EfZ10UPzAgcnSikzYh7g==}
     engines: {node: 18 || 20 || >=22}
+
+  glob@15.0.5:
+    resolution: {integrity: sha512-mjC33OaVpvGP6fgQfG4IC/NdDnC50EgW0mTvOqMdW43l8UW7tU5iSUEhR8YgZ3z8lEiCCJKVocWcTmQgpnLIzw==}
+    engines: {node: 20 || >=22}
 
   google-auth-library@10.9.1:
     resolution: {integrity: sha512-i1ydyHrqcIxXkWh/uBmVkzCvIuq5yiK2ATndIe5XxKholrG/MTYP9xGYka4sQhrbIAgGjL2B6NOE7rFaiF3fXw==}
@@ -6346,10 +6179,6 @@ packages:
   human-id@4.2.2:
     resolution: {integrity: sha512-Z+8unD6em/MJwyrkWQ2M3wygRGI1+MztbutiNwk1DCuEPXOZRWGjtcMPZYP1exY9iNZMhd7ZOSMQSo9WYtiQRw==}
     hasBin: true
-
-  iconv-lite@0.4.24:
-    resolution: {integrity: sha512-v3MXnZAcvnywkTUEZomIActle7RXXeedOR31wwl7VlyoXO4Qi9arvSenNQWne1TcRwhCL1HwLI21bEqdpj8/rA==}
-    engines: {node: '>=0.10.0'}
 
   iconv-lite@0.6.3:
     resolution: {integrity: sha512-4fCk79wshMdzMp2rH06qWrJE4iolqLhCUH+OiuIgU++RB0+94NlDL81atO7GX55uUKueo0txHNtvEyI6D7WdMw==}
@@ -6622,8 +6451,8 @@ packages:
     resolution: {integrity: sha512-dcS1ul+9tmeD95T+x28/ehLgd9mENa3LsvDTtzm3vyBEO7RPptvAD+t44WVXaUjTBRcrpFeFlC8WCruUR456hw==}
     engines: {node: '>=0.10.0'}
 
-  koffi@3.3.8:
-    resolution: {integrity: sha512-CTDlV3BDh8LFyCgv9vamD+5eu49HQ5wBetAJ9wxERAoAy6rfodahgo28tqhz010l2OGcZvrnBC6MOTyQUt4EIQ==}
+  koffi@3.5.0:
+    resolution: {integrity: sha512-1csUJlk/M0evwpzrppEldrjExoNW+MHDOIfiunvNaWNL6bi9TlQxE/eUjKDSfKrW8Wy3QHjILd+1hYLh1dM5Lw==}
 
   kuler@2.0.0:
     resolution: {integrity: sha512-Xq9nH7KlWZmXAtodXDDRE7vs6DU1gTU8zYDHDiWLSip45Egwq3plLHzPn27NgvzL2r1LMPC1vdqh98sQxtqj4A==}
@@ -6794,10 +6623,6 @@ packages:
   lru-cache@10.4.3:
     resolution: {integrity: sha512-JNAzZcXrCt42VGLuYz0zfAzDfAvJWW6AfYlDBQyDV5DClI2m5sAmK+OIO7s59XfsRsWHp02jAJrRadPRGTt6SQ==}
 
-  lru-cache@11.5.3:
-    resolution: {integrity: sha512-U4N8FgzmWxc8k1VH8Kr6lQg18U7Fjvby6wXHVRX/ZZ7IwWbRMgrRbP0Wrb5q5NVinryp4SQampHKdvtecItxUg==}
-    engines: {node: 20 || >=22}
-
   lru-cache@11.6.0:
     resolution: {integrity: sha512-YkzBl7mf6lJnQyG73hQg/cP4ScPVne3glI5MWlBRdHawpugolNHSQE6hQQ98JhSLldiMpC0JC38DUgZsKqXrDQ==}
     engines: {node: 20 || >=22}
@@ -6895,16 +6720,9 @@ packages:
   mdast-util-to-string@4.0.0:
     resolution: {integrity: sha512-0H44vDimn51F0YwvxSJSm0eCDOJTRlmN0R1yBh4HLj9wiV1Dn0QoXGbvFAWj2hSItVTlCmBF1hqKlIyUBVFLPg==}
 
-  media-typer@0.3.0:
-    resolution: {integrity: sha512-dq+qelQ9akHpcOl/gUVRTxVIOkAJ1wR3QAvb4RsVjS8oVoFjDGTc679wJYmUmknUF5HwMLOgb5O+a3KxfWapPQ==}
-    engines: {node: '>= 0.6'}
-
   media-typer@1.1.1:
     resolution: {integrity: sha512-yz3xRaG20c6/BOzvYoDaGtPmGscs7YivItZEEqe6GbwNfHuxu9YNmvnEkMzKldAGY4/80pRcQRZSEnhquk9XuQ==}
     engines: {node: '>= 0.8'}
-
-  merge-descriptors@1.0.3:
-    resolution: {integrity: sha512-gaNvAS7TZ897/rVaZ0nMtAyxNyi/pdbjbAwUpFQpN70GqnVfOiXpeUUMKRBmzXaSQ8DdTX4/0ms62r2K+hE6mQ==}
 
   merge-descriptors@2.0.0:
     resolution: {integrity: sha512-Snk314V5ayFLhp3fkUREub6WtjBfPdCPY1Ln8/8munuLuiYhsABgBVWsozAG+MWMbVEvcdcpbi9R7ww22l9Q3g==}
@@ -6917,10 +6735,6 @@ packages:
   mermaid@12.4.1:
     resolution: {integrity: sha512-8uCLCSeow+N6CrNzAB54lbNFipC1DOPXZeOTeSlfvJaNUohg0A9eebmJNxs4Ik/OyEDqmF2thvyCzkwkmNnTtg==}
     engines: {node: '>=22.12.0'}
-
-  methods@1.1.2:
-    resolution: {integrity: sha512-iclAHeNqNm68zFtnZ0e+1L2yUIdvzNoauKU4WBA3VvH/vPFieF7qfRlwUZU+DA9P9bPXIS90ulxoUoCH23sV2w==}
-    engines: {node: '>= 0.6'}
 
   micromark-core-commonmark@2.0.3:
     resolution: {integrity: sha512-RDBrHEMSxVFLg6xvnXmb1Ayr2WzLAWjeSATAoxwKYJV94TeNavgoIdA0a9ytzDSVzBy2YKFK+emCPOEibLeCrg==}
@@ -7026,11 +6840,6 @@ packages:
     resolution: {integrity: sha512-Lbgzdk0h4juoQ9fCKXW4by0UJqj+nOOrI9MJ1sSj4nI8aI2eo1qmvQEie4VD1glsS250n15LsWsYtCugiStS5A==}
     engines: {node: '>=18'}
 
-  mime@1.6.0:
-    resolution: {integrity: sha512-x0Vn8spI+wuJ1O6S7gnbaQg8Pxh4NNHb7KSINmEWKiPE4RKOplvijn+NkmYmmRgP68mc70j2EbeTFRsrswaQeg==}
-    engines: {node: '>=4'}
-    hasBin: true
-
   mimic-fn@2.1.0:
     resolution: {integrity: sha512-OqbOk5oEQeAZ8WXWydlu9HJjz9WVdEIvamMCcXmuqUYjTknH/sqsWvhQ3vgwKFRR1HpjvNBKQ37nbJgYzGqGcg==}
     engines: {node: '>=6'}
@@ -7044,6 +6853,10 @@ packages:
 
   minimatch@11.0.12:
     resolution: {integrity: sha512-dGyog28vhmnAFXZovYZ1g2HRZoWBXiVSkNSttBGkPU/1u33JN7ZX/iY+xsXbrDcTkkFfeG9kLrJ89IuHZvoxRg==}
+    engines: {node: 20 || >=22}
+
+  minimatch@11.0.13:
+    resolution: {integrity: sha512-TWcAlkmh2ownNpGJH476QHAIPg4OOf/tp1RsGS6xsvdc9xmrhRvImOZamqTrcW6z22e/DAuMnGwGPS0loIE88w==}
     engines: {node: 20 || >=22}
 
   minimist@1.2.8:
@@ -7094,9 +6907,6 @@ packages:
   moo@0.5.3:
     resolution: {integrity: sha512-m2fmM2dDm7GZQsY7KK2cme8agi+AAljILjQnof7p1ZMDe6dQ4bdnSMx0cPppudoeNv5hEFQirN6u+O4fDE0IWA==}
 
-  ms@2.0.0:
-    resolution: {integrity: sha512-Tpp60P6IUJDTuOq/5Z8cdskzJujfwqfOTkrwIwj7IRISpnkJnT6SyJ4PCPnGMoFjC9ddhal5KVIYtAt97ix05A==}
-
   ms@2.1.2:
     resolution: {integrity: sha512-sGkPx+VjMtmA6MX27oA4FBFELFCZZ4S4XqeGOXCv68tT+jb3vk/RyaKWP0PTKyWtmLSM0b+adUTEvbs1PEaH2w==}
 
@@ -7135,10 +6945,6 @@ packages:
   nearley@2.20.1:
     resolution: {integrity: sha512-+Mc8UaAebFzgV+KpI5n7DasuuQCHA89dmwm7JXw3TV43ukfNQ9DnBH3Mdb2g/I4Fdxc26pwimBWvjIw0UAILSQ==}
     hasBin: true
-
-  negotiator@0.6.3:
-    resolution: {integrity: sha512-+EUsqGPLsM+j/zdChZjsnX51g4XrHFOIXwfnCVPGlQk/k5giakcKsuxCObBRu6DSm9opw/O6slWbJdghQM4bBg==}
-    engines: {node: '>= 0.6'}
 
   negotiator@1.0.0:
     resolution: {integrity: sha512-8Ofs/AUQh8MaEcrlq5xOX0CQ9ypTF5dl78mjlMNfOK08fzpgTHQRQPBxcPlEtIw0yRpws+Zo/3r+5WRby7u3Gg==}
@@ -7301,9 +7107,6 @@ packages:
       zod:
         optional: true
 
-  openapi3-ts@4.6.0:
-    resolution: {integrity: sha512-a4sfn6L2sIShhtzJqmjGrARvxAW/3F2BJDdyRVvNF9VhAsZSh5hSyI3a9TNvmzBxXmq66nY5LNT5bQcBxYAZZg==}
-
   openurl@1.1.1:
     resolution: {integrity: sha512-d/gTkTb1i1GKz5k3XE3XFV/PxQ1k45zDqGP2OA7YhgsaLoqm6qRvARAZOFer1fcXritWlGBRCu/UgeS4HAnXAA==}
 
@@ -7387,8 +7190,9 @@ packages:
     resolution: {integrity: sha512-1pTbQqH1wIwMi/eleQ5leFTTCkzFsPcgXNjwOA8YGGW/W4/kHT3dssE7Z6NH+zuqNLOzOB0uaD61yl7cAcVhgg==}
     engines: {node: 18 || 20 || >=22}
 
-  path-to-regexp@0.1.13:
-    resolution: {integrity: sha512-A/AGNMFN3c8bOlvV9RreMdrv7jsmF9XIfDeCd87+I8RNg6s78BhJxMu69NEMHBSJFxKidViTEdruRwEk/WIKqA==}
+  path-scurry@4.1.2:
+    resolution: {integrity: sha512-oq4e9nNEdqaaFQVKfx2agcXj8kQbUq0R3dHXYuI5vOUfDKgCamsNKqvpeEaCTJa2MkYSvsfH9s2RH0CSIzoBug==}
+    engines: {node: 20 || >=22}
 
   path-to-regexp@8.4.2:
     resolution: {integrity: sha512-qRcuIdP69NPm4qbACK+aDogI5CBDMi1jKe0ry5rSQJz8JVLsC7jV8XpiJjGRLLol3N+R5ihGYcrPLTno6pAdBA==}
@@ -7473,13 +7277,13 @@ packages:
     resolution: {integrity: sha512-wQ0b/W4Fr01qtpHlqSqspcj3EhBvimsdh0KlHhH8HRZnMsEa0ea2fTULOXOS9ccQr3om+GcGRk4e+isrZWV8qQ==}
     engines: {node: '>=16.20.0'}
 
-  playwright-core@1.65.1:
-    resolution: {integrity: sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw==}
+  playwright-core@1.66.0:
+    resolution: {integrity: sha512-VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA==}
     engines: {node: '>=20'}
     hasBin: true
 
-  playwright@1.65.1:
-    resolution: {integrity: sha512-vJ1FuoOrNwOKHUIVEvSt3jT1L+wjjDpwhwIstKtfvTh8XIG4FG4bIFuvNdMxi81LGfAhUgUZleVFaOLY4RIUUw==}
+  playwright@1.66.0:
+    resolution: {integrity: sha512-GG19jftmeefQi14e+ovv4xQP+ZSZubqV7ZMcszvP27vE9Ke2SX/RlwmToHvq+IWCTZnidHuEWgdG3j8tqgwTfg==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -7606,17 +7410,9 @@ packages:
     resolution: {integrity: sha512-80WNmd9DA0tmZrw9qQa62GPPWfuXJknrmVmLcxvq4uZBdYqb1wYoKTmnlGUchvVWe0XiLupYkBoXVOxz3C8DYQ==}
     engines: {node: '>=0.12'}
 
-  range-parser@1.2.1:
-    resolution: {integrity: sha512-Hrgsx+orqoygnmhFbKaHE6c296J+HTAQXoxEF6gNupROmmGJRoyzfG3ccAveqCBrwr/2yxQ5BVd/GTl5agOwSg==}
-    engines: {node: '>= 0.6'}
-
   range-parser@1.3.0:
     resolution: {integrity: sha512-hek2mFQpPuI4E1BBKrSto+BU3e3x4xuarsbiwr3+lf7p44juvFMV0XFWQAP3xUyqXA4RrXLIoaSUGbSt056ZMw==}
     engines: {node: '>= 0.6'}
-
-  raw-body@2.5.3:
-    resolution: {integrity: sha512-s4VSOf6yN0rvbRZGxs8Om5CWj6seneMwK3oDb4lWDH0UPhWcxwOWw5+qk24bxq87szX1ydrwylIOp2uG1ojUpA==}
-    engines: {node: '>= 0.8'}
 
   raw-body@3.0.2:
     resolution: {integrity: sha512-K5zQjDllxWkf7Z5xJdV0/B0WTNqx6vxG70zJE4N0kBs4LovmEYWJzQGxC9bS9RAKu3bgM40lrd5zoLJ12MQ5BA==}
@@ -7662,9 +7458,6 @@ packages:
 
   real-require@1.0.0:
     resolution: {integrity: sha512-P4nbQYQfePJxRSmY+v/KINxVucm4NF3p3s7pJveMTtom52FR4YGltUQLB8idDXwDDWW+eYrWDFbuzUnjoWHF7g==}
-
-  redis@4.7.1:
-    resolution: {integrity: sha512-S1bJDnqLftzHXHP8JsT5II/CtHWQrASX5K96REjWjlmWKrviSOLWmM7QnRLstAWsu1VBBV1ffV6DzCvxNP0UJQ==}
 
   reflect-metadata@0.2.2:
     resolution: {integrity: sha512-urBwgfrvVP/eAyXx4hluJivBKzuEbSQs9rKWCrCkbSxNv8mxPcUZKeuoF3Uy4mJl3Lwprp6yy5/39VWigZ4K6Q==}
@@ -7717,9 +7510,6 @@ packages:
   restore-cursor@3.1.0:
     resolution: {integrity: sha512-l+sSefzHpj5qimhFSE5a8nufZYAM3sBSVMAPtYkmC+4EH2anSGaEMXSD0izRQbu9nfyQ9y5JrVmp7E8oZrUjvA==}
     engines: {node: '>=8'}
-
-  resumable-stream@2.2.12:
-    resolution: {integrity: sha512-e6boHekmb72MdWDn7vSV9kiuRb9K3CepcDj+3Z0NNhdAfld7uHbVU8+NKlHRf3LO2Chtj4cXuWL88StLg64eIw==}
 
   ret@0.1.15:
     resolution: {integrity: sha512-TTlYpa+OL+vMMNG24xSlQGEJ3B/RzEfUlLct7b5G/ytav+wPrplCpVMFuwzXbkecJrb6IYo1iFb0S9v37754mg==}
@@ -7808,17 +7598,9 @@ packages:
     engines: {node: '>=10'}
     hasBin: true
 
-  send@0.19.2:
-    resolution: {integrity: sha512-VMbMxbDeehAxpOtWJXlcUS5E8iXh6QmN+BkRX1GARS3wRaXEEgzCcB10gTQazO42tpNIya8xIyNx8fll1OFPrg==}
-    engines: {node: '>= 0.8.0'}
-
   send@1.2.1:
     resolution: {integrity: sha512-1gnZf7DFcoIcajTjTwjwuDjzuz4PPcY2StKPlsGAQ1+YH20IRVrBaXSWmdjowTJ6u8Rc01PoYOGHXfP1mYcZNQ==}
     engines: {node: '>= 18'}
-
-  serve-static@1.16.3:
-    resolution: {integrity: sha512-x0RTqQel6g5SY7Lg6ZreMmsOzncHFU7nhnRWkKgWuMTu5NN0DR5oruckMqRvacAN9d5w6ARnRBXl9xhDCgfMeA==}
-    engines: {node: '>= 0.8.0'}
 
   serve-static@2.2.1:
     resolution: {integrity: sha512-xRXBn0pPqQTVQiC8wyQrKs2MOlX24zQ0POGaj0kultvoOCstBQM5yvOhAVSUwOMjQtTvsPWoNCHfPGwaaQJhTw==}
@@ -8114,8 +7896,8 @@ packages:
     resolution: {integrity: sha512-o5sSPKEkg/DIQNmH43V0/uerLrpzVedkUh8tGNvaeXpfpuwjKenlSox/2O/BTlZUtEe+JG7s5YhEz608PlAHRA==}
     engines: {node: '>=0.6'}
 
-  tough-cookie@6.0.2:
-    resolution: {integrity: sha512-exgYmnmL/sJpR3upZfXG5PoatXQii55xAiXGXzY+sROLZ/Y+SLcp9PgJNI9Vz37HpQ74WvDcLT8eqm+kV3FzrA==}
+  tough-cookie@6.1.1:
+    resolution: {integrity: sha512-rc1lW5ADTz0l5vDXcz/9SU9ud2n5c3eNyDHOaQjf1Qxiu6F4s/DcyCDRsRQ1E2jrgxrS9ig3WhK50nZtuoQ0Dw==}
     engines: {node: '>=16'}
 
   tr46@0.0.3:
@@ -8156,8 +7938,8 @@ packages:
   tslib@2.8.1:
     resolution: {integrity: sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w==}
 
-  tsx@4.23.15:
-    resolution: {integrity: sha512-Yiex1Ovn8z2xPpOWckIiysV1SSyRMY9BkLF++q0yKiDxCqRhosKfMg3janKkiLBwZ5c/YryloKwGZcrEmtwxKw==}
+  tsx@4.23.16:
+    resolution: {integrity: sha512-AdAQF29QXfohymtFo7DAJVTfkiWrfPNVxlfs0vrS9Sly/FZfPBJRG308k51LNHY6lxPCdjIlxKwCGVY2kyqmKA==}
     engines: {node: '>=18.0.0'}
     hasBin: true
 
@@ -8186,10 +7968,6 @@ packages:
   type-fest@4.41.0:
     resolution: {integrity: sha512-TeTSQ6H5YHvpqVwBRcnLDCBnDOHWYu7IvGbHT6N8AOymcr9PJGjc1GTtiWZTYg0NCgYwvnYWEkVChQAr9bjfwA==}
     engines: {node: '>=16'}
-
-  type-is@1.6.18:
-    resolution: {integrity: sha512-TkRKr9sUTxEH8MdfuCSP7VizJyzRNMjj2J2do2Jr3Kym598JVdEksuzPQCnlFPW4ky9Q+iA+ma9BGm06XQBy8g==}
-    engines: {node: '>= 0.6'}
 
   type-is@2.1.0:
     resolution: {integrity: sha512-faYHw0anBbc/kWF3zFTEnxSFOAGUX9GFbOBthvDdLsIlEoWOFOtS0zgCiQYwIskL9iGXZL3kAXD8OoZ4GmMATA==}
@@ -8259,10 +8037,6 @@ packages:
 
   util-deprecate@1.0.2:
     resolution: {integrity: sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw==}
-
-  utils-merge@1.0.1:
-    resolution: {integrity: sha512-pMZTvIkT1d+TFGvDOqodOclx0QWkkgi6Tdoa8gC8ffGAAqz9pzPTZWAybbsHHoED/ztMtkv/VoYTYyShUn81hA==}
-    engines: {node: '>= 0.4.0'}
 
   uuid@11.1.1:
     resolution: {integrity: sha512-vIYxrBCC/N/K+Js3qSN88go7kIfNPssr/hHCesKCQNAjmgvYS2oqr69kIufEG+O4+PfezOH4EbIeHCfFov8ZgQ==}
@@ -8416,12 +8190,8 @@ packages:
     resolution: {integrity: sha512-sXcNcHOC51uPGF0P/D4NVtrkjSU2fNsm9iog4ZvZJsL3rjoDAzXZhkm2MWt1y+PUdggKAYVoMAIYcs78wJ51Cw==}
     engines: {node: '>=20'}
 
-  whatwg-url@17.3.0:
-    resolution: {integrity: sha512-KwOAJrpf+GTgBvcBQJcP38sMF0DsQKdwtG+TxM2pW44P6E5k0hDbWrDmyuJDIF0Uef0aQq0ZoJs+5oI+k8ddhg==}
-    engines: {node: ^22.14.0 || >=24.0.0}
-
-  whatwg-url@17.3.1:
-    resolution: {integrity: sha512-PjZzw+QY5MEyuQkR+i/QYIEUk7/27xBTibgmox/azhKrvn/UzcZrIIE3JvLl7KHCD3LmIvUmkbvdLlSbyLRbLw==}
+  whatwg-url@17.3.2:
+    resolution: {integrity: sha512-geKklwTwLAni5atRuPoIyfEM4UnKir8/tK6UuloFwdtsZzf/7AHzqlKg0CAuY+ofhevq26WEub66RWVn9TTAAg==}
     engines: {node: ^22.14.0 || >=24.0.0}
 
   whatwg-url@5.0.0:
@@ -8605,22 +8375,11 @@ ignoredOptionalDependencies:
 
 snapshots:
 
-  '@a2a-js/sdk@0.2.5(supports-color@7.2.0)':
-    dependencies:
-      '@types/cors': 2.8.19
-      '@types/express': 4.17.25
-      body-parser: 2.4.0(supports-color@7.2.0)
-      cors: 2.8.6
-      express: 4.22.2(supports-color@7.2.0)
-      uuid: 11.1.1
-    transitivePeerDependencies:
-      - supports-color
-
-  '@agentclientprotocol/sdk@2.9.1(@modelcontextprotocol/server@2.4.0)(zod@4.6.7)':
+  '@agentclientprotocol/sdk@2.15.0(@modelcontextprotocol/server@2.5.0)(zod@4.6.7)':
     dependencies:
       zod: 4.6.7
     optionalDependencies:
-      '@modelcontextprotocol/server': 2.4.0
+      '@modelcontextprotocol/server': 2.5.0
 
   '@ai-sdk/amazon-bedrock@3.0.125(zod@4.6.7)':
     dependencies:
@@ -8632,10 +8391,10 @@ snapshots:
       aws4fetch: 1.0.20
       zod: 4.6.7
 
-  '@ai-sdk/amazon-bedrock@4.0.225(zod@4.6.7)':
+  '@ai-sdk/amazon-bedrock@4.0.226(zod@4.6.7)':
     dependencies:
       '@ai-sdk/anthropic': 3.0.148(zod@4.6.7)
-      '@ai-sdk/openai': 3.0.148(zod@4.6.7)
+      '@ai-sdk/openai': 3.0.149(zod@4.6.7)
       '@ai-sdk/provider': 3.0.19
       '@ai-sdk/provider-utils': 4.0.69(zod@4.6.7)
       '@smithy/eventstream-codec': 4.4.14
@@ -8716,14 +8475,7 @@ snapshots:
       '@vercel/oidc': 3.2.0
       zod: 4.6.7
 
-  '@ai-sdk/gateway@3.0.241(zod@4.6.7)':
-    dependencies:
-      '@ai-sdk/provider': 3.0.19
-      '@ai-sdk/provider-utils': 4.0.67(zod@4.6.7)
-      '@vercel/oidc': 3.2.0
-      zod: 4.6.7
-
-  '@ai-sdk/gateway@3.0.251(zod@4.6.7)':
+  '@ai-sdk/gateway@3.0.252(zod@4.6.7)':
     dependencies:
       '@ai-sdk/provider': 3.0.19
       '@ai-sdk/provider-utils': 4.0.69(zod@4.6.7)
@@ -8748,13 +8500,7 @@ snapshots:
       '@ai-sdk/provider-utils': 3.0.35(zod@4.6.7)
       zod: 4.6.7
 
-  '@ai-sdk/google@3.0.149(zod@4.6.7)':
-    dependencies:
-      '@ai-sdk/provider': 3.0.19
-      '@ai-sdk/provider-utils': 4.0.67(zod@4.6.7)
-      zod: 4.6.7
-
-  '@ai-sdk/google@3.0.154(zod@4.6.7)':
+  '@ai-sdk/google@3.0.155(zod@4.6.7)':
     dependencies:
       '@ai-sdk/provider': 3.0.19
       '@ai-sdk/provider-utils': 4.0.69(zod@4.6.7)
@@ -8802,7 +8548,7 @@ snapshots:
       '@ai-sdk/provider-utils': 4.0.61(zod@4.6.7)
       zod: 4.6.7
 
-  '@ai-sdk/openai@3.0.148(zod@4.6.7)':
+  '@ai-sdk/openai@3.0.149(zod@4.6.7)':
     dependencies:
       '@ai-sdk/provider': 3.0.19
       '@ai-sdk/provider-utils': 4.0.69(zod@4.6.7)
@@ -8855,7 +8601,7 @@ snapshots:
     dependencies:
       '@ai-sdk/provider': 3.0.19
       '@standard-schema/spec': 1.1.0
-      eventsource-parser: 3.1.0
+      eventsource-parser: 3.1.1
       undici: 6.29.1
       zod: 4.6.7
 
@@ -8907,8 +8653,8 @@ snapshots:
   '@aihubmix/ai-sdk-provider@1.0.3(zod@4.6.7)':
     dependencies:
       '@ai-sdk/anthropic': 3.0.148(zod@4.6.7)
-      '@ai-sdk/google': 3.0.154(zod@4.6.7)
-      '@ai-sdk/openai': 3.0.148(zod@4.6.7)
+      '@ai-sdk/google': 3.0.155(zod@4.6.7)
+      '@ai-sdk/openai': 3.0.149(zod@4.6.7)
       '@ai-sdk/provider': 3.0.19
       '@ai-sdk/provider-utils': 4.0.69(zod@4.6.7)
       zod: 4.6.7
@@ -8918,44 +8664,44 @@ snapshots:
       package-manager-detector: 1.8.0
       tinyexec: 1.3.1
 
-  '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.345':
+  '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.346':
     optional: true
 
-  '@anthropic-ai/claude-agent-sdk-darwin-x64@0.3.345':
+  '@anthropic-ai/claude-agent-sdk-darwin-x64@0.3.346':
     optional: true
 
-  '@anthropic-ai/claude-agent-sdk-linux-arm64-musl@0.3.345':
+  '@anthropic-ai/claude-agent-sdk-linux-arm64-musl@0.3.346':
     optional: true
 
-  '@anthropic-ai/claude-agent-sdk-linux-arm64@0.3.345':
+  '@anthropic-ai/claude-agent-sdk-linux-arm64@0.3.346':
     optional: true
 
-  '@anthropic-ai/claude-agent-sdk-linux-x64-musl@0.3.345':
+  '@anthropic-ai/claude-agent-sdk-linux-x64-musl@0.3.346':
     optional: true
 
-  '@anthropic-ai/claude-agent-sdk-linux-x64@0.3.345':
+  '@anthropic-ai/claude-agent-sdk-linux-x64@0.3.346':
     optional: true
 
-  '@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.345':
+  '@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.346':
     optional: true
 
-  '@anthropic-ai/claude-agent-sdk-win32-x64@0.3.345':
+  '@anthropic-ai/claude-agent-sdk-win32-x64@0.3.346':
     optional: true
 
-  '@anthropic-ai/claude-agent-sdk@0.3.345(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7)':
+  '@anthropic-ai/claude-agent-sdk@0.3.346(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7)':
     dependencies:
       '@anthropic-ai/sdk': 0.122.0(zod@4.6.7)
       '@modelcontextprotocol/sdk': 1.32.2(supports-color@7.2.0)(zod@4.6.7)
       zod: 4.6.7
     optionalDependencies:
-      '@anthropic-ai/claude-agent-sdk-darwin-arm64': 0.3.345
-      '@anthropic-ai/claude-agent-sdk-darwin-x64': 0.3.345
-      '@anthropic-ai/claude-agent-sdk-linux-arm64': 0.3.345
-      '@anthropic-ai/claude-agent-sdk-linux-arm64-musl': 0.3.345
-      '@anthropic-ai/claude-agent-sdk-linux-x64': 0.3.345
-      '@anthropic-ai/claude-agent-sdk-linux-x64-musl': 0.3.345
-      '@anthropic-ai/claude-agent-sdk-win32-arm64': 0.3.345
-      '@anthropic-ai/claude-agent-sdk-win32-x64': 0.3.345
+      '@anthropic-ai/claude-agent-sdk-darwin-arm64': 0.3.346
+      '@anthropic-ai/claude-agent-sdk-darwin-x64': 0.3.346
+      '@anthropic-ai/claude-agent-sdk-linux-arm64': 0.3.346
+      '@anthropic-ai/claude-agent-sdk-linux-arm64-musl': 0.3.346
+      '@anthropic-ai/claude-agent-sdk-linux-x64': 0.3.346
+      '@anthropic-ai/claude-agent-sdk-linux-x64-musl': 0.3.346
+      '@anthropic-ai/claude-agent-sdk-win32-arm64': 0.3.346
+      '@anthropic-ai/claude-agent-sdk-win32-x64': 0.3.346
 
   '@anthropic-ai/sdk@0.122.0(zod@4.6.7)':
     dependencies:
@@ -9103,7 +8849,7 @@ snapshots:
     dependencies:
       '@aws-sdk/core': 3.981.1
       '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.40.0
+      '@smithy/core': 3.42.0
       '@smithy/types': 4.20.0
       tslib: 2.8.1
 
@@ -9119,7 +8865,7 @@ snapshots:
     dependencies:
       '@aws-sdk/core': 3.981.1
       '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.40.0
+      '@smithy/core': 3.42.0
       '@smithy/fetch-http-handler': 5.8.1
       '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.20.0
@@ -9146,7 +8892,7 @@ snapshots:
       '@aws-sdk/credential-provider-web-identity': 3.972.91
       '@aws-sdk/nested-clients': 3.998.4
       '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.40.0
+      '@smithy/core': 3.42.0
       '@smithy/credential-provider-imds': 4.5.2
       '@smithy/types': 4.20.0
       tslib: 2.8.1
@@ -9172,7 +8918,7 @@ snapshots:
       '@aws-sdk/core': 3.981.1
       '@aws-sdk/nested-clients': 3.998.4
       '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.40.0
+      '@smithy/core': 3.42.0
       '@smithy/types': 4.20.0
       tslib: 2.8.1
 
@@ -9217,7 +8963,7 @@ snapshots:
     dependencies:
       '@aws-sdk/core': 3.981.1
       '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.40.0
+      '@smithy/core': 3.42.0
       '@smithy/types': 4.20.0
       tslib: 2.8.1
 
@@ -9235,7 +8981,7 @@ snapshots:
       '@aws-sdk/nested-clients': 3.998.4
       '@aws-sdk/token-providers': 3.1175.0
       '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.40.0
+      '@smithy/core': 3.42.0
       '@smithy/types': 4.20.0
       tslib: 2.8.1
 
@@ -9254,7 +9000,7 @@ snapshots:
       '@aws-sdk/core': 3.981.1
       '@aws-sdk/nested-clients': 3.998.4
       '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.40.0
+      '@smithy/core': 3.42.0
       '@smithy/types': 4.20.0
       tslib: 2.8.1
 
@@ -9348,7 +9094,7 @@ snapshots:
       '@aws-sdk/core': 3.981.1
       '@aws-sdk/signature-v4-multi-region': 3.996.52
       '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.40.0
+      '@smithy/core': 3.42.0
       '@smithy/fetch-http-handler': 5.8.1
       '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.20.0
@@ -9384,7 +9130,7 @@ snapshots:
       '@aws-sdk/core': 3.981.1
       '@aws-sdk/nested-clients': 3.998.4
       '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.40.0
+      '@smithy/core': 3.42.0
       '@smithy/types': 4.20.0
       tslib: 2.8.1
 
@@ -9437,10 +9183,10 @@ snapshots:
 
   '@aws/lambda-invoke-store@0.3.0': {}
 
-  '@axe-core/playwright@4.14.1(playwright-core@1.65.1)':
+  '@axe-core/playwright@4.14.1(playwright-core@1.66.0)':
     dependencies:
       axe-core: 4.14.1
-      playwright-core: 1.65.1
+      playwright-core: 1.66.0
 
   '@babel/code-frame@7.29.7':
     dependencies:
@@ -9698,7 +9444,7 @@ snapshots:
     dependencies:
       '@changesets/types': 7.1.0
 
-  '@changesets/cli@3.1.0':
+  '@changesets/cli@3.2.0':
     dependencies:
       '@changesets/apply-release-plan': 8.2.0
       '@changesets/assemble-release-plan': 7.1.0
@@ -9711,7 +9457,7 @@ snapshots:
       '@changesets/read': 1.1.0
       '@changesets/should-skip-package': 1.0.1
       '@changesets/types': 7.1.0
-      '@changesets/write': 1.1.0
+      '@changesets/write': 1.1.1
       '@clack/prompts': 1.9.0
       '@manypkg/get-packages': 3.1.0
       '@pnpm/deps.graph-sequencer': 1100.0.1
@@ -9773,7 +9519,7 @@ snapshots:
 
   '@changesets/types@7.1.0': {}
 
-  '@changesets/write@1.1.0':
+  '@changesets/write@1.1.1':
     dependencies:
       '@changesets/format': 0.1.3
       '@changesets/types': 7.1.0
@@ -10002,28 +9748,28 @@ snapshots:
     optionalDependencies:
       '@noble/hashes': 2.5.0
 
-  '@fallow-cli/darwin-arm64@3.56.0':
+  '@fallow-cli/darwin-arm64@3.58.0':
     optional: true
 
-  '@fallow-cli/darwin-x64@3.56.0':
+  '@fallow-cli/darwin-x64@3.58.0':
     optional: true
 
-  '@fallow-cli/linux-arm64-gnu@3.56.0':
+  '@fallow-cli/linux-arm64-gnu@3.58.0':
     optional: true
 
-  '@fallow-cli/linux-arm64-musl@3.56.0':
+  '@fallow-cli/linux-arm64-musl@3.58.0':
     optional: true
 
-  '@fallow-cli/linux-x64-gnu@3.56.0':
+  '@fallow-cli/linux-x64-gnu@3.58.0':
     optional: true
 
-  '@fallow-cli/linux-x64-musl@3.56.0':
+  '@fallow-cli/linux-x64-musl@3.58.0':
     optional: true
 
-  '@fallow-cli/win32-arm64-msvc@3.56.0':
+  '@fallow-cli/win32-arm64-msvc@3.58.0':
     optional: true
 
-  '@fallow-cli/win32-x64-msvc@3.56.0':
+  '@fallow-cli/win32-x64-msvc@3.58.0':
     optional: true
 
   '@gar/promise-retry@1.0.3':
@@ -10031,7 +9777,7 @@ snapshots:
 
   '@github/copilot-sdk@1.0.34':
     dependencies:
-      koffi: 3.3.8
+      koffi: 3.5.0
       lossless-json: 4.3.3
       vscode-jsonrpc: 10.0.0
       zod: 4.6.7
@@ -10082,29 +9828,6 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@gitlab/gitlab-ai-provider@3.6.1(patch_hash=8ba9becd1c6602e2fc9c47ecfb30078d46ea16b3b2a84ef0952b6dbcb231c4b1)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)':
-    dependencies:
-      '@ai-sdk/provider': 3.0.19
-      '@ai-sdk/provider-utils': 4.0.69(zod@4.6.7)
-      '@anthropic-ai/sdk': 0.71.2(zod@4.6.7)
-      '@anycable/core': 0.9.2
-      graphql-request: 6.1.0(encoding@0.1.13)(graphql@16.14.2)
-      isomorphic-ws: 5.0.0(ws@8.23.2)
-      openai: 6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7)
-      socket.io-client: 4.8.3(supports-color@7.2.0)
-      vscode-jsonrpc: 8.2.1
-      zod: 4.6.7
-    transitivePeerDependencies:
-      - '@aws-sdk/credential-provider-node'
-      - '@smithy/hash-node'
-      - '@smithy/signature-v4'
-      - bufferutil
-      - encoding
-      - graphql
-      - supports-color
-      - utf-8-validate
-      - ws
-
   '@graphql-typed-document-node/core@3.2.0(graphql@16.14.2)':
     dependencies:
       graphql: 16.14.2
@@ -10133,10 +9856,6 @@ snapshots:
       - supports-color
 
   '@hono/node-server@2.1.11(hono@4.13.23)':
-    dependencies:
-      hono: 4.13.23
-
-  '@hono/swagger-ui@0.5.3(hono@4.13.23)':
     dependencies:
       hono: 4.13.23
 
@@ -10186,9 +9905,9 @@ snapshots:
 
   '@js-sdsl/ordered-map@4.4.2': {}
 
-  '@kontourai/bearing@0.2.0(playwright@1.65.1)':
+  '@kontourai/bearing@0.2.0(playwright@1.66.0)':
     dependencies:
-      '@kontourai/forage': 0.4.1(playwright@1.65.1)
+      '@kontourai/forage': 0.4.1(playwright@1.66.0)
       acorn: 8.17.0
       csv-parse: 7.0.2
       jsonc-parser: 3.3.1
@@ -10201,7 +9920,7 @@ snapshots:
 
   '@kontourai/console-core@0.4.0': {}
 
-  '@kontourai/console-server@1.1.0(@kontourai/flow-agents@11.4.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7))(supports-color@7.2.0)':
+  '@kontourai/console-server@1.1.0(@kontourai/flow-agents@11.5.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7))(supports-color@7.2.0)':
     dependencies:
       '@kontourai/console-core': 0.4.0
       '@kontourai/flow': 1.4.1(supports-color@7.2.0)
@@ -10209,14 +9928,14 @@ snapshots:
       '@kontourai/telemetry': 0.1.0
       jose: 6.2.19
     optionalDependencies:
-      '@kontourai/flow-agents': 11.4.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
+      '@kontourai/flow-agents': 11.5.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
     transitivePeerDependencies:
       - supports-color
 
   '@kontourai/console-ui@0.3.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@kontourai/console-core': 0.4.0
-      '@kontourai/ui': 1.20.1(react@19.3.1)
+      '@kontourai/ui': 1.21.0(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
@@ -10235,7 +9954,7 @@ snapshots:
 
   '@kontourai/corpus@0.8.1':
     dependencies:
-      '@modelcontextprotocol/server': 2.4.0
+      '@modelcontextprotocol/server': 2.5.0
       github-slugger: 2.0.0
       htmlparser2: 12.0.0
       marked: 18.1.3
@@ -10246,45 +9965,45 @@ snapshots:
       yaml: 2.9.1
       zod: 4.6.7
 
-  '@kontourai/datum@0.8.0(playwright@1.65.1)':
+  '@kontourai/datum@0.8.0(playwright@1.66.0)':
     dependencies:
-      '@kontourai/bearing': 0.2.0(playwright@1.65.1)
+      '@kontourai/bearing': 0.2.0(playwright@1.66.0)
     transitivePeerDependencies:
       - playwright
 
-  '@kontourai/datum@0.8.1(playwright@1.65.1)':
+  '@kontourai/datum@0.8.1(playwright@1.66.0)':
     dependencies:
-      '@kontourai/bearing': 0.2.0(playwright@1.65.1)
+      '@kontourai/bearing': 0.2.0(playwright@1.66.0)
     transitivePeerDependencies:
       - playwright
 
-  '@kontourai/dispatch@0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.65.1))(@kontourai/datum@0.8.0(playwright@1.65.1))':
+  '@kontourai/dispatch@0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(@kontourai/datum@0.8.0(playwright@1.66.0))':
     dependencies:
       '@kontourai/relay': 0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))
     optionalDependencies:
       '@ai-sdk/provider': 3.0.19
-      '@kontourai/bearing': 0.2.0(playwright@1.65.1)
-      '@kontourai/datum': 0.8.0(playwright@1.65.1)
+      '@kontourai/bearing': 0.2.0(playwright@1.66.0)
+      '@kontourai/datum': 0.8.0(playwright@1.66.0)
     transitivePeerDependencies:
       - '@anthropic-ai/sdk'
 
-  '@kontourai/dispatch@0.8.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.65.1))(@kontourai/datum@0.8.1(playwright@1.65.1))':
+  '@kontourai/dispatch@0.8.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(@kontourai/datum@0.8.1(playwright@1.66.0))':
     dependencies:
       '@kontourai/relay': 0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))
     optionalDependencies:
       '@ai-sdk/provider': 3.0.19
-      '@kontourai/bearing': 0.2.0(playwright@1.65.1)
-      '@kontourai/datum': 0.8.1(playwright@1.65.1)
+      '@kontourai/bearing': 0.2.0(playwright@1.66.0)
+      '@kontourai/datum': 0.8.1(playwright@1.66.0)
     transitivePeerDependencies:
       - '@anthropic-ai/sdk'
 
-  '@kontourai/dispatch@0.8.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@1.13.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.65.1))(@kontourai/datum@0.8.1(playwright@1.65.1))':
+  '@kontourai/dispatch@0.8.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@1.13.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(@kontourai/datum@0.8.1(playwright@1.66.0))':
     dependencies:
       '@kontourai/relay': 0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@1.13.0(zod@4.6.7))
     optionalDependencies:
       '@ai-sdk/provider': 3.0.19
-      '@kontourai/bearing': 0.2.0(playwright@1.65.1)
-      '@kontourai/datum': 0.8.1(playwright@1.65.1)
+      '@kontourai/bearing': 0.2.0(playwright@1.66.0)
+      '@kontourai/datum': 0.8.1(playwright@1.66.0)
     transitivePeerDependencies:
       - '@anthropic-ai/sdk'
 
@@ -10300,16 +10019,16 @@ snapshots:
       commander: 15.0.0
       zod: 4.6.7
 
-  '@kontourai/fieldwork@0.15.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)':
+  '@kontourai/fieldwork@0.15.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)':
     dependencies:
-      '@kontourai/datum': 0.8.0(playwright@1.65.1)
-      '@kontourai/dispatch': 0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.65.1))(@kontourai/datum@0.8.0(playwright@1.65.1))
-      '@kontourai/forage': 1.0.1(playwright@1.65.1)
-      '@kontourai/lookout': 0.8.7(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/relay@0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7)))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(typescript@7.0.2)
+      '@kontourai/datum': 0.8.0(playwright@1.66.0)
+      '@kontourai/dispatch': 0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(@kontourai/datum@0.8.0(playwright@1.66.0))
+      '@kontourai/forage': 1.0.1(playwright@1.66.0)
+      '@kontourai/lookout': 0.8.7(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/relay@0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7)))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(typescript@7.0.2)
       '@kontourai/relay': 0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))
       '@kontourai/surface': 4.4.1(supports-color@7.2.0)
       '@kontourai/survey': 8.2.0(supports-color@7.2.0)(typescript@7.0.2)
-      '@kontourai/traverse': 5.0.1(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/relay@0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7)))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(typescript@7.0.2)
+      '@kontourai/traverse': 5.0.1(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/relay@0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7)))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(typescript@7.0.2)
       zod: 4.6.7
     optionalDependencies:
       '@anthropic-ai/sdk': 0.122.0(zod@4.6.7)
@@ -10324,11 +10043,11 @@ snapshots:
       - supports-color
       - typescript
 
-  '@kontourai/flow-agents@11.4.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)':
+  '@kontourai/flow-agents@11.5.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)':
     dependencies:
       '@kontourai/conduit': 0.8.0
-      '@kontourai/datum': 0.8.1(playwright@1.65.1)
-      '@kontourai/dispatch': 0.8.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@1.13.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.65.1))(@kontourai/datum@0.8.1(playwright@1.65.1))
+      '@kontourai/datum': 0.8.1(playwright@1.66.0)
+      '@kontourai/dispatch': 0.8.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@1.13.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(@kontourai/datum@0.8.1(playwright@1.66.0))
       '@kontourai/ferry': 0.8.0
       '@kontourai/flow': 6.0.0(supports-color@7.2.0)
       '@kontourai/relay': 0.8.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@1.13.0(zod@4.6.7))
@@ -10336,8 +10055,9 @@ snapshots:
       '@kontourai/surface-knowledge': '@kontourai/surface@6.3.0(supports-color@7.2.0)'
       '@kontourai/survey': 9.0.0(supports-color@7.2.0)(typescript@7.0.2)
       '@kontourai/thread': 0.7.0
-      '@kontourai/traverse': 5.0.3(@anthropic-ai/sdk@1.13.0(zod@4.6.7))(@kontourai/relay@0.8.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@1.13.0(zod@4.6.7)))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(typescript@7.0.2)
+      '@kontourai/traverse': 5.0.3(@anthropic-ai/sdk@1.13.0(zod@4.6.7))(@kontourai/relay@0.8.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@1.13.0(zod@4.6.7)))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(typescript@7.0.2)
       esbuild: 0.28.2
+      yaml: 2.9.1
     optionalDependencies:
       '@anthropic-ai/sdk': 1.13.0(zod@4.6.7)
       neo4j-driver: 6.3.2
@@ -10371,19 +10091,19 @@ snapshots:
       - kerberos
       - supports-color
 
-  '@kontourai/forage@0.4.1(playwright@1.65.1)':
+  '@kontourai/forage@0.4.1(playwright@1.66.0)':
     optionalDependencies:
-      playwright: 1.65.1
+      playwright: 1.66.0
 
-  '@kontourai/forage@1.0.1(playwright@1.65.1)':
+  '@kontourai/forage@1.0.1(playwright@1.66.0)':
     optionalDependencies:
-      playwright: 1.65.1
+      playwright: 1.66.0
 
-  '@kontourai/lookout@0.8.7(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/relay@0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7)))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(typescript@7.0.2)':
+  '@kontourai/lookout@0.8.7(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/relay@0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7)))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(typescript@7.0.2)':
     dependencies:
-      '@kontourai/datum': 0.8.0(playwright@1.65.1)
-      '@kontourai/forage': 1.0.1(playwright@1.65.1)
-      '@kontourai/traverse': 5.0.1(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/relay@0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7)))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(typescript@7.0.2)
+      '@kontourai/datum': 0.8.0(playwright@1.66.0)
+      '@kontourai/forage': 1.0.1(playwright@1.66.0)
+      '@kontourai/traverse': 5.0.1(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/relay@0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7)))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(typescript@7.0.2)
     transitivePeerDependencies:
       - '@anthropic-ai/sdk'
       - '@google/genai'
@@ -10407,17 +10127,17 @@ snapshots:
     optionalDependencies:
       '@anthropic-ai/sdk': 1.13.0(zod@4.6.7)
 
-  '@kontourai/relay@0.8.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))':
-    dependencies:
-      '@ai-sdk/provider': 3.0.19
-    optionalDependencies:
-      '@anthropic-ai/sdk': 0.122.0(zod@4.6.7)
-
   '@kontourai/relay@0.8.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@1.13.0(zod@4.6.7))':
     dependencies:
       '@ai-sdk/provider': 3.0.19
     optionalDependencies:
       '@anthropic-ai/sdk': 1.13.0(zod@4.6.7)
+
+  '@kontourai/relay@0.9.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))':
+    dependencies:
+      '@ai-sdk/provider': 3.0.19
+    optionalDependencies:
+      '@anthropic-ai/sdk': 0.122.0(zod@4.6.7)
 
   '@kontourai/surface@1.3.1(supports-color@7.2.0)':
     optionalDependencies:
@@ -10447,7 +10167,7 @@ snapshots:
   '@kontourai/survey@8.2.0(supports-color@7.2.0)(typescript@7.0.2)':
     dependencies:
       '@kontourai/surface': 4.4.1(supports-color@7.2.0)
-      '@modelcontextprotocol/server': 2.4.0
+      '@modelcontextprotocol/server': 2.5.0
       zod: 4.6.7
     optionalDependencies:
       typescript: 7.0.2
@@ -10458,7 +10178,7 @@ snapshots:
   '@kontourai/survey@9.0.0(supports-color@7.2.0)(typescript@7.0.2)':
     dependencies:
       '@kontourai/surface': 6.3.0(supports-color@7.2.0)
-      '@modelcontextprotocol/server': 2.4.0
+      '@modelcontextprotocol/server': 2.5.0
       zod: 4.6.7
     optionalDependencies:
       typescript: 7.0.2
@@ -10474,9 +10194,9 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
-  '@kontourai/traverse@5.0.1(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/relay@0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7)))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(typescript@7.0.2)':
+  '@kontourai/traverse@5.0.1(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/relay@0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7)))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(typescript@7.0.2)':
     dependencies:
-      '@kontourai/forage': 1.0.1(playwright@1.65.1)
+      '@kontourai/forage': 1.0.1(playwright@1.66.0)
       linkedom: 0.18.13
       turndown: 7.2.4
     optionalDependencies:
@@ -10488,9 +10208,9 @@ snapshots:
       - canvas
       - playwright
 
-  '@kontourai/traverse@5.0.3(@anthropic-ai/sdk@1.13.0(zod@4.6.7))(@kontourai/relay@0.8.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@1.13.0(zod@4.6.7)))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(typescript@7.0.2)':
+  '@kontourai/traverse@5.0.3(@anthropic-ai/sdk@1.13.0(zod@4.6.7))(@kontourai/relay@0.8.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@1.13.0(zod@4.6.7)))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(typescript@7.0.2)':
     dependencies:
-      '@kontourai/forage': 1.0.1(playwright@1.65.1)
+      '@kontourai/forage': 1.0.1(playwright@1.66.0)
       linkedom: 0.18.13
       turndown: 7.2.4
     optionalDependencies:
@@ -10502,7 +10222,7 @@ snapshots:
       - canvas
       - playwright
 
-  '@kontourai/ui@1.20.1(react@19.3.1)':
+  '@kontourai/ui@1.21.0(react@19.3.1)':
     dependencies:
       react: 19.3.1
 
@@ -10524,64 +10244,64 @@ snapshots:
       - supports-color
       - zod
 
-  '@koromix/koffi-android-arm64@3.3.8':
+  '@koromix/koffi-android-arm64@3.5.0':
     optional: true
 
-  '@koromix/koffi-android-x64@3.3.8':
+  '@koromix/koffi-android-x64@3.5.0':
     optional: true
 
-  '@koromix/koffi-darwin-arm64@3.3.8':
+  '@koromix/koffi-darwin-arm64@3.5.0':
     optional: true
 
-  '@koromix/koffi-darwin-x64@3.3.8':
+  '@koromix/koffi-darwin-x64@3.5.0':
     optional: true
 
-  '@koromix/koffi-freebsd-arm64@3.3.8':
+  '@koromix/koffi-freebsd-arm64@3.5.0':
     optional: true
 
-  '@koromix/koffi-freebsd-ia32@3.3.8':
+  '@koromix/koffi-freebsd-ia32@3.5.0':
     optional: true
 
-  '@koromix/koffi-freebsd-x64@3.3.8':
+  '@koromix/koffi-freebsd-x64@3.5.0':
     optional: true
 
-  '@koromix/koffi-linux-arm64@3.3.8':
+  '@koromix/koffi-linux-arm64@3.5.0':
     optional: true
 
-  '@koromix/koffi-linux-arm@3.3.8':
+  '@koromix/koffi-linux-arm@3.5.0':
     optional: true
 
-  '@koromix/koffi-linux-ia32@3.3.8':
+  '@koromix/koffi-linux-ia32@3.5.0':
     optional: true
 
-  '@koromix/koffi-linux-loong64@3.3.8':
+  '@koromix/koffi-linux-loong64@3.5.0':
     optional: true
 
-  '@koromix/koffi-linux-ppc64@3.3.8':
+  '@koromix/koffi-linux-ppc64@3.5.0':
     optional: true
 
-  '@koromix/koffi-linux-riscv64@3.3.8':
+  '@koromix/koffi-linux-riscv64@3.5.0':
     optional: true
 
-  '@koromix/koffi-linux-x64@3.3.8':
+  '@koromix/koffi-linux-x64@3.5.0':
     optional: true
 
-  '@koromix/koffi-openbsd-arm64@3.3.8':
+  '@koromix/koffi-openbsd-arm64@3.5.0':
     optional: true
 
-  '@koromix/koffi-openbsd-ia32@3.3.8':
+  '@koromix/koffi-openbsd-ia32@3.5.0':
     optional: true
 
-  '@koromix/koffi-openbsd-x64@3.3.8':
+  '@koromix/koffi-openbsd-x64@3.5.0':
     optional: true
 
-  '@koromix/koffi-win32-arm64@3.3.8':
+  '@koromix/koffi-win32-arm64@3.5.0':
     optional: true
 
-  '@koromix/koffi-win32-ia32@3.3.8':
+  '@koromix/koffi-win32-ia32@3.5.0':
     optional: true
 
-  '@koromix/koffi-win32-x64@3.3.8':
+  '@koromix/koffi-win32-x64@3.5.0':
     optional: true
 
   '@levischuck/tiny-cbor@0.2.11': {}
@@ -10607,36 +10327,37 @@ snapshots:
 
   '@mixmark-io/domino@2.2.0': {}
 
-  '@modelcontextprotocol/client@2.4.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835)':
+  '@modelcontextprotocol/client@2.5.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835)':
     dependencies:
-      '@modelcontextprotocol/core': 2.4.0
+      '@modelcontextprotocol/core': 2.5.0
+      '@opentelemetry/api': 1.9.1
       cross-spawn: 7.1.2
       eventsource: 3.0.7
-      eventsource-parser: 3.1.0
+      eventsource-parser: 3.1.1
       jose: 6.3.1
       pkce-challenge: 5.0.1
       zod: 4.6.7
 
-  '@modelcontextprotocol/core@2.4.0':
+  '@modelcontextprotocol/core@2.5.0':
     dependencies:
       zod: 4.6.7
 
-  '@modelcontextprotocol/ext-apps@2.0.4(@modelcontextprotocol/client@2.4.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835))(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
+  '@modelcontextprotocol/ext-apps@2.1.0(@modelcontextprotocol/client@2.5.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835))(@modelcontextprotocol/core@2.5.0)(@modelcontextprotocol/server@2.5.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
     dependencies:
-      '@modelcontextprotocol/client': 2.4.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835)
-      '@modelcontextprotocol/core': 2.4.0
+      '@modelcontextprotocol/client': 2.5.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835)
+      '@modelcontextprotocol/core': 2.5.0
       '@standard-schema/spec': 1.1.0
       zod: 4.6.7
     optionalDependencies:
-      '@modelcontextprotocol/server': 2.4.0
+      '@modelcontextprotocol/server': 2.5.0
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@modelcontextprotocol/ext-tasks@0.2.2(@modelcontextprotocol/client@2.4.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835))':
+  '@modelcontextprotocol/ext-tasks@0.2.2(@modelcontextprotocol/client@2.5.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835))':
     dependencies:
       zod: 4.6.7
     optionalDependencies:
-      '@modelcontextprotocol/client': 2.4.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835)
+      '@modelcontextprotocol/client': 2.5.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835)
 
   '@modelcontextprotocol/sdk@1.32.2(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
@@ -10660,15 +10381,16 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@modelcontextprotocol/server@2.4.0':
+  '@modelcontextprotocol/server@2.5.0':
     dependencies:
-      '@modelcontextprotocol/core': 2.4.0
+      '@modelcontextprotocol/core': 2.5.0
+      '@opentelemetry/api': 1.9.1
       zod: 4.6.7
 
   '@mymediset/sap-ai-provider@2.1.0(ai@6.0.300(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)':
     dependencies:
       '@ai-sdk/provider': 3.0.19
-      '@ai-sdk/provider-utils': 4.0.67(zod@4.6.7)
+      '@ai-sdk/provider-utils': 4.0.69(zod@4.6.7)
       '@sap-ai-sdk/orchestration': 2.13.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
       ai: 6.0.300(zod@4.6.7)
       zod: 4.6.7
@@ -10677,12 +10399,12 @@ snapshots:
       - debug
       - supports-color
 
-  '@mymediset/sap-ai-provider@2.1.0(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)':
+  '@mymediset/sap-ai-provider@2.1.0(ai@6.0.347(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)':
     dependencies:
       '@ai-sdk/provider': 3.0.19
-      '@ai-sdk/provider-utils': 4.0.67(zod@4.6.7)
+      '@ai-sdk/provider-utils': 4.0.69(zod@4.6.7)
       '@sap-ai-sdk/orchestration': 2.13.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
-      ai: 6.0.346(zod@4.6.7)
+      ai: 6.0.347(zod@4.6.7)
       zod: 4.6.7
       zod-to-json-schema: 3.25.2(zod@4.6.7)
     transitivePeerDependencies:
@@ -11519,9 +11241,9 @@ snapshots:
 
   '@pinojs/redact@0.4.0': {}
 
-  '@playwright/test@1.65.1':
+  '@playwright/test@1.66.0':
     dependencies:
-      playwright: 1.65.1
+      playwright: 1.66.0
 
   '@pnpm/deps.graph-sequencer@1100.0.1': {}
 
@@ -11544,32 +11266,6 @@ snapshots:
   '@protobufjs/pool@1.1.0': {}
 
   '@protobufjs/utf8@1.1.2': {}
-
-  '@redis/bloom@1.2.0(@redis/client@1.6.1)':
-    dependencies:
-      '@redis/client': 1.6.1
-
-  '@redis/client@1.6.1':
-    dependencies:
-      cluster-key-slot: 1.1.2
-      generic-pool: 3.9.0
-      yallist: 4.0.0
-
-  '@redis/graph@1.1.1(@redis/client@1.6.1)':
-    dependencies:
-      '@redis/client': 1.6.1
-
-  '@redis/json@1.0.7(@redis/client@1.6.1)':
-    dependencies:
-      '@redis/client': 1.6.1
-
-  '@redis/search@1.2.0(@redis/client@1.6.1)':
-    dependencies:
-      '@redis/client': 1.6.1
-
-  '@redis/time-series@1.1.0(@redis/client@1.6.1)':
-    dependencies:
-      '@redis/client': 1.6.1
 
   '@rolldown/pluginutils@1.0.0-rc.3': {}
 
@@ -11894,7 +11590,7 @@ snapshots:
 
   '@smithy/credential-provider-imds@4.5.2':
     dependencies:
-      '@smithy/core': 3.40.0
+      '@smithy/core': 3.42.0
       '@smithy/types': 4.20.0
       tslib: 2.8.1
 
@@ -11929,7 +11625,7 @@ snapshots:
 
   '@smithy/signature-v4@5.7.5':
     dependencies:
-      '@smithy/core': 3.40.0
+      '@smithy/core': 3.42.0
       '@smithy/types': 4.20.0
       tslib: 2.8.1
 
@@ -11989,12 +11685,12 @@ snapshots:
       openai: 6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7)
       turndown: 7.2.4
 
-  '@strands-agents/sdk@1.28.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@aws-sdk/client-s3@3.1189.0)(@cedar-policy/cedar-wasm@4.15.0)(@modelcontextprotocol/client@2.4.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835))(@opentelemetry/api@1.9.1)(@opentelemetry/exporter-metrics-otlp-http@0.221.0(@opentelemetry/api@1.9.1))(@opentelemetry/exporter-trace-otlp-http@0.221.0(@opentelemetry/api@1.9.1))(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.1(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@smithy/types@4.21.0)(express@5.2.1(supports-color@7.2.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(turndown@7.2.4)(zod@4.6.7)':
+  '@strands-agents/sdk@1.28.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@aws-sdk/client-s3@3.1189.0)(@cedar-policy/cedar-wasm@4.15.0)(@modelcontextprotocol/client@2.5.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835))(@opentelemetry/api@1.9.1)(@opentelemetry/exporter-metrics-otlp-http@0.221.0(@opentelemetry/api@1.9.1))(@opentelemetry/exporter-trace-otlp-http@0.221.0(@opentelemetry/api@1.9.1))(@opentelemetry/resources@2.12.1(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.1(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@smithy/types@4.21.0)(express@5.2.1(supports-color@7.2.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(turndown@7.2.4)(zod@4.6.7)':
     dependencies:
       '@aws-sdk/client-bedrock-runtime': 3.1189.0
       '@aws-sdk/credential-provider-node': 3.972.102
-      '@modelcontextprotocol/client': 2.4.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835)
-      '@modelcontextprotocol/ext-tasks': 0.2.2(@modelcontextprotocol/client@2.4.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835))
+      '@modelcontextprotocol/client': 2.5.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835)
+      '@modelcontextprotocol/ext-tasks': 0.2.2(@modelcontextprotocol/client@2.5.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835))
       '@opentelemetry/api': 1.9.1
       '@smithy/core': 3.42.0
       '@smithy/fetch-http-handler': 5.8.1
@@ -12080,35 +11776,35 @@ snapshots:
       '@tailwindcss/oxide-win32-arm64-msvc': 4.3.5
       '@tailwindcss/oxide-win32-x64-msvc': 4.3.5
 
-  '@tailwindcss/vite@4.3.5(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1))':
+  '@tailwindcss/vite@4.3.5(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))':
     dependencies:
       '@tailwindcss/node': 4.3.5
       '@tailwindcss/oxide': 4.3.5
       tailwindcss: 4.3.5
-      vite: 7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1)
+      vite: 7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1)
 
-  '@tanstack/query-async-storage-persister@5.108.4':
+  '@tanstack/query-async-storage-persister@5.108.7':
     dependencies:
-      '@tanstack/query-core': 5.108.4
-      '@tanstack/query-persist-client-core': 5.108.4
+      '@tanstack/query-core': 5.108.7
+      '@tanstack/query-persist-client-core': 5.108.7
 
-  '@tanstack/query-core@5.108.4': {}
+  '@tanstack/query-core@5.108.7': {}
 
-  '@tanstack/query-persist-client-core@5.108.4':
+  '@tanstack/query-persist-client-core@5.108.7':
     dependencies:
-      '@tanstack/query-core': 5.108.4
+      '@tanstack/query-core': 5.108.7
 
-  '@tanstack/react-query-persist-client@5.108.4(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1)':
+  '@tanstack/react-query-persist-client@5.108.7(@tanstack/react-query@5.108.7(@types/react@19.3.3)(react@19.3.1))(@types/react@19.3.3)(react@19.3.1)':
     dependencies:
-      '@tanstack/query-persist-client-core': 5.108.4
-      '@tanstack/react-query': 5.108.4(@types/react@19.3.3)(react@19.3.1)
+      '@tanstack/query-persist-client-core': 5.108.7
+      '@tanstack/react-query': 5.108.7(@types/react@19.3.3)(react@19.3.1)
       react: 19.3.1
     optionalDependencies:
       '@types/react': 19.3.3
 
-  '@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1)':
+  '@tanstack/react-query@5.108.7(@types/react@19.3.3)(react@19.3.1)':
     dependencies:
-      '@tanstack/query-core': 5.108.4
+      '@tanstack/query-core': 5.108.7
       react: 19.3.1
     optionalDependencies:
       '@types/react': 19.3.3
@@ -12259,23 +11955,10 @@ snapshots:
     dependencies:
       '@babel/types': 7.29.7
 
-  '@types/body-parser@1.19.6':
-    dependencies:
-      '@types/connect': 3.4.38
-      '@types/node': 26.6.12
-
   '@types/chai@5.2.3':
     dependencies:
       '@types/deep-eql': 4.0.2
       assertion-error: 2.0.1
-
-  '@types/connect@3.4.38':
-    dependencies:
-      '@types/node': 26.6.12
-
-  '@types/cors@2.8.19':
-    dependencies:
-      '@types/node': 26.6.12
 
   '@types/d3-array@3.2.2': {}
 
@@ -12410,35 +12093,17 @@ snapshots:
 
   '@types/estree@1.0.9': {}
 
-  '@types/express-serve-static-core@4.19.9':
-    dependencies:
-      '@types/node': 26.6.12
-      '@types/qs': 6.15.1
-      '@types/range-parser': 1.2.7
-      '@types/send': 1.2.1
-
-  '@types/express@4.17.25':
-    dependencies:
-      '@types/body-parser': 1.19.6
-      '@types/express-serve-static-core': 4.19.9
-      '@types/qs': 6.15.1
-      '@types/serve-static': 1.15.10
-
   '@types/geojson@7946.0.16': {}
 
   '@types/hast@3.0.5':
     dependencies:
       '@types/unist': 3.0.3
 
-  '@types/http-errors@2.0.5': {}
-
   '@types/json-schema@7.0.15': {}
 
   '@types/mdast@4.0.4':
     dependencies:
       '@types/unist': 3.0.3
-
-  '@types/mime@1.3.5': {}
 
   '@types/ms@2.1.0': {}
 
@@ -12464,10 +12129,6 @@ snapshots:
     dependencies:
       '@types/node': 26.6.12
 
-  '@types/qs@6.15.1': {}
-
-  '@types/range-parser@1.2.7': {}
-
   '@types/react-dom@19.3.0(@types/react@19.3.3)':
     dependencies:
       '@types/react': 19.3.3
@@ -12477,21 +12138,6 @@ snapshots:
       csstype: 3.2.3
 
   '@types/semver@7.8.0': {}
-
-  '@types/send@0.17.6':
-    dependencies:
-      '@types/mime': 1.3.5
-      '@types/node': 26.6.12
-
-  '@types/send@1.2.1':
-    dependencies:
-      '@types/node': 26.6.12
-
-  '@types/serve-static@1.15.10':
-    dependencies:
-      '@types/http-errors': 2.0.5
-      '@types/node': 26.6.12
-      '@types/send': 0.17.6
 
   '@types/ssh2@1.15.6':
     dependencies:
@@ -12587,7 +12233,7 @@ snapshots:
 
   '@vercel/oidc@3.2.0': {}
 
-  '@vitejs/plugin-react@5.2.0(supports-color@7.2.0)(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1))':
+  '@vitejs/plugin-react@5.2.0(supports-color@7.2.0)(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))':
     dependencies:
       '@babel/core': 7.29.7(supports-color@7.2.0)
       '@babel/plugin-transform-react-jsx-self': 7.29.7(@babel/core@7.29.7(supports-color@7.2.0))
@@ -12595,7 +12241,7 @@ snapshots:
       '@rolldown/pluginutils': 1.0.0-rc.3
       '@types/babel__core': 7.20.5
       react-refresh: 0.18.0
-      vite: 7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1)
+      vite: 7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1)
     transitivePeerDependencies:
       - supports-color
 
@@ -12611,7 +12257,7 @@ snapshots:
       obug: 2.1.4
       std-env: 4.2.0
       tinyrainbow: 3.1.1
-      vitest: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))
 
   '@vitest/expect@4.1.12':
     dependencies:
@@ -12622,13 +12268,13 @@ snapshots:
       chai: 6.2.2
       tinyrainbow: 3.1.1
 
-  '@vitest/mocker@4.1.12(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1))':
+  '@vitest/mocker@4.1.12(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))':
     dependencies:
       '@vitest/spy': 4.1.12
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
-      vite: 7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1)
+      vite: 7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1)
 
   '@vitest/pretty-format@4.1.12':
     dependencies:
@@ -12654,20 +12300,11 @@ snapshots:
       convert-source-map: 2.0.0
       tinyrainbow: 3.1.1
 
-  '@voltagent/a2a-server@2.0.3(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(supports-color@7.2.0)':
+  '@voltagent/cli@0.1.21(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@types/node@26.6.12)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(@voltagent/scorers@2.1.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.347(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.347(zod@4.6.7))(ws@8.23.2)(zod@4.6.7))(ai@6.0.347(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)':
     dependencies:
-      '@a2a-js/sdk': 0.2.5(supports-color@7.2.0)
-      '@voltagent/core': 2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
+      '@voltagent/evals': 2.0.5(@voltagent/scorers@2.1.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.347(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.347(zod@4.6.7))(ws@8.23.2)(zod@4.6.7))(@voltagent/sdk@2.0.3(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.347(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))
       '@voltagent/internal': 1.0.3
-      zod: 4.6.7
-    transitivePeerDependencies:
-      - supports-color
-
-  '@voltagent/cli@0.1.21(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@types/node@26.6.12)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(@voltagent/scorers@2.1.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.346(zod@4.6.7))(ws@8.23.2)(zod@4.6.7))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)':
-    dependencies:
-      '@voltagent/evals': 2.0.5(@voltagent/scorers@2.1.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.346(zod@4.6.7))(ws@8.23.2)(zod@4.6.7))(@voltagent/sdk@2.0.3(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))
-      '@voltagent/internal': 1.0.3
-      '@voltagent/sdk': 2.0.3(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
+      '@voltagent/sdk': 2.0.3(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.347(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
       adm-zip: 0.6.1
       boxen: 5.1.2
       bundle-require: 5.1.0(esbuild@0.25.12)
@@ -12716,7 +12353,7 @@ snapshots:
       '@ai-sdk/cohere': 3.0.49(zod@4.6.7)
       '@ai-sdk/deepinfra': 2.0.66(zod@4.6.7)
       '@ai-sdk/gateway': 3.0.157(zod@4.6.7)
-      '@ai-sdk/google': 3.0.149(zod@4.6.7)
+      '@ai-sdk/google': 3.0.155(zod@4.6.7)
       '@ai-sdk/google-vertex': 3.0.170(supports-color@7.2.0)(zod@4.6.7)
       '@ai-sdk/groq': 3.0.53(zod@4.6.7)
       '@ai-sdk/mistral': 3.0.51(zod@4.6.7)
@@ -12752,7 +12389,7 @@ snapshots:
       ts-pattern: 5.9.0
       type-fest: 4.41.0
       uuid: 11.1.1
-      workers-ai-provider: 3.3.1(@ai-sdk/anthropic@3.0.143(zod@4.6.7))(@ai-sdk/google@3.0.149(zod@4.6.7))(@ai-sdk/openai@3.0.88(zod@4.6.7))(@ai-sdk/provider@3.0.18)(ai@6.0.300(zod@4.6.7))
+      workers-ai-provider: 3.3.1(@ai-sdk/anthropic@3.0.143(zod@4.6.7))(@ai-sdk/google@3.0.155(zod@4.6.7))(@ai-sdk/openai@3.0.88(zod@4.6.7))(@ai-sdk/provider@3.0.18)(ai@6.0.300(zod@4.6.7))
       zod: 4.6.7
       zod-from-json-schema: 0.5.6
       zod-from-json-schema-v3: zod-from-json-schema@0.5.6
@@ -12772,7 +12409,7 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)':
+  '@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.347(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)':
     dependencies:
       '@ai-sdk/amazon-bedrock': 3.0.125(zod@4.6.7)
       '@ai-sdk/anthropic': 3.0.143(zod@4.6.7)
@@ -12781,7 +12418,7 @@ snapshots:
       '@ai-sdk/cohere': 3.0.49(zod@4.6.7)
       '@ai-sdk/deepinfra': 2.0.66(zod@4.6.7)
       '@ai-sdk/gateway': 3.0.217(zod@4.6.7)
-      '@ai-sdk/google': 3.0.149(zod@4.6.7)
+      '@ai-sdk/google': 3.0.155(zod@4.6.7)
       '@ai-sdk/google-vertex': 3.0.170(supports-color@7.2.0)(zod@4.6.7)
       '@ai-sdk/groq': 3.0.53(zod@4.6.7)
       '@ai-sdk/mistral': 3.0.51(zod@4.6.7)
@@ -12795,7 +12432,7 @@ snapshots:
       '@aihubmix/ai-sdk-provider': 1.0.3(zod@4.6.7)
       '@gitlab/gitlab-ai-provider': 3.6.1(patch_hash=8ba9becd1c6602e2fc9c47ecfb30078d46ea16b3b2a84ef0952b6dbcb231c4b1)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)
       '@modelcontextprotocol/sdk': 1.32.2(supports-color@7.2.0)(zod@4.6.7)
-      '@mymediset/sap-ai-provider': 2.1.0(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
+      '@mymediset/sap-ai-provider': 2.1.0(ai@6.0.347(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
       '@opentelemetry/api': 1.9.1
       '@opentelemetry/api-logs': 0.219.0
       '@opentelemetry/context-async-hooks': 2.12.0(@opentelemetry/api@1.9.1)
@@ -12809,7 +12446,7 @@ snapshots:
       '@opentelemetry/sdk-trace-node': 2.12.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/semantic-conventions': 1.43.0
       '@voltagent/internal': 1.0.3
-      ai: 6.0.346(zod@4.6.7)
+      ai: 6.0.347(zod@4.6.7)
       fast-glob: 3.3.3
       gray-matter: 4.0.3
       micromatch: 4.0.8
@@ -12817,7 +12454,7 @@ snapshots:
       ts-pattern: 5.9.0
       type-fest: 4.41.0
       uuid: 11.1.1
-      workers-ai-provider: 3.3.1(@ai-sdk/anthropic@3.0.143(zod@4.6.7))(@ai-sdk/google@3.0.149(zod@4.6.7))(@ai-sdk/openai@3.0.130(zod@4.6.7))(@ai-sdk/provider@3.0.19)(ai@6.0.346(zod@4.6.7))
+      workers-ai-provider: 3.3.1(@ai-sdk/anthropic@3.0.143(zod@4.6.7))(@ai-sdk/google@3.0.155(zod@4.6.7))(@ai-sdk/openai@3.0.130(zod@4.6.7))(@ai-sdk/provider@3.0.19)(ai@6.0.347(zod@4.6.7))
       zod: 4.6.7
       zod-from-json-schema: 0.5.6
       zod-from-json-schema-v3: zod-from-json-schema@0.5.6
@@ -12837,76 +12474,11 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)':
-    dependencies:
-      '@ai-sdk/amazon-bedrock': 3.0.125(zod@4.6.7)
-      '@ai-sdk/anthropic': 3.0.143(zod@4.6.7)
-      '@ai-sdk/azure': 3.0.93(zod@4.6.7)
-      '@ai-sdk/cerebras': 2.0.68(zod@4.6.7)
-      '@ai-sdk/cohere': 3.0.49(zod@4.6.7)
-      '@ai-sdk/deepinfra': 2.0.66(zod@4.6.7)
-      '@ai-sdk/gateway': 3.0.217(zod@4.6.7)
-      '@ai-sdk/google': 3.0.149(zod@4.6.7)
-      '@ai-sdk/google-vertex': 3.0.170(supports-color@7.2.0)(zod@4.6.7)
-      '@ai-sdk/groq': 3.0.53(zod@4.6.7)
-      '@ai-sdk/mistral': 3.0.51(zod@4.6.7)
-      '@ai-sdk/openai': 3.0.130(zod@4.6.7)
-      '@ai-sdk/openai-compatible': 2.0.94(zod@4.6.7)
-      '@ai-sdk/perplexity': 3.0.47(zod@4.6.7)
-      '@ai-sdk/provider-utils': 4.0.69(zod@4.6.7)
-      '@ai-sdk/togetherai': 2.0.67(zod@4.6.7)
-      '@ai-sdk/vercel': 2.0.64(zod@4.6.7)
-      '@ai-sdk/xai': 3.0.111(zod@4.6.7)
-      '@aihubmix/ai-sdk-provider': 1.0.3(zod@4.6.7)
-      '@gitlab/gitlab-ai-provider': 3.6.1(patch_hash=8ba9becd1c6602e2fc9c47ecfb30078d46ea16b3b2a84ef0952b6dbcb231c4b1)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)
-      '@modelcontextprotocol/sdk': 1.32.2(supports-color@7.2.0)(zod@4.6.7)
-      '@mymediset/sap-ai-provider': 2.1.0(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
-      '@opentelemetry/api': 1.9.1
-      '@opentelemetry/api-logs': 0.219.0
-      '@opentelemetry/context-async-hooks': 2.12.0(@opentelemetry/api@1.9.1)
-      '@opentelemetry/core': 2.12.0(@opentelemetry/api@1.9.1)
-      '@opentelemetry/exporter-logs-otlp-http': 0.219.0(@opentelemetry/api@1.9.1)
-      '@opentelemetry/exporter-trace-otlp-http': 0.219.0(@opentelemetry/api@1.9.1)
-      '@opentelemetry/otlp-transformer': 0.219.0(@opentelemetry/api@1.9.1)
-      '@opentelemetry/resources': 2.12.1(@opentelemetry/api@1.9.1)
-      '@opentelemetry/sdk-logs': 0.219.0(@opentelemetry/api@1.9.1)
-      '@opentelemetry/sdk-trace-base': 2.12.0(@opentelemetry/api@1.9.1)
-      '@opentelemetry/sdk-trace-node': 2.12.0(@opentelemetry/api@1.9.1)
-      '@opentelemetry/semantic-conventions': 1.43.0
-      '@voltagent/internal': 1.0.3
-      ai: 6.0.346(zod@4.6.7)
-      fast-glob: 3.3.3
-      gray-matter: 4.0.3
-      micromatch: 4.0.8
-      ollama-ai-provider-v2: 1.5.5(zod@4.6.7)
-      ts-pattern: 5.9.0
-      type-fest: 4.41.0
-      uuid: 11.1.1
-      workers-ai-provider: 3.3.1(@ai-sdk/anthropic@3.0.143(zod@4.6.7))(@ai-sdk/google@3.0.149(zod@4.6.7))(@ai-sdk/openai@3.0.130(zod@4.6.7))(@ai-sdk/provider@3.0.19)(ai@6.0.346(zod@4.6.7))
-      zod: 4.6.7
-      zod-from-json-schema: 0.5.6
-      zod-from-json-schema-v3: zod-from-json-schema@0.5.6
-    optionalDependencies:
-      '@voltagent/logger': 2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0)
-    transitivePeerDependencies:
-      - '@ai-sdk/provider'
-      - '@aws-sdk/credential-provider-node'
-      - '@cfworker/json-schema'
-      - '@smithy/hash-node'
-      - '@smithy/signature-v4'
-      - bufferutil
-      - debug
-      - encoding
-      - graphql
-      - supports-color
-      - utf-8-validate
-      - ws
-
-  '@voltagent/evals@2.0.5(@voltagent/scorers@2.1.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.346(zod@4.6.7))(ws@8.23.2)(zod@4.6.7))(@voltagent/sdk@2.0.3(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))':
+  '@voltagent/evals@2.0.5(@voltagent/scorers@2.1.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.347(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.347(zod@4.6.7))(ws@8.23.2)(zod@4.6.7))(@voltagent/sdk@2.0.3(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.347(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))':
     dependencies:
       '@voltagent/internal': 1.0.3
-      '@voltagent/scorers': 2.1.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.346(zod@4.6.7))(ws@8.23.2)(zod@4.6.7)
-      '@voltagent/sdk': 2.0.3(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
+      '@voltagent/scorers': 2.1.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.347(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.347(zod@4.6.7))(ws@8.23.2)(zod@4.6.7)
+      '@voltagent/sdk': 2.0.3(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.347(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
 
   '@voltagent/internal@1.0.3':
     dependencies:
@@ -12925,41 +12497,23 @@ snapshots:
       - '@opentelemetry/api'
       - supports-color
 
-  '@voltagent/mcp-server@2.2.0(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)':
+  '@voltagent/scorers@2.1.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.347(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.347(zod@4.6.7))(ws@8.23.2)(zod@4.6.7)':
     dependencies:
-      '@modelcontextprotocol/sdk': 1.32.2(supports-color@7.2.0)(zod@4.6.7)
-      '@voltagent/core': 2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
-      '@voltagent/internal': 1.0.3
-      zod: 4.6.7
-    transitivePeerDependencies:
-      - '@cfworker/json-schema'
-      - supports-color
-
-  '@voltagent/resumable-streams@2.0.2(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.346(zod@4.6.7))':
-    dependencies:
-      '@voltagent/core': 2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
-      '@voltagent/internal': 1.0.3
-      ai: 6.0.346(zod@4.6.7)
-      redis: 4.7.1
-      resumable-stream: 2.2.12
-
-  '@voltagent/scorers@2.1.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.346(zod@4.6.7))(ws@8.23.2)(zod@4.6.7)':
-    dependencies:
-      '@voltagent/core': 2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
+      '@voltagent/core': 2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.347(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
       '@voltagent/internal': 1.0.3
       autoevals: 0.6.2(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7)
       zod: 4.6.7
     optionalDependencies:
-      ai: 6.0.346(zod@4.6.7)
+      ai: 6.0.347(zod@4.6.7)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-node'
       - '@smithy/hash-node'
       - '@smithy/signature-v4'
       - ws
 
-  '@voltagent/sdk@2.0.3(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)':
+  '@voltagent/sdk@2.0.3(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.347(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)':
     dependencies:
-      '@voltagent/core': 2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
+      '@voltagent/core': 2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.347(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
       '@voltagent/internal': 1.0.3
     transitivePeerDependencies:
       - '@ai-sdk/provider'
@@ -12979,50 +12533,7 @@ snapshots:
       - ws
       - zod
 
-  '@voltagent/server-core@2.1.20(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)':
-    dependencies:
-      '@modelcontextprotocol/sdk': 1.32.2(supports-color@7.2.0)(zod@4.6.7)
-      '@voltagent/core': 2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
-      '@voltagent/internal': 1.0.3
-      ai: 6.0.336(zod@4.6.7)
-      jsonwebtoken: 9.0.3
-      ws: 8.23.2
-      zod: 4.6.7
-      zod-from-json-schema: 0.5.6
-      zod-from-json-schema-v3: zod-from-json-schema@0.5.6
-    transitivePeerDependencies:
-      - '@cfworker/json-schema'
-      - bufferutil
-      - supports-color
-      - utf-8-validate
-
-  '@voltagent/server-hono@2.0.14(patch_hash=1ed9acb7ad00289d710ebe5f24822fef3f189794d80d8ec34469405808622ce5)(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.346(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)':
-    dependencies:
-      '@hono/node-server': 2.1.11(hono@4.13.23)
-      '@hono/swagger-ui': 0.5.3(hono@4.13.23)
-      '@voltagent/a2a-server': 2.0.3(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(supports-color@7.2.0)
-      '@voltagent/core': 2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
-      '@voltagent/internal': 1.0.3
-      '@voltagent/mcp-server': 2.2.0(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)
-      '@voltagent/resumable-streams': 2.0.2(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.346(zod@4.6.7))
-      '@voltagent/server-core': 2.1.20(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.69(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.346(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)
-      fetch-to-node: 2.1.0
-      hono: 4.13.23
-      openapi3-ts: 4.6.0
-      zod: 4.6.7
-    transitivePeerDependencies:
-      - '@cfworker/json-schema'
-      - ai
-      - bufferutil
-      - supports-color
-      - utf-8-validate
-
   abbrev@5.0.0: {}
-
-  accepts@1.3.8:
-    dependencies:
-      mime-types: 2.1.35
-      negotiator: 0.6.3
 
   accepts@2.0.0:
     dependencies:
@@ -13059,17 +12570,9 @@ snapshots:
       '@opentelemetry/api': 1.9.1
       zod: 4.6.7
 
-  ai@6.0.336(zod@4.6.7):
+  ai@6.0.347(zod@4.6.7):
     dependencies:
-      '@ai-sdk/gateway': 3.0.241(zod@4.6.7)
-      '@ai-sdk/provider': 3.0.19
-      '@ai-sdk/provider-utils': 4.0.67(zod@4.6.7)
-      '@opentelemetry/api': 1.9.1
-      zod: 4.6.7
-
-  ai@6.0.346(zod@4.6.7):
-    dependencies:
-      '@ai-sdk/gateway': 3.0.251(zod@4.6.7)
+      '@ai-sdk/gateway': 3.0.252(zod@4.6.7)
       '@ai-sdk/provider': 3.0.19
       '@ai-sdk/provider-utils': 4.0.69(zod@4.6.7)
       '@opentelemetry/api': 1.9.1
@@ -13118,8 +12621,6 @@ snapshots:
   aria-query@5.3.0:
     dependencies:
       dequal: 2.0.3
-
-  array-flatten@1.1.1: {}
 
   asn1.js@5.4.1:
     dependencies:
@@ -13243,7 +12744,7 @@ snapshots:
       pg: 8.23.1
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      vitest: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
@@ -13270,23 +12771,6 @@ snapshots:
       readable-stream: 3.6.2
 
   bn.js@4.12.5: {}
-
-  body-parser@1.20.9(supports-color@7.2.0):
-    dependencies:
-      bytes: 3.1.2
-      content-type: 1.0.5
-      debug: 2.6.9(supports-color@7.2.0)
-      depd: 2.0.0
-      destroy: 1.2.0
-      http-errors: 2.0.1
-      iconv-lite: 0.4.24
-      on-finished: 2.4.1
-      qs: 6.16.1
-      raw-body: 2.5.3
-      type-is: 1.6.18
-      unpipe: 1.0.0
-    transitivePeerDependencies:
-      - supports-color
 
   body-parser@2.4.0(supports-color@7.2.0):
     dependencies:
@@ -13481,8 +12965,6 @@ snapshots:
 
   clone@2.1.2: {}
 
-  cluster-key-slot@1.1.2: {}
-
   color-convert@2.0.1:
     dependencies:
       color-name: 1.1.4
@@ -13532,10 +13014,6 @@ snapshots:
       graceful-fs: 4.2.11
       xdg-basedir: 5.1.0
 
-  content-disposition@0.5.4:
-    dependencies:
-      safe-buffer: 5.2.1
-
   content-disposition@1.1.0: {}
 
   content-type@1.0.5: {}
@@ -13543,8 +13021,6 @@ snapshots:
   content-type@2.1.0: {}
 
   convert-source-map@2.0.0: {}
-
-  cookie-signature@1.0.7: {}
 
   cookie-signature@1.2.2: {}
 
@@ -13788,19 +13264,13 @@ snapshots:
   data-urls@8.0.0(@noble/hashes@2.5.0):
     dependencies:
       whatwg-mimetype: 5.0.0
-      whatwg-url: 17.3.1(@noble/hashes@2.5.0)
+      whatwg-url: 17.3.2(@noble/hashes@2.5.0)
     transitivePeerDependencies:
       - '@noble/hashes'
 
   dateformat@4.6.3: {}
 
   dayjs@1.11.23: {}
-
-  debug@2.6.9(supports-color@7.2.0):
-    dependencies:
-      ms: 2.0.0
-    optionalDependencies:
-      supports-color: 7.2.0
 
   debug@4.3.2(supports-color@7.2.0):
     dependencies:
@@ -13854,8 +13324,6 @@ snapshots:
   depd@2.0.0: {}
 
   dequal@2.0.3: {}
-
-  destroy@1.2.0: {}
 
   detect-libc@2.1.2: {}
 
@@ -14100,42 +13568,6 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  express@4.22.2(supports-color@7.2.0):
-    dependencies:
-      accepts: 1.3.8
-      array-flatten: 1.1.1
-      body-parser: 1.20.9(supports-color@7.2.0)
-      content-disposition: 0.5.4
-      content-type: 1.0.5
-      cookie: 0.7.2
-      cookie-signature: 1.0.7
-      debug: 2.6.9(supports-color@7.2.0)
-      depd: 2.0.0
-      encodeurl: 2.0.0
-      escape-html: 1.0.3
-      etag: 1.8.1
-      finalhandler: 1.3.2(supports-color@7.2.0)
-      fresh: 0.5.2
-      http-errors: 2.0.1
-      merge-descriptors: 1.0.3
-      methods: 1.1.2
-      on-finished: 2.4.1
-      parseurl: 1.3.3
-      path-to-regexp: 0.1.13
-      proxy-addr: 2.0.8
-      qs: 6.16.1
-      range-parser: 1.2.1
-      safe-buffer: 5.2.1
-      send: 0.19.2(supports-color@7.2.0)
-      serve-static: 1.16.3(supports-color@7.2.0)
-      setprototypeof: 1.2.0
-      statuses: 2.0.2
-      type-is: 1.6.18
-      utils-merge: 1.0.1
-      vary: 1.1.2
-    transitivePeerDependencies:
-      - supports-color
-
   express@5.2.1(supports-color@7.2.0):
     dependencies:
       accepts: 2.0.0
@@ -14179,18 +13611,18 @@ snapshots:
 
   fake-indexeddb@6.2.9: {}
 
-  fallow@3.56.0:
+  fallow@3.58.0:
     dependencies:
       detect-libc: 2.1.2
     optionalDependencies:
-      '@fallow-cli/darwin-arm64': 3.56.0
-      '@fallow-cli/darwin-x64': 3.56.0
-      '@fallow-cli/linux-arm64-gnu': 3.56.0
-      '@fallow-cli/linux-arm64-musl': 3.56.0
-      '@fallow-cli/linux-x64-gnu': 3.56.0
-      '@fallow-cli/linux-x64-musl': 3.56.0
-      '@fallow-cli/win32-arm64-msvc': 3.56.0
-      '@fallow-cli/win32-x64-msvc': 3.56.0
+      '@fallow-cli/darwin-arm64': 3.58.0
+      '@fallow-cli/darwin-x64': 3.58.0
+      '@fallow-cli/linux-arm64-gnu': 3.58.0
+      '@fallow-cli/linux-arm64-musl': 3.58.0
+      '@fallow-cli/linux-x64-gnu': 3.58.0
+      '@fallow-cli/linux-x64-musl': 3.58.0
+      '@fallow-cli/win32-arm64-msvc': 3.58.0
+      '@fallow-cli/win32-x64-msvc': 3.58.0
 
   fast-copy@4.1.0: {}
 
@@ -14235,8 +13667,6 @@ snapshots:
       node-domexception: 1.0.0
       web-streams-polyfill: 3.3.3
 
-  fetch-to-node@2.1.0: {}
-
   figlet@1.11.3:
     dependencies:
       commander: 14.0.3
@@ -14251,18 +13681,6 @@ snapshots:
   fill-range@7.1.1:
     dependencies:
       to-regex-range: 5.0.1
-
-  finalhandler@1.3.2(supports-color@7.2.0):
-    dependencies:
-      debug: 2.6.9(supports-color@7.2.0)
-      encodeurl: 2.0.0
-      escape-html: 1.0.3
-      on-finished: 2.4.1
-      parseurl: 1.3.3
-      statuses: 2.0.2
-      unpipe: 1.0.0
-    transitivePeerDependencies:
-      - supports-color
 
   finalhandler@2.1.1(supports-color@7.2.0):
     dependencies:
@@ -14305,8 +13723,6 @@ snapshots:
   forwarded-parse@2.1.2: {}
 
   forwarded@0.2.0: {}
-
-  fresh@0.5.2: {}
 
   fresh@2.0.0: {}
 
@@ -14353,8 +13769,6 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  generic-pool@3.9.0: {}
-
   gensync@1.0.0-beta.2: {}
 
   get-caller-file@2.0.5: {}
@@ -14391,6 +13805,12 @@ snapshots:
       minimatch: 11.0.12
       minipass: 7.1.3
       path-scurry: 3.0.0
+    optional: true
+
+  glob@15.0.5:
+    dependencies:
+      minimatch: 11.0.13
+      path-scurry: 4.1.2
 
   google-auth-library@10.9.1(supports-color@7.2.0):
     dependencies:
@@ -14605,10 +14025,6 @@ snapshots:
 
   human-id@4.2.2: {}
 
-  iconv-lite@0.4.24:
-    dependencies:
-      safer-buffer: 2.1.2
-
   iconv-lite@0.6.3:
     dependencies:
       safer-buffer: 2.1.2
@@ -14795,16 +14211,16 @@ snapshots:
       decimal.js: 10.6.0
       html-encoding-sniffer: 7.0.0(@noble/hashes@2.5.0)
       is-potential-custom-element-name: 1.0.1
-      lru-cache: 11.5.3
+      lru-cache: 11.6.0
       parse5: 8.1.1
       parse5-parser-stream: 8.1.1
       saxes: 6.0.0
-      tough-cookie: 6.0.2
+      tough-cookie: 6.1.1
       undici: 8.12.2
       w3c-xmlserializer: 6.0.0
       webidl-conversions: 8.0.1
       whatwg-mimetype: 5.0.0
-      whatwg-url: 17.3.0(@noble/hashes@2.5.0)
+      whatwg-url: 17.3.2(@noble/hashes@2.5.0)
       xml-name-validator: 5.0.0
     transitivePeerDependencies:
       - '@noble/hashes'
@@ -14872,28 +14288,28 @@ snapshots:
 
   kind-of@6.0.3: {}
 
-  koffi@3.3.8:
+  koffi@3.5.0:
     optionalDependencies:
-      '@koromix/koffi-android-arm64': 3.3.8
-      '@koromix/koffi-android-x64': 3.3.8
-      '@koromix/koffi-darwin-arm64': 3.3.8
-      '@koromix/koffi-darwin-x64': 3.3.8
-      '@koromix/koffi-freebsd-arm64': 3.3.8
-      '@koromix/koffi-freebsd-ia32': 3.3.8
-      '@koromix/koffi-freebsd-x64': 3.3.8
-      '@koromix/koffi-linux-arm': 3.3.8
-      '@koromix/koffi-linux-arm64': 3.3.8
-      '@koromix/koffi-linux-ia32': 3.3.8
-      '@koromix/koffi-linux-loong64': 3.3.8
-      '@koromix/koffi-linux-ppc64': 3.3.8
-      '@koromix/koffi-linux-riscv64': 3.3.8
-      '@koromix/koffi-linux-x64': 3.3.8
-      '@koromix/koffi-openbsd-arm64': 3.3.8
-      '@koromix/koffi-openbsd-ia32': 3.3.8
-      '@koromix/koffi-openbsd-x64': 3.3.8
-      '@koromix/koffi-win32-arm64': 3.3.8
-      '@koromix/koffi-win32-ia32': 3.3.8
-      '@koromix/koffi-win32-x64': 3.3.8
+      '@koromix/koffi-android-arm64': 3.5.0
+      '@koromix/koffi-android-x64': 3.5.0
+      '@koromix/koffi-darwin-arm64': 3.5.0
+      '@koromix/koffi-darwin-x64': 3.5.0
+      '@koromix/koffi-freebsd-arm64': 3.5.0
+      '@koromix/koffi-freebsd-ia32': 3.5.0
+      '@koromix/koffi-freebsd-x64': 3.5.0
+      '@koromix/koffi-linux-arm': 3.5.0
+      '@koromix/koffi-linux-arm64': 3.5.0
+      '@koromix/koffi-linux-ia32': 3.5.0
+      '@koromix/koffi-linux-loong64': 3.5.0
+      '@koromix/koffi-linux-ppc64': 3.5.0
+      '@koromix/koffi-linux-riscv64': 3.5.0
+      '@koromix/koffi-linux-x64': 3.5.0
+      '@koromix/koffi-openbsd-arm64': 3.5.0
+      '@koromix/koffi-openbsd-ia32': 3.5.0
+      '@koromix/koffi-openbsd-x64': 3.5.0
+      '@koromix/koffi-win32-arm64': 3.5.0
+      '@koromix/koffi-win32-ia32': 3.5.0
+      '@koromix/koffi-win32-x64': 3.5.0
 
   kuler@2.0.0: {}
 
@@ -15033,8 +14449,6 @@ snapshots:
   lossless-json@4.3.3: {}
 
   lru-cache@10.4.3: {}
-
-  lru-cache@11.5.3: {}
 
   lru-cache@11.6.0: {}
 
@@ -15262,11 +14676,7 @@ snapshots:
     dependencies:
       '@types/mdast': 4.0.4
 
-  media-typer@0.3.0: {}
-
   media-typer@1.1.1: {}
-
-  merge-descriptors@1.0.3: {}
 
   merge-descriptors@2.0.0: {}
 
@@ -15296,8 +14706,6 @@ snapshots:
       roughjs: 4.6.6
       stylis: 4.4.0
       ts-dedent: 2.3.0
-
-  methods@1.1.2: {}
 
   micromark-core-commonmark@2.0.3:
     dependencies:
@@ -15507,8 +14915,6 @@ snapshots:
     dependencies:
       mime-db: 1.54.0
 
-  mime@1.6.0: {}
-
   mimic-fn@2.1.0: {}
 
   mimic-response@3.1.0:
@@ -15517,6 +14923,12 @@ snapshots:
   minimalistic-assert@1.0.1: {}
 
   minimatch@11.0.12:
+    dependencies:
+      '@isaacs/nonrecursive-glob-match': 1.1.0
+      brace-expansion: 5.0.12
+    optional: true
+
+  minimatch@11.0.13:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.12
@@ -15566,7 +14978,8 @@ snapshots:
       yallist: 4.0.0
     optional: true
 
-  minipass@7.1.3: {}
+  minipass@7.1.3:
+    optional: true
 
   minizlib@3.1.0:
     dependencies:
@@ -15580,8 +14993,6 @@ snapshots:
 
   moo@0.5.3:
     optional: true
-
-  ms@2.0.0: {}
 
   ms@2.1.2: {}
 
@@ -15613,8 +15024,6 @@ snapshots:
       railroad-diagrams: 1.0.0
       randexp: 0.4.6
     optional: true
-
-  negotiator@0.6.3: {}
 
   negotiator@1.0.0: {}
 
@@ -15775,17 +15184,6 @@ snapshots:
       ws: 8.23.2
       zod: 4.6.7
 
-  openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7):
-    optionalDependencies:
-      '@aws-sdk/credential-provider-node': 3.972.98
-      '@smithy/signature-v4': 5.7.5
-      ws: 8.23.2
-      zod: 4.6.7
-
-  openapi3-ts@4.6.0:
-    dependencies:
-      yaml: 2.9.1
-
   openurl@1.1.1: {}
 
   opossum@10.0.0: {}
@@ -15877,10 +15275,11 @@ snapshots:
 
   path-scurry@3.0.0:
     dependencies:
-      lru-cache: 11.5.3
+      lru-cache: 11.6.0
       minipass: 7.1.3
+    optional: true
 
-  path-to-regexp@0.1.13: {}
+  path-scurry@4.1.2: {}
 
   path-to-regexp@8.4.2: {}
 
@@ -15987,11 +15386,11 @@ snapshots:
 
   pkce-challenge@5.0.1: {}
 
-  playwright-core@1.65.1: {}
+  playwright-core@1.66.0: {}
 
-  playwright@1.65.1:
+  playwright@1.66.0:
     dependencies:
-      playwright-core: 1.65.1
+      playwright-core: 1.66.0
 
   pngjs@5.0.0: {}
 
@@ -16120,16 +15519,7 @@ snapshots:
       ret: 0.1.15
     optional: true
 
-  range-parser@1.2.1: {}
-
   range-parser@1.3.0: {}
-
-  raw-body@2.5.3:
-    dependencies:
-      bytes: 3.1.2
-      http-errors: 2.0.1
-      iconv-lite: 0.4.24
-      unpipe: 1.0.0
 
   raw-body@3.0.2:
     dependencies:
@@ -16186,15 +15576,6 @@ snapshots:
   real-require@0.2.0: {}
 
   real-require@1.0.0: {}
-
-  redis@4.7.1:
-    dependencies:
-      '@redis/bloom': 1.2.0(@redis/client@1.6.1)
-      '@redis/client': 1.6.1
-      '@redis/graph': 1.1.1(@redis/client@1.6.1)
-      '@redis/json': 1.0.7(@redis/client@1.6.1)
-      '@redis/search': 1.2.0(@redis/client@1.6.1)
-      '@redis/time-series': 1.1.0(@redis/client@1.6.1)
 
   reflect-metadata@0.2.2: {}
 
@@ -16274,8 +15655,6 @@ snapshots:
     dependencies:
       onetime: 5.1.2
       signal-exit: 3.0.7
-
-  resumable-stream@2.2.12: {}
 
   ret@0.1.15:
     optional: true
@@ -16387,24 +15766,6 @@ snapshots:
 
   semver@7.8.6: {}
 
-  send@0.19.2(supports-color@7.2.0):
-    dependencies:
-      debug: 2.6.9(supports-color@7.2.0)
-      depd: 2.0.0
-      destroy: 1.2.0
-      encodeurl: 2.0.0
-      escape-html: 1.0.3
-      etag: 1.8.1
-      fresh: 0.5.2
-      http-errors: 2.0.1
-      mime: 1.6.0
-      ms: 2.1.3
-      on-finished: 2.4.1
-      range-parser: 1.2.1
-      statuses: 2.0.2
-    transitivePeerDependencies:
-      - supports-color
-
   send@1.2.1(supports-color@7.2.0):
     dependencies:
       debug: 4.4.3(supports-color@7.2.0)
@@ -16418,15 +15779,6 @@ snapshots:
       on-finished: 2.4.1
       range-parser: 1.3.0
       statuses: 2.0.2
-    transitivePeerDependencies:
-      - supports-color
-
-  serve-static@1.16.3(supports-color@7.2.0):
-    dependencies:
-      encodeurl: 2.0.0
-      escape-html: 1.0.3
-      parseurl: 1.3.3
-      send: 0.19.2(supports-color@7.2.0)
     transitivePeerDependencies:
       - supports-color
 
@@ -16758,7 +16110,7 @@ snapshots:
 
   toidentifier@1.0.1: {}
 
-  tough-cookie@6.0.2:
+  tough-cookie@6.1.1:
     dependencies:
       tldts: 7.4.9
 
@@ -16796,7 +16148,7 @@ snapshots:
 
   tslib@2.8.1: {}
 
-  tsx@4.23.15:
+  tsx@4.23.16:
     dependencies:
       esbuild: 0.28.2
     optionalDependencies:
@@ -16822,11 +16174,6 @@ snapshots:
   type-fest@0.21.3: {}
 
   type-fest@4.41.0: {}
-
-  type-is@1.6.18:
-    dependencies:
-      media-typer: 0.3.0
-      mime-types: 2.1.35
 
   type-is@2.1.0:
     dependencies:
@@ -16919,8 +16266,6 @@ snapshots:
 
   util-deprecate@1.0.2: {}
 
-  utils-merge@1.0.1: {}
-
   uuid@11.1.1: {}
 
   uuid@14.0.2: {}
@@ -16952,7 +16297,7 @@ snapshots:
       '@types/unist': 3.0.3
       vfile-message: 4.0.3
 
-  vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1):
+  vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1):
     dependencies:
       esbuild: 0.28.2
       fdir: 6.5.0(picomatch@4.0.7)
@@ -16965,13 +16310,13 @@ snapshots:
       fsevents: 2.3.3
       jiti: 2.7.0
       lightningcss: 1.33.0
-      tsx: 4.23.15
+      tsx: 4.23.16
       yaml: 2.9.1
 
-  vitest@4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1)):
+  vitest@4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1)):
     dependencies:
       '@vitest/expect': 4.1.12
-      '@vitest/mocker': 4.1.12(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1))
+      '@vitest/mocker': 4.1.12(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))
       '@vitest/pretty-format': 4.1.12
       '@vitest/runner': 4.1.12(patch_hash=9b6cf6c4e3aaefd7dc627ae0896ea8ad7c958d3752915f84b9963e898ce0c00a)
       '@vitest/snapshot': 4.1.12
@@ -16988,7 +16333,7 @@ snapshots:
       tinyexec: 1.3.1
       tinyglobby: 0.2.17
       tinyrainbow: 3.1.1
-      vite: 7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1)
+      vite: 7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1)
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@opentelemetry/api': 1.9.1
@@ -17030,15 +16375,7 @@ snapshots:
 
   whatwg-mimetype@5.0.0: {}
 
-  whatwg-url@17.3.0(@noble/hashes@2.5.0):
-    dependencies:
-      '@exodus/bytes': 1.16.0(@noble/hashes@2.5.0)
-      tr46: 7.0.0
-      webidl-conversions: 8.0.1
-    transitivePeerDependencies:
-      - '@noble/hashes'
-
-  whatwg-url@17.3.1(@noble/hashes@2.5.0):
+  whatwg-url@17.3.2(@noble/hashes@2.5.0):
     dependencies:
       '@exodus/bytes': 1.16.0(@noble/hashes@2.5.0)
       tr46: 7.0.0
@@ -17092,22 +16429,22 @@ snapshots:
       triple-beam: 1.4.1
       winston-transport: 4.9.0
 
-  workers-ai-provider@3.3.1(@ai-sdk/anthropic@3.0.143(zod@4.6.7))(@ai-sdk/google@3.0.149(zod@4.6.7))(@ai-sdk/openai@3.0.130(zod@4.6.7))(@ai-sdk/provider@3.0.19)(ai@6.0.346(zod@4.6.7)):
+  workers-ai-provider@3.3.1(@ai-sdk/anthropic@3.0.143(zod@4.6.7))(@ai-sdk/google@3.0.155(zod@4.6.7))(@ai-sdk/openai@3.0.130(zod@4.6.7))(@ai-sdk/provider@3.0.19)(ai@6.0.347(zod@4.6.7)):
     dependencies:
       '@ai-sdk/provider': 3.0.19
-      ai: 6.0.346(zod@4.6.7)
+      ai: 6.0.347(zod@4.6.7)
     optionalDependencies:
       '@ai-sdk/anthropic': 3.0.143(zod@4.6.7)
-      '@ai-sdk/google': 3.0.149(zod@4.6.7)
+      '@ai-sdk/google': 3.0.155(zod@4.6.7)
       '@ai-sdk/openai': 3.0.130(zod@4.6.7)
 
-  workers-ai-provider@3.3.1(@ai-sdk/anthropic@3.0.143(zod@4.6.7))(@ai-sdk/google@3.0.149(zod@4.6.7))(@ai-sdk/openai@3.0.88(zod@4.6.7))(@ai-sdk/provider@3.0.18)(ai@6.0.300(zod@4.6.7)):
+  workers-ai-provider@3.3.1(@ai-sdk/anthropic@3.0.143(zod@4.6.7))(@ai-sdk/google@3.0.155(zod@4.6.7))(@ai-sdk/openai@3.0.88(zod@4.6.7))(@ai-sdk/provider@3.0.18)(ai@6.0.300(zod@4.6.7)):
     dependencies:
       '@ai-sdk/provider': 3.0.18
       ai: 6.0.300(zod@4.6.7)
     optionalDependencies:
       '@ai-sdk/anthropic': 3.0.143(zod@4.6.7)
-      '@ai-sdk/google': 3.0.149(zod@4.6.7)
+      '@ai-sdk/google': 3.0.155(zod@4.6.7)
       '@ai-sdk/openai': 3.0.88(zod@4.6.7)
 
   wrap-ansi@6.2.0:
@@ -17153,7 +16490,8 @@ snapshots:
 
   yallist@3.1.1: {}
 
-  yallist@4.0.0: {}
+  yallist@4.0.0:
+    optional: true
 
   yaml@2.9.1: {}
 

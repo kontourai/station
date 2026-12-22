@@ -465,7 +465,7 @@ test('an offer from another sign-in or with the preview off never opens setup', 
   offerOrbitChat({ ...chat, authorityKey: 'someone-else' });
   mount();
   expect(
-    await screen.findByRole('button', { name: 'Add to Orbit' }),
+    await screen.findByRole('button', { name: 'Create Orbit agent' }),
   ).toBeTruthy();
   expect(screen.queryByRole('form', { name: 'Review setup' })).toBeNull();
   expect(readOrbitChatOffer()).toBeUndefined();

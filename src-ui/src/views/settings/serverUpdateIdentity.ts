@@ -132,17 +132,6 @@ function validSidecarGeneration(
   );
 }
 
-export function selectedAccessIsDirectHttp(connection: {
-  accessMethods: ReadonlyArray<{ id: string; kind: string }>;
-  selectedAccessMethodId: string;
-}): boolean {
-  return connection.accessMethods.some(
-    (method) =>
-      method.id === connection.selectedAccessMethodId &&
-      method.kind === 'direct-http',
-  );
-}
-
 /**
  * Correlate the selected connection with the native owner and the answering
  * server's authenticated identity, and name the established server kind.

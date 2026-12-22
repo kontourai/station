@@ -406,12 +406,33 @@ fn socket_error(error: std::io::Error, timeout: NextTimeout) -> ureq::Error {
     }
 }
 
+#[cfg(test)]
 pub(crate) fn run(
     agent: &ureq::Agent,
     request: ureq::http::Request<Vec<u8>>,
     cancel: &AtomicBool,
     deadline: Option<Instant>,
     revalidate: impl FnOnce() -> Result<(), NativeHttpBrokerFailure>,
+) -> Result<ureq::http::Response<ureq::Body>, NativeHttpBrokerFailure> {
+    run_with(
+        agent,
+        request,
+        cancel,
+        deadline,
+        revalidate,
+        super::native_http_agent,
+    )
+}
+
+/// [`run`] with the agent a safe replay uses. A request made over a pinned
+/// listener must be replayed over one too.
+pub(crate) fn run_with(
+    agent: &ureq::Agent,
+    request: ureq::http::Request<Vec<u8>>,
+    cancel: &AtomicBool,
+    deadline: Option<Instant>,
+    revalidate: impl FnOnce() -> Result<(), NativeHttpBrokerFailure>,
+    fresh_agent: impl FnOnce() -> ureq::Agent,
 ) -> Result<ureq::http::Response<ureq::Body>, NativeHttpBrokerFailure> {
     PROGRESS.with(|cell| cell.set(Progress::default()));
     match agent.run(request.clone()) {
@@ -433,7 +454,7 @@ pub(crate) fn run(
             if remaining.is_some_and(|budget| budget.is_zero()) {
                 return Err(NativeHttpBrokerFailure::coded("response_timeout"));
             }
-            let fresh = super::native_http_agent();
+            let fresh = fresh_agent();
             let request = super::native_http_request_with_budgets(
                 &fresh,
                 request,

@@ -1,0 +1,9 @@
+{
+  "revision": "32e8260c09c587c3429ba748ab1db36833a29b10",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Only the external-session-history Feature Preview row changed (turning it off stops browsing/imports at the next request; imports stay). Checked: no claim in this document depends on that row.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Only the external-session-history Feature Preview row changed (turning it off stops browsing/imports at the next request; imports stay). Checked: no claim in this document depends on that row.","inputs":["docs/user/settings.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "4e799869e35ed09779c5040df61a14e7b3e6269e",
+
+  "notes": [
+    {"path":"docs/decisions/process-supervisor.md","note":"Added one pointer to the still-open item on how Desktop verifies its backend: the local host trust design answers it and is built behind the pinned-local-host preview for a service that was already running (#6683, #6689), while Desktop running its own background service (#6021, #6022) stays open. Checked that the lifecycle decision now says the same and that the rest of this record is unchanged.","inputs":["docs/decisions/process-supervisor.md","docs/decisions/desktop-host-lifecycle.md"]}
+  ]
+}

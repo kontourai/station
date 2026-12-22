@@ -1,0 +1,17 @@
+{
+  "revision": "af8b376c4528c99b7fee9556b365da4eb586da72",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"#6294: the guard now binds its per-request currency check for GET /api/diagnostics/storage as it does for /api/diagnostics/logs, so a current bound operator caller reaches the storage report. No other route, refusal or caller rule changed; checked bound-operator and diagnostics claims on this page.","inputs":["src-server/security/station-control-authority-guard.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#6294: the guard now binds its per-request currency check for GET /api/diagnostics/storage as it does for /api/diagnostics/logs, so a current bound operator caller reaches the storage report. No other route, refusal or caller rule changed; checked bound-operator and diagnostics claims on this page.","inputs":["src-server/security/station-control-authority-guard.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"#6294: the guard now binds its per-request currency check for GET /api/diagnostics/storage as it does for /api/diagnostics/logs, so a current bound operator caller reaches the storage report. No other route, refusal or caller rule changed; checked bound-operator and diagnostics claims on this page.","inputs":["src-server/security/station-control-authority-guard.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6294: the guard now binds its per-request currency check for GET /api/diagnostics/storage as it does for /api/diagnostics/logs, so a current bound operator caller reaches the storage report. No other route, refusal or caller rule changed; checked bound-operator and diagnostics claims on this page.","inputs":["src-server/security/station-control-authority-guard.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6294: the guard now binds its per-request currency check for GET /api/diagnostics/storage as it does for /api/diagnostics/logs, so a current bound operator caller reaches the storage report. No other route, refusal or caller rule changed; checked bound-operator and diagnostics claims on this page.","inputs":["src-server/security/station-control-authority-guard.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"#6294: the guard now binds its per-request currency check for GET /api/diagnostics/storage as it does for /api/diagnostics/logs, so a current bound operator caller reaches the storage report. No other route, refusal or caller rule changed; checked bound-operator and diagnostics claims on this page.","inputs":["src-server/security/station-control-authority-guard.ts"]}
+  ]
+}

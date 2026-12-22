@@ -2,8 +2,6 @@ import type {
   WorkspacePaneDescriptor,
   WorkspacePaneInstance,
 } from '@kontourai/station-contracts/workspace-pane';
-import type { WorkspacePaneAvailability } from '@kontourai/station-contracts/workspace-pane-availability';
-import type { ReactNode } from 'react';
 import type { ResolvedWorkspacePaneCatalogEntry } from '../workspace-panes/resolvedWorkspacePaneCatalog';
 import { isWorkspacePaneInstanceOwnedByProject } from '../workspace-panes/workspacePaneHostAdmission';
 
@@ -15,24 +13,9 @@ import { isWorkspacePaneInstanceOwnedByProject } from '../workspace-panes/worksp
 export interface LayoutStackDrillIns {
   /** The layout's own drill-ins, bound to it, in document order. */
   readonly instances: readonly WorkspacePaneInstance[];
-  /** Drawn in the lower panel past the wide fold (Coding's Terminal). */
-  readonly terminal?: WorkspacePaneInstance;
   /** A pane's descriptor when its catalog entry is not found by occurrence. */
   descriptorFor(descriptorId: string): WorkspacePaneDescriptor | null;
-  /** The descriptor whose built-in renderer receives the instance itself. */
-  readonly occurrenceDescriptorId?: string;
-  /** The rail's "Open Browser" launcher, when the layout offers it. */
-  readonly browserPreviewAvailability?: WorkspacePaneAvailability;
-  /** Receipts and partial-availability notices drawn with the drill-in page. */
-  readonly notices?: ReactNode;
 }
-
-/**
- * The host cannot mount yet; only the Chat page renders, with this notice.
- */
-export type LayoutStackDrillInOutcome =
-  | { readonly state: 'ready'; readonly drillIns: LayoutStackDrillIns }
-  | { readonly state: 'blocked'; readonly notice: ReactNode };
 
 /**
  * The drill-ins of a layout that declares them (`drillIns`), resolved

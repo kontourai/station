@@ -98,6 +98,30 @@
   white-space: normal;
   padding: var(--k-space-1);
 }
+.account-entry__recovery .empty.empty--compact {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "icon label"
+    "icon description"
+    "action action";
+  padding-inline: 0;
+}
+.account-entry__recovery .empty__action {
+  justify-self: end;
+  margin: var(--k-space-3) 0 0;
+}
+.account-entry__recovery .empty__action .button {
+  min-block-size: 44px;
+}
+.account-entry__password {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max(44px, 4rem);
+  align-items: end;
+  gap: var(--k-space-1);
+}
+.account-entry__password label {
+  grid-template-columns: minmax(0, 1fr);
+}
 .account-entry__help {
   margin-inline-end: auto;
 }
@@ -154,12 +178,16 @@
   overflow-wrap: anywhere;
   user-select: all;
 }
+.account-entry__password > .button,
 .account-entry__actions > .button,
 .account-entry__passkeys .button,
 .account-entry__guest-access > .button,
-.account-entry__guest-heading > .button,
-.account-entry__guest-home--task .account-entry__shared-task-detail > .button {
+.account-entry__guest-heading > .button {
   min-block-size: 44px;
+}
+.account-entry__reply-access .page-row__control {
+  display: flex;
+  justify-content: flex-end;
 }
 .account-entry__guest-access > .button {
   justify-self: end;
@@ -293,11 +321,8 @@
   border-color: var(--st-accent);
 }
 .account-entry .page-row.account-entry__choice--return {
-  background: var(--st-accent);
-  border-color: transparent;
-}
-.account-entry__choice--return :is(.page-row__label, .page-row__chevron) {
-  color: var(--st-on-accent);
+  background: var(--st-selected);
+  border-color: var(--st-accent);
 }
 .account-entry__guest-home + .account-entry__actions,
 .account-entry__guest-access + .account-entry__actions,
@@ -349,7 +374,6 @@
 }
 .account-entry .page-section__title {
   margin-block: 0 0.35rem;
-  font-size: var(--st-heading);
 }
 .account-entry .page-section__description {
   margin-block: 0;
@@ -472,9 +496,6 @@
   margin-inline-start: auto;
 }
 
-.account-entry__guest-home--task .account-entry__shared-task-detail > .button {
-  justify-self: start;
-}
 .account-entry__guest-home + .account-entry__account {
   margin-block-start: var(--k-space-4);
 }
@@ -490,9 +511,6 @@
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-.account-entry__guest-home--task .task-room-guest__tabs {
-  margin-block-end: 0;
-}
 .account-entry__guest-home--task
   .account-entry__shared-task-detail
   :is(.account-entry__shared-document, .account-entry__shared-history) {
@@ -507,4 +525,28 @@
   padding: 0;
   border: 0;
   background: transparent;
+}
+
+.guest-history__navigation {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  min-block-size: 44px;
+}
+.task-room-guest .guest-history__navigation .task-room-guest__tabs {
+  margin-block-end: 0;
+  flex: 1;
+  min-inline-size: 0;
+}
+.guest-history__navigation .button {
+  min-block-size: 44px;
+}
+.guest-history__messages {
+  block-size: clamp(12rem, 42svh, 32rem);
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.guest-history__messages:focus-visible {
+  outline: var(--k-focus-ring-width) solid var(--k-focus);
+  outline-offset: var(--k-space-1);
 }

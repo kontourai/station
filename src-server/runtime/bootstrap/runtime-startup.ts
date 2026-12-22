@@ -36,6 +36,10 @@ interface RuntimeStartupSkillService {
 }
 
 interface RuntimeStartupContext {
+  repositoryAcquisitions?: Pick<
+    import('../../services/projects/repository-acquisition-service.js').RepositoryAcquisitionService,
+    'reconcileInterrupted'
+  >;
   projectHomeDir: string;
   appConfig: {
     disableDefaultSkillRegistries?: boolean;
@@ -313,6 +317,7 @@ export async function prepareRuntimeStartup(
     context.logger,
     context.sweepOrphanedMutationTemporaries,
   );
+  await context.repositoryAcquisitions?.reconcileInterrupted();
   await seedRuntimeDefaultProviderConnection(context);
 
   return usageAggregator;

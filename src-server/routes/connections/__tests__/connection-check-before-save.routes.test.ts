@@ -13,6 +13,29 @@ import { createConnectionServiceForTest } from '../../../services/connections/__
 import { createConnectionRoutes } from '../connections.js';
 import { createProviderRoutes } from '../providers.js';
 
+// The destination policy runs for real. Its transport is the global `fetch`
+// here, so a test can stand in for a provider at a LAN or unreachable address
+// by stubbing it; the address-bound transport itself is proved against real
+// servers in provider-check-destination.test.ts and provider-format-check.test.ts.
+vi.mock(
+  '../../../services/connections/provider-check-destination.js',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('../../../services/connections/provider-check-destination.js')
+      >();
+    return {
+      ...actual,
+      createProviderCheckFetch: (
+        resolve?: Parameters<typeof actual.createProviderCheckFetch>[0],
+      ) =>
+        actual.createProviderCheckFetch(resolve, (input, init) =>
+          globalThis.fetch(input, init),
+        ),
+    };
+  },
+);
+
 const OPERATOR: RuntimeAuthenticatedRequestPrincipal = {
   kind: 'credential',
   credential: 'operator',

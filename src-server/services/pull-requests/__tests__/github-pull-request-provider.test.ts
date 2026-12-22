@@ -389,6 +389,54 @@ describe('GitHubPullRequestProvider', () => {
     expect(transport.mock.calls[0]?.[1]).not.toHaveProperty('workingDirectory');
   });
 
+  test('reference reads ask for identity fields only, any state, and keep a search one argument', async () => {
+    const transport = vi.fn().mockResolvedValue({
+      stdout: JSON.stringify([
+        {
+          number: 12,
+          url: 'https://github.com/kontourai/station/pull/12',
+          title: 'Twelve',
+          state: 'MERGED',
+          author: { login: 'casey' },
+          headRefName: 'feature',
+          baseRefName: 'main',
+          isDraft: false,
+        },
+      ]),
+    });
+    const provider = new GitHubPullRequestProvider(transport);
+
+    await expect(
+      provider.listPullRequestReferences(context, {
+        search: '--json body',
+        limit: 20,
+      }),
+    ).resolves.toMatchObject({
+      available: true,
+      data: [{ ref: '12', title: 'Twelve', state: 'MERGED' }],
+    });
+    const args = transport.mock.calls.find(([argv]) => argv[0] === 'pr')?.[0];
+    expect(args).toEqual([
+      'pr',
+      'list',
+      '--repo',
+      'github.com/kontourai/station',
+      '--json',
+      'number,url,title,state,author,headRefName,baseRefName,isDraft',
+      '--state',
+      'all',
+      '--search=--json body',
+      '--limit',
+      '20',
+    ]);
+    await provider.listPullRequestReferences(context, { limit: 50 });
+    const recent = transport.mock.calls
+      .filter(([argv]) => argv[0] === 'pr')
+      .at(-1)?.[0];
+    expect(recent).not.toContainEqual(expect.stringMatching(/^--search/));
+    expect(recent?.slice(-2)).toEqual(['--limit', '50']);
+  });
+
   test('lists pull requests with summary fields and an explicit limit', async () => {
     const transport = vi.fn().mockResolvedValue({ stdout: '[]' });
     const provider = new GitHubPullRequestProvider(transport);

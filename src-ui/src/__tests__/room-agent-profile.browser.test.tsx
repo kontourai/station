@@ -1,7 +1,10 @@
 import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
-import { scrollBrowserFixture } from './scroll-browser-fixture';
+import {
+  captureSettledScreenshot,
+  scrollBrowserFixture,
+} from './scroll-browser-fixture';
 
 const fixture = `
 import React from 'react';
@@ -191,12 +194,10 @@ test.each([390, 1440])(
               node.contains(document.activeElement),
           ),
         ).toBe(true);
-        await page.evaluate(() =>
-          Promise.all(
-            document.getAnimations().map((animation) => animation.finished),
-          ),
+        await captureSettledScreenshot(
+          page,
+          `${out}/after-${width}-${theme}.png`,
         );
-        await page.screenshot({ path: `${out}/after-${width}-${theme}.png` });
         await page.keyboard.press('Escape');
         await dialog.waitFor({ state: 'detached' });
         if (width === 1440)

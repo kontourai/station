@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/settings-provenance-scope/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Chromium captures for #2191 and #2192 of Settings provenance badges and the personal Knowledge scope wording: 1440 light controls with the old sources restored under before/, and 390 and 1440 captures in both themes under after/. Added on 2026-11-18 by commit aeabebdadd (PR #5200, fix(settings): clarify personal store scope and quiet default provenance).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The test supplied controlled provenance in the configuration response.",
+
+  "sources": [],
+
+  "checks": []
+}

@@ -1,0 +1,15 @@
+{
+  "revision": "76e9f5ab832c3c7defc914634c1501192607ea67",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the Agent & model picker claims: the retained catalog notice keeps its wording and, with the hidden-warnings preview, offers Hide until it changes keyed on the catalog and its model keys, forgotten after a confirmed refresh. Model selection, providers, defaults and runtime options are unchanged.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the Agent & model picker claims: the retained catalog notice keeps its wording and, with the hidden-warnings preview, offers Hide until it changes keyed on the catalog and its model keys, forgotten after a confirmed refresh. Model selection, providers, defaults and runtime options are unchanged.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the Agent & model picker claims: the retained catalog notice keeps its wording and, with the hidden-warnings preview, offers Hide until it changes keyed on the catalog and its model keys, forgotten after a confirmed refresh. Model selection, providers, defaults and runtime options are unchanged.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the Agent & model picker claims: the retained catalog notice keeps its wording and, with the hidden-warnings preview, offers Hide until it changes keyed on the catalog and its model keys, forgotten after a confirmed refresh. Model selection, providers, defaults and runtime options are unchanged.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the Agent & model picker claims: the retained catalog notice keeps its wording and, with the hidden-warnings preview, offers Hide until it changes keyed on the catalog and its model keys, forgotten after a confirmed refresh. Model selection, providers, defaults and runtime options are unchanged.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]}
+  ]
+}

@@ -392,6 +392,10 @@ export class ContextCompactionService {
     };
     if (current && !current())
       throw new Error('Compaction policy request authority ended.');
+    // Observation can wait on the model inventory; a preview turned off
+    // meanwhile must not save a policy that starts automatic compaction.
+    if (!this.ports.enabled())
+      throw new Error('Context compaction preview is disabled.');
     if (!this.ports.store.updatePolicy(policy, input.expectedRevision))
       throw new Error(
         'Compaction policy revision changed. Reload before applying.',
@@ -431,6 +435,9 @@ export class ContextCompactionService {
     );
     if (!observed || observed.sessionId !== request.expectedSessionId)
       return { kind: 'held', reason: 'stale' };
+    // Observation can wait on the model inventory; a preview turned off
+    // meanwhile holds the request before any generation is reserved or spent.
+    if (!ports.enabled()) return { kind: 'held', reason: 'disabled' };
     if (observed.compactionOwner === 'engine')
       return { kind: 'held', reason: 'engine-owned' };
     if (observed.compactionOwner !== 'station')

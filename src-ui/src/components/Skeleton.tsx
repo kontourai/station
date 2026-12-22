@@ -20,6 +20,11 @@ export interface SkeletonListProps {
    * collapsed icon rail, where the text half of a row has no room.
    */
   iconOnly?: boolean;
+  /**
+   * One line per row at a navigation row's height (the sidebar's Projects),
+   * so the list does not shrink by half when its rows arrive.
+   */
+  compact?: boolean;
 }
 
 export interface SkeletonBlockProps {
@@ -75,11 +80,13 @@ export function SkeletonList({
   label = 'Loading',
   announce = true,
   iconOnly = false,
+  compact = false,
 }: SkeletonListProps) {
   return (
     <div
       className="skeleton-list"
       data-icon-only={iconOnly || undefined}
+      data-compact={compact || undefined}
       {...(announce
         ? { role: 'status', 'aria-busy': 'true' as const, 'aria-label': label }
         : {})}
@@ -96,7 +103,9 @@ export function SkeletonList({
           {!iconOnly && (
             <div className="skeleton-list__text">
               <Skeleton variant="line" className="skeleton-list__name" />
-              <Skeleton variant="line" className="skeleton-list__sub" />
+              {!compact && (
+                <Skeleton variant="line" className="skeleton-list__sub" />
+              )}
             </div>
           )}
         </div>

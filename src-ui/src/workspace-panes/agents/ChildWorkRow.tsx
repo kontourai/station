@@ -18,6 +18,7 @@ import { DelegatedWorkCard } from '../../components/chat/DelegatedWorkCard';
 import { useOptionalConversationConnection } from '../../components/conversation/ConversationConnectionContext';
 import { ConversationStopControl } from '../../components/conversation/ConversationStopControl';
 import {
+  ArrowDownGlyph,
   ArrowRightGlyph,
   TerminalGlyph,
   WarningGlyph,
@@ -335,7 +336,7 @@ export function ChildWorkRow({
         </span>
         {(openable || expandable) && (
           <span className="child-work-row__chevron" aria-hidden="true">
-            {openable ? <ArrowRightGlyph /> : expanded ? '▾' : '▸'}
+            {expanded && !openable ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
           </span>
         )}
       </button>

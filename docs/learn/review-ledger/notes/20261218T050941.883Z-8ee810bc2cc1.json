@@ -1,0 +1,7 @@
+{
+  "revision": "ac877ac049797f0f6de9046d8a791276de139831",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"SDK task-resume section unchanged: host refusals still surface as TaskResumeError with the task_resume_* code; a mid-request preview switch-off answers task_resume_unavailable through the same path. No SDK change.","inputs":["docs/reference/sdk.md","src-server/services/projects/task-graph-service.ts"]}
+  ]
+}

@@ -484,7 +484,15 @@
 
     "src-ui/src/__tests__/AddToolServerDialog.test.tsx",
 
-    "src-server/services/work-item-providers/github-delivery.ts"
+    "src-ui/src/views/connections-hub/PeerEnrollmentReview.tsx",
+
+    "src-server/routes/environments/peer-enrollment-review.ts",
+
+    "src-ui/src/views/connections-hub/identifyStation.ts",
+
+    "src-server/services/work-item-providers/github-delivery.ts",
+
+    "src-ui/src/views/station/station-health.ts"
   ],
 
   "checks": [

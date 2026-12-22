@@ -90,8 +90,6 @@
 
     "src-server/services/orchestration/session-agent-start-policy.ts",
 
-    "src-ui/src/components/chat/InputRequestDecision.tsx",
-
     "src-ui/src/components/chat/InputRequestDecision.css",
 
     "src-server/providers/adapters/codex-approval-mode.ts",
@@ -126,7 +124,11 @@
 
     "src-ui/src/utils/approvalModeDescription.ts",
 
-    "pnpm-lock.yaml#/packages/@anthropic-ai~1claude-agent-sdk@0.3.345"
+    "src-ui/src/components/chat/message-bubble/MessageContent.tsx",
+
+    "src-ui/src/components/attention/ExactRequestInline.tsx",
+
+    "pnpm-lock.yaml#/packages/@anthropic-ai~1claude-agent-sdk@0.3.346"
   ],
 
   "checks": [

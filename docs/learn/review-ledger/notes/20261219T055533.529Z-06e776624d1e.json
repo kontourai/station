@@ -1,0 +1,7 @@
+{
+  "revision": "4cb42fcf2aa9a45d00220cf9166f5b06a1b4b553",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked: composer-mentions.ts and chatMentionCandidates.ts only dropped the export keyword from helpers with no outside caller; glyphs, ranking and hosted handling are unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/chatMentionCandidates.ts","src-ui/src/components/chat/composer-mentions.ts"]}
+  ]
+}

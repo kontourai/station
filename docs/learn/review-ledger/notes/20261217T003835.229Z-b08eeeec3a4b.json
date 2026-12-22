@@ -1,0 +1,9 @@
+{
+  "revision": "28854c02f2b4b3ca80607ac3346229386bf04b27",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed the request and file inspection paths. The panel now chooses local guidance from the refusal code and uses Station failure handling for unknown failures. It no longer displays the host diagnostic as a generic error. Export, access, download review and preview behavior remain unchanged.","inputs":["src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Verified that a failed upload shows the file limits and hides the diagnostic path. The test exposed that path before the change and passed afterwards. This covers failure presentation without changing the Settings workflow.","inputs":["src-ui/src/views/task-workspace/__tests__/TaskBenchmarkPanel.test.tsx"]}
+  ]
+}

@@ -129,6 +129,7 @@ import {
 import {
   assertWindowsPrivateDirectory,
   openWindowsPrivateFile,
+  verifyWindowsPrivateTree,
 } from '@kontourai/station-shared/windows-file-security';
 import {
   buildWindowsPrivateFileReadCommand,
@@ -173,6 +174,7 @@ import {
   installedManagedUpdates,
   managedInstallerEnv,
 } from './managed-update-installer.js';
+import { cliHostTransport } from './pinned-local-host.js';
 import {
   captureStableProcessFingerprint,
   createAppShortcut,
@@ -184,7 +186,11 @@ import {
   promptYN,
   sleepSync,
 } from './platform.js';
-import { getProfileCredentialStore } from './profile-credentials.js';
+import {
+  getProfileCredentialStore,
+  isCliHostCredentialRef,
+  readCliHostCredential,
+} from './profile-credentials.js';
 import { readProfileStore } from './profile-store.js';
 import { refuseStrandsRuntimeEnvironment } from './retired-features-option.js';
 import type { CommandRunner } from './service.js';
@@ -1717,8 +1723,14 @@ export interface CleanOptions extends InstanceSelector {
   projectHome?: string;
 }
 
+interface HomeCommandOptions extends InstanceSelector {
+  homeSource?: LifecycleHomeSource;
+  projectHome?: string;
+  json?: boolean;
+}
+
 /** station#1913: `station home reset --confirm`. */
-export interface HomeResetOptions extends InstanceSelector {
+export interface HomeResetOptions extends HomeCommandOptions {
   /**
    * Explicit acknowledgement, following the `--allow-default-home-clean` /
    * `--force` confirmation precedent this file already establishes for
@@ -1733,14 +1745,12 @@ export interface HomeResetOptions extends InstanceSelector {
    * actually archives.
    */
   confirm?: boolean;
-  homeSource?: LifecycleHomeSource;
   /**
    * Skip archiving (and report a no-op) when the home already satisfies the
    * current schema gate. Lets a deploy call this on every run without
    * destroying an already-migrated home's plugins/history.
    */
   ifIncompatible?: boolean;
-  projectHome?: string;
 }
 
 export interface HomeResetResult {
@@ -1749,17 +1759,13 @@ export interface HomeResetResult {
   projectHome: string;
 }
 
-export interface HomeBackupOptions extends InstanceSelector {
-  homeSource?: LifecycleHomeSource;
+export interface HomeBackupOptions extends HomeCommandOptions {
   outputDir?: string;
-  projectHome?: string;
 }
 
-export interface HomeRestoreOptions extends InstanceSelector {
+export interface HomeRestoreOptions extends HomeCommandOptions {
   backupDir: string;
   confirm?: boolean;
-  homeSource?: LifecycleHomeSource;
-  projectHome?: string;
 }
 
 function parsePidList(raw: string): Array<number | null> {
@@ -1976,12 +1982,13 @@ function validateInstanceStateDirectory(directory: string): void {
 }
 
 function ensureInstanceStateDirectory(directory: string): void {
-  const existed = existsSync(directory);
-  mkdirSync(directory, { mode: 0o700, recursive: true });
-  if (process.platform === 'win32' && !existed) {
-    hardenWindowsPathsTrusted(runWindowsTrustCommand, [
-      { kind: 'directory', path: directory },
-    ]);
+  if (process.platform !== 'win32') {
+    mkdirSync(directory, { mode: 0o700, recursive: true });
+  } else if (!existsSync(directory)) {
+    // Service readiness can observe the directory immediately. Give the leaf
+    // its final DACL at creation, before any other process can open it.
+    mkdirSync(dirname(directory), { recursive: true });
+    verifyWindowsPrivateTree(directory, true);
   }
   validateInstanceStateDirectory(directory);
 }
@@ -2874,8 +2881,14 @@ export function describeHomeSource(source: LifecycleHomeSource): string {
  * the home was disposable and stayed silent for the case that cost three
  * restarts against the real `~/.station` (station#4299).
  */
-function announceHome(projectHome: string, source: LifecycleHomeSource): void {
-  console.log(`Station home: ${projectHome} (${describeHomeSource(source)})`);
+function announceHome(
+  projectHome: string,
+  source: LifecycleHomeSource,
+  json = false,
+): void {
+  const message = `Station home: ${projectHome} (${describeHomeSource(source)})`;
+  if (json) console.error(message);
+  else console.log(message);
 }
 
 function resolveStartTarget(options: StartOptions) {
@@ -2930,6 +2943,13 @@ function resolveCleanTarget(options: CleanOptions) {
     uiPort,
     instanceId,
   };
+}
+
+function resolveHomeCommandTarget(options: HomeCommandOptions): string {
+  const { projectHome, homeSource } = resolveCleanTarget(options);
+  // Keep the target visible before acting, including when stdout is piped.
+  announceHome(projectHome, homeSource, options.json);
+  return projectHome;
 }
 
 export function isRunning(selector: StopOptions = {}): boolean {
@@ -5962,14 +5982,40 @@ export interface RunningTurnsReport {
  */
 function savedInstanceCredential(
   record: Pick<InstanceStateRecord, 'serverPort'>,
-): { apiBase: string; credential: string } | undefined {
+):
+  | {
+      apiBase: string;
+      credential: string;
+      /** Set for a CLI host enrollment, which travels only pinned (#6019). */
+      transport?: ReturnType<typeof cliHostTransport>;
+    }
+  | undefined {
+  const store = getProfileCredentialStore();
   for (const profile of readProfileStore().profiles) {
-    if (!profile.credentialRef) continue;
+    const ref = profile.credentialRef;
+    if (!ref) continue;
     if (!isLoopbackSelfAuthEndpoint(profile.endpoint)) continue;
     const endpoint = new URL(profile.endpoint);
     if (endpoint.protocol !== 'http:') continue;
     if (Number(endpoint.port) !== record.serverPort) continue;
-    const credential = getProfileCredentialStore().get(profile.credentialRef);
+    if (isCliHostCredentialRef(ref)) {
+      let pinned: ReturnType<typeof readCliHostCredential>;
+      try {
+        pinned = readCliHostCredential(ref);
+      } catch {
+        continue;
+      }
+      if (pinned)
+        return {
+          apiBase: endpoint.origin,
+          credential: pinned.credential,
+          transport: cliHostTransport(pinned, endpoint.origin),
+        };
+      continue;
+    }
+    // The Station app's own host enrollment is never read here.
+    if (store.status(ref) === 'unavailable') continue;
+    const credential = store.get(ref);
     if (credential) return { apiBase: endpoint.origin, credential };
   }
   return undefined;
@@ -5989,7 +6035,7 @@ export async function readRunningTurns(
   try {
     const saved = savedInstanceCredential(record);
     if (!saved) return undefined;
-    const response = await fetch(
+    const response = await (saved.transport ?? fetch)(
       `${saved.apiBase}/api/system/core-update/running-turns`,
       {
         redirect: 'error',
@@ -6344,8 +6390,7 @@ export async function clean(
  * that instance is doing mid-write.
  */
 export function homeReset(options: HomeResetOptions = {}): HomeResetResult {
-  const { projectHome, homeSource } = resolveCleanTarget(options);
-  announceHome(projectHome, homeSource);
+  const projectHome = resolveHomeCommandTarget(options);
 
   if (options.ifIncompatible && !stationHomeSchemaNeedsReset(projectHome)) {
     return { archived: false, projectHome };
@@ -6454,9 +6499,8 @@ export interface HomeVerifyResult extends StoreIntegrityReport {
  * verdict rather than as damage — a missing scheduler ledger on a home that
  * has never scheduled anything is not a corrupt database.
  */
-export function homeVerify(options: CleanOptions = {}): HomeVerifyResult {
-  const { projectHome, homeSource } = resolveCleanTarget(options);
-  announceHome(projectHome, homeSource);
+export function homeVerify(options: HomeCommandOptions = {}): HomeVerifyResult {
+  const projectHome = resolveHomeCommandTarget(options);
   // A mistyped `--base` must not read as good news. Without this, verifying a
   // home that does not exist reports every store `absent` — which is true of
   // an empty directory and true of a path with a typo in it, and an operator
@@ -6492,8 +6536,7 @@ export function homeRecoveryPlan(projectHome: string) {
 export function homeBackup(
   options: HomeBackupOptions = {},
 ): StationHomeBackupResult {
-  const { projectHome, homeSource } = resolveCleanTarget(options);
-  announceHome(projectHome, homeSource);
+  const projectHome = resolveHomeCommandTarget(options);
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const outputDir = resolve(
     options.outputDir ?? `${projectHome}.backup.${stamp}`,
@@ -6509,8 +6552,7 @@ export function homeBackup(
 export function homeRestore(
   options: HomeRestoreOptions,
 ): StationHomeRestoreResult {
-  const { projectHome, homeSource } = resolveCleanTarget(options);
-  announceHome(projectHome, homeSource);
+  const projectHome = resolveHomeCommandTarget(options);
   assertStationHomeInactive(projectHome, 'restore');
   return restoreStationHomeBackup({
     backupDir: resolve(options.backupDir),

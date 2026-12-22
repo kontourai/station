@@ -1,3 +1,4 @@
+import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import {
   toWorkspacePaneDescriptorId,
   toWorkspacePaneInstanceId,
@@ -377,7 +378,7 @@ function OpenerUp({
           <RouteUp
             opener={{
               ...opener,
-              source: { kind: 'route', pathname: '/notifications', search: '' },
+              source: { kind: 'route', pathname: INBOX_PATH, search: '' },
             }}
           />
         );

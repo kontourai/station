@@ -112,6 +112,10 @@
 
     "src-ui/src/components/notifications/inboxContext.tsx",
 
+    "src-ui/src/lib/notification-open-runtime.ts",
+
+    "src-ui/src/hooks/useTurnNotificationReads.ts",
+
     "src-ui/src/platform/native/NativeShellPreviews.tsx",
 
     "src-desktop/src/native_previews.rs",
@@ -130,7 +134,9 @@
 
     "src-ui/src/hooks/useServerEventsListener.ts",
 
-    "src-ui/src/__tests__/useServerEvents-envelope-toast-fallback.test.ts"
+    "src-ui/src/__tests__/useServerEvents-envelope-toast-fallback.test.ts",
+
+    "src-ui/src/components/notifications/NotificationOpenFailure.tsx"
   ],
 
   "checks": [

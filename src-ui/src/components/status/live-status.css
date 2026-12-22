@@ -246,6 +246,19 @@ button.chat-status-pill {
   text-underline-offset: 2px;
 }
 
+/* "Approval needed · Review ↓": the approval pill names the tap's outcome. */
+.chat-status-pill__review {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--k-space-1);
+}
+
+.chat-status-pill__review svg {
+  width: var(--k-space-3);
+  height: var(--k-space-3);
+}
+
 .chat-status-pill__count {
   display: inline-grid;
   min-width: 20px;

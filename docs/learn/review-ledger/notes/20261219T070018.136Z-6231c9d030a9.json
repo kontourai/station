@@ -1,0 +1,7 @@
+{
+  "revision": "7996359632c7b270baafec108d68824bd50455f1",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Fast-checks sharding: added the #6693 process-heavy term (at most 35 process-heavy files a shard above 300 files, up to 16 shards), checked against fastChecksShardCount and fastChecksPlanShardCount in scripts/lib/fast-checks-shards.mjs, the planner call in scripts/fast-checks-shard.mjs and the boundary cases in fast-checks-shards.test.ts and fast-checks-plan.test.ts. The 923-attempt sample figures come from the lane's hosted-run survey and were not re-derived.","inputs":["docs/guides/testing.md","scripts/fast-checks-shard.mjs","scripts/lib/fast-checks-shards.mjs"]}
+  ]
+}

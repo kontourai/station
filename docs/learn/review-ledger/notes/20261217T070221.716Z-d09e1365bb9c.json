@@ -1,0 +1,7 @@
+{
+  "revision": "b7fb26d70ef9d601bde4ef6d453d0fa97d6d9d06",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"The + groups (Delegate, command launcher, Continue with, Reset agent context) and the shared picker match the merged reply composer.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

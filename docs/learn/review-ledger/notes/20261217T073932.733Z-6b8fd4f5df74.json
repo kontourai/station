@@ -1,0 +1,7 @@
+{
+  "revision": "a86700fe86213a6ecced6b79217c3514be3d71f8",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Only the provider-check destination sentence changed (#5891); machine-relationships.md's references to connections.md remain accurate.","inputs":["docs/guides/connections.md"]}
+  ]
+}

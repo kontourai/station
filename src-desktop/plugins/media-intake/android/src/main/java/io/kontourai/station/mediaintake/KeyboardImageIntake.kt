@@ -36,7 +36,7 @@ internal class ImageReadGrant(private val relinquish: () -> Unit = {}) {
 object KeyboardImageIntake {
   internal var bind: ((WebView) -> Unit)? = null
   @JvmStatic fun attached(view: WebView) { bind?.invoke(view) }
-  @JvmStatic fun detached(view: WebView) { uninstall(view) }
+  @JvmStatic fun detached(view: WebView) { uninstall(view); SelectionCite.reset(view) }
 
   internal fun appOrigin(url: String?): Boolean {
     val uri = url?.let(Uri::parse) ?: return false
@@ -78,6 +78,7 @@ object KeyboardImageIntake {
 
   @JvmStatic
   fun connection(view: WebView, original: InputConnection, info: EditorInfo): InputConnection {
+    SelectionCite.inputOpened(view, info)
     if (Build.VERSION.SDK_INT < 25 ||
         info.inputType and android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE == 0) return original
     val mimeTypes = arrayOf("image/png", "image/jpeg", "image/gif", "image/webp")
@@ -100,9 +101,16 @@ object KeyboardImageIntake {
     }
   }
 
-  /** Chromium's selection-menu paste does not necessarily call the IME connection. */
+  /**
+   * The selection menu: [SelectionCite]'s Cite item around the image paste
+   * below. Wry's generated `startActionMode` override calls only this.
+   */
   @JvmStatic
   fun actionMode(view: WebView, original: ActionMode.Callback): ActionMode.Callback =
+    SelectionCite.actionMode(view, imagePaste(view, original))
+
+  /** Chromium's selection-menu paste does not necessarily call the IME connection. */
+  private fun imagePaste(view: WebView, original: ActionMode.Callback): ActionMode.Callback =
     object : ActionMode.Callback2() {
       private var eligible = false
       private var alive = true

@@ -210,9 +210,11 @@ export function createSharedTaskInbox(ports: Ports) {
     }
     if (
       head.state === 'placing' &&
-      final.kind === 'refused' &&
       turn.placed &&
-      !turn.placed.dispatched &&
+      ((final.kind === 'refused' && !turn.placed.dispatched) ||
+        (final.kind === 'no-answer' &&
+          final.reason === 'cancelled' &&
+          turn.placed.dispatched)) &&
       head.placement === turn.placed.inferenceDigest &&
       settleBinding(head, turn)
     )
@@ -249,7 +251,7 @@ export function createSharedTaskInbox(ports: Ports) {
       if (!turn) return 'held';
       if (turn.disposition) return finish(head, turn);
       // No clock or retry can turn a previously dispatched request back
-      // into a new send. Only a confirmed publication may advance this head.
+      // into a new send. Only a terminal journal receipt can advance it.
       if (
         turn.placed?.dispatched ||
         !(

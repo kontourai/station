@@ -22,7 +22,16 @@ node examples/repository-knowledge-graph/export.mjs --output=/tmp/station-knowle
 ```
 
 Omit `--output` to print JSON. An existing output file is refused. `--repo=<path>`
-selects another Station worktree. The exporter reads that worktree's tracked
+selects another Station worktree. On success it prints the counts and input
+digest; at f85ddd2c this repository exported 4,372 records, 8,427 edges and an
+8.8 MB file.
+
+The exporter holds the whole graph in memory, and the importer reads record
+lists and the graph in single responses. `GRAPH_LIMITS` in
+[`graph.mjs`](graph.mjs) therefore caps a snapshot at 20,000 records, 60,000
+edges and 64 MiB, and each input file at 4 MiB. A refusal names the limit it
+exceeded. To export a larger repository, raise `records`, `edges` and
+`outputBytes` together in that file; the importer enforces the same values. The exporter reads that worktree's tracked
 atlas, module map and review ledger, including intentional working edits. It
 records HEAD and independent byte hashes; HEAD alone does not describe dirty
 inputs. Symlinks, unsafe paths and changed-during-read inputs are refused.
@@ -107,9 +116,20 @@ Writes are paced at most four per second. Station's default authenticated
 mutation budget is 300 standard requests per minute, shared by a principal's
 routes. A known `rate_limited` HTTP 429 with a valid `Retry-After` waits at least
 that long, then reads the exact record before another write. At most eight such
-waits and a 15-minute batch deadline are allowed. Unknown refusals and uncertain
-transport failures stop with an incomplete receipt; they are not automatically
-replayed. Individual SDK request deadlines still apply.
+waits are allowed. Unknown refusals and uncertain transport failures stop with an
+incomplete receipt; they are not automatically replayed. Individual SDK request
+deadlines still apply.
+
+An import needs one create per record and one link request per record with
+links. The preview reports that count as `plannedWrites`, with the run's
+`deadlineMinutes`. The default deadline is 15 minutes for listing, rate-limit
+waits and verification, plus a quarter second for every write the snapshot can
+need, so pacing alone does not exhaust it. A first import of this repository at
+f85ddd2c planned 4,609 writes under a 35-minute deadline. If a run still stops
+at its deadline, for example on a heavily loaded host, it reports how many creates
+and link requests were confirmed. Confirmed writes are kept; run the same
+command again to resume. Pass `--deadline-minutes=<n>` with `--apply` to allow a
+longer run.
 
 New exports retain old snapshot records rather than rewriting history. Recall
 uses the selected export's IDs, so equal titles from older snapshots are not
@@ -133,6 +153,9 @@ The tests use real SDK HTTP requests, production Knowledge route handlers and
 file adapters in a disposable home. They cover deterministic export, stale
 dependencies, excluded private/untracked inputs, partial-write reconciliation,
 idempotence, retained history, restart reads, graph edges and canonical recall.
+They also export this repository with the documented command, check that the
+import deadline covers its paced writes, and resume an import stopped at its
+deadline.
 Their small HTTP host supplies fixture authentication; that is not full Station
 deployment or physical/native UI qualification. Record separate running-service
 and browser receipts when exercising those layers.

@@ -1,0 +1,9 @@
+{
+  "revision": "5291f5e55b8edaa9a37fa936c51d4be7d6fdc4d5",
+
+  "notes": [
+    {"path":"docs/design/station-connection.md","note":"Reviewed the browser route at the current Session reader. Saved Activity links now exercise the legacy URL. The attached-child test models an unavailable open and inspects the actual keyed foreground request on retry. This fixture cannot establish external engine adoption. The dated two-Station evidence is unchanged.","inputs":["docs/design/station-connection.md","tests/conversation-surfaces.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked Conversation surface evidence against the focused product route. Its real Station Session test follows the saved link and interrupts a controlled stream. The attached continuation uses typed Session data and a mocked adoption and send. Task history and Inbox coverage remain separate.","inputs":["docs/guides/testing.md","tests/conversation-surfaces.spec.ts"]}
+  ]
+}

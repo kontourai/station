@@ -6,6 +6,23 @@
   min-height: 0;
   overflow: hidden;
 }
+
+/* The dock already shows the task title. Keep the Station, status and menu
+   together so that a short reply fits in a half-height phone dock. */
+.imported-conversation-pane[data-peer-task] .sessions-detail__header {
+  flex-flow: row nowrap;
+  gap: var(--k-space-2);
+  padding-block-end: var(--k-space-2);
+}
+
+.imported-conversation-pane[data-peer-task] .sessions-detail__identity {
+  min-inline-size: 0;
+}
+
+.imported-conversation-pane[data-peer-task] .sessions-detail__header h2 {
+  display: none;
+}
+
 .imported-conversation-pane__error {
   padding: 12px 20px;
 }

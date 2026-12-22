@@ -1,0 +1,29 @@
+{
+  "revision": "9c2e9ce23c46ae3e526aa1d4cc755048ae6a882f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the Tasks lazy layout, SDK status read-back, fixed server refusals, Task UI composition and device-local outbox selector. The same server and UI modules own the behavior.","inputs":["docs/architecture/module-map.md","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/views/task-workspace/TaskOutputsSection.tsx","src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the selected views in TaskWorkspaceView and its route tests. Linked chats and Activity are in Overview, Chat owns room interaction, and Details still owns inspection modes.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the registered Task room surface and Task header composition. Approval actions still delegate to useApprovalAnswering and keep their request-event binding.","inputs":["docs/design/station-connection.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/glossary.md","note":"Checked stored-status placement, the Backlog label for triage, the separate activity derivation and the device outbox flag against the contracts and UI callers.","inputs":["docs/glossary.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Verified the MemberProjectPage change only removes retired routes from its channels list. The dedicated member Agent management route and its permissions are outside this change.","inputs":["docs/guides/agent-configuration.md","src-ui/src/views/project-page/MemberProjectPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Traced Project Tasks creation and Board/List addressing, stored group placement, Task session refresh, and the new Task Overview and Details sections through their UI owners.","inputs":["docs/guides/starter-work.md","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/views/project-page/ProjectTasksSection.tsx","src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Verified the current Overview, Chat, Plan and Details references against TaskWorkspaceView. The existing screenshot remains tied to its historical capture and does not qualify the current UI geometry.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Verified the current Task tabs and Linked chats placement. Existing historical browser scope and evidence limitations still apply.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the scoped status write and the member Tasks destination. Member channels no longer accept Task callbacks, and member shared-work reads still use the existing scoped SDK operations.","inputs":["docs/reference/sdk.md","src-ui/src/views/project-page/MemberProjectPage.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the visible Tasks read errors, Activity retry and distinct Task, Session and chat concepts against the new views.","inputs":["docs/user/concepts.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked that enabling Task capabilities shows the path in Details. Task Review and collaboration retain their existing previews.","inputs":["docs/user/settings.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the existing capture against the changed Task header and views. This image records the earlier shared document journey. Its existing image bytes, capture revision and provenance remain the historical record.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/TaskWorkspaceView.tsx"]}
+  ]
+}

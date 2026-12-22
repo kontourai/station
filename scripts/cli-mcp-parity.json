@@ -1,5 +1,10 @@
 {
   "app": {
+    "conversation inbox-hidden": {
+      "route": "PUT /api/conversations/:id/inbox-hidden",
+      "missing": 6677,
+      "want": "station conversation hide|unhide and a tool, for the third-party Sessions Mark done hides in the app"
+    },
     "engine-install-terminal": {
       "route": "POST /acp/registry/:id/install-terminal",
       "exempt": "person-only",
@@ -14,6 +19,11 @@
       "route": "POST /acp/connections/:id/station-tools",
       "exempt": "person-only",
       "reason": "A person explicitly selects Station tools for the canonical Agent; agent tools cannot grant themselves this selection."
+    },
+    "external-session-history-settings": {
+      "route": "PUT /api/orchestration/external-history/settings",
+      "exempt": "person-only",
+      "reason": "Whether Station may read each coding tool's local history is the owner's consent, given in Settings; the route refuses a request that may be an agent's."
     },
     "host-endpoint-check": {
       "route": "POST /api/pairing/endpoint-check",
@@ -49,6 +59,26 @@
       "route": "GET /api/diagnostics/storage",
       "cli": ["storage"],
       "tools": ["storage_report"]
+    },
+    "task benchmark export": {
+      "route": "POST /api/tasks/:taskId/benchmark/open-factory/export",
+      "exempt": "person-only",
+      "reason": "Only the operator in person reviews and downloads Task content as benchmark files; a host CLI or agent call cannot present that witness."
+    },
+    "task benchmark inspect": {
+      "route": "POST /api/tasks/:taskId/benchmark/open-factory/inspect",
+      "missing": 6583,
+      "want": "station task benchmark inspect for suite and task files"
+    },
+    "task benchmark replay": {
+      "route": "POST /api/tasks/:taskId/benchmark/open-factory/replay/runs",
+      "exempt": "person-only",
+      "reason": "Only the operator in person confirms the scope, isolation and possible cost of running engines on a Task's benchmark case; a host CLI or agent call cannot present that witness."
+    },
+    "task benchmark replay verdict": {
+      "route": "POST /api/tasks/:taskId/benchmark/open-factory/replay/runs/:runId/arms/:index/verdict",
+      "exempt": "person-only",
+      "reason": "A verdict is the operator's own judgment of an arm's output, recorded as theirs; an agent cannot supply it."
     },
     "task resume": {
       "route": "POST /api/tasks/:taskId/resume",
@@ -1174,6 +1204,10 @@
       "missing": 4287,
       "want": "Task_replace_support"
     },
+    "tasks set-status": {
+      "exempt": "person-only",
+      "reason": "A Task's status is the person's record of intent: agents cannot change it (docs/design/tracker-backed-tasks.md), so no tool reaches PATCH /api/tasks/:taskId/status."
+    },
     "tasks show-inputs": {
       "missing": 4287,
       "want": "Task_show_inputs"
@@ -1380,6 +1414,22 @@
     "claim_work": {
       "missing": 3427,
       "want": "Claims claim"
+    },
+    "computer_act": {
+      "exempt": "agent-self",
+      "reason": "Computer use inside the calling agent's own turn on the one window the operator approved; the route refuses every non-internal request, and a person controls the window in Settings."
+    },
+    "computer_request_access": {
+      "exempt": "agent-self",
+      "reason": "Asks the operator for the calling agent's own session; the operator approves in Settings, never through a tool."
+    },
+    "computer_screenshot": {
+      "exempt": "agent-self",
+      "reason": "Observes the one approved window for the calling agent's own turn; a person watches it in Settings."
+    },
+    "computer_status": {
+      "exempt": "agent-self",
+      "reason": "Reports the calling agent's own binding; the operator sees every binding in Settings."
     },
     "connect_ssh_environment": {
       "cli": ["environment connect"]

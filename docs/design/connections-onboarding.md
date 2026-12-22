@@ -592,15 +592,23 @@ The Connections hub answers four plain questions: **which computers can I use**,
   setup detail where it helps.
 - **Knowledge stays** as the remaining capability tier.
 
-### 4.1 First run is Home: a detected engine is a suggestion
+### 4.1 First connection and engine choices on Home
 
-First run has no wizard, launcher card, "Set up Station" card or coachmark tour.
-Home is the first-run surface. Under the message field it lists what Station
-found on the computer it runs on, with the one step each row needs: **Sign in**
-for an installed engine that is signed out, **Add** for one that is detected but
-not connected, or a plain state. Plain links go on: **Change default** (shown once a
-default for new chats is recorded; it opens the same chooser as Customize's "New chats start on …" line, and only a pick writes anything), **Add a project** and
-**Connect something else**. A default that no listed row carries (Station's own
+On a desktop with the [local setup preview](../user/getting-started.md),
+a new user can set up this computer, connect to another Station or skip
+setup. After the user defers a restart, **Connect a Station** opens the
+remote connection form. It also opens that form while a device request
+awaits approval. Pairing the device and granting the current Station
+permission to send tasks remain separate choices.
+
+Once connected, a user chooses an engine on Home. Under the message field
+Station lists what it found on the computer it runs on and the next step
+for each engine. Choose **Sign in** for an installed engine that is signed
+out or **Add** for one that is detected but unconnected. Other rows show
+the engine’s status. The links below offer **Add a project** and **Connect
+something else**. Once a default for new chats is saved, **Change default**
+opens the same chooser as **New chats start on …** in Customize. Only
+selecting a new default saves a change. A default that no listed row carries (Station's own
 assistant, or an Agent on a connection Station did not find) is
 named under the links instead of by the tag, and says when it cannot start. The
 line waits for the list: while it loads or could not be read, Station does not

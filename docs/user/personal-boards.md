@@ -133,6 +133,12 @@ you choose for you alone, across devices. **Remove…** asks first and offers
 **Undo** like **Delete**; removing an installed app's Board leaves the app
 installed.
 
+Open **About** to check an installed app’s permissions and setup. If the
+app needs a model, choose **Connect a model**. Adding a Project view keeps
+your personal entry. The app controls where its records are saved.
+For example, [Meeting Notes](https://github.com/kontourai/station/blob/main/docs/guides/plugins.md#kontour-ai) lets you
+choose a store before saving the transcript.
+
 After you confirm **Delete**, or choose a Project in **Move to project…**, the
 Board leaves the sidebar and a notice offers **Undo**. **⌘Z** on macOS or
 **Ctrl+Z** on Windows and Linux also undoes the latest one. Station deletes or

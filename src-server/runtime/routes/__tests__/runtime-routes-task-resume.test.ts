@@ -453,13 +453,23 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
       followUpsSeenThrough: recordedAt,
       clientOrigin: expect.any(Object),
     });
-    // The general status route still refuses moves out of done.
+    // Resuming leaves the Task ready. Completing it still requires work to start.
+    const beforeRefusal = e.graphBytes();
     const general = await e.asOperator(
       'PATCH',
       `/api/tasks/${done.id}/status`,
       { status: 'done' },
     );
-    expect(general.status).toBe(400);
+    expect(general).toMatchObject({
+      status: 409,
+      json: {
+        success: false,
+        persisted: false,
+        code: 'task_status_transition_refused',
+        details: { from: 'ready', to: 'done' },
+      },
+    });
+    expect(e.graphBytes()).toBe(beforeRefusal);
 
     // A separate, separately authorized dispatch starts the new lead.
     const dispatched = await e.asOperator(
@@ -706,5 +716,106 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
       json: { code: 'task_resume_canceled' },
     });
     expect(e.graphBytes()).toBe(bytes);
+  });
+
+  // Tasks are never deleted, so an id the store does not hold is how a
+  // deleted Task reaches this route: it answers like refused authority.
+  test('an in-progress Task is shown not done and refused; an unknown Task learns nothing', async () => {
+    const e = await setup();
+    await e.featurePreviews.setEnabled('task-resume', true);
+    const { task } = await e.taskGraph.createTaskForWorkItem(
+      { projectId: PROJECT, title: 'Still going', workItemRef: REF },
+      AT,
+    );
+    const dispatched = await e.asOperator(
+      'POST',
+      `/api/tasks/${task.id}/dispatch`,
+      {},
+    );
+    expect(dispatched.status, JSON.stringify(dispatched.json)).toBe(200);
+    const moved = await e.asOperator('PATCH', `/api/tasks/${task.id}/status`, {
+      status: 'in_progress',
+    });
+    expect(moved.status).toBe(200);
+    const live = e.taskGraph.readTask(task.id)!;
+    expect(live.endedAt).toBeUndefined();
+    const bytes = e.graphBytes();
+    const view = await e.asOperator('GET', `/api/tasks/${task.id}/resume`);
+    expect(view.status, JSON.stringify(view.json)).toBe(200);
+    expect(view.json.data).toMatchObject({
+      status: 'in_progress',
+      supported: true,
+      refusal: 'task_resume_not_ended',
+    });
+    expect(
+      await e.asOperator(
+        'POST',
+        `/api/tasks/${task.id}/resume`,
+        e.body(live, { expectedEndedAt: AT }),
+      ),
+    ).toMatchObject({ status: 409, json: { code: 'task_resume_not_ended' } });
+
+    const unknown = '/api/tasks/task-that-was-never-stored/resume';
+    expect(await e.asOperator('GET', unknown)).toMatchObject({
+      status: 403,
+      json: { code: 'task_resume_not_permitted' },
+    });
+    expect(
+      await e.asOperator(
+        'POST',
+        unknown,
+        e.body({ createdAt: AT, endedAt: AT }),
+      ),
+    ).toMatchObject({
+      status: 403,
+      json: { code: 'task_resume_not_permitted' },
+    });
+    expect(e.graphBytes()).toBe(bytes);
+  });
+
+  // The route admits a request on the live switch, then waits for the body,
+  // the Task's worktree custody and the store lock. A switch turned off in
+  // that wait must still refuse: the write and a replay's disclosure read
+  // the preview again under the lock.
+  test('turning the preview off after the route admits a request refuses the write and the replay', async () => {
+    const e = await setup();
+    await e.featurePreviews.setEnabled('task-resume', true);
+    const done = await e.doneTask();
+    const path = `/api/tasks/${done.id}/resume`;
+    const original = e.taskGraph.resumeTask.bind(e.taskGraph);
+    const switchOffFirst = vi
+      .spyOn(e.taskGraph, 'resumeTask')
+      .mockImplementation(async (input) => {
+        await e.featurePreviews.setEnabled('task-resume', false);
+        return original(input);
+      });
+    const bytes = e.graphBytes();
+    expect(await e.asOperator('POST', path, e.body(done))).toMatchObject({
+      status: 404,
+      json: { code: 'task_resume_unavailable' },
+    });
+    expect(switchOffFirst).toHaveBeenCalledTimes(1);
+    expect(e.graphBytes()).toBe(bytes);
+    expect(e.taskGraph.readTask(done.id)).toMatchObject({ status: 'done' });
+
+    switchOffFirst.mockRestore();
+    await e.featurePreviews.setEnabled('task-resume', true);
+    const resumed = await e.asOperator('POST', path, e.body(done));
+    expect(resumed.status, JSON.stringify(resumed.json)).toBe(200);
+    expect(resumed.json.data.replayed).toBe(false);
+
+    const replaySwitchedOff = vi
+      .spyOn(e.taskGraph, 'resumeTask')
+      .mockImplementation(async (input) => {
+        await e.featurePreviews.setEnabled('task-resume', false);
+        return original(input);
+      });
+    const replay = await e.asOperator('POST', path, e.body(done));
+    expect(replay).toMatchObject({
+      status: 404,
+      json: { code: 'task_resume_unavailable' },
+    });
+    expect(replaySwitchedOff).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(replay.json)).not.toContain('resumedBy');
   });
 });

@@ -1,0 +1,7 @@
+{
+  "revision": "03588b89d1d43865b2a15dec1cc7b52d1e1f4a14",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Compared the shared start model and paired-Station handoff controls with the Station catalog, footer and persisted first-turn options. Reviewed the migrated model and handoff fixtures against the new surface.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ConversationHandoffDialog.test.tsx","src-ui/src/components/chat-start/StartMenus.tsx","src-ui/src/components/chat-start/__tests__/StartModelPicker.test.tsx"]}
+  ]
+}

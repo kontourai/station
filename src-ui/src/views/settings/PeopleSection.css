@@ -367,13 +367,13 @@
   display: none;
 }
 
-.people__groups-help summary::before {
-  content: "▸";
+.people__groups-help-chevron {
+  flex: 0 0 auto;
   color: var(--k-text-muted);
   transition: transform var(--k-dur) var(--k-ease);
 }
 
-.people__groups-help[open] summary::before {
+.people__groups-help[open] .people__groups-help-chevron {
   transform: rotate(90deg);
 }
 

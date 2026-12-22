@@ -29,8 +29,6 @@ interface ChatDockModalStackProps {
   showSessionPicker: boolean;
   chatFontSize: number;
   defaultFontSize: number;
-  showReasoning: boolean;
-  showToolDetails: boolean;
   autoHideEnabled: boolean;
   onCloseSettings: () => void;
   onCloseSessionPicker: () => void;
@@ -38,8 +36,6 @@ interface ChatDockModalStackProps {
     conversation: ConversationListItem,
   ) => undefined | boolean | Promise<undefined | boolean>;
   onChatFontSizeChange: (fn: (prev: number) => number) => void;
-  onShowReasoningChange: (show: boolean) => void;
-  onShowToolDetailsChange: (show: boolean) => void;
   onAutoHideChange: (v: boolean) => void;
   /** #3310: the settings panel's "Summarize chat" entry point. */
   sessionSummary?: {
@@ -61,15 +57,11 @@ export function ChatDockModalStack({
   showSessionPicker,
   chatFontSize,
   defaultFontSize,
-  showReasoning,
-  showToolDetails,
   autoHideEnabled,
   onCloseSettings,
   onCloseSessionPicker,
   onSessionPickerSelect,
   onChatFontSizeChange,
-  onShowReasoningChange,
-  onShowToolDetailsChange,
   onAutoHideChange,
   sessionSummary,
   onReplayConversation,
@@ -87,10 +79,6 @@ export function ChatDockModalStack({
             chatFontSize,
             setChatFontSize: onChatFontSizeChange,
             defaultFontSize,
-            showReasoning,
-            setShowReasoning: onShowReasoningChange,
-            showToolDetails,
-            setShowToolDetails: onShowToolDetailsChange,
             autoHideEnabled,
             setAutoHideEnabled: onAutoHideChange,
             sessionSummary,

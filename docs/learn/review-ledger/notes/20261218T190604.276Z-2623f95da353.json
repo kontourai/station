@@ -1,0 +1,7 @@
+{
+  "revision": "098e2d6f90d27322083e9edefcdc7e1e1f6d2738",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"api.md changed only by adding chatHostImages to the Station safety configuration list; the terminal routes this page cites are unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]}
+  ]
+}

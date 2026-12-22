@@ -1,3 +1,12 @@
+import { Button } from '../../components/Button';
+import { EngineGlyph } from '../../components/icons/Glyph';
+import {
+  describeReadFailure,
+  describeWriteFailure,
+  ErrorState,
+  SkeletonBlock,
+} from '../../components/state';
+
 interface ProjectKnowledgeRulesEditorProps {
   rulesLoaded: boolean;
   rulesLoading: boolean;
@@ -8,6 +17,9 @@ interface ProjectKnowledgeRulesEditorProps {
   rulesContent: string;
   savingRules: boolean;
   rulesSaveFailure?: unknown;
+  dirty?: boolean;
+  changed?: boolean;
+  onDiscard?: () => void;
   onRulesChange: (value: string) => void;
   onSaveRules: () => void;
 }
@@ -21,16 +33,19 @@ export function ProjectKnowledgeRulesEditor({
   rulesContent,
   savingRules,
   rulesSaveFailure,
+  dirty,
+  changed,
+  onDiscard,
   onRulesChange,
   onSaveRules,
 }: ProjectKnowledgeRulesEditorProps) {
   return (
     <div className="project-page__rules-editor">
       <div className="project-page__rules-hint">
-        <EngineGlyph /> Injected into every chat message&apos;s system
-        instructions. Saved as <code>project-rules.md</code>.
+        <EngineGlyph /> Edit <code>project-rules.md</code> only. For new
+        sessions, manage Project instructions in General.
       </div>
-      {!rulesLoaded && rulesLoading ? (
+      {!rulesLoaded && (rulesLoading || !rulesError) ? (
         <SkeletonBlock count={1} label="Loading rules" />
       ) : // archive#771: this used to fall straight through to an EMPTY,
       // EDITABLE textarea on a settled error — no message at all, and the
@@ -52,24 +67,41 @@ export function ProjectKnowledgeRulesEditor({
       ) : (
         <>
           <textarea
+            aria-label="Project rules"
+            readOnly={savingRules || changed}
             value={rulesContent}
             onChange={(event) => onRulesChange(event.target.value)}
-            placeholder="Add project rules... e.g. 'Always respond in bullet points' or 'This project uses Python 3.12 with FastAPI'"
+            placeholder="Add project rules"
             className="project-page__rules-textarea"
           />
-          <button
-            type="button"
+          {changed && (
+            <ErrorState
+              variant="compact"
+              title="The rules document changed."
+              description="Copy your draft before discarding it to load the current document."
+            />
+          )}
+          <Button
+            variant="primary"
             onClick={onSaveRules}
-            disabled={savingRules || !rulesContent.trim()}
-            className="project-page__add-btn project-page__add-btn--primary"
+            pending={savingRules}
+            disabled={!dirty || changed || !rulesContent.trim()}
           >
-            {savingRules ? 'Saving…' : 'Save Rules'}
-          </button>
+            Save Rules
+          </Button>
+          {dirty && (
+            <Button onClick={onDiscard} disabled={savingRules}>
+              Discard draft
+            </Button>
+          )}
           {rulesSaveFailure != null && (
             <ErrorState
               variant="compact"
               title="Couldn't save project rules"
-              description={describeReadFailure(rulesSaveFailure)}
+              description={describeWriteFailure(
+                rulesSaveFailure,
+                'save the project rules',
+              )}
             />
           )}
         </>
@@ -77,10 +109,3 @@ export function ProjectKnowledgeRulesEditor({
     </div>
   );
 }
-
-import { EngineGlyph } from '../../components/icons/Glyph';
-import {
-  describeReadFailure,
-  ErrorState,
-  SkeletonBlock,
-} from '../../components/state';

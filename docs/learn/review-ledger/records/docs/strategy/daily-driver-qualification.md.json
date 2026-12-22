@@ -1,0 +1,69 @@
+{
+  "path": "docs/strategy/daily-driver-qualification.md",
+
+  "kind": "policy",
+
+  "state": "source-reviewed",
+
+  "summary": "Current contributor instructions for the daily-driver qualification, not a plan or a dated record: what the weekly workflow runs and retains, the profile, scenario and surface matrix, timing budgets, and the commands that produce each report. Checked against the workflow file, the qualification scripts, schemas, their unit test and the Playwright specs they select.",
+
+  "limits": "No workflow, script or test was run, so no report, timing or hosted artifact was observed. Live engine, provider, device and release behavior are not established. Behavior of the pinned Playwright reporter option PLAYWRIGHT_LIST_PRINT_STEPS was not inspected.",
+
+  "sources": [
+    ".github/workflows/daily-driver.yml",
+
+    "scripts/daily-driver-profiles.mjs",
+
+    "scripts/lib/daily-driver-qualification.mjs",
+
+    "scripts/lib/daily-driver-scenario-observation.mjs",
+
+    "scripts/daily-driver-qualification.mjs",
+
+    "scripts/daily-driver-ui-qualification.mjs",
+
+    "scripts/daily-driver-scenario-qualification.mjs",
+
+    "scripts/__tests__/daily-driver-qualification.test.ts",
+
+    "schemas/daily-driver-qualification.schema.json",
+
+    "scripts/ui-journeys.mjs",
+
+    "scripts/run-e2e-suite.mjs",
+
+    "scripts/voice-realtime-live-smoke.mjs",
+
+    "scripts/bench/server-scenario-sustained.mjs",
+
+    "tests/daily-driver-scenarios.spec.ts",
+
+    "tests/daily-driver-switching.spec.ts",
+
+    "tests/cross-runtime-chat-switching.spec.ts",
+
+    "tests/connect-reconnect-banner.spec.ts",
+
+    "tests/first-run-live.spec.ts",
+
+    "tests/helpers/dictation.ts",
+
+    "tests/task-review.spec.ts",
+
+    "src-server/services/transcription/__tests__/sherpa-transcriber.real.test.ts",
+
+    "docs/guides/testing.md",
+
+    "package.json#/scripts/test:e2e:first-run",
+
+    "package.json#/scripts/test:e2e:product",
+
+    "package.json#/scripts/dogfood:daily-driver:deterministic",
+
+    "package.json#/scripts/dogfood:daily-driver:ui",
+
+    "package.json#/scripts/dogfood:daily-driver:scenarios"
+  ],
+
+  "checks": []
+}

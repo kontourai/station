@@ -10,23 +10,24 @@ import { parseWorkspacePaneDescriptor } from '@kontourai/station-contracts/works
 import {
   authenticatedFetch,
   type LayoutComponent,
+  type PluginActivationContext,
 } from '@kontourai/station-sdk';
 import { createElement } from 'react';
 import { shellAdmitsPluginBundles } from '../app-shell/shellBootAdmission';
 import { isolatedPluginLayout } from '../components/plugins/isolatedPluginLayout';
 import type { PluginFrameHostProps } from '../components/plugins/PluginFrameHost';
 import { nativePlatformPromise } from '../platform/native';
-import { desktopPluginBundleUrl } from '../platform/native/pluginBundleUrl';
+import {
+  desktopPluginBundleUrl,
+  isPinnedLocalPluginOrigin,
+} from '../platform/native/pluginBundleUrl';
+import type { NativePlatformAdapter } from '../platform/native/types';
 import { log } from '../utils/logger';
 import { ensurePluginSharedRuntimeReady } from './pluginSharedRuntime';
 import {
   isLoopbackPluginOrigin,
   remotePluginConsentRequired,
 } from './remotePluginConsentPolicy';
-
-interface PluginActivationContext {
-  readonly apiBase: string;
-}
 
 type PluginDisposer = () => void;
 
@@ -134,6 +135,13 @@ export interface PluginRegistryConnectionOptions {
   readonly allowRemoteBundles?: boolean;
   /** Saved/native profile not owned by this desktop's supervised service. */
   readonly remoteProfile?: boolean;
+  /**
+   * The profile holds a host-enrolled credential for a Station on this
+   * computer (#6019), reached only through the desktop host's pinned
+   * listener. Honoured only in the desktop shell and only for its
+   * `https://127.0.0.1:<port>` enrolled origin.
+   */
+  readonly pinnedLocal?: boolean;
 }
 
 export interface PluginBundleExports {
@@ -276,6 +284,7 @@ export class PluginRegistry {
   private connectionKey = '';
   private allowRemoteBundles = false;
   private remoteProfile = false;
+  private pinnedLocal = false;
   private nativeHost = false;
   private apiBaseGeneration = 0;
   /** Every inventory pass mints records that cannot survive a later reload. */
@@ -305,6 +314,7 @@ export class PluginRegistry {
   constructor(
     private readonly platformPromise: PromiseLike<{
       readonly platform: 'web' | 'tauri';
+      readonly activatePlugin?: NativePlatformAdapter['activatePlugin'];
     }> = nativePlatformPromise,
     private readonly admitsBundles: () => boolean = () => true,
   ) {}
@@ -322,13 +332,15 @@ export class PluginRegistry {
     {
       allowRemoteBundles = false,
       remoteProfile = false,
+      pinnedLocal = false,
     }: PluginRegistryConnectionOptions = {},
   ) {
     if (
       this.apiBase !== apiBase ||
       this.connectionKey !== connectionKey ||
       this.allowRemoteBundles !== allowRemoteBundles ||
-      this.remoteProfile !== remoteProfile
+      this.remoteProfile !== remoteProfile ||
+      this.pinnedLocal !== pinnedLocal
     ) {
       this.apiBaseAbortController.abort();
       this.apiBaseAbortController = new AbortController();
@@ -339,6 +351,18 @@ export class PluginRegistry {
     this.connectionKey = connectionKey;
     this.allowRemoteBundles = allowRemoteBundles;
     this.remoteProfile = remoteProfile;
+    this.pinnedLocal = pinnedLocal;
+  }
+
+  /**
+   * A host-enrolled Station on this computer, in the desktop shell: its
+   * installed bundles come through the desktop host's pinned listener like a
+   * supervised local Station's, and nothing else about it is local.
+   */
+  private pinnedLocalDelivery(apiBase: string): boolean {
+    return (
+      this.nativeHost && this.pinnedLocal && isPinnedLocalPluginOrigin(apiBase)
+    );
   }
 
   async initialize(): Promise<PluginRegistrySettledLoadState> {
@@ -363,8 +387,11 @@ export class PluginRegistry {
     // selected transport terminates on loopback (for example an SSH forward).
     // Origin shape alone must not promote its plugin bytes into the privileged
     // root WebView.
-    const remoteNativeIsolation = this.nativeHost && this.remoteProfile;
+    const pinnedLocal = this.pinnedLocalDelivery(apiBase);
+    const remoteNativeIsolation =
+      this.nativeHost && this.remoteProfile && !pinnedLocal;
     if (
+      !pinnedLocal &&
       remotePluginConsentRequired(
         apiBase,
         this.nativeHost,
@@ -601,6 +628,7 @@ export class PluginRegistry {
       this.apiBase === apiBase &&
       this.apiBaseGeneration === apiBaseGeneration &&
       (isLoopbackPluginOrigin(apiBase) ||
+        this.pinnedLocalDelivery(apiBase) ||
         this.allowRemoteBundles ||
         (typeof window !== 'undefined' && !this.nativeHost))
     );
@@ -620,7 +648,11 @@ export class PluginRegistry {
     signal: AbortSignal,
   ): Map<string, PrefetchedStylesheet> {
     const css = new Map<string, PrefetchedStylesheet>();
-    if (this.nativeHost && !this.remoteProfile) return css;
+    if (
+      this.nativeHost &&
+      (!this.remoteProfile || this.pinnedLocalDelivery(apiBase))
+    )
+      return css;
     for (const plugin of plugins) {
       const base = `${apiBase}/api/plugins/${encodeURIComponent(plugin.name)}`;
       css.set(plugin.name, prefetchStylesheet(`${base}/bundle.css`, signal));
@@ -647,11 +679,15 @@ export class PluginRegistry {
   ): Promise<boolean> {
     const name = pluginMeta.name;
     try {
-      const desktopDelivery = this.nativeHost && !this.remoteProfile;
+      const pinned = this.pinnedLocalDelivery(apiBase);
+      const desktopDelivery =
+        this.nativeHost && (!this.remoteProfile || pinned);
       const assetUrl = async (asset: 'bundle.js' | 'bundle.css') => {
         if (desktopDelivery) {
-          const url = await desktopPluginBundleUrl(apiBase, name, asset);
-          if (!url) throw new Error('Unsupported Desktop plugin origin.');
+          const url = await desktopPluginBundleUrl(apiBase, name, asset, {
+            pinned,
+          });
+          if (!url) throw new Error('Unsupported desktop plugin origin.');
           return url;
         }
         return `${apiBase}/api/plugins/${encodeURIComponent(name)}/${asset}`;
@@ -706,7 +742,16 @@ export class PluginRegistry {
         return false;
       }
 
-      const disposer = pluginExports.activate?.({ apiBase });
+      // The desktop adapter adds device ports for supervised local bundles
+      // only; a pinned Station's bundles get no new native grant.
+      const disposer =
+        desktopDelivery && !pinned
+          ? (await this.platformPromise).activatePlugin?.(
+              pluginExports,
+              apiBase,
+              signal,
+            )
+          : pluginExports.activate?.({ apiBase });
       if (disposer) this.pluginDisposers.set(name, disposer);
 
       // Register named component exports

@@ -120,14 +120,18 @@ export interface InboxSectionsState {
   external?: boolean;
 }
 
-/**
- * kontourai/station-archive#3314: the project sidebar's "Open chats" and "Drafts"
- * sections — each independently collapsible AND removable from the sidebar
- * altogether. Boolean fields on purpose (not a tri-state enum), so the
- * device-settings store's shared composite boolean-field validator covers
- * imported values without a bespoke check.
- */
-export interface SidebarSectionsState {
+export const SIDEBAR_SECTION_IDS = [
+  'shortcuts',
+  'orbit',
+  'projects',
+  'apps',
+] as const;
+export type SidebarSectionId = (typeof SIDEBAR_SECTION_IDS)[number];
+
+/** True folds the named section. Preserve the older chat and draft choices. */
+export interface SidebarSectionsState
+  extends Partial<Record<SidebarSectionId, boolean>> {
+  order?: SidebarSectionId[];
   openChatsCollapsed: boolean;
   openChatsHidden: boolean;
   draftsCollapsed: boolean;
@@ -446,10 +450,6 @@ export interface DeviceSettings {
   shortcutOverrides: ShortcutOverrides;
   skillShortcuts: SkillShortcuts;
   modelPickerPreferences: ModelPickerPreferences;
-  /** Show model reasoning steps inline in chat messages. */
-  chatShowReasoning: boolean;
-  /** Allow expanding tool calls to view arguments/results. */
-  chatShowToolDetails: boolean;
   showEstimatedCosts: boolean;
   replySignature: Partial<
     Record<'model' | 'cost' | 'duration' | 'tokens' | 'time', boolean>
@@ -626,8 +626,8 @@ export interface DeviceSettingDefinition<
    *
    * Optional: a setting that never had a
    * pre-unification localStorage key of its own (it was previously either
-   * unpersisted, e.g. `chatShowReasoning`/`chatShowToolDetails`/
-   * `chatFontSize`, or URL-param-only, e.g. `dockSlotPlacement`) omits this field
+   * unpersisted, e.g. `chatFontSize`, or URL-param-only, e.g.
+   * `dockSlotPlacement`) omits this field
    * entirely rather than inventing a prior key that never existed. The
    * store's migration loops (`device-settings-store.ts`) skip any definition
    * with neither `priorStorageKey` nor `priorRead`.
@@ -1096,9 +1096,8 @@ export const DEVICE_SETTINGS_REGISTRY = [
     scope: 'device',
     descriptor: { kind: 'composite' },
     label: 'Sidebar sections',
-    help: 'The sidebar’s Open chats and Drafts sections reopen as you left them on this device.',
-    description:
-      'Collapsed and removed state of the sidebar Open chats and Drafts sections.',
+    help: 'Keep the sidebar order and collapsed sections on this device.',
+    description: 'Sidebar section order and visibility.',
     // archive#3314 — new sections state; never had a pre-unification key.
     defaultValue: DEFAULT_SIDEBAR_SECTIONS,
   }),
@@ -1206,33 +1205,11 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: DEFAULT_MODEL_PICKER_PREFERENCES,
   }),
   // ChatSettingsPanel's (docs/design/settings-architecture.md
-  // §3 S4 "Chat/session") reasoning/tool-
-  // detail/font/dock-mode prefs move to device scope. None of the four ever
-  // had a pre-unification localStorage key (reasoning/tool-details reset on
-  // every reload via plain `useState`; font size and dock mode lived only in
-  // URL params) — no `priorStorageKey` for any of them.
-  defineDeviceSetting({
-    key: 'chatShowReasoning',
-    scope: 'account',
-    descriptor: { kind: 'boolean' },
-    label: 'Show reasoning',
-    help: 'Chat messages in your interface include the model’s reasoning steps.',
-    description: 'Display model reasoning steps in chat messages.',
-    // Matches the prior `useChatDockState.ts` default:
-    // `useState(true)`.
-    defaultValue: true,
-  }),
-  defineDeviceSetting({
-    key: 'chatShowToolDetails',
-    scope: 'account',
-    descriptor: { kind: 'boolean' },
-    label: 'Show tool details',
-    help: 'Tool calls in chat in your interface can be expanded to read their arguments and results.',
-    description: 'Allow expanding tool calls to view arguments and results.',
-    // Matches the prior `useChatDockState.ts` default:
-    // `useState(true)`.
-    defaultValue: true,
-  }),
+  // §3 S4 "Chat/session") font/dock-mode prefs move to device scope. Neither
+  // ever had a pre-unification localStorage key (both lived only in URL
+  // params) — no `priorStorageKey` for either. The former reasoning and
+  // tool-detail toggles are retired: reasoning rows are headlined and expand
+  // inline, and every tool row expands, so neither choice remains.
   defineDeviceSetting({
     key: 'showEstimatedCosts',
     scope: 'device',
@@ -1610,8 +1587,6 @@ export const PREFERENCE_DEVICE_KEYS = [
   'shortcutOverrides',
   'skillShortcuts',
   'modelPickerPreferences',
-  'chatShowReasoning',
-  'chatShowToolDetails',
   'showEstimatedCosts',
   'replySignature',
   'chatFontSize',

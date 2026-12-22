@@ -99,8 +99,6 @@ export interface SessionContextCardProps {
     runningWork?: ReactNode;
     goalSessionId?: string;
     switchAgent?: { onSelect: () => void; disabledReason?: string };
-    reasoning?: { shown: boolean; onToggle: () => void };
-    toolDetails?: { shown: boolean; onToggle: () => void };
     onOpenSettings?: () => void;
   };
 }
@@ -495,28 +493,6 @@ export function SessionContextRows({
           <SessionGoalControl sessionId={details.goalSessionId} />
         </li>
       )}
-      {details?.reasoning && (
-        <li>
-          <Button
-            variant="ghost"
-            aria-pressed={details.reasoning.shown}
-            onClick={details.reasoning.onToggle}
-          >
-            Show reasoning
-          </Button>
-        </li>
-      )}
-      {details?.toolDetails && (
-        <li>
-          <Button
-            variant="ghost"
-            aria-pressed={details.toolDetails.shown}
-            onClick={details.toolDetails.onToggle}
-          >
-            Show tool details
-          </Button>
-        </li>
-      )}
       {details?.onOpenSettings && (
         <li>
           <Button variant="ghost" onClick={run(details.onOpenSettings)}>
@@ -696,7 +672,7 @@ function SessionContextCardImpl({
   onPresentChange?: (present: boolean) => void;
   inventoryButtonRef?: Ref<HTMLButtonElement>;
   /**
-   * Leaving: kept mounted for one motion beat (`SESSION_CONTEXT_EXIT_MS`)
+   * Leaving: kept mounted for one motion beat (`SESSION_CONTEXT_EXIT`)
    * while it fades in place, so it does not vanish mid-sentence; inert
    * while it does, because it is already gone as far as the user is
    * concerned.

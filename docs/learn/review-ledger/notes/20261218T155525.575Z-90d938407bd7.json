@@ -1,0 +1,7 @@
+{
+  "revision": "124acec6dbe76fc4d2f070c91ba5f6deaf4ab057",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the added Browser & devices sentences against DeviceAccessProposalActions.tsx and its tests: after approval the card shows the install in progress, then the installed version; a failed install shows the reason and Retry (retryable failures only); Agent access stays on, matching device-access-proposals.ts and the documented device-hub control path. No other section of the page changed.","inputs":["docs/user/settings.md"]}
+  ]
+}

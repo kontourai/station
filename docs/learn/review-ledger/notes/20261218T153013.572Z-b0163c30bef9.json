@@ -1,0 +1,7 @@
+{
+  "revision": "7db1e0444290c397534fc3c31cfa00701f7a146f",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"streamMessage refusal now documented as StationHttpError (message, code, details, indeterminate outcome); the other ChatHttpError mentions describe the chat execution fetchers, which are unchanged","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/publicBarrel.test.ts","packages/sdk/src/api-agent-runtime.ts","packages/sdk/src/query-domains/chatRuntimeStream.ts","src-server/routes/chat/__tests__/chat-sdk-turn-key.integration.test.ts"]}
+  ]
+}

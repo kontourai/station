@@ -305,9 +305,18 @@ test('Inbox pulls and its menu join one refresh while keeping rows usable', asyn
     });
     expect(await refreshes()).toBe(0);
     await swipe(cdp, page, 0, 110, {
-      during: async () => {
+      during: async ({ x, y }) => {
         await expectBrowser.poll(ringProgress).toBe(1);
-        expect(await rowTravel()).toBeLessThan(62);
+        const armed = await rowTravel();
+        expect(armed).toBeLessThan(62);
+        // A longer pull still moves the list, with increasing resistance.
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x, y: y + 220 }],
+        });
+        const extra = (await rowTravel()) - armed;
+        expect(extra).toBeGreaterThan(10);
+        expect(extra).toBeLessThan(armed);
         expect(await refreshes()).toBe(0);
       },
     });
@@ -989,6 +998,7 @@ const taskFixture = `
   import {MobileInboxPanel} from './src-ui/src/components/chat-dock/MobileInboxPanel';
   import {useInboxNeedsYouCount} from './src-ui/src/components/chat-dock/useInboxGroups';
   import {buildHomeWorkItems} from './src-ui/src/views/home/home-view-model';
+  import {useHomeTaskStatus} from './src-ui/src/views/home/home-task-status-loader';
   import {buildWorkFacts} from './src-ui/src/views/home/work-facts';
   _setApiBase(location.origin);
   const root = createRoot(document.getElementById('root'));
@@ -999,7 +1009,9 @@ const taskFixture = `
     const task = {id:'triage', projectId:'Station', title:'Review the release plan and choose a runner', status:'in_progress', openQuestionCount:count, openQuestionCountUnavailable:count===null, openAutomationWaitIds:['current'], createdAt, updatedAt:createdAt};
     const tasks = [task, {...task,id:'check',title:'Verify the published tag',status:'blocked',openQuestionCount:0,pullRequestWatchHold:{at, pullRequest:'acme/app#7',checks:['Release build']}},
       {...task, id:'review',title:'Inspect the proposed fix',status:'review',openQuestionCount:0}];
-    const items = buildHomeWorkItems({tasks, agents:[],sessions:[],chats:{}});
+    // As the dock does: Tasks show once their wording has loaded.
+    const {status: taskStatus} = useHomeTaskStatus(tasks);
+    const items = buildHomeWorkItems({tasks, taskStatus, agents:[],sessions:[],chats:{}});
     const workFacts = buildWorkFacts({items,tasks});
     const total = useInboxNeedsYouCount(items, now, workFacts);
     const props = { now, workFacts, authority:window.fixtureRequestScope, activeChatSessionId:null, openChatSessionIds:[], onFocusChat:()=>{}, onOpenConversation:()=>{}, onOpenSession:()=>{}, onCloseChat:()=>{} };
@@ -1201,7 +1213,7 @@ test.each([false, true])(
       if (mobile) {
         const cdp = await page.context().newCDPSession(page);
         await swipe(cdp, page, -140, 0, {
-          name: 'Open task Review the release plan and choose a runner',
+          name: /^Open task Review the release plan and choose a runner\b/,
         });
         const tray = page.locator('.inbox-row__swipe-actions');
         await expectBrowser(tray.getByText('Snooze')).toBeVisible();

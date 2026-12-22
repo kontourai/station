@@ -1,0 +1,9 @@
+{
+  "revision": "a4dbe26b6ad9bf978ee83324b6048f7dbe8dcab0",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed lifecycle pending approvals and stored approval rows. They share the scoped exact-event decision, and a row without local evidence directs the reader to the chat. The canonical request and approval policy contracts still apply.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed lifecycle pending approvals and stored approval rows. They share the scoped exact-event decision, and a row without local evidence directs the reader to the chat. The canonical request and approval policy contracts still apply.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]}
+  ]
+}

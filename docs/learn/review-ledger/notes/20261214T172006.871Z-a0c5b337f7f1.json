@@ -1,0 +1,39 @@
+{
+  "revision": "0d295e4363f251887af725870db5eb0eb06c00fd",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked mounted room routes and their existing owners. Refusal assertions exercise the same runtime composition and introduce no service boundary.","inputs":["docs/architecture/module-map.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the member route and two-account fixture against execute, participation and preview requirements. A matching Agent fingerprint grants no access. A changed thread can decline new work while authorized publication reads continue.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts","src-server/services/identity/__tests__/local-account-provider.test.ts","src-server/services/projects/task-room-shared-service.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Compared the exact answer reader to the new send checks. Refusal preserves published history, while a demotion still removes execute-only answers from guest access.","inputs":["docs/design/project-task-room-history.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Traced discovery through the SDK, original-model review selection, reservation lock, previous digest lookup, fresh definition and thread checks, and retained v1 journal compatibility. Distinguished confirmed refusals from lost replies.","inputs":["docs/design/task-room-agent-requests.md","packages/contracts/src/task-room-work.ts","packages/sdk/src/__tests__/task-room-work.test.ts","packages/sdk/src/client/task-room-work.ts","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts","src-server/services/identity/__tests__/local-account-provider.test.ts","src-server/services/projects/__tests__/task-room-shared-placement.test.ts","src-server/services/projects/__tests__/task-room-shared-reservation.test.ts","src-server/services/projects/task-room-shared-reservation.ts","src-server/services/projects/task-room-shared-service.ts","src-ui/src/views/account/GuestAnswerReview.tsx","src-ui/src/views/account/GuestReviewSelection.tsx","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]},
+
+    {"path":"docs/design/terminal.md","note":"The API edits affect shared Task capability negotiation and refusal bodies only. Terminal admission, streams and the outstanding shared terminal receipt stay unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked the Agent, Task and Brief terms against shared request identity. A definition fingerprint is a precondition on an existing Agent, without a new role or glossary entity.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the single-model chooser after an Agent edit, explicit Detach after a closed refinement, and preservation of review instructions apart from unrelated questions. The operator setup steps stay the same.","inputs":["docs/guides/agent-configuration.md","src-ui/src/views/account/GuestAnswerReview.tsx","src-ui/src/views/account/GuestReviewSelection.tsx","src-ui/src/views/account/GuestTaskAgent.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Verified the mounted request suite still checks disabled Shared Task agents and independent Task review gates. New preconditions apply inside the existing preview and confer no permission.","inputs":["docs/guides/feature-previews.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Verified the API, SDK and contract references all describe negotiated definition binding for new shared requests. The existing integration route and version-specific acceptance guidance remain accurate.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/contracts.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"The guide adds recovery actions in the guest composer. It does not change the personal operator identity, installed engine, saved Agent schema or catalog inventory.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the discovery marker and POST shape against mounted route assertions for stale and missing fingerprints, changed context, capacity and same-key collision. Verified a thread refusal includes the submitted digest only after fresh operation lookup.","inputs":["docs/reference/api.md","packages/contracts/src/project-shared-task.ts","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the closed v1 request validator, prefixed SHA-256 format, required capability marker and refusal reasons. Captured the distinction between new reservations and retained unbound v1 intents.","inputs":["docs/reference/contracts.md","packages/contracts/src/project-shared-task.ts","packages/contracts/src/task-room-work.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the browser helper and guest controls. The same two model requests, explicit feedback preview and role checks remain the browser criteria. New Agent edit and refusal cases use controlled fixtures, without expanding the human qualification claim.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts","src-ui/src/views/account/GuestAnswerReview.tsx","src-ui/src/views/account/GuestReviewSelection.tsx","src-ui/src/views/account/GuestTaskAgent.tsx","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx","tests/helpers/guest-task-presence.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked capability decoding, exact fingerprint preflight, status and withdrawal digests and the feedback preview recovery path. A local mismatch blocks dispatch without resolving an earlier lost reply.","inputs":["docs/reference/sdk.md","packages/contracts/src/project-shared-task.ts","packages/sdk/src/__tests__/task-room-work-recovery.test.ts","packages/sdk/src/client/task-room-work.ts","src-ui/src/views/account/GuestAnswerReview.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked Shared Task agents and Task review descriptions against guest feedback selection and read-only recovery after a thread changes. The preview switches and access requirements remain unchanged.","inputs":["docs/user/settings.md","src-ui/src/views/account/GuestAnswerReview.tsx","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked contract guidance against the existing task-room-work subpath. The new precondition and refusal reasons reuse its versioned closed shapes without adding an export path.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked SDK guidance against the updated shared negotiation instructions. Callers use the existing task-room-work client and authority options, with no new barrel or query hook.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

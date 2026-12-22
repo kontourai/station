@@ -1,0 +1,37 @@
+{
+  "revision": "be46260a05ae2235f63b544985e746e28b52b21d",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed Dashboard as the default for a started local agent on capable hosts. Confirmed the actual Station right dock and phone bottom dock, setup, receipt, drafts and the older host tabs against their callers.","inputs":["docs/user/settings.md","src-ui/src/views/standing-agents/OrbitDashboard.tsx","src-ui/src/views/standing-agents/OrbitDashboardEditor.tsx","src-ui/src/views/standing-agents/StandingAgentHomeChat.tsx","src-ui/src/views/standing-agents/StandingAgentsView.tsx","src-ui/src/views/standing-agents/__tests__/OrbitDashboard.test.tsx","src-ui/src/views/standing-agents/orbitDashboardLayout.ts","src-ui/src/contexts/useContextualChat.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The agent efficiency and preview guides still describe the same opt-in feature. Changing the default Orbit view does not launch a run or change usage.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The agent efficiency and preview guides still describe the same opt-in feature. Changing the default Orbit view does not launch a run or change usage.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed shell, placement, keyboard, plugin, personal board and onboarding guidance. Station's dock remains the sole Chat owner for the dashboard. The layout can receive its active transcript and append a reviewed follow-up. Normal placement and the sidebar use existing controls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed shell, placement, keyboard, plugin, personal board and onboarding guidance. Station's dock remains the sole Chat owner for the dashboard. The layout can receive its active transcript and append a reviewed follow-up. Normal placement and the sidebar use existing controls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed shell, placement, keyboard, plugin, personal board and onboarding guidance. Station's dock remains the sole Chat owner for the dashboard. The layout can receive its active transcript and append a reviewed follow-up. Normal placement and the sidebar use existing controls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed shell, placement, keyboard, plugin, personal board and onboarding guidance. Station's dock remains the sole Chat owner for the dashboard. The layout can receive its active transcript and append a reviewed follow-up. Normal placement and the sidebar use existing controls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed shell, placement, keyboard, plugin, personal board and onboarding guidance. Station's dock remains the sole Chat owner for the dashboard. The layout can receive its active transcript and append a reviewed follow-up. Normal placement and the sidebar use existing controls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed shell, placement, keyboard, plugin, personal board and onboarding guidance. Station's dock remains the sole Chat owner for the dashboard. The layout can receive its active transcript and append a reviewed follow-up. Normal placement and the sidebar use existing controls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed shell, placement, keyboard, plugin, personal board and onboarding guidance. Station's dock remains the sole Chat owner for the dashboard. The layout can receive its active transcript and append a reviewed follow-up. Normal placement and the sidebar use existing controls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed shell, placement, keyboard, plugin, personal board and onboarding guidance. Station's dock remains the sole Chat owner for the dashboard. The layout can receive its active transcript and append a reviewed follow-up. Normal placement and the sidebar use existing controls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed shell, placement, keyboard, plugin, personal board and onboarding guidance. Station's dock remains the sole Chat owner for the dashboard. The layout can receive its active transcript and append a reviewed follow-up. Normal placement and the sidebar use existing controls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed shell, placement, keyboard, plugin, personal board and onboarding guidance. Station's dock remains the sole Chat owner for the dashboard. The layout can receive its active transcript and append a reviewed follow-up. Normal placement and the sidebar use existing controls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed shell, placement, keyboard, plugin, personal board and onboarding guidance. Station's dock remains the sole Chat owner for the dashboard. The layout can receive its active transcript and append a reviewed follow-up. Normal placement and the sidebar use existing controls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed shell, placement, keyboard, plugin, personal board and onboarding guidance. Station's dock remains the sole Chat owner for the dashboard. The layout can receive its active transcript and append a reviewed follow-up. Normal placement and the sidebar use existing controls.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked skill question routing against the mounted dock companion. Only an active layout can attach a renderer. The skill answer context and all dispatch and approval paths remain unchanged.","inputs":["src-ui/src/components/chat/ChatInteractionContexts.ts"]}
+  ]
+}

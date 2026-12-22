@@ -2,30 +2,38 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
-import { scrollBrowserFixture } from './scroll-browser-fixture';
+import { waitForPickerPaint } from './approval-picker-fixture';
+import {
+  captureSettledScreenshot,
+  scrollBrowserFixture,
+} from './scroll-browser-fixture';
 
 // The production picker, opened from a real trigger, with the account state
 // that shows the "save as default" checkbox.
 const fixture = `
-import React, {useRef} from 'react';
+import React, {useRef, useState} from 'react';
+import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {createRoot} from 'react-dom/client';
 import {DialogHistoryHostBoundary} from './src-ui/src/components/DialogHistoryHost';
 import {AccountPreferencesContext} from './src-ui/src/contexts/AccountPreferencesContext';
 import {ComposerModeSheet} from './src-ui/src/components/badges/ComposerModeSheet';
-const account = {status:'account', saving:false, retrying:false, waitingForConnection:false, error:false, conflict:false, save(){}, retry(){}};
+const client = new QueryClient({defaultOptions:{queries:{retry:false,staleTime:Infinity,refetchOnMount:false}}});
+client.setQueryData(['feature-previews','default'],[{id:'autopilot-mode', enabled:true}]);
+const account = {status:'account', saving:false, retrying:false, waitingForConnection:false, error:false, conflict:false, save(){throw new Error('Timer changed account preferences')}, retry(){}};
 function Host() {
   const trigger = useRef(null);
+  const [seconds, onPick] = useState();
   return <div style={{position:'fixed',left:16,bottom:16}}>
     <button ref={trigger} type="button">Approval</button>
     <ComposerModeSheet triggerRef={trigger} effectiveMode="ask" engineConnectionId="codex"
-      onClose={()=>{}} onSelect={()=>{}} sourceNote="From adapter default" isNewSession />
+      onClose={()=>{}} onSelect={()=>{}} sourceNote="From adapter default" isNewSession draftAutopilot={{seconds, onPick}} />
   </div>;
 }
 createRoot(document.getElementById('root')).render(
-  <DialogHistoryHostBoundary><AccountPreferencesContext.Provider value={account}><Host/></AccountPreferencesContext.Provider></DialogHistoryHostBoundary>);
+  <QueryClientProvider client={client}><DialogHistoryHostBoundary><AccountPreferencesContext.Provider value={account}><Host/></AccountPreferencesContext.Provider></DialogHistoryHostBoundary></QueryClientProvider>);
 `;
 
-test('approval picker notes line up with its menu rows at phone and desktop widths in both themes', async () => {
+test('approval picker aligns its controls and toggles Autopilot independently on phone and desktop in both themes', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(fixture);
   try {
     await page.addStyleTag({
@@ -51,9 +59,7 @@ test('approval picker notes line up with its menu rows at phone and desktop widt
         await page.setViewportSize({ width, height: 900 });
         const sheet = page.getByRole('dialog', { name: 'Approval mode' });
         await sheet.getByText('Applies when the chat starts').waitFor();
-        await page.evaluate(() =>
-          Promise.all(document.getAnimations().map((a) => a.finished)),
-        );
+        await waitForPickerPaint(page);
         const edges = await sheet.evaluate((root) => {
           // Where text starts: the content box of each element.
           const contentLeft = (el: Element) =>
@@ -67,18 +73,49 @@ test('approval picker notes line up with its menu rows at phone and desktop widt
           return {
             row: contentLeft(row),
             source: find('From adapter default').getBoundingClientRect().left,
-            applies: find(
-              'Applies when the chat starts',
-            ).getBoundingClientRect().left,
+            applies: root
+              .querySelector('.responsive-dialog-header span')!
+              .getBoundingClientRect().left,
+            title: root
+              .querySelector('.responsive-dialog-header strong')!
+              .getBoundingClientRect().left,
             save: find('Save as my Codex default').getBoundingClientRect().left,
           };
         });
-        await page.screenshot({ path: `${out}/${width}-${theme}.png` });
-        for (const note of ['source', 'applies', 'save'] as const)
+        const hour = sheet.getByRole('button', { name: '1 hour', exact: true });
+        expect((await hour.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+        await hour.click();
+        expect(await hour.getAttribute('aria-pressed')).toBe('true');
+        expect(
+          await sheet.getByRole('radio', { name: /^Ask first/ }).isChecked(),
+        ).toBe(true);
+        await waitForPickerPaint(page);
+        await captureSettledScreenshot(page, `${out}/${width}-${theme}.png`);
+        await hour.click();
+        expect(await hour.getAttribute('aria-pressed')).toBe('false');
+        expect(await sheet.getByText('Autopilot · Off').isVisible()).toBe(true);
+        expect(Math.abs(edges.applies - edges.title)).toBeLessThanOrEqual(1);
+        for (const note of ['source', 'save'] as const)
           expect(
             Math.abs(edges[note] - edges.row),
             `${note} at ${width}px ${theme}`,
           ).toBeLessThanOrEqual(1);
+        const comparison = sheet.getByText('Compare other Codex modes');
+        const detail = sheet.getByText(/File writes stay sandboxed/);
+        expect(await detail.isVisible()).toBe(false);
+        expect(
+          await sheet
+            .getByText(/Codex asks about untrusted commands/)
+            .isVisible(),
+        ).toBe(true);
+        await comparison.focus();
+        await page.keyboard.press('Enter');
+        await detail.waitFor({ state: 'visible' });
+        expect(
+          await sheet.getByRole('radio', { name: /^Ask first/ }).isChecked(),
+        ).toBe(true);
+        await page.keyboard.press('Enter');
+        await detail.waitFor({ state: 'hidden' });
       }
     }
     expect(errors).toEqual([]);

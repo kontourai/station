@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { getInitials, getLayoutIcon } from '../utils/layout';
+import { getInitials } from '../utils/layout';
 
 describe('project initials', () => {
   test.each([
@@ -13,13 +13,4 @@ describe('project initials', () => {
       expect(getInitials(name)).toBe(expected);
     },
   );
-
-  test('treats discovered data images as renderable artwork', () => {
-    expect(
-      getLayoutIcon({
-        name: 'Station',
-        icon: 'data:image/png;base64,iVBORw==',
-      }),
-    ).toMatchObject({ isUrl: true, isCustomIcon: true });
-  });
 });

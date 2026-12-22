@@ -15,8 +15,8 @@
  *   conversations, each sent by a recorded actor:
  *   `person-ref` (operator), `agent-ref` (internal: an agent's
  *   `send_message`), `gone` (operator; no such conversation any more),
- *   `device-ref` (a paired phone), `peer-ref` (another Station's
- *   delegation grant);
+ *   `device-ref` (a paired phone, in the legacy `/activity` link form),
+ *   `peer-ref` (another Station's delegation grant);
  * - `same-project` in project-1;
  * - `person-ref`, `agent-ref`, `unreferenced`, `device-ref`, `peer-ref` in
  *   project-2;
@@ -27,6 +27,7 @@ import type { AddressInfo } from 'node:net';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { serve } from '@hono/node-server';
+import { conversationReferenceUrl } from '@kontourai/station-contracts/conversation-reference';
 import { readConversation } from '@kontourai/station-sdk/client';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -94,7 +95,10 @@ const origin = (actor: Record<string, unknown>) => ({
   actor,
   reported: { version: 1, surface: 'web', build: null },
 });
-const link = (id: string) =>
+/** The link the composer sends today (#5900). */
+const link = (id: string) => `[${id} title](${conversationReferenceUrl(id)})`;
+/** The form messages sent before chats moved off Activity still carry. */
+const legacyLink = (id: string) =>
   `[${id} title](/activity?session=${encodeURIComponent(id)})`;
 
 /**
@@ -222,7 +226,7 @@ describe('read_conversation through the real MCP route, from a separate engine p
     turn('caller', 2, `Agent note: see ${link('agent-ref')}`, 'Noted.', {
       kind: 'internal',
     });
-    turn('caller', 3, `From my phone: ${link('device-ref')}`, 'Ok.', {
+    turn('caller', 3, `From my phone: ${legacyLink('device-ref')}`, 'Ok.', {
       kind: 'device',
       deviceId: 'phone',
     });

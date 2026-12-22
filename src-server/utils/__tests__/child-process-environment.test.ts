@@ -30,6 +30,26 @@ describe('childProcessEnvironment', () => {
     ]);
   });
 
+  it('strips Station credentials and aliases while retaining the engine credential', () => {
+    for (const platform of ['win32', 'linux'] as const) {
+      expect(
+        scrubBootInternalSecrets(
+          {
+            STATION_TELEMETRY_API_KEY: 'legacy-collector',
+            STATION_OTEL_API_KEY: 'collector',
+            STATION_USAGE_TELEMETRY_KEY: 'legacy-usage',
+            STATION_PRODUCT_TELEMETRY_KEY: 'usage',
+            Station_UI_Bootstrap_Token: 'bootstrap',
+            STATION_CONTROL_CALLER_TOKEN: 'caller',
+            STATION_INTERNAL_TENANT: 'tenant',
+            ANTHROPIC_API_KEY: 'engine',
+          },
+          platform,
+        ),
+      ).toEqual({ ANTHROPIC_API_KEY: 'engine' });
+    }
+  });
+
   it('scrubs the server compile cache from layered child environments', () => {
     expect(
       childProcessEnvironment({ NODE_COMPILE_CACHE: '/server/cache' }),

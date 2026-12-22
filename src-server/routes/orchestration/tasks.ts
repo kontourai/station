@@ -47,6 +47,7 @@ import type { TaskWorkChatPresentation } from '@kontourai/station-contracts/task
 import {
   readTaskProposal,
   taskProposalBrief,
+  taskStatusLabel,
 } from '@kontourai/station-contracts/task-graph';
 import type {
   TaskPullRequestFactsProjection,
@@ -78,6 +79,7 @@ import {
   TASK_ROOM_DOCUMENT_PLAIN_TEXT_CAPACITY,
   taskRoomDocumentSeedFits,
 } from '../../domain/task-room-document-capacity.js';
+import { agentAttributableRequest } from '../../security/person-authorship.js';
 import { resolveClientOriginForRequest } from '../../security/runtime-request-security.js';
 import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
 import {
@@ -106,6 +108,9 @@ import {
   TaskReferenceAuthorizationError,
   type TaskReferenceCommitAuthorization,
   TaskReferenceRejectedError,
+  TaskStatusLockedError,
+  TaskStatusNotFoundError,
+  TaskStatusTransitionRefusedError,
   TaskWorkItemTakenError,
 } from '../../services/projects/task-graph-service.js';
 import { readTaskPullRequestFacts } from '../../services/projects/task-pull-request-facts.js';
@@ -453,6 +458,9 @@ const taskBasisAppRevokeSchema = z
   .object({ occurrenceId: z.string().regex(/^[A-Za-z0-9_-]{24,128}$/) })
   .strict();
 
+/** The refusal of an agent's request to change a Task's status. */
+const TASK_STATUS_PERSON_ONLY_CODE = 'task_status_person_only';
+
 export function createTaskRoutes(
   taskGraphService: TaskGraphService,
   options: {
@@ -522,6 +530,7 @@ export function createTaskRoutes(
      * reads use this host's own forge logins.
      */
     pullRequestProviders?: () => IPullRequestProvider[];
+    mergeQueueRepository?: (projectSlug: string) => string | undefined;
     /**
      * A kept pull request's agent feedback for the board, as this request
      * may see it (undefined unless it may read the chat that gets it).
@@ -1033,6 +1042,7 @@ export function createTaskRoutes(
       canRead: (sessionId) =>
         Boolean(authority && options.canReadSession?.(sessionId, authority)),
       providers: options.pullRequestProviders ?? (() => []),
+      mergeQueueRepository: options.mergeQueueRepository?.(projectId),
       feedbackFor: (identity, taskSessionId) =>
         options.pullRequestFeedbackFor?.(identity, c.req.raw, taskSessionId),
     });
@@ -2927,6 +2937,22 @@ export function createTaskRoutes(
   );
 
   app.patch('/:taskId/status', validate(taskStatusSchema), async (c) => {
+    // A Task's status is a person's to change
+    // (`docs/design/tracker-backed-tasks.md`). No Station Control tool names
+    // this route, so the central guard already refuses Station's internal
+    // principal; this is the route's own check, for the requests that guard
+    // does not decide: one that carries Station's agent-tool marker under a
+    // person's credential, and another Station's delegation device.
+    if (agentAttributableRequest(c.req.raw))
+      return c.json(
+        {
+          success: false,
+          code: TASK_STATUS_PERSON_ONLY_CODE,
+          error:
+            'A person changes a Task’s status. Ask the person to do it in Station.',
+        },
+        403,
+      );
     try {
       const service = serviceForRequest(c.req.raw);
       if (!service) return hostedNotFound(c);
@@ -2944,7 +2970,36 @@ export function createTaskRoutes(
       }
       return c.json({ success: true, data });
     } catch (error) {
-      return c.json({ success: false, error: errorMessage(error) }, 400);
+      if (error instanceof TaskStatusLockedError)
+        return c.json(
+          {
+            success: false,
+            code: 'task_status_locked',
+            persisted: false,
+            error: "Status can't change while this Task starts.",
+          },
+          409,
+        );
+      if (error instanceof TaskStatusTransitionRefusedError)
+        return c.json(
+          {
+            success: false,
+            code: 'task_status_transition_refused',
+            persisted: false,
+            details: { from: error.from, to: error.to },
+            error: `This Task can't move from ${taskStatusLabel(error.from)} to ${taskStatusLabel(error.to)}.`,
+          },
+          409,
+        );
+      if (error instanceof TaskStatusNotFoundError)
+        return c.json({ success: false, error: 'Task not found.' }, 404);
+      options.logger?.warn('Task status update failed', {
+        error: errorMessage(error),
+      });
+      return c.json(
+        { success: false, error: 'Task status is unavailable.' },
+        500,
+      );
     }
   });
 

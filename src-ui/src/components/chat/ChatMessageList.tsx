@@ -43,8 +43,8 @@ import { hasChatMessageHash } from '../../lib/chat-message-link';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { scaledPx } from '../../lib/font-preferences';
 import type { ChatMessage, ChatSession } from '../../types';
-import type { SavedAnswerQuote } from '../../utils/answer-quotes';
 import { visibleChildWorkNoticeKey } from '../../utils/child-work-display';
+import type { CitationSource, SavedCitation } from '../../utils/citations';
 import { isTurnStreamLive } from '../../utils/execution';
 import { isShallowEqual } from '../../utils/isShallowEqual';
 import type { OwnerAttribution } from '../../utils/ownerAttribution';
@@ -54,6 +54,7 @@ import {
 } from '../../utils/waiting-approvals';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import {
+  supportsHostAnswerActions,
   useAutomationChatHeld,
   useOptionalConversationConnection,
 } from '../conversation/ConversationConnectionContext';
@@ -80,6 +81,10 @@ import {
 } from './BrowserTurnActivity';
 import { ChatEmptyState } from './ChatEmptyState';
 import {
+  CitationSelectionToolbar,
+  type CiteVia,
+} from './CitationSelectionToolbar';
+import {
   CHAT_READER_RESTORE_EVENT,
   type ChatReaderRestoreRequest,
   type ChatScrollAnchor,
@@ -87,6 +92,7 @@ import {
   createResizeReanchorGate,
   restoreChatScrollAnchor,
 } from './chatScrollAnchor';
+import { useCitationReveal } from './citation-navigation';
 import {
   type ForkTurnSource,
   type MessageResendRequest,
@@ -101,9 +107,11 @@ import { IndexedTranscriptTurnRail } from './IndexedTranscriptTurnRail';
 import { MessageBubble, type MessageBubbleSession } from './MessageBubble';
 import { StandaloneTranscriptChild } from './message-bubble/MessageContent';
 import { PendingApprovalStrip } from './PendingApprovalStrip';
-import { QuoteSelectionToolbar } from './QuoteSelectionToolbar';
 import { ReasoningSection } from './ReasoningSection';
-import { ScrollToBottomButton } from './ScrollToBottomButton';
+import {
+  ScrollToBottomButton,
+  useEndFarBelowView,
+} from './ScrollToBottomButton';
 import { SessionSummaryCard } from './SessionSummaryCard';
 import { SmoothStreamingMessage } from './SmoothStreamingMessage';
 import { StreamingMessage } from './StreamingMessage';
@@ -175,7 +183,6 @@ interface ChatMessageListProps {
   externalScrollContainerRef?: React.RefObject<HTMLDivElement | null>;
   preserveReading?: boolean;
   activeSession: ChatSession;
-  scrollControlsTarget?: HTMLElement | null;
   composerLayoutReservationRef?: React.RefObject<(() => void) | null>;
   pendingSteerRef?: (element: HTMLDivElement | null) => void;
   /** The canonical window plus sequenced live events already renders this turn. */
@@ -183,8 +190,11 @@ interface ChatMessageListProps {
   fontSize: number;
   /** Discrete dock/viewport height used to re-anchor before the resized frame paints. */
   layoutHeight?: number;
-  showReasoning: boolean;
-  showToolDetails: boolean;
+  /**
+   * Read-only readers (a record, the first-run sample, child work) hide
+   * reasoning; every live chat shows it.
+   */
+  showReasoning?: boolean;
   /** Override rendering for specific messages. Return a ReactNode to replace default, or null to use MessageBubble. */
   renderOverride?: (msg: ChatMessage, idx: number) => React.ReactNode | null;
   /** Content drawn under a default-rendered message, or null for none. */
@@ -257,7 +267,13 @@ interface ChatMessageListProps {
   onNewChatFromMessage?: (text: string) => void;
   /** #4406: Regenerate an answer, or Edit and resend a message, in a fork. */
   onResendFromMessage?: (request: MessageResendRequest) => void;
-  onQuote?: (quote: SavedAnswerQuote) => void;
+  /** Cites selected transcript text into the reply. */
+  onCite?: (citation: SavedCitation, via: CiteVia) => void;
+  /** Which kinds of text can be cited (answers only without the Citations preview). */
+  citationSources?: readonly CitationSource[];
+  /** Offer Cite in the native selection menu and the phone pill (Citations preview). */
+  citationPhoneOffers?: boolean;
+
   /**
    * #2316: the transcript window's runtime events. Open approvals no rendered
    * row can answer are derived from them here and rendered as the
@@ -284,6 +300,7 @@ const FALLBACK_AGENT = { name: 'AI' };
 // Stable empty style object — StreamingMessage is memoized, so a fresh `{}`
 // literal here would defeat that memo on every ChatMessageList render.
 const EMPTY_STYLE: React.CSSProperties = {};
+const ANSWER_CITATIONS: readonly CitationSource[] = ['answer'];
 
 // A resize below this delta is treated as jitter (sub-pixel layout rounding,
 // font-metric noise) rather than a genuine composer-height change, so it
@@ -378,10 +395,17 @@ const SCROLL_KEYS = new Set([
   'End',
   ' ',
 ]);
-// How much of a held row must show to read as its header, and the gap left
-// above it when a shorter view brings it back.
+// How much of the disclosure a reader opened must show to read as its header,
+// and the gap left above it when a shorter view brings it back.
 const HELD_ROW_HEADER_PX = 48;
 const HELD_ROW_MARGIN_PX = 8;
+// What a press inside a row may open without being a disclosure ("Show full
+// result"): growth of that row after the press is the reader's own.
+const ROW_CONTROL_SELECTOR =
+  'button, summary, a[href], input, select, textarea, label, [role="button"], [aria-expanded]';
+// The end is checked again once the reader's input is over; a press that
+// never ends stops being waited for after this many looks.
+const SETTLE_AFTER_INPUT_MAX_CHECKS = 60;
 // A turn jump lets the virtualizer settle its reveal (measurement passes can
 // move it for a few frames) before retaining the revealed row as the reader's.
 const TURN_REVEAL_STABLE_FRAMES = 3;
@@ -515,14 +539,12 @@ function ChatMessageListComponent({
   apiBase,
   agents,
   activeSession,
-  scrollControlsTarget,
   composerLayoutReservationRef,
   pendingSteerRef,
   suppressStreamingRow,
   fontSize,
   layoutHeight,
-  showReasoning,
-  showToolDetails,
+  showReasoning = true,
   renderOverride,
   renderAfterMessage,
   emptyState,
@@ -546,7 +568,9 @@ function ChatMessageListComponent({
   onForkFromTurn,
   onNewChatFromMessage,
   onResendFromMessage,
-  onQuote,
+  onCite,
+  citationSources = ANSWER_CITATIONS,
+  citationPhoneOffers = false,
   approvalEvents,
   approvalEventsSettled,
   approvalsHeld = false,
@@ -741,12 +765,11 @@ function ChatMessageListComponent({
   });
   // A pinned reader who opened something at the end (a tool row, reasoning)
   // keeps it where it is: the tail, streaming text and new turns included,
-  // stops being followed until the reader returns to the end, and Scroll to
-  // bottom shows from the moment the hold starts. Only growth of the row whose
-  // disclosure they activated starts it; an incidental tap on text or a link
-  // does not. `readerHeld` shows the button while held with the end out of
-  // view: showing it at the start puts the composer's layout change there, not
-  // under a later scroll, and a transcript that still fits shows none.
+  // stops being followed until the reader returns to the end. Only growth of
+  // the row whose disclosure they activated starts it; an incidental tap on
+  // text or a link does not. `readerHeld` is the hold with the end out of
+  // view: a reader away from the end, as one who scrolled up is, and a
+  // transcript that still fits is not.
   const readerHoldRef = useRef(false);
   const [readerHeld, setReaderHeld] = useState(false);
   const activatedRowRef = useRef<{
@@ -755,9 +778,20 @@ function ChatMessageListComponent({
     /** The disclosure the reader activated: closing it ends the hold. */
     toggle: Element;
   } | null>(null);
-  // The transcript's height when the hold began, before Scroll to bottom took
-  // its line: what the end is measured against once the row closes.
+  // The transcript's height when the hold began, before anything made the
+  // view shorter (a keyboard, the pending list): what the end is measured
+  // against once the row closes.
   const heldClientHeightRef = useRef(0);
+  // Whether what hides the end from a holding reader is only what their row
+  // opened, as last measured while the transcript was showing.
+  const heldAtEndRef = useRef(false);
+  // The row holding the control the reader last pressed, and its height then.
+  const pressedControlRef = useRef<{ row: Element; height: number } | null>(
+    null,
+  );
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
   const showHeldControl = useCallback((el: HTMLElement) => {
     setReaderHeld(
       readerHoldRef.current &&
@@ -766,6 +800,7 @@ function ChatMessageListComponent({
   }, []);
   const releaseReaderHold = useCallback(() => {
     readerHoldRef.current = false;
+    heldAtEndRef.current = false;
     activatedRowRef.current = null;
     setReaderHeld(false);
   }, []);
@@ -836,7 +871,11 @@ function ChatMessageListComponent({
   useLayoutEffect(() => {
     const el = messagesContainerRef.current;
     if (!el || layoutHeight === undefined) return;
-    if (isUserScrolledUpRef.current && visibleAnchorRef.current) {
+    // A reader holding a row they opened is reading too: their rows stay.
+    if (
+      (isUserScrolledUpRef.current || readerHoldRef.current) &&
+      visibleAnchorRef.current
+    ) {
       if (restoreChatScrollAnchor(el, visibleAnchorRef.current)) {
         noteProgrammaticScroll(el);
       }
@@ -1057,6 +1096,12 @@ function ChatMessageListComponent({
   modelRef.current = model;
   const { landmarks: turnLandmarks, index: rowIndex } = model;
   const { byId: rowIndexById, firstAssistantRows } = rowIndex;
+  useCitationReveal({
+    container: messagesContainerRef,
+    hasMessage: (messageId) =>
+      rowIndexById.has(`${activeSession.id}:message:${messageId}`),
+    loadTurn: onLoadTurn ? loadTurnAndReveal : undefined,
+  });
   const turnForAnchor = useCallback((key: string) => {
     const { rows, index: rowIndex } = modelRef.current;
     const first = rowIndex.indexOf(key);
@@ -1094,12 +1139,33 @@ function ChatMessageListComponent({
     readerPositionIsCurrent,
     messagesContainerRef,
   );
+  // A row held open with nothing new under it is the end with a row open.
+  // Reopened, the row is closed again: there is no place to return to but the
+  // end, and a bookmark left the chat opening short of it, unfollowed.
+  const holdingOnlyTheEnd = useCallback(() => {
+    const element = messagesContainerRef.current;
+    const held = activatedRowRef.current;
+    if (!readerHoldRef.current || !held) return false;
+    // Not showing (a phone's Inbox covers the reader before another chat is
+    // chosen): nothing can be measured, so the last measurement stands.
+    if (!element?.clientHeight || !held.row.isConnected)
+      return heldAtEndRef.current;
+    const opened = held.row.getBoundingClientRect().height - held.height;
+    const shortBy =
+      element.scrollHeight -
+      element.scrollTop -
+      element.clientHeight -
+      Math.max(0, heldClientHeightRef.current - element.clientHeight);
+    heldAtEndRef.current = shortBy - Math.max(0, opened) <= PINNED_TOLERANCE_PX;
+    return heldAtEndRef.current;
+  }, [messagesContainerRef]);
   const currentReaderBookmark = useCallback(() => {
     if (!isUserScrolledUpRef.current && !readerHoldRef.current) return;
+    if (!isUserScrolledUpRef.current && holdingOnlyTheEnd()) return;
     const anchor = reopenedAnchorRef.current ?? visibleAnchorRef.current;
     const turnId = anchor && turnForAnchor(anchor.key);
     return anchor && turnId ? { ...anchor, turnId } : undefined;
-  }, [turnForAnchor]);
+  }, [holdingOnlyTheEnd, turnForAnchor]);
   useLayoutEffect(() => {
     if (!readerPositionKey) return;
     return () => {
@@ -1808,6 +1874,19 @@ function ChatMessageListComponent({
     };
     if (coveredBookmarkRef.current)
       coveredBookmarkRef.current = currentAnchor(coveredBookmarkRef.current);
+    // The reopened row is the reader's place until they move (it is what
+    // currentReaderBookmark saves), so it follows that row into the new rows
+    // as the cover's bookmark does. Left on a row that is gone, a cover taken
+    // after this reload saves no bookmark, and the reader comes back to the
+    // end of the transcript instead of their row.
+    const reopened = reopenedAnchorRef.current;
+    if (reopened) {
+      const current = currentAnchor(reopened);
+      if (current !== reopened) {
+        reopenedAnchorRef.current = current;
+        setReopenedAnchor(current);
+      }
+    }
     // The virtualizer owns keyed row+offset preservation for long transcripts.
     // A DOM anchor here can point at a recycled node and fight that correction.
     if (transcriptRows.length > VIRTUALIZE_AFTER_MESSAGE_COUNT) return;
@@ -1929,14 +2008,18 @@ function ChatMessageListComponent({
           noteProgrammaticScroll(el);
         }
         // What the reader just opened stays visible: a shorter view (the
-        // keyboard opening, the pending list appearing) brings the held
-        // row's header back into it, moving it no further than that. A
-        // reader who scrolled away from it is left where they are.
-        const held =
+        // keyboard opening, the pending list appearing) brings the
+        // disclosure they opened back into it, moving it no further than
+        // that. The disclosure, not its row: a
+        // long answer's row starts screens above a batch opened in it, and
+        // bringing the row's top into view took the batch from under the
+        // reader's finger. A reader who scrolled away is left where they are.
+        const holding =
           readerHoldRef.current && !isUserScrolledUpRef.current
-            ? activatedRowRef.current?.row
-            : undefined;
-        if (held?.isConnected) {
+            ? activatedRowRef.current
+            : null;
+        const held = holding ? openHeldToggle(el, holding) : null;
+        if (held) {
           const top =
             held.getBoundingClientRect().top - el.getBoundingClientRect().top;
           const below = top + HELD_ROW_HEADER_PX - el.clientHeight;
@@ -1969,6 +2052,62 @@ function ChatMessageListComponent({
     syncMessageRevealHash,
   ]);
 
+  // Growth that lands while the reader touches the transcript is left where
+  // it is (below), and nothing may follow it: a chat still rendering under a
+  // resting finger stayed short of its newest message, with the transcript
+  // still counted as at the end and so no Scroll to bottom. Once their input
+  // is over the end is checked once more. What a control they pressed opened
+  // in its own row is theirs to look at, and stays.
+  const settleAfterInput = useCallback(() => {
+    if (settleTimerRef.current !== undefined) return;
+    let checks = 0;
+    const check = () => {
+      settleTimerRef.current = undefined;
+      const el = messagesContainerRef.current;
+      if (!el?.clientHeight) return;
+      const input = readerInputRef.current;
+      const wait =
+        input.touching || input.pressing
+          ? READER_INPUT_GRACE_MS
+          : Math.max(input.until, input.interactedUntil) - performance.now();
+      if (wait > 0) {
+        checks += 1;
+        if (checks < SETTLE_AFTER_INPUT_MAX_CHECKS)
+          settleTimerRef.current = setTimeout(check, wait + 16);
+        return;
+      }
+      if (
+        isUserScrolledUpRef.current ||
+        readerHoldRef.current ||
+        scrollAnimationRef.current ||
+        approvalRevealPending.current ||
+        messageRevealPending.current
+      )
+        return;
+      const pressed = pressedControlRef.current;
+      if (
+        pressed?.row.isConnected &&
+        pressed.row.getBoundingClientRect().height !== pressed.height
+      )
+        return;
+      if (el.scrollHeight - el.scrollTop - el.clientHeight > 0) {
+        writeProgrammaticScroll(el, el.scrollHeight);
+        markTranscriptPhase('settled-repin');
+      }
+    };
+    settleTimerRef.current = setTimeout(
+      check,
+      READER_INTERACTION_GRACE_MS + 16,
+    );
+  }, [messagesContainerRef, writeProgrammaticScroll]);
+  useEffect(
+    () => () => {
+      if (settleTimerRef.current !== undefined)
+        clearTimeout(settleTimerRef.current);
+    },
+    [],
+  );
+
   // The scroller's own box does not change when its CONTENT grows, and most
   // growth arrives after the pin above has run: the Markdown renderer, code
   // highlighting and turn footers are code-split and replace a row's readable
@@ -1995,7 +2134,7 @@ function ChatMessageListComponent({
         releaseReaderHold();
         if (held.toggle.isConnected) {
           // What they were holding was closed in place. With the end in view
-          // (ignoring the line Scroll to bottom took) the tail is followed
+          // (ignoring what made the view shorter since) the tail is followed
           // again; past it, they are a reader scrolled up like any other.
           const shortBy =
             el.scrollHeight -
@@ -2038,6 +2177,8 @@ function ChatMessageListComponent({
         ) {
           visibleAnchorRef.current = captureChatScrollAnchor(el);
           showHeldControl(el);
+          if (readerHoldRef.current) holdingOnlyTheEnd();
+          else settleAfterInput();
           return;
         }
         if (el.scrollHeight - el.scrollTop - el.clientHeight > 0) {
@@ -2101,6 +2242,8 @@ function ChatMessageListComponent({
     messagesContainerRef,
     showHeldControl,
     releaseReaderHold,
+    settleAfterInput,
+    holdingOnlyTheEnd,
   ]);
 
   // Ends the scroll-load suppression a press's restoration holds. Genuine
@@ -2514,6 +2657,20 @@ function ChatMessageListComponent({
             toggle,
           };
         else if (!readerHoldRef.current) activatedRowRef.current = null;
+        const controlRow =
+          event.target instanceof Element
+            ? event.target
+                .closest(ROW_CONTROL_SELECTOR)
+                ?.closest('.chat-message-anchor')
+            : null;
+        pressedControlRef.current = controlRow
+          ? {
+              row: controlRow,
+              height: controlRow.getBoundingClientRect().height,
+            }
+          : null;
+      } else {
+        pressedControlRef.current = null;
       }
       if (event.type === 'touchstart') {
         input.touching = true;
@@ -2957,7 +3114,6 @@ function ChatMessageListComponent({
       agents={agents}
       chatFontSize={fontSize}
       showReasoning={showReasoning}
-      showToolDetails={showToolDetails}
       onCopy={handleCopy}
       onForkFromTurn={onForkFromTurn}
       continuesTurn={
@@ -3117,12 +3273,12 @@ function ChatMessageListComponent({
   );
 
   const renderToolCall = useCallback(
-    (part: ChatContentPart, index: number, expanded?: boolean) =>
+    (part: ChatContentPart, index: number) =>
       renderTranscriptToolCall(part, index, {
         sessionId: activeSession.replay
           ? undefined
           : (activeSession.currentSessionId ?? activeSession.id),
-        showDetails: showToolDetails || expanded,
+        showDetails: true,
         onApprove:
           !activeSession.replay &&
           !approvalsHeld &&
@@ -3141,7 +3297,6 @@ function ChatMessageListComponent({
             : undefined,
       }),
     [
-      showToolDetails,
       handleToolApproval,
       activeSession.id,
       activeSession.currentSessionId,
@@ -3171,21 +3326,38 @@ function ChatMessageListComponent({
   );
 
   const readingAwayFromLatest = readerAway && !scrollingToBottom;
+  // Touch's Next turn waits for a turn below the view to go to.
   const canShowDownControls =
     chatWorkspace ||
     !touchTurnControls ||
     !turnNavigation ||
     turnViewport.latestPromptBelowViewport;
-  const scrollToBottomControl =
-    readingAwayFromLatest && canShowDownControls ? (
-      <ScrollToBottomButton
-        onClick={handleScrollToBottom}
-        quiet={
-          chatWorkspace && !touchTurnControls && Boolean(scrollControlsTarget)
-        }
-      />
-    ) : null;
-  const scrollControls = scrollToBottomControl;
+  // One rule on every surface: a reader who left the end, with the end far
+  // below the view. Leaving alone does not raise it (a nudge, a row opened
+  // at the end), and nothing but the reader's place decides it.
+  const openedAtEnd = useCallback(() => {
+    // A reader who scrolled away from the row they hold is scrolled up like
+    // any other: everything below them counts.
+    const held =
+      readerHoldRef.current && !isUserScrolledUpRef.current
+        ? activatedRowRef.current
+        : null;
+    return held?.row.isConnected
+      ? Math.max(0, held.row.getBoundingClientRect().height - held.height)
+      : 0;
+  }, []);
+  const endFarBelowView = useEndFarBelowView(
+    messagesContainerRef,
+    activeSession.id,
+    readingAwayFromLatest,
+    openedAtEnd,
+  );
+  // A phone's draft rests while the reader is away (`data-reader-away`,
+  // which the composer reads): it sizes itself again when that changes.
+  useLayoutEffect(() => {
+    void readingAwayFromLatest;
+    composerLayoutReservationRef?.current?.();
+  }, [readingAwayFromLatest, composerLayoutReservationRef]);
 
   // A request Station reports settled that this view still lists: drop it
   // from the pending set and refetch history, which brings in the
@@ -3312,11 +3484,12 @@ function ChatMessageListComponent({
               live={turnLive}
               includeStream={isStreaming}
             >
-              {onQuote && !activeSession.replay && (
-                <QuoteSelectionToolbar
+              {onCite && !activeSession.replay && (
+                <CitationSelectionToolbar
                   container={messagesContainerRef}
-                  messages={messages}
-                  onQuote={onQuote}
+                  sources={citationSources}
+                  phoneOffers={citationPhoneOffers}
+                  onCite={onCite}
                 />
               )}
               {/* Summaries are this Station's own derived records; a chat another
@@ -3334,6 +3507,7 @@ function ChatMessageListComponent({
                   (turnNavigation && touchTurnControls) || undefined
                 }
                 data-answer-width={chatAnswerWidth}
+                data-reader-away={readingAwayFromLatest || undefined}
                 ref={
                   externalScrollContainerRef ? undefined : messagesContainerRef
                 }
@@ -3605,8 +3779,11 @@ function ChatMessageListComponent({
                   {turnAnnouncement}
                 </span>
               )}
-              {scrollControls &&
-                placeReaderContent(scrollControls, scrollControlsTarget)}
+              <ScrollToBottomButton
+                shown={readingAwayFromLatest && endFarBelowView}
+                onClick={handleScrollToBottom}
+                corner={!externalScrollContainerRef}
+              />
             </BrowserTurnActivityProvider>
           </TranscriptToolRecordSource.Provider>
         </UIBlockActionsContext.Provider>
@@ -3652,10 +3829,9 @@ export const ChatMessageList = React.memo(function ChatMessageList(
 ) {
   const target = useOptionalConversationConnection();
   if (
-    !target?.record &&
     target?.requestScope &&
+    supportsHostAnswerActions(target) &&
     target.apiBase === target.requestScope.apiBase &&
-    (!target.station || target.station.routeKind === 'host') &&
     !props.activeSession.replay &&
     props.activeSession.projectSlug &&
     chatBelongsToStation(props.activeSession, target.station)

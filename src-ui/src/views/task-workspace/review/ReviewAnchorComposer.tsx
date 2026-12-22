@@ -6,6 +6,7 @@ import {
   MessageGlyph,
   ReturnGlyph,
 } from '../../../components/icons/Glyph';
+import { Keycap } from '../../../components/Keycap';
 import {
   ResponsiveDialogSurface,
   ResponsiveSurfaceActions,
@@ -128,9 +129,9 @@ export function ReviewAnchorComposer({
               <MessageGlyph />
               Comment{' '}
               {!coarse && (
-                <kbd>
+                <Keycap>
                   ⌘<ReturnGlyph />
-                </kbd>
+                </Keycap>
               )}
             </Button>
             <Button

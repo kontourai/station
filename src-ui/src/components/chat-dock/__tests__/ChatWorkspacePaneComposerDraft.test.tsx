@@ -69,6 +69,7 @@ import {
   type ProjectChatComposerDraft,
   requestProjectChat,
 } from '../../../lib/projectChatEvents';
+import { conversationConnection } from '../../conversation/__tests__/fixtures';
 import { registerDialogHistory } from '../../dialog-history';
 import { displayableProjectIcon } from '../../icons/ProjectIcon';
 import type { ComposerActionsMenuProps } from '../ComposerActionsMenu';
@@ -126,6 +127,7 @@ const {
   dockProbe: {
     mobile: false,
     realMobileHeader: false,
+    chatWorkspace: false,
     agentsLoaded: true,
     sessions: [] as Record<string, any>[],
     agents: [{ slug: 'assistant', name: 'Assistant' }],
@@ -182,6 +184,12 @@ vi.mock('../ChatDockMobileHeader', async (importOriginal) => {
       ) : (
         <>
           <div data-testid="mobile-dock-work-badge">{props.activeCount}</div>
+          <div data-testid="mobile-dock-front-working">
+            {String(props.activeChatWorking)}
+          </div>
+          <div data-testid="mobile-dock-identity-line">
+            {props.identityLine}
+          </div>
           <div data-testid="mobile-dock-mismatch">
             {props.sessionProjectMismatchLabel}
           </div>
@@ -394,6 +402,8 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
         },
         () => sideChats.enabled,
       );
+      if (dockProbe.chatWorkspace)
+        return { data: [{ id: 'chat-workspace', enabled: true }] };
       if (sessionGoals.enabled)
         return {
           data: [
@@ -497,6 +507,7 @@ afterEach(async () => {
   updateChat.mockClear();
   dockProbe.mobile = false;
   dockProbe.realMobileHeader = false;
+  dockProbe.chatWorkspace = false;
   dockProbe.agentsLoaded = true;
   dockProbe.sessions = [];
   dockProbe.agents = [{ slug: 'assistant', name: 'Assistant' }];
@@ -637,7 +648,10 @@ test('a remote start from the picker closes it, refreshes sessions, and names it
   const invalidate = vi.spyOn(paneQueryClient!, 'invalidateQueries');
 
   act(() =>
-    props.onTaskStarted({ sessionId: 'session:remote' }, 'brian-media'),
+    props.onTaskStarted(
+      { sessionId: 'session:remote', activityThreadId: 'activity:local' },
+      'brian-media',
+    ),
   );
 
   await waitFor(() =>
@@ -651,7 +665,7 @@ test('a remote start from the picker closes it, refreshes sessions, and names it
   const toast = toastStore
     .getSnapshot()
     .find((entry) => entry.message === 'Task started on brian-media.');
-  expect(toast?.sessionId).toBe('session:remote');
+  expect(toast?.sessionId).toBe('activity:local');
   expect(toast?.actions?.map((action) => action.label)).toEqual(['Open task']);
 });
 
@@ -768,6 +782,45 @@ test('the dock passes a background-only session into its mobile work badge', asy
   expect(
     (await screen.findByTestId('mobile-dock-work-badge')).textContent,
   ).toBe('1');
+  // It is not the chat on screen, so the bar's Back mark speaks for it.
+  expect(screen.getByTestId('mobile-dock-front-working').textContent).toBe(
+    'false',
+  );
+});
+
+test('the dock tells its phone bar when the working chat is the one on screen', async () => {
+  dockProbe.mobile = true;
+  dockProbe.sessions = [
+    {
+      ...chatSession('chat-a'),
+      conversationActivity: {
+        conversationId: 'chat-a',
+        asOfSequence: 4,
+        runningChildWork: { count: 1, producers: ['engine-subagent'] },
+      },
+    },
+  ];
+  navigationStore.navigate('/', { dock: 'open', chat: 'chat-a' });
+  renderDockedPane();
+  await waitFor(() =>
+    expect(screen.getByTestId('mobile-dock-front-working').textContent).toBe(
+      'true',
+    ),
+  );
+  // One working chat, and it is this one: none behind it.
+  expect(screen.getByTestId('mobile-dock-work-badge').textContent).toBe('1');
+});
+
+test('the dock hands its phone bar the Agent and model line, not the connection that reaches the model', async () => {
+  dockProbe.mobile = true;
+  dockProbe.sessions = [{ ...chatSession('chat-a'), model: 'gpt-6.3-astra' }];
+  navigationStore.navigate('/', { dock: 'open', chat: 'chat-a' });
+  renderDockedPane();
+  await waitFor(() =>
+    expect(screen.getByTestId('mobile-dock-identity-line').textContent).toBe(
+      'Assistant · GPT 6.3 Astra',
+    ),
+  );
 });
 
 function chatSession(id: string): Record<string, any> {
@@ -2442,7 +2495,7 @@ test.each([false, true])(
       }),
     );
     try {
-      navigationStore.setLayout('pulse', 'coding');
+      navigationStore.setLayout('pulse', 'workbench');
       navigationStore.setActiveChat('chat-a');
       // Entering Pulse's workspace chose Pulse for new chats.
       expect(deviceSettingsStore.get('chatDockProjectSlug')).toBe('pulse');
@@ -4305,19 +4358,49 @@ describe('side chats', () => {
   });
 });
 
-describe('Session goals in Chat settings with the Chat workspace preview off (#6294)', () => {
-  const peerBinding = {
-    version: 1,
-    environmentId: 'receiver',
-    stationName: 'Receiver',
-    affinity: {
-      kind: 'peer',
-      sourceEnvironmentId: 'source',
-      sourceConnectionId: 'source-profile',
-      principalNamespace: 'delegation',
-    },
-  };
+test.each([
+  { mobile: true, workspace: true },
+  { mobile: false, workspace: true },
+  { mobile: true, workspace: false },
+  { mobile: false, workspace: false },
+])(
+  'the chat header names its Station until a new draft covers it (mobile=$mobile, workspace=$workspace)',
+  async ({ mobile, workspace }) => {
+    dockProbe.mobile = mobile;
+    dockProbe.realMobileHeader = mobile;
+    dockProbe.chatWorkspace = workspace;
+    const stationBinding = conversationConnection('relay').binding;
+    const chat = { ...chatSession('chat-a'), stationBinding };
+    dockProbe.sessions = [chat];
+    activeChatsStore.initChat('chat-a', {
+      agentSlug: 'assistant',
+      agentName: 'Assistant',
+      title: 'Pulse chat',
+      projectSlug: 'pulse',
+      stationBinding,
+    });
+    navigationStore.navigate('/', { dock: 'open', chat: 'chat-a' });
+    renderDockedPane();
+    await screen.findByTestId('active-chat-body');
+    const selector = workspace
+      ? '[data-surface="chat-header"]'
+      : mobile
+        ? '.chat-dock__mobile-header'
+        : '.chat-dock__active-identity';
+    const header = () => within(document.querySelector<HTMLElement>(selector)!);
+    await waitFor(() => expect(header().getByText('Pulse chat')).toBeTruthy());
+    expect(header().getByTitle('Station: Receiver').textContent).toContain(
+      'Receiver',
+    );
+    act(() => {
+      dispatchNewChatIntent({});
+    });
+    await screen.findByRole('region', { name: 'New chat picker' });
+    expect(header().queryByTitle('Station: Receiver')).toBeNull();
+  },
+);
 
+describe('Session goals in Chat settings with the Chat workspace preview off (#6294)', () => {
   async function openChatSettings(chat: Record<string, unknown>) {
     sessionGoals.enabled = true;
     dockProbe.sessions = [{ ...chatSession('chat-a'), ...chat }];
@@ -4346,7 +4429,7 @@ describe('Session goals in Chat settings with the Chat workspace preview off (#6
   test("a chat another Station owns never asks this host for its Session's goal", async () => {
     const settings = await openChatSettings({
       currentSessionId: 'peer-session',
-      stationBinding: peerBinding,
+      stationBinding: conversationConnection('relay').binding,
     });
     expect(settings.queryByRole('region', { name: 'Session goal' })).toBeNull();
     expect(sessionGoals.reads).toEqual([]);

@@ -1,0 +1,7 @@
+{
+  "revision": "4be1f4a8b04844d6987d73792a2cec123adaf5f5",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Split conversation reference helpers into their own conversation-reference row; surface-deep-link row keeps shell deep links only","inputs":["docs/reference/contracts.md","packages/contracts/package.json","packages/contracts/package.json#/exports","src-server/routes/chat/conversation-reference-read.ts"]}
+  ]
+}

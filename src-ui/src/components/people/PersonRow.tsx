@@ -1,5 +1,6 @@
 import { type ReactNode, useId } from 'react';
 import './people.css';
+import { ArrowRightGlyph } from '../icons/Glyph';
 
 /**
  * One person in a `PersonList`: their name, an optional identity badge, a
@@ -89,7 +90,7 @@ export function PersonRow({
             }}
           >
             <span className="person-row__chevron" aria-hidden="true">
-              ▸
+              <ArrowRightGlyph />
             </span>
             <span className="person-row__text">{text}</span>
           </button>

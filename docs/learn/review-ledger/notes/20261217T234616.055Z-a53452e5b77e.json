@@ -1,0 +1,7 @@
+{
+  "revision": "312f6c8ff45c574927bd4d46fb99340503a1909e",
+
+  "notes": [
+    {"path":"docs/decisions/copilot-sdk-engine.md","note":"Checked after the Copilot adapter stopped prepending ambientContext (already composed into input per ProviderSendTurnInput). The record's turn, approval, fork, MCP, policy and unsupported-surface claims don't describe ambient-context composition; all remain accurate. No prose change.","inputs":["docs/decisions/copilot-sdk-engine.md","src-server/providers/__tests__/copilot-sdk-adapter.test.ts","src-server/providers/adapters/copilot-sdk-adapter.ts"]}
+  ]
+}

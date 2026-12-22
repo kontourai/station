@@ -26,7 +26,7 @@
  * switched to dark mode") are untouched — only the `[CHAT_ERROR]`
  * sub-marker is filtered.
  */
-import type { StorageAdapter } from '@voltagent/core';
+import type { ConversationMemoryStorage } from '../../domain/conversation-memory-storage.js';
 import { currentNativeMemoryHistory } from '../../runtime/conversation/authorized-turn-correlation.js';
 
 /** Must match the literal prefix `chat-lifecycle.ts` persists. */
@@ -100,7 +100,7 @@ export function excludeChatErrorMarkers<T>(messages: T[]): T[] {
 
 /**
  * Wraps a `FileMemoryAdapter` so `getMessages` never returns `[CHAT_ERROR]`
- * marker messages; every other `StorageAdapter` method delegates unchanged
+ * marker messages; every other `ConversationMemoryStorage` method delegates unchanged
  * (bound to the real instance) to the underlying adapter. See the module
  * doc comment above for where this is — and is not — meant to be used.
  */
@@ -109,9 +109,9 @@ export function createPromptOnlyMemoryView(
   // specialises `getMessages` and forwards everything else, so pinning the
   // concrete class bought nothing and blocked any other conversation store
   // (sqlite, sql) from being wired through the same seam (archive#914).
-  adapter: StorageAdapter,
+  adapter: ConversationMemoryStorage,
   ownerAgentKey?: string,
-): StorageAdapter {
+): ConversationMemoryStorage {
   return new Proxy(adapter, {
     get(target, prop, _receiver) {
       // #3112: a failed stream's empty response placeholder is not a reply;
@@ -124,13 +124,17 @@ export function createPromptOnlyMemoryView(
         !isContentlessAssistantMessage(message) ||
         context?.abortController?.signal.aborted === true;
       if (prop === 'addMessage') {
-        return async (...args: Parameters<StorageAdapter['addMessage']>) => {
+        return async (
+          ...args: Parameters<ConversationMemoryStorage['addMessage']>
+        ) => {
           if (keep(args[0], args[3] as { abortController?: AbortController }))
             await target.addMessage(...args);
         };
       }
       if (prop === 'addMessages') {
-        return async (...args: Parameters<StorageAdapter['addMessages']>) => {
+        return async (
+          ...args: Parameters<ConversationMemoryStorage['addMessages']>
+        ) => {
           const kept = args[0].filter((message) =>
             keep(message, args[3] as { abortController?: AbortController }),
           );
@@ -139,7 +143,9 @@ export function createPromptOnlyMemoryView(
         };
       }
       if (prop === 'getMessages') {
-        return async (...args: Parameters<StorageAdapter['getMessages']>) => {
+        return async (
+          ...args: Parameters<ConversationMemoryStorage['getMessages']>
+        ) => {
           const nativeMemory = currentNativeMemoryHistory();
           if (
             nativeMemory &&

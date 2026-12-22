@@ -1,0 +1,7 @@
+{
+  "revision": "6b09c48a7ba1ac23211451b3237fb4844cabf119",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Checked the coordinator-picture paragraph against forgetConversation (called inside EventStore.deleteThread's transaction) and the capacity eviction in setPictureItem; route wiring passes the post-body recheck's mayRead. Other CoordinatorWakeDelivery claims untouched by this change.","inputs":["docs/architecture/modules/orchestration.md"]}
+  ]
+}

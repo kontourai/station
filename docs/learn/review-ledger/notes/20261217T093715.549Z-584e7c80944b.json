@@ -1,0 +1,91 @@
+{
+  "revision": "9789683db92229201df8989181b76979938324e9",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"documentation.md only gained the gen:privacy-artifacts command in its privacy working-copy paragraph; the Veritas readme's routing to the documentation guide is unaffected.","inputs":[".veritas/README.md","docs/guides/documentation.md"]},
+
+    {"path":"README.md","note":"The privacy working copy now says Provider instead of the retired Model connection; README's pointer to docs/privacy-policy.md as the data-flow inventory and review limits still holds.","inputs":["README.md","docs/privacy-policy.md","src-server/services/privacy-inventory.ts"]},
+
+    {"path":"docs/README.md","note":"documentation.md only gained the gen:privacy-artifacts regeneration command for the privacy working copy; the docs index entry for the guide is unchanged.","inputs":["docs/README.md","docs/guides/documentation.md"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"knowledge-index-routes.ts now adds code no_embedding_provider to the unchanged no-embedder 400; the ADR's canonical-store/derived-index decision and migration claims are unaffected.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the no_embedding_provider code added to the knowledge index 400s and the privacy regeneration command added to documentation.md; no finding in the review depends on either.","inputs":["docs/architecture/abstraction-review.md","docs/guides/documentation.md","src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"knowledge-index-routes.ts gained a stable code on the no-embedder 400 only; route ownership and the knowledge module boundaries listed here are unchanged.","inputs":["docs/architecture/module-map.md","src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"testing.md gained the STATION_E2E_STARTUP_DEADLINE_MS override paragraph for the E2E runner; the operations context's routing to testing.md is unaffected.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/decisions/pull-request-guide-generation.md","note":"strands-adapter.ts now resets/sets the wrapper's last usage in generateText and resets it in generateObject; the decision's use of the Strands adapter is unaffected.","inputs":["docs/decisions/pull-request-guide-generation.md","src-server/runtime/frameworks/strands-adapter.ts"]},
+
+    {"path":"docs/design/conduit-runtime-integration.md","note":"strands-adapter.ts only changed which usage the after-invocation hook receives on generateText/generateObject; the Conduit runtime integration claims are unchanged.","inputs":["docs/design/conduit-runtime-integration.md","src-server/runtime/frameworks/strands-adapter.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"AskPane now branches on code no_embedding_provider, which knowledge-index-routes.ts adds to its unchanged no-embedder 400; the design's 'missing embedding connection is named' claim still holds.","inputs":["docs/design/knowledge-foundation.md","examples/meeting-notes/src/AskPane.tsx","src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"tests/meeting-notes.spec.ts only adds code no_embedding_provider to its mocked no-embedder 400; the recall UI design's caller list and claims are unchanged.","inputs":["docs/design/knowledge-recall-ui.md","tests/meeting-notes.spec.ts"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"package.json scripts gained gen:privacy-artifacts (tsx generator); no installation or workspace claim here depends on it.","inputs":["docs/design/pnpm-workspace-installation.md","package.json#/scripts"]},
+
+    {"path":"docs/design/strands-migration.md","note":"Usage/cost tracking still flows through AfterInvocation hooks; strands-adapter.ts now hands the hook each invocation's own usage on generateText and resets it on generateObject (#5497).","inputs":["docs/design/strands-migration.md","src-server/runtime/frameworks/strands-adapter.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"api.md gained a knowledge no_embedding_provider paragraph only; the terminal API claims cited from api.md are unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the afterInvocation usage paragraph against strands-adapter.ts: generateText now reports its own summed usage and a no-usage turn no longer inherits the previous stream's, consistent with 'not reported' and per-turn totals.","inputs":["docs/guides/agent-configuration.md","src-server/runtime/frameworks/strands-adapter.ts"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"package.json scripts gained gen:privacy-artifacts; the hygiene report and marker rules here are unaffected.","inputs":["docs/guides/code-hygiene.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the new gen:privacy-artifacts script, the documentation.md privacy paragraph and the testing.md E2E startup-deadline paragraph; no code-quality gate claim depends on them.","inputs":["docs/guides/code-quality.md","docs/guides/documentation.md","docs/guides/testing.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"package.json scripts gained gen:privacy-artifacts only; no dependency or security policy claim changed.","inputs":["docs/guides/dependency-security.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/development.md","note":"documentation.md gained the privacy regeneration command and package.json the gen:privacy-artifacts script; development workflow claims are unchanged.","inputs":["docs/guides/development.md","docs/guides/documentation.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/documentation.md","note":"Added that npm run gen:privacy-artifacts regenerates the policy, Play Data Safety draft and iOS manifest from privacy-inventory.ts and that the privacy inventory test fails on drift; checked against scripts/gen-privacy-artifacts.ts and the test.","inputs":["docs/guides/documentation.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"run-e2e-suite.mjs only gained the validated STATION_E2E_STARTUP_DEADLINE_MS override on ./station start; the spec-to-surface matrix is unchanged.","inputs":["docs/guides/e2e-coverage-matrix.md","scripts/run-e2e-suite.mjs"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the new no_embedding_provider code in api.md and sdk.md, the SDK feedback-analysis epoch sentence and the privacy regeneration command; the integration routing claims still hold.","inputs":["docs/guides/integrating-station.md","docs/guides/documentation.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The no-embedder 400s now carry code no_embedding_provider with the same sentence; the guide's Ask 'No embedding model configured' state still matches AskPane, now keyed on the code.","inputs":["docs/guides/knowledge.md","src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts","src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Added that each exported binary's entitlements are a closed set (identity, keychain groups, get-task-allow false, optional beta-reports-active, push only for the Live Activity app), checked against ios-exported-entitlements.mjs and its tests.","inputs":["docs/guides/mobile-release.md","scripts/__tests__/ios-exported-entitlements.test.ts","scripts/ios-exported-entitlements.mjs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"ios-exported-entitlements.mjs now refuses keys outside each mode's closed set and requires get-task-allow false; this guide's native release claims do not describe that check's key set.","inputs":["docs/guides/native-releases.md","scripts/__tests__/ios-exported-entitlements.test.ts","scripts/ios-exported-entitlements.mjs"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"package.json scripts gained gen:privacy-artifacts only; no knowledge-graph claim changed.","inputs":["docs/guides/repository-knowledge-graph.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/store-entry.md","note":"ios-exported-entitlements.mjs now closes each mode's key set; the store-entry steps that cite the export check remain accurate.","inputs":["docs/guides/store-entry.md","scripts/__tests__/ios-exported-entitlements.test.ts","scripts/ios-exported-entitlements.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Added the STATION_E2E_STARTUP_DEADLINE_MS paragraph, checked against e2eStartupDeadlineMs and main's wiring in run-e2e-suite.mjs; documentation.md and package.json changes do not touch testing claims.","inputs":["docs/guides/testing.md","docs/guides/documentation.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Rewrote the shell destination sentence for the syntax-tree check in noun-consistency-gate.mjs: whole normalised capitalised values in label/title/accessibleLabel/aria-label (literal, conditional, factory) and JSX children; prose, name, ids, routes and comments are not read.","inputs":["docs/guides/ui-copy.md","package.json#/scripts","scripts/noun-consistency-gate.mjs"]},
+
+    {"path":"docs/privacy-policy.md","note":"Regenerated with npm run gen:privacy-artifacts after privacy-inventory.ts changed 'Model connection' to 'Provider'; the privacy inventory test asserts byte equality and the new noun.","inputs":["docs/privacy-policy.md","src-server/services/__tests__/privacy-inventory.test.ts","src-server/services/privacy-inventory.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Added the no_embedding_provider code paragraph for rebuild, migrate and model-needing search, checked against the three NO_EMBEDDER_REFUSAL returns in knowledge-index-routes.ts.","inputs":["docs/reference/api.md","src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"strands-adapter.ts changed only invocation usage reporting; no configuration key or default described here changed.","inputs":["docs/reference/config.md","src-server/runtime/frameworks/strands-adapter.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"privacy-inventory.ts changed only the policy prose noun; the regenerated Play Data Safety draft is byte-identical and the test confirms it.","inputs":["docs/reference/play-data-safety.md","src-server/services/__tests__/privacy-inventory.test.ts","src-server/services/privacy-inventory.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Added the no_embedding_provider StationHttpError code (checked against unwrapKnowledgeEnvelope/envelopeError) and the cross-process clear sentence (checked against the analysis epoch and summary input fence in feedback-service.ts).","inputs":["docs/reference/sdk.md","src-server/routes/knowledge/knowledge-index-routes.ts","src-server/services/feedback/feedback-service.ts"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"package.json scripts gained gen:privacy-artifacts only; verification receipt claims are unchanged.","inputs":["docs/reference/verification-receipts.md","package.json#/scripts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"run-e2e-suite.mjs gained only the startup deadline override; the PR smoke plan and its aggregate-deadline statement are unchanged.","inputs":["docs/testing/browser-smoke.md","scripts/run-e2e-suite.mjs"]},
+
+    {"path":"docs/user/concepts.md","note":"The privacy working copy now says Provider; the concepts page's links to the working copy and the public policy are unaffected.","inputs":["docs/user/concepts.md","docs/privacy-policy.md"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"AskPane's no-embedder state now keys on code no_embedding_provider from the knowledge routes; the README's 'explicit error' and Ask scope claims still hold.","inputs":["examples/meeting-notes/README.md","examples/meeting-notes/src/AskPane.tsx","src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"sdk.md gained the no_embedding_provider code and the feedback cross-process clear sentence; the SDK scope routing here is unchanged.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"testing.md gained the E2E startup deadline override paragraph; scripts scope rules are unchanged.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"testing.md gained the E2E startup deadline override paragraph; server scope rules are unchanged.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"testing.md gained the E2E startup override and ui-copy.md now describes the syntax-tree shell destination check; the UI scope routing to both remains accurate.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md","docs/guides/ui-copy.md"]},
+
+    {"path":"tests/AGENTS.md","note":"testing.md gained the STATION_E2E_STARTUP_DEADLINE_MS paragraph; the tests scope rules are unchanged.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

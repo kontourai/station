@@ -17,6 +17,7 @@ const inspection = {
   requestType: 'permission',
   provider: 'claude',
   title: 'Approve fixture',
+  decisionBody: 'Read report.json',
   openedAt: '2026-09-04T00:00:00Z',
   answerability: { answerable: true },
   canRespond: true,
@@ -79,6 +80,28 @@ describe('exact request SDK boundary', () => {
       ).not.toHaveProperty('allowedDecisions');
     }
   });
+  test('carries the bounded tool name and preview, and refuses malformed ones', () => {
+    expect(
+      parseAttentionRequestInspection(
+        { ...inspection, toolName: 'shell', preview: 'git status' },
+        reference,
+      ),
+    ).toMatchObject({ toolName: 'shell', preview: 'git status' });
+    expect(parseAttentionRequestInspection(inspection, reference)).not.toEqual(
+      expect.objectContaining({ toolName: expect.anything() }),
+    );
+    for (const malformed of [
+      { toolName: 7 },
+      { preview: { command: 'ls' } },
+      { preview: 'x'.repeat(513) },
+    ])
+      expect(() =>
+        parseAttentionRequestInspection(
+          { ...inspection, ...malformed },
+          reference,
+        ),
+      ).toThrow('Request inspection unavailable');
+  });
   test('rejects retargeted or internally inconsistent responses', () => {
     expect(() =>
       parseAttentionRequestInspection(
@@ -101,6 +124,16 @@ describe('exact request SDK boundary', () => {
         reference,
       ),
     ).toThrow(/answerability/);
+  });
+  test('does not surface blank or oversized approval evidence', () => {
+    for (const decisionBody of ['  ', 'x'.repeat(1601)]) {
+      expect(
+        parseAttentionRequestInspection(
+          { ...inspection, decisionBody },
+          reference,
+        ),
+      ).not.toHaveProperty('decisionBody');
+    }
   });
   test('a captured authority cannot send through a replacement credential scope', async () => {
     const fetch = vi.fn();

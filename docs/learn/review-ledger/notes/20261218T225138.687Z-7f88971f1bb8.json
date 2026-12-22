@@ -1,0 +1,23 @@
+{
+  "revision": "4a0026c75d119cf44e2ce6583a7f89f02abaff90",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"native_secure_entry.rs registers one more keyring service, io.kontourai.station.host-enrollment-key, for the app's host enrollment key. Registration rules and the other services are unchanged; this page states no service count.","inputs":["src-desktop/src/native_secure_entry.rs"]},
+
+    {"path":"docs/design/connection-broker.md","note":"native_secure_entry.rs registers one more keyring service, io.kontourai.station.host-enrollment-key, for the app's host enrollment key. Registration rules and the other services are unchanged; this page states no service count.","inputs":["src-desktop/src/native_secure_entry.rs"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"native_secure_entry.rs registers one more keyring service, io.kontourai.station.host-enrollment-key, for the app's host enrollment key. Registration rules and the other services are unchanged; this page states no service count.","inputs":["src-desktop/src/native_secure_entry.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"native_secure_entry.rs registers one more keyring service, io.kontourai.station.host-enrollment-key, for the app's host enrollment key. Registration rules and the other services are unchanged; this page states no service count.","inputs":["src-desktop/src/native_secure_entry.rs"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"native_secure_entry.rs registers one more keyring service, io.kontourai.station.host-enrollment-key, for the app's host enrollment key. Registration rules and the other services are unchanged; this page states no service count.","inputs":["src-desktop/src/native_secure_entry.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"native_secure_entry.rs registers one more keyring service, io.kontourai.station.host-enrollment-key, for the app's host enrollment key. Registration rules and the other services are unchanged; this page states no service count.","inputs":["src-desktop/src/native_secure_entry.rs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"native_secure_entry.rs registers one more keyring service, io.kontourai.station.host-enrollment-key, for the app's host enrollment key. Registration rules and the other services are unchanged; this page states no service count.","inputs":["src-desktop/src/native_secure_entry.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"native_secure_entry.rs registers one more keyring service, io.kontourai.station.host-enrollment-key, for the app's host enrollment key. Registration rules and the other services are unchanged; this page states no service count.","inputs":["src-desktop/src/native_secure_entry.rs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"native_secure_entry.rs registers one more keyring service, io.kontourai.station.host-enrollment-key, for the app's host enrollment key. Registration rules and the other services are unchanged; this page states no service count.","inputs":["src-desktop/src/native_secure_entry.rs"]}
+  ]
+}

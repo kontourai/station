@@ -18,6 +18,13 @@
   animation: route-enter var(--motion-base) var(--ease-out);
 }
 
+/* A page that mounted inside an opt-in page transition is already animated
+   by it (`view-transitions.css`); running this entrance in the captured
+   image as well would play two entrances at once. */
+.route-transition--view-transition {
+  animation: none;
+}
+
 /* A FILL frame's contract is "the body is the viewport slice above the dock
    clearance; inner regions scroll". `.page-frame--fill > .page-frame__body`
    already declares `min-height: 0` to propagate that constraint — but this

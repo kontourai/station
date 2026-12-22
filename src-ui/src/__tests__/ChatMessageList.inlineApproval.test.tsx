@@ -191,7 +191,6 @@ function TranscriptHarness({ session }: { session: ChatSession }) {
       approvalEventsSettled={transcript.settled}
       fontSize={13}
       showReasoning={false}
-      showToolDetails={false}
     />
   );
 }
@@ -769,7 +768,6 @@ describe('#2316 inline approval card', () => {
             })}
             fontSize={13}
             showReasoning={false}
-            showToolDetails={false}
           />
         </ActiveChatsProvider>
       </QueryClientProvider>,

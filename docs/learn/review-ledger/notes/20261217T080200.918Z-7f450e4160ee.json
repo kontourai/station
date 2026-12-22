@@ -1,0 +1,247 @@
+{
+  "revision": "024e57254102473426d61d20e6cc0d39bedab28d",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/motion.md","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Only --color-warning now reads --k-caution (the warning glyph and task-notice warning); checked citing pages for claims about that alias or the legacy warning ink; none state them.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Task rows now take the Tasks board's word and placement (Failed and Running from an observed run, blocked words from deriveTaskLane); checked citing pages, glossary Task lanes and status words remain accurate.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Task rows now take the Tasks board's word and placement (Failed and Running from an observed run, blocked words from deriveTaskLane); checked citing pages, glossary Task lanes and status words remain accurate.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/glossary.md","note":"Task rows now take the Tasks board's word and placement (Failed and Running from an observed run, blocked words from deriveTaskLane); checked citing pages, glossary Task lanes and status words remain accurate.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Task rows now take the Tasks board's word and placement (Failed and Running from an observed run, blocked words from deriveTaskLane); checked citing pages, glossary Task lanes and status words remain accurate.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Task rows now take the Tasks board's word and placement (Failed and Running from an observed run, blocked words from deriveTaskLane); checked citing pages, glossary Task lanes and status words remain accurate.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Task rows now take the Tasks board's word and placement (Failed and Running from an observed run, blocked words from deriveTaskLane); checked citing pages, glossary Task lanes and status words remain accurate.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Task rows now take the Tasks board's word and placement (Failed and Running from an observed run, blocked words from deriveTaskLane); checked citing pages, glossary Task lanes and status words remain accurate.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Task rows now take the Tasks board's word and placement (Failed and Running from an observed run, blocked words from deriveTaskLane); checked citing pages, glossary Task lanes and status words remain accurate.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Durable Task items derive status with deriveTaskLane instead of a stored-status map; checked citing pages: none state the old Task kind words.","inputs":["src-ui/src/views/home/home-view-model.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Durable Task items derive status with deriveTaskLane instead of a stored-status map; checked citing pages: none state the old Task kind words.","inputs":["src-ui/src/views/home/home-view-model.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A refused (403) read or write now names its action; chat sends keep their sentence. Checked citing pages; station-connection.md updated, others make no claim about the 403 sentence.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"A refused (403) read or write now names its action; chat sends keep their sentence. Checked citing pages; station-connection.md updated, others make no claim about the 403 sentence.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"A refused (403) read or write now names its action; chat sends keep their sentence. Checked citing pages; station-connection.md updated, others make no claim about the 403 sentence.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"A refused (403) read or write now names its action; chat sends keep their sentence. Checked citing pages; station-connection.md updated, others make no claim about the 403 sentence.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"A refused (403) read or write now names its action; chat sends keep their sentence. Checked citing pages; station-connection.md updated, others make no claim about the 403 sentence.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A refused stop now says Station refused to stop the task or turn; checked citing pages, none quote the old sentence.","inputs":["src-ui/src/components/conversation/ConversationStopControl.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"A refused stop now says Station refused to stop the task or turn; checked citing pages, none quote the old sentence.","inputs":["src-ui/src/components/conversation/ConversationStopControl.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"A refused stop now says Station refused to stop the task or turn; checked citing pages, none quote the old sentence.","inputs":["src-ui/src/components/conversation/ConversationStopControl.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"A refused stop now says Station refused to stop the task or turn; checked citing pages, none quote the old sentence.","inputs":["src-ui/src/components/conversation/ConversationStopControl.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The WorkspaceHomeRoleSection translator registration moved to useWorkspaceHomeRoleGrantRequest; checked citing pages, none name that entry.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/design/station-connection.md","note":"The WorkspaceHomeRoleSection translator registration moved to useWorkspaceHomeRoleGrantRequest; checked citing pages, none name that entry.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/guides/testing.md","note":"The WorkspaceHomeRoleSection translator registration moved to useWorkspaceHomeRoleGrantRequest; checked citing pages, none name that entry.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The WorkspaceHomeRoleSection translator registration moved to useWorkspaceHomeRoleGrantRequest; checked citing pages, none name that entry.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A failed Station settings read now hides only Station-owned sections and keeps device sections usable; checked citing pages (deep links, telemetry, browser workspace, settings architecture), none claim the whole page blocks.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"A failed Station settings read now hides only Station-owned sections and keeps device sections usable; checked citing pages (deep links, telemetry, browser workspace, settings architecture), none claim the whole page blocks.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"A failed Station settings read now hides only Station-owned sections and keeps device sections usable; checked citing pages (deep links, telemetry, browser workspace, settings architecture), none claim the whole page blocks.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"A failed Station settings read now hides only Station-owned sections and keeps device sections usable; checked citing pages (deep links, telemetry, browser workspace, settings architecture), none claim the whole page blocks.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"A failed Station settings read now hides only Station-owned sections and keeps device sections usable; checked citing pages (deep links, telemetry, browser workspace, settings architecture), none claim the whole page blocks.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The widened-projection fallback is now a wider-approval notice with Review and grant; checked citing pages, work-board-security.md updated, others make no claim about that notice.","inputs":["src-ui/src/views/home/HomeRolePane.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The widened-projection fallback is now a wider-approval notice with Review and grant; checked citing pages, work-board-security.md updated, others make no claim about that notice.","inputs":["src-ui/src/views/home/HomeRolePane.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The widened-projection fallback is now a wider-approval notice with Review and grant; checked citing pages, work-board-security.md updated, others make no claim about that notice.","inputs":["src-ui/src/views/home/HomeRolePane.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"The widened-projection fallback is now a wider-approval notice with Review and grant; checked citing pages, work-board-security.md updated, others make no claim about that notice.","inputs":["src-ui/src/views/home/HomeRolePane.tsx"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"The widened-projection fallback is now a wider-approval notice with Review and grant; checked citing pages, work-board-security.md updated, others make no claim about that notice.","inputs":["src-ui/src/views/home/HomeRolePane.tsx"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"The widened-projection fallback is now a wider-approval notice with Review and grant; checked citing pages, work-board-security.md updated, others make no claim about that notice.","inputs":["src-ui/src/views/home/HomeRolePane.tsx"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"The widened-projection fallback is now a wider-approval notice with Review and grant; checked citing pages, work-board-security.md updated, others make no claim about that notice.","inputs":["src-ui/src/views/home/HomeRolePane.tsx"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The widened-projection fallback is now a wider-approval notice with Review and grant; checked citing pages, work-board-security.md updated, others make no claim about that notice.","inputs":["src-ui/src/views/home/HomeRolePane.tsx"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"The widened-projection fallback is now a wider-approval notice with Review and grant; checked citing pages, work-board-security.md updated, others make no claim about that notice.","inputs":["src-ui/src/views/home/HomeRolePane.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Widened-projection tests now cover the wider-approval copy and the Review and grant request; no citing page claim depends on the old assertions.","inputs":["src-ui/src/views/home/__tests__/HomeRolePane.test.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Added offline config-read tests for device sections; no citing page claim changes.","inputs":["src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Device action failures use the write refusal sentence; checked mobile-device-workspace.md, no claim about the 403 fallback sentence.","inputs":["src-ui/src/workspace-panes/deviceOutcome.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Device action failures use the write refusal sentence; checked mobile-device-workspace.md, no claim about the 403 fallback sentence.","inputs":["src-ui/src/workspace-panes/deviceOutcome.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Delete Board refusal now says Station refused to delete the board; checked citing pages, none quote the old sentence.","inputs":["src-ui/src/views/apps/AppsLibrary.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Delete Board refusal now says Station refused to delete the board; checked citing pages, none quote the old sentence.","inputs":["src-ui/src/views/apps/AppsLibrary.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Delete Board refusal now says Station refused to delete the board; checked citing pages, none quote the old sentence.","inputs":["src-ui/src/views/apps/AppsLibrary.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Create Board and Save details refusals now name their action; checked citing pages, none quote the old sentence.","inputs":["src-ui/src/views/apps/AppDetailsDialog.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Create Board and Save details refusals now name their action; checked citing pages, none quote the old sentence.","inputs":["src-ui/src/views/apps/AppDetailsDialog.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Assertions follow the new refusal sentences; no citing page claim changes.","inputs":["src-ui/src/views/apps/__tests__/AppsLibrary.test.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Chat's loading placeholder renders inside .dock-slot__body so a collapsed dock hides it; checked placement.md, its region-host claims still hold.","inputs":["src-ui/src/app-shell/RegionShells.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Caution word, glyph, slim status and flag now use --k-caution; checked citing pages, none state the legacy warning ink for rows.","inputs":["src-ui/src/components/inbox-row/InboxRow.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Caution status word now uses --k-caution; checked responsive-ui.md, no claim about its colour.","inputs":["src-ui/src/components/chat-dock/ChatInboxHoverCard.css"]},
+
+    {"path":"docs/guides/monitoring.md","note":"A failed usage rebuild uses the write refusal sentence; checked citing pages, no claim about that sentence.","inputs":["src-ui/src/pages/ProfilePage.tsx"]},
+
+    {"path":"examples/shared-providers/README.md","note":"A failed usage rebuild uses the write refusal sentence; checked citing pages, no claim about that sentence.","inputs":["src-ui/src/pages/ProfilePage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Task and Starter Work launch failures use the write refusal sentence; checked starter-work.md, no claim about the 403 sentence.","inputs":["src-ui/src/views/project-page/ProjectTasksSection.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"A failed link attach uses the write refusal sentence; checked getting-started.md, no claim about it.","inputs":["src-ui/src/views/project-page/IssueReference.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"A failed tracker review uses the write refusal sentence; checked getting-started.md, no claim about it.","inputs":["src-ui/src/views/task-workspace/TrackerDelivery.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Added the offline Settings paragraph; checked agent-efficiency.md and feature-previews.md, their citations of settings.md still hold.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Added the offline Settings paragraph; checked agent-efficiency.md and feature-previews.md, their citations of settings.md still hold.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/README.md","note":"Failure translation examples gained the read and write refusal sentences; docs/README.md's description of the page still holds.","inputs":["docs/design/station-connection.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The Task memory paragraph now names deriveTaskLane as the Home and inbox Task fold; module-map.md's routing to it still holds.","inputs":["docs/architecture/modules/work-and-projects.md"]}
+  ]
+}

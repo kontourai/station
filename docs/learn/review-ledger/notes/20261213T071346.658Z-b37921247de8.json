@@ -1,0 +1,7 @@
+{
+  "revision": "c911e15ec69087a94955938b46b4ea0a9b4b9768",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the extracted composer control and its settings tests against the approval sheet. The draft sheet shows Autopilot · Off until a duration is selected and shows the managed explanation when blocked. The documented reply chip still reads Autopilot when off and opens without granting access.","inputs":["docs/design/chat-composer.md","src-ui/src/components/conversation/AutopilotPostureControl.tsx","src-ui/src/views/settings/__tests__/AutopilotGrantSettings.test.tsx"]}
+  ]
+}

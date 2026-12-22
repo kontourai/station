@@ -1,0 +1,9 @@
+{
+  "revision": "4be46ef0aaf868b3d7df0cf06cb304075e1fff86",
+
+  "notes": [
+    {"path":".changeset/open-factory-run.md","note":"Source inspection only. packages/contracts/package.json exports ./open-factory-run from src/open-factory-run.ts, which defines the grant, launch, gate response and resume request types, and config/feature-previews/open-factory-runs.json records the preview. The note names @kontourai/station-contracts at minor, a workspace package and a valid level; it was added by #6669.","inputs":[".changeset/open-factory-run.md"]},
+
+    {"path":".changeset/open-factory-task-benchmark.md","note":"Source inspection only. packages/contracts/package.json exports ./task-benchmark from src/task-benchmark.ts, whose case type carries an unpinned state with a reason alongside the verified starting commit, and config/feature-previews/open-factory-benchmarks.json records the preview. The note names @kontourai/station-contracts at minor, a workspace package and a valid level; it was added by #6592.","inputs":[".changeset/open-factory-task-benchmark.md"]}
+  ]
+}

@@ -1,0 +1,42 @@
+.guest-presence__trigger,
+.guest-presence__action {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+}
+.guest-presence__summary,
+.guest-presence__people li,
+.guest-presence__self {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.guest-presence__summary {
+  white-space: nowrap;
+}
+.guest-presence__people {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--k-space-3);
+}
+.guest-presence__self {
+  flex-wrap: wrap;
+}
+.guest-presence__status {
+  margin-inline-start: auto;
+}
+.guest-presence__people + .guest-presence__self {
+  padding-block-start: var(--k-space-3);
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+}
+.guest-presence__choice .cb {
+  min-block-size: 44px;
+}
+.guest-presence__typing {
+  min-block-size: 1lh;
+  margin: 0;
+  color: var(--st-text-muted);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}

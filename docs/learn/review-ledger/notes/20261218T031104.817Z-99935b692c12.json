@@ -1,0 +1,7 @@
+{
+  "revision": "af8b376c4528c99b7fee9556b365da4eb586da72",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Database storage report: added that a sample whose scan is running when the preview is turned off is not saved (storage-report.ts write-time recheck). The existing claim that a current, bound Station Control caller acting for the operator can read the report now holds: the authority guard binds the currency check for GET /api/diagnostics/storage (runtime-routes-storage-report-preview.test.ts).","inputs":["docs/reference/api.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

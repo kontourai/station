@@ -1,0 +1,7 @@
+{
+  "revision": "a10e733bc3dd297345c9807e26ed1a7f0bca0627",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"#5900: 'Reference project files and earlier conversations' re-read. composer-mentions.ts/composer-mention-wire.ts now build the link with the shared contracts helper; the sent text is byte-identical (/?surface=chat&session=<id> plus the read instruction). The user-visible claims (Reference chat…, drag, eight references, link plus id line, read_conversation) remain accurate and are now true for cross-Project reads again.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/composer-mention-wire.ts","src-ui/src/components/chat/composer-mentions.ts"]}
+  ]
+}

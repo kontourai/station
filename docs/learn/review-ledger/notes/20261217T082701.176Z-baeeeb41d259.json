@@ -1,0 +1,7 @@
+{
+  "revision": "25fa52208f7f523c7ad8d3392a6f9aa4505f80c9",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"@ mention passage: mentionQueryAt now uses composerTrigger, so @ also opens after an opening bracket or quote and still not inside words; FileMentionAutocomplete ranks name matches first via composerSearch. 64-mention cap (composer-mentions MAX_MENTIONS) and send-time expansion unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/chat/FileMentionAutocomplete.tsx","src-ui/src/components/chat/composer-mentions.ts"]}
+  ]
+}

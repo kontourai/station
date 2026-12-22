@@ -7,6 +7,7 @@ import {
   describeDeviceScope,
   type ScopeBaseChoice,
 } from '@kontourai/station-connect';
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { PairedDevice } from '@kontourai/station-contracts';
 import {
   PAIRING_SCOPE_PRESETS,
@@ -162,6 +163,10 @@ const GUEST_ACCESS_DETAILS: Partial<Record<ScopeBaseChoice, string>> = {
     'Adds terminal permission. Guest accounts still can’t open a terminal.',
 };
 
+function mayChangeAccess(device: PairedDevice) {
+  return device.kind !== 'delegation' || device.viewerCanRevoke !== false;
+}
+
 interface AccessDraft {
   id: string;
   openedScope: string;
@@ -199,6 +204,10 @@ function AccessEditor({
     )?.focus();
   }, []);
   const accountBound = describeDeviceAccountBinding(device) !== null;
+  const removalLabel =
+    device.kind === 'delegation'
+      ? 'Revoke access'
+      : PAIRING_LABELS.removeDevice;
   const { openedScope } = draft;
   const choice =
     draft.choice ??
@@ -222,7 +231,7 @@ function AccessEditor({
       {capNote ? <p className="station-devices__note">{capNote}</p> : null}
       {replacesOthers ? (
         <p role="status" className="station-devices__note">
-          Saving removes the other permissions this browser holds.
+          Saving removes the other permissions {currentDeviceNoun().noun} holds.
         </p>
       ) : null}
       <fieldset
@@ -270,9 +279,13 @@ function AccessEditor({
           variant="danger"
           disabled={busy}
           onClick={onRemove}
-          aria-label={`${PAIRING_LABELS.removeDevice} ${device.name}`}
+          aria-label={
+            device.kind === 'delegation'
+              ? `Revoke access for ${device.name}`
+              : `${removalLabel} ${device.name}`
+          }
         >
-          {PAIRING_LABELS.removeDevice}
+          {removalLabel}
         </Button>
         <div className="station-access-editor__decision">
           <Button
@@ -385,6 +398,8 @@ function DeviceEntry({
           : 'A person’s role'
       } caps this device to ${accessLabel(device, effective)}. It was granted ${accessLabel(device, device.scope)}.`
     : null;
+  const mayChange = mayChangeAccess(device);
+  const mayRename = device.viewerCanRename === true;
   const renaming = nameDraft !== null;
   const nameProblem = renaming ? problem : null;
   const editorProblem = !renaming && editing ? problem : null;
@@ -408,16 +423,26 @@ function DeviceEntry({
       onRename={onRename}
     />
   );
-  const accessText = accessLabel(device, effective ?? device.scope);
+  const accessText = (
+    <>
+      {device.kind === 'delegation' && 'Incoming Station · '}
+      {accessLabel(device, effective ?? device.scope)}
+      {!mayChange && (
+        <div className="station-devices__note">
+          Ask the operator to revoke this Station’s access.
+        </div>
+      )}
+    </>
+  );
   useLayoutEffect(() => {
     if (editing || renaming || !returnFocus.current) return;
     const target = returnFocus.current === 'rename' ? renameTrigger : trigger;
     target.current?.focus();
     returnFocus.current = null;
   }, [editing, renaming]);
-  const actions = !editing && !renaming && (
+  const actions = !editing && !renaming && (mayChange || mayRename) && (
     <div className="station-device-actions">
-      {device.viewerCanRename === true && (
+      {mayRename && (
         <Button
           ref={renameTrigger}
           variant="ghost"
@@ -428,16 +453,18 @@ function DeviceEntry({
           Rename
         </Button>
       )}
-      <Button
-        ref={trigger}
-        variant="secondary"
-        aria-expanded={!!editing}
-        aria-label={`Change access for ${device.name}`}
-        disabled={busy}
-        onClick={onToggleEdit}
-      >
-        Change access
-      </Button>
+      {mayChange && (
+        <Button
+          ref={trigger}
+          variant="secondary"
+          aria-expanded={!!editing}
+          aria-label={`Change access for ${device.name}`}
+          disabled={busy}
+          onClick={onToggleEdit}
+        >
+          Change access
+        </Button>
+      )}
     </div>
   );
   const editor = editing ? (
@@ -537,6 +564,28 @@ function DeviceEntry({
  * A refusal or a cancelled confirmation shows beside the device it concerns.
  */
 export function StationDevices() {
+  const scope = useHostRequestAuthorityScope();
+  if (!scope?.isCurrent())
+    return (
+      <ErrorState
+        variant="compact"
+        title="Reconnect to this Station to manage access"
+      />
+    );
+  // A dialog or passkey review belongs to one sign-in, even at the same address.
+  return (
+    <DeviceInventory
+      key={JSON.stringify([scope.apiBase, scope.authorityKey])}
+      scope={scope}
+    />
+  );
+}
+
+function DeviceInventory({
+  scope,
+}: {
+  scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
+}) {
   const request = useSyncExternalStore(
     navigationStore.subscribe,
     () => new URLSearchParams(window.location.search).get('request'),
@@ -556,9 +605,9 @@ export function StationDevices() {
     return () => observer.disconnect();
   }, []);
   const cards = isMobile || narrow;
-  const { query, devices } = useDevicesWithAccess();
+  const { query, devices } = useDevicesWithAccess(scope);
   const people = useStationPeopleQuery();
-  const admin = useDeviceAdmin();
+  const admin = useDeviceAdmin(scope);
   const stationName = useThisStationName() ?? 'This Station';
   const thisDeviceId = useThisDeviceId();
   // Switching between cards and rows remounts the editors. Keep the original
@@ -568,6 +617,16 @@ export function StationDevices() {
     null,
   );
   const [confirmRemove, setConfirmRemove] = useState<PairedDevice | null>(null);
+  const canContinueEdit =
+    !editing ||
+    devices?.some(
+      (device) => device.id === editing.id && mayChangeAccess(device),
+    );
+  useLayoutEffect(() => {
+    if (canContinueEdit) return;
+    setEditing(null);
+    setConfirmRemove(null);
+  }, [canContinueEdit]);
   const [busy, setBusy] = useState<string | null>(null);
   const [problems, setProblems] = useState<Record<string, string>>({});
   const now = Date.now();
@@ -799,15 +858,27 @@ export function StationDevices() {
       ) : null}
       <ConfirmModal
         isOpen={confirmRemove !== null}
-        title={confirmRemove ? `Remove ${confirmRemove.name}?` : 'Remove?'}
-        message={
-          confirmRemove
-            ? removingThisDevice
-              ? `This browser loses access to ${stationName} immediately. To use it here again you will need a new sign-in link or code.`
-              : `${confirmRemove.name} loses access to ${stationName} immediately. It can connect again later.`
-            : ''
+        title={
+          confirmRemove?.kind === 'delegation'
+            ? `Revoke access for ${confirmRemove.name}?`
+            : confirmRemove
+              ? `Remove ${confirmRemove.name}?`
+              : 'Remove?'
         }
-        confirmLabel={PAIRING_LABELS.removeDevice}
+        message={
+          confirmRemove?.kind === 'delegation'
+            ? `${confirmRemove.name} loses this grant on ${stationName} immediately. Running work may continue, and the sending Station keeps its saved connection.`
+            : confirmRemove
+              ? removingThisDevice
+                ? `${currentDeviceNoun().sentenceStart} loses access to ${stationName} immediately. To use it here again you will need a new sign-in link or code.`
+                : `${confirmRemove.name} loses access to ${stationName} immediately. It can connect again later.`
+              : ''
+        }
+        confirmLabel={
+          confirmRemove?.kind === 'delegation'
+            ? 'Revoke access'
+            : PAIRING_LABELS.removeDevice
+        }
         variant="danger"
         // The same bottom sheet "Confirm it's you" uses on a phone.
         overlayClassName="responsive-sheet"

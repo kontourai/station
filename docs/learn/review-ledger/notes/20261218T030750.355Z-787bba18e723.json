@@ -1,0 +1,9 @@
+{
+  "revision": "d7dd6db4e92e9763aae618666aca44f7659a7313",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Scope gains an optional live experienceEnabled flag from the bound Station; admission (host route, matching authority, writable, Project) is unchanged.","inputs":["src-ui/src/components/chat/BrowserActivityContext.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Scope gains an optional live experienceEnabled flag from the bound Station; admission (host route, matching authority, writable, Project) is unchanged.","inputs":["src-ui/src/components/chat/BrowserActivityContext.tsx"]}
+  ]
+}

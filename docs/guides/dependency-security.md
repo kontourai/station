@@ -174,12 +174,12 @@ and `npm run audit:policy` before removing them.
   both record types in CommonJS and ESM and lets Zod 4 infer the object types
   in both declaration files. Tests use synthetic responses to check valid
   headers, extra fields and rejection of invalid headers and tokens.
-- VoltAgent Core 2.10.0 and 2.11.0 and Server Core 2.1.20 import two converter
+- VoltAgent Core 2.10.0 and 2.11.0 import two converter
   names. They select the Zod 4 path when `toJSONSchema` exists. Both names
   resolve to `zod-from-json-schema` 0.5.6. The tests require rejection of
   oversized arrays before reading any element and check valid and mistyped input.
-- A2A Server 2.0.3 declares Zod but its shipped JavaScript does not import it.
-  The tests exercise the error normalizer used by the Hono server.
+  (Server Core 2.1.20 and A2A Server 2.0.3, and their overrides, left the graph
+  with `@voltagent/server-hono` in #6654.)
 - VoltAgent Scorers 2.1.0 uses five local functions from `autoevals` 0.6.2.
   The installer denies its contributor-only package manager check and verifies
   the scorers load. The unpruned container inventory includes this CLI dependency.
@@ -369,10 +369,10 @@ policy is changed.
 
 ## Shell quoting and MCP credential issuer advisories (2026-10)
 
-The workspace pins `shell-quote` 1.11.0, `@modelcontextprotocol/client` 2.4.0
+The workspace pins `shell-quote` 1.11.0, `@modelcontextprotocol/client` 2.5.0
 in the root and Shared importer, and `@modelcontextprotocol/sdk` 1.32.2.
-Exact overrides cover transitive client/SDK consumers. The client brings its
-exact core 2.4.0 dependency; server 2.4.0 brings its exact core 2.4.0 dependency.
+Exact overrides cover transitive client/SDK consumers. The client and server
+both require `@modelcontextprotocol/core` 2.5.0.
 No Station code imports core directly.
 
 The [shell-quote advisory](https://github.com/advisories/GHSA-pqg4-j6r4-53mv)
@@ -495,9 +495,9 @@ no test runs the deferred serializers. An exporter package that cannot load now
 fails inside VoltAgent's existing processor setup, which drops VoltOps export
 quietly, as it already did for an exporter that could not be constructed.
 
-The stream finish tests pin Core 2.11.0 and AI SDK 6.0.346. The installed
+The stream finish tests pin Core 2.11.0 and AI SDK 6.0.347. The installed
 CommonJS and ESM entry points for `ai` and `ai/test` matched the registry
-archive verified against the lockfile. Between 6.0.336 and 6.0.346, only the
+archive verified against the lockfile. Between 6.0.346 and 6.0.347, only the
 version constant changed in the `ai` entry points. The `ai/test` entry points
 were byte-identical.
 
@@ -1060,7 +1060,8 @@ Version 2 drops Node 18 and the Vercel adapter, neither of which applies, so the
 nested copy now resolves to the same 2.1.11 that Station already loads. A probe
 through VoltAgent's resolution context served a Hono app on 2.1.11 (first
 qualified on 2.1.7). The child override follows the root pin, so one copy is
-installed.
+installed. #6654 later removed `@voltagent/server-hono`, and this override with
+it.
 
 Glob 14 replaces regular expressions with a non-recursive matcher. Cacache
 21.0.2 adopted glob 14 with library code identical to 21.0.1, so the Sigstore 5

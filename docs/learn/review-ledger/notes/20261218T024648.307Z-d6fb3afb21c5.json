@@ -1,0 +1,7 @@
+{
+  "revision": "7a680fd5ca014185bd2bae36ad30e7510782a96e",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"#2901 follow-up: the drillIns paragraph no longer says the install preview reports a portable layout slug as a conflict (that check was removed as a false positive); it still says the portable namespace is reserved for Kit panes and that a tab pane matching an installed Kit pane's id is left out of the catalogue. Checked against plugin-source.ts detectPluginConflicts and workspace-pane-catalog.ts.","inputs":["docs/guides/plugins.md","src-server/services/plugins/plugin-source.ts"]}
+  ]
+}

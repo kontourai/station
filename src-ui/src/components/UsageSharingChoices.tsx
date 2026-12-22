@@ -395,7 +395,10 @@ export function UsageSharingChoices({
             />
             <span>
               {SHARING_LABELS[tier]}
-              <small id={`${name}-${tier}-description`}>
+              <small
+                className="usage-telemetry-disclosure__choice-note"
+                id={`${name}-${tier}-description`}
+              >
                 {tier === 'off'
                   ? 'No automatic usage sharing.'
                   : tier === 'lite'

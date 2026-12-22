@@ -114,7 +114,10 @@ then open Station again.
 
 Some home or schema refusals occur before the supervisor starts. They show a
 separate **Exit**-only dialog and start no backend. Repeatedly launching the app
-does not repair the refused home.
+does not repair the refused home. If a newer version of Station last used this
+folder, keep it intact and reopen it with a compatible version. To use an
+older version, restore a compatible backup to a separate folder or start
+with a new empty folder. Do not reset the newer home to force a downgrade.
 
 If Station's built-in Node component cannot start, its dialog asks you to
 reinstall the app. A helper timeout has a separate message: exit and try again,

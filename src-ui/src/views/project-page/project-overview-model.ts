@@ -9,7 +9,7 @@ import type {
   OrchestrationSessionSummary,
   TaskListRecord,
 } from '@kontourai/station-sdk';
-import { currentExecution } from './useTaskBoardModel';
+import { currentExecution } from './task-run-session';
 
 /**
  * The Project Overview's groups (#5064) from the Tasks board's own read
@@ -81,14 +81,7 @@ export function projectWaitingOnYouCounts({
         : undefined,
       pullRequests: undefined,
     });
-    const { group } = deriveTaskOverviewPlacement({
-      task,
-      derivation,
-      // Waiting on you never depends on the quiet period.
-      autoResolveDays: 0,
-      now: 0,
-    });
-    if (group === 'waiting_on_you')
+    if (derivation.waitingOnYou)
       counts.set(task.projectId, (counts.get(task.projectId) ?? 0) + 1);
   }
   return counts;

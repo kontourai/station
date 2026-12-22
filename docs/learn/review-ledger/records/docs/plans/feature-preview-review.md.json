@@ -1,0 +1,45 @@
+{
+  "path": "docs/plans/feature-preview-review.md",
+
+  "kind": "design",
+
+  "state": "source-reviewed",
+
+  "summary": "The December 16, 2026 assessment of the 123 Station-wide Feature Previews with a per-preview proposal, evidence note and next check, plus the working method for the January 2027 review tracked by open issue #6294. The row set and due dates were checked against the preview records at the reviewed revision and at this checkout, and the named disabled-path tests were located.",
+
+  "limits": "Source inspection only; none of the live off/on/off comparisons, restarts, CLI exits or layout checks was repeated. The tables record the original recommendations at revision f62fef8f4e and are not current deadlines; the document sends readers to the current records for those. It does not qualify any preview for promotion.",
+
+  "sources": [
+    "docs/guides/feature-previews.md",
+
+    "src-server/services/feature-previews/feature-preview-registry.ts",
+
+    "src-server/routes/system/feature-previews.ts",
+
+    "src-server/routes/system/__tests__/feature-previews.routes.test.ts",
+
+    "config/feature-previews/integration-content-trust.json",
+
+    "config/feature-previews/plugin-recovery-inventory.json",
+
+    "config/feature-previews/session-cli-reads.json",
+
+    "config/feature-previews/session-goals.json",
+
+    "config/feature-previews/inline-browser-activity.json",
+
+    "src-ui/src/__tests__/IntegrationsView.test.tsx",
+
+    "src-server/routes/plugins/__tests__/plugin-person-approval.routes.test.ts",
+
+    "src-server/services/orchestration/__tests__/orchestration-host-images.test.ts",
+
+    "src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts",
+
+    "src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts",
+
+    "src-ui/src/views/settings/WorkloadBudgetSettings.tsx"
+  ],
+
+  "checks": []
+}

@@ -83,14 +83,14 @@ describe('the locator engine source', () => {
     };
     // Exact (no range), a runtime dependency, and the same release the test
     // runner uses.
-    expect(manifest.dependencies['playwright-core']).toBe('1.65.1');
+    expect(manifest.dependencies['playwright-core']).toBe('1.66.0');
     const installed = JSON.parse(
       readFileSync(require.resolve('playwright-core/package.json'), 'utf8'),
     ) as { version: string };
     const runner = JSON.parse(
       readFileSync(require.resolve('@playwright/test/package.json'), 'utf8'),
     ) as { version: string };
-    expect(installed.version).toBe('1.65.1');
+    expect(installed.version).toBe('1.66.0');
     expect(runner.version).toBe(installed.version);
     // A different injected script (a bump, a patched install) fails here
     // until someone reviews it and moves this digest on purpose.
@@ -105,7 +105,7 @@ describe('the locator engine source', () => {
       ),
     );
     expect(createHash('sha256').update(source).digest('hex')).toBe(
-      '7fee038c02adcfa8985da14dbbe8e39f4c3c6af72d7c0cf23f3842c06d6bf92f',
+      'c4a5431a065449d30ad2c2cfa4e886cdeb9911671f945463c77a917f2588adbe',
     );
   });
 });

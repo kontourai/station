@@ -1,0 +1,7 @@
+{
+  "revision": "5c1ab60619814656c686961d9b5ba5c6da5175cf",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Compared the merged settings catalog test with the desktop guide. The changed case selects 125% text size directly in Appearance. The System update section, desktop update links and signed host staging instructions remain separate and unchanged by that edit.","inputs":["docs/guides/desktop-build.md","src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]}
+  ]
+}

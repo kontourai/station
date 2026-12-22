@@ -14,7 +14,9 @@
 
     "src-server/routes/orchestration/project-task-rooms.ts",
 
-    "src-server/services/identity/principal-resolver.ts"
+    "src-server/services/identity/principal-resolver.ts",
+
+    "src-server/services/projects/fleet-placement.ts"
   ],
 
   "checks": [

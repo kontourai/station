@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 
 type Binding = { hostId: string; chatStoreId: string };
 const values = new Map<string, Binding>();
@@ -40,8 +40,10 @@ export function useSessionInventoryLiveBinding(
   const encoded = scope
     ? key(scope.apiBase, scope.authorityKey, sessionId)
     : '';
-  return useSyncExternalStore(
-    (listener) => {
+  // Stable per binding key: an inline subscribe function makes React
+  // unsubscribe and subscribe again on every render.
+  const subscribe = useCallback(
+    (listener: () => void) => {
       if (!encoded) return () => {};
       const group = listeners.get(encoded) ?? new Set<() => void>();
       group.add(listener);
@@ -51,6 +53,10 @@ export function useSessionInventoryLiveBinding(
         if (!group.size) listeners.delete(encoded);
       };
     },
+    [encoded],
+  );
+  return useSyncExternalStore(
+    subscribe,
     () => (scope?.isCurrent?.() ? values.get(encoded) : undefined),
     () => undefined,
   );

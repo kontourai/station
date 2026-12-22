@@ -1,0 +1,7 @@
+{
+  "revision": "76e9f5ab832c3c7defc914634c1501192607ea67",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Checked placement's background task row claims: the row's disclosure chevron is now the ArrowDown or ArrowRight SVG glyph instead of a text character; rows, outcomes and opening behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/backgroundTaskRows.tsx"]}
+  ]
+}

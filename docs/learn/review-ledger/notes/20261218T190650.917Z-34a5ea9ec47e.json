@@ -1,0 +1,7 @@
+{
+  "revision": "ac36d16e4547edf0a676cb3300f257781e6fdc74",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine.md","note":"Reviewed against the slice 1-2 changes merged with main's new copy of this record. §7's 'Today' paragraph is pinned to the evidence snapshot, and the added 'Done in #6654' note states that the /observability routes, CLI proxy prefix and pairing rows are gone while local-only VoltAgent observability stays, matching voltagent-observability.ts's updated comment. The MetadataHandler change only drops a cast, so the reasoning-end row (text read when present) still holds. package.json only drops @voltagent/server-hono, which §7 and §10 already record as retired with slice 1. The runtime types, adapters, stream orchestrator and bootstrap edits change no claim the design makes about slice 4.","inputs":["docs/design/ai-sdk-engine.md","src-server/runtime/bootstrap/voltagent-observability.ts","src-server/runtime/streaming/handlers/MetadataHandler.ts","src-server/runtime/types.ts","src-server/runtime/frameworks/voltagent-adapter.ts","src-server/runtime/frameworks/strands-adapter.ts","src-server/runtime/frameworks/strands-tool-loader.ts","src-server/runtime/conversation/stream-orchestrator.ts","src-server/runtime/agents/__tests__/durable-agent-conformance.test.ts","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/bootstrap/station-runtime.ts","package.json"]}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/4053/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Onboarding review captures for PR #4053: Android emulator before and after frames, a desktop first-session Home frame, and a physical Pixel 10 Pro XL journey dated 2026-10-23 covering local-network permission, nearby discovery, QR pairing and a paired Home. Added on 2026-10-23 by commit 69f1aeaa0a (PR #4053, feat(onboarding): guide mobile connection and desktop first use).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says physical iPhone, signed distribution, store processing and other Android versions were not verified. Four of the six images were opened for this review.",
+
+  "sources": [],
+
+  "checks": []
+}

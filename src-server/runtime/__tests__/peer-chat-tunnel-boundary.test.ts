@@ -274,66 +274,91 @@ describe('peer tunnel through two real runtime admission boundaries', () => {
       },
     });
   });
-  test('an owner Device reaches receiver dispatch as its delegation Device; current overrides a remote Project default', async () => {
-    const world = await fixture();
-    const dispatch = vi.fn(async (_input: unknown) => {
-      throw new Error('Scripted dispatch reached');
-    });
-    world.receiver.app.route(
-      '/api/orchestration',
-      createOrchestrationRoutes(
-        { hasSessionStartRecord: async () => false } as never,
-        {
-          eventBus: new EventBus(),
-          logger: { debug() {} },
-          getUserId: () => 'unresolved',
-          resolvePrincipal: world.receiver.principal,
-          isRequestPrincipalCurrent: (request) =>
-            isRuntimeRequestPrincipalCurrent(request, world.receiver.security),
-          resolveInboundDeviceKind: (c) =>
-            resolveInboundDeviceKindForRequest(c.req.raw, (credential) =>
-              world.receiver.security.identifyDevice(credential),
-            ),
-          projectDefaultEnvironment: () => ({
-            kind: 'saved',
-            id: 'third-station' as never,
-          }),
-          executeForegroundMessage: dispatch,
-        },
-      ),
-    );
-    const response = await world.source.call(
-      `${world.prefix}/api/orchestration/chat`,
-      world.owner.credential,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          target: {
-            environment: { kind: 'current' },
-            agent: 'codex',
-            workspace: { kind: 'project', projectSlug: 'remote-default' },
+  test.each(['paired', 'ui-bootstrap', 'local-grant'] as const)(
+    '%s owner reaches receiver dispatch as its delegation Device despite a remote Project default',
+    async (signIn) => {
+      const world = await fixture();
+      const caller =
+        signIn === 'paired'
+          ? world.owner
+          : world.source.security.devicePairing.mintDeviceSession({
+              endpoint: world.sourceBase,
+              deviceName: signIn,
+              locality: 'home-possession',
+              mintKind: signIn,
+            });
+      const dispatch = vi.fn(async (_input: unknown) => {
+        throw new Error('Scripted dispatch reached');
+      });
+      world.receiver.app.route(
+        '/api/orchestration',
+        createOrchestrationRoutes(
+          { hasSessionStartRecord: async () => false } as never,
+          {
+            eventBus: new EventBus(),
+            logger: { debug() {} },
+            getUserId: () => 'unresolved',
+            resolvePrincipal: world.receiver.principal,
+            isRequestPrincipalCurrent: (request) =>
+              isRuntimeRequestPrincipalCurrent(
+                request,
+                world.receiver.security,
+              ),
+            resolveInboundDeviceKind: (c) =>
+              resolveInboundDeviceKindForRequest(c.req.raw, (credential) =>
+                world.receiver.security.identifyDevice(credential),
+              ),
+            projectDefaultEnvironment: () => ({
+              kind: 'saved',
+              id: 'third-station' as never,
+            }),
+            executeForegroundMessage: dispatch,
           },
-          conversationId: 'conversation:one',
-          clientTurnId: 'one',
-          message: 'Hello',
-          whenBusy: 'queue',
-        }),
-      },
-    );
-    expect(response.status).toBeGreaterThanOrEqual(400);
-    const answer = await response.json();
-    expect({ answer, calls: dispatch.mock.calls.length }).toMatchObject({
-      answer: { error: 'Scripted dispatch reached' },
-      calls: 1,
-    });
-    expect(dispatch.mock.calls[0]?.[0]).toMatchObject({
-      target: { environment: { kind: 'current' } },
-      principal: {
-        id: pairedDevicePrincipal(world.peerGrant.device, undefined).id,
-      },
-    });
-  });
+        ),
+      );
+      const response = await world.source.call(
+        `${world.prefix}/api/orchestration/chat`,
+        caller.credential,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            target: {
+              environment: { kind: 'current' },
+              agent: 'codex',
+              workspace: { kind: 'project', projectSlug: 'remote-default' },
+            },
+            conversationId: 'conversation:one',
+            clientTurnId: 'one',
+            message: 'Hello',
+            whenBusy: 'queue',
+          }),
+        },
+      );
+      expect(response.status).toBeGreaterThanOrEqual(400);
+      const answer = await response.json();
+      expect({ answer, calls: dispatch.mock.calls.length }).toMatchObject({
+        answer: { error: 'Scripted dispatch reached' },
+        calls: 1,
+      });
+      expect(dispatch.mock.calls[0]?.[0]).toMatchObject({
+        target: { environment: { kind: 'current' } },
+        principal: {
+          id: pairedDevicePrincipal(world.peerGrant.device, undefined).id,
+        },
+      });
+      // An allowed chat never grants direct write access to the saved destination.
+      for (const [method, path] of [
+        ['POST', '/api/environments/peers'],
+        ['DELETE', `/api/environments/peers/${world.id}`],
+      ] as const) {
+        const denied = await world.source.call(path, caller.credential, {
+          method,
+        });
+        expect(denied.status).toBe(403);
+      }
+    },
+  );
 
   test.each(['read-only', 'delegation'] as const)(
     '%s cannot borrow source owner standing',

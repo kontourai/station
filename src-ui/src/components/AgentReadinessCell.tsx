@@ -1,7 +1,9 @@
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { DevicePresentation } from '@kontourai/station-contracts/system-status';
 import type { AgentData } from '../contexts/AgentsContext';
 import { agentRunnability } from './agent-runnability';
 import { hostActionCopy } from './host-action/host-action-copy';
+import { ProviderAmbiguityRecovery } from './ProviderAmbiguityRecovery';
 import { StatusChip } from './StatusChip';
 import './AgentReadinessCell.css';
 
@@ -85,7 +87,11 @@ export function agentReadinessState(
       reason: runnability.reason,
     };
   if (agent.enable) return { label: 'Not set up', tone: 'neutral' };
-  return { label: `Needs: ${runnability.reason}`, tone: 'caution' };
+  const need =
+    agent.unavailableFix?.code === MODEL_PROVIDER_AMBIGUOUS_CODE
+      ? 'one provider turned on, or a default chosen'
+      : runnability.reason;
+  return { label: `Needs: ${need}`, tone: 'caution' };
 }
 
 /**
@@ -148,6 +154,7 @@ export function AgentReadinessCell({
   onChat,
   onFix,
   className,
+  environmentId,
   compact,
   part = 'both',
 }: {
@@ -175,6 +182,7 @@ export function AgentReadinessCell({
   onChat?: () => void;
   onFix?: (route: AgentFixRoute) => void;
   className?: string;
+  environmentId?: string | null;
   /**
    * Shorten the status badge to chip-native vocabulary (`agentReadinessCompactState`)
    * rather than the server's full reason sentence — for a context with no
@@ -186,9 +194,12 @@ export function AgentReadinessCell({
   /** Render only the shared inline state badge or only the trailing action. */
   part?: 'status' | 'action' | 'both';
 }) {
-  const state = compact
-    ? agentReadinessCompactState(agent)
-    : agentReadinessState(agent);
+  const ambiguous =
+    agent.unavailableFix?.code === MODEL_PROVIDER_AMBIGUOUS_CODE;
+  const state =
+    compact && !ambiguous
+      ? agentReadinessCompactState(agent)
+      : agentReadinessState(agent);
   const derivedFixLabel = agentFixLabel(agent);
   const fixLabel = derivedFixLabel
     ? (fixLabelOverride ?? derivedFixLabel)
@@ -211,7 +222,13 @@ export function AgentReadinessCell({
   const actionName = [fixLabel, agentName ?? 'this agent', hostClause]
     .filter(Boolean)
     .join(' ');
-  const action = fixLabel ? (
+  const action = ambiguous ? (
+    <ProviderAmbiguityRecovery
+      target={
+        environmentId === undefined ? 'active-station' : { environmentId }
+      }
+    />
+  ) : fixLabel ? (
     <button
       type="button"
       className={className ?? 'agent-readiness__action'}

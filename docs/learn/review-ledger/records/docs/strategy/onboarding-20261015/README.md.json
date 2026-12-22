@@ -1,0 +1,15 @@
+{
+  "path": "docs/strategy/onboarding-20261015/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Overview of the screenshots, HTML reports and run data from the onboarding review rounds of 2026-10-15, with a retention date of 2027-01-13. Checked the listed reports, the provenance file, the linked plan, the cited pull request and the rest of the directory.",
+
+  "limits": "The reports and captures were not re-run or compared with the current product. The revisions named in the provenance files were not checked out. Historical record only.",
+
+  "sources": [],
+
+  "checks": []
+}

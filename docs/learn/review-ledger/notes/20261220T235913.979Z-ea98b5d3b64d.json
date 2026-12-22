@@ -1,0 +1,11 @@
+{
+  "revision": "4deaf1aa32c76c915204d21da8bb6b161e5957d1",
+
+  "notes": [
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Only addition: schema-valid sample arguments for computer_screenshot and computer_act.","inputs":["src-server/tools/__tests__/station-control-policy-routes.test.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Only addition: schema-valid sample arguments for computer_screenshot and computer_act.","inputs":["src-server/tools/__tests__/station-control-policy-routes.test.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Only addition: schema-valid sample arguments for computer_screenshot and computer_act.","inputs":["src-server/tools/__tests__/station-control-policy-routes.test.ts"]}
+  ]
+}

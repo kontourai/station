@@ -1,0 +1,7 @@
+{
+  "revision": "99b3c3159332d3f87731d16638a35b84042118d4",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Added the Reopening Station row for tests/boot-stability.spec.ts and checked it against the spec and its manifest entry: product bucket, Chromium, three asserted reopen journeys (collapsed dock at 1440px, phone Project lists, open chat side panels with service workers blocked and two chunks delayed), and the opt-in 16-capture survey. The manifest change only adds this spec, its parallel-safety reason and its execution class; the other rows are unchanged.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/e2e-manifest.mjs"]}
+  ]
+}

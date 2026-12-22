@@ -6,25 +6,14 @@ import { recheckChatMessageDelivery } from '../../hooks/useMessageDeliveryState'
 import { describeStationFailure } from '../../utils/stationFailure';
 import type { WorkFacts } from '../../views/home/work-facts';
 import { Button } from '../Button';
-import {
-  inboxCheckResult,
-  LAST_MESSAGE_UNCONFIRMED_LABEL,
-} from '../chat/deliveryLabels';
+import { LAST_MESSAGE_UNCONFIRMED_LABEL } from '../chat/deliveryLabels';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { WarningGlyph } from '../icons/Glyph';
 
 const OPEN_TO_CHECK = 'Open the chat to check it.';
 
-/** One press asks about at most this many messages, the newest ones. */
-const CHECK_LIMIT = 5;
-
 /** How long after a settling Check its answer is still news. */
 const RESULT_FRESH_MS = 15_000;
-
-/** Answers that settle a message: the outbox stops holding it unconfirmed. */
-function settles(outcome: TurnDeliveryOutcome | undefined): boolean {
-  return outcome === 'started' || outcome === 'not-received';
-}
 
 /**
  * #5398: the inbox row's flag for a conversation that holds a message this
@@ -45,14 +34,20 @@ function settles(outcome: TurnDeliveryOutcome | undefined): boolean {
  * `checkable` is false for a row this Station cannot check from here (a
  * conversation on another Station): the flag says to open the chat instead.
  */
-export function UnconfirmedDeliveryFlag({
+export default function UnconfirmedDeliveryFlag({
   turns,
   checkable,
   title,
   id,
+  checkTurn,
+  checkTabIndex,
 }: {
+  checkTabIndex?: number;
   turns: NonNullable<WorkFacts['unconfirmedDelivery']>;
   checkable: boolean;
+  checkTurn?: (
+    turn: NonNullable<WorkFacts['unconfirmedDelivery']>[number],
+  ) => Promise<TurnDeliveryOutcome | undefined>;
   /** The row's title, so each row's Check has its own accessible name. */
   title: string;
   /** The flag text's id, which the row's open button is described by. */
@@ -71,6 +66,19 @@ export function UnconfirmedDeliveryFlag({
   const running = useRef(false);
   /** Check held keyboard focus when its answer settled the message. */
   const focusedAtSettle = useRef(false);
+  const checkDeliveries = async () => {
+    const { checkInboxDeliveries } = await import('../../lib/deliveryLookup');
+    return checkInboxDeliveries(
+      turns,
+      checkTurn ??
+        ((turn) =>
+          recheckChatMessageDelivery(
+            turn.chatSessionId,
+            turn.clientTurnId,
+            connection,
+          )),
+    );
+  };
   useEffect(() => {
     // The row outlives its flag; it takes focus back when the flag goes.
     const row = flagRef.current?.closest('.inbox-row');
@@ -96,22 +104,8 @@ export function UnconfirmedDeliveryFlag({
     check: async () => {
       if (running.current) return 'pending';
       running.current = true;
-      const asked = turns.slice(-CHECK_LIMIT);
-      const remaining = turns.length - asked.length;
       try {
-        const outcomes: (TurnDeliveryOutcome | undefined)[] = [];
-        for (const turn of asked) {
-          outcomes.push(
-            await recheckChatMessageDelivery(
-              turn.chatSessionId,
-              turn.clientTurnId,
-              connection,
-            ),
-          );
-        }
-        return remaining === 0 && outcomes.every(settles)
-          ? 'settled'
-          : 'pending';
+        return (await checkDeliveries()).settled ? 'settled' : 'pending';
       } finally {
         running.current = false;
       }
@@ -123,22 +117,11 @@ export function UnconfirmedDeliveryFlag({
     setBusy(true);
     setResult(null);
     settled.current = null;
-    const asked = turns.slice(-CHECK_LIMIT);
-    const remaining = turns.length - asked.length;
     try {
-      const outcomes: (TurnDeliveryOutcome | undefined)[] = [];
-      for (const turn of asked) {
-        outcomes.push(
-          await recheckChatMessageDelivery(
-            turn.chatSessionId,
-            turn.clientTurnId,
-            connection,
-          ),
-        );
-      }
-      const text = inboxCheckResult(outcomes, remaining);
+      const result = await checkDeliveries();
+      const text = result.describe();
       setResult(text);
-      if (text && remaining === 0 && outcomes.every(settles)) {
+      if (text && result.settled) {
         settled.current = { text, at: Date.now() };
         focusedAtSettle.current = document.activeElement === checkRef.current;
       }
@@ -166,6 +149,7 @@ export function UnconfirmedDeliveryFlag({
         // focus to the page, and the next Tab would start from the top.
         <Button
           ref={checkRef}
+          tabIndex={checkTabIndex}
           variant="ghost"
           tone="link"
           className="inbox-row__flag-action"

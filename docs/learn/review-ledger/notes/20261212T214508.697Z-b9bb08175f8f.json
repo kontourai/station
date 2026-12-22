@@ -1,0 +1,135 @@
+{
+  "revision": "01c2969eea788f2fd1a1e73db919882422c3ba63",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the shared Open task action through both the new chat and manual delegation paths. The local child and sender Activity record are distinct destinations.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/DelegationLauncher.tsx","src-ui/src/views/home/work-facts.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the sender task view with remote chat off and the isolation of row details from local Git and linked pull requests.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/session-detail/SessionDetail.tsx","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked activityThreadId issuance and removal against the peer dispatch and SSH tests. Follow-up requests retain the existing remote identifiers.","inputs":["docs/reference/api.md","src-server/tools/station-control-delegation.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the SDK scope flag against SessionReadModelProvider, the client credential resolver and both cookie and enrolled transport tests. Verified projected task events through the sender.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed local and peer launch confirmations and the read-only result view. An older remote receipt without a sender record cannot offer a local link.","inputs":["docs/guides/self-configuring-agent.md","src-server/tools/station-control-delegation.ts","src-ui/src/components/chat-dock/DelegationLauncher.tsx","src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Ran delegated tasks on isolated Anderson and bmedia instances with Paired Station chats disabled. Opened output on each sender and reopened it after reload. The provider was a local deterministic fixture on each machine.","inputs":["docs/guides/machine-relationships.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the post-dispatch branch and delegation tests. The sender strips remote Activity IDs and supplies its own only after recording the peer task. The child Session, conversation, claims, workspace admission, task-room consent, tool configuration and CLI follow-up identities are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Checked the post-dispatch branch and delegation tests. The sender strips remote Activity IDs and supplies its own only after recording the peer task. The child Session, conversation, claims, workspace admission, task-room consent, tool configuration and CLI follow-up identities are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"Checked the post-dispatch branch and delegation tests. The sender strips remote Activity IDs and supplies its own only after recording the peer task. The child Session, conversation, claims, workspace admission, task-room consent, tool configuration and CLI follow-up identities are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the post-dispatch branch and delegation tests. The sender strips remote Activity IDs and supplies its own only after recording the peer task. The child Session, conversation, claims, workspace admission, task-room consent, tool configuration and CLI follow-up identities are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the post-dispatch branch and delegation tests. The sender strips remote Activity IDs and supplies its own only after recording the peer task. The child Session, conversation, claims, workspace admission, task-room consent, tool configuration and CLI follow-up identities are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the post-dispatch branch and delegation tests. The sender strips remote Activity IDs and supplies its own only after recording the peer task. The child Session, conversation, claims, workspace admission, task-room consent, tool configuration and CLI follow-up identities are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the post-dispatch branch and delegation tests. The sender strips remote Activity IDs and supplies its own only after recording the peer task. The child Session, conversation, claims, workspace admission, task-room consent, tool configuration and CLI follow-up identities are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the post-dispatch branch and delegation tests. The sender strips remote Activity IDs and supplies its own only after recording the peer task. The child Session, conversation, claims, workspace admission, task-room consent, tool configuration and CLI follow-up identities are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the post-dispatch branch and delegation tests. The sender strips remote Activity IDs and supplies its own only after recording the peer task. The child Session, conversation, claims, workspace admission, task-room consent, tool configuration and CLI follow-up identities are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked the post-dispatch branch and delegation tests. The sender strips remote Activity IDs and supplies its own only after recording the peer task. The child Session, conversation, claims, workspace admission, task-room consent, tool configuration and CLI follow-up identities are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked the post-dispatch branch and delegation tests. The sender strips remote Activity IDs and supplies its own only after recording the peer task. The child Session, conversation, claims, workspace admission, task-room consent, tool configuration and CLI follow-up identities are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Checked the post-dispatch branch and delegation tests. The sender strips remote Activity IDs and supplies its own only after recording the peer task. The child Session, conversation, claims, workspace admission, task-room consent, tool configuration and CLI follow-up identities are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the post-dispatch branch and delegation tests. The sender strips remote Activity IDs and supplies its own only after recording the peer task. The child Session, conversation, claims, workspace admission, task-room consent, tool configuration and CLI follow-up identities are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the post-dispatch branch and delegation tests. The sender strips remote Activity IDs and supplies its own only after recording the peer task. The child Session, conversation, claims, workspace admission, task-room consent, tool configuration and CLI follow-up identities are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked the post-dispatch branch and delegation tests. The sender strips remote Activity IDs and supplies its own only after recording the peer task. The child Session, conversation, claims, workspace admission, task-room consent, tool configuration and CLI follow-up identities are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the post-dispatch branch and delegation tests. The sender strips remote Activity IDs and supplies its own only after recording the peer task. The child Session, conversation, claims, workspace admission, task-room consent, tool configuration and CLI follow-up identities are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the post-dispatch branch and delegation tests. The sender strips remote Activity IDs and supplies its own only after recording the peer task. The child Session, conversation, claims, workspace admission, task-room consent, tool configuration and CLI follow-up identities are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the post-dispatch branch and delegation tests. The sender strips remote Activity IDs and supplies its own only after recording the peer task. The child Session, conversation, claims, workspace admission, task-room consent, tool configuration and CLI follow-up identities are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the post-dispatch branch and delegation tests. The sender strips remote Activity IDs and supplies its own only after recording the peer task. The child Session, conversation, claims, workspace admission, task-room consent, tool configuration and CLI follow-up identities are unchanged.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Checked the additive peer Activity field against the dispatch and observe client calls. The reader uses the existing task events cursor. Attempt lookup, CLI calls, worker boundaries and package entry points keep their existing signatures.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the additive peer Activity field against the dispatch and observe client calls. The reader uses the existing task events cursor. Attempt lookup, CLI calls, worker boundaries and package entry points keep their existing signatures.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the additive peer Activity field against the dispatch and observe client calls. The reader uses the existing task events cursor. Attempt lookup, CLI calls, worker boundaries and package entry points keep their existing signatures.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked the additive peer Activity field against the dispatch and observe client calls. The reader uses the existing task events cursor. Attempt lookup, CLI calls, worker boundaries and package entry points keep their existing signatures.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked the additive peer Activity field against the dispatch and observe client calls. The reader uses the existing task events cursor. Attempt lookup, CLI calls, worker boundaries and package entry points keep their existing signatures.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Checked the additive peer Activity field against the dispatch and observe client calls. The reader uses the existing task events cursor. Attempt lookup, CLI calls, worker boundaries and package entry points keep their existing signatures.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the additive peer Activity field against the dispatch and observe client calls. The reader uses the existing task events cursor. Attempt lookup, CLI calls, worker boundaries and package entry points keep their existing signatures.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked the additive peer Activity field against the dispatch and observe client calls. The reader uses the existing task events cursor. Attempt lookup, CLI calls, worker boundaries and package entry points keep their existing signatures.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked the additive peer Activity field against the dispatch and observe client calls. The reader uses the existing task events cursor. Attempt lookup, CLI calls, worker boundaries and package entry points keep their existing signatures.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the additive peer Activity field against the dispatch and observe client calls. The reader uses the existing task events cursor. Attempt lookup, CLI calls, worker boundaries and package entry points keep their existing signatures.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked both launch callbacks and the shared toast against the pane and placement rules. Only the post-acceptance destination changes. Existing intent delivery, collapse, draft, Settings, plugin slots, layout and Project selection behavior stay in place.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked both launch callbacks and the shared toast against the pane and placement rules. Only the post-acceptance destination changes. Existing intent delivery, collapse, draft, Settings, plugin slots, layout and Project selection behavior stay in place.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked both launch callbacks and the shared toast against the pane and placement rules. Only the post-acceptance destination changes. Existing intent delivery, collapse, draft, Settings, plugin slots, layout and Project selection behavior stay in place.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked both launch callbacks and the shared toast against the pane and placement rules. Only the post-acceptance destination changes. Existing intent delivery, collapse, draft, Settings, plugin slots, layout and Project selection behavior stay in place.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked both launch callbacks and the shared toast against the pane and placement rules. Only the post-acceptance destination changes. Existing intent delivery, collapse, draft, Settings, plugin slots, layout and Project selection behavior stay in place.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked both launch callbacks and the shared toast against the pane and placement rules. Only the post-acceptance destination changes. Existing intent delivery, collapse, draft, Settings, plugin slots, layout and Project selection behavior stay in place.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked both launch callbacks and the shared toast against the pane and placement rules. Only the post-acceptance destination changes. Existing intent delivery, collapse, draft, Settings, plugin slots, layout and Project selection behavior stay in place.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked both launch callbacks and the shared toast against the pane and placement rules. Only the post-acceptance destination changes. Existing intent delivery, collapse, draft, Settings, plugin slots, layout and Project selection behavior stay in place.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked both launch callbacks and the shared toast against the pane and placement rules. Only the post-acceptance destination changes. Existing intent delivery, collapse, draft, Settings, plugin slots, layout and Project selection behavior stay in place.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked both launch callbacks and the shared toast against the pane and placement rules. Only the post-acceptance destination changes. Existing intent delivery, collapse, draft, Settings, plugin slots, layout and Project selection behavior stay in place.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked both launch callbacks and the shared toast against the pane and placement rules. Only the post-acceptance destination changes. Existing intent delivery, collapse, draft, Settings, plugin slots, layout and Project selection behavior stay in place.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked local and remote receipt handling. The captured local selection supplies its own child Session, while remote receipts use the sender link. Agent choice, Project selection, dispatch preconditions and draft behavior stay intact.","inputs":["src-ui/src/components/chat-dock/DelegationLauncher.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked local and remote receipt handling. The captured local selection supplies its own child Session, while remote receipts use the sender link. Agent choice, Project selection, dispatch preconditions and draft behavior stay intact.","inputs":["src-ui/src/components/chat-dock/DelegationLauncher.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked local and remote receipt handling. The captured local selection supplies its own child Session, while remote receipts use the sender link. Agent choice, Project selection, dispatch preconditions and draft behavior stay intact.","inputs":["src-ui/src/components/chat-dock/DelegationLauncher.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked local and remote receipt handling. The captured local selection supplies its own child Session, while remote receipts use the sender link. Agent choice, Project selection, dispatch preconditions and draft behavior stay intact.","inputs":["src-ui/src/components/chat-dock/DelegationLauncher.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked local and remote receipt handling. The captured local selection supplies its own child Session, while remote receipts use the sender link. Agent choice, Project selection, dispatch preconditions and draft behavior stay intact.","inputs":["src-ui/src/components/chat-dock/DelegationLauncher.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the pane fixture with distinct remote child and sender Activity IDs. It verifies that the picker closes and the sender link survives. It leaves the station connection, workspace and plugin contracts unchanged.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the pane fixture with distinct remote child and sender Activity IDs. It verifies that the picker closes and the sender link survives. It leaves the station connection, workspace and plugin contracts unchanged.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the peer task reader branch against the conversation path. With paired chats off, task replies use scoped projected events. The normal peer connection is still required for the chat path and a refused chat cannot fall through to this reader.","inputs":["src-ui/src/components/session-detail/SessionDetail.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked peer task rows with the real hover card. The sender owns the row, while Git, linked pull requests and session inventory cannot be borrowed from a matching local ID. The change leaves navigation, responsive geometry and the public work item schema intact.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked peer task rows with the real hover card. The sender owns the row, while Git, linked pull requests and session inventory cannot be borrowed from a matching local ID. The change leaves navigation, responsive geometry and the public work item schema intact.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked peer task rows with the real hover card. The sender owns the row, while Git, linked pull requests and session inventory cannot be borrowed from a matching local ID. The change leaves navigation, responsive geometry and the public work item schema intact.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked peer task rows with the real hover card. The sender owns the row, while Git, linked pull requests and session inventory cannot be borrowed from a matching local ID. The change leaves navigation, responsive geometry and the public work item schema intact.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked peer task rows with the real hover card. The sender owns the row, while Git, linked pull requests and session inventory cannot be borrowed from a matching local ID. The change leaves navigation, responsive geometry and the public work item schema intact.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked peer task rows with the real hover card. The sender owns the row, while Git, linked pull requests and session inventory cannot be borrowed from a matching local ID. The change leaves navigation, responsive geometry and the public work item schema intact.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the peer task receipt addition. It does not change terminal routes or existing integration endpoints.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the peer task receipt addition. It does not change terminal routes or existing integration endpoints.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the additive handle and optional host authentication requirement against the client and session provider. SDK imports, plugin guidance and existing integration setup remain accurate.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Reviewed the additive handle and optional host authentication requirement against the client and session provider. SDK imports, plugin guidance and existing integration setup remain accurate.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/session-api.md","note":"The launch instructions distinguish a sender record from the receiver Session. Parent linkage and Session usage accounting remain unchanged.","inputs":["docs/guides/self-configuring-agent.md"]}
+  ]
+}

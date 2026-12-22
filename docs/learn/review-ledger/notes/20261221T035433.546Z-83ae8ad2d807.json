@@ -1,0 +1,43 @@
+{
+  "revision": "2b1856d8ea923bcc671ab58ad3332c8bf6364487",
+
+  "notes": [
+    {"path":"AGENTS.md","note":"Reviewed the action, removal and sibling-defect prompts, including reversal and compatibility evidence. Worktree, hook, test, handoff, scope routing and governance instructions remain in force. The root and all combined scopes pass the instruction budget.","inputs":["AGENTS.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Traced the Monday engine job through isolated Claude and Codex binaries, synthetic tool refusal, resume and interrupt, summary and Main Health reporting. Ran both pins and both current versions locally. Replayed qualification 50713759637 with queue plan 50710136626 and verified partial evidence stays partial. Neither report grants merge or release authority.","inputs":["docs/guides/testing.md",".github/workflows/main-health.yml",".github/workflows/engine-compatibility.yml",".github/workflows/main-qualification.yml","scripts/engine-compatibility.mjs","scripts/lib/engine-smoke.mjs","scripts/selection-accuracy.mjs","scripts/ci-merge-group-verdict.mjs","scripts/qualification-failure-signal.mjs","scripts/__tests__/engine-compatibility.test.ts","scripts/__tests__/selection-accuracy.test.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The additional job reads plans and failure manifests only after failed qualification. Reviewed the release guide's exact-source admission, reuse, delivery validation and recovery instructions. No change to their verdicts or triggers.","inputs":[".github/workflows/main-qualification.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"The additional job reads plans and failure manifests only after failed qualification. Reviewed the release guide's exact-source admission, reuse, delivery validation and recovery instructions. No change to their verdicts or triggers.","inputs":[".github/workflows/main-qualification.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"The additional job reads plans and failure manifests only after failed qualification. Reviewed the release guide's exact-source admission, reuse, delivery validation and recovery instructions. No change to their verdicts or triggers.","inputs":[".github/workflows/main-qualification.yml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"The watch list gains the weekly engine smoke. Reviewed existing security and scheduled workflow tracking, cancellation and closure semantics. The tracker logic and existing monitored names are unchanged.","inputs":[".github/workflows/main-health.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"The watch list gains the weekly engine smoke. Reviewed existing security and scheduled workflow tracking, cancellation and closure semantics. The tracker logic and existing monitored names are unchanged.","inputs":[".github/workflows/main-health.yml"]},
+
+    {"path":".agents/skills/troubleshoot-report-intake/SKILL.md","note":"Reviewed the contributor routes, CLAUDE import, scripts and code-quality guidance against the shorter root. New review prompts extend caller coverage without changing hook commands, landing authority or scoped routing.","inputs":["AGENTS.md"]},
+
+    {"path":"CLAUDE.md","note":"Reviewed the contributor routes, CLAUDE import, scripts and code-quality guidance against the shorter root. New review prompts extend caller coverage without changing hook commands, landing authority or scoped routing.","inputs":["AGENTS.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the contributor routes, CLAUDE import, scripts and code-quality guidance against the shorter root. New review prompts extend caller coverage without changing hook commands, landing authority or scoped routing.","inputs":["AGENTS.md"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed the contributor routes, CLAUDE import, scripts and code-quality guidance against the shorter root. New review prompts extend caller coverage without changing hook commands, landing authority or scoped routing.","inputs":["AGENTS.md"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed inbound guide links and scope references. Two new diagnostics leave existing fixture, governance, UI, platform, qualification and test command guidance intact.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed inbound guide links and scope references. Two new diagnostics leave existing fixture, governance, UI, platform, qualification and test command guidance intact.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Reviewed inbound guide links and scope references. Two new diagnostics leave existing fixture, governance, UI, platform, qualification and test command guidance intact.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed inbound guide links and scope references. Two new diagnostics leave existing fixture, governance, UI, platform, qualification and test command guidance intact.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Reviewed inbound guide links and scope references. Two new diagnostics leave existing fixture, governance, UI, platform, qualification and test command guidance intact.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed inbound guide links and scope references. Two new diagnostics leave existing fixture, governance, UI, platform, qualification and test command guidance intact.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed inbound guide links and scope references. Two new diagnostics leave existing fixture, governance, UI, platform, qualification and test command guidance intact.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed inbound guide links and scope references. Two new diagnostics leave existing fixture, governance, UI, platform, qualification and test command guidance intact.","inputs":["docs/guides/testing.md"]}
+  ]
+}

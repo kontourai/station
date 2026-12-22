@@ -37,6 +37,8 @@ const PUBLIC_QUERY_DOMAINS = [
   'devicePairingRequests',
   'diffComments',
   'featurePreviews',
+  'fileSystemBrowse',
+  'fleetPlacement',
   'managedPolicy',
   'integrationStatus',
   'workloadBudgets',
@@ -77,6 +79,7 @@ const PUBLIC_QUERY_DOMAINS = [
   'systemRuntime',
   'taskCodeReview',
   'taskGraph',
+  'taskList',
   'taskRemoteDelegations',
   'taskMemory',
   'taskReview',
@@ -99,8 +102,16 @@ const PUBLIC_QUERY_DOMAINS = [
  * inline reason.
  */
 const INTERNAL_QUERY_DOMAINS: Record<string, string> = {
+  taskResponse:
+    'Shared Task envelope reader for taskList and taskGraph. Plugins use the public queries and fetchers.',
+  projectTaskConnections:
+    'The project-task-connections subpath owns the Station owner review and attachment controls.',
+  linkedConversationHistory:
+    'Published on the linked-conversation-history-query subpath for paired-device history only.',
   externalSessionHistory:
     'Published only from the documented external-session-history-query subpath for owner-scoped history discovery and import.',
+  externalSessionHistorySettings:
+    'Published only from the documented external-session-history-settings-query subpath for the owner-only Third-party history setting, apart from the history browser so the two surfaces share no chunk.',
   learningReview:
     'Published only from the documented learning-review-query subpath; keep scoped owner lifecycle reads and mutations outside the eager root entry.',
   monitoring:

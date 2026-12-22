@@ -1,0 +1,11 @@
+{
+  "revision": "78ac217399248a3668fb0a6d62773c0983840e54",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the session-change effect against the active composer identity. A switch resets pending picker state and focus for the departing session. The lint annotation documents the intentional session trigger.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the session-change effect against the active composer identity. A switch resets pending picker state and focus for the departing session. The lint annotation documents the intentional session trigger.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Updated the assertions that read the visible model label to reference the direct trigger class. They still inspect the model text on the reply chip.","inputs":["src-ui/src/__tests__/ChatInputArea.test.tsx"]}
+  ]
+}

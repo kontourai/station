@@ -1,0 +1,21 @@
+{
+  "revision": "a8da51175dcacd2e7da4467df74ba0320978441d",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Conversation passes only the conversation id for the # menu; no documented behaviour changes","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Conversation passes only the conversation id for the # menu; no documented behaviour changes","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Conversation passes only the conversation id for the # menu; no documented behaviour changes","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Conversation passes only the conversation id for the # menu; no documented behaviour changes","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Conversation passes only the conversation id for the # menu; no documented behaviour changes","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Conversation passes only the conversation id for the # menu; no documented behaviour changes","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Conversation passes only the conversation id for the # menu; no documented behaviour changes","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Conversation passes only the conversation id for the # menu; no documented behaviour changes","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

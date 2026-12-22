@@ -1,25 +1,24 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
+import { modelChoiceKey } from '../../settings/modelPickerSelection';
 import {
   type SelectableModel,
   sanitizeRuntimeOptionsForModel,
   updateModelRuntimeOption,
 } from '../../utils/modelCapabilities';
+import { AgentModelChip } from '../agent-model/AgentModelChip';
+import { AgentModelPicker } from '../agent-model/AgentModelPicker';
 import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
+import { AgentIcon } from '../icons/AgentIcon';
 import {
   ResponsiveDialogCloseButton,
   ResponsiveDialogSurface,
   ResponsiveSurfaceActions,
 } from '../ResponsiveDialogSurface';
 import { Empty } from '../state';
-import {
-  AgentChoiceList,
-  ModelChoiceField,
-  settledModelId,
-  useChatReadyAgentChoice,
-} from './AgentModelChoice';
+import { settledModelId, useChatReadyAgentChoice } from './AgentModelChoice';
 import { HANDOFF_STARTS_FRESH_SUMMARY } from './ConversationHandoffDialog';
 
 export interface ForkTargetChoice {
@@ -96,6 +95,8 @@ export function ConversationForkDialog({
     if (!target) return;
     setModelId((current) => settledModelId(current, models, defaultModel));
   }, [target, models, defaultModel]);
+  const pickerAnchor = useRef<HTMLButtonElement>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [disclosureOpen, setDisclosureOpen] = useState(false);
   const disclosureId = `${useId()}-carries`;
   const model: SelectableModel | undefined = models.find(
@@ -124,46 +125,67 @@ export function ConversationForkDialog({
           description="Connect an agent in this chat's environment to fork."
         />
       ) : (
-        <AgentChoiceList
-          candidates={candidates}
-          value={targetId}
-          disabled={pending}
-          onChange={(candidate) => {
-            setTargetId(candidate.slug);
-            setModelId(undefined);
-            setModelOptions({});
-          }}
-        />
-      )}
-
-      {target && (
-        <div className="conversation-handoff-dialog__confirmation">
-          {models.length > 0 && (
-            <ModelChoiceField
-              models={models}
+        <>
+          <AgentModelChip
+            buttonRef={pickerAnchor}
+            agentMark={target && <AgentIcon agent={target} size="small" />}
+            model={model?.name ?? 'Choose a model'}
+            label={
+              target
+                ? `Agent & model: ${target.name}, ${model?.name ?? 'Choose a model'}`
+                : 'Agent & model'
+            }
+            open={pickerOpen}
+            disabled={pending}
+            onOpen={() => setPickerOpen(true)}
+          />
+          {pickerOpen && (
+            <AgentModelPicker
+              anchorRef={pickerAnchor}
+              entries={candidates.map((candidate) => ({
+                ...candidate,
+                models: selection.modelsForAgent(candidate),
+              }))}
+              agentSlug={targetId ?? candidates[0]!.slug}
+              defaultAgentSlug={sourceAgentId}
+              modelKey={model ? modelChoiceKey(model) : undefined}
+              executionAgentId={model?.executionAgentId}
+              runtimeOptions={modelOptions}
               loading={selection.modelsLoading}
-              modelConnections={selection.modelConnections ?? []}
-              modelId={modelId}
-              modelOptions={modelOptions}
-              defaultModel={defaultModel}
-              disabled={pending}
-              onSelect={(next) => {
+              reset={
+                modelId && modelId !== defaultModel
+                  ? {
+                      label: 'Reset model',
+                      onReset: () => {
+                        setModelId(defaultModel ?? undefined);
+                        setModelOptions({});
+                      },
+                    }
+                  : undefined
+              }
+              onSelect={({ agentSlug, model: next }, { keepOpen }) => {
+                setTargetId(agentSlug);
                 setModelId(next.id);
                 setModelOptions((current) =>
-                  sanitizeRuntimeOptionsForModel(next, current),
+                  agentSlug === targetId
+                    ? sanitizeRuntimeOptionsForModel(next, current)
+                    : {},
                 );
-              }}
-              onReset={() => {
-                setModelId(undefined);
-                setModelOptions({});
+                if (!keepOpen) setPickerOpen(false);
               }}
               onRuntimeOptionChange={(key, value) =>
                 setModelOptions((current) =>
                   updateModelRuntimeOption(current, key, value),
                 )
               }
+              onClose={() => setPickerOpen(false)}
             />
           )}
+        </>
+      )}
+
+      {target && (
+        <div className="conversation-handoff-dialog__confirmation">
           <div className="conversation-handoff-dialog__note">
             <span>Opens a new chat from here. This chat stays as it is.</span>
             <DisclosureToggle

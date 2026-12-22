@@ -104,8 +104,13 @@ failures and pending approvals keep their normal controls in reading order.
 The inline view follows an exact session named by those calls, and only when
 the session belongs to the conversation and your Project profile. Missing
 identity or unavailable access leaves the calls visible without choosing a
-different browser. Conversation adapters without matching Station authority
-do not offer the view.
+different browser. Losing access while the card is live removes the page and
+offers **Retry**; a brief read failure keeps it. Conversation adapters without
+matching Station authority do not offer the view.
+
+With **Browser experience** also on, the card shows the same agent action
+feedback as the panes. Turning either preview on or off takes effect in an
+open chat without a reload and leaves the browser session running.
 
 Use **Float** to keep watching while scrolling, **Bring back** to return to
 the card, or **Open in pane** for the Browser workspace. These placements

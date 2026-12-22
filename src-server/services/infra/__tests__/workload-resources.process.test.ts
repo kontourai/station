@@ -374,13 +374,17 @@ describe.skipIf(!manager)('running server workload containment', () => {
     });
   });
 
-  test.each(['', '?legacy=1'])(
+  test.each(['', '?owned=1'])(
     'MCP leader exit reaps a new-session descendant retaining stdio (%s)',
     async (query) => {
-      const message = await request<{ result: { descendant: number } }>(
-        `/mcp${query}`,
-      );
+      const message = await request<{
+        result: { descendant: number; argv: string[] };
+      }>(`/mcp${query}`);
       expect(message.result.descendant).toBeGreaterThan(1);
+      // #6081: the Strands composition delivers the resolved secure argument
+      // through the real scope launcher, which preserves literal argv.
+      if (query)
+        expect(message.result.argv).toEqual(['fixture-workload-value']);
       // Leader identity is sampled once per second; allow the next sweep
       // and its bounded systemd cleanup, independent of the timer's phase.
       await expect

@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/person-first-capacity/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "A manifest for PR #4644 describing macOS Chromium captures of the first-start capacity wait in the chat composer at 390 and 1440 pixels, followed by a NOT_RUN section listing regressions proposed for later verification. Added on 2026-11-20 by commit bcbcde7e9e (PR #4644, fix(engines): wait and cancel person-initiated starts across recovery).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The six PNG files it lists are not in the repository, so no image from this record could be inspected. The second half is an unexecuted verification request, not evidence.",
+
+  "sources": [],
+
+  "checks": []
+}

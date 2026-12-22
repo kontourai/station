@@ -688,8 +688,10 @@ A session spawned before this change has nothing recorded.
     with the total).
   - The route answer carries the report (`fullAccessRevocation`). Each entry
     names the conversation, its title and a session to open it by. Clients
-    pass a title through `sanitizeUntrustedDisplayText` (control, format,
-    bidi and zero-width characters removed, 256 at most) before showing it. A failed
+    pass a title through `sanitizeUntrustedDisplayText` (bidi, zero-width
+    and other invisible characters removed, controls shown as spaces, emoji
+    joiners kept, 256 at most; the same display form as every approval
+    surface, #3417) before showing it. A failed
     reset is `fullAccessRevocationError`, and the CLI treats it as an error.
     The reset is idempotent and can be re-run.
     `station environment access scope <device> --remove approval:full-access`
@@ -926,7 +928,7 @@ Its posture comes from the `sandbox` and `activePermissionProfile` of Codex's
 - `readOnly` is `confined`. `workspaceWrite` is `confined` only when every
   extra writable root it lists lies inside the resolved workspace,
   Station's shared engine temp directory, or the session's own temp directory
-  when the `chat-host-images` preview gave it one. A root such as `/`, the home directory
+  when the Chat images from the host setting gave it one. A root such as `/`, the home directory
   or another checkout makes it `configured-but-failed`. Codex's implicit
   roots (the cwd, `TMPDIR` and `/tmp`, governed by its exclude flags) are part
   of what `workspaceWrite` means and are accepted. Network access is not
@@ -970,6 +972,18 @@ Its posture comes from the `sandbox` and `activePermissionProfile` of Codex's
     `.git` and `.agents` read-only, but a profile with its own
     `:workspace_roots` entries loses that (EXECUTED, codex-cli 0.162.1:
     `.git/hooks`, `refs/remotes` and `packed-refs` became writable).
+    The same profile denies the Station root and runtime home, the secret
+    paths shared with Seatbelt and bubblewrap, and the selected Codex
+    home's `auth.json`. On Linux the sandbox masks resolved targets at
+    launch. It uses one mount per outermost denied path because bubblewrap
+    cannot mount on a symlink or below an already hidden directory. A link
+    that changes after launch can point somewhere else. Other platforms
+    also get the configured names. Station refuses a workspace or Git grant
+    inside a protected location before spawning Codex. Private chat folders
+    under `scratch` and `runtime/codex-workspaces/session` stay available.
+    The engine process still needs its own
+    credentials. The profile applies to sandboxed commands and does not
+    isolate the app-server itself or block native credential APIs.
   - `-c sandbox_workspace_write.writable_roots=[]`, for a thread not under
     the profile (a `read-only` review start, or a Codex that does not apply
     it), whose tightening restores the reported workspace baseline.
@@ -1237,7 +1251,10 @@ A `spawn-wrapper` `os-profile` provider for Claude only. Mechanism `seatbelt`.
     temp directory. The engine still reads them. Names that only share the
     prefix (`.claude.json`, `.codex-notes`) stay writable.
   - Every path is symlink-resolved before it enters the profile (`/tmp` is
-    `/private/tmp`). A path SBPL cannot spell (a quote, a backslash, a
+    `/private/tmp`). Each hidden path also enters as named (its directory
+    resolved, its own name not), and a Station root that is a link also
+    enters as named, for its own metadata and its `installs` tree
+    ([#4807](https://github.com/kontourai/station/issues/4807)). A path SBPL cannot spell (a quote, a backslash, a
     control character) is refused.
 - **Breadth.** The record carries the kinds of the write grants
   (`writeGrants`). A required start whose grants reach past the workspace,
@@ -1321,7 +1338,14 @@ A `spawn-wrapper` `os-profile` provider for Claude only. Mechanism `seatbelt`.
     and `container` (#2496) is the level that hides them.
   - Kernel-tested denials: a hidden file read directly, through the
     `/System/Volumes/Data` firmlink, through a symlink and in another case;
-    a hard link or clone of it made from inside; a write to a sibling that
+    a hidden path that is itself a link, after the host replaces the link by
+    rename with a real file (#4807: each hidden path is denied both as named,
+    its directory resolved, and resolved, because a rule on the link's
+    target does not cover the real file renamed into the link's place); a
+    Station root that is a link, whose `installs` tree stays readable through
+    the link (the installer names it that way: the link's own metadata and
+    the named `installs` tree are re-opened) while the rest of the root stays
+    hidden; a hard link or clone of it made from inside; a write to a sibling that
     shares a granted path's prefix; a denied git path in another case;
     launching an app from the workspace (`open`, LaunchServices `-54`);
     running a setuid program (`crontab`); reading the login Keychain through
@@ -1329,11 +1353,14 @@ A `spawn-wrapper` `os-profile` provider for Claude only. Mechanism `seatbelt`.
   - A hard link to a hidden file made outside the sandbox beforehand is
     readable from inside: Seatbelt matches the path used, and a hard link is
     another path to the same file. Pinned by a test so a change is noticed.
-  - Mach services stay broadly allowed (`(allow mach*)`): Claude Code, Node
-    and the tools it runs need them, and no narrower list was proven. Not
-    probed: data-protection Keychain items through `secd`, Apple Events to
-    unconfined applications (they need the operator's Automation consent),
-    and attacks on the operator's other processes through Mach services.
+  - Both Seatbelt profiles limit Mach lookup to the local services listed
+    [below](#restricted-network-4769). A direct network also allows
+    `com.apple.dnssd.service` for DNS. The profile leaves the Keychain
+    service, Apple Events, LaunchServices and background uploads off the
+    list. The [process test](../../src-server/security/confinement/__tests__/seatbelt.process.test.ts)
+    queries a random, absent data protection Keychain item inside and
+    outside the sandbox with prompts and returned data disabled.
+    This does not establish signed-app custody or isolate other engines.
   - The workspace is writable, so confined code can still write files a
     later unconfined session in that folder may load: `.mcp.json` servers,
     a nested repository's `.git`. Accepted: inside the sandbox they do not
@@ -1521,10 +1548,17 @@ allowlist and credential check as for Seatbelt (`claude-seatbelt.ts`).
     deny the name the way Seatbelt does. Closing it needs an owner decision
     (for example refusing such a start, or another mechanism). A kernel test
     pins the current behaviour.
+  - **Session bus.** Before spawning, Station checks every alternative in
+    the host's and engine's `DBUS_SESSION_BUS_ADDRESS`. It shadows each
+    `unix:path` socket and its resolved target, even outside the runtime
+    directory. An abstract, TCP or unsupported address, or a socket that a
+    subsequent mount would expose, refuses the start. The error omits the
+    address. The [kernel test](../../src-server/security/confinement/__tests__/bubblewrap.process.test.ts)
+    checks a custom socket and its replacement with a reachable control.
   - **What stays reachable.** The network is open, and a restricted network
     is refused by name ([restricted network](#restricted-network-4769)). The
     network namespace is shared, so abstract Unix sockets stay connectable:
-    a session bus or X11 server listening on one is reachable, and
+    an unadvertised session bus or X11 server listening on one is reachable, and
     `/proc/net/unix` lists them. What is unreachable is exactly: the hidden
     paths above, `/run/user/<uid>`, the host's `/tmp`, and any entry created
     after the start directly in a shadowed directory (the home folder,
@@ -1662,7 +1696,7 @@ connections to Station's egress broker. Domain shapes are in
     Under `(deny default)` the kernel refuses every other connect with
     `EPERM`: another port (Station's own), any other host, IPv6 loopback, a
     Unix socket at a known path (an SSH agent's), and UDP.
-  - Mach lookups become an allow-list: `(deny mach-lookup)` after
+  - The broker profile uses the shared Mach allow-list without DNS lookup: `(deny mach-lookup)` after
     `(allow mach*)`, then only `com.apple.bsd.dirhelper`,
     `com.apple.diagnosticd`, `com.apple.logd`,
     `com.apple.system.notification_center` and

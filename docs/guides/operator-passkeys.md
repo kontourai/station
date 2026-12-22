@@ -67,8 +67,10 @@ authority.
    verification (biometric or PIN), asks for no attestation, and accepts any
    authenticator, including a synced passkey. Only the public key is stored.
 4. Enroll a **second** passkey, such as a security key or another device, so
-   losing one does not lock you out. Each passkey needs its own host
-   confirmation; one confirmation enrolls one passkey.
+   losing one does not lock you out. Choose **Add another passkey**: within
+   five minutes of the host's confirmation, one confirmation covers this
+   second passkey too. A third passkey, or one made after the five minutes,
+   needs a new request and a new host confirmation.
 
 ## Sign in from a paired browser
 
@@ -133,6 +135,10 @@ the [host approval instructions](deployment-authentication.md#invite-and-manage-
 and use the dialog's `--bind-account` command on the Station host. Approval
 starts the browser read-only. [Allowing replies](deployment-authentication.md#browser-invitation-entry)
 is a separate access change.
+
+A local launcher sign-in or a Device with administration rights can manage
+ordinary Devices within its grant. For operator changes without an HTTPS
+consent origin, use `station environment access …` on the host.
 
 For a change made through the operator passkey session, follow these steps.
 

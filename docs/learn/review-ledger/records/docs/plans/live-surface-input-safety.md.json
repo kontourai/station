@@ -1,0 +1,15 @@
+{
+  "path": "docs/plans/live-surface-input-safety.md",
+
+  "kind": "design",
+
+  "state": "classified",
+
+  "summary": "Requirements note for a specification-first redesign of live-surface input safety, written after an earlier attempt was withdrawn. It lists seven observed failure classes and the requirements a future specification must meet; its banner says it is a proposal and not implemented.",
+
+  "limits": "Proposal only; it makes no claim about shipped behaviour beyond saying the simpler earlier model ships. The failure classes come from a withdrawn attempt whose code and review rounds are not in the repository and were not reproduced. The document names no tracking issue, so its delivery status was not checked against GitHub.",
+
+  "sources": [],
+
+  "checks": []
+}

@@ -1,6 +1,7 @@
 import {
   useAddPluginLayoutAppMutation,
   useAddPluginPaneAppMutation,
+  useFeaturePreviewsQuery,
   usePluginLayoutAppsCapability,
   usePluginPaneAppsCapability,
 } from '@kontourai/station-sdk';
@@ -88,21 +89,20 @@ function AddToMyApps({
   add,
 }: {
   previewOn: boolean;
-  capability: { isPending: boolean; data: boolean | null | undefined };
+  capability: {
+    refetch: () => unknown;
+    isError: boolean;
+    isPending: boolean;
+    data: boolean | null | undefined;
+  };
   name: string;
   pending: boolean;
   error: Error | null;
   add: (onAdded: (board: { slug: string }) => void) => void;
 }) {
   const { navigate } = useNavigation();
-  if (!previewOn || capability.isPending || capability.data === null)
-    return null;
-  if (capability.data !== true)
-    return (
-      <span className="plugins__contribution-action plugins__contribution-note">
-        Update Station to add this to your apps.
-      </span>
-    );
+  if (!previewOn || capability.data !== true || capability.isError)
+    return <AppSupport previewOn={previewOn} capability={capability} />;
   const addApp = () => add((board) => navigate(boardPath(board.slug)));
   return (
     <>
@@ -127,4 +127,62 @@ function AddToMyApps({
       )}
     </>
   );
+}
+
+function AppSupport({
+  previewOn,
+  capability,
+}: Pick<Parameters<typeof AddToMyApps>[0], 'previewOn' | 'capability'>) {
+  const { navigate } = useNavigation();
+  const previews = useFeaturePreviewsQuery();
+  if (
+    previews.isError ||
+    (previewOn &&
+      (capability.isError ||
+        (!capability.isPending && capability.data === null)))
+  ) {
+    return (
+      <ErrorState
+        variant="compact"
+        title="Couldn’t check app support"
+        action={
+          <Button
+            onClick={() =>
+              void (previews.isError ? previews : capability).refetch()
+            }
+          >
+            Retry
+          </Button>
+        }
+      />
+    );
+  }
+  if (!previewOn) {
+    if (!previews.data?.some((preview) => preview.id === 'pane-apps'))
+      return null;
+    return (
+      <div className="plugins__launch">
+        <span>
+          Enable the plugin apps preview to add this screen to your sidebar.
+        </span>
+        <Button
+          onClick={() =>
+            navigate(
+              '/settings?view=feature-previews&highlight=feature-previews',
+            )
+          }
+        >
+          Feature previews
+        </Button>
+      </div>
+    );
+  }
+  if (capability.isPending) return null;
+  if (capability.data !== true)
+    return (
+      <span className="plugins__contribution-action plugins__contribution-note">
+        Update Station to add this to your apps.
+      </span>
+    );
+  return null;
 }

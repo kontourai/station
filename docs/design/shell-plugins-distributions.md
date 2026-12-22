@@ -631,8 +631,10 @@ behavior.
   `layoutOwner()` ([layout.ts](../../packages/contracts/src/layout.ts)). A
   Layout has no subject field.
 - Boards exist:
-  - The section stays visible when no Board exists, with its hint and Discover
-    ([ProjectSidebarBoards.tsx](../../src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx)).
+  - The [Apps section](../../src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx)
+    shows a hint and Discover when expanded with no Boards. It loads
+    [row menus](../../src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx)
+    when there are apps to show.
     (When this was verified it carried a `+` that created an "Untitled Board"
     and entered rename; the quiet sidebar removed it.)
   - The palette has no "New Board" entry; the Apps library's New Board button
@@ -1264,7 +1266,7 @@ deleted or replaced in j:
 | `src-ui/src/components/chat-dock/useChatDockViewModel.ts:266` (read by `ChatDock.tsx` as `sessionCodingLayout`) | A contracts helper, `findPrimaryChatLayout(layouts)` |
 | `src-ui/src/views/ProjectPage.tsx:271` | The same helper |
 | `src-ui/src/views/home/useHomeViewModel.ts:251` | The same helper |
-| `src-ui/src/components/project-sidebar/ProjectLayoutChips.tsx:271` | The layout's own icon field |
+| Former Coding icon override in the Project sidebar | [Project view rows](../../src-ui/src/components/project-sidebar/ProjectSidebarViewRows.tsx) use the applied layout’s icon field |
 | `src-ui/src/workspace-panes/LayoutWorkspacePane.tsx:318` | "Main only" derived from `presentation: 'stack'` |
 | `src-ui/src/workspace-panes/workspacePaneDirectRoute.ts:18` | A descriptor flag such as `directRoute` |
 | `src-ui/src/workspace-panes/builtinWorkspacePaneCanonical.ts` (lines 89-91, 106, 151, 168, 480; the `:coding` descriptor-id suffix checks and the `builtin:coding` source id) | Deleted with the built-in `coding` renderer |
@@ -1521,9 +1523,9 @@ the slice settled:
   rule, in `layoutPresentationDeclaration`, for j to delete.
 - **Shell.** `project-layout-kind.ts` chooses the stack host from
   `presentation` and the Chat centre (dock suspension, ⌘D) from `primary`.
-  `LayoutStackHost` in `ProjectLayoutRenderer.tsx` is the generic host;
-  built-in Coding's own composition (`builtinCodingStack.tsx`) is added only
-  for the non-contributed record. `useChatDockViewModel` and
+  `LayoutStackHost` in `ProjectLayoutRenderer.tsx` hosts declared stacks.
+  Retired Coding addresses open the project's Chats or its chat dock.
+  `useChatDockViewModel` and
   `useHomeViewModel` use `findPrimaryChatLayout`.
 - **Not replaced here:** `ProjectPage.tsx`'s lookup routes Coding's own
   Files/Diff/Terminal panes and stays until those panes move (#3009);

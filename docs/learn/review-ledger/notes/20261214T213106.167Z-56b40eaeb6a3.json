@@ -1,0 +1,25 @@
+{
+  "revision": "5910db83ac095776b4542f4626b0f48595882350",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Read the ingress finding and the threat model’s Funnel restriction. The change documents publication-scoped typing timing and visibility. It adds no public webhook and leaves the automation ingress restriction in place.","inputs":["docs/design/automations.md","docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Compared guest navigation, incomplete invitation recovery and the browser scope hint with AccountEntryView, GuestNavigationActions and GuestProjectAccessView. The visible Tasks and Projects controls return to the catalogue. A failed scope read prompts refresh. A confirmed read-only browser needs operator participation approval before an admin can change people.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/account/GuestProjectAccessView.tsx"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the guest account and Device enrollment profiles against the account-bound access view. A temporary observation error keeps writes unavailable and can be refreshed. It confers no approval, enrollment or new lab coverage.","inputs":["docs/guides/local-collaboration-lab.md","src-ui/src/views/account/GuestProjectAccessView.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked guest participation and Project roles against the scope and account comparisons in GuestProjectAccessView. An admin still needs the browser grant to change members. Refreshing an unknown grant does not change a pairing or offer compute.","inputs":["docs/guides/machine-relationships.md","src-ui/src/views/account/GuestProjectAccessView.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the action inventory against GuestPendingRequests, the account controls and their tests. Withdrawal stays attached to the waiting request across list reordering. The repeated AccountEntryView row was removed. The 44px target and trailing alignment remain covered, with interrupted phone use explicitly open.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Compared the updated pending request inventory with the shared Button and account actions. The guidance on theme, density, keyboard access and the 44px touch floor is unchanged. The two-theme browser evidence does not qualify an interrupted physical phone.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the pending request action entry against the SDK withdrawal call. It passes the task, principal and selected row. A lost response leaves a visible uncertain outcome and the client does not submit the prompt again. The inventory changes no backend contract.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Compared the inventory with GuestRequestRow and the sign-in recovery actions. Waiting rows use a shared Button disabled during refresh. The revised evidence names keyboard action and trailing alignment and retains the physical phone limitation.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/reference/sdk.md","note":"Compared the SDK account client and authority observation guidance with the guest access view. The changed text distinguishes unavailable browser observations from a missing operate scope. It neither changes the request shape nor infers a grant from login.","inputs":["docs/reference/sdk.md","src-ui/src/views/account/GuestProjectAccessView.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the guest controls against the Project role and Device boundary. Missing browser observations and mismatched accounts disable writes. The new copy directs the user to refresh or request participation as appropriate. Typing remains a separate disclosure requiring a visible visit, participation and discussion rights.","inputs":["docs/security/remote-access-threat-model.md","src-ui/src/views/account/GuestProjectAccessView.tsx"]}
+  ]
+}

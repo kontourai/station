@@ -1,0 +1,9 @@
+{
+  "revision": "a83bceaa75a4251c9e964c3e44767c82f51349af",
+
+  "notes": [
+    {"path":"docs/design/local-host-trust.md","note":"mintLocalBrowserToken now mints through host enrollment's browser purpose for a home with an identity key and otherwise uses the local-grant secret as before; failures still return null for the launcher. Citing pages' claims about station open's single-use link and --print are unchanged; the pinned path is described in cli.md and local-host-trust.md.","inputs":["packages/cli/src/commands/local-browser.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"mintLocalBrowserToken now mints through host enrollment's browser purpose for a home with an identity key and otherwise uses the local-grant secret as before; failures still return null for the launcher. Citing pages' claims about station open's single-use link and --print are unchanged; the pinned path is described in cli.md and local-host-trust.md.","inputs":["packages/cli/src/commands/local-browser.ts"]}
+  ]
+}

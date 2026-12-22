@@ -1,0 +1,7 @@
+{
+  "revision": "4a0026c75d119cf44e2ce6583a7f89f02abaff90",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Adds two tests for the running-Station choice through first run and Add Station, mocking only the shell adapter.","inputs":["src-ui/src/__tests__/OnboardingGate.test.tsx"]}
+  ]
+}

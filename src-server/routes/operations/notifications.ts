@@ -99,12 +99,15 @@ export function createNotificationRoutes(
   app.get('/', async (c) => {
     const status = c.req.queries('status');
     const category = c.req.queries('category');
-    const data = (
-      await notificationService.list({
-        status: status?.length ? status : undefined,
-        category: category?.length ? category : undefined,
-      })
-    ).filter((notification) => canReadNotification(notification, c.req.raw));
+    const filters = {
+      status: status?.length ? status : undefined,
+      category: category?.length ? category : undefined,
+    };
+    const rows =
+      c.req.query('inbox') === '1'
+        ? await notificationService.listInbox(filters)
+        : await notificationService.list(filters);
+    const data = rows.filter((row) => canReadNotification(row, c.req.raw));
     return c.json({ success: true, data });
   });
 
@@ -219,6 +222,21 @@ export function createNotificationRoutes(
       success: true,
       data: { clearedCount: result.clearedCount },
     });
+  });
+
+  app.delete('/activity/:id', async (c) => {
+    const revision = Number(c.req.query('revision'));
+    if (!Number.isSafeInteger(revision) || revision < 1)
+      return c.json(
+        { success: false, error: 'An Inbox revision is required' },
+        400,
+      );
+    const saved = await notificationService.completeInboxUpdate(
+      param(c, 'id'),
+      revision,
+      (row) => canReadNotification(row, c.req.raw),
+    );
+    return c.json({ success: true, data: { saved } });
   });
 
   // Dismiss a notification

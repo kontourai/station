@@ -43,7 +43,10 @@ import { renderSettingRow } from './registry-row';
 import type { PendingOverrideChange } from './SettingInheritanceLayers';
 import { SettingsSection } from './SettingsSection';
 import type { SettingsSectionId } from './settings-catalog';
-import { TelemetryTierSettings } from './TelemetryTierSettings';
+import {
+  type TelemetryStatusError,
+  TelemetryTierSettings,
+} from './TelemetryTierSettings';
 import { UsageDisclosureRow } from './UsageDisclosureRow';
 
 /**
@@ -87,7 +90,11 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'otelTelemetryKeyRef',
   ],
   // What agents may do without asking.
-  permissions: ['defaultApprovalMode', 'approvalGuardian'],
+  permissions: [
+    'defaultApprovalMode',
+    'approvalGuardian',
+    'chatServerLogApproval',
+  ],
   // What a run starts with and what bounds it.
   'agent-runs': [
     'builtinAgentEngineConnectionId',
@@ -100,6 +107,7 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'checkoutStaleAfterDays',
     'usageLimitAutoResume',
     'claudeArtifactsEnabled',
+    'chatHostImages',
     'reviewGuidesEnabled',
     'reviewGuideModel',
     'reviewGuideInstructions',
@@ -222,7 +230,7 @@ export function StationConfigSection({
   containerScope: 'station' | 'device';
   projectOverride?: StationConfigProjectOverride;
   savedTelemetryChoices?: AppConfig['telemetryTier'];
-  telemetryStatusError?: boolean;
+  telemetryStatusError?: TelemetryStatusError;
   telemetryDisclosure?: SharingDisclosure;
   /** See `TelemetryTierSettings`'s `choiceAuthority`. */
   telemetryChoiceAuthority?: TelemetryChoiceAuthority;

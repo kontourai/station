@@ -17,11 +17,7 @@ export class ToolCallHandler implements StreamHandler {
       // Augment tool-call events with parsed server/tool fields
       if (chunk.type === 'tool-call' && chunk.toolName) {
         const { server, tool } = parseToolName(chunk.toolName);
-        yield {
-          ...chunk,
-          server,
-          tool,
-        } as unknown as StreamChunk;
+        yield { ...chunk, server, tool };
       } else {
         yield chunk;
       }

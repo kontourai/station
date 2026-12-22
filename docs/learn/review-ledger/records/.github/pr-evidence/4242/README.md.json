@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/4242/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Desktop Chromium (Playwright) captures for PR #4242 of the phone chat header's Actions sheet: before and after at 390 by 844, the drag handle at rest, mid-drag and at Full, and a 1440 by 900 frame with no handle. Added on 2026-10-27 by commit bcf2daa29e (PR #4242, feat(ui): drag phone sheets to expand or dismiss; show context use in the mobile Actions sheet).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says pointer input was a Playwright mouse, so Android and iOS touch handling is not shown.",
+
+  "sources": [],
+
+  "checks": []
+}

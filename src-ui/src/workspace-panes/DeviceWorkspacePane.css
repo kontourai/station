@@ -159,7 +159,7 @@
     white-space: nowrap;
     overflow: hidden;
 
-    > span {
+    > :is(.device-pane__identity-name, .device-pane__identity-meta) {
       max-width: 100%;
       overflow: hidden;
       text-overflow: ellipsis;

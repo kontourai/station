@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type LinkedPullRequestSnapshot,
   linkedPullRequestMatches,
+  pullRequestWording,
 } from '../conversation-pull-request-links.js';
 
 const open: LinkedPullRequestSnapshot = {
@@ -59,4 +60,24 @@ describe('linked pull request filters', () => {
       ).toBe(false);
     },
   );
+});
+
+describe('pullRequestWording (#4834)', () => {
+  it('numbers a GitLab merge request with !, whatever the provider’s case', () => {
+    for (const provider of ['gitlab', 'GitLab'])
+      expect(pullRequestWording({ provider, ref: '42' })).toEqual({
+        reference: '!42',
+        noun: 'merge request',
+        abbreviation: 'MR',
+      });
+  });
+
+  it('numbers a GitHub pull request, or any other provider’s, with #', () => {
+    for (const provider of ['github', 'gitea', ''])
+      expect(pullRequestWording({ provider, ref: '42' })).toEqual({
+        reference: '#42',
+        noun: 'pull request',
+        abbreviation: 'PR',
+      });
+  });
 });

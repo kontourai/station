@@ -1,32 +1,11 @@
 /* ═══ Schedule View ═══ */
 
-@keyframes loading-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 /* ── Filter (shown only for a long list) ── */
 
 .schedule__filter {
   padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--k-line);
   background: var(--k-panel-raised);
-}
-
-@keyframes sched-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.3;
-  }
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 /* ── Inline Detail Expansion ── */

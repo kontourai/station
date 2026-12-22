@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { agentRunnability } from '../../components/agent-runnability';
 import {
   EngineChoice,
@@ -15,11 +16,12 @@ import {
 } from '../../components/home/HomeActionSection';
 import { HomeCardSlot } from '../../components/home/HomeCardSlot';
 import { HomeCoordinatorCard } from '../../components/home/HomeCoordinatorCard';
-import { HomeRecentWorkSection } from '../../components/home/HomeRecentWorkSection';
 import { HomeStartComposer } from '../../components/home/HomeStartComposer';
 import { useInstallCheck } from '../../components/home/install-check';
 import { LazyBoundary } from '../../components/LazyBoundary';
+import { ListRefreshPull } from '../../components/refresh/ListRefresh';
 import { SkeletonBlock } from '../../components/state';
+import { useDegradedQueryState } from '../../hooks/useDegradedQueryState';
 import { OVERVIEW_PRODUCT_NAME } from '../../lib/productNames';
 import type { NavigationView } from '../../types';
 import {
@@ -38,7 +40,15 @@ const loadHomeInstallDialog = () =>
   import('../../components/home/HomeInstallDialog').then((module) => ({
     default: module.HomeInstallDialog,
   }));
+// Recent work is the list under the composer. It loads in the first idle
+// period after that composer paints, so a cold Home does not wait on it.
+const loadHomeRecentWorkSection = () =>
+  import('../../components/home/HomeRecentWorkSection').then((module) => ({
+    default: module.HomeRecentWorkSection,
+  }));
 const INSTALL_SURFACE = { id: 'home-install', label: 'the installer' };
+/** How long Home waits to learn whether this is a first run. */
+const FIRST_RUN_ANSWER_WAIT_MS = 3_000;
 
 export interface HomeSurfaceProps {
   /** The shared Home model. This renders it; it does not own it. */
@@ -123,6 +133,16 @@ export function HomeSurface({
     (model.workLoading ||
       model.actionsLoading ||
       (model.firstSession && found.checkingAvailability));
+  // Until Home knows whether this is a first run, it shows one placeholder
+  // rather than the ordinary Home it may replace with the engine choice a
+  // moment later. Only the first answer is waited for, and not for long: once
+  // a Home has shown it stays, so a composer is never taken away.
+  const [homeShown, setHomeShown] = useState(false);
+  const firstAnswer = useDegradedQueryState({
+    isPending: !homeShown && awaitingFirstRun,
+    timeoutMs: FIRST_RUN_ANSWER_WAIT_MS,
+  });
+  if (!homeShown && firstAnswer !== 'loading') setHomeShown(true);
   // Nothing installed, and nothing else that can run chats (Station's own
   // engine with a provider can): the one choice is made before anything is
   // typed. A Station whose own engine already runs keeps the ordinary Home.
@@ -196,6 +216,7 @@ export function HomeSurface({
     Boolean(model.remoteReadError) ||
     model.remoteUnavailable.length > 0 ||
     model.remoteAuthenticationRequired.length > 0;
+  const showWork = hasWork || !showWelcome || hasRemoteWorkNotice;
   const showRecentWork =
     !continued ||
     model.workLoading ||
@@ -221,24 +242,37 @@ export function HomeSurface({
     />
   ) : null;
   const recentWork = showRecentWork && (
-    <HomeRecentWorkSection
-      id={RECENT_WORK_SECTION_ID}
-      lanes={listedLanes}
-      workItems={model.workItems}
-      workFacts={model.workFacts}
-      workLoading={model.workLoading}
-      workDegraded={model.workDegraded}
-      workError={model.workError}
-      workHeld={model.workHeld}
-      agents={model.agents}
-      remoteReadError={model.remoteReadError}
-      remoteUnavailable={model.remoteUnavailable}
-      remoteAuthenticationRequired={model.remoteAuthenticationRequired}
-      onOpen={model.continueWork}
-      onRetry={model.retryWork}
-      refresh={model.refreshWork}
-      updating={model.workUpdating}
-    />
+    <AfterFirstView>
+      <LazyBoundary
+        load={loadHomeRecentWorkSection}
+        pending={
+          <section
+            id={RECENT_WORK_SECTION_ID}
+            aria-label="Recent work"
+            aria-busy="true"
+          />
+        }
+        componentProps={{
+          id: RECENT_WORK_SECTION_ID,
+          lanes: listedLanes,
+          workItems: model.workItems,
+          workFacts: model.workFacts,
+          workLoading: model.workLoading,
+          workDegraded: model.workDegraded,
+          workError: model.workError,
+          workHeld: model.workHeld,
+          agents: model.agents,
+          remoteReadError: model.remoteReadError,
+          remoteRead: model.remoteRead,
+          remoteUnavailable: model.remoteUnavailable,
+          remoteAuthenticationRequired: model.remoteAuthenticationRequired,
+          onOpen: model.continueWork,
+          onRetry: model.retryWork,
+          refresh: model.refreshWork,
+          updating: model.workUpdating,
+        }}
+      />
+    </AfterFirstView>
   );
   // One bar is not a comparison. The chart earns its height past one row.
   const chart = heatRows.length > 1 && (
@@ -265,6 +299,7 @@ export function HomeSurface({
   // engines and their links; with work on the page it follows the composer.
   const card = <HomeCardSlot fresh={showWelcome} onNavigate={onNavigate} />;
 
+  const pageRef = useRef<HTMLDivElement>(null);
   const page = (
     <>
       {/* U2: the first inbox row sat 35 tab stops in. A keyboard reader lands
@@ -317,7 +352,7 @@ export function HomeSurface({
           {actions}
           {card}
           <HomeCoordinatorCard />
-          {(!showWelcome || hasRemoteWorkNotice) && recentWork}
+          {showWork && recentWork}
         </>
       )}
     </>
@@ -327,7 +362,19 @@ export function HomeSurface({
   // remounted when first run ends; it only stops offering the shared start.
   return (
     <FirstRunStartProvider found={found} enabled={model.firstSession}>
-      {page}
+      {homeShown ? (
+        <div ref={pageRef}>
+          <ListRefreshPull
+            surfaceRef={pageRef}
+            refresh={model.refreshWork}
+            enabled={showWork}
+          >
+            {page}
+          </ListRefreshPull>
+        </div>
+      ) : (
+        <SkeletonBlock count={3} label="Loading your Home" />
+      )}
       {/* Closes by itself once the engine is found: the choice is made and
           the page moves on to its sign-in. */}
       {choosingEngine && installing && (

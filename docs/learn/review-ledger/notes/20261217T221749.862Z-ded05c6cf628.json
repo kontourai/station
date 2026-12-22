@@ -1,0 +1,7 @@
+{
+  "revision": "84e55010c7d061a93c2480c7cd8d3083c52426a4",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"#6642: the cited monitoring guide and generated metric catalog each gained one row for station.framework_routes.hits. This document cites them only for the observation-path findings (#2750-#2758) and for the catalog preventing declaration drift without proving recording; both claims are unaffected by the added row.","inputs":["docs/architecture/abstraction-review.md","docs/guides/monitoring.md","docs/reference/metrics.md"]}
+  ]
+}

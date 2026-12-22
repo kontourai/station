@@ -1,0 +1,7 @@
+{
+  "revision": "25fa52208f7f523c7ad8d3392a6f9aa4505f80c9",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Added the caret-following menu paragraph: checked against composerTrigger.ts (/, @, # detection, opener punctuation, 256-char bound), useAutocompleteState.ts (start-only commands), ChatInputArea.tsx (selectCommand keeps trailing text, onSelect re-sync, textarea key routing, aria-controls/activedescendant, IME guard), AutocompleteSelector.tsx (id-kept highlight, scroll, pointer press), ModelSelector.tsx (/model ranking, settings field owns keys) and composerSearch.ts tiers; ChatInputArea.test.tsx covers these in jsdom. # opens no menu, as stated.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/components/AutocompleteSelector.tsx","src-ui/src/components/ModelSelector.tsx","src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

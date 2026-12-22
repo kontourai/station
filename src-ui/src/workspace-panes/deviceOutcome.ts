@@ -1,6 +1,7 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { MobileDeviceHostFailure } from '@kontourai/station-contracts/mobile-device';
 import { MobileDeviceRequestError } from '@kontourai/station-sdk/mobile-device';
-import { describeReadFailure } from '../components/state';
+import { describeWriteFailure } from '../components/state';
 
 /**
  * The Device pane's typed reasons (#1969, #1970).
@@ -32,8 +33,9 @@ export const DEVICE_HOST_FAILURE_COPY: Record<
 > = {
   'not-configured': {
     title: 'Set up a simulator or emulator',
-    description:
-      'Connect an iOS simulator or Android emulator on this computer or a device host.',
+    get description() {
+      return `Connect an iOS simulator or Android emulator ${currentDeviceNoun().onStationComputer} or a device host.`;
+    },
   },
   'invalid-configuration': {
     title: 'Device helper address refused',
@@ -71,7 +73,7 @@ export function describeDeviceActionFailure(
   if (!(error instanceof MobileDeviceRequestError))
     return {
       title: 'The device did not respond',
-      description: describeReadFailure(error),
+      description: describeWriteFailure(error, 'run that device action'),
     };
   switch (error.code) {
     case 'device-not-running':
@@ -82,8 +84,7 @@ export function describeDeviceActionFailure(
     case 'device-unavailable':
       return {
         title: `${deviceName} is no longer available`,
-        description:
-          'It stopped, or it’s no longer on this computer. Refresh devices and pick one again.',
+        description: `It stopped, or it’s no longer ${currentDeviceNoun().onStationComputer}. Refresh devices and pick one again.`,
       };
     case 'hub-unavailable':
     case 'unavailable':
@@ -103,6 +104,6 @@ export function describeDeviceActionFailure(
     };
   return {
     title: 'The device action did not complete',
-    description: describeReadFailure(error),
+    description: describeWriteFailure(error, 'run that device action'),
   };
 }

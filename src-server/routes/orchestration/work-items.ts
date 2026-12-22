@@ -11,7 +11,12 @@ import {
   type SessionReadAuthority,
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
+import type {
+  FlowFleetAction,
+  FlowFleetAssignment,
+} from '@kontourai/station-contracts/work-item-provider';
 import { type Context, Hono } from 'hono';
+import { z } from 'zod/v3';
 import {
   getTenantRequestContext,
   loadHostedTenantRegistryFromEnvironment,
@@ -19,20 +24,58 @@ import {
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import type { AssignmentClaimService } from '../../services/evidence/assignment-claim-service.js';
 import {
+  AssignmentConflict,
+  type FlowFleetPorts,
+  updateFlowAssignment,
+} from '../../services/projects/flow-fleet-dispatch.js';
+import { guardProjectResponse } from '../../services/projects/project-response-guard.js';
+import {
   TrackerError,
   trackerCommand,
 } from '../../services/projects/tracker-account.js';
 import type { createTrackerWork } from '../../services/projects/tracker-work.js';
 import type { WorkItemProviderService } from '../../services/projects/work-item-provider-service.js';
-import { errorMessage } from '../schemas/schemas.js';
+import { errorMessage, getBody, validate } from '../schemas/schemas.js';
 import { getCachedUser } from '../system/auth.js';
-
 import {
   type GitHubIssueImport,
   readProjectIssues,
 } from './github-issue-import.js';
 
+const id = z
+  .string()
+  .min(1)
+  .max(1024)
+  .refine((value) => value.trim() === value);
+const assignment = z.union([
+  z
+    .object({
+      action: z.literal('send'),
+      input: z
+        .object({
+          requestId: z.string().uuid(),
+          localProjectId: id,
+          portableProjectId: id,
+          resourceId: id,
+          workItemRef: id,
+          environmentId: id,
+          peerUpdatedAt: z.number().int().safe().nonnegative(),
+          agentId: id,
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.enum(['cancel', 'check', 'retry']),
+      requestId: z.string().uuid(),
+      localProjectId: id,
+    })
+    .strict(),
+]);
+
 export interface WorkItemRouteDeps {
+  fleet?: FlowFleetPorts;
   githubIssueImport?: GitHubIssueImport;
   tracker?: {
     allowed: (request: Request) => boolean;
@@ -59,8 +102,8 @@ export function createWorkItemRoutes(
   workItemProviderService: Pick<WorkItemProviderService, 'listWorkItems'>,
   deps: WorkItemRouteDeps,
 ) {
-  type Environment = { Variables: { cwd: string; slug: string } };
-  const app = new Hono<Environment>();
+  type WorkItemEnv = { Variables: { cwd: string; slug: string } };
+  const app = new Hono<WorkItemEnv>();
   const hostedTenantRegistry = loadHostedTenantRegistryFromEnvironment();
   const readAuthorityFor =
     deps.getSessionReadAuthority ??
@@ -87,7 +130,75 @@ export function createWorkItemRoutes(
     await next();
   });
 
-  const trackerRoute = (manage: boolean) => async (c: Context<Environment>) => {
+  function assignmentAccess(c: Context<WorkItemEnv>) {
+    const fleet = deps.fleet;
+    const request = c.req.raw;
+    if (!fleet?.enabled() || hostedRequest(request))
+      return c.json({ success: false, error: 'Assignments unavailable.' }, 404);
+    if (!fleet.owner(request))
+      return c.json({ success: false, error: 'Forbidden' }, 403);
+    const slug = c.get('slug');
+    // Guard the original Project again when the response leaves the server.
+    const respond = (
+      projectId: string,
+      data: FlowFleetAssignment | FlowFleetAssignment[],
+    ) =>
+      guardProjectResponse(
+        c.json({ success: true, data }),
+        async () =>
+          fleet.enabled() &&
+          fleet.owner(request) &&
+          fleet.projectId(slug) === projectId,
+      );
+    return { fleet, request, slug, respond };
+  }
+
+  app.get('/assignments', async (c) => {
+    const access = assignmentAccess(c);
+    if (access instanceof Response) return access;
+    const { fleet, slug, respond } = access;
+    const projectId = c.req.query('localProjectId');
+    if (!projectId || fleet.projectId(slug) !== projectId)
+      return c.json({ success: false, error: 'Project changed.' }, 409);
+    return respond(projectId, fleet.store().list(projectId));
+  });
+
+  app.post('/assignments', validate(assignment), async (c) => {
+    const access = assignmentAccess(c);
+    if (access instanceof Response) return access;
+    const { fleet, request, slug, respond } = access;
+    const action: FlowFleetAction = getBody(c);
+    try {
+      const data = await updateFlowAssignment(
+        fleet,
+        workItemProviderService,
+        request,
+        slug,
+        c.get('cwd'),
+        action,
+      );
+      return respond(data.localProjectId, data);
+    } catch (error) {
+      if (error instanceof AssignmentConflict)
+        return c.json(
+          {
+            success: false,
+            error:
+              'Check the item and its current assignment before trying again.',
+          },
+          409,
+        );
+      return c.json(
+        {
+          success: false,
+          error: 'Assignment status is unavailable. Refresh to check progress.',
+        },
+        503,
+      );
+    }
+  });
+
+  const trackerRoute = (manage: boolean) => async (c: Context<WorkItemEnv>) => {
     c.header('Cache-Control', 'no-store');
     const tracker = deps.tracker;
     if (hostedRequest(c.req.raw) || !tracker?.allowed(c.req.raw))

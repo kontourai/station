@@ -16,6 +16,7 @@ import type {
   SessionGrantScope,
 } from '@kontourai/station-contracts/input-request';
 import type { ModelInventoryExecutionIdentity } from '@kontourai/station-contracts/model-inventory';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type {
   EngineApprovalDecisions,
   EngineId,
@@ -103,6 +104,18 @@ export class SendTurnRefusedError extends Error {
   ) {
     super(message);
     this.name = 'SendTurnRefusedError';
+  }
+}
+
+export class RelayedTurnRefusedError extends SendTurnRefusedError {
+  readonly code = MODEL_PROVIDER_AMBIGUOUS_CODE;
+
+  constructor(
+    message: string,
+    readonly finishAfterSettlement: (settled: boolean) => void,
+  ) {
+    super(message, 'model_unavailable');
+    this.name = 'RelayedTurnRefusedError';
   }
 }
 
@@ -530,6 +543,18 @@ export type BuiltinProviderAdapterMetadata = ProviderAdapterMetadata & {
   approvalDecisions: EngineApprovalDecisions;
 };
 
+export type SessionEngineModeResult =
+  | { state: 'applied'; modeId: string }
+  | {
+      state: 'refused';
+      reason:
+        | 'busy'
+        | 'unsupported-mode'
+        | 'permission-required'
+        | 'session-not-live';
+    }
+  | { state: 'indeterminate' };
+
 export interface ProviderAdapterShape {
   /** This adapter can add coordinator tools to this Session without a successor. */
   readonly coordinatorToolsRefresh?: true;
@@ -558,6 +583,11 @@ export interface ProviderAdapterShape {
     threadId: string,
   ): ProviderPreparedTurnBinding | undefined;
 
+  setLiveEngineMode?(
+    threadId: string,
+    modeId: string,
+    access: { current(): boolean; mayGrantFullAccess(): boolean },
+  ): Promise<SessionEngineModeResult>;
   startSession(input: ProviderSessionStartInput): Promise<ProviderSession>;
   /** Optional independent-continuation capability for attached sessions. */
   adoptSession?(

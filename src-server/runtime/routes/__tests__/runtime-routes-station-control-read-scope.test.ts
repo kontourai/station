@@ -26,7 +26,13 @@
  */
 import { randomUUID } from 'node:crypto';
 import { EventEmitter, once } from 'node:events';
-import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -187,6 +193,13 @@ function deepStub<T extends object>(overrides: T): T {
 
 const OPERATOR_CREDENTIAL = 'test-only-operator-credential-read-scope';
 const TELEMETRY_OPERATOR_CREDENTIAL = 'test-only-telemetry-operator-credential';
+/** The operator credential with the scope that answers a server log request. */
+const ACCESS_MANAGER_CREDENTIAL = 'test-only-access-manager-credential';
+const OPERATOR_CREDENTIALS = new Set([
+  OPERATOR_CREDENTIAL,
+  TELEMETRY_OPERATOR_CREDENTIAL,
+  ACCESS_MANAGER_CREDENTIAL,
+]);
 const A = LOCAL_OPERATOR_PRINCIPAL_ID;
 const B_REF = deploymentAccountPrincipal(
   'https://id.example.test',
@@ -223,6 +236,8 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     }) => Promise<void>,
     observeAgentRead?: (request: Request) => void,
     withoutEmbeddings = false,
+    /** The production config store, so Settings writes reach the routes. */
+    realAppConfig = false,
   ) {
     __resetStationServerSelfAttestationForTests();
     const home = makeTempDir('station-control-read-scope-');
@@ -486,6 +501,10 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       home,
       createLogger({ name: 'scoped-recall-test' }),
     );
+    const appConfig = realAppConfig
+      ? new ConfigLoader({ projectHomeDir: home })
+      : undefined;
+    if (appConfig) closers.push(() => appConfig.dispose());
     const context = deepStub({
       featurePreviews,
       ptyAdapter: new NodePtyAdapter(),
@@ -499,7 +518,9 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       port: 4321,
       appConfig: {},
       eventBus,
-      configLoader: {
+      // A Settings write then commits directly, with no activation runner.
+      ...(appConfig ? { applyAgentConfigurationMutation: undefined } : {}),
+      configLoader: appConfig ?? {
         getProjectHomeDir: () => home,
         loadAppConfig: () =>
           terminalProof ? { terminalShell: '/bin/sh' } : {},
@@ -545,20 +566,19 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       projectService: projects,
       environmentSecurityService: deepStub({
         verifyCredential: (credential: string) =>
-          credential === OPERATOR_CREDENTIAL ||
-          credential === TELEMETRY_OPERATOR_CREDENTIAL,
+          OPERATOR_CREDENTIALS.has(credential),
         authorizeCredential: (credential: string) =>
-          credential === OPERATOR_CREDENTIAL ||
-          credential === TELEMETRY_OPERATOR_CREDENTIAL,
+          OPERATOR_CREDENTIALS.has(credential),
         verifyOperatorCredential: (credential: string) =>
-          credential === OPERATOR_CREDENTIAL ||
-          credential === TELEMETRY_OPERATOR_CREDENTIAL,
+          OPERATOR_CREDENTIALS.has(credential),
         resolveGrantedScope: (credential: string) =>
           credential === TELEMETRY_OPERATOR_CREDENTIAL
             ? 'orchestration:read orchestration:operate telemetry:manage'
-            : credential === OPERATOR_CREDENTIAL
-              ? `orchestration:read orchestration:operate${terminalProof ? ' terminal:operate' : ''}`
-              : undefined,
+            : credential === ACCESS_MANAGER_CREDENTIAL
+              ? 'orchestration:read orchestration:operate access:manage'
+              : credential === OPERATOR_CREDENTIAL
+                ? `orchestration:read orchestration:operate${terminalProof ? ' terminal:operate' : ''}`
+                : undefined,
         identifyDevice: ():
           | {
               id?: string;
@@ -1537,6 +1557,371 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     expect(apiKeys(await asOperatorUi(base, '/api/diagnostics/logs'))).toEqual([
       '[REDACTED]',
     ]);
+  });
+
+  test('chatServerLogApproval: only the operator changes it, only the owner grants a read, and turning it off revokes grants and open cards', async () => {
+    const { base, store, home } = await setup(
+      false,
+      undefined,
+      undefined,
+      false,
+      true,
+    );
+    // The operator's Agent session, now running a turn that may ask.
+    const threadId = 'a-agent';
+    store.upsertSession({
+      threadId,
+      provider: 'claude',
+      status: 'running',
+      createdAt: NOW,
+      updatedAt: NOW,
+    });
+    store.appendEvent({
+      eventId: `${threadId}:log-turn`,
+      threadId,
+      turnId: `${threadId}-log-turn`,
+      provider: 'claude',
+      method: 'turn.started',
+      createdAt: NOW,
+      prompt: 'check the server logs',
+    });
+    const payloads = () =>
+      store.listEvents(threadId).map(({ payload }) => payload);
+    const approvals = () =>
+      payloads().filter((event) => event.method === 'request.opened');
+    const resolution = (requestId: string) =>
+      payloads().find(
+        (event) =>
+          event.method === 'request.resolved' && event.requestId === requestId,
+      );
+    const card = async (index: number) => {
+      await expect.poll(() => approvals().length).toBeGreaterThan(index);
+      const opened = approvals()[index];
+      if (opened?.method !== 'request.opened')
+        throw new Error('Expected a log approval card');
+      expect(opened).toMatchObject({ approvalOrigin: 'server-log' });
+      return opened;
+    };
+    const command = (
+      opened: { requestId: string; eventId: string },
+      decision: 'accept' | 'acceptForSession' | 'decline',
+    ) =>
+      JSON.stringify({
+        type: 'respondToRequest',
+        threadId,
+        requestId: opened.requestId,
+        expectedRequestEventId: opened.eventId,
+        decision,
+      });
+    const answer = async (
+      credential: string,
+      opened: { requestId: string; eventId: string },
+      decision: 'accept' | 'acceptForSession' | 'decline',
+    ) =>
+      (
+        await fetch(`${base}/api/orchestration/commands`, {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${credential}`,
+            'content-type': 'application/json',
+          },
+          body: command(opened, decision),
+        })
+      ).status;
+    // One token for the whole session: minting another retires this one.
+    const { token } = mintStationControlMcpToken(threadId, 'sdk-in-process');
+    const asAgent = (path: string, init?: RequestInit) =>
+      withStationControlCallerContext({ token, resolve: () => null }, () =>
+        api(path, init),
+      );
+    const read = () => asAgent('/api/diagnostics/logs');
+    const refused = { error: 'Diagnostics log access is not granted' };
+    const entries = (body: any) =>
+      ((body?.entries ?? []) as { config?: { apiKey?: string } }[]).map(
+        (entry) => entry.config?.apiKey,
+      );
+    // The setting is changed the way Settings changes it.
+    const saveSetting = async (enabled: boolean) => {
+      const response = await fetch(`${base}/config/app`, {
+        method: 'PUT',
+        headers: {
+          authorization: `Bearer ${OPERATOR_CREDENTIAL}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ chatServerLogApproval: enabled }),
+      });
+      expect(response.status, await response.text()).toBe(200);
+    };
+    const saved = async () => {
+      const path = join(home, 'config', 'app.json');
+      return existsSync(path)
+        ? JSON.parse(readFileSync(path, 'utf-8')).chatServerLogApproval
+        : undefined;
+    };
+
+    // Off by default: no card opens and nothing is read.
+    expect(await saved()).toBeUndefined();
+    expect(await read()).toEqual(refused);
+    expect(approvals()).toEqual([]);
+
+    // The asking Agent cannot turn it on for itself.
+    const agentWrite = await asAgent('/config/app', {
+      method: 'PUT',
+      body: JSON.stringify({ chatServerLogApproval: true }),
+    });
+    expect(agentWrite?.success).not.toBe(true);
+    expect(await saved()).toBeUndefined();
+    expect(await read()).toEqual(refused);
+    expect(approvals()).toEqual([]);
+
+    await saveSetting(true);
+    expect(await saved()).toBe(true);
+    // One query: neither the asking Agent nor an operator without
+    // access:manage can answer it; the owner's answer admits exactly one
+    // redacted read.
+    const first = read();
+    const single = await card(0);
+    const agentAnswer = await asAgent('/api/orchestration/commands', {
+      method: 'POST',
+      body: command(single, 'acceptForSession'),
+    });
+    expect(agentAnswer?.success).not.toBe(true);
+    expect(
+      await answer(OPERATOR_CREDENTIAL, single, 'acceptForSession'),
+    ).not.toBe(200);
+    expect(resolution(single.requestId)).toBeUndefined();
+    expect(await answer(ACCESS_MANAGER_CREDENTIAL, single, 'accept')).toBe(200);
+    const firstBody = await first;
+    expect(entries(firstBody)).toEqual(['[REDACTED]']);
+    expect(JSON.stringify(firstBody)).not.toContain(LOG_SECRET);
+
+    // The next query asks again; a session answer covers the ones after it.
+    const second = read();
+    const session = await card(1);
+    expect(
+      await answer(ACCESS_MANAGER_CREDENTIAL, session, 'acceptForSession'),
+    ).toBe(200);
+    expect(entries(await second)).toEqual(['[REDACTED]']);
+    expect(entries(await read())).toEqual(['[REDACTED]']);
+    expect(approvals()).toHaveLength(2);
+
+    // Off mid-session: the next read is refused without a card, and turning
+    // the setting back on needs the owner's consent again.
+    await saveSetting(false);
+    expect(await read()).toEqual(refused);
+    expect(approvals()).toHaveLength(2);
+    await saveSetting(true);
+    const renewed = read();
+    const again = await card(2);
+    expect(await answer(ACCESS_MANAGER_CREDENTIAL, again, 'decline')).toBe(200);
+    expect(await renewed).toEqual(refused);
+
+    // An open card is cancelled when the setting turns off, and a late
+    // answer cannot admit the read.
+    const pending = read();
+    const open = await card(3);
+    await saveSetting(false);
+    await expect
+      .poll(() => resolution(open.requestId))
+      .toMatchObject({ status: 'cancelled' });
+    expect(await answer(ACCESS_MANAGER_CREDENTIAL, open, 'accept')).not.toBe(
+      200,
+    );
+    expect(await pending).toEqual(refused);
+
+    // An answer to a card opened before an off-and-on change admits
+    // nothing, even though the setting is on again when the owner answers.
+    await saveSetting(true);
+    const stale = read();
+    const before = await card(4);
+    await saveSetting(false);
+    await saveSetting(true);
+    await expect
+      .poll(() => resolution(before.requestId))
+      .toMatchObject({ status: 'cancelled' });
+    expect(await answer(ACCESS_MANAGER_CREDENTIAL, before, 'accept')).not.toBe(
+      200,
+    );
+    expect(await stale).toEqual(refused);
+    await saveSetting(false);
+    expect(approvals()).toHaveLength(5);
+  });
+
+  test('chatServerLogApproval turned off outside Station: an answer given afterwards admits nothing, and the session asks again', async () => {
+    const { base, store, home } = await setup(
+      false,
+      undefined,
+      undefined,
+      false,
+      true,
+    );
+    const threadId = 'a-agent';
+    store.upsertSession({
+      threadId,
+      provider: 'claude',
+      status: 'running',
+      createdAt: NOW,
+      updatedAt: NOW,
+    });
+    store.appendEvent({
+      eventId: `${threadId}:log-turn`,
+      threadId,
+      turnId: `${threadId}-log-turn`,
+      provider: 'claude',
+      method: 'turn.started',
+      createdAt: NOW,
+      prompt: 'check the server logs',
+    });
+    const approvals = () =>
+      store
+        .listEvents(threadId)
+        .map(({ payload }) => payload)
+        .filter((event) => event.method === 'request.opened');
+    const card = async (index: number) => {
+      await expect.poll(() => approvals().length).toBeGreaterThan(index);
+      const opened = approvals()[index];
+      if (opened?.method !== 'request.opened')
+        throw new Error('Expected a log approval card');
+      return opened;
+    };
+    const { token } = mintStationControlMcpToken(threadId, 'sdk-in-process');
+    const read = () =>
+      withStationControlCallerContext({ token, resolve: () => null }, () =>
+        api('/api/diagnostics/logs'),
+      );
+    const saved = await fetch(`${base}/config/app`, {
+      method: 'PUT',
+      headers: {
+        authorization: `Bearer ${OPERATOR_CREDENTIAL}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ chatServerLogApproval: true }),
+    });
+    expect(saved.status, await saved.text()).toBe(200);
+    // A hand edit of app.json, which no Settings write reports.
+    const editOutsideStation = (enabled: boolean) => {
+      const path = join(home, 'config', 'app.json');
+      writeFileSync(
+        path,
+        JSON.stringify({
+          ...JSON.parse(readFileSync(path, 'utf-8')),
+          chatServerLogApproval: enabled,
+        }),
+      );
+    };
+
+    const pending = read();
+    const open = await card(0);
+    editOutsideStation(false);
+    const answer = (
+      opened: { requestId: string; eventId: string },
+      decision: 'acceptForSession' | 'decline',
+    ) =>
+      fetch(`${base}/api/orchestration/commands`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${ACCESS_MANAGER_CREDENTIAL}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          type: 'respondToRequest',
+          threadId,
+          requestId: opened.requestId,
+          expectedRequestEventId: opened.eventId,
+          decision,
+        }),
+      });
+    const answered = await answer(open, 'acceptForSession');
+    expect(answered.status).toBe(200);
+    expect(await pending).toEqual({
+      error: 'Diagnostics log access is not granted',
+    });
+
+    // The session answer did not survive: back on, the next read asks.
+    editOutsideStation(true);
+    const asked = read();
+    const again = await card(1);
+    expect(again.requestId).not.toBe(open.requestId);
+    expect((await answer(again, 'decline')).status).toBe(200);
+    expect(await asked).toEqual({
+      error: 'Diagnostics log access is not granted',
+    });
+  });
+
+  test('chatServerLogApproval off leaves a standing diagnostics grant in force and refuses only the chat card', async () => {
+    const { base, store } = await setup(
+      false,
+      undefined,
+      undefined,
+      false,
+      true,
+    );
+    // Two of the operator's own sessions; only one has the standing grant.
+    const granted = 'a-agent';
+    const ungranted = 'a-chat';
+    for (const threadId of [granted, ungranted]) {
+      store.upsertSession({
+        threadId,
+        provider: 'claude',
+        status: 'running',
+        createdAt: NOW,
+        updatedAt: NOW,
+      });
+      store.appendEvent({
+        eventId: `${threadId}:log-turn`,
+        threadId,
+        turnId: `${threadId}-log-turn`,
+        provider: 'claude',
+        method: 'turn.started',
+        createdAt: NOW,
+        prompt: 'check the server logs',
+      });
+    }
+    const readAs = (threadId: string) => {
+      const { token } = mintStationControlMcpToken(threadId, 'sdk-in-process');
+      return withStationControlCallerContext(
+        { token, resolve: () => null },
+        () => api('/api/diagnostics/logs'),
+      );
+    };
+    const cards = (threadId: string) =>
+      store
+        .listEvents(threadId)
+        .filter(({ payload }) => payload.method === 'request.opened');
+    // The owner gives one session standing log access themselves.
+    const grant = await fetch(`${base}/api/agents/unattended-grants`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${ACCESS_MANAGER_CREDENTIAL}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        principalKey: JSON.stringify({
+          kind: 'diagnostics-session',
+          sessionId: granted,
+        }),
+        toolName: 'station-control:read_logs',
+      }),
+    });
+    expect(grant.status, await grant.text()).toBe(200);
+    // Turned off explicitly, as Settings saves it.
+    const off = await fetch(`${base}/config/app`, {
+      method: 'PUT',
+      headers: {
+        authorization: `Bearer ${OPERATOR_CREDENTIAL}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ chatServerLogApproval: false }),
+    });
+    expect(off.status, await off.text()).toBe(200);
+
+    const allowed = await readAs(granted);
+    expect(allowed?.entries).toHaveLength(1);
+    expect(cards(granted)).toEqual([]);
+    expect(await readAs(ungranted)).toEqual({
+      error: 'Diagnostics log access is not granted',
+    });
+    expect(cards(ungranted)).toEqual([]);
   });
 
   test('monitoring: an agent reads its owner’s rows; another person’s rows need a bound operator', async () => {

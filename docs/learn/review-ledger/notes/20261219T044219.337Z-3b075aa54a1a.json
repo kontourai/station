@@ -1,0 +1,7 @@
+{
+  "revision": "a572038daf3fc82026a2ae67e4e06eb26e07c41c",
+
+  "notes": [
+    {"path":"docs/third-party/provider-icons.md","note":"BrandIcon.tsx's held marks now wait for idleAfterFirstView instead of idleAfterHomeStartPaint, so a document opened on a chat or ?dock=open draws them at once; the page now says so. Source inspection plus BrandIcon.heldMark tests and the Gallery region chooser screen passing.","inputs":["docs/third-party/provider-icons.md","src-ui/src/components/icons/BrandIcon.tsx"]}
+  ]
+}

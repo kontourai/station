@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/automation-steps.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for stepped automation rules that wait for a person between steps, behind the automation-steps Feature Preview, with the answer-step operator operation and related limits.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. Provider behavior for Ollama and Amazon Bedrock and the scheduling fairness and turn limit changes were not exercised.",
+
+  "sources": [],
+
+  "checks": []
+}

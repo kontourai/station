@@ -1,0 +1,19 @@
+{
+  "revision": "8dfd8727928c6ee3835ed406dd5864380d65c17d",
+
+  "notes": [
+    {"path":"docs/user/native-recovery.md","note":"Checked the desktop startup error handler and the shared downgrade guard against the recovery choices in ADR 0020. The native dialog exits before backend startup. Use a compatible version or a separate home. The built bridge refused schema 3 without changing the marker and accepted schema 2. This test does not claim a signed release of the fix.","inputs":["docs/user/native-recovery.md"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Traced ensureHomeSchemaAndIdentity through the shared schema guard and the desktop's existing HOME_SCHEMA_INCOMPATIBLE handling. Only redaction of the downgrade error changes. Ownership, sidecar startup order, service recovery, instance records, channel paths, release verification, Android packaging and tray supervision keep their existing contracts. The error still contains no path. The user recovery guide now explains how to keep the newer data intact.","inputs":["src-server/tools/instance-registry-bridge.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"Traced ensureHomeSchemaAndIdentity through the shared schema guard and the desktop's existing HOME_SCHEMA_INCOMPATIBLE handling. Only redaction of the downgrade error changes. Ownership, sidecar startup order, service recovery, instance records, channel paths, release verification, Android packaging and tray supervision keep their existing contracts. The error still contains no path. The user recovery guide now explains how to keep the newer data intact.","inputs":["src-server/tools/instance-registry-bridge.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Traced ensureHomeSchemaAndIdentity through the shared schema guard and the desktop's existing HOME_SCHEMA_INCOMPATIBLE handling. Only redaction of the downgrade error changes. Ownership, sidecar startup order, service recovery, instance records, channel paths, release verification, Android packaging and tray supervision keep their existing contracts. The error still contains no path. The user recovery guide now explains how to keep the newer data intact.","inputs":["src-server/tools/instance-registry-bridge.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Traced ensureHomeSchemaAndIdentity through the shared schema guard and the desktop's existing HOME_SCHEMA_INCOMPATIBLE handling. Only redaction of the downgrade error changes. Ownership, sidecar startup order, service recovery, instance records, channel paths, release verification, Android packaging and tray supervision keep their existing contracts. The error still contains no path. The user recovery guide now explains how to keep the newer data intact.","inputs":["src-server/tools/instance-registry-bridge.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Traced ensureHomeSchemaAndIdentity through the shared schema guard and the desktop's existing HOME_SCHEMA_INCOMPATIBLE handling. Only redaction of the downgrade error changes. Ownership, sidecar startup order, service recovery, instance records, channel paths, release verification, Android packaging and tray supervision keep their existing contracts. The error still contains no path. The user recovery guide now explains how to keep the newer data intact.","inputs":["src-server/tools/instance-registry-bridge.ts"]},
+
+    {"path":"docs/design/instance-registry.md","note":"The new subprocess case starts the real desktop schema operation on a newer home, checks the specific refusal, and preserves the marker. Confirmed the previous generic error failed this assertion. Existing tests of ownership, legacy migration and concurrent claim remain unchanged. This adds no release channel, signing or promotion claim.","inputs":["src-server/tools/__tests__/instance-registry-bridge.test.ts"]}
+  ]
+}

@@ -1,15 +1,14 @@
 /**
  * Mounts the Report-a-problem dialog on demand (#766 item 4).
  *
- * Lives in the `DeferredAppOverlays` chunk beside the command palette: it
- * installs the console capture as soon as that chunk resolves (so the dialog
+ * Installs the console capture when `DeferredAppOverlays` mounts (so the dialog
  * has history to show), listens for the open event the palette and help menu
  * dispatch, and mounts the dialog itself through a further `LazyBoundary` so
  * its code is fetched only when someone actually reports a problem.
  */
 
 import { useEffect, useState } from 'react';
-import { OPEN_REPORT_PROBLEM_EVENT } from '../../lib/reportProblemEvents';
+import { OPEN_REPORT_PROBLEM_EVENT } from '../../lib/troubleshootEvents';
 import { LazyBoundary } from '../LazyBoundary';
 import {
   type CapturedConsoleEntry,

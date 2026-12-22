@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/triage-team-review.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for optional team responsibility on stepped automation rules, current names and limits on rule reads, a snapshot on each Task mandate and revocation when team access changes.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. Revocation on a real team change was not exercised.",
+
+  "sources": [],
+
+  "checks": []
+}

@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { errorMessage } from '../../utils/error-message.js';
-import type { FeaturePreviewSelector } from '../feature-previews/feature-preview-registry.js';
 import {
   removeLaunchedRoot,
   sessionTempRoot,
@@ -20,7 +19,7 @@ import {
 const TURN_TEXT_EVENT_LIMIT = 5_000;
 
 /**
- * The one line an agent is told while the `chat-host-images` preview is on,
+ * The one line an agent is told while Chat images from the host is on,
  * naming only the places this session's images can actually come from.
  */
 export function hostImageAgentInstruction(where: {
@@ -41,7 +40,8 @@ export function hostImageAgentInstruction(where: {
 }
 
 export interface HostImageTurnCaptureDeps {
-  preview: FeaturePreviewSelector | undefined;
+  /** Chat images from the host, read now (`ChatHostImagesSetting.enabled`). */
+  enabled: (() => boolean) | undefined;
   eventStore:
     | Pick<EventStore, 'listTurnEventsByMethods' | 'resolveEventContent'>
     | undefined;
@@ -59,7 +59,7 @@ export interface HostImageTurnCaptureDeps {
  *
  * Capture runs after the `turn.completed` is stored, detached and serialized
  * per thread, so a slow disk never delays the turn terminal and two captures
- * of one thread publish in turn order. The preview is read when the turn
+ * of one thread publish in turn order. The setting is read when the turn
  * settles and again before publishing: turning it off mid-capture publishes
  * nothing. A capture failure is logged and drops only this turn's images.
  */
@@ -69,19 +69,14 @@ export class HostImageTurnCapture {
 
   constructor(private readonly deps: HostImageTurnCaptureDeps) {}
 
-  /** Whether the preview is on now (the instruction line reads this too). */
+  /** Whether the setting is on now (the instruction line reads this too). */
   enabled(): boolean {
-    return (
-      this.deps.preview?.select({
-        enabled: () => true,
-        disabled: () => false,
-      }) ?? false
-    );
+    return this.deps.enabled?.() ?? false;
   }
 
   /**
    * The first-turn instruction for this session, or undefined: nothing while
-   * the preview is off, and nothing when the session has no admissible root
+   * the setting is off, and nothing when the session has no admissible root
    * (a no-Project chat whose engine got no per-session temp folder), since no
    * image it saved could render. `$TMPDIR` is named only when the engine was
    * launched with a root Station recorded.
@@ -129,7 +124,7 @@ export class HostImageTurnCapture {
       if (this.closed || !this.deps.eventStore || !this.enabled()) return;
       this.enqueue(event.threadId, () => this.capture(event));
     } else if (event.method === 'session.exited') {
-      // After any capture still reading from it; whatever the preview says
+      // After any capture still reading from it; whatever the setting says
       // now, a directory created while it was on is removed. The launch is
       // taken now, at the exit: if the thread restarts before the queued
       // removal runs, the new launch's folder (possibly the same path) and

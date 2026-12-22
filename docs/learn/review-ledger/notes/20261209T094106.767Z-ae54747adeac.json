@@ -1,0 +1,11 @@
+{
+  "revision": "34ed340b81e23ab0aabaaa4eb840827ef3b6edb1",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the Inbox badge against the mounted cache and request identity cases. Terminal links suppress legacy approval rows without a request reference. Exact request rows still require the matching event, including when a later request shares the stored link.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the Inbox badge against the mounted cache and request identity cases. Terminal links suppress legacy approval rows without a request reference. Exact request rows still require the matching event, including when a later request shares the stored link.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Reviewed the Inbox badge against the mounted cache and request identity cases. Terminal links suppress legacy approval rows without a request reference. Exact request rows still require the matching event, including when a later request shares the stored link.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]}
+  ]
+}

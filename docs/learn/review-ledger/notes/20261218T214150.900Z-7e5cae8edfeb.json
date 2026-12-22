@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/architecture/modules/knowledge.md","note":"Checked after runtime-routes.ts passed shared Task model dependencies (actor, shared-task-agents generation, providers, shared compute generations) to createAgentRoutes. Knowledge MCP admission and walkthrough wiring cited here are unchanged.","inputs":["docs/architecture/modules/knowledge.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

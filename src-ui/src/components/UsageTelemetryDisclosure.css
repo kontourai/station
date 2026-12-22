@@ -50,7 +50,9 @@
   cursor: not-allowed;
 }
 
-.usage-telemetry-disclosure__choices label:has(input:disabled) small {
+.usage-telemetry-disclosure__choices
+  label:has(input:disabled)
+  .usage-telemetry-disclosure__choice-note {
   color: var(--k-text-faint);
 }
 

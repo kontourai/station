@@ -1,0 +1,9 @@
+{
+  "revision": "a03cd217ac613e6a9697ca0b572a1605dc4c1629",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Checked file-backed sign-in against the selected profile and the Codex auth tests. The auth module still resolves auth.json below the supplied directory and now shares this path with the sandbox. Keychain selection, file contents and sign-in classification are unchanged.","inputs":["src-server/providers/auth/codex-auth.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Traced the selected configuration home from Codex session startup into the command deny list. Only the path calculation moved to the auth owner. The real macOS Codex sandbox test still hides the selected credential while allowing project writes. This does not change parked-session approval behavior, stepped automation eligibility or app-server isolation.","inputs":["src-server/providers/adapters/codex-confinement.ts"]}
+  ]
+}

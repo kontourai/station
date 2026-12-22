@@ -26,6 +26,7 @@
 export {
   describeReadFailure,
   describeReadFailureDetail,
+  describeWriteFailure,
   READ_FAILURE_FALLBACK,
 } from '../../utils/stationFailure';
 export {

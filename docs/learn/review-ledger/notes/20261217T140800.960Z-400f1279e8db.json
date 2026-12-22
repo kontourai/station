@@ -1,0 +1,7 @@
+{
+  "revision": "8bd15db7dbf6d9993351ebfd34aac6817f20aad6",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"The read_conversation tool description now names only the current link form (/?surface=chat&session=<id>) to stay within the agent context budget; the server still accepts the legacy /activity form, as this page states. The page's link and reference-rule claims are unchanged.","inputs":["docs/guides/self-configuring-agent.md","src-server/tools/station-control-agent-tools.ts"]}
+  ]
+}

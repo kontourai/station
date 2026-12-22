@@ -22,7 +22,7 @@ const controls: Plugin = {
   setup(builder) {
     const modules: Record<string, string> = {
       useAgentSchedule: `export const useAgentSchedule=()=>({schedule:{wakeUps:[{id:'wake',dueAt:'2026-11-15T23:00:00Z',state:window.checkBackNeedsApproval?'needs_approval':'pending',note:'Check results'}],jobProposals:[],automationProposals:[]},loaded:true,cancelWakeUp:{mutate(){}},approveWakeUp:{},declineWakeUp:{},declineProposal:{},approveProposal:{},confirmAutomationProposal:{},declineAutomationProposal:{}});`,
-      KeyboardShortcutsContext: 'export const setShortcutContext = () => {};',
+
       UnconfirmedDiscardConfirm:
         'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
     };
@@ -33,8 +33,7 @@ const controls: Plugin = {
       'ComposerIconAction',
       'ComposerStopButton',
       'PortableDraftsMenu',
-      'FileMentionAutocomplete',
-      'SessionReferencePicker',
+      'MentionAutocomplete',
       'ComposerAttachmentStrip',
       'FileAttachmentInput',
       'SlashCommandSelector',
@@ -109,9 +108,10 @@ const composerFixture = `
           className="chat-dock__session-failure"
         />}
         <div id="transcript" className="chat-messages" style={{flex:'1 1 0',minHeight:0,overflow:'auto',overflowAnchor:'none'}}><div style={{height:3000}}>Transcript</div></div>
+        <ScrollToBottomButton shown onClick={noop} corner/>
         <output aria-label="Sent message" hidden={!sent}>{sent}</output>
         <output aria-label="Model selection focus" hidden={!selection}>{selection}</output>
-        <ChatInputArea sendFailureNotice={window.sendFailureNotice} activity={<><AgentScheduleNotes conversationId="fixture" refreshKey="settled"/><ScrollToBottomButton onClick={noop}/></>} agentSlug="station" sessionId="fixture" input={input} textareaRef={textareaRef} attachments={[]} disabled={false} turnInFlight={!!busy} busyFollowUp={busy} busySteeringKind="native" busySteeringUnavailableReason={busy==='queue' ? 'The engine is finishing this turn.' : undefined} onQueueFollowUp={busy ? async()=>{setSent('queue');setInput('')} : undefined} modelSupportsAttachments={false} fontSize={14} dockHeight={600} apiBase="http://station.test" canModelSelect={models.length>0} availableModels={phoneBoard ? [opus] : models} modelFavoriteCatalog={phoneBoard ? [opus, ...otherModels] : undefined} agentLabel={phoneBoard ? 'Coder' : undefined} executionEngineLabel={phoneBoard ? 'Claude Code' : undefined} modelAgentChoices={phoneBoard ? {agents,onSelect:noop} : undefined} modelAgentSlug={phoneBoard ? 'coder-0' : undefined} currentModel={models.length ? model : undefined} currentModelSource={window.composerFixtureReset ? 'session override' : undefined} acpSessionModes={modes} acpCurrentModeId={sessionMode} onAcpSessionModeChange={setSessionMode} modelQuery={pickerOpen ? '' : null} commandQuery={null} slashCommands={[]} onInputChange={setInput} onSend={async(intent)=>{setSent(intent??input);setInput('')}} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={(choice)=>{setSelection(document.activeElement===textareaRef.current ? 'draft focused' : 'draft blurred');setModel(choice.id);setPickerOpen(false)}} onModelReset={noop} onModelClose={()=>setPickerOpen(false)} onModelOpen={()=>setPickerOpen(true)} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={()=>setPickerOpen(false)}/>
+        <ChatInputArea sendFailureNotice={window.sendFailureNotice} activity={<AgentScheduleNotes conversationId="fixture" refreshKey="settled"/>} agentSlug="station" sessionId="fixture" input={input} textareaRef={textareaRef} attachments={[]} disabled={false} turnInFlight={!!busy} busyFollowUp={busy} busySteeringKind="native" busySteeringUnavailableReason={busy==='queue' ? 'The engine is finishing this turn.' : undefined} onQueueFollowUp={busy ? async()=>{setSent('queue');setInput('')} : undefined} modelSupportsAttachments={false} fontSize={14} dockHeight={600} apiBase="http://station.test" canModelSelect={models.length>0} availableModels={phoneBoard ? [opus] : models} modelFavoriteCatalog={phoneBoard ? [opus, ...otherModels] : undefined} agentLabel={phoneBoard ? 'Coder' : undefined} executionEngineLabel={phoneBoard ? 'Claude Code' : undefined} modelAgentChoices={phoneBoard ? {agents,onSelect:noop} : undefined} modelAgentSlug={phoneBoard ? 'coder-0' : undefined} currentModel={models.length ? model : undefined} currentModelSource={window.composerFixtureReset ? 'session override' : undefined} acpSessionModes={modes} acpCurrentModeId={sessionMode} onAcpSessionModeChange={setSessionMode} modelQuery={pickerOpen ? '' : null} commandQuery={null} slashCommands={[]} onInputChange={setInput} onSend={async(intent)=>{setSent(intent??input);setInput('')}} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={(choice)=>{setSelection(document.activeElement===textareaRef.current ? 'draft focused' : 'draft blurred');setModel(choice.id);setPickerOpen(false)}} onModelReset={noop} onModelClose={()=>setPickerOpen(false)} onModelOpen={()=>setPickerOpen(true)} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={()=>setPickerOpen(false)}/>
         </div>
       </ChatWorkspacePreviewContext.Provider>;
     }
@@ -258,7 +258,7 @@ test.each([
 test.each([
   {
     needsApproval: false,
-    name: 'scheduled check-back shares the activity row with Scroll to bottom',
+    name: 'scheduled check-back keeps its row under Scroll to bottom',
   },
   {
     needsApproval: true,
@@ -326,9 +326,14 @@ test.each([
           const scroll = (await page
             .getByRole('button', { name: 'Scroll to bottom' })
             .boundingBox())!;
-          expect(scroll.y).toBeLessThan(noteBox.y + noteBox.height);
-          expect(scroll.y + scroll.height).toBeGreaterThan(noteBox.y);
-          expect(scroll.x).toBeGreaterThan(noteBox.x + noteBox.width);
+          // The note has the composer's row; the control floats in the
+          // transcript's corner above it and takes none of that row.
+          const log = (await page.locator('#transcript').boundingBox())!;
+          expect(scroll.y + scroll.height).toBeLessThanOrEqual(noteBox.y);
+          expect(scroll.y + scroll.height).toBeLessThanOrEqual(
+            log.y + log.height,
+          );
+          expect(scroll.y).toBeGreaterThanOrEqual(log.y);
         }
         expect(
           await page.evaluate(
@@ -466,7 +471,8 @@ test.each([320, 390])(
     );
     try {
       await page.addStyleTag({ content: cascade });
-      const reset = page.getByTitle('Reset this chat to its default model', {
+      const reset = page.getByRole('button', {
+        name: 'Use default model',
         exact: true,
       });
       const send = page.getByRole('button', { name: 'Send', exact: true });
@@ -479,10 +485,11 @@ test.each([320, 390])(
           theme,
         );
         await page.addStyleTag({ content: deferred });
-        await page.getByTestId('run-setup-trigger').tap();
+        await page.locator('.agent-model-trigger').tap();
+        await page.getByRole('button', { name: 'Run options' }).tap();
         await reset.waitFor();
         await page
-          .getByRole('dialog', { name: 'Run settings', exact: true })
+          .getByRole('dialog', { name: 'Agent & model', exact: true })
           .evaluate(async (panel) => {
             await Promise.all(
               panel
@@ -499,7 +506,7 @@ test.each([320, 390])(
         expect(resetBox).not.toBeNull();
         expect(resetBox!.width).toBeGreaterThanOrEqual(44);
         expect(resetBox!.height).toBeGreaterThanOrEqual(44);
-        await page.getByRole('button', { name: 'Close settings' }).tap();
+        await page.getByRole('button', { name: 'Done' }).tap();
         const sendBox = await send.boundingBox();
         expect(sendBox).not.toBeNull();
         expect(sendBox!.width).toBeGreaterThanOrEqual(44);
@@ -603,9 +610,9 @@ test('Agent & model keeps touch focus, restores focus during model selection, an
   try {
     await page.addStyleTag({ content: cascade });
     const draft = page.locator('textarea');
-    const trigger = page.getByTestId('run-setup-trigger');
+    const trigger = page.locator('.agent-model-trigger');
     const setup = page.getByRole('dialog', {
-      name: 'Run settings',
+      name: 'Agent & model',
       exact: true,
     });
     await draft.tap();
@@ -615,28 +622,17 @@ test('Agent & model keeps touch focus, restores focus during model selection, an
     expect(
       await draft.evaluate((node) => node === document.activeElement),
     ).toBe(true);
-    await setup.getByRole('button', { name: /Session mode: Build/ }).tap();
-    const modePicker = page.getByRole('dialog', { name: 'Session mode' });
-    await modePicker.getByRole('radio', { name: 'Plan', exact: true }).tap();
-    await modePicker.waitFor({ state: 'hidden' });
-    await setup.getByRole('button', { name: /Session mode: Plan/ }).waitFor();
-    expect(
-      await draft.evaluate((node) => node === document.activeElement),
-    ).toBe(true);
-
-    await setup.getByRole('button', { name: /^Agent & model:/ }).tap();
-    const picker = page.getByRole('dialog', {
-      name: 'Agent & model',
-      exact: true,
-    });
+    await setup.getByRole('button', { name: 'Run options' }).tap();
+    const plan = setup.getByRole('radio', { name: 'Plan', exact: true });
+    await plan.tap();
+    await expect.poll(() => plan.getAttribute('aria-checked')).toBe('true');
+    const picker = setup;
     await picker.getByRole('button', { name: 'GPT-5.6', exact: true }).tap();
     await picker.waitFor({ state: 'hidden' });
     expect(await page.getByLabel('Model selection focus').textContent()).toBe(
       'draft focused',
     );
 
-    await page.keyboard.press('Escape');
-    await setup.waitFor({ state: 'hidden' });
     await trigger.focus();
     await page.keyboard.press('Enter');
     await setup.waitFor();
@@ -644,14 +640,22 @@ test('Agent & model keeps touch focus, restores focus during model selection, an
     expect(
       await setup.evaluate((node) => node === document.activeElement),
     ).toBe(true);
-    await page.keyboard.press('Tab');
-    const close = setup.getByRole('button', { name: 'Close settings' });
-    expect(
-      await close.evaluate((node) => node === document.activeElement),
-    ).toBe(true);
+    const close = setup.getByRole('button', { name: 'Done' });
+    await close.focus();
     await page.keyboard.press('Shift+Tab');
     expect(
-      await setup.evaluate((node) => node.contains(document.activeElement)),
+      await setup.evaluate(
+        (node) =>
+          node.contains(document.activeElement) &&
+          node !== document.activeElement,
+      ),
+    ).toBe(true);
+    expect(
+      await close.evaluate((node) => node === document.activeElement),
+    ).toBe(false);
+    await page.keyboard.press('Tab');
+    expect(
+      await close.evaluate((node) => node === document.activeElement),
     ).toBe(true);
     await page.keyboard.press('Escape');
     await setup.waitFor({ state: 'hidden' });
@@ -784,12 +788,9 @@ test.each([
   },
 );
 
-test.each([
-  [1, '1 favorite runs on another engine. Pick an agent that uses it.'],
-  [2, '2 favorites run on other engines. Pick an agent that uses them.'],
-] as const)(
-  'shows phone Agent & model board copy with %i out-of-engine favorites',
-  async (count, copy) => {
+test.each([1, 2] as const)(
+  'keeps %i favorites from other engines out of the selected agent list',
+  async (count) => {
     const { browser, page, errors } = await scrollBrowserFixture(
       composerFixture,
       [deviceSettingsStub, controls],
@@ -803,25 +804,17 @@ test.each([
     );
     try {
       await page.addStyleTag({ content: cascade });
-      await page.getByTestId('run-setup-trigger').tap();
-      await page.getByRole('button', { name: /^Agent & model:/ }).tap();
+      await page.locator('.agent-model-trigger').tap();
+
       const picker = page.getByRole('dialog', {
         name: 'Agent & model',
         exact: true,
       });
-      await picker.getByText(copy, { exact: true }).waitFor();
       await picker
-        .getByText('Runs on Claude Code · 12 agents', { exact: true })
+        .getByRole('button', { name: 'Opus 5.5', exact: true })
         .waitFor();
-      await picker
-        .getByText('Effort · from Opus 5.5', { exact: true })
-        .waitFor();
-      await picker
-        .getByText(
-          'Applies from your next message. New chats start from your defaults in Settings.',
-          { exact: true },
-        )
-        .waitFor();
+      await picker.getByRole('button', { name: /^Effort ·/ }).tap();
+      await picker.getByRole('group', { name: 'Effort' }).waitFor();
       expect(
         await picker
           .getByRole('button', { name: /Codex High|Muse Fast/ })

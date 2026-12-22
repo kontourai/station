@@ -1,0 +1,13 @@
+{
+  "revision": "a86700fe86213a6ecced6b79217c3514be3d71f8",
+
+  "notes": [
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"#5842: loadOrCreateAgentRegistry/updateAgentRegistry now wait for the home schema lock with the async gate and the request signal instead of a synchronous Atomics.wait. Registry contents, CAS and identity semantics are unchanged; citing claims remain accurate.","inputs":["src-server/domain/agent-registry.ts"]},
+
+    {"path":"docs/glossary.md","note":"#5842: loadOrCreateAgentRegistry/updateAgentRegistry now wait for the home schema lock with the async gate and the request signal instead of a synchronous Atomics.wait. Registry contents, CAS and identity semantics are unchanged; citing claims remain accurate.","inputs":["src-server/domain/agent-registry.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"#5842: loadOrCreateAgentRegistry/updateAgentRegistry now wait for the home schema lock with the async gate and the request signal instead of a synchronous Atomics.wait. Registry contents, CAS and identity semantics are unchanged; citing claims remain accurate.","inputs":["src-server/domain/agent-registry.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"#5842: loadOrCreateAgentRegistry/updateAgentRegistry now wait for the home schema lock with the async gate and the request signal instead of a synchronous Atomics.wait. Registry contents, CAS and identity semantics are unchanged; citing claims remain accurate.","inputs":["src-server/domain/agent-registry.ts"]}
+  ]
+}

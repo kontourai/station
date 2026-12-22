@@ -1,0 +1,23 @@
+{
+  "revision": "bc6c41e2529e06535c4289d0db26294cb6ff6f7f",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Compared the verification selection entry with the new prerequisite paragraph. Python is installed in three existing Playwright jobs. The lane registry still owns promotion and the guide still distinguishes a screenshot from a qualification result.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the Gallery product assertion and pre-push references. The new paragraph describes native dependency setup before capture. It leaves the change classifier, screen mapping, transfer gate and measurement rules intact.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Compared both Gallery workflows with the Ubuntu helper, workflow parity check and shell fixture. Both jobs request Python 3 and build-essential before the managed install. The protected workflow still fetches the helper by workflow SHA. The guide now names the prerequisites and the terminal readiness check. Linux capture still requires a hosted run.","inputs":["docs/guides/testing.md",".github/workflows/gallery-pr-check.yml",".github/workflows/nightly-gallery.yml","scripts/__tests__/ci-ubuntu-bootstrap-source.test.ts","scripts/__tests__/ci-workflow-contract.test.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Checked the weekly Chromium and WebKit jobs in daily-driver.yml. Each installs the native toolchain with Python 3 before dependencies, then runs the same Connect and SDK builds, fixture checks and browser journeys. The Tuesday schedule, independent browser results and 30-day artifact retention are unchanged.","inputs":["docs/strategy/daily-driver-qualification.md",".github/workflows/daily-driver.yml","docs/guides/testing.md","package.json"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the testing guide references for heavy checks, verification scheduling and fixture evidence. Installing Python in existing container jobs adds no new check or worker. The shell test continues to run the workflow step with a controlled helper.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Checked the directory guide against the Ubuntu bootstrap helper and the testing guide. Callers still pass package arguments to the same script. There is no new command or schedule to list.","inputs":["scripts/README.md","docs/guides/testing.md","package.json","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the server testing reference and the new Linux prerequisite. The workflow needs the interactive terminal module before capture. Server ownership, batching and caller-level verification instructions are unchanged.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked combined preview journeys and Gallery measurements against the guide. The new setup happens before any browser action and changes neither the pinned renderer nor the UI review requirements.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked the fixture fidelity and browser journey references. The new Python requirement applies to the Linux container toolchain. Playwright actions, resource classification and local journey setup are unchanged.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

@@ -260,7 +260,7 @@ describe('legacy peer chat durable migration', () => {
       );
       expect(recovery.resolve).toHaveBeenCalledExactlyOnceWith({
         environmentId: 'receiver',
-        legacyPeer: true,
+        freshPeer: true,
       });
       const send: OutboundDispatchTransport = async (row) => {
         const receipt = await dispatchForeground({

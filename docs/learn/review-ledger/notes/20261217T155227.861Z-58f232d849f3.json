@@ -1,0 +1,7 @@
+{
+  "revision": "5ce0f4de245fd35fb53bbea6bd95ea804f069b8d",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked first-chat and context-meter text against the phone composer and Agent & model chip changes; still accurate","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

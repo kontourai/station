@@ -1,0 +1,11 @@
+{
+  "revision": "a8da51175dcacd2e7da4467df74ba0320978441d",
+
+  "notes": [
+    {"path":"docs/plans/task-tracker-sync-upstream-gaps.md","note":"Adds number lookup and title search for # references; existing provider behaviour unchanged","inputs":["src-server/services/pull-requests/github-pull-request-provider.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Adds number lookup and title search for # references; existing provider behaviour unchanged","inputs":["src-server/services/pull-requests/github-pull-request-provider.ts"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Adds number lookup and title search for # references; existing provider behaviour unchanged","inputs":["src-server/services/pull-requests/github-pull-request-provider.ts"]}
+  ]
+}

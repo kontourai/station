@@ -1,0 +1,11 @@
+{
+  "revision": "b6e214e148a6b9a0db44bce5ed44e9e8eef1b3f7",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"settings.md changed only the Log requests in chat paragraph, adding that hosted Stations don't show it; these pages do not restate it.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"settings.md changed only the Log requests in chat paragraph, adding that hosted Stations don't show it; these pages do not restate it.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"settings.md changed only the Log requests in chat paragraph, adding that hosted Stations don't show it; these pages do not restate it.","inputs":["docs/user/settings.md"]}
+  ]
+}

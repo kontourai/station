@@ -1,4 +1,5 @@
 import type { ConversationContextBoundaryPolicy } from '@kontourai/station-contracts/conversation-context-boundary';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import { readTaskProposal } from '@kontourai/station-contracts/task-graph';
 import {
   isSupportedTurnProvenanceEnvelope,
@@ -10,6 +11,7 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -21,6 +23,11 @@ import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useMessageDeliveryState } from '../../hooks/useMessageDeliveryState';
 import type { ChatMessage } from '../../types';
+import {
+  type SentCitation,
+  sentCitationsToPlainText,
+  splitSentCitations,
+} from '../../utils/citations';
 import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import type { OwnerAttribution } from '../../utils/ownerAttribution';
 import { absoluteTime, messageTime } from '../../utils/relativeTime';
@@ -30,19 +37,14 @@ import { Button } from '../Button';
 import { useDockDeliveryPort } from '../chat-dock/useDockDeliveryPort';
 import {
   AutomationChatHeldContext,
+  supportsHostAnswerActions,
   useOptionalConversationConnection,
 } from '../conversation/ConversationConnectionContext';
 import { ConversationDeliveryNotice } from '../conversation/ConversationDeliveryNotice';
 import { FlowGateVerdictCard } from '../flow/FlowGateVerdictCard';
 import { FlowRunAttachedMarker } from '../flow/FlowRunAttachedMarker';
 import { AgentIcon } from '../icons/AgentIcon';
-import {
-  BranchGlyph,
-  CopyGlyph,
-  InboxGlyph,
-  PauseGlyph,
-  TimeGlyph,
-} from '../icons/Glyph';
+import { BranchGlyph, CopyGlyph, InboxGlyph, PauseGlyph } from '../icons/Glyph';
 import { UserIcon } from '../icons/UserIcon';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { Skeleton } from '../state';
@@ -61,6 +63,7 @@ import {
   type MessageResendSource,
 } from './fork-turn-source';
 import { HostImagesContext, settledHostImages } from './HostImagesContext';
+import { LazyMarkdown } from './LazyMarkdown';
 import { MessageActionBar } from './MessageActionBar';
 import { MessageDetails } from './MessageDetails';
 import { MessageAttribution } from './message-bubble/MessageAttribution';
@@ -81,12 +84,18 @@ import {
   endedTurnMarker,
   endedTurnStopDetail,
   hasAnswerText,
+  stationSentNote,
   useHasVisibleTranscriptContent,
 } from './message-bubble/visibleContent';
 import { ReplySignature } from './ReplySignature';
 import { useSessionRewindAction } from './SessionRewind';
 import { TaskProposalDetails } from './TaskProposalDetails';
 import type { ToolApprovalOutcome } from './ToolCallDisplay';
+import {
+  MarkerDisclosure,
+  StationPill,
+  TranscriptChangeMarker,
+} from './TranscriptChangeMarker';
 import { TranscriptMarker, transcriptMarkerLabel } from './TranscriptMarker';
 import type { WithheldTurnActions } from './TurnActionsMenu';
 import './chat.css';
@@ -231,8 +240,8 @@ interface MessageBubbleProps {
   showAgentProfiles?: boolean;
   agents: AgentData[];
   chatFontSize: number;
-  showReasoning: boolean;
-  showToolDetails: boolean;
+  /** False only for read-only readers; see `ChatMessageList`. */
+  showReasoning?: boolean;
   onCopy: (text: string) => void;
   onForkFromTurn?: (source: ForkTurnSource) => void;
   /** The previous row belongs to the same turn (a steer, or the rest of a
@@ -283,6 +292,12 @@ interface MessageBubbleProps {
   afterMarker?: boolean;
 }
 
+const NO_SENT_CITATIONS: SentCitation[] = [];
+const loadSentCitations = () =>
+  import('./SentCitations').then((module) => ({
+    default: module.SentCitations,
+  }));
+
 function MessageBubbleComponent({
   msg,
   idx,
@@ -290,8 +305,7 @@ function MessageBubbleComponent({
   showAgentProfiles,
   agents,
   chatFontSize,
-  showReasoning,
-  showToolDetails,
+  showReasoning = true,
   onCopy,
   onForkFromTurn,
   continuesTurn = false,
@@ -324,15 +338,24 @@ function MessageBubbleComponent({
   const chatWorkspace = useChatWorkspacePreview().enabled;
   const isMobile = useIsMobile();
   const connection = useOptionalConversationConnection();
-  // #5869: a held chat's content stays in it, so its messages offer no
-  // Add to Task and no share link; the menus list what is withheld,
-  // disabled, with the reason.
+  const hostAnswerActions = supportsHostAnswerActions(connection);
   const automationChatHeld = useContext(AutomationChatHeldContext);
-  const hostTaskSurface =
-    !connection?.record &&
-    (!connection?.station || connection.station.routeKind === 'host');
-  const hostTaskActions = !automationChatHeld && hostTaskSurface;
+  const canExportContent = hostAnswerActions && !automationChatHeld;
   const textContent = typeof msg.content === 'string' ? msg.content : '';
+  // The person's own reply that cited passages ends with their block:
+  // shown as cards. Another agent's message cannot claim to quote anyone.
+  const ownReply = msg.role === 'user' && !msg.sender;
+  const { body: sentCitationBody, citations: sentCitations } = useMemo(
+    () =>
+      ownReply
+        ? splitSentCitations(textContent)
+        : { body: textContent, citations: NO_SENT_CITATIONS },
+    [ownReply, textContent],
+  );
+  // Copy gives the words with each quote inline, not the model's block.
+  const copyText = sentCitations.length
+    ? sentCitationsToPlainText(textContent)
+    : textContent;
   // The user's own message until the agent has it (`messageDeliveryState`).
   // Hoisted above the early returns below: hooks run unconditionally.
   const observedDeliveryState = useMessageDeliveryState(activeSession.id, msg);
@@ -348,16 +371,25 @@ function MessageBubbleComponent({
     textContent,
     deliveryState,
   );
-  const deliveryPort = recordDelivery
-    ? recordDelivery.port
-    : msg.deliveryNotice && msg.action?.label === 'Retry'
-      ? {
-          ...dockDeliveryPort,
-          retry: async () => {
-            await msg.action?.handler();
-          },
-        }
-      : dockDeliveryPort;
+  const providerAmbiguityRefused =
+    msg.deliveryNotice?.code === MODEL_PROVIDER_AMBIGUOUS_CODE;
+  const deliveryPort = providerAmbiguityRefused
+    ? {
+        ...(recordDelivery?.port ?? dockDeliveryPort),
+        retry: undefined,
+        canRetry: false,
+        edit: undefined,
+      }
+    : recordDelivery
+      ? recordDelivery.port
+      : msg.deliveryNotice && msg.action?.label === 'Retry'
+        ? {
+            ...dockDeliveryPort,
+            retry: async () => {
+              await msg.action?.handler();
+            },
+          }
+        : dockDeliveryPort;
   // A right-click on the bubble opens its own ⋯ — the user menu on a user
   // bubble, the answer menu on an answer — with the rows that ⋯ shows. Only on
   // the desktop layout and only for the pointer: a held finger in a message is
@@ -461,6 +493,17 @@ function MessageBubbleComponent({
     (part) =>
       part.type === 'flow-gate-verdict' || part.type === 'flow-run-attached',
   );
+  // A run bound to the session is a fact with nothing to do: one of Station's
+  // marker rows, drawn like the others and grouped with them. A gate verdict
+  // is a card with its own actions and keeps the flow-event row.
+  if (flowPart?.type === 'flow-run-attached' && flowPart.flowRunAttached) {
+    return (
+      <FlowRunAttachedMarker
+        binding={flowPart.flowRunAttached}
+        anchorKey={anchorKey}
+      />
+    );
+  }
   if (flowPart) {
     return (
       <div
@@ -507,6 +550,33 @@ function MessageBubbleComponent({
   if (transcriptMarker) {
     return <TranscriptMarker label={transcriptMarker} anchorKey={anchorKey} />;
   }
+  // A message Station sent itself (Continue's prompt, a check-back, a
+  // continuation) is Station's text, not the person's: one marker with the
+  // text behind a disclosure. A Continue this device sent that needs the
+  // person (not sent, unconfirmed) keeps its bubble, where Retry and Discard
+  // are; a send of Station's own is never the person's to retry.
+  const stationNote = stationSentNote(msg);
+  if (
+    stationNote &&
+    (msg.stationCheckBack ||
+      msg.stationMemoryContinuation ||
+      msg.stationRestartContinuation ||
+      !undelivered ||
+      undelivered === 'sending' ||
+      undelivered === 'received')
+  ) {
+    return (
+      <TranscriptChangeMarker
+        kind={stationNote.kind}
+        anchorKey={anchorKey}
+        pill={<StationPill>{stationNote.label}</StationPill>}
+      >
+        <MarkerDisclosure summary={stationNote.summary}>
+          <LazyMarkdown>{textContent}</LazyMarkdown>
+        </MarkerDisclosure>
+      </TranscriptChangeMarker>
+    );
+  }
 
   // A user row always draws (its bubble carries delivery state even when
   // empty of text); an assistant row only once it has content, or once its
@@ -527,6 +597,16 @@ function MessageBubbleComponent({
   // #3419: a user-role row another agent sent is that agent's message, never
   // the person's: its own speaker, header and bubble.
   const sender = msg.role === 'user' ? msg.sender : undefined;
+  const citationSource: 'answer' | 'message' | undefined = !msg.id
+    ? undefined
+    : msg.role === 'assistant' &&
+        msg.answerEligible &&
+        msg.sessionId &&
+        msg.turnId
+      ? 'answer'
+      : msg.role === 'assistant' || msg.role === 'user'
+        ? 'message'
+        : undefined;
   const providerSender =
     msg.sender?.kind === 'provider' ? msg.sender : undefined;
   const foldWork =
@@ -581,9 +661,22 @@ function MessageBubbleComponent({
     isAssistant && !rowIsLiveTurn && resendSource && onResendFromMessage
       ? () => onResendFromMessage({ ...resendSource, mode: 'regenerate' })
       : undefined;
-  const feedbackConversationId = replaying
-    ? undefined
-    : (activeSession.conversationId ?? activeSession.id);
+  const rating =
+    hostAnswerActions &&
+    !replaying &&
+    isAssistant &&
+    textContent &&
+    rowAgentSlug ? (
+      <MessageRating
+        conversationId={activeSession.conversationId ?? activeSession.id}
+        messageIndex={idx}
+        messagePreview={textContent.slice(0, 200)}
+        agentSlug={rowAgentSlug}
+        turnId={msg.turnId}
+        sessionId={msg.sessionId}
+        projectSlug={activeSession.projectSlug}
+      />
+    ) : null;
   const registeredRowAgent = rowAgentSlug
     ? agents.find((candidate) => candidate.slug === rowAgentSlug)
     : undefined;
@@ -615,15 +708,6 @@ function MessageBubbleComponent({
     resolvedRowAgent && turnEngineId
       ? { ...resolvedRowAgent, engineId: turnEngineId }
       : resolvedRowAgent;
-  // A check-back Station sent is nobody's words: not the person's avatar.
-  const stationCheckBack = msg.role === 'user' && msg.stationCheckBack === true;
-  const stationMemoryContinuation =
-    msg.role === 'user' && msg.stationMemoryContinuation === true;
-  // #4512: Station continued unattended work a restart cut off.
-  const stationRestartContinuation =
-    msg.role === 'user' && msg.stationRestartContinuation === true;
-  const stationAuthored =
-    stationCheckBack || stationMemoryContinuation || stationRestartContinuation;
   // An in-place engine rewind hid this turn from the engine; the row stays.
   const rewound = msg.rewound === true;
   const profileScope =
@@ -641,8 +725,6 @@ function MessageBubbleComponent({
     </span>
   ) : isAssistant ? (
     <AgentIcon agent={rowAgent ?? FALLBACK_AGENT} size={20} />
-  ) : stationAuthored ? (
-    <TimeGlyph className="message__station-glyph" />
   ) : (
     <UserIcon size={20} />
   );
@@ -696,7 +778,7 @@ function MessageBubbleComponent({
   // row's ⋯ trigger (`inlineCopy` below), so none of the desktop sites renders
   // there: one copy per row, never a second one inside the sheet.
   const copyLabel =
-    msg.role === 'user' && !sender && !stationAuthored && !msg.fromPrompt
+    msg.role === 'user' && !sender && !msg.fromPrompt
       ? 'Copy your message'
       : isAssistant
         ? 'Copy answer'
@@ -705,7 +787,7 @@ function MessageBubbleComponent({
     !isMobile && textContent ? (
       <button
         type="button"
-        onClick={() => onCopy(textContent)}
+        onClick={() => onCopy(copyText)}
         className="message__copy-btn"
         title={copyLabel}
         aria-label={copyLabel}
@@ -718,7 +800,7 @@ function MessageBubbleComponent({
   // carry no surrogate action. On desktop it is a row of the bubble's ⋯ menu,
   // like an answer's "Add to Task"; the phone sheet lists it itself.
   const userTaskTarget =
-    hostTaskActions &&
+    canExportContent &&
     !replaying &&
     msg.role === 'user' &&
     msg.sourceEventId &&
@@ -748,7 +830,7 @@ function MessageBubbleComponent({
       ? {
           reason: automationChatHeld,
           addToTask: Boolean(
-            hostTaskSurface &&
+            hostAnswerActions &&
               !replaying &&
               msg.sourceEventId &&
               msg.sessionId &&
@@ -809,7 +891,7 @@ function MessageBubbleComponent({
       />
     ) : null;
   const traceLink =
-    developerToolsEnabled && msg.traceId && !hasTurnFooter ? (
+    hostAnswerActions && developerToolsEnabled && msg.traceId ? (
       <a
         href={`/developer/telemetry?filters=${encodeURIComponent(JSON.stringify({ trace: [msg.traceId] }))}`}
         target="_blank"
@@ -850,7 +932,7 @@ function MessageBubbleComponent({
     ) : null;
   const metadataControls = (
     <>
-      {traceLink}
+      {!hasTurnFooter && traceLink}
 
       {/* Desktop: the user's bubble carries the same copy icon as an
           answer, sharing its corner with the overflow menu. */}
@@ -864,21 +946,7 @@ function MessageBubbleComponent({
       )}
       {msg.role === 'assistant' && !hasTurnFooter && desktopCopy}
 
-      {msg.role === 'assistant' &&
-        textContent &&
-        !hasTurnFooter &&
-        feedbackConversationId &&
-        rowAgentSlug && (
-          <MessageRating
-            conversationId={feedbackConversationId}
-            messageIndex={idx}
-            messagePreview={textContent.slice(0, 200)}
-            agentSlug={rowAgentSlug}
-            turnId={msg.turnId}
-            sessionId={msg.sessionId}
-            projectSlug={activeSession.projectSlug}
-          />
-        )}
+      {!hasTurnFooter && rating}
     </>
   );
   // The row's identity facts. The phone sheet states them first, above its
@@ -952,12 +1020,12 @@ function MessageBubbleComponent({
   const basisLabels = answerBasisLabels(textContent, settledAt);
   const answerTurnId = msg.turnId;
   const answerReady =
+    hostAnswerActions &&
     answerTurnId &&
     answerSessionId &&
     msg.answerEligible === true &&
     (!isLastMessage || !activeSession.isThinking);
   const basisChip =
-    !connection?.record &&
     isAssistant &&
     answerReady &&
     turnCompletedNormally(msg) &&
@@ -995,13 +1063,7 @@ function MessageBubbleComponent({
     automationChatHeld && isAssistant
       ? {
           reason: automationChatHeld,
-          addToTask: Boolean(
-            hostTaskSurface &&
-              msg.turnId &&
-              answerSessionId &&
-              msg.answerEligible === true &&
-              (!isLastMessage || !activeSession.isThinking),
-          ),
+          addToTask: Boolean(answerReady),
           regenerate: Boolean(!rowIsLiveTurn && resendSource),
           fork: Boolean((!isMobile || showSignatureActions) && turnForkSource),
         }
@@ -1020,7 +1082,7 @@ function MessageBubbleComponent({
           load={loadTurnActionsMenu}
           componentProps={{
             taskTarget:
-              hostTaskActions && answerReady
+              canExportContent && answerReady
                 ? {
                     sessionId: answerSessionId,
                     followUpMessageId: activeSession.followUpEnabled
@@ -1037,7 +1099,7 @@ function MessageBubbleComponent({
               !isMobile || showSignatureActions ? onForkFromTurn : undefined,
             readAgent: rowAgentSlug,
             readText:
-              hostTaskActions && isAssistant && !rowIsLiveTurn
+              hostAnswerActions && isAssistant && !rowIsLiveTurn
                 ? textContent
                 : undefined,
             onRegenerate: regenerate,
@@ -1056,7 +1118,7 @@ function MessageBubbleComponent({
                     },
                     accountableHuman,
                     shareContent:
-                      !automationChatHeld && msg.provenance !== undefined ? (
+                      canExportContent && msg.provenance !== undefined ? (
                         <LazyBoundary
                           load={loadShareAnswerButton}
                           componentProps={{ provenance: msg.provenance }}
@@ -1083,30 +1145,10 @@ function MessageBubbleComponent({
   // sheet's action group.
   const footerActions = (
     <>
-      {developerToolsEnabled && msg.traceId && (
-        <a
-          href={`/developer/telemetry?filters=${encodeURIComponent(JSON.stringify({ trace: [msg.traceId] }))}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="message__trace"
-          title={`Trace: ${msg.traceId}`}
-        >
-          {msg.traceId.slice(-8)}
-        </a>
-      )}
+      {traceLink}
       {desktopCopy}
       {!isMobile && turnActions}
-      {textContent && feedbackConversationId && rowAgentSlug && (
-        <MessageRating
-          conversationId={feedbackConversationId}
-          messageIndex={idx}
-          messagePreview={textContent.slice(0, 200)}
-          agentSlug={rowAgentSlug}
-          turnId={msg.turnId}
-          sessionId={msg.sessionId}
-          projectSlug={activeSession.projectSlug}
-        />
-      )}
+      {rating}
     </>
   );
   // #926 amendment (owner, 2026-10): Basis stays visible at rest, beside
@@ -1247,7 +1289,7 @@ function MessageBubbleComponent({
       <button
         type="button"
         className="message-details__copy"
-        onClick={() => onCopy(textContent)}
+        onClick={() => onCopy(copyText)}
         title={copyLabel}
         aria-label={copyLabel}
       >
@@ -1371,7 +1413,6 @@ function MessageBubbleComponent({
             textContent={textContent}
             chatFontSize={chatFontSize}
             showReasoning={showReasoning}
-            showToolDetails={showToolDetails}
             isStreamingMessage={false}
             callerAccess={activeSession.callerAccess}
           />
@@ -1383,9 +1424,10 @@ function MessageBubbleComponent({
       </div>
     );
 
+  const personRow = msg.role === 'user' && !sender;
   return (
     <div
-      className={`message-row ${msg.role === 'user' && !sender ? 'message-row--user' : ''}${sender ? ' message-row--agent' : ''}${isMobile ? ' message-row--compact' : ''}${
+      className={`message-row ${personRow ? 'message-row--user' : ''}${sender ? ' message-row--agent' : ''}${isMobile ? ' message-row--compact' : ''}${
         // Phone: a thin rule opens every exchange after the first. A steer is
         // more input on the same turn, not a new exchange.
         // A change marker right above already opens it (chat-24).
@@ -1397,9 +1439,17 @@ function MessageBubbleComponent({
           ? ' message-row--exchange-start'
           : ''
       }${plainAnswer ? ' message-row--workspace-answer' : ''}`}
-      data-surface="message"
+      // The appearance hook names the surface a theme may paint. An answer's
+      // is its row (text and footer). The person's is the bubble below: this
+      // row only lays the bubble and its controls out, so a theme that filled
+      // it drew an empty slab beside the bubble.
       // Another agent's message arrives as a user turn; it reads as the agent's.
-      data-message-role={sender ? 'assistant' : msg.role}
+      {...(personRow
+        ? {}
+        : {
+            'data-surface': 'message',
+            'data-message-role': sender ? 'assistant' : msg.role,
+          })}
       data-chat-message-key={anchorKey}
       data-message-mobile={isMobile}
       // The sender's accent (agentSenderAccent.ts); the avatar and the bubble
@@ -1432,7 +1482,13 @@ function MessageBubbleComponent({
         onPointerDown={bubbleGesture.onPointerDown}
         onPointerUp={bubbleGesture.onPointerUp}
         onPointerCancel={bubbleGesture.onPointerCancel}
-        className={`message ${sender ? 'agent-incoming' : msg.role}${msg.role === 'user' && msg.fromPrompt ? ' message--from-prompt' : ''}${stationAuthored ? ' message--station-check-back' : ''}${rewound ? ' message--rewound' : ''}${
+        // The message a nested citable region (a tool's output) belongs to.
+        data-citation-scope={msg.id}
+        data-citation-scope-session={
+          msg.id ? (msg.sessionId ?? activeSession.id) : undefined
+        }
+        data-citation-scope-turn={msg.id ? msg.turnId : undefined}
+        className={`message ${sender ? 'agent-incoming' : msg.role}${msg.role === 'user' && msg.fromPrompt ? ' message--from-prompt' : ''}${rewound ? ' message--rewound' : ''}${
           // Outlined, not filled, until the agent has the message.
           undelivered
             ? ` message--undelivered message--delivery-${undelivered}`
@@ -1444,6 +1500,9 @@ function MessageBubbleComponent({
               'aria-label': incomingMessageLabel(sender, msg.stationOrigin),
               'data-agent-sender-session': sender.sessionId,
             }
+          : {})}
+        {...(personRow
+          ? { 'data-surface': 'message', 'data-message-role': 'user' }
           : {})}
       >
         {providerSender &&
@@ -1462,25 +1521,15 @@ function MessageBubbleComponent({
             <StatusChip tone="neutral">Rewound</StatusChip>
           </div>
         ) : null}
-        {stationAuthored ? (
-          <div className="message__station-label">
-            {isMobile ? <TimeGlyph className="message__station-glyph" /> : null}
-            {stationMemoryContinuation
-              ? 'Station continued after the engine ran out of memory'
-              : stationRestartContinuation
-                ? 'Continued after restart'
-                : 'Scheduled check-back'}
-          </div>
-        ) : null}
         <div
-          data-quote-source-message={
-            msg.role === 'assistant' &&
-            msg.answerEligible &&
-            msg.sessionId &&
-            msg.turnId
-              ? msg.id
-              : undefined
+          // Citable text: a finished answer, or (with the Citations preview)
+          // any other message with a durable id. See citation-selection.
+          data-citation-source={citationSource}
+          data-citation-message={citationSource ? msg.id : undefined}
+          data-citation-session={
+            citationSource ? (msg.sessionId ?? activeSession.id) : undefined
           }
+          data-citation-turn={citationSource ? msg.turnId : undefined}
         >
           {endedEmpty ? (
             // One line for No reply and Stopped alike: the footer's actions
@@ -1509,19 +1558,28 @@ function MessageBubbleComponent({
             <MessageContent
               sessionId={answerSessionId}
               contentParts={
-                taskProposal
+                sentCitations.length
                   ? msg.contentParts?.map((part) =>
-                      part.type === 'text'
+                      part.type === 'text' && part.content
                         ? {
                             ...part,
-                            content: part.content?.replace(
-                              /```station-task-proposal\s*\n[\s\S]*?\n```/g,
-                              '',
-                            ),
+                            content: splitSentCitations(part.content).body,
                           }
                         : part,
                     )
-                  : msg.contentParts
+                  : taskProposal
+                    ? msg.contentParts?.map((part) =>
+                        part.type === 'text'
+                          ? {
+                              ...part,
+                              content: part.content?.replace(
+                                /```station-task-proposal\s*\n[\s\S]*?\n```/g,
+                                '',
+                              ),
+                            }
+                          : part,
+                      )
+                    : msg.contentParts
               }
               messageKey={anchorKey}
               pagedHistoryRowKey={
@@ -1530,16 +1588,17 @@ function MessageBubbleComponent({
                   : undefined
               }
               textContent={
-                taskProposal
-                  ? textContent.replace(
-                      /```station-task-proposal\s*\n[\s\S]*?\n```/g,
-                      '',
-                    )
-                  : textContent
+                sentCitations.length
+                  ? sentCitationBody
+                  : taskProposal
+                    ? textContent.replace(
+                        /```station-task-proposal\s*\n[\s\S]*?\n```/g,
+                        '',
+                      )
+                    : textContent
               }
               chatFontSize={chatFontSize}
               showReasoning={showReasoning}
-              showToolDetails={showToolDetails}
               isStreamingMessage={isStreamingMessage}
               callerAccess={activeSession.callerAccess}
               foldWork={foldWork}
@@ -1548,29 +1607,61 @@ function MessageBubbleComponent({
               }
             />
           </HostImagesContext.Provider>
-          {taskProposal && msg.turnId && answerSessionId && (
+          {sentCitations.length > 0 && (
             <LazyBoundary
-              load={loadTaskProposalCard}
+              load={loadSentCitations}
               shareAcrossMounts
-              componentProps={{
-                proposal: taskProposal,
-                sessionId: answerSessionId,
-                conversationId: activeSession.conversationId,
-                turnId: msg.turnId,
-                projectId: activeSession.projectSlug,
-              }}
-              pending={<TaskProposalDetails proposal={taskProposal} />}
-              unavailable={(retry) => (
-                <>
-                  <TaskProposalDetails proposal={taskProposal} />
-                  <LazyBoundaryError
-                    surface={{ id: 'task-proposal', label: 'Task proposal' }}
-                    onRetry={retry}
-                  />
-                </>
-              )}
+              componentProps={{ citations: sentCitations }}
+              pending={null}
             />
           )}
+          {taskProposal &&
+            msg.turnId &&
+            answerSessionId &&
+            (canExportContent ? (
+              <LazyBoundary
+                load={loadTaskProposalCard}
+                shareAcrossMounts
+                componentProps={{
+                  proposal: taskProposal,
+                  sessionId: answerSessionId,
+                  conversationId: activeSession.conversationId,
+                  turnId: msg.turnId,
+                  projectId: activeSession.projectSlug,
+                }}
+                pending={<TaskProposalDetails proposal={taskProposal} />}
+                unavailable={(retry) => (
+                  <>
+                    <TaskProposalDetails proposal={taskProposal} />
+                    <LazyBoundaryError
+                      surface={{ id: 'task-proposal', label: 'Task proposal' }}
+                      onRetry={retry}
+                    />
+                  </>
+                )}
+              />
+            ) : (
+              <section className="task-proposal" aria-label="Task proposal">
+                <span className="task-proposal__eyebrow">
+                  Task proposal · Read only
+                </span>
+                <TaskProposalDetails proposal={taskProposal} />
+                <p className="task-proposal__note">
+                  {automationChatHeld ? (
+                    automationChatHeld
+                  ) : connection?.record ||
+                    !connection?.station?.stationName ? (
+                    'Open the original chat to create this Task.'
+                  ) : (
+                    <>
+                      Open this chat on{' '}
+                      <strong>{connection.station.stationName}</strong> to
+                      create this Task.
+                    </>
+                  )}
+                </p>
+              </section>
+            ))}
         </div>
         {msg.role === 'assistant' && msg.turnCutOff === 'max-tokens' ? (
           // The engine stopped at its output limit, so the reply above ends
@@ -1597,7 +1688,13 @@ function MessageBubbleComponent({
         {msg.role === 'user' &&
         msg.deliveryNotice &&
         deliveryState === msg.deliveryNotice.state ? (
-          <ConversationDeliveryNotice notice={msg.deliveryNotice} />
+          <ConversationDeliveryNotice
+            notice={msg.deliveryNotice}
+            environmentId={
+              msg.deliveryNotice.environmentId ??
+              connection?.station?.environmentId
+            }
+          />
         ) : null}
 
         {isMobile
@@ -1653,20 +1750,7 @@ function MessageBubbleComponent({
         >
           {profileAvatar}
           {msg.role === 'user' ? userMessageMenu : turnActions}
-          {isAssistant &&
-            textContent &&
-            feedbackConversationId &&
-            rowAgentSlug && (
-              <MessageRating
-                conversationId={feedbackConversationId}
-                messageIndex={idx}
-                messagePreview={textContent.slice(0, 200)}
-                agentSlug={rowAgentSlug}
-                turnId={msg.turnId}
-                sessionId={msg.sessionId}
-                projectSlug={activeSession.projectSlug}
-              />
-            )}
+          {rating}
           {replySignature}
         </MessageActionBar>
       ) : (

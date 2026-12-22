@@ -1,6 +1,11 @@
-import { type RefObject, useMemo } from 'react';
+import { type MutableRefObject, type RefObject, useMemo } from 'react';
 import type { SlashCommand } from '../../hooks/useSlashCommands';
-import { AutocompleteSelector } from '../AutocompleteSelector';
+import {
+  type AutocompleteKeyboardController,
+  AutocompleteSelector,
+  rankSearchResults,
+  type SearchField,
+} from '../AutocompleteSelector';
 
 interface SlashCommandSelectorProps {
   query: string;
@@ -9,6 +14,39 @@ interface SlashCommandSelectorProps {
   onClose: () => void;
   maxHeight?: string;
   anchorRef?: RefObject<HTMLElement | null>;
+  listboxId?: string;
+  keyboardController?: MutableRefObject<AutocompleteKeyboardController | null>;
+  onActiveDescendantChange?: (id: string | undefined) => void;
+}
+
+function commandWord(command: string): string {
+  return command.startsWith('/') ? command.slice(1) : command;
+}
+
+function commandSearchFields(command: SlashCommand): SearchField[] {
+  return [
+    { text: commandWord(command.cmd), kind: 'name' },
+    ...(command.aliases ?? []).map((alias) => ({
+      text: commandWord(alias),
+      kind: 'alias' as const,
+    })),
+    { text: command.description, kind: 'description' },
+  ];
+}
+
+/** The commands a query finds, best match first. */
+function rankSlashCommands<T extends SlashCommand>(
+  commands: readonly T[],
+  query: string,
+): T[] {
+  const ranked = rankSearchResults(commands, query, commandSearchFields);
+  // `/custom` lists every custom command as well as anything named like it.
+  if (query.trim().toLowerCase() !== 'custom') return ranked;
+  const found = new Set(ranked);
+  return [
+    ...ranked,
+    ...commands.filter((command) => command.isCustom && !found.has(command)),
+  ];
 }
 
 export function SlashCommandSelector({
@@ -18,39 +56,32 @@ export function SlashCommandSelector({
   onClose,
   maxHeight,
   anchorRef,
+  listboxId,
+  keyboardController,
+  onActiveDescendantChange,
 }: SlashCommandSelectorProps) {
-  // Filter and map commands to AutocompleteItem format
-  const items = useMemo(() => {
-    const searchTerm = query.toLowerCase();
-
-    const filtered = commands.filter((c) => {
-      const matchesCmd = c.cmd.slice(1).toLowerCase().includes(searchTerm);
-      const matchesAlias = c.aliases?.some((a) =>
-        a.slice(1).toLowerCase().includes(searchTerm),
-      );
-      const matchesCustom = c.isCustom && searchTerm === 'custom';
-      return matchesCmd || matchesAlias || matchesCustom;
-    });
-
-    return filtered.map((cmd) => ({
-      id: cmd.cmd,
-      title: `${cmd.cmd}${cmd.aliases && cmd.aliases.length > 0 ? ` (${cmd.aliases.join(', ')})` : ''}`,
-      description: cmd.description,
-      badge:
-        cmd.source === 'acp'
-          ? 'Engine'
-          : cmd.source === 'custom'
-            ? 'Custom'
-            : cmd.source === 'skill'
-              ? 'Skill'
-              : cmd.source === 'mcp-prompt'
-                ? 'MCP'
-                : cmd.source === 'builtin'
-                  ? 'Platform'
-                  : undefined,
-      metadata: cmd,
-    }));
-  }, [query, commands]);
+  const items = useMemo(
+    () =>
+      rankSlashCommands(commands, query).map((cmd) => ({
+        id: cmd.cmd,
+        title: `${cmd.cmd}${cmd.aliases && cmd.aliases.length > 0 ? ` (${cmd.aliases.join(', ')})` : ''}`,
+        description: cmd.description,
+        badge:
+          cmd.source === 'acp'
+            ? 'Engine'
+            : cmd.source === 'custom'
+              ? 'Custom'
+              : cmd.source === 'skill'
+                ? 'Skill'
+                : cmd.source === 'mcp-prompt'
+                  ? 'MCP'
+                  : cmd.source === 'builtin'
+                    ? 'Platform'
+                    : undefined,
+        metadata: cmd,
+      })),
+    [query, commands],
+  );
 
   return (
     <AutocompleteSelector
@@ -60,6 +91,10 @@ export function SlashCommandSelector({
       emptyMessage="No commands found"
       maxHeight={maxHeight}
       anchorRef={anchorRef}
+      listboxId={listboxId}
+      keyboardController={keyboardController}
+      onActiveDescendantChange={onActiveDescendantChange}
+      resetKey={query}
     />
   );
 }

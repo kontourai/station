@@ -33,10 +33,25 @@ Installed in-process browser plugins and draft previews load JavaScript by
 same-origin URL, without a shell CSP nonce. Desktop installed plugins use the
 host-authenticated `station-plugin:` protocol (the exact
 `http://station-plugin.localhost` alias only in the Windows configuration). The Rust handler serves
-only `/api/plugins/<name>/bundle.js` and `bundle.css` from this desktop's
-supervised local Station. It attaches the host-held credential, refuses
-redirects and responses over 16 MiB, and revalidates local ownership and active
-authorization before delivering bytes. The server's installed-artifact reader
+only `/api/plugins/<name>/bundle.js` and `bundle.css`, from one of two owners.
+A request without a transport goes to this desktop's supervised local Station
+at `http://127.0.0.1:<port>`, as before. A request with `transport=pinned`
+comes from a Station on this computer that the app reached through the
+[pinned local listener](../design/local-host-trust.md#what-is-built): the
+active saved Station must hold a host-enrolled credential, its enrolled
+origin must be `https://127.0.0.1:<port>` with the requested port, and the
+credential's keychain binding must name this desktop runtime's own home. The
+bundle is fetched only over a TLS connection that proves the identity key in
+that binding, at the port the home publishes now. Each request is bound to
+its transport: a pinned request is never served from a plain server on the
+same port, and a plain request is refused while the active Station is
+host-enrolled. The handler attaches the host-held credential, refuses
+redirects and responses over 16 MiB, and revalidates the owner (local
+ownership, or the pinned binding) and active authorization before
+delivering bytes. A pinned Station's bundles load like the supervised
+Station's, without the remote-bundle prompt, but get no device activity
+port or other native grant, and no plugin permission is approved
+automatically. The server's installed-artifact reader
 checks the recorded content digest when present and rechecks it after reading.
 The credential never crosses into the WebView. Before scheduling work or
 accessing credentials, the registration closure requires an allowed webview
@@ -156,7 +171,10 @@ its layout definition (#2995):
   default) is the tab host. `primary: "chat"` needs `"stack"`.
 - `drillIns` lists, in rail order, the panes the stack pushes: up to 16 pane
   ids, each one of this layout's own tabs' panes
-  (`pane:plugin%3A<plugin>:<layout slug>:<tab id>`).
+  (`pane:plugin%3A<plugin>:<layout slug>:<tab id>`). Don't use the layout
+  slug `portable`: Station reserves `pane:plugin%3A<name>:portable:<view>` for
+  Kit panes, so a tab pane whose id matches an installed Kit pane's id is
+  left out of the catalogue.
 
 ```json
 {
@@ -381,6 +399,13 @@ its tab names, what it brings (agents, the distinct prompts its actions send,
 knowledge, required tool servers), the `capabilities` it declares in plain
 words, where its screen runs and where it can open. Station lists only what the
 manifest declares; it cannot see which SDK hooks your code calls.
+
+When an app already has a sidebar entry, Library offers **Open** with the
+saved name. With one Project, you can open its existing views or choose
+**Add another view**. If a screen needs the Plugin apps preview, choose
+**Feature previews**. If a contributed Agent needs a model, choose
+**Connect a model**. Apps with visual skills and no screen can offer
+**Choose a skill** to open the chooser in New chat.
 
 With the preview on, an app's row in the sidebar has the app's menu: **Open**,
 **Open beside chat**, **Add to a project as a view…** for a plugin that brings
@@ -650,7 +675,7 @@ and need registry access; a local catalog does not promise a network-free build.
 
 Releases using the default catalog also show **Kontour AI** in
 **Apps → Discover**. This separate source is a [local copy](../../examples/registry/kontour.json)
-of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/6de97c01e7bee83947eb1f0cd6f54dfc10021ae1/distributions/kontour-default/manifest.json).
+of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/437fbdbede7c087ed9385c7f6f7497d0d898573f/distributions/kontour-default/manifest.json).
 Browsing works offline. Desktop and portable server releases include the
 Project Board package for offline installation. Other listings and source
 checkouts use Git tags and may need npm access. Review each installation
@@ -660,10 +685,27 @@ Disable the source under **Manage sources** to hide its listings.
 A configured `registryUrl` replaces both default catalogs.
 
 - [Meeting Notes](https://github.com/kontourai/station-plugins/tree/main/plugins/meeting-notes)
-  offers a transcript, linked notes and reviewed follow-ups. Its meeting
-  assistant, local speech and call alerts each require setup. The external
-  plugin shares the older text example's ID. Review an existing installation
-  before replacing it.
+  offers transcripts, linked notes and reviewed follow-ups. In **Capture**,
+  choose **Create and use personal store** if you have no save location.
+  The personal store belongs to the Station operator. In a Project you can
+  also choose a connected Project store. Readers of the selected store can
+  see the full transcript and any compiled notes. For a narrower handoff,
+  save personally and create a Task from a reviewed action item.
+  **Enable Meeting assistant** and turn on **Local speech** for audio.
+  On a supported local Station desktop build, turn on **Watch for meetings**
+  in **Capture** and approve the session. This preview detects microphone
+  use by a browser or calling app. It can miss muted calls or prompt during
+  voice search. Enable **System notifications** separately for background
+  reminders. **Open recorder** takes you to Capture. Recording requires a
+  separate action and everyone's permission.
+
+  In Chrome or Edge, choose **Set up call detection** in **Capture** to load
+  the optional browser companion. Turn on **Watch for meetings**, connect the
+  companion on the Station tab and keep that tab open in the same browser
+  profile as the call. The companion cannot attach to the desktop window.
+  In **Library**, [Graph view](./knowledge.md#meeting-notes-capture-and-recall)
+  opens the selected store without an external database. The external plugin shares
+  the older text example's ID. Review an existing installation before replacing it.
 - [Product Workshop](https://github.com/kontourai/station-plugins/tree/main/plugins/product-workshop)
   adds a visual skill for exploring a product decision. In **New chat**,
   choose **More start options → Use a visual skill**, then choose a focus.
@@ -827,9 +869,9 @@ facts; an entry that has no screen, or whose facts Station could not read,
 appears only with no filter chosen.
 
 After installation, its card reads **Added**; open **Apps › Library** to confirm
-that runtime activation is ready. A ready installation makes a layout
-contribution available; it does not add that layout to every project. Open the target project, choose **Add layout**, then
-select the installed layout and open it from the project's layout cards.
+that runtime activation is ready. Open the target project, choose **Add view**,
+then select **Add** beside the app. Its view opens as a project tab. You can
+reorder or hide tabs in **Project settings → Views**.
 
 A plugin whose screen is a pane rather than a layout reaches you the same two
 ways. If the pane needs no project, choose **Add to my apps** beside it in
@@ -1164,6 +1206,17 @@ export default Main;
   isolated frames use the supported host-message contract rather than the
   host's React context
 - `@tanstack/react-query` hooks share the host's QueryClient
+
+### Optional desktop reminders
+
+A local desktop app can offer an explicit switch for the
+[device activity preview](../reference/sdk.md#desktop-input-activity-preview).
+Use the optional SDK ports supplied at activation. Keep reminder timing,
+wording, snooze and navigation in the plugin. For example, Meeting Notes
+can offer **Open recorder** after sustained input use. The user still chooses
+whether to record and which sources to share. Keep manual controls available
+on web, mobile, older shells, remote connections and after denial. Never require
+an extension to use manual recording.
 
 ## SDK Integration
 
@@ -1784,6 +1837,7 @@ Report package readiness, visible controls and any Chat handoff separately.
 | What you see | What to check |
 | --- | --- |
 | The app is missing from Library | Check the Station menu and account. A local folder belongs on the machine hosting the selected Station. |
+| A reinstall lists an Agent conflict | Check the existing Agent’s owner before choosing what to keep. Preview recognizes the app’s own Agent when the ownership marker and installed manifest agree. Skipping an Agent omits it from the replacement. |
 | No sidebar entry | Look under **What it adds** for **Add to my apps**. A Project-only pane opens through **Add pane** in a Project. |
 | **Extensions are off on this device** | Review the origin in **Apps › Discover**. Permission applies to all extensions from that Station on this device. The same page offers **Turn off extensions**. |
 | **Couldn't load extensions** or an older client's **Unsupported layout tab** | Check extension access first, then retry. When several apps break together, check the Station version and asset responses before changing a manifest. |
@@ -2292,7 +2346,7 @@ station plugin update my-plugin # update through the installation lifecycle
 station plugin remove my-plugin # uninstall
 station plugin preview <source> # validate before installing
 station registry [url]          # browse or set registry URL
-station registry install <id>
+station registry install <id>   # preview, approve, then install a registry entry
 ```
 
 ## Request-Scoped Server Modules

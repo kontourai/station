@@ -1,0 +1,11 @@
+{
+  "revision": "b6e214e148a6b9a0db44bce5ed44e9e8eef1b3f7",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"config.md changed only the chatServerLogApproval row, which these pages do not restate.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"config.md changed only the chatServerLogApproval row, which these pages do not restate.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"config.md changed only the chatServerLogApproval row, which these pages do not restate.","inputs":["docs/reference/config.md"]}
+  ]
+}

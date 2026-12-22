@@ -107,6 +107,10 @@ vi.mock('../../../contexts/RegionModelContext', async (importOriginal) => {
 // (`RegionChooserPanel` → `useDockProject`), which is the only reason this
 // file needs these three. No project: the rows that need one list disabled
 // with the reason, which is #2154's own behaviour, tested there.
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
+  useFeaturePreviewsQuery: () => ({ data: [] }),
+}));
 vi.mock('../../../contexts/DeviceSettingsContext', () => ({
   useDeviceSettings: () => ({ chatDockProjectSlug: null }),
 }));

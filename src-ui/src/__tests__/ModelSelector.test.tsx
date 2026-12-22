@@ -1,5 +1,13 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
+import { createRef } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 vi.mock('../contexts/ModelsContext', () => ({
@@ -9,6 +17,7 @@ vi.mock('../contexts/ModelCapabilitiesContext', () => ({
   useModelCapabilities: () => ({}),
 }));
 
+import type { AutocompleteKeyboardController } from '../components/AutocompleteSelector';
 import {
   ModelSelector,
   ModelSelectorAutocomplete,
@@ -70,13 +79,26 @@ describe('ModelSelector', () => {
       <ModelSelector value="" onChange={onChange} models={models} />,
     );
 
-    fireEvent.focus(screen.getByRole('textbox'));
+    const input = screen.getByRole('textbox');
+    fireEvent.focus(input);
+    // Keys belong to the field, not the window.
     fireEvent.keyDown(window, { key: 'ArrowDown' });
-    // The same list again: the highlight must not return to the first row.
-    view.rerender(
-      <ModelSelector value="" onChange={onChange} models={models} />,
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(input.getAttribute('aria-activedescendant')).toBe(
+      screen.getAllByRole('option')[1].id,
     );
-    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(input.getAttribute('aria-controls')).toBe(
+      screen.getByRole('listbox').id,
+    );
+    // A fresh copy of the list: the highlight must not return to the first row.
+    view.rerender(
+      <ModelSelector
+        value=""
+        onChange={onChange}
+        models={models.map((model) => ({ ...model }))}
+      />,
+    );
+    fireEvent.keyDown(input, { key: 'Enter' });
     expect(onChange).toHaveBeenCalledWith('sonnet');
   });
 });
@@ -84,9 +106,13 @@ describe('ModelSelector', () => {
 describe('/model selection', () => {
   test('shows model icons, skips unavailable routes with the keyboard and records the accepted route', () => {
     const onSelect = vi.fn();
+    const keyboardController = createRef<AutocompleteKeyboardController>() as {
+      current: AutocompleteKeyboardController | null;
+    };
     render(
       <ModelSelectorAutocomplete
         query=""
+        keyboardController={keyboardController}
         onClose={vi.fn()}
         onSelect={onSelect}
         models={[
@@ -113,11 +139,54 @@ describe('/model selection', () => {
     fireEvent.mouseDown(screen.getByText('Blocked route'));
     expect(onSelect).not.toHaveBeenCalled();
     fireEvent.keyDown(window, { key: 'Enter' });
+    expect(onSelect).not.toHaveBeenCalled();
+    act(() => {
+      keyboardController.current?.('Enter');
+    });
     expect(onSelect).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'ready', providerId: 'claude-local' }),
     );
     expect(readModelPickerPreferences().recents).toEqual([
       modelPreferenceKey('claude-local', 'ready'),
     ]);
+  });
+});
+
+describe('/model search ranking', () => {
+  test('puts the closest name first and finds a model by its route or by scattered letters', () => {
+    const models = [
+      { id: 'claude-haiku', name: 'Claude Haiku', providerName: 'Opus Proxy' },
+      { id: 'claude-opus', name: 'Claude Opus' },
+      { id: 'opus', name: 'Opus' },
+      { id: 'gpt-4o', name: 'GPT-4o' },
+    ];
+    const titles = () =>
+      screen
+        .getAllByRole('option')
+        .map(
+          (option) =>
+            models.find(
+              (model) => within(option).queryByText(model.name) !== null,
+            )?.name,
+        );
+    const view = render(
+      <ModelSelectorAutocomplete
+        query="opus"
+        onClose={vi.fn()}
+        onSelect={vi.fn()}
+        models={models}
+      />,
+    );
+    // Exact name, then a word in a name, then a route field.
+    expect(titles()).toEqual(['Opus', 'Claude Opus', 'Claude Haiku']);
+    view.rerender(
+      <ModelSelectorAutocomplete
+        query="g4"
+        onClose={vi.fn()}
+        onSelect={vi.fn()}
+        models={models}
+      />,
+    );
+    expect(titles()).toEqual(['GPT-4o']);
   });
 });

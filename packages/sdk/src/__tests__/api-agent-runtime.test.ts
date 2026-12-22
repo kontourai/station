@@ -40,6 +40,24 @@ describe('api-agent-runtime response decoding', () => {
     await expect(callTool('station', 'lookup')).resolves.toEqual({ value: 42 });
   });
 
+  test.each([
+    [
+      'Agent not found',
+      'This agent is unavailable. Check its setup in Agents.',
+    ],
+    ['Tool lookup not found', 'Tool call failed: Not Found'],
+  ])('explains %s without replaying the tool call', async (error, message) => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ success: false, error }), {
+        status: 404,
+        statusText: 'Not Found',
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(callTool('helper', 'lookup')).rejects.toThrow(message);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   test('keeps malformed direct-invoke envelopes non-retryable after request submission', async () => {
     const fetchMock = vi
       .fn<typeof fetch>()

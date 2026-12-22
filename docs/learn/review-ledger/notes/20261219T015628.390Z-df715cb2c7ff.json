@@ -1,0 +1,7 @@
+{
+  "revision": "e3eb49884b56c637ef39d33dcface64022afcd53",
+
+  "notes": [
+    {"path":"docs/design/extensibility-audit.md","note":"Added the new external-session-history-settings-query subpath to the host administration row beside external-session-history-query; checked against packages/sdk/package.json exports.","inputs":["docs/design/extensibility-audit.md","packages/sdk/package.json"]}
+  ]
+}

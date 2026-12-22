@@ -1,0 +1,9 @@
+{
+  "revision": "23441b94a864e3d5ba20e5b992880cd10a685f98",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"The Orbit creation and sidebar instructions change only this opt-in preview. The preview id, default, permission and model-credit guidance and the linked guides' feature preview and context advice remain unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The Orbit creation and sidebar instructions change only this opt-in preview. The preview id, default, permission and model-credit guidance and the linked guides' feature preview and context advice remain unchanged.","inputs":["docs/user/settings.md"]}
+  ]
+}

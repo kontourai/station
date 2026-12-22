@@ -3,6 +3,7 @@ import {
   type SurfaceDeepLinkIntent,
 } from '@kontourai/station-contracts/surface-deep-link';
 import { MAX_WORKSPACE_PANE_IDENTITY_SEGMENT_LENGTH } from '@kontourai/station-contracts/workspace-pane-layout-adapter';
+import { commitRouteChange } from '../app-shell/route-view-transition';
 import {
   getLegacyPathRedirect,
   resolveViewFromPath,
@@ -595,9 +596,11 @@ class NavigationStore {
       this.navigationGeneration = {};
     if (this.replayingPop) {
       this.replayingPop = false;
+      const from = this.navigationHref;
+      const direction = this.traversalDirection(targetIndex);
       if (targetIndex !== undefined) this.historyIndex = targetIndex;
       this.commitPoppedRoute(this.parseUrl());
-      this.notify();
+      commitRouteChange(this.notifyListeners, { from, direction });
       return;
     }
     if (this.restoringPop) {
@@ -709,9 +712,11 @@ class NavigationStore {
           return;
         }
       }
+      const from = this.navigationHref;
+      const direction = this.traversalDirection(targetIndex);
       if (targetIndex !== undefined) this.historyIndex = targetIndex;
       this.commitPoppedRoute(newState);
-      this.notify();
+      commitRouteChange(this.notifyListeners, { from, direction });
       return;
     }
 
@@ -965,9 +970,25 @@ class NavigationStore {
     continueAt(0);
   }
 
-  private notify = () => {
+  private notifyListeners = () => {
     this.listeners.forEach((listener) => listener());
   };
+
+  /**
+   * Tells readers the state changed. While a page transition waits to capture
+   * the outgoing page (`commitRouteChange`), the notification waits with it,
+   * so nothing renders the arriving route's state into the departing page.
+   */
+  private notify = () => {
+    commitRouteChange(this.notifyListeners);
+  };
+
+  /** A traversal onto an earlier entry is Back; anything else reads forward. */
+  private traversalDirection(targetIndex: number | undefined) {
+    return targetIndex !== undefined && targetIndex < this.historyIndex
+      ? ('back' as const)
+      : ('forward' as const);
+  }
 
   /**
    * Records exactly where the user is. The closed-dock rule that lets a
@@ -1234,6 +1255,7 @@ class NavigationStore {
     // The moment a link's URL is committed, before any route renders it: a
     // press after this is the person using the arriving page.
     noteLocationCommitted();
+    const from = this.navigationHref;
     this.historyIndex = nextIndex;
     if (!options?.replace) this.pruneForwardLocations();
     const next = this.parseUrl();
@@ -1249,10 +1271,18 @@ class NavigationStore {
     ) {
       deviceSettingsStore.set('chatDockProjectSlug', next.selectedProject);
     }
-    this.notify();
-    window.dispatchEvent(new PopStateEvent('popstate'));
+    commitRouteChange(
+      this.announceNavigation,
+      options?.replace ? undefined : { from, direction: 'forward' },
+    );
     this.isNavigating = false;
   }
+
+  /** Readers first, then the `popstate` App derives its view from. */
+  private announceNavigation = () => {
+    this.notifyListeners();
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  };
 
   updateParams(params: Record<string, string | null>) {
     const url = new URL(window.location.href);
@@ -1343,8 +1373,10 @@ class NavigationStore {
     } catch {}
   }
 
-  setProject(slug: string) {
-    this.navigate(`/projects/${slug}`);
+  setProject(slug: string, options?: { page?: 'files' }) {
+    this.navigate(
+      `/projects/${encodeURIComponent(slug)}${options?.page === 'files' ? '/files' : ''}`,
+    );
   }
 
   /** #6116: the saved connection whose place the URL currently is. */

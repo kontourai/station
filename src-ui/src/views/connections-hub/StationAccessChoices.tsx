@@ -11,6 +11,7 @@ interface StationAccessChoicesProps {
   destination: string;
   sender?: string;
   current: boolean;
+  savedTask: boolean;
   blocked: boolean;
   device: AccessChoice;
   tasks: AccessChoice & {
@@ -29,26 +30,29 @@ export function StationAccessChoices({
   destination,
   sender,
   current,
+  savedTask,
   blocked,
   device,
   tasks,
   onChooseAnother,
 }: StationAccessChoicesProps) {
-  const deviceAllowed = !tasks.invitation && !current;
+  const deviceAllowed = !savedTask && !tasks.invitation && !current;
   const requestDevice = deviceAllowed && device.selected;
   const requestTasks = tasks.available && tasks.selected;
   const invalidName = requestTasks && tasks.name.trim().length > NAME_LIMIT;
   return (
     <>
-      <label>
-        <input
-          type="checkbox"
-          checked={requestDevice}
-          disabled={!deviceAllowed}
-          onChange={(event) => device.onChange(event.target.checked)}
-        />{' '}
-        Use {destination} from this device
-      </label>
+      {!savedTask && (
+        <label>
+          <input
+            type="checkbox"
+            checked={requestDevice}
+            disabled={!deviceAllowed}
+            onChange={(event) => device.onChange(event.target.checked)}
+          />{' '}
+          Use {destination} from this device
+        </label>
+      )}
       {sender && (
         <label>
           <input
@@ -101,8 +105,8 @@ export function StationAccessChoices({
             />
           )}
           <p>
-            An operator on {sender} requests access. The other Station approves
-            it and chooses which Projects can run.
+            Review the destination on {sender}. The other Station approves
+            access and chooses which Projects can run.
           </p>
         </>
       )}
@@ -114,9 +118,11 @@ export function StationAccessChoices({
           if (requestDevice) device.onRequest();
         }}
       >
-        Request selected access
+        {savedTask ? 'Request task access' : 'Request selected access'}
       </Button>
-      <Button onClick={onChooseAnother}>Choose another Station</Button>
+      {!savedTask && (
+        <Button onClick={onChooseAnother}>Choose another Station</Button>
+      )}
     </>
   );
 }

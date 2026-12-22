@@ -1,0 +1,7 @@
+{
+  "revision": "441e6e25abe4339f2445aaa393e8c7707177a1d7",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked Task benchmark runs and the automation proposal authorship rule against the replay route, planner, runner and orchestration dispatcher. The operator approves the run. Each arm receives the prompt from the case file without a composer mark. The new test checks both stored turn starts. The API and the composer-only rule remain accurate.","inputs":["docs/reference/api.md","scripts/cli-mcp-parity.json","src-server/services/benchmarks/__tests__/task-benchmark-replay-runner.test.ts"]}
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "revision": "38b8108026f6de866d46aef9658c193927da9f31",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed 38b8108026: ProjectPage passes git status's loading state to ProjectFrame (branchPending) and ProjectOverviewSection (gitStatusPending) so the branch slot and Folder rows hold their space while it is read. Routes, sections, copy and SDK calls are unchanged; getting-started, starter-work, walkthroughs, the SDK reference and the related examples remain accurate.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed 38b8108026: ProjectPage passes git status's loading state to ProjectFrame (branchPending) and ProjectOverviewSection (gitStatusPending) so the branch slot and Folder rows hold their space while it is read. Routes, sections, copy and SDK calls are unchanged; getting-started, starter-work, walkthroughs, the SDK reference and the related examples remain accurate.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Reviewed 38b8108026: ProjectPage passes git status's loading state to ProjectFrame (branchPending) and ProjectOverviewSection (gitStatusPending) so the branch slot and Folder rows hold their space while it is read. Routes, sections, copy and SDK calls are unchanged; getting-started, starter-work, walkthroughs, the SDK reference and the related examples remain accurate.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Reviewed 38b8108026: ProjectPage passes git status's loading state to ProjectFrame (branchPending) and ProjectOverviewSection (gitStatusPending) so the branch slot and Folder rows hold their space while it is read. Routes, sections, copy and SDK calls are unchanged; getting-started, starter-work, walkthroughs, the SDK reference and the related examples remain accurate.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Reviewed 38b8108026: ProjectPage passes git status's loading state to ProjectFrame (branchPending) and ProjectOverviewSection (gitStatusPending) so the branch slot and Folder rows hold their space while it is read. Routes, sections, copy and SDK calls are unchanged; getting-started, starter-work, walkthroughs, the SDK reference and the related examples remain accurate.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed 38b8108026: ProjectPage passes git status's loading state to ProjectFrame (branchPending) and ProjectOverviewSection (gitStatusPending) so the branch slot and Folder rows hold their space while it is read. Routes, sections, copy and SDK calls are unchanged; getting-started, starter-work, walkthroughs, the SDK reference and the related examples remain accurate.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed 38b8108026: ProjectPage passes git status's loading state to ProjectFrame (branchPending) and ProjectOverviewSection (gitStatusPending) so the branch slot and Folder rows hold their space while it is read. Routes, sections, copy and SDK calls are unchanged; getting-started, starter-work, walkthroughs, the SDK reference and the related examples remain accurate.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed 38b8108026: ProjectPage passes git status's loading state to ProjectFrame (branchPending) and ProjectOverviewSection (gitStatusPending) so the branch slot and Folder rows hold their space while it is read. Routes, sections, copy and SDK calls are unchanged; getting-started, starter-work, walkthroughs, the SDK reference and the related examples remain accurate.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"examples/related-reports/README.md","note":"Reviewed 38b8108026: ProjectPage passes git status's loading state to ProjectFrame (branchPending) and ProjectOverviewSection (gitStatusPending) so the branch slot and Folder rows hold their space while it is read. Routes, sections, copy and SDK calls are unchanged; getting-started, starter-work, walkthroughs, the SDK reference and the related examples remain accurate.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"examples/related-terminal/README.md","note":"Reviewed 38b8108026: ProjectPage passes git status's loading state to ProjectFrame (branchPending) and ProjectOverviewSection (gitStatusPending) so the branch slot and Folder rows hold their space while it is read. Routes, sections, copy and SDK calls are unchanged; getting-started, starter-work, walkthroughs, the SDK reference and the related examples remain accurate.","inputs":["src-ui/src/views/ProjectPage.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "c21bc22ed70f70cc0a9b4434c729c94b9a57adba",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"InboxRowStatus is cited only as a shared status owner. Last known Working marks no longer animate. No Station tools claim on this page changes.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/components/inbox-row/InboxRowStatus.tsx"]}
+  ]
+}

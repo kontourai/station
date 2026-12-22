@@ -249,23 +249,25 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
     expect(await scene.evaluate((el) => getComputedStyle(el).opacity)).toBe(
       '0.55',
     );
-    const suspension = await page.evaluate(() => {
+    // Station draws the landscape itself, so a decision keeps it on screen,
+    // and with nothing of this preview held back, Keep stays available.
+    const duringDecision = await page.evaluate(() => {
       const fixture = (window as FixtureWindow).appearanceFixture;
       const layer = document.querySelector('.workspace-landscape')!;
       const release = fixture.decision();
-      const hidden = getComputedStyle(layer).display === 'none';
-      const blocked = fixture.bar()?.blocked;
+      const shown = getComputedStyle(layer).display === 'block';
+      const blocked = fixture.bar()?.blocked ?? null;
       release();
       return {
-        hidden,
+        shown,
         blocked,
-        restored: getComputedStyle(layer).display === 'block',
+        after: getComputedStyle(layer).display === 'block',
       };
     });
-    expect(suspension).toMatchObject({
-      hidden: true,
-      blocked: expect.stringContaining('approval'),
-      restored: true,
+    expect(duringDecision).toEqual({
+      shown: true,
+      blocked: null,
+      after: true,
     });
     await clickKeep(page);
     await conversation.getByText('Kept', { exact: true }).waitFor();

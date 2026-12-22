@@ -25,6 +25,7 @@ import type {
   StartTaskStarterLaunchInput,
   StartTaskStarterLaunchResult,
 } from '@kontourai/station-contracts/starter-work';
+import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import type { FullAccessGrant } from '../../security/coding-authority.js';
 import type { SessionOwnerStamp } from '../orchestration/session-owner-attribution.js';
 import type { TaskDispatcher } from '../projects/task-dispatcher.js';
@@ -192,7 +193,7 @@ export class StarterWorkPrerequisiteError extends Error {
 
 function inspectionHref(reference: StarterInspectionReference): string {
   if (reference.kind === 'approval')
-    return `/notifications?approval=${encodeURIComponent(reference.id)}`;
+    return `${INBOX_PATH}?approval=${encodeURIComponent(reference.id)}`;
   // #2065: an independent-review receipt now opens in its own Project's
   // Review layout. The project is the PATH rather than a `project=` param,
   // which is why the receipt id alone selects the item: the layout is already

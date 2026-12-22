@@ -52,3 +52,85 @@ describe('presentOpenRequest for an engine form', () => {
     ).toBe('The agent asked questions: Need input');
   });
 });
+
+describe('presentOpenRequest for a tool approval', () => {
+  test('an OpenCode ask says its command once', () => {
+    expect(
+      presentOpenRequest({
+        requestType: 'approval',
+        title: 'Allow shell',
+        payload: {
+          toolName: 'shell',
+          rawInput: {
+            action: 'shell',
+            resources: ['git status'],
+            command: 'git status',
+          },
+        },
+      }),
+    ).toEqual({
+      title: 'Tool call awaiting approval: shell',
+      body: 'git status',
+    });
+  });
+
+  test('an OpenCode ask stored before its input carried the command does not repeat it', () => {
+    const command = "node - <<'EOF'\nconsole.log(1)\nEOF";
+    expect(
+      presentOpenRequest({
+        requestType: 'approval',
+        title: 'Allow shell',
+        description: `OpenCode asks to shell: ${command}`,
+        payload: {
+          toolName: 'shell',
+          rawInput: { action: 'shell', resources: [command], command },
+        },
+      }).body,
+    ).toBe("node - <<'EOF' ⏎ console.log(1) ⏎ EOF");
+  });
+
+  test('a description that says more than the preview is kept', () => {
+    expect(
+      presentOpenRequest({
+        requestType: 'approval',
+        title: 'Allow shell',
+        description:
+          'An OpenCode subagent asks to shell. Station could not allow this automatically: reply broke',
+        payload: {
+          toolName: 'shell',
+          rawInput: { command: 'git status' },
+        },
+      }).body,
+    ).toBe(
+      'An OpenCode subagent asks to shell. Station could not allow this automatically: reply broke — git status',
+    );
+    expect(
+      presentOpenRequest({
+        requestType: 'approval',
+        title: 'Allow shell',
+        description: 'Runs: git status because the user asked: twice',
+        payload: { toolName: 'shell', rawInput: { command: 'git status' } },
+      }).body,
+    ).toBe('Runs: git status because the user asked: twice — git status');
+  });
+
+  test('a title that is the literal command (Codex) is still shown', () => {
+    expect(
+      presentOpenRequest({
+        requestType: 'approval',
+        title: 'rm -rf build',
+        payload: { toolName: 'Bash', toolInput: { command: 'rm -rf build' } },
+      }),
+    ).toEqual({
+      title: 'Tool call awaiting approval: Bash',
+      body: 'rm -rf build — rm -rf build',
+    });
+    expect(
+      presentOpenRequest({
+        requestType: 'approval',
+        title: 'Allow writes to the deploy key',
+        payload: { toolName: 'shell', rawInput: { command: 'ls' } },
+      }).body,
+    ).toBe('Allow writes to the deploy key — ls');
+  });
+});

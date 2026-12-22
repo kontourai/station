@@ -16,7 +16,6 @@ import {
   type ChatUIState,
   useActiveChatActions,
   useActiveChatSelector,
-  useActiveChatState,
 } from '../../contexts/ActiveChatsContext';
 import { useAgents } from '../../contexts/AgentsContext';
 import {
@@ -31,7 +30,7 @@ import { useChatInput } from '../../hooks/useChatInput';
 import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
 import type { ChatMessage, ChatSession, FileAttachment } from '../../types';
 import { ownerAttributionFromStation } from '../../utils/ownerAttribution';
-import { durableMentionAuthority } from '../chat/composer-mentions';
+import { durableMentionAuthority } from '../chat/composer-mention-authority';
 import { ConversationBody } from '../conversation/ConversationBody';
 import { ConversationConnectionProvider } from '../conversation/ConversationConnectionContext';
 import { shouldBindPanelProjectContext } from './project-context-binding';
@@ -128,6 +127,32 @@ export function buildTranscriptSession(
   };
 }
 
+type PanelChatState = Omit<
+  ChatUIState,
+  'input' | 'historyIndex' | 'savedInput'
+>;
+
+/**
+ * The chat without its draft fields. Each composer key writes `input` (and
+ * history navigation `historyIndex`/`savedInput`); the composer reads those
+ * through `useChatInput`, so leaving them out keeps this panel's session, and
+ * the transcript under it, unchanged while the person types. The other
+ * fields keep their references across a draft write, so the default shallow
+ * comparison holds the previous selection.
+ */
+function selectPanelChatState(
+  state: ChatUIState | null,
+): PanelChatState | null {
+  if (!state) return null;
+  const {
+    input: _input,
+    historyIndex: _historyIndex,
+    savedInput: _savedInput,
+    ...panelState
+  } = state;
+  return panelState;
+}
+
 /**
  * Compact chat UI for terminal tabs. Uses the same ActiveChatsStore and
  * /chat endpoint as ChatDock — conversations are resumable from either place.
@@ -185,7 +210,7 @@ export function ACPChatPanel({
     return sid;
   });
 
-  const activeSession = useActiveChatState(sessionId);
+  const activeSession = useActiveChatSelector(sessionId, selectPanelChatState);
   const { project: sessionProject } = useProject(
     activeSession?.projectSlug ?? projectSlug ?? '',
   );
@@ -291,6 +316,13 @@ export function ACPChatPanel({
     [activeSession, transcriptSession],
   );
 
+  // The transcript reads this context, so a fresh value per key would redraw
+  // it however stable its props are.
+  const connectionValue = useMemo(
+    () => ({ apiBase, requestScope: mentionRequestScope }),
+    [apiBase, mentionRequestScope],
+  );
+
   if (!activeSession || !bodySession) {
     return (
       <div className="acp-chat-panel acp-chat-panel--loading">
@@ -307,9 +339,7 @@ export function ACPChatPanel({
       data-visual-viewport-boundary="shared"
       style={acpViewportBoundaryStyle(visualViewport.style)}
     >
-      <ConversationConnectionProvider
-        value={{ apiBase, requestScope: mentionRequestScope }}
-      >
+      <ConversationConnectionProvider value={connectionValue}>
         <ConversationBody
           activeSession={bodySession}
           owner={owner}
@@ -317,8 +347,6 @@ export function ACPChatPanel({
           chatInput={chatInput}
           chatFontSize={13}
           dockHeight={400}
-          showReasoning
-          showToolDetails
           modelSupportsAttachments={composerImageSupport.attachable}
           fileAttachmentsSupported={false}
           availableModels={[]}

@@ -41,6 +41,8 @@ const mocks = vi.hoisted(() => ({
   }[],
   markRead: vi.fn(),
   throughSeq: undefined as number | undefined,
+  startedAt: undefined as number | undefined,
+  markdownRenders: 0,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
   useAgentsQuery: mocks.catalog,
@@ -72,7 +74,10 @@ vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
     new Set(mocks.collaboration ? ['task-collaboration'] : []),
 }));
 vi.mock('../components/chat/LazyMarkdown', () => ({
-  LazyMarkdown: ({ children }: { children: string }) => <div>{children}</div>,
+  LazyMarkdown: ({ children }: { children: string }) => {
+    mocks.markdownRenders++;
+    return <div>{children}</div>;
+  },
 }));
 vi.mock('../hooks/useUnsavedGuard', async (importOriginal) => {
   const actual =
@@ -152,6 +157,7 @@ vi.mock('../workspace-panes/ProjectTaskRoomContext', () => ({
                 sessionId: 'session-1',
                 workState: mocks.failedAnswer ? 'blocked' : 'working',
                 workName: 'Task',
+                startedAt: mocks.startedAt,
               },
             },
           ]
@@ -226,6 +232,8 @@ beforeEach(() => {
   mocks.writable = true;
   mocks.stream = 'live';
   mocks.running = false;
+  mocks.startedAt = undefined;
+  mocks.markdownRenders = 0;
   mocks.failedAnswer = false;
   mocks.contextText = '';
   mocks.keep.mockReset().mockResolvedValue({});
@@ -345,6 +353,26 @@ test('agent answers open in the dock, can be kept, and replies continue the exac
     ),
   );
 });
+test("a running agent's elapsed time ticks without re-rendering the room's history", () => {
+  vi.useFakeTimers({ now: Date.parse('2026-10-15T10:05:00.000Z') });
+  try {
+    mocks.running = true;
+    mocks.startedAt = Date.now() - 5_000;
+    mocks.records = [record(1, true), record(2, true)];
+    mount();
+    const meta = document.querySelector('.task-room-running__meta')!;
+    const before = meta.textContent;
+    const historyRenders = mocks.markdownRenders;
+    expect(historyRenders).toBeGreaterThan(0);
+    act(() => vi.advanceTimersByTime(3_000));
+    expect(meta.textContent).not.toBe(before);
+    expect(meta.textContent).toMatch(/^Task · /);
+    expect(mocks.markdownRenders).toBe(historyRenders);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test('running agents have one inline status with functional Watch and Stop', async () => {
   mocks.running = true;
   mount();
@@ -475,11 +503,19 @@ test('brief revisions and presence never fill Chat; status changes remain visibl
   expect(mocks.keep).toHaveBeenCalledTimes(1);
 });
 
-test('an unpublished answer remains visible with full-run access when the live turn ends', () => {
+function completedRun(sessionId: string): ProjectTaskRoomBrowserRecord {
+  return {
+    ...record(2),
+    body: { kind: 'live-work-finished', sessionId, outcome: 'completed' },
+  };
+}
+
+test('a blocked participant and its completion show one failure with full-run access', () => {
+  mocks.records = [record(1), completedRun('session-1')];
   mocks.running = true;
   mocks.failedAnswer = true;
   mount();
-  expect(screen.getByText("Answer couldn't be posted")).toBeTruthy();
+  expect(screen.getAllByText(/Answer couldn't be posted/)).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: 'Open full run' }));
   expect(mocks.openConversation).toHaveBeenCalledWith(
     'session-1',
@@ -544,23 +580,26 @@ test('a shortened brief is disclosed before sending a thread reply and can be de
   ).toBeNull();
 });
 
-test('Chat filters completed live-work facts while retaining actual conversation messages', () => {
-  mocks.records = [
-    record(1),
-    {
-      ...record(2),
-      body: {
-        kind: 'live-work-finished',
-        sessionId: 'session-finished',
-        outcome: 'completed',
-      },
-    },
-  ];
+test('a completed private run without a room request is not a failed answer', () => {
+  mocks.records = [record(1), completedRun('private-session')];
   mount();
   const history = screen.getByRole('list', { name: 'Task room history' });
   expect(within(history).getAllByRole('listitem')).toHaveLength(1);
   expect(within(history).getByText('Hello room')).toBeTruthy();
   expect(history.textContent).not.toContain('completed');
+  expect(screen.queryByText(/Answer couldn't be posted/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Open full run' })).toBeNull();
+});
+
+test('a completion on a partial history page does not establish a delivery failure', async () => {
+  mocks.records = [record(1), completedRun('session-1')];
+  mocks.requestRecords = [
+    { sessionId: 'session-1', prompt: 'Read the plan', state: 'dispatched' },
+  ];
+  mocks.historyHasNext = true;
+  mount();
+  await waitFor(() => expect(mocks.fetchNext).toHaveBeenCalledOnce());
+  expect(screen.queryByText(/Answer couldn't be posted/)).toBeNull();
 });
 
 test('presence-only history shows the room empty state', () => {

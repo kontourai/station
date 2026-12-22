@@ -12,22 +12,27 @@ import type { StationConnection } from '../connections/station-connection';
 export function useConversationStartTarget(
   environmentId: string | undefined,
   enabled: boolean,
+  purpose: 'new-chat' | 'handoff' = 'new-chat',
 ) {
   const connections = useStationConnectionsOptional();
   const active = enabled && !!environmentId && environmentId !== 'current';
+  const request = useMemo(
+    () => ({ environmentId, freshPeer: purpose === 'handoff' }),
+    [environmentId, purpose],
+  );
   const [attempt, setAttempt] = useState(0);
   const [resolved, setResolved] = useState<{
-    environmentId: string;
+    request: typeof request;
     connection?: StationConnection;
     error?: unknown;
     source: typeof connections;
   }>();
   useEffect(() => {
     void attempt;
-    if (!active || !connections?.remoteEnabled || !environmentId) return;
+    if (!active || !connections?.remoteEnabled) return;
     let cancelled = false;
     let release = () => {};
-    void connections.resolve({ environmentId }).then(
+    void connections.resolve(request).then(
       (lease) => {
         release = lease.release;
         if (cancelled) {
@@ -35,28 +40,27 @@ export function useConversationStartTarget(
           return;
         }
         setResolved({
-          environmentId,
+          request,
           connection: lease.connection,
           source: connections,
         });
       },
       (error) => {
-        if (!cancelled)
-          setResolved({ environmentId, error, source: connections });
+        if (!cancelled) setResolved({ request, error, source: connections });
       },
     );
     return () => {
       cancelled = true;
       release();
     };
-  }, [active, connections, environmentId, attempt]);
-  const connection =
-    active &&
-    resolved?.environmentId === environmentId &&
-    resolved.source === connections &&
-    resolved.connection?.isCurrent()
-      ? resolved.connection
+  }, [active, connections, request, attempt]);
+  const current =
+    active && resolved?.request === request && resolved.source === connections
+      ? resolved
       : undefined;
+  const connection = current?.connection?.isCurrent()
+    ? current.connection
+    : undefined;
   const scope = useMemo(
     () =>
       connection
@@ -88,12 +92,7 @@ export function useConversationStartTarget(
     active,
     scope,
     connection,
-    connectionError:
-      active &&
-      resolved?.environmentId === environmentId &&
-      resolved.source === connections
-        ? resolved.error
-        : undefined,
+    connectionError: current?.error,
     reconnect: () => setAttempt((value) => value + 1),
     projects,
     context,

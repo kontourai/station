@@ -199,7 +199,6 @@ describe('Claude Code Artifact publish in a restored transcript', () => {
           textContent=""
           chatFontSize={14}
           showReasoning={false}
-          showToolDetails={false}
           isStreamingMessage={false}
           foldWork
         />

@@ -40,13 +40,19 @@ function setTauri(on: boolean) {
   }
 }
 
-function rightClick(target: Element, init: MouseEventInit = {}): boolean {
+function rightClick(
+  target: Element,
+  { pointerType, ...init }: MouseEventInit & { pointerType?: string } = {},
+): boolean {
   const event = createEvent.contextMenu(target, {
     button: 2,
     clientX: 40,
     clientY: 50,
     ...init,
   });
+  // Chromium dispatches contextmenu as a PointerEvent; jsdom does not.
+  if (pointerType)
+    Object.defineProperty(event, 'pointerType', { value: pointerType });
   fireEvent(target, event);
   return event.defaultPrevented;
 }
@@ -134,6 +140,24 @@ describe('in the desktop and mobile apps', () => {
     plain.addEventListener('contextmenu', (event) => event.preventDefault());
     rightClick(plain);
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  test("Android's long-press on text stays the platform's, so the word gets selected", () => {
+    renderPage();
+    const plain = screen.getByTestId('plain');
+    // Chromium fires the long-press contextmenu before any selection exists.
+    expect(rightClick(plain, { button: 0, pointerType: 'touch' })).toBe(false);
+    expect(rightClick(plain, { button: 0, pointerType: 'pen' })).toBe(false);
+    expect(rightClick(plain, { pointerType: 'mouse' })).toBe(true);
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  test('a long-press on a web link still gets the link menu, not the WebView one', () => {
+    renderPage();
+    expect(
+      rightClick(screen.getByText('Docs'), { button: 0, pointerType: 'touch' }),
+    ).toBe(true);
+    screen.getByRole('menu', { name: 'Link actions' });
   });
 
   test('a web link gets Open link and Copy link, and Open is a click on it', () => {

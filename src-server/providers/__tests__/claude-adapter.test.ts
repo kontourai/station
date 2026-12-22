@@ -1,5 +1,6 @@
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -15,7 +16,6 @@ import {
   summarizeManagedPolicy,
 } from '@kontourai/station-contracts/managed-policy';
 import type { ResolvedAgentToolServer } from '@kontourai/station-contracts/provider';
-import { AGENT_STATION_TOOLS_UNAVAILABLE_CODE } from '@kontourai/station-contracts/provider-failure';
 import * as childWorkload from '@kontourai/station-shared/child-workload';
 import {
   afterEach,
@@ -408,6 +408,14 @@ describe('ClaudeAdapter', () => {
   test.each(['2.1.307', '2.1.319', '2.1.323', undefined])(
     'refuses unqualified sync runtime %s before accepting a turn',
     async (version) => {
+      // The binding key below names ~/.claude, so the engine home must be
+      // that one: an inherited CLAUDE_CONFIG_DIR (a developer running inside
+      // Claude Code with another config home) would bind elsewhere and fail
+      // on the home check before the runtime check this test is about.
+      vi.stubEnv('CLAUDE_CONFIG_DIR', join(homedir(), '.claude'));
+      onTestFinished(() => {
+        vi.unstubAllEnvs();
+      });
       const controlled = Object.assign(createMockQuery([]), {
         initializationResult: vi
           .fn()
@@ -1405,92 +1413,6 @@ describe('ClaudeAdapter', () => {
       }),
     );
     expect(controlled.mcpServerStatus).toHaveBeenCalled();
-    await adapter.stopSession(threadId);
-  });
-
-  test("a person's running chat gains its Agent's Station Control before the next turn", async () => {
-    const controlled = createControlledMockQuery();
-    controlled.mcpServerStatus.mockResolvedValueOnce([]);
-    mockQuery.mockReturnValue(controlled);
-    let attached = false;
-    const instance = { connect: vi.fn(), close: vi.fn() };
-    const createInProcessStationControl = vi.fn(() => instance);
-    const adapter = new ClaudeAdapter({
-      resolveAgentStationControl: async () =>
-        attached ? GENUINE_STATION_CONTROL_TOOLSERVER : undefined,
-      createInProcessStationControl,
-    });
-    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
-    const until = async (method: string, accept = (_event: any) => true) => {
-      for (let i = 0; i < 40; i++) {
-        const event = (await iterator.next()).value;
-        if (event?.method === method && accept(event)) return event;
-      }
-      throw new Error('event missing');
-    };
-    const threadId = 'agent-station-tools';
-    await adapter.startSession({ provider: 'claude', threadId });
-    await adapter.sendTurn({ threadId, input: 'first' });
-    await until('turn.started');
-    // Without the attachment, the turn ran with nothing added.
-    expect(controlled.setMcpServers).not.toHaveBeenCalled();
-    await completeClaudeTurn(controlled, threadId, iterator);
-    attached = true;
-    await adapter.sendTurn({ threadId, input: 'next' });
-    expect(createInProcessStationControl).toHaveBeenCalledWith(
-      threadId,
-      undefined,
-      undefined,
-    );
-    expect(controlled.setMcpServers).toHaveBeenCalledWith(
-      expect.objectContaining({
-        'station-control': expect.objectContaining({ type: 'sdk', instance }),
-      }),
-    );
-    const delivered = await until(
-      'session.configured',
-      (event) => event.metadata?.capabilityDelivery?.toolServers !== undefined,
-    );
-    expect(
-      delivered.metadata.capabilityDelivery.toolServers.delivered,
-    ).toContain('station-control');
-    // Already attached: a later turn does not add it again.
-    await completeClaudeTurn(controlled, threadId, iterator);
-    await adapter.sendTurn({ threadId, input: 'again' });
-    expect(controlled.setMcpServers).toHaveBeenCalledTimes(1);
-    await adapter.stopSession(threadId);
-  });
-
-  test('a failed live add still sends the turn, warns once and is not retried', async () => {
-    const controlled = createControlledMockQuery();
-    controlled.mcpServerStatus.mockResolvedValueOnce([]);
-    controlled.setMcpServers.mockRejectedValueOnce(new Error('transport lost'));
-    mockQuery.mockReturnValue(controlled);
-    const adapter = new ClaudeAdapter({
-      resolveAgentStationControl: async () =>
-        GENUINE_STATION_CONTROL_TOOLSERVER,
-      createInProcessStationControl: () => ({
-        connect: vi.fn(),
-        close: vi.fn(),
-      }),
-    });
-    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
-    const threadId = 'agent-station-tools-failed';
-    await adapter.startSession({ provider: 'claude', threadId });
-    const turn = await adapter.sendTurn({ threadId, input: 'go' });
-    expect(turn.turnId).toEqual(expect.any(String));
-    let warning: any;
-    for (let i = 0; i < 40 && !warning; i++) {
-      const event = (await iterator.next()).value;
-      if (event?.method === 'runtime.warning') warning = event;
-    }
-    expect(warning).toMatchObject({
-      code: AGENT_STATION_TOOLS_UNAVAILABLE_CODE,
-      severity: 'warning',
-    });
-    await completeClaudeTurn(controlled, threadId, iterator);
-    await adapter.sendTurn({ threadId, input: 'retry' });
-    expect(controlled.setMcpServers).toHaveBeenCalledTimes(1);
     await adapter.stopSession(threadId);
   });
 
@@ -10296,7 +10218,11 @@ describe('ClaudeAdapter', () => {
         vi.unstubAllEnvs();
       });
       mockQuery.mockReturnValue(createMockQuery([]));
-      const adapter = new ClaudeAdapter();
+      // A pinned bundled version, so the SDK in node_modules cannot change
+      // whether the thinking-display flag below is passed.
+      const adapter = new ClaudeAdapter({
+        readBundledVersion: () => '2.1.224',
+      });
 
       await adapter.startSession({
         provider: 'claude',
@@ -10336,6 +10262,7 @@ describe('ClaudeAdapter', () => {
         canUseTool: expect.any(Function),
         allowDangerouslySkipPermissions: undefined,
         thinking: undefined,
+        extraArgs: { 'thinking-display': 'summarized' },
         effort: undefined,
         // AGENTS.md beside CLAUDE.md (claude-instruction-files.ts).
         settings: {
@@ -12647,7 +12574,13 @@ echo '{"loggedIn":true}'
         const own = sessionTmpDirPath('thread-session-tmp-on', stationHome);
         expect(onCall.options.env.TMPDIR).toBe(own);
         expect(statSync(own).isDirectory()).toBe(true);
-        expect(statSync(own).mode & 0o777).toBe(0o700);
+        if (process.platform === 'win32') {
+          // Windows has no POSIX mode (stat reports 0666 whatever the ACL),
+          // and production's contract there is a real directory, not a link.
+          expect(lstatSync(own).isSymbolicLink()).toBe(false);
+        } else {
+          expect(statSync(own).mode & 0o777).toBe(0o700);
+        }
         expect(offCall.options.env.TMPDIR).toBe(
           engineSpawnTmpDirPath(stationHome),
         );
@@ -12910,6 +12843,73 @@ echo '{"loggedIn":true}'
       });
       await adapter.stopSession('thread-selected-claude');
     });
+
+    test.each([
+      { thinking: undefined, label: 'left to the engine' },
+      { thinking: true, label: 'on' },
+      { thinking: false, label: 'off' },
+    ])(
+      'asks a current Claude Code for summarized thinking with thinking $label',
+      async ({ thinking }) => {
+        mockFindCliBinaryAsync.mockResolvedValue(INSTALLED);
+        mockQuery.mockReturnValue(createMockQuery([]));
+        const adapter = new ClaudeAdapter();
+
+        await adapter.startSession({
+          provider: 'claude',
+          threadId: 'thread-thinking-display',
+          cwd: '/workspace/project',
+          modelId: 'claude-opus-4-6',
+          modelOptions: thinking === undefined ? {} : { thinking },
+        });
+
+        const options = mockQuery.mock.calls[0][0].options;
+        expect(options.extraArgs).toEqual({ 'thinking-display': 'summarized' });
+        // The thinking type itself is still the session's own choice.
+        expect(options.thinking).toEqual(
+          thinking === false
+            ? { type: 'disabled' }
+            : thinking === true
+              ? { type: 'adaptive' }
+              : undefined,
+        );
+      },
+    );
+
+    test.each([
+      ['2.1.92', undefined],
+      ['2.1.94', { 'thinking-display': 'summarized' }],
+    ])(
+      'passes the thinking display flag to a chosen Claude Code %s only once it has the option',
+      async (version, extraArgs) => {
+        const selected = join(tmpdir(), 'claude-thinking-display.exe');
+        mockRunCliCommand.mockResolvedValue(versionResult(version));
+        mockQuery.mockReturnValue(createMockQuery([]));
+        const adapter = new ClaudeAdapter({
+          getConnectionLaunch: async () => ({
+            binaryPath: selected,
+            env: undefined,
+            args: [],
+          }),
+          findBinary: vi.fn(async (command: string) =>
+            command === selected ? selected : null,
+          ),
+          readBundledVersion: () => '2.1.224',
+        });
+
+        await adapter.startSession({
+          provider: 'claude',
+          threadId: 'thread-thinking-display-old',
+          cwd: '/workspace/project',
+          modelId: 'claude-sonnet-4-6',
+        });
+
+        const options = mockQuery.mock.calls[0][0].options;
+        expect(options.pathToClaudeCodeExecutable).toBe(selected);
+        expect(options.extraArgs).toEqual(extraArgs);
+        await adapter.stopSession('thread-thinking-display-old');
+      },
+    );
 
     test.each(['missing', 'not executable', 'relative'])(
       'refuses a %s selected program before invoking the SDK',
@@ -15352,9 +15352,11 @@ describe('#3163 the transcript reference carries the spawn config home', () => {
       threadId: 'thread-3163-profile',
       cwd: '/workspace/project',
     });
+    // Production resolves the configured home against Station's cwd, which
+    // adds the drive on Windows.
     expect(transcript).toMatchObject({
       agentId: taskStarted?.task_id,
-      configHome: '/station/app-homes/claude/profile-a',
+      configHome: resolve('/station/app-homes/claude/profile-a'),
     });
   });
 
@@ -15371,7 +15373,7 @@ describe('#3163 the transcript reference carries the spawn config home', () => {
       threadId: 'thread-3163-connection',
       cwd: '/workspace/project',
     });
-    expect(transcript?.configHome).toBe('/connection/claude-home');
+    expect(transcript?.configHome).toBe(resolve('/connection/claude-home'));
   });
 
   test('a source-affinity resume records the global home, not a profile or connection one', async () => {

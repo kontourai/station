@@ -1,0 +1,7 @@
+{
+  "revision": "32e8260c09c587c3429ba748ab1db36833a29b10",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Third-party history import bullet: verified against importArchive (first-request rollback via discardUnsavedImport; earlier-request batches kept) and route assertCurrent (requireFeaturePreview + owner standing per write). Tests: external-session-history.lifecycle.test.ts and .routes.test.ts.","inputs":["docs/reference/session-api.md"]}
+  ]
+}

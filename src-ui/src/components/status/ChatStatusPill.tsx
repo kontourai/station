@@ -13,7 +13,11 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useElapsedClock } from '../../hooks/useElapsedClock';
-import { motionTokenMs, prefersReducedMotion } from '../../lib/reduced-motion';
+import {
+  motionDurationMs,
+  motionTokenMs,
+  prefersReducedMotion,
+} from '../../lib/reduced-motion';
 import { formatDuration } from '../../utils/relativeTime';
 import { ComposerAnchoredPopup } from '../ComposerAnchoredPopup';
 import { useIsChildChatCovered } from '../chat-dock/ChildChatNavigationContext';
@@ -31,8 +35,8 @@ import type { ScheduledCheckBackContext } from './ScheduledCheckBackContext';
 
 /** How long a one-shot confirmation ("Resumed") stays before the pill moves on. */
 export const CHAT_STATUS_CELEBRATE_MS = 1_100;
-/** The float-out (`--motion-fast`); the pill unmounts after it. */
-const LEAVE_MS = 150;
+/** The float-out's token; the pill unmounts once it has played. */
+const LEAVE = '--motion-fast' as const;
 
 /**
  * The turn clock, the pill's only ticking part: it re-renders this one text
@@ -115,6 +119,7 @@ export function ChatStatusPill({
   onResync,
   onRecoveryFocus,
   onOpenAgents,
+  onHost,
 }: {
   status: ChatStatus | undefined;
   checkBack?: ContextType<typeof ScheduledCheckBackContext>;
@@ -133,11 +138,20 @@ export function ChatStatusPill({
    * than its own popover, so there is one list of agent work.
    */
   onOpenAgents?: () => void;
+  /** Receives the pill's host element, so its owner can tell whether it is on screen. */
+  onHost?: (element: HTMLElement | null) => void;
 }) {
   useEffect(trackPageVisibilityForStatusMotion, []);
   const covered = useIsChildChatCovered();
   const detailsId = useId();
   const hostRef = useRef<HTMLElement>(null);
+  const setHost = useCallback(
+    (element: HTMLElement | null) => {
+      hostRef.current = element;
+      onHost?.(element);
+    },
+    [onHost],
+  );
   const resyncControl = useRef<HTMLButtonElement | null>(null);
   const recoveryPending = useRef(false);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
@@ -210,10 +224,13 @@ export function ChatStatusPill({
       return;
     }
     setLeaving(true);
-    const timer = setTimeout(() => {
-      lastShown.current = undefined;
-      setLeaving(false);
-    }, LEAVE_MS);
+    const timer = setTimeout(
+      () => {
+        lastShown.current = undefined;
+        setLeaving(false);
+      },
+      motionDurationMs(LEAVE, 120),
+    );
     return () => clearTimeout(timer);
   }, [isShown]);
 
@@ -349,6 +366,14 @@ export function ChatStatusPill({
           {current.count}
         </span>
       )}
+      {/* An approval names what a tap does: it brings the request's card on screen. */}
+      {current.kind === 'approval' && actionable && (
+        <span className="chat-status-pill__review">
+          <span aria-hidden="true">·</span>
+          <span className="chat-status-pill__action">Review</span>
+          <ArrowDownGlyph />
+        </span>
+      )}
       {current.clockFrom !== undefined && (
         <>
           <span
@@ -400,7 +425,7 @@ export function ChatStatusPill({
       )}
       <section
         className="chat-status-pill-host"
-        ref={hostRef}
+        ref={setHost}
         tabIndex={-1}
         aria-label="Conversation status"
       >
@@ -414,21 +439,23 @@ export function ChatStatusPill({
                 type="button"
                 {...common}
                 aria-label={
-                  current.action === 'reveal-approval'
-                    ? current.count !== undefined
-                      ? `${current.label} (${current.count}) — show the requests`
-                      : `${current.label} — show the request`
-                    : current.action === 'repair'
-                      ? `${current.label} — repair the connection`
-                      : current.action === 'resync'
-                        ? `${current.label} — resync this conversation`
-                        : opensAgents
-                          ? undefined
-                          : hasCheckBack && current.kind === 'waiting'
-                            ? `Waiting · ${checkBack?.nextTime}`
-                            : current.tool
-                              ? `${current.label} · ${current.tool}`
-                              : current.label
+                  current.kind === 'approval'
+                    ? `${current.label}${current.count !== undefined ? ` (${current.count})` : ''} · Review`
+                    : current.action === 'reveal-approval'
+                      ? current.count !== undefined
+                        ? `${current.label} (${current.count}) — show the requests`
+                        : `${current.label} — show the request`
+                      : current.action === 'repair'
+                        ? `${current.label} — repair the connection`
+                        : current.action === 'resync'
+                          ? `${current.label} — resync this conversation`
+                          : opensAgents
+                            ? undefined
+                            : hasCheckBack && current.kind === 'waiting'
+                              ? `Waiting · ${checkBack?.nextTime}`
+                              : current.tool
+                                ? `${current.label} · ${current.tool}`
+                                : current.label
                 }
                 aria-expanded={
                   shownAction === 'details' && !opensAgents

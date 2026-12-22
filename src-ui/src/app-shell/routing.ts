@@ -1,4 +1,8 @@
-import { projectReviewLayoutHref } from '@kontourai/station-contracts/layout';
+import {
+  BUILTIN_REVIEW_LAYOUT,
+  projectReviewLayoutHref,
+} from '@kontourai/station-contracts/layout';
+import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import type { RegistryCatalogTab } from '@kontourai/station-sdk';
 import type { DeveloperTab, NavigationView } from '../types';
 import {
@@ -52,12 +56,178 @@ const RETIRED_ACTIVITY_PATHS = new Set([
  */
 const RETIRED_REVIEW_QUEUE_PATHS = new Set(['/review-queue', '/review-queue/']);
 
+const RETIRED_INBOX_PATHS = new Set(['/notifications', '/notifications/']);
+
+export function legacyCodingChatPath(chatId: string | null): string {
+  return chatId && chatId !== '.' && chatId !== '..'
+    ? `/chats/${encodeURIComponent(chatId)}`
+    : '/chats';
+}
+
 export function getLegacyPathRedirect(path: string): string | null {
   const queryIndex = path.indexOf('?');
   const pathname = queryIndex >= 0 ? path.slice(0, queryIndex) : path;
   const search = queryIndex >= 0 ? path.slice(queryIndex + 1) : '';
   const preserveSearch = (canonicalPath: string) =>
     `${canonicalPath}${search ? `?${search}` : ''}`;
+  // Resolve explicit project review links first. An activity selector owns
+  // navigation on other legacy paths and is consumed in this rewrite.
+  const legacyParams = new URLSearchParams(search);
+  const reviewQueue = RETIRED_REVIEW_QUEUE_PATHS.has(pathname);
+  const projectSlug = reviewQueue ? legacyParams.get('project')?.trim() : null;
+  const alertKeys = legacyParams.has('openedNotification')
+    ? ['openedNotification', 'station']
+    : [];
+  const keepParams = (keys: readonly string[]) =>
+    keys.flatMap((key) => {
+      const value = legacyParams.get(key);
+      return value === null ? [] : [[key, value] as const];
+    });
+  const withParams = (
+    target: string,
+    params: readonly (readonly [string, string])[],
+  ) => {
+    if (!params.length) return target;
+    const query = params
+      .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+      .join('&');
+    return `${target}${target.includes('?') ? '&' : '?'}${query}`;
+  };
+  if (projectSlug) {
+    if (projectSlug === '.' || projectSlug === '..') return '/projects/';
+    const selector = ['receipt', 'change', 'review'].find((key) =>
+      legacyParams.get(key)?.trim(),
+    );
+    const reviewPath = withParams(
+      projectReviewLayoutHref(
+        projectSlug,
+        selector
+          ? { [selector]: legacyParams.get(selector) as string }
+          : undefined,
+      ),
+      keepParams(alertKeys),
+    );
+    return getLegacyPathRedirect(reviewPath) ?? reviewPath;
+  }
+
+  const retiredInbox = RETIRED_INBOX_PATHS.has(pathname);
+  const retiredReview =
+    reviewQueue || pathname === '/review' || pathname === '/review/';
+  const retiredActivity = RETIRED_ACTIVITY_PATHS.has(pathname);
+  if (retiredActivity || legacyParams.get('surface') === 'activity') {
+    const session = legacyParams.get('session')?.trim();
+    if (session) {
+      const target =
+        retiredActivity ||
+        retiredInbox ||
+        retiredReview ||
+        !pathname.startsWith('/') ||
+        pathname.startsWith('//') ||
+        pathname.includes('\\')
+          ? '/'
+          : pathname;
+      const chat = withParams(target, [
+        ['surface', 'chat'],
+        ['session', session],
+        ...(legacyParams.get('focus') === 'evidence'
+          ? [['focus', 'evidence'] as const]
+          : []),
+        ...keepParams([
+          'messageSession',
+          'messageDirection',
+          'messageRequest',
+          ...alertKeys,
+          'dock',
+          'chat',
+        ]),
+      ]);
+      return getLegacyPathRedirect(chat) ?? chat;
+    }
+    if (!retiredInbox)
+      return withParams(INBOX_PATH, keepParams([...alertKeys, 'dock', 'chat']));
+  }
+
+  if (retiredInbox) {
+    for (const key of ['category', 'from', 'to', 'view'])
+      legacyParams.delete(key);
+    if (legacyParams.get('surface') === 'activity') {
+      legacyParams.delete('surface');
+      legacyParams.delete('session');
+      legacyParams.delete('focus');
+    }
+    const query = legacyParams.toString();
+    return query ? `${INBOX_PATH}?${query}` : INBOX_PATH;
+  }
+  if (retiredReview) {
+    return withParams(INBOX_PATH, keepParams(alertKeys));
+  }
+
+  const settings = pathname.match(
+    /^\/projects\/([^/]+)\/(?:settings|edit)\/?$/,
+  );
+  if (settings) {
+    const params = new URLSearchParams(search);
+    const section = params.get('section');
+    if (section === 'resources' || section === 'knowledge') {
+      const slug = decodeUrlSelection(settings[1]);
+      if (!slug || slug === '.' || slug === '..') return '/projects/';
+      params.delete('section');
+      const rest = params.toString();
+      return `/projects/${encodeURIComponent(slug)}/files${rest ? `?${rest}` : ''}`;
+    }
+  }
+  const legacyProject = pathname.match(
+    /^\/projects\/([^/]+)(?:\/(edit|layouts\/(?:coding|review))(?:\/[^/]+)?)?\/?$/,
+  );
+  if (legacyProject) {
+    const [, encodedSlug, destination] = legacyProject;
+    const slug = decodeUrlSelection(encodedSlug);
+    const project =
+      slug && slug !== '.' && slug !== '..' ? encodeURIComponent(slug) : '';
+    const base = `/projects/${project}`;
+    if (destination === 'layouts/coding')
+      return project
+        ? `${legacyCodingChatPath(legacyParams.get('chat'))}?project=${project}`
+        : base;
+
+    const params = new URLSearchParams(search);
+    const section = params.get('section');
+    let target: string | undefined;
+    if (destination === 'edit') {
+      target = `${base}/settings`;
+    } else if (destination === `layouts/${BUILTIN_REVIEW_LAYOUT.slug}`) {
+      if (!['change', 'review', 'receipt'].some((key) => params.get(key))) {
+        target = `${base}/layouts/tasks`;
+        params.set('lane', 'in-review');
+      }
+    } else if (
+      section === 'overview' ||
+      section === 'sources' ||
+      section === 'resources' ||
+      section === 'knowledge' ||
+      section === 'tasks'
+    ) {
+      params.delete('section');
+      if (section === 'overview') target = base;
+      if (
+        section === 'sources' ||
+        section === 'resources' ||
+        section === 'knowledge'
+      )
+        target = `${base}/files`;
+      if (section === 'tasks') {
+        target = `${base}/layouts/tasks`;
+        if (params.get('tasksView') === 'list') params.set('view', 'list');
+        params.delete('tasksView');
+      }
+    }
+    if (target) {
+      if (!project) return base;
+      const rest = params.toString();
+      return rest ? `${target}?${rest}` : target;
+    }
+  }
+
   if (
     pathname === '/registry/integrations' ||
     pathname.startsWith('/registry/integrations/')
@@ -193,63 +363,6 @@ export function getLegacyPathRedirect(path: string): string | null {
     if (redirect) return redirect;
   }
 
-  // Preserve notification/read and dock state when translating old links.
-  const legacyParams = new URLSearchParams(search);
-  if (
-    legacyParams.get('surface') === 'activity' ||
-    RETIRED_ACTIVITY_PATHS.has(pathname)
-  ) {
-    const session = legacyParams.get('session')?.trim() || null;
-    const translated: [string, string][] = session
-      ? [
-          ['surface', 'chat'],
-          ['session', session],
-        ]
-      : [];
-    if (session && legacyParams.get('focus') === 'evidence')
-      translated.push(['focus', 'evidence']);
-    // Message anchors keep a copied link's exact-message jump.
-    const kept = session
-      ? ['messageSession', 'messageDirection', 'messageRequest']
-      : [];
-    for (const key of [...kept, 'openedNotification', 'dock', 'chat']) {
-      const value = legacyParams.get(key);
-      if (value !== null) translated.push([key, value]);
-    }
-    const targetPath = !session
-      ? '/notifications'
-      : RETIRED_ACTIVITY_PATHS.has(pathname)
-        ? '/'
-        : pathname;
-    const query = translated
-      .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
-      .join('&');
-    return `${targetPath}${query ? `?${query}` : ''}`;
-  }
-
-  // #2065: the global `/review-queue` is retired — Review is a layout kind a
-  // Project places, and a review item belongs to exactly one Project. A stored
-  // link that names its project resolves into that Project's Review layout
-  // with its item selector intact; one that cannot (the pre-#2065 inbox minted
-  // `?change=`/`?review=` with no project, and those links live in stored
-  // notification history) goes to the attention inbox, which lists the same
-  // work across Projects and can route on from there. It deliberately does not
-  // guess a Project: opening someone else's review item is worse than landing
-  // one step away from the right one.
-  if (RETIRED_REVIEW_QUEUE_PATHS.has(pathname)) {
-    const params = new URLSearchParams(search);
-    const projectSlug = params.get('project')?.trim();
-    if (!projectSlug) return '/notifications';
-    params.delete('project');
-    const selector = ['receipt', 'change', 'review'].find((key) =>
-      params.get(key)?.trim(),
-    );
-    return projectReviewLayoutHref(
-      projectSlug,
-      selector ? { [selector]: params.get(selector) as string } : undefined,
-    );
-  }
-
   const exactRedirects: Readonly<Record<string, string>> = {
     '/monitoring': '/developer/telemetry',
     '/sys/monitoring': '/developer/telemetry',
@@ -267,14 +380,6 @@ export function getLegacyPathRedirect(path: string): string | null {
     // deep links are exact-lookup-safe: `/tasks/<id>` never matches here.
     '/tasks': '/',
     '/tasks/': '/',
-    // #2065 retired the global Review queue: Review is a layout kind a
-    // Project places, so there is no collection view left to send these to.
-    // The attention inbox is the surface that still lists review work across
-    // Projects, so the bare spellings land there rather than 404ing. Handled
-    // here rather than in `RETIRED_REVIEW_QUEUE_PATHS` below because these two
-    // never carried an item selector.
-    '/review': '/notifications',
-    '/review/': '/notifications',
   };
   // Each automation has its own page. A stored link to the list that names
   // an automation (`?job=`) lands on that page in one step. A link that
@@ -343,6 +448,10 @@ export function resolveViewFromPath(
   path = queryIndex >= 0 ? path.slice(0, queryIndex) : path;
   const exactDestination = APP_DESTINATION_REGISTRY.resolveExactRoute(path);
   if (exactDestination) return exactDestination;
+  const orbitId = decodeUrlSelection(
+    path.match(/^\/standing-agents\/([^/]+)\/?$/)?.[1],
+  );
+  if (orbitId) return { type: 'standing-agents', orbitId };
   const chats = path.match(/^\/chats(?:\/([^/]+))?\/?$/);
   if (chats) {
     const chatId = decodeUrlSelection(chats[1]);
@@ -540,9 +649,17 @@ export function resolveViewFromPath(
       return { type: 'not-found', path };
     }
   }
-  if (path.startsWith('/projects/') && path.endsWith('/edit')) {
-    const slug = path.split('/')[2];
-    return { type: 'project-edit', slug };
+  const projectPage = path.match(
+    /^\/projects\/([^/]+)\/(edit|settings|files)\/?$/,
+  );
+  if (projectPage) {
+    const slug = decodeUrlSelection(projectPage[1]);
+    return slug
+      ? {
+          type: projectPage[2] === 'files' ? 'project-files' : 'project-edit',
+          slug,
+        }
+      : { type: 'not-found', path };
   }
   if (path.match(/^\/projects\/[^/]+\/session-board/)) {
     const slug = path.split('/')[2];
@@ -699,7 +816,7 @@ export function getPathForView(view: NavigationView): string | null {
     case 'profile':
       return '/profile';
     case 'notifications':
-      return '/notifications';
+      return INBOX_PATH;
     case 'settings':
       return '/settings';
     case 'appearance':
@@ -707,7 +824,9 @@ export function getPathForView(view: NavigationView): string | null {
     case 'developer':
       return view.tab ? `/developer/${view.tab}` : '/developer';
     case 'standing-agents':
-      return '/standing-agents';
+      return view.orbitId
+        ? `/standing-agents/${encodeURIComponent(view.orbitId)}`
+        : '/standing-agents';
     case 'schedule':
       return '/automations';
     case 'automation':
@@ -725,7 +844,9 @@ export function getPathForView(view: NavigationView): string | null {
         ? `/board/task/${encodeURIComponent(view.reference.projectId)}/${encodeURIComponent(view.reference.id)}`
         : `/board/session/${encodeURIComponent(view.reference.id)}`;
     case 'project-edit':
-      return `/projects/${view.slug}/edit`;
+      return `/projects/${encodeURIComponent(view.slug)}/settings`;
+    case 'project-files':
+      return `/projects/${encodeURIComponent(view.slug)}/files`;
     case 'project':
       return `/projects/${view.slug}`;
     case 'project-session-board':
@@ -807,6 +928,7 @@ export function getParentView(view: NavigationView): NavigationView | null {
     case 'connections-knowledge':
       return { type: 'customize' };
     case 'project-edit':
+    case 'project-files':
     case 'project-session-board':
     case 'project-flow-console':
       return { type: 'project', slug: view.slug };

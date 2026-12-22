@@ -18,8 +18,13 @@
  * summary phrasing ("Read 2 files, ran 2 commands") is batch-specific.
  */
 import {
+  ENGINE_ACTIVITY_ORDER,
+  ENGINE_ACTIVITY_SUMMARY,
+} from '@kontourai/station-contracts/engine-tool-phrases';
+import {
   callLabel,
   classifyToolCall,
+  engineToolActivityOf,
   isToolCallActive,
   isToolCallAwaitingApproval,
   isToolCallBatchPending,
@@ -28,6 +33,7 @@ import {
   type ToolCallKind,
   type ToolCallPhase,
   toolCallPhase,
+  toolCallServerLabel,
 } from './tool-call-labels';
 import type { ToolCallLike, ToolCallRun } from './tool-call-runs';
 import { toolDisplayView } from './tool-display-view';
@@ -102,6 +108,12 @@ interface ClassifiedToolCall<P extends ToolCallLike = ToolCallLike> {
   kind: ToolCallKind;
   /** e.g. "Read app.tsx", "Ran <short command>". */
   label: string;
+  /**
+   * For an `other` call, what the batch summary calls it: an engine built-in
+   * activity ("plan") or another server ("server:GitHub"). Calls without one
+   * are counted as "tools".
+   */
+  activity?: string;
   phase: ToolCallPhase;
   inProgress: boolean;
   /** The call reached a failure terminal (error text or an error state). */
@@ -248,13 +260,19 @@ function classifyCall<P extends ToolCallLike>(
     (Boolean(toolDisplayView(part).error) || part.state === 'error') && !denied;
   const label = callLabel(kind, toolName, args, phase, {
     server: part.server,
+    title: part.toolTitle,
     ...naming,
   });
+  const activity =
+    kind === 'other'
+      ? otherActivity(toolName, part.server, part.toolServerTitle, args)
+      : '';
   return {
     part,
     index,
     kind,
     label,
+    ...(activity ? { activity } : {}),
     phase,
     inProgress,
     failed,
@@ -263,6 +281,84 @@ function classifyCall<P extends ToolCallLike>(
     denied,
     cancelled,
   };
+}
+
+const SERVER_ACTIVITY = 'server:';
+
+function otherActivity(
+  toolName: string,
+  server: unknown,
+  serverTitle: unknown,
+  args: unknown,
+): string {
+  const builtin = engineToolActivityOf(toolName, server, args);
+  if (builtin) return builtin;
+  const label = toolCallServerLabel(toolName, server, serverTitle);
+  return label ? `${SERVER_ACTIVITY}${label}` : '';
+}
+
+/** One `other` activity's segment: an engine activity or another server. */
+function activityPhrase(
+  activity: string,
+  tense: 'done' | 'pending',
+  count: number,
+): string {
+  if (activity.startsWith(SERVER_ACTIVITY)) {
+    const server = activity.slice(SERVER_ACTIVITY.length);
+    if (tense === 'pending')
+      return plural(count, `${server} call`, `${server} calls`);
+    return count === 1 ? `Used ${server}` : `Used ${server} ${count} times`;
+  }
+  const summary =
+    ENGINE_ACTIVITY_SUMMARY[activity as keyof typeof ENGINE_ACTIVITY_SUMMARY];
+  return summary ? summary[tense](count) : KIND_PHRASES.other[tense](count);
+}
+
+/** Engine activities in their fixed order, then servers by name: stable
+ * output, never call order. */
+function activityRank(activity: string): [number, string] {
+  const order = (ENGINE_ACTIVITY_ORDER as readonly string[]).indexOf(activity);
+  return order >= 0
+    ? [order, '']
+    : [ENGINE_ACTIVITY_ORDER.length, activity.toLowerCase()];
+}
+
+/** The `other` kind's segments: each named activity, then the rest as
+ * "tools". */
+function otherSegments(
+  calls: ClassifiedToolCall[],
+  tense: 'done' | 'pending',
+): { phrase: string; tense: 'done' | 'pending' }[] {
+  const byActivity = new Map<string, ClassifiedToolCall[]>();
+  for (const call of calls) {
+    const key = call.activity ?? '';
+    byActivity.set(key, [...(byActivity.get(key) ?? []), call]);
+  }
+  const named = [...byActivity.keys()].filter(Boolean).sort((a, b) => {
+    const [ra, na] = activityRank(a);
+    const [rb, nb] = activityRank(b);
+    return ra - rb || na.localeCompare(nb);
+  });
+  const segmentTense = (group: ClassifiedToolCall[]) =>
+    // A failed call of an unknown tool claims no change (see below).
+    tense === 'done' && group.every((call) => call.failed) ? 'pending' : tense;
+  const segments = named.map((activity) => {
+    const group = byActivity.get(activity)!;
+    const groupTense = segmentTense(group);
+    return {
+      phrase: activityPhrase(activity, groupTense, group.length),
+      tense: groupTense,
+    };
+  });
+  const rest = byActivity.get('');
+  if (rest) {
+    const restTense = segmentTense(rest);
+    segments.push({
+      phrase: KIND_PHRASES.other[restTense](rest.length),
+      tense: restTense,
+    });
+  }
+  return segments;
 }
 
 type CallBucket =
@@ -316,9 +412,23 @@ function summarizeCalls(
   // the noun inventory, and the progress count says how far along it is.
   const tense = pending || inProgress ? 'pending' : 'done';
   const segments: string[] = [];
+  const push = (phrase: string, phraseTense: 'done' | 'pending') =>
+    segments.push(
+      segments.length === 0 || phraseTense === 'pending'
+        ? phrase
+        : `${phrase[0]!.toLowerCase()}${phrase.slice(1)}`,
+    );
   for (const kind of KIND_ORDER) {
     const count = counts.get(kind) ?? 0;
     if (count === 0) continue;
+    if (kind === 'other') {
+      for (const segment of otherSegments(
+        calls.filter((call) => call.kind === 'other'),
+        tense,
+      ))
+        push(segment.phrase, segment.tense);
+      continue;
+    }
     // station#1569 (item 3): a batch that includes an unresolved OR proposed
     // call cannot take past or progressive tense — both claim work the
     // expanded rows refuse. It takes the noun inventory; the count badges
@@ -336,12 +446,7 @@ function summarizeCalls(
       failures.get(kind) === count
         ? 'pending'
         : tense;
-    const phrase = KIND_PHRASES[kind][kindTense](count);
-    segments.push(
-      segments.length === 0 || kindTense === 'pending'
-        ? phrase
-        : `${phrase[0]!.toLowerCase()}${phrase.slice(1)}`,
-    );
+    push(KIND_PHRASES[kind][kindTense](count), kindTense);
   }
 
   return segments.join(', ');

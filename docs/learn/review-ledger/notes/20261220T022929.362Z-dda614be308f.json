@@ -1,0 +1,7 @@
+{
+  "revision": "68455bfd31f50cf020c7f063c405f299ca52e885",
+
+  "notes": [
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The shared-task-document capture remains this branch's Plan Brief frame. Task room acceptance claims are unchanged.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","docs/learn/media.json#/captures/1"]}
+  ]
+}

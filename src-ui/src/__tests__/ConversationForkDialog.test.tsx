@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ConversationForkDialog } from '../components/chat-dock/ConversationForkDialog';
 import type { AgentData } from '../contexts/AgentsContext';
@@ -101,16 +101,29 @@ function renderFork(
   return { onFork, onClose };
 }
 
-const radio = (name: string) =>
-  screen.getByRole('radio', { name: new RegExp(name) }) as HTMLInputElement;
+const picker = () => screen.getByRole('dialog', { name: 'Agent & model' });
+const openPicker = () =>
+  fireEvent.click(screen.getByRole('button', { name: /^Agent & model:/ }));
+const closePicker = () => fireEvent.keyDown(picker(), { key: 'Escape' });
 
 describe('ConversationForkDialog', () => {
   test('lists only chat-ready Agents, source first and preselected on its turn model', () => {
     const { onFork } = renderFork();
-    const radios = screen.getAllByRole('radio') as HTMLInputElement[];
-    expect(radios.map((input) => input.value)).toEqual(['codex', 'claude']);
-    expect(radio('Codex reviewer').checked).toBe(true);
-    expect(screen.getByRole('button', { name: /^Model GPT-6$/ })).toBeTruthy();
+    openPicker();
+    const rail = within(
+      within(picker()).getByRole('navigation', { name: 'Agents' }),
+    );
+    expect(rail.getAllByRole('button', { pressed: true })).toEqual([
+      rail.getByRole('button', { name: 'Codex reviewer' }),
+    ]);
+    expect(rail.getByRole('button', { name: 'Claude' })).toBeTruthy();
+    expect(rail.queryByRole('button', { name: /offline/i })).toBeNull();
+    expect(
+      within(picker())
+        .getByRole('button', { name: /^GPT-6$/ })
+        .getAttribute('aria-current'),
+    ).toBe('true');
+    closePicker();
     fireEvent.click(
       screen.getByRole('button', { name: 'Fork with Codex reviewer' }),
     );
@@ -125,8 +138,12 @@ describe('ConversationForkDialog', () => {
 
   test('forks to another Agent on that Agent’s default model', () => {
     const { onFork } = renderFork();
-    fireEvent.click(radio('Claude'));
-    expect(screen.getByRole('button', { name: /^Model Sonnet$/ })).toBeTruthy();
+    openPicker();
+    fireEvent.click(within(picker()).getByRole('button', { name: /^Claude$/ }));
+    fireEvent.keyDown(
+      within(picker()).getByRole('button', { name: /^Sonnet$/ }),
+      { key: 'Enter' },
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Fork with Claude' }));
     expect(onFork.mock.calls[0][0].slug).toBe('claude');
     expect(onFork.mock.calls[0][1].modelOverride).toBe('sonnet');
@@ -134,7 +151,11 @@ describe('ConversationForkDialog', () => {
 
   test('a source model the Agent no longer offers settles on its default', () => {
     renderFork({ sourceModel: 'retired-model' });
-    expect(screen.getByRole('button', { name: /^Model GPT-5$/ })).toBeTruthy();
+    expect(
+      screen.getByRole('button', {
+        name: 'Agent & model: Codex reviewer, GPT-5',
+      }),
+    ).toBeTruthy();
   });
 
   test('pending blocks a second fork but Cancel stays available to abort it', () => {

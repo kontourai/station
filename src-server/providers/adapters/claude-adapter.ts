@@ -45,10 +45,7 @@ import {
   SESSION_CAPABILITY_DELIVERY_METADATA_KEY,
   SYSTEM_PROMPT_CAPABILITY_ID,
 } from '@kontourai/station-contracts/provider';
-import {
-  AGENT_STATION_TOOLS_UNAVAILABLE_CODE,
-  CONFINED_NETWORK_DENIED_CODE,
-} from '@kontourai/station-contracts/provider-failure';
+import { CONFINED_NETWORK_DENIED_CODE } from '@kontourai/station-contracts/provider-failure';
 import type {
   ProviderRuntimeEvent as CanonicalRuntimeEvent,
   ProviderRuntimeErrorEvent,
@@ -362,7 +359,25 @@ type PendingRequest = {
   /** #3390: the form an `AskUserQuestion` opened, answered with content. */
   inputRequest?: InputRequestForm;
   eventId: string;
+  /**
+   * #4057: the stamped send's turn the request opened in, when it names one.
+   * Its `request.resolved` keeps it, so the execution coordinator credits
+   * the resolution to that turn and the stall watch resumes it.
+   */
+  origin?: { turnId: string; invocationId: string };
 };
+
+/** #4057: the stamped send running `turnId`, when Station's send opened it. */
+function claudeTurnOrigin(
+  record: Pick<ClaudeSessionRecord, 'sdkTurns'>,
+  turnId: string,
+): { turnId: string; invocationId: string } | undefined {
+  const running = record.sdkTurns?.running;
+  const invocationId = running?.startEvent?.invocationId;
+  return running?.turnId === turnId && invocationId !== undefined
+    ? { turnId, invocationId }
+    : undefined;
+}
 
 type ClaudeAgentSdk = typeof import('@anthropic-ai/claude-agent-sdk');
 let claudeAgentSdk: Promise<ClaudeAgentSdk> | undefined;
@@ -608,6 +623,48 @@ function compareClaudeCodeVersions(left: string, right: string): number {
     if (difference !== 0) return difference;
   }
   return 0;
+}
+
+/**
+ * The first Claude Code whose CLI takes `--thinking-display`. Found by
+ * searching the published builds: 2.1.92 has no such option and 2.1.94 has
+ * it. An older program exits on an unknown option, so Station passes the flag
+ * only to a launch whose version it knows reaches this one.
+ */
+const CLAUDE_THINKING_DISPLAY_MIN_VERSION = '2.1.94';
+
+/**
+ * The extra CLI arguments that ask Claude Code to send a summary of its
+ * thinking. Left alone, current releases report `thinking_display: "updates"`
+ * and stream thinking blocks with no text, so a chat could show no reasoning
+ * at all. `summarized` streams `thinking_delta` text, which the event
+ * projection already turns into `content.reasoning-delta`.
+ *
+ * It goes through `extraArgs`, not `thinking.display`, so a session that
+ * leaves thinking to the engine keeps the engine's own thinking type and a
+ * session started with thinking off still has a display mode if thinking is
+ * turned on mid-session: the SDK keeps the session-start display, and drops
+ * `thinking.display` entirely when the type is `disabled`.
+ */
+function claudeThinkingDisplayArgs(
+  launchVersion: string | null | undefined,
+): Record<string, string> | undefined {
+  if (!launchVersion) return undefined;
+  const order = compareClaudeCodeVersions(
+    launchVersion,
+    CLAUDE_THINKING_DISPLAY_MIN_VERSION,
+  );
+  // NaN (a version this cannot read) is not ">= 0", so it gets no flag.
+  return order >= 0 ? { 'thinking-display': 'summarized' } : undefined;
+}
+
+/** The version of the Claude Code a resolution launches, when known. */
+function launchedClaudeVersion(
+  resolution: ClaudeExecutableResolution,
+): string | null {
+  return resolution.launch === 'installed'
+    ? resolution.installedVersion
+    : resolution.bundledVersion;
 }
 
 /** Which Claude Code Station will actually launch. */
@@ -911,8 +968,6 @@ type ClaudeSessionRecord = {
   coordinatorControlState?: 'pending' | 'ready' | 'uncertain';
   coordinatorControlExpected?: readonly string[];
   coordinatorControlGeneration?: number;
-  /** Station tools from chat: a failed live add is not retried in this Session. */
-  agentStationControlState?: 'adding' | 'failed';
   coordinatorKnowledgeGeneration?: number;
   stationControlBuiltin: boolean;
   /** #4769: the start's plan restricted the network. */
@@ -1333,13 +1388,6 @@ export interface ClaudeAdapterOptions {
   coordinatorGenerationForSession?: (threadId: string) => number;
   /** Re-resolve the designated Agent's selected, canonical Station Control server. */
   resolveCoordinatorStationControl?: (
-    threadId: string,
-  ) => Promise<ResolvedAgentToolServer | undefined>;
-  /**
-   * Station tools from chat: the Station Control server a person's running
-   * Session should gain because its Agent now attaches it, or undefined.
-   */
-  resolveAgentStationControl?: (
     threadId: string,
   ) => Promise<ResolvedAgentToolServer | undefined>;
   /** Separate, designation-scoped in-process credential for a live refresh. */
@@ -2033,9 +2081,10 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       const artifactsEnv = await this.resolveArtifactsEnv();
       const preToolPolicy = await this.resolvePreToolPolicy(input);
       const oauthTokens = await this.options.resolveMcpOAuth?.(input);
-      const claudeExecutable = launchedClaudeExecutable(
-        await this.resolveClaudeExecutable(connectionLaunch),
-      );
+      const executableResolution =
+        await this.resolveClaudeExecutable(connectionLaunch);
+      const claudeExecutable = launchedClaudeExecutable(executableResolution);
+      const claudeLaunchVersion = launchedClaudeVersion(executableResolution);
       const usageAccountKey = resolvedHome
         ? usageCredentialAccountKey(this.provider, resolvedHome.profileRef)
         : undefined;
@@ -2062,6 +2111,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           oauthTokens,
           artifactsEnv,
           stationDocs,
+          claudeLaunchVersion,
         );
       }
       const seatbelt = await this.prepareSeatbeltStart(input, plan, {
@@ -2088,6 +2138,8 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         await this.options.resolvePluginGateways?.(input),
         oauthTokens,
         artifactsEnv,
+        undefined,
+        claudeLaunchVersion,
       );
     } catch (error) {
       this.options.revokeStationControlCallerToken?.(input.threadId);
@@ -2518,9 +2570,10 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       const artifactsEnv = await this.resolveArtifactsEnv();
       const preToolPolicy = await this.resolvePreToolPolicy(input);
       const oauthTokens = await this.options.resolveMcpOAuth?.(input);
-      const claudeExecutable = launchedClaudeExecutable(
-        await this.resolveClaudeExecutable(connectionLaunch),
-      );
+      const executableResolution =
+        await this.resolveClaudeExecutable(connectionLaunch);
+      const claudeExecutable = launchedClaudeExecutable(executableResolution);
+      const claudeLaunchVersion = launchedClaudeVersion(executableResolution);
       return await this.startTrackedSession(
         sdk,
         { ...input, resumeCursor, persistSession: true },
@@ -2538,6 +2591,8 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         await this.options.resolvePluginGateways?.(input),
         oauthTokens,
         artifactsEnv,
+        undefined,
+        claudeLaunchVersion,
       );
     } catch (error) {
       // With lifecycle reporting, the durable owner has the child cursor (or
@@ -2664,6 +2719,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     oauthTokens?: ReadonlyMap<string, string>,
     artifactsEnv: ClaudeArtifactsSpawnEnv = claudeArtifactsSpawnEnv(false),
     stationDocs?: ClaudeSessionRecord['stationDocs'],
+    claudeLaunchVersion?: string | null,
   ): ProviderSession | Promise<ProviderSession> {
     const restriction = sessionToolRestriction(input.threadId);
     const now = new Date().toISOString();
@@ -2800,6 +2856,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           permissionMode === 'bypassPermissions',
         sessionTmpDir,
         artifactsEnv,
+        claudeLaunchVersion,
       );
       configuredClaudeEndpoint = hasConfiguredClaudeEndpoint(
         options.env,
@@ -3240,12 +3297,6 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     if (this.options.isCoordinatorSession?.(input.threadId)) {
       await this.ensureCoordinatorControl(record);
       this.refuseSendWhileTurnOwed(record);
-    } else if (
-      this.options.resolveAgentStationControl &&
-      !record.mcpServers['station-control']
-    ) {
-      await this.ensureAgentStationControl(record);
-      this.refuseSendWhileTurnOwed(record);
     }
     return this.dispatchTurn(record, input, crypto.randomUUID());
   }
@@ -3387,114 +3438,6 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       throw refuse();
     if (!this.options.isCoordinatorSession?.(threadId)) throw refuse();
     record.coordinatorControlState = 'ready';
-    this.publishStationControlDelivered(record);
-  }
-
-  /**
-   * Station tools from chat: before a turn, a person's Session whose Agent
-   * now attaches Station Control gains it in place, through the same SDK
-   * server swap the coordinator refresh uses and the same per-Session
-   * credential a start creates. Unlike the coordinator, this never refuses the
-   * send: a live add that cannot be confirmed leaves the Session as it was,
-   * says so once, and is not tried again; a new chat starts with the tools.
-   */
-  private async ensureAgentStationControl(
-    record: ClaudeSessionRecord,
-  ): Promise<void> {
-    const threadId = record.session.threadId;
-    const resolve = this.options.resolveAgentStationControl;
-    if (
-      !resolve ||
-      record.agentStationControlState ||
-      record.mcpServers['station-control']
-    )
-      return;
-    if (
-      typeof record.query.setMcpServers !== 'function' ||
-      typeof record.query.mcpServerStatus !== 'function'
-    )
-      return;
-    let control: ResolvedAgentToolServer | undefined;
-    try {
-      control = await coordinatorMcpDeadline(resolve(threadId));
-    } catch {
-      return;
-    }
-    if (
-      !control ||
-      builtinStationApiServerId(control.id, toPassthroughToolDef(control)) !==
-        'station-control' ||
-      record.mcpServers['station-control'] ||
-      record.agentStationControlState
-    )
-      return;
-    // Fence concurrent turns before the first SDK request.
-    record.agentStationControlState = 'adding';
-    const fail = () => {
-      record.agentStationControlState = 'failed';
-      this.publish({
-        eventId: crypto.randomUUID(),
-        provider: this.provider,
-        threadId,
-        createdAt: new Date().toISOString(),
-        method: 'runtime.warning',
-        severity: 'warning',
-        code: AGENT_STATION_TOOLS_UNAVAILABLE_CODE,
-        message:
-          'Station could not add Station tools to this chat. A new chat with this Agent starts with them.',
-      });
-    };
-    try {
-      const existing = await coordinatorMcpDeadline(
-        record.query.mcpServerStatus(),
-      );
-      // A same-named server from another configuration source is not ours.
-      if (existing.some((entry) => entry.name === 'station-control'))
-        return fail();
-      const agentSelected = control.disabledTools?.length
-        ? (control.allowedTools ?? control.toolNames ?? []).filter(
-            (name) => !control.disabledTools!.includes(name),
-          )
-        : control.allowedTools;
-      // #4769: as at the start, a restricted session keeps its narrow set.
-      const selected = record.networkRestricted
-        ? restrictedNetworkStationControlTools(agentSelected)
-        : agentSelected;
-      const instance = this.options.createInProcessStationControl?.(
-        threadId,
-        record.tenantExecutionContext,
-        selected,
-      );
-      if (!instance) return fail();
-      const next = {
-        ...record.mcpServers,
-        'station-control': {
-          type: 'sdk' as const,
-          name: 'station-control',
-          instance: instance as never,
-        },
-      };
-      const result = await coordinatorMcpDeadline(
-        record.query.setMcpServers(next),
-      );
-      if (
-        Object.keys(result.errors).length ||
-        result.removed.length ||
-        !result.added.includes('station-control')
-      )
-        return fail();
-      record.mcpServers = next;
-      record.stationControlBuiltin = true;
-      const status = await coordinatorMcpDeadline(
-        record.query.mcpServerStatus(),
-      );
-      const server = status.find((entry) => entry.name === 'station-control');
-      if (server?.source !== 'sdk' || server.status !== 'connected')
-        return fail();
-    } catch {
-      return fail();
-    }
-    record.agentStationControlState = undefined;
     this.publishStationControlDelivered(record);
   }
 
@@ -3857,6 +3800,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       provider: this.provider,
       threadId,
       createdAt: new Date().toISOString(),
+      ...pending.origin,
       requestId,
       method: 'request.resolved',
       status: 'cancelled',
@@ -4253,6 +4197,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       provider: this.provider,
       threadId,
       createdAt: new Date().toISOString(),
+      ...pending.origin,
       requestId,
       method: 'request.resolved',
       status:
@@ -5152,6 +5097,8 @@ export class ClaudeAdapter implements ProviderAdapterShape {
      */
     sessionTmpDir?: string,
     artifactsEnv: ClaudeArtifactsSpawnEnv = claudeArtifactsSpawnEnv(false),
+    /** The launched Claude Code's version, which decides `extraArgs`. */
+    claudeLaunchVersion?: string | null,
   ): Options {
     const modelOptions = claudeAppliedModelOptions(input.modelOptions);
     // AGENTS.md beside CLAUDE.md, unless the user chose otherwise in the
@@ -5391,7 +5338,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       // TMPDIR must be final: both augmentedEnv and appHomeEnv can contain a
       // caller/ambient value, but every Claude SDK spawn must use Station's
       // reaped engine-spawn directory (archive#1908), or the session's own
-      // Station-owned one when the chat-host-images preview gives it one
+      // Station-owned one when Chat images from the host gives it one
       // (`session-tmpdir.ts`). Seatbelt confinement replaces it again with
       // its per-launch directory.
       //
@@ -5640,19 +5587,26 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         }
         const requestId = crypto.randomUUID();
         const eventId = crypto.randomUUID();
+        // #3071: names the turn only for a request the turn ITSELF is
+        // waiting on (the main thread's). A turn's abort settles the
+        // requests that name it, for every reader of the log. A subagent's
+        // request names no turn: a background subagent can outlive the
+        // turn, a stop included, so the turn's abort must not close it.
+        const requestTurnId =
+          !options.agentID && record.activeTurnId
+            ? record.activeTurnId
+            : undefined;
+        // #4057: and the send's invocation with it (as `publish` stamps).
+        const origin =
+          requestTurnId === undefined
+            ? undefined
+            : claudeTurnOrigin(record, requestTurnId);
         this.publish({
           eventId,
           provider: this.provider,
           threadId: input.threadId,
           createdAt: new Date().toISOString(),
-          // #3071: names the turn only for a request the turn ITSELF is
-          // waiting on (the main thread's). A turn's abort settles the
-          // requests that name it, for every reader of the log. A subagent's
-          // request names no turn: a background subagent can outlive the
-          // turn, a stop included, so the turn's abort must not close it.
-          ...(!options.agentID && record.activeTurnId
-            ? { turnId: record.activeTurnId }
-            : {}),
+          ...(requestTurnId !== undefined ? { turnId: requestTurnId } : {}),
           requestId,
           method: 'request.opened',
           requestType: 'approval',
@@ -5716,6 +5670,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
             ...(ruleGrant ? { ruleGrant } : {}),
             eventId,
             ...(inputRequest ? { inputRequest } : {}),
+            ...(origin ? { origin } : {}),
           });
           // #2316: the SDK aborts this callback when the call it gates is
           // abandoned; the request is then settled, never left answerable.
@@ -5965,6 +5920,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           : modelOptions.thinking === true
             ? { type: 'adaptive' }
             : undefined,
+      extraArgs: claudeThinkingDisplayArgs(claudeLaunchVersion),
       effort: modelOptions.effort,
       settings:
         modelOptions.fastMode !== undefined ||
@@ -6383,13 +6339,31 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     });
   }
 
-  private publish(event: CanonicalRuntimeEvent): void {
+  private publish(incoming: CanonicalRuntimeEvent): void {
+    const event = this.stampTurnOrigin(incoming);
     if (event.method === 'session.exited')
       this.options.revokeStationControlCallerToken?.(event.threadId);
     // chat-host-images: which launch this exit ends, taken now (see
     // `stampLaunchExit`).
     stampLaunchExit(event);
     this.events.push(event);
+  }
+
+  /**
+   * #4057: an event that names the turn a stamped send opened carries that
+   * send's invocation, as the other adapters' origin spread does. The
+   * execution coordinator credits an event to a stamped turn only when it
+   * names the invocation, so without it the turn's tool calls, content and
+   * permission waits are invisible to the turn-stall watch. An event naming
+   * another turn (a tool call that outlived its turn) or no turn is left as
+   * it is, so it is never credited to the running send.
+   */
+  private stampTurnOrigin(event: CanonicalRuntimeEvent): CanonicalRuntimeEvent {
+    if (event.invocationId !== undefined || event.turnId === undefined)
+      return event;
+    const record = this.sessions.get(event.threadId);
+    const origin = record && claudeTurnOrigin(record, event.turnId);
+    return origin ? { ...event, invocationId: origin.invocationId } : event;
   }
 
   private requireSession(threadId: string): ClaudeSessionRecord {

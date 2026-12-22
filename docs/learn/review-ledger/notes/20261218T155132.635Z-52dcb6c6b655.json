@@ -1,0 +1,33 @@
+{
+  "revision": "b022229d6c9db11a8d21e88da884531bc2402519",
+
+  "notes": [
+    {"path":"docs/adr/0013-bind-agent-extensions-to-the-declared-mechanism-not-method-names.md","note":"ACP adapter applies an advertised engine mode to a live session; the harness alignment claims are unaffected","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"ACP adapter applies an advertised engine mode to a live session; the harness alignment claims are unaffected","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/design/acp-chat-architecture.md","note":"ACP adapter applies an advertised engine mode to a live session; the harness alignment claims are unaffected","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"ACP adapter applies an advertised engine mode to a live session; the harness alignment claims are unaffected","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"ACP adapter applies an advertised engine mode to a live session; the harness alignment claims are unaffected","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"ACP adapter applies an advertised engine mode to a live session; the harness alignment claims are unaffected","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"ACP adapter applies an advertised engine mode to a live session; the harness alignment claims are unaffected","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"ACP adapter applies an advertised engine mode to a live session; the harness alignment claims are unaffected","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/api.md","note":"ACP adapter applies an advertised engine mode to a live session; the harness alignment claims are unaffected","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"ACP adapter applies an advertised engine mode to a live session; the harness alignment claims are unaffected","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"ACP adapter applies an advertised engine mode to a live session; the harness alignment claims are unaffected","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"ACP adapter applies an advertised engine mode to a live session; the harness alignment claims are unaffected","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"ACP adapter applies an advertised engine mode to a live session; the harness alignment claims are unaffected","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"ACP adapter applies an advertised engine mode to a live session; the harness alignment claims are unaffected","inputs":["src-server/providers/adapters/acp-adapter.ts"]}
+  ]
+}

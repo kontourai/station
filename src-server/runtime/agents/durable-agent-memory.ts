@@ -3,7 +3,7 @@ import {
   type AgentTurnLease,
   currentAgentTurn,
 } from '@kontourai/agent-runtime';
-import type { StorageAdapter } from '@voltagent/core';
+import type { ConversationMemoryStorage } from '../../domain/conversation-memory-storage.js';
 import type { IMemory } from '../types.js';
 
 const authored = new WeakMap<
@@ -199,7 +199,9 @@ export async function flushDurableAgentMemory(
 }
 
 /** Adapt the framework store to Station's smaller memory contract explicitly. */
-export function durableStationMemory(storage: StorageAdapter): IMemory {
+export function durableStationMemory(
+  storage: ConversationMemoryStorage,
+): IMemory {
   const memory = durableAgentMemory(storage);
   return {
     getConversation: (id) => memory.getConversation(id),

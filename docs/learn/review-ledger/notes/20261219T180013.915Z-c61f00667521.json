@@ -1,0 +1,7 @@
+{
+  "revision": "2057b44f30b07e07481df3675ee6465920f95cb8",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"answer-quotes adds the citation kind, anchor expansion to [quote N] links plus a tag-safe <station_citations> block, bounding and v1 migration; legacy #station-quote parsing kept. Citing pages updated where they describe the serializer.","inputs":["src-ui/src/utils/answer-quotes.ts"]}
+  ]
+}

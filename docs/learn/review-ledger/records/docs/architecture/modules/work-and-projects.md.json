@@ -1,0 +1,133 @@
+{
+  "path": "docs/architecture/modules/work-and-projects.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "The work and projects subsystem map describes Project storage transactions, portable Project identity, the Project Library, working configuration, Starter Work, the Task Basis collection, Task dispatch and the Task graph, session directory resolution, Project tool defaults, Task review threads and Setup Bundles. Every section was read against its primary source, the named composition points and the named test files by source inspection.",
+
+  "limits": "No test, build, generator or running Station was used, so the review does not establish that the named tests pass or that live provider, tracker, device, browser capture or hosted behavior matches. Long caller chains in the session directory, Basis execution seam, device automation and pull request feedback paragraphs were confirmed at their owning files and constants rather than traced through every call site.",
+
+  "sources": [
+    "src-server/domain/project-file-transactions.ts",
+
+    "src-server/domain/project-document-transactions.ts",
+
+    "src-server/domain/file-storage-adapter.ts",
+
+    "src-server/domain/__tests__/project-file-transactions.process.test.ts",
+
+    "src-server/domain/__tests__/file-storage-schemas.test.ts",
+
+    "src-server/services/knowledge/__tests__/knowledge-document-transactions.process.test.ts",
+
+    "src-server/routes/projects/projects.ts",
+
+    "src-server/services/projects/project-identity-service.ts",
+
+    "src-server/routes/projects/project-identity-routes.ts",
+
+    "src-server/services/projects/__tests__/project-identity-service.test.ts",
+
+    "packages/sdk/src/__tests__/client-project-identity.test.ts",
+
+    "src-server/services/projects/operator-setup-service.ts",
+
+    "src-server/routes/projects/operator-setup-routes.ts",
+
+    "src-server/utils/process-group-exec.ts",
+
+    "src-server/routes/projects/project-library-routes.ts",
+
+    "src-server/runtime/routes/runtime-project-library.ts",
+
+    "src-server/services/projects/project-working-configuration.ts",
+
+    "src-server/runtime/project-working-configuration-runtime.ts",
+
+    "src-server/services/projects/task-brief-source.ts",
+
+    "src-server/services/starter-work/starter-registry.ts",
+
+    "src-server/services/starter-work/starter-work-module.ts",
+
+    "src-server/routes/starter-work.ts",
+
+    "src-server/routes/__tests__/starter-work.routes.test.ts",
+
+    "packages/basis-pane/src/task-basis-collection-view.ts",
+
+    "packages/contracts/src/task-basis-mcp.ts",
+
+    "src-server/services/projects/task-basis-module.ts",
+
+    "src-server/services/projects/task-basis-app-read-module.ts",
+
+    "src-server/services/projects/task-dispatcher.ts",
+
+    "src-server/services/projects/task-graph-service.ts",
+
+    "src-server/services/projects/task-dispatch-composition.ts",
+
+    "src-server/services/projects/__tests__/task-dispatcher.test.ts",
+
+    "src-server/services/projects/__tests__/task-graph-cache.test.ts",
+
+    "src-server/runtime/bootstrap/station-runtime.ts",
+
+    "src-server/runtime/routes/task-inbox-projection.ts",
+
+    "src-server/runtime/routes/task-relationship-authority.ts",
+
+    "src-server/routes/orchestration/tasks.ts",
+
+    "src-server/routes/orchestration/__tests__/task-proposal-acceptance.test.ts",
+
+    "src-server/services/projects/task-close-out.ts",
+
+    "src-server/services/pull-requests/pull-request-identity-read.ts",
+
+    "src-server/services/orchestration/conversation-settle-when-merged.ts",
+
+    "src-server/runtime/native-output-declaration.ts",
+
+    "packages/contracts/src/task-overview.ts",
+
+    "src-server/services/work-item-providers/work-item-task-brief.ts",
+
+    "src-server/services/work-item-providers/github-work-item-observer.ts",
+
+    "src-server/services/work-item-providers/task-follow-up-poller.ts",
+
+    "src-server/runtime/routes/runtime-pull-request-feedback.ts",
+
+    "src-server/services/orchestration/task-question-wake.ts",
+
+    "src-server/services/projects/project-session-directory.ts",
+
+    "src-server/services/projects/project-tools.ts",
+
+    "src-server/services/projects/task-review-module.ts",
+
+    "src-server/services/orchestration/task-review-send.ts",
+
+    "src-server/services/orchestration/__tests__/task-review-send.test.ts",
+
+    "src-server/domain/migrations/023-task-review.ts",
+
+    "src-server/tools/station-control-policy.ts",
+
+    "packages/contracts/src/task-review.ts",
+
+    "src-server/services/setup-bundle/setup-bundle-service.ts",
+
+    "src-server/services/setup-bundle/setup-bundle-content.ts",
+
+    "src-server/runtime/routes/setup-bundle-routes.ts",
+
+    "src-server/runtime/routes/__tests__/setup-bundle.routes.test.ts"
+  ],
+
+  "checks": []
+}

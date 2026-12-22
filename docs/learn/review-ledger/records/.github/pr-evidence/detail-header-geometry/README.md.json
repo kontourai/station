@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/detail-header-geometry/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Browser measurements of the DetailHeader component for #1678, #1689 and #1699: a table of how many action groups share the title row before and after the stylesheet change, and a 36-cell sweep of mounted product views at 900, 1000 and 1100 pixels. Added on 2026-11-18 by commit 72e1015db7 (PR #5202, fix(ui): let detail header content determine wrapping).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The measurements are the note's own record. They were taken with synthetic titles and existing fixtures.",
+
+  "sources": [],
+
+  "checks": []
+}

@@ -140,11 +140,20 @@ test.each([390, 1440])(
         await choice.waitFor();
         await capture(theme);
         if (phone)
-          for (const target of [choice.locator('..'), button('Next')])
+          for (const target of [choice, button('Next')])
             expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(
               44,
             );
-        await choice.check();
+        if (phone) {
+          await choice.tap();
+        } else {
+          await page.getByRole('radio', { name: /Everyone with/ }).focus();
+          await page.keyboard.press('ArrowDown');
+          expect(
+            await choice.evaluate((el) => el === document.activeElement),
+          ).toBe(true);
+        }
+        expect(await choice.isChecked()).toBe(true);
         await button('Next').click();
         const text = page.getByRole('textbox');
         for (const size of [90, 125]) {

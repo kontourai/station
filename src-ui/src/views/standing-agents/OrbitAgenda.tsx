@@ -3,8 +3,7 @@ import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { runInstant } from '../../utils/runTime';
-import { OrbitPatch } from './OrbitPatch';
-import { patchVariant } from './OrbitSetup';
+import { OrbitPatch, patchVariant } from './OrbitPatch';
 import { useOrbitAgenda } from './useStandingAgents';
 
 export function OrbitAgenda({

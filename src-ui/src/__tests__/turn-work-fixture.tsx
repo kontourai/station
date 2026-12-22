@@ -66,7 +66,7 @@ export async function workFixture(width: number, theme: 'dark' | 'light') {
         <ChatMessageList activeSession={{...session,messages:messages.filter(m=>loaded.has(m.id))}}
           readerHistory={reader.settled&&!reader.loading&&!reader.revalidating&&!reader.catchingUp?'ready':'waiting'}
           readerPositionKey={reader.readerPositionKey} approvalEvents={reader.events} approvalEventsSettled={reader.settled}
-          fontSize={14} showReasoning={false} showToolDetails={false}
+          fontSize={14} showReasoning={false}
           hasOlderMessages={reader.hasMore} historyLoading={reader.loading} onLoadOlder={reader.loadOlder}/>
       </>;
     }
@@ -89,7 +89,7 @@ export async function workFixture(width: number, theme: 'dark' | 'light') {
         <SessionReaderBindingProvider binding={{apiBase:scope.apiBase}} work={tab==='work'?{conversationId:'chat',sessionId:'second',requestScope:scope,inline,close}:undefined}>
         <div style={{display:'flex',height:'100dvh'}}>
         {mode!=='left'&&<div data-mode={mode} className="chat-dock__body" style={{position:'relative',flex:1,minWidth:0,height:'100dvh',display:'flex',flexDirection:'column'}}>
-          {mode==='paged'?<PagedReader/>:<ChatMessageList activeSession={{...session,messages:messages.slice(0,count).map((m,i)=>i===165?{...m,content:m.content+tail,answerEligible:mode==='review'}:m)}} readerHistory="ready" readerPositionKey="reader-one" approvalEvents={mode==='review'?[...events.slice(0,count),...operations]:events.slice(0,count)} approvalEventsSettled={true} fontSize={14} showReasoning={false} showToolDetails={false} hasOlderMessages={true}/>}
+          {mode==='paged'?<PagedReader/>:<ChatMessageList activeSession={{...session,messages:messages.slice(0,count).map((m,i)=>i===165?{...m,content:m.content+tail,answerEligible:mode==='review'}:m)}} readerHistory="ready" readerPositionKey="reader-one" approvalEvents={mode==='review'?[...events.slice(0,count),...operations]:events.slice(0,count)} approvalEventsSettled={true} fontSize={14} showReasoning={false} hasOlderMessages={true}/>}
         </div>}
         {tab&&<ChatInspectorPanel id="work-panel" tab={tab} onSelect={setTab} chatWorkspace canOpenWork details={{}} data={{apiBase:scope.apiBase,station,requestScope:scope,conversationId:'chat'}} onClearPatch={()=>{}} project={null} inline={inline} anchorRef={anchor} onClose={close}/>}
         </div>

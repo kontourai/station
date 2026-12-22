@@ -1,0 +1,35 @@
+{
+  "revision": "d01e65c502d915584b93199b7dd174d03527c69f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Task workspace against the module map. Its Overview still owns the Task surface. Only Tasks created by Open Factory load the rehearsal panel, which continues to use the authorized Project run list.","inputs":["docs/architecture/module-map.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Followed the Overview tab boundary and the renamed rehearsal Task test. The panel stays in Overview, disappears on Details and adds no workspace mode or navigation route.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/__tests__/TaskWorkspaceView.test.tsx","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the Factory runs section against the settings rail and deep link. The active preview, Project and current authority still gate the section. The loader preserves the authority key and does not move any setting or change its scope.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Checked the Project settings shell during lazy section loading. The rail and page remain present, with a labelled SkeletonBlock limited to the selected section and a retry on load failure.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The new test opens a renamed rehearsal Task on Overview and switches to Details. It confirms run discovery survives a rename while leaving Task Room requests, threads, dispatch and tab defaults intact.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked the Task workspace definition against its tabs. A rehearsal remains one Task with a conditional panel in Overview. The loader introduces no new Task experience or Session.","inputs":["docs/glossary.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced InputRequestCard through the shared native choices. The card retains answer kinds, custom entry, field validation and first-input focus. Its private draft and explicit submission behavior remain with the harness request.","inputs":["docs/guides/agent-configuration.md","src-ui/src/components/chat/InputRequestCard.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The Project settings test now waits for the selected Factory runs section. Knowledge store, indexing, and search interactions and their tests are untouched.","inputs":["docs/guides/knowledge.md","src-ui/src/__tests__/ProjectSettingsView.test.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Compared the Overview path and Task capability controls with the starter steps. Ordinary Tasks skip the Factory panel entirely and the Plan, Work chats, artifacts and Details actions stay in place.","inputs":["docs/guides/starter-work.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Verified the Task walkthrough still opens Overview and reaches the shared brief through Plan. Deferred rehearsal controls are specific to Factory Tasks and leave the walkthrough fixture unchanged.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the retained collaboration fixture and Task tab routing. Only Factory-created Tasks load the run UI. Room access, Conversation, work chats and the Plan editor are unchanged.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Followed the guided question renderer through InputRequestCard and DecisionChoices. It still uses the request's labels, descriptions and selection logic, including multiple answers and Other. Guided spacing, errors and first-input focus are preserved. No request identity, persistence or answer transport moved to the shared component.","inputs":["docs/reference/skill-experiences.md","src-ui/src/components/chat/InputRequestCard.css","src-ui/src/components/chat/InputRequestCard.tsx","src-ui/src/components/DecisionChoices.tsx","src-ui/src/components/DecisionChoices.css"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the Task workspace and retry boundaries. The existing workspace still owns navigation and errors, with a separate loading and retry boundary only for the rehearsal panel on Factory Tasks.","inputs":["docs/user/concepts.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the rehearsal walkthrough in Project settings and Task Overview. The panel uses Task creator and then the authorized Task identity, so renames preserve Show run while the preview is off. The same radio controls as input requests show only the gate's bound answers. Required notes still block Record answer and selecting an option sends nothing.","inputs":["docs/user/settings.md","src-ui/src/views/ProjectSettingsView.tsx","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/views/project-settings/OpenFactoryRunDetail.tsx","src-ui/src/views/project-settings/OpenFactoryRuns.css","src-ui/src/components/DecisionChoices.tsx","src-ui/src/components/DecisionChoices.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Inspected the shared brief capture on Plan. The deferred Factory panel is inside the Overview tab only, and the captured Task's Plan editor and tab layout are unchanged.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/TaskWorkspaceView.tsx"]}
+  ]
+}

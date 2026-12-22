@@ -10,6 +10,7 @@ pub(crate) const STATION_KEYRING_SERVICES: &[&str] = &[
     "io.kontourai.station.device-binding-candidate",
     "io.kontourai.station.native-enrollment-recipient",
     "io.kontourai.station.native-enrollment-journal",
+    "io.kontourai.station.host-enrollment-key",
 ];
 
 pub(crate) struct NativeSecureEntry {
@@ -120,7 +121,7 @@ mod tests {
 
     #[test]
     fn unlisted_credential_writers_are_refused_before_os_storage() {
-        assert_eq!(STATION_KEYRING_SERVICES.len(), 9);
+        assert_eq!(STATION_KEYRING_SERVICES.len(), 10);
         for service in [
             "com.example.injected-service",
             "io.kontourai.station.unregistered",

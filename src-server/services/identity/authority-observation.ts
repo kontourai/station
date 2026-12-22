@@ -24,6 +24,7 @@ import type { AuthorityObservation } from '@kontourai/station-contracts/authorit
 import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contracts/authority-observation';
 import type { DevicePrincipalBinding } from '@kontourai/station-contracts/environment-security';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
+import { runAsRequest } from '../../security/pinned-host-scope.js';
 import type { RuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import { isRuntimeRequestPrincipalCurrent } from '../../security/runtime-request-security.js';
 import type { EnvironmentSecurityService } from '../ssh/environment-security-service.js';
@@ -260,6 +261,17 @@ interface FreshCredentialFacts {
 
 /** The cheap synchronous facts, re-derived fresh on every call. */
 function readFreshCredentialFacts(
+  request: Request,
+  captured: CapturedAuthorityObservation,
+  security: AuthorityObservationSecurity,
+): FreshCredentialFacts {
+  // #6019: every lookup below is for this request's own credential.
+  return runAsRequest(request, () =>
+    freshCredentialFacts(request, captured, security),
+  );
+}
+
+function freshCredentialFacts(
   request: Request,
   captured: CapturedAuthorityObservation,
   security: AuthorityObservationSecurity,

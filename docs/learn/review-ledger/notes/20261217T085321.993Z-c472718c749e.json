@@ -1,0 +1,7 @@
+{
+  "revision": "4f2efb101d519e7aad10b57fe430766aa80eb445",
+
+  "notes": [
+    {"path":"docs/user/pull-request-guides.md","note":"The stack's 'Based on' button now numbers a GitLab base merge request with ! (Based on !16). The pull request guide makes no claim about stack wording; its guide contract, generation and read-only UI claims are unaffected.","inputs":["src-ui/src/components/coding-layout/PullRequestsPanel.tsx"]}
+  ]
+}

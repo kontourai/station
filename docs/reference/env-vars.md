@@ -9,6 +9,14 @@ the process; a shell change does not reconfigure an already running service.
 
 ## Server
 
+Station reserves its internal API and UI bootstrap tokens, the retired
+caller token, tenant authority and the four telemetry keys listed below.
+The [child environment filter](../../packages/shared/src/child-workload.ts)
+removes those names regardless of case from engine launches that use the
+server environment helper, terminal commands, interactive shells and local
+stdio tool servers. Use a separate name for the engine or tool's own key.
+Other inherited variables can still reach those processes.
+
 `STATION_SPEECH_MODEL_DIR` optionally selects a host-installed Parakeet int8
 model directory with `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`
 and `tokens.txt`. Otherwise local speech uses the consented pinned model in the
@@ -32,6 +40,7 @@ override the matching saved Station setting.
 |----------|---------|-------------|--------|
 | `PORT` | _(the channel's `serverPort` — `39140` development, `18141` stable, `38141` nightly)_ | Server listen port. When unset, `resolveRuntimePort` resolves the running channel's contract from `config/channel-ports.json` rather than any fixed number; `PORT=0` or `STATION_PORT_MODE=auto` self-allocates a contiguous block for the HTTP, terminal (`+1`), voice (`+2`), and consent (`+3`) listeners. Not to be confused with `DEFAULT_SERVER_PORT` (`3141`) in `packages/shared/src/ports.ts`, which is the historic source-checkout constant `STATION_PORT` falls back to below | `src-server/index.ts`, `src-server/runtime/bootstrap/runtime-port.ts` |
 | `STATION_HOST` | `0.0.0.0` for the server entry point; `127.0.0.1` under a [managed policy](../guides/managed-policy.md#network-exposure) without `remote` clients | Listen address. The CLI passes its resolved host to the child server. Binding an address does not bypass request authentication or browser-origin checks. Under a managed policy without `remote` clients, `localhost` binds `127.0.0.1` and any other non-loopback value refuses startup with `STATION_MANAGED_POLICY_INVALID`; `station start` refuses such a value too rather than replacing it. | `src-server/index.ts`, `packages/cli/src/commands/lifecycle.ts` |
+| `STATION_CUA_DRIVER_PATH` | _(unset — first `cua-driver` on `PATH`)_ | Absolute path of the user-installed Cua Driver for [Computer access](../guides/computer-access.md). Read from the server environment only, never from the web UI. Station refuses a file other users can change and, on Windows, a UNC path, and runs it only after Computer access is turned on. | `src-server/services/computer/computer-host.ts` |
 | `STATION_PORT_MODE` | _(unset)_ | `auto` selects a free contiguous listener block even when `PORT` is set. Other values leave `PORT`/channel resolution in control. | `src-server/runtime/bootstrap/runtime-port.ts` |
 | `STATION_SHELL_SAFE_MODE` | _(unset)_ | `1` starts the shell in [Safe mode](../guides/plugins.md#safe-mode). `station start` resolves this setting from `--safe-mode` when spawning the server. | `src-server/routes/plugins/plugins.ts`, `packages/cli/src/commands/lifecycle.ts` |
 | `STATION_CHANNEL` | `stable` for an otherwise unconfigured runtime | Runtime channel: `stable`, `nightly`, or `dev` (`development` is an alias). Source launchers establish development context; retired `beta`/`preview` and arbitrary values are rejected. Channel selects default paths and ports, not release promotion or update eligibility by itself. | `packages/shared/src/runtime-path-resolver.ts`, `config/channel-ports.json` |

@@ -68,6 +68,50 @@ describe('account entry continuation', () => {
     expect(readAccountEntryContinuation()).toEqual(selected);
   });
 
+  test('round-trips a discussion only on the exact member publication', () => {
+    const destination = {
+      projectId: 'p/a',
+      shareId: 's',
+      discussion: 'd'.repeat(64),
+    };
+    rememberSharedWork(destination);
+    expect(readAccountEntryContinuation().destination).toEqual(destination);
+    rememberSharedWork({ projectId: 'p/a', shareId: 'other' });
+    expect(window.location.hash).toBe('#project=p%2Fa&share=other');
+  });
+
+  test.each([
+    `discussion=${'d'.repeat(64)}`,
+    `project=p&discussion=${'d'.repeat(64)}`,
+    'project=p&share=s&discussion=bad',
+    `project=p&share=s&discussion=${'D'.repeat(64)}`,
+    'project=p&share=s&discussion=' +
+      'd'.repeat(64) +
+      '&discussion=' +
+      'd'.repeat(64),
+    'project=p&share=s&discussion=' +
+      'd'.repeat(64) +
+      '&invitation=' +
+      'i'.repeat(43),
+    `project=p&share=s&discussion=${'d'.repeat(64)}&token=secret`,
+    `project=p&share=s&discussion=${'d'.repeat(64)}&accepted=${'a'.repeat(64)}`,
+  ])(
+    'rejects an ambiguous discussion and clears old invitation state (%s)',
+    (fragment) => {
+      sessionStorage.setItem(
+        INVITATION_STATE_KEY,
+        JSON.stringify({ token: 'i'.repeat(43), until: Date.now() + 60_000 }),
+      );
+      window.history.replaceState(null, '', `/account#${fragment}`);
+      const flow = readAccountEntryContinuation();
+      expect(flow.invalidDiscussion).toBe(true);
+      expect(flow.destination).toBeUndefined();
+      expect(flow.invitation).toBeUndefined();
+      expect(window.location.hash).toBe('');
+      expect(sessionStorage.getItem(INVITATION_STATE_KEY)).toBeNull();
+    },
+  );
+
   test('returns to the exact accepted publication without a query or invitation token', () => {
     const destination = {
       projectId: 'project/one',

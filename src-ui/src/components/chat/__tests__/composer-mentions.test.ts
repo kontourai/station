@@ -1,16 +1,30 @@
+import {
+  conversationReferenceLinkTargets,
+  conversationReferenceUrl,
+  parseConversationReferenceIds,
+} from '@kontourai/station-contracts/conversation-reference';
 import { describe, expect, test } from 'vitest';
+import {
+  mentionQueryAt,
+  pullRequestQueryAt,
+} from '../../../lib/composerTrigger';
 import { expandComposerMentions } from '../composer-mention-wire';
 import {
   appendComposerSessionReference,
+  canonicalSessionReferenceUrl,
   composerDisplayValue,
   composerMentionWireLength,
   durableMentionAuthority,
   insertComposerMention,
-  mentionQueryAt,
+  insertComposerPullRequestReference,
+  insertComposerSessionReference,
+  MAX_PULL_REQUEST_REFERENCES,
   mentionToken,
   parseComposerMentions,
+  parseComposerPullRequestReferences,
   parseComposerSessionReferences,
   parseComposerTokens,
+  pullRequestReferenceToken,
   reconcileComposerDisplay,
   sessionReferenceBlockReason,
   sessionReferenceToken,
@@ -208,6 +222,12 @@ describe('composer file mentions', () => {
       query: 'src/com',
     });
     expect(mentionQueryAt('email@example.com', 17)).toBeNull();
+    // Mid-message, after opening punctuation, and only for the word at the caret.
+    expect(mentionQueryAt('see (@src) now', 9)).toEqual({
+      start: 5,
+      query: 'src',
+    });
+    expect(mentionQueryAt('ask @src then', 13)).toBeNull();
   });
 
   test('keeps session references as compact persisted chips and sends only a canonical link', () => {
@@ -219,7 +239,7 @@ describe('composer file mentions', () => {
     });
 
     expect(composerDisplayValue(canonical)).toBe(
-      'compare @Roadmap ](https://evil.test) notes ',
+      'compare ↗Roadmap ](https://evil.test) notes ',
     );
     expect(parseComposerSessionReferences(canonical)[0]).toEqual(
       expect.objectContaining({
@@ -238,6 +258,35 @@ describe('composer file mentions', () => {
     expect(composerMentionWireLength(canonical)).toBe(
       expandComposerMentions(canonical, undefined, 'authority-1').text?.length,
     );
+  });
+
+  test('the reference the composer sends is one the read_conversation rule recognises (#5900)', () => {
+    const canonical = appendComposerSessionReference('compare', {
+      label: 'Roadmap',
+      conversationId: 'conversation/a b',
+      projectSlug: 'other-project',
+      authority: 'authority-1',
+    });
+    const sent = expandComposerMentions(canonical, undefined, 'authority-1')
+      .text as string;
+    // The server's reference rule prefilters stored prompts by these
+    // targets, then admits the ids this parse reads.
+    expect(
+      conversationReferenceLinkTargets('conversation/a b').some((target) =>
+        sent.includes(target),
+      ),
+    ).toBe(true);
+    expect(parseConversationReferenceIds(sent)).toEqual(['conversation/a b']);
+  });
+
+  test('the composer spells a reference link as the contract does (#5900)', () => {
+    // The composer keeps its own copy, so the chunk Home loads at first paint
+    // does not grow; this pins the two spellings together.
+    for (const id of ['conv:1', 'conversation/a b', 'x&y=z', 'é?#']) {
+      expect(canonicalSessionReferenceUrl(id)).toBe(
+        conversationReferenceUrl(id),
+      );
+    }
   });
 
   test('uses one block reason for revoked, duplicate, self, and capped references', () => {
@@ -316,7 +365,7 @@ describe('composer file mentions', () => {
       authority: 'authority-1',
     })} ${file}`;
     expect(composerDisplayValue(referenceFirst)).toBe(
-      '@First reference @file.ts ',
+      '↗First reference @file.ts ',
     );
     expect(parseComposerMentions(referenceFirst)[0]).toEqual(
       expect.objectContaining({ displayStart: 17, displayEnd: 25 }),
@@ -329,7 +378,7 @@ describe('composer file mentions', () => {
     });
     const withoutFirst = reconcileComposerDisplay(
       twoReferences,
-      composerDisplayValue(twoReferences).replace('@First reference ', ''),
+      composerDisplayValue(twoReferences).replace('↗First reference ', ''),
     );
     expect(parseComposerSessionReferences(withoutFirst)).toEqual([
       expect.objectContaining({ conversationId: 'second' }),
@@ -364,5 +413,176 @@ describe('composer file mentions', () => {
       composerDisplayValue(both).replace('@index.ts ', ''),
     );
     expect(parseComposerMentions(edited)).toEqual([]);
+  });
+
+  test('#6606: a chat chosen from the @ menu replaces the query at the caret with the same token a drop writes', () => {
+    const reference = {
+      label: 'Release plan',
+      conversationId: 'conversation-7',
+      projectSlug: 'station',
+      authority: 'authority-1',
+    };
+    const typed = 'compare @rel with today';
+    const query = mentionQueryAt(typed, 'compare @rel'.length)!;
+    expect(query).toEqual({ start: 8, query: 'rel' });
+
+    const next = insertComposerSessionReference(
+      typed,
+      query.start,
+      'compare @rel'.length,
+      reference,
+    );
+    // The wire format is unchanged: byte for byte the token a drop or the
+    // retired picker wrote.
+    expect(next).toBe(
+      `compare ${sessionReferenceToken(reference)}  with today`,
+    );
+    expect(sessionReferenceToken(reference)).toBe(
+      '@[r:Release%20plan|conversation-7|station|authority-1]',
+    );
+    // The draft shows a chat with its own glyph, not a file's `@`.
+    expect(composerDisplayValue(next)).toBe(
+      'compare ↗Release plan  with today',
+    );
+    expect(
+      expandComposerMentions(next, undefined, 'authority-1').text,
+    ).toContain('[Release plan](/?surface=chat&session=conversation-7)');
+  });
+
+  test('#6606: inserting at the caret keeps earlier tokens and stops at the reference limit', () => {
+    let value = '';
+    for (let index = 0; index < 8; index += 1)
+      value = appendComposerSessionReference(value, {
+        label: `Chat ${index}`,
+        conversationId: `c-${index}`,
+        authority: 'authority-1',
+      });
+    const typed = `${value}@ninth`;
+    const display = composerDisplayValue(typed);
+    const full = insertComposerSessionReference(
+      typed,
+      display.length - '@ninth'.length,
+      display.length,
+      { label: 'Ninth', conversationId: 'c-8', authority: 'authority-1' },
+    );
+    expect(full).toBe(typed);
+
+    const file = insertComposerMention('@a', 0, 2, {
+      label: 'a.ts',
+      path: 'a.ts',
+      workspace: '/repo',
+      authority: 'authority-1',
+      type: 'file',
+    });
+    const typedAfterFile = `${file}@b`;
+    const fileDisplay = composerDisplayValue(typedAfterFile);
+    const mixed = insertComposerSessionReference(
+      typedAfterFile,
+      fileDisplay.length - 2,
+      fileDisplay.length,
+      { label: 'a.ts', conversationId: 'c-a', authority: 'authority-1' },
+    );
+    expect(composerDisplayValue(mixed)).toBe('@a.ts ↗a.ts ');
+    // A file and a chat with the same name read differently, so an edit
+    // elsewhere keeps both identities instead of dropping them as ambiguous.
+    const edited = reconcileComposerDisplay(
+      mixed,
+      `${composerDisplayValue(mixed)}done`,
+    );
+    expect(parseComposerMentions(edited)).toEqual([
+      expect.objectContaining({ path: 'a.ts' }),
+    ]);
+    expect(parseComposerSessionReferences(edited)).toEqual([
+      expect.objectContaining({ conversationId: 'c-a' }),
+    ]);
+  });
+});
+
+describe('composer pull request references', () => {
+  const reference = {
+    ref: '12',
+    provider: 'github',
+    host: 'github.com',
+    repository: { owner: 'kontourai', name: 'station' },
+    url: 'https://github.com/kontourai/station/pull/12',
+    title: 'Fix (the) | login]',
+  };
+
+  test('replaces the # query, shows #number and keeps the caret math of other tokens', () => {
+    const file = mentionToken({
+      label: 'a.ts',
+      path: 'a.ts',
+      workspace: '/repo',
+      authority: 'authority',
+      type: 'file',
+    });
+    const draft = `${file} see #1 now`;
+    const display = composerDisplayValue(draft);
+    expect(display).toBe('@a.ts see #1 now');
+    const query = pullRequestQueryAt(draft, '@a.ts see #1'.length);
+    expect(query).toEqual({ start: '@a.ts see '.length, query: '1' });
+    const next = insertComposerPullRequestReference(
+      draft,
+      query!.start,
+      '@a.ts see #1'.length,
+      reference,
+    );
+    expect(composerDisplayValue(next)).toBe('@a.ts see #12  now');
+    expect(parseComposerPullRequestReferences(next)).toMatchObject([
+      {
+        label: '12',
+        title: 'Fix (the) | login]',
+        url: 'https://github.com/kontourai/station/pull/12',
+        displayStart: '@a.ts see '.length,
+        displayEnd: '@a.ts see #12'.length,
+      },
+    ]);
+    // A chosen #12 is a chip, not a new query.
+    expect(pullRequestQueryAt(next, '@a.ts see #12'.length)).toBeNull();
+    expect(pullRequestQueryAt('a#b', 3)).toBeNull();
+    expect(mentionQueryAt(next, '@a.ts see #12'.length)).toBeNull();
+  });
+
+  test('survives display edits around it and goes when its text is deleted', () => {
+    const draft = `${pullRequestReferenceToken(reference)} ok`;
+    const kept = reconcileComposerDisplay(draft, 'Hi #12 ok!');
+    expect(parseComposerPullRequestReferences(kept)).toHaveLength(1);
+    expect(composerDisplayValue(kept)).toBe('Hi #12 ok!');
+    expect(
+      parseComposerPullRequestReferences(
+        reconcileComposerDisplay(draft, '#1 ok'),
+      ),
+    ).toEqual([]);
+  });
+
+  test('sends a link and counts its expanded length against the limit', () => {
+    const draft = `See ${pullRequestReferenceToken(reference)}`;
+    const sent = expandComposerMentions(draft, null, 'authority');
+    expect(sent).toEqual({
+      text: 'See [#12](https://github.com/kontourai/station/pull/12)',
+    });
+    expect(composerMentionWireLength(draft)).toBe(sent.text!.length);
+  });
+
+  test('refuses unsafe or unbounded identity and caps references per message', () => {
+    expect(() =>
+      pullRequestReferenceToken({ ...reference, ref: '0' }),
+    ).toThrow();
+    expect(
+      parseComposerPullRequestReferences(
+        pullRequestReferenceToken({ ...reference, url: 'javascript:alert(1)' }),
+      )[0]?.url,
+    ).toBeUndefined();
+    let draft = '';
+    for (let index = 0; index < MAX_PULL_REQUEST_REFERENCES + 1; index++)
+      draft = insertComposerPullRequestReference(
+        `${draft}#`,
+        composerDisplayValue(draft).length,
+        composerDisplayValue(draft).length + 1,
+        { ...reference, ref: String(index + 1) },
+      );
+    expect(parseComposerPullRequestReferences(draft)).toHaveLength(
+      MAX_PULL_REQUEST_REFERENCES,
+    );
   });
 });

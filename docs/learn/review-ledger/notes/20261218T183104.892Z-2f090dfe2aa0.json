@@ -1,0 +1,7 @@
+{
+  "revision": "0d29c54ba44e1c170be39fdd8ec41b8681fde946",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Checked after GuestAnswerReview.tsx began keying its comment query with sharedAnswerReviewQueryKey plus the visit. The Comments, Quote, Reply, Resolve and Reopen steps and the Select feedback flow behave the same; the change only moves where the query key is defined.","inputs":["docs/guides/agent-configuration.md","src-ui/src/views/account/GuestAnswerReview.tsx","src-ui/src/views/account/GuestTaskAgent.tsx"]}
+  ]
+}

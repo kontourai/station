@@ -166,6 +166,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   useACPConnectionRegistryQuery: () => ({ data: [] }),
 }));
 
+import { markHomeStartPainted } from '../app-shell/after-home-paint';
 import { subscribeHelpMenuRequests } from '../components/header/helpMenuRequest';
 import { ProjectSidebar } from '../components/project-sidebar/ProjectSidebar';
 import {
@@ -223,6 +224,10 @@ function currentRows(): string[] {
     document.querySelectorAll('#mobile-navigation [aria-current="page"]'),
   ).map((node) => node.getAttribute('aria-label') ?? node.textContent ?? '');
 }
+
+// The Customize dot loads after the person's first view (`AfterFirstView`);
+// these tests start after it.
+markHomeStartPainted();
 
 beforeEach(() => {
   state.previews = [];
@@ -448,27 +453,14 @@ describe('the quiet sidebar', () => {
     expect(currentRows()).toEqual(expected);
   });
 
-  test('a project page marks its project row and no quiet row', async () => {
+  test('Overview is the only current row in the expanded project', async () => {
     state.pathname = '/projects/notes-api';
     state.selectedProject = 'notes-api';
     state.projects = [{ id: 'p1', slug: 'notes-api', name: 'Notes API' }];
     renderSidebar();
     await settingsRow();
-    await screen.findByRole('button', { name: 'Automations' });
-    // The project's own row is the one current destination; no quiet row is.
-    const projectRow = screen.getByText('Notes API').closest('button')!;
-    expect(
-      currentRows().filter(
-        (_, index) =>
-          document.querySelectorAll('#mobile-navigation [aria-current="page"]')[
-            index
-          ] !== projectRow,
-      ),
-    ).toEqual([]);
-    expect(projectRow.getAttribute('aria-current')).toBe('page');
-    expect(projectRow.classList.contains('sidebar__project-btn--active')).toBe(
-      true,
-    );
+    await screen.findByRole('button', { name: 'Overview' });
+    expect(currentRows()).toEqual(['Overview']);
   });
 
   test('Home is the current row at / and reveals Home', async () => {

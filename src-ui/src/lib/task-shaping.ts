@@ -5,8 +5,8 @@ export const TASK_SHAPING_INSTRUCTION = `Ask what you need to shape a Task. Neve
 
 export interface TaskShapingRequest {
   /** A draft only. The person reviews it before sending. */
-  initialPrompt?: string;
   projectSlug?: string;
+  initialPrompt?: string;
   source?: {
     sessionId: string;
     turnId?: string;

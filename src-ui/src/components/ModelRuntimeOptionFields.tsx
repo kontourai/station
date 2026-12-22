@@ -12,6 +12,7 @@ export function ModelRuntimeOptionFields({
   disabled,
   effortPresentation = 'select',
   agentEngineScoped = false,
+  section = 'all',
   effortSource,
   onRuntimeOptionChange,
 }: {
@@ -25,6 +26,7 @@ export function ModelRuntimeOptionFields({
   /** The picker exposes choices; compact editors retain their native select. */
   effortPresentation?: 'select' | 'choices';
   agentEngineScoped?: boolean;
+  section?: 'all' | 'options' | 'speed';
   effortSource?: string;
   onRuntimeOptionChange: (
     key: string,
@@ -77,173 +79,184 @@ export function ModelRuntimeOptionFields({
     : [{ id: '', name: 'Model default' }, ...serviceTiers];
   return (
     <>
-      {effortOptions.length > 0 && effortPresentation === 'choices' && (
-        <fieldset
-          className={`${className} model-runtime-choices`}
-          disabled={disabled}
-          aria-describedby={
-            showEffortDescription ? `${effortGroup}-description` : undefined
-          }
-        >
-          <legend>
-            {effortSource
-              ? `Effort · from ${effortSource}`
-              : agentEngineScoped
-                ? 'Effort'
-                : 'Thinking effort'}
-          </legend>
-          {effortChoices.map((option) => (
-            <label key={option}>
-              <input
-                type="radio"
-                name={effortGroup}
-                value={option}
-                checked={selectedEffort === option}
-                onChange={() =>
-                  onRuntimeOptionChange('effort', option || undefined)
-                }
-              />
-              <span title={capabilities?.effortLabels?.[option]}>
-                {option ? effortName(option) : 'Model default'}
-              </span>
-            </label>
-          ))}
-          {agentEngineScoped && selectedEffort && (
-            <button
-              type="button"
-              onClick={() => onRuntimeOptionChange('effort', undefined)}
-            >
-              Use default effort
-            </button>
-          )}
-          {showEffortDescription && (
-            <p
-              id={`${effortGroup}-description`}
-              className="model-runtime-tier-description"
-            >
-              {effortDescription}
-            </p>
-          )}
-        </fieldset>
-      )}
-      {effortOptions.length > 0 && effortPresentation === 'select' && (
-        <label className={className}>
-          <span>Thinking effort</span>
-          <select
-            className="editor-select"
-            aria-label="Thinking effort"
+      {section !== 'speed' &&
+        effortOptions.length > 0 &&
+        effortPresentation === 'choices' && (
+          <fieldset
+            className={`${className} model-runtime-choices`}
             disabled={disabled}
-            value={selectedEffort}
-            onChange={(event) =>
-              onRuntimeOptionChange('effort', event.target.value || undefined)
+            aria-describedby={
+              showEffortDescription ? `${effortGroup}-description` : undefined
             }
           >
-            <option value="">Model default</option>
-            {effortOptions.map((option) => (
-              <option
-                key={option}
-                value={option}
-                title={capabilities?.effortLabels?.[option]}
+            <legend>
+              {effortSource
+                ? `Effort · from ${effortSource}`
+                : agentEngineScoped
+                  ? 'Effort'
+                  : 'Thinking effort'}
+            </legend>
+            {effortChoices.map((option) => (
+              <label key={option}>
+                <input
+                  type="radio"
+                  name={effortGroup}
+                  value={option}
+                  checked={selectedEffort === option}
+                  onChange={() =>
+                    onRuntimeOptionChange('effort', option || undefined)
+                  }
+                />
+                <span title={capabilities?.effortLabels?.[option]}>
+                  {option ? effortName(option) : 'Model default'}
+                </span>
+              </label>
+            ))}
+            {agentEngineScoped && selectedEffort && (
+              <button
+                type="button"
+                onClick={() => onRuntimeOptionChange('effort', undefined)}
               >
-                {effortName(option)}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {capabilities?.supportsAdaptiveThinking === true && (
-        <div className={className}>
-          <label htmlFor={`${idPrefix}-adaptive-thinking`}>
-            Adaptive thinking
+                Use default effort
+              </button>
+            )}
+            {showEffortDescription && (
+              <p
+                id={`${effortGroup}-description`}
+                className="model-runtime-tier-description"
+              >
+                {effortDescription}
+              </p>
+            )}
+          </fieldset>
+        )}
+      {section !== 'speed' &&
+        effortOptions.length > 0 &&
+        effortPresentation === 'select' && (
+          <label className={className}>
+            <span>Thinking effort</span>
+            <select
+              className="editor-select"
+              aria-label="Thinking effort"
+              disabled={disabled}
+              value={selectedEffort}
+              onChange={(event) =>
+                onRuntimeOptionChange('effort', event.target.value || undefined)
+              }
+            >
+              <option value="">Model default</option>
+              {effortOptions.map((option) => (
+                <option
+                  key={option}
+                  value={option}
+                  title={capabilities?.effortLabels?.[option]}
+                >
+                  {effortName(option)}
+                </option>
+              ))}
+            </select>
           </label>
-          <Checkbox
-            id={`${idPrefix}-adaptive-thinking`}
-            checked={runtimeOptions.thinking !== false}
-            disabled={disabled}
-            onChange={(checked) => onRuntimeOptionChange('thinking', checked)}
-          />
-        </div>
-      )}
-      {showSpeed && effortPresentation === 'choices' && (
-        <fieldset
-          className={`${className} model-runtime-choices model-runtime-speed-choices`}
-          disabled={disabled}
-          aria-describedby={
-            tierDescription ? `${tierGroup}-description` : undefined
-          }
-        >
-          <legend>Speed</legend>
-          {speedChoices.map((tier) => (
-            <label key={tier.id}>
-              <input
-                type="radio"
-                name={tierGroup}
-                value={tier.id}
-                checked={
-                  (selectedTier?.id ??
-                    (agentEngineScoped ? defaultTier?.id : '')) === tier.id
-                }
-                onChange={() =>
-                  onRuntimeOptionChange('serviceTier', tier.id || null)
-                }
-              />
-              <span>{tier.name}</span>
+        )}
+      {section !== 'speed' &&
+        capabilities?.supportsAdaptiveThinking === true && (
+          <div className={className}>
+            <label htmlFor={`${idPrefix}-adaptive-thinking`}>
+              Adaptive thinking
             </label>
-          ))}
-          {agentEngineScoped && selectedTier && (
-            <button
-              type="button"
-              onClick={() => onRuntimeOptionChange('serviceTier', null)}
-            >
-              Use default speed
-            </button>
-          )}
-          {tierDescription && (
-            <p
-              id={`${tierGroup}-description`}
-              className="model-runtime-tier-description"
-            >
-              {tierDescription}
-            </p>
-          )}
-        </fieldset>
-      )}
-      {serviceTiers.length > 0 && effortPresentation === 'select' && (
-        <div className={className}>
-          <label htmlFor={`${tierGroup}-select`}>Speed</label>
-          <select
-            id={`${tierGroup}-select`}
-            className="editor-select"
+            <Checkbox
+              id={`${idPrefix}-adaptive-thinking`}
+              checked={runtimeOptions.thinking !== false}
+              disabled={disabled}
+              onChange={(checked) => onRuntimeOptionChange('thinking', checked)}
+            />
+          </div>
+        )}
+      {section !== 'options' &&
+        showSpeed &&
+        effortPresentation === 'choices' && (
+          <fieldset
+            className={`${className} model-runtime-choices model-runtime-speed-choices`}
             disabled={disabled}
-            value={selectedTier?.id ?? ''}
-            title={tierDescription}
-            onChange={(event) =>
-              onRuntimeOptionChange('serviceTier', event.target.value || null)
+            aria-describedby={
+              tierDescription ? `${tierGroup}-description` : undefined
             }
           >
-            <option value="">Model default</option>
-            {serviceTiers.map((tier) => (
-              <option key={tier.id} value={tier.id}>
-                {tier.name}
-              </option>
+            <legend>Speed</legend>
+            {speedChoices.map((tier) => (
+              <label key={tier.id}>
+                <input
+                  type="radio"
+                  name={tierGroup}
+                  value={tier.id}
+                  checked={
+                    (selectedTier?.id ??
+                      (agentEngineScoped ? defaultTier?.id : '')) === tier.id
+                  }
+                  onChange={() =>
+                    onRuntimeOptionChange('serviceTier', tier.id || null)
+                  }
+                />
+                <span>{tier.name}</span>
+              </label>
             ))}
-          </select>
-        </div>
-      )}
-      {serviceTiers.length === 0 && capabilities?.supportsFastMode === true && (
-        <div className={className}>
-          <label htmlFor={`${idPrefix}-fast-mode`}>
-            {capabilities.fastModeLabel ?? 'Fast mode'}
-          </label>
-          <Checkbox
-            id={`${idPrefix}-fast-mode`}
-            checked={runtimeOptions.fastMode === true}
-            disabled={disabled}
-            onChange={(checked) => onRuntimeOptionChange('fastMode', checked)}
-          />
-        </div>
-      )}
-      {capabilities?.supportsAutoMode === true && (
+            {agentEngineScoped && selectedTier && (
+              <button
+                type="button"
+                onClick={() => onRuntimeOptionChange('serviceTier', null)}
+              >
+                Use default speed
+              </button>
+            )}
+            {tierDescription && (
+              <p
+                id={`${tierGroup}-description`}
+                className="model-runtime-tier-description"
+              >
+                {tierDescription}
+              </p>
+            )}
+          </fieldset>
+        )}
+      {section !== 'options' &&
+        serviceTiers.length > 0 &&
+        effortPresentation === 'select' && (
+          <div className={className}>
+            <label htmlFor={`${tierGroup}-select`}>Speed</label>
+            <select
+              id={`${tierGroup}-select`}
+              className="editor-select"
+              disabled={disabled}
+              value={selectedTier?.id ?? ''}
+              title={tierDescription}
+              onChange={(event) =>
+                onRuntimeOptionChange('serviceTier', event.target.value || null)
+              }
+            >
+              <option value="">Model default</option>
+              {serviceTiers.map((tier) => (
+                <option key={tier.id} value={tier.id}>
+                  {tier.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      {section !== 'options' &&
+        serviceTiers.length === 0 &&
+        capabilities?.supportsFastMode === true && (
+          <div className={className}>
+            <label htmlFor={`${idPrefix}-fast-mode`}>
+              {capabilities.fastModeLabel ?? 'Fast mode'}
+            </label>
+            <Checkbox
+              id={`${idPrefix}-fast-mode`}
+              checked={runtimeOptions.fastMode === true}
+              disabled={disabled}
+              onChange={(checked) => onRuntimeOptionChange('fastMode', checked)}
+            />
+          </div>
+        )}
+      {section !== 'speed' && capabilities?.supportsAutoMode === true && (
         <div className={className}>
           <label htmlFor={`${idPrefix}-auto-mode`}>Auto mode</label>
           <Checkbox

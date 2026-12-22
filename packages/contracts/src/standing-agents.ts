@@ -96,7 +96,55 @@ export type StandingAgentRoutineLink = {
 export const ORBIT_PATCHES = ['orbit', 'signal', 'sunrise', 'stripes'] as const;
 export type OrbitPatchId = (typeof ORBIT_PATCHES)[number];
 
+export const ORBIT_SECTIONS = [
+  'reply',
+  'pullRequests',
+  'runs',
+  'schedule',
+] as const;
+export type OrbitSection = (typeof ORBIT_SECTIONS)[number];
+export type OrbitDashboard = {
+  sections: OrbitSection[];
+  shortcuts: { label: string; prompt: string }[];
+};
+
+export function isOrbitDashboard(value: unknown): value is OrbitDashboard {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    !('sections' in value) ||
+    !('shortcuts' in value) ||
+    Object.keys(value).length !== 2
+  )
+    return false;
+  const { sections, shortcuts } = value;
+  const text = (field: unknown, limit: number) =>
+    typeof field === 'string' &&
+    field.trim().length > 0 &&
+    field.length <= limit;
+  return (
+    Array.isArray(sections) &&
+    sections.length <= ORBIT_SECTIONS.length &&
+    new Set(sections).size === sections.length &&
+    sections.every((section) => ORBIT_SECTIONS.includes(section)) &&
+    Array.isArray(shortcuts) &&
+    shortcuts.length <= 6 &&
+    sections.length + shortcuts.length > 0 &&
+    shortcuts.every(
+      (item) =>
+        item &&
+        typeof item === 'object' &&
+        Object.keys(item).length === 2 &&
+        text(item.label, 48) &&
+        text(item.prompt, 800),
+    ) &&
+    new Set(shortcuts.map((item) => item.label.trim().toLowerCase())).size ===
+      shortcuts.length
+  );
+}
+
 export type StandingAgentRecord = {
+  dashboard?: OrbitDashboard;
   patch?: OrbitPatchId;
   id: string;
   name: string;
@@ -116,7 +164,10 @@ export type CreateStandingAgent = Pick<
 > & { conversationId?: string; createRequestId?: string };
 
 export type UpdateStandingAgent = Partial<
-  Pick<StandingAgentRecord, 'name' | 'instructions' | 'memory' | 'patch'>
+  Pick<
+    StandingAgentRecord,
+    'name' | 'instructions' | 'memory' | 'patch' | 'dashboard'
+  >
 >;
 
 export type CreateStandingAgentRoutine = {
@@ -128,6 +179,7 @@ export type CreateStandingAgentRoutine = {
 );
 
 export type StandingAgentInventory = {
+  supportsDashboard?: boolean;
   supportsPatches?: boolean;
   supportsRoutineTimezone?: boolean;
   supportsCreateRequestId?: boolean;

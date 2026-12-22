@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked against the shared-task-presence route and service: typing command, X-Station-Typing, canType, five-second expiry and leaseId on show, renew and typing. Also checked shared-capabilities unavailable/agent and the editorSave.sharedTaskModels contract in shared-task-models.ts.","inputs":["docs/reference/api.md","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx","src-server/routes/projects/shared-task-presence.ts","src-server/routes/projects/__tests__/shared-task-presence.test.ts","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]}
+  ]
+}

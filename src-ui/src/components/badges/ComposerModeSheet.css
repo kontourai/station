@@ -1,0 +1,80 @@
+.composer-mode-sheet__option:has(:checked) {
+  background: color-mix(in srgb, var(--st-accent) 10%, transparent);
+}
+.composer-mode-sheet__option:has(:focus-visible) {
+  outline: 2px solid var(--k-action, var(--k-brand));
+  outline-offset: -2px;
+}
+.composer-mode-sheet__policy a {
+  color: var(--k-action, var(--k-brand));
+}
+.composer-mode-sheet__compare {
+  padding-inline: var(--k-space-4);
+  font-size: var(--k-text-sm);
+}
+.composer-mode-sheet__compare summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  line-height: 1.4;
+  padding-block: var(--k-space-3);
+  min-height: 44px;
+}
+.composer-mode-sheet__compare summary::-webkit-details-marker {
+  display: none;
+}
+.composer-mode-sheet__compare[open] summary svg {
+  transform: rotate(180deg);
+}
+.composer-mode-sheet__compare p {
+  color: var(--k-text-faint);
+  line-height: 1.45;
+  margin: 0 0 var(--k-space-3);
+}
+.composer-mode-sheet__notes.composer-mode-sheet__defaults,
+.composer-mode-sheet__notes.composer-mode-sheet__timer {
+  border-top: 1px solid var(--st-line);
+  padding-block: var(--k-space-2);
+  gap: var(--k-space-2);
+  font-size: var(--k-text-sm);
+}
+.composer-mode-sheet__notes.composer-mode-sheet__defaults {
+  flex-flow: row wrap;
+  align-items: center;
+}
+.composer-mode-sheet__defaults .cb,
+.composer-mode-sheet__defaults .composer-mode-sheet__settings {
+  min-height: 44px;
+  min-width: 44px;
+}
+.composer-mode-sheet__save-default + .composer-mode-sheet__settings {
+  margin-inline-start: auto;
+}
+.composer-mode-sheet__timer strong {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  font-size: var(--st-prose);
+}
+.composer-mode-sheet__duration {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(44px, 1fr));
+  gap: var(--k-space-2);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.composer-mode-sheet__duration button {
+  min-height: 44px;
+}
+.composer-mode-sheet__duration button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--st-accent) 14%, transparent);
+  color: var(--k-action, var(--k-brand));
+}
+.composer-actions-menu__item.composer-mode-sheet__option:has(.sr-only),
+.composer-actions-menu__item.composer-mode-sheet__option--managed {
+  min-height: 44px;
+  align-items: center;
+}

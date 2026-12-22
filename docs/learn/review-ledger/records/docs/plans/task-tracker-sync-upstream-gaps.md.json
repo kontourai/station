@@ -1,0 +1,39 @@
+{
+  "path": "docs/plans/task-tracker-sync-upstream-gaps.md",
+
+  "kind": "design",
+
+  "state": "source-reviewed",
+
+  "summary": "Record for Station #3703 on tracker sync through the published Flow Agents package. Two short sections at the top describe what Station does with Flow Agents 11.4.0 and 11.3.0; the rest is a self-declared historical investigation from October 2026 of the gaps in versions 6.5.1 and 9.2.0. The top sections were checked against the package pin, the GitHub merge observer, the GitHub delivery code and the tracker work tests.",
+
+  "limits": "Source inspection only; no test, CLI probe or tracker call was run and the October captures were not reproduced. Live GitHub, Linear and Jira behavior and the contents of the upstream package are not established. The historical sections were checked only for declared status and working links.",
+
+  "sources": [
+    "src-server/services/projects/task-close-out.ts",
+
+    "src-server/services/pull-requests/pull-request-identity-read.ts",
+
+    "src-server/services/pull-requests/github-pull-request-provider.ts",
+
+    "src-server/services/work-item-providers/github-delivery.ts",
+
+    "src-server/services/projects/tracker-work.ts",
+
+    "src-server/services/projects/__tests__/tracker-work.test.ts",
+
+    "src-server/services/work-item-providers/flow-agents-work-item-provider.ts",
+
+    "src-server/services/evidence/assignment-claim-service.ts",
+
+    "docs/design/tracker-backed-tasks.md",
+
+    "docs/plans/task-tracker-sync-cli-captures.json",
+
+    "docs/glossary.md",
+
+    "package.json#/dependencies/@kontourai~1flow-agents"
+  ],
+
+  "checks": []
+}

@@ -12,7 +12,7 @@ const controls = (fullToolbar = false): Plugin => ({
   setup(builder) {
     const modules: Record<string, string> = {
       KeyboardShortcutsContext:
-        'export const setShortcutContext = () => {}; export const withShortcutHint = (label) => label;',
+        'export const setShortcutContext = () => {}; export const withShortcutHint = (label) => label; export const activateShortcutScope = () => () => {}; export const useOptionalKeyboardShortcuts = () => null;',
       UnconfirmedDiscardConfirm:
         'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
     };
@@ -21,8 +21,7 @@ const controls = (fullToolbar = false): Plugin => ({
       'ComposerStopButton',
       'SessionModelPicker',
       'PortableDraftsMenu',
-      'FileMentionAutocomplete',
-      'SessionReferencePicker',
+      'MentionAutocomplete',
       'ComposerAttachmentStrip',
       'SlashCommandSelector',
       'ModelCatalogUnavailableState',
@@ -33,6 +32,9 @@ const controls = (fullToolbar = false): Plugin => ({
       names.push('ComposerActionsMenu', 'VoiceOrb', 'FileAttachmentInput');
     }
     for (const name of names) modules[name] = `export const ${name}=()=>null;`;
+    // The shared Agent & model picker formats the context window with it.
+    modules.SessionModelPicker +=
+      ' export const formatContextWindow=(tokens)=>`${Math.round(tokens/1000)}k`;';
     modules.ModelSelector = 'export const ModelSelectorAutocomplete=()=>null;';
     builder.onResolve({ filter: /./ }, (args) => {
       const name = args.path.split('/').at(-1)!;
@@ -76,6 +78,7 @@ function composer(
       const [text, setText] = useState('');
       const [sent, setSent] = useState('');
       const [pending, setPending] = useState(${staged});
+      const [modelQuery, setModelQuery] = useState(null);
       useEffect(() => {
         if (fresh) resolveConversationOpen('fixture-conversation', 'http://station.test').then(setOpen);
       }, []);
@@ -87,7 +90,7 @@ function composer(
       return <ChatWorkspacePreviewContext.Provider value={{enabled:${preview},foldLeft:false,foldRight:false,foldSidebar:false,spanDock:false,workspaceWidth:window.innerWidth}}>
         <div className="chat-dock__body" style={{height:700,display:'flex',flexDirection:'column',justifyContent:'flex-end'}}>
         {fresh && <output id="sent-continuation">{sent}</output>}
-        <ChatInputArea agentSlug="reviewer" sessionId="fixture" input={text} textareaRef={textareaRef} attachments={[]} disabled={!canSend} turnInFlight={false} modelSupportsAttachments={false} fontSize={14} dockHeight={700} apiBase="http://station.test" canModelSelect={true} availableModels={${effort ? `[{id:"${model}", name:'Opus 5.5', capabilities:{ supportsEffort:true, supportedEffortLevels:['high'] }}]` : '[]'}} modelQuery={null} commandQuery={null} slashCommands={[]}
+        <ChatInputArea agentSlug="reviewer" sessionId="fixture" input={text} textareaRef={textareaRef} attachments={[]} disabled={!canSend} turnInFlight={false} modelSupportsAttachments={false} fontSize={14} dockHeight={700} apiBase="http://station.test" canModelSelect={true} availableModels={${effort ? `[{id:"${model}", name:'Opus 5.5', capabilities:{ supportsEffort:true, supportedEffortLevels:['high'] }}]` : '[]'}} modelQuery={modelQuery} onModelOpen={()=>setModelQuery('')} onModelClose={()=>setModelQuery(null)} onModelRuntimeOptionChange={noop} commandQuery={null} slashCommands={[]}
           agentLabel="Release reviewer (work)" onOpenAgentHandoff={noop}
           executionEngineLabel="Claude Code (work)"
           agentEngineMove={{to:'${to}', nextTurn:chatNextTurnStartsSession({
@@ -114,7 +117,7 @@ function composer(
           executionMode="external"
           acpSessionModes={[{id:'build',name:'build'},{id:'plan',name:'plan'}]} acpCurrentModeId="build" onAcpSessionModeChange={noop}
           acpApproval={{control:'engine', engineName:'OpenCode Zen gateway (work)', engineId:'opencode'}}
-          onInputChange={setText} onSend={async () => setSent(text)} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={noop} onModelReset={noop} onModelClose={noop} onModelOpen={noop} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={noop}/>
+          onInputChange={setText} onSend={async () => setSent(text)} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={noop} onModelReset={noop}    onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={noop}/>
         </div>
       </ChatWorkspacePreviewContext.Provider>;
     }
@@ -168,16 +171,12 @@ test('a phone composer shows the next-turn destination in full above its Agent &
   try {
     await page.waitForSelector('textarea');
     expect(errors).toEqual([]);
-    // The row carries the Agent & model trigger, whose closed panel keeps the
-    // four real controls mounted (the Mode one loads lazily).
+    // The row carries the shared Agent & model trigger (#6559).
     await page.waitForFunction(
       () =>
         document.querySelectorAll(
-          '.chat-input__settings > .composer-run-control',
-        ).length === 1 &&
-        document.querySelectorAll(
-          '.composer-run-panel__choices .composer-choice',
-        ).length >= 4,
+          '.chat-input__settings > .agent-model-trigger',
+        ).length === 1,
     );
     const destination = await page.evaluate(
       unclipped,
@@ -214,10 +213,8 @@ async function mounted(source: string, fullToolbar = false) {
   await fixture.page.waitForSelector('textarea');
   await fixture.page.waitForFunction(
     () =>
-      document.querySelectorAll('.chat-input__settings > .composer-run-control')
-        .length === 1 &&
-      document.querySelectorAll('.composer-run-panel__choices .composer-choice')
-        .length >= 4,
+      document.querySelectorAll('.chat-input__settings > .agent-model-trigger')
+        .length === 1,
   );
   return fixture;
 }
@@ -240,7 +237,7 @@ test('the narrow Chat workspace composer keeps Agent & model and Send in separat
     const send = row.getByRole('button', { name: 'Send', exact: true });
     // The one-row phone bar (#6559): `+` leads the bar and holds Attach and
     // the draft actions, so the controls row keeps Mic, Agent & model and Send.
-    await row.getByRole('button', { name: 'Speak message' }).waitFor();
+    await row.getByRole('button', { name: 'Dictate message' }).waitFor();
     await page
       .locator('.chat-input__phone-leading')
       .getByRole('button', { name: 'Composer actions' })
@@ -289,7 +286,7 @@ test('the narrow Chat workspace composer keeps Agent & model and Send in separat
           );
           expect(overflow, scenario).toBeLessThanOrEqual(1);
           expect(await setup.getAttribute('aria-label'), scenario).toMatch(
-            /Opus 5\.5.*High/,
+            /Opus 5\.5.*high effort/i,
           );
           for (const [index, button] of buttons.entries()) {
             expect(button.left, scenario).toBeGreaterThanOrEqual(left - 1);
@@ -311,55 +308,18 @@ test('the narrow Chat workspace composer keeps Agent & model and Send in separat
 
     await setup.click();
     const dialog = page.getByRole('dialog', {
-      name: 'Run settings',
+      name: 'Agent & model',
       exact: true,
     });
-    await dialog
-      .getByLabel('Engine details. Engine differs from Agent default', {
-        exact: true,
-      })
-      .click();
+    await dialog.getByRole('searchbox', { name: 'Search models' }).waitFor();
     expect(
-      await dialog
-        .getByText('Agent default: OpenCode Zen gateway (work)')
-        .isVisible(),
-    ).toBe(true);
+      await dialog.locator('.agent-model-picker__engine-move').innerText(),
+    ).toBe('Agent default: OpenCode Zen gateway (work)');
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
   }
 });
-
-/** The closed trigger's label, Agent name and hint as painted. */
-function closedTrigger() {
-  const trigger = document.querySelector('.composer-run-control')!;
-  const label = trigger.querySelector('.chat-input__chip-stack')!;
-  const box = label.getBoundingClientRect();
-  const agent = trigger.querySelector('.composer-run-control__agent');
-  const agentBox = agent?.getBoundingClientRect();
-  const notice = trigger.querySelector('.composer-run-control__notice')!;
-  // What a person reads: each of the hint's parts that has a painted box.
-  let painted = '';
-  for (const node of notice.childNodes)
-    if (
-      node.nodeType === Node.TEXT_NODE ||
-      (node as Element).getBoundingClientRect().width > 0
-    )
-      painted += node.textContent;
-  return {
-    labelWidth: box.width,
-    // Painted means on the label's one line and inside its visible width;
-    // a name squeezed to nothing there still counts, as a stub.
-    agent:
-      agentBox &&
-      agentBox.top < box.bottom &&
-      agentBox.bottom > box.top &&
-      agentBox.left < box.right
-        ? { width: Math.min(agentBox.right, box.right) - agentBox.left }
-        : null,
-    painted,
-  };
-}
 
 test('a phone composer\'s Agent & model trigger keeps "Default differs" whole while its label gives way', async () => {
   const { browser, page, errors } = await mounted(
@@ -387,102 +347,79 @@ test('a phone composer\'s Agent & model trigger keeps "Default differs" whole wh
       }
     }
     expect(await page.locator('.chat-input__next-turn-notice').count()).toBe(0);
-    // With Agent & model closed, its trigger says the Default differs, at every phone
-    // width. The one-row phone bar (#6559) collapses the label to the marks at
-    // each of them; the wide composer below keeps the label.
+    // With Agent & model closed, its trigger says the Default differs. The
+    // one-row phone bar (#6559) shows only the marks, so there it is a dot.
     for (const width of [320, 360, 390]) {
       await page.setViewportSize({ width, height: 844 });
-      const hint = await page.evaluate(
-        unclipped,
-        '.composer-run-control__notice',
-      );
-      expect(hint, `${width}px`).toMatchObject({
-        found: true,
-        text: '· Default differs',
+      await page.waitForSelector('.chat-input[data-phone-compact]');
+      const phone = await page.evaluate(() => {
+        const trigger = document.querySelector(
+          '.chat-input__settings > .agent-model-trigger',
+        )!;
+        const text = trigger.querySelector('.agent-model-trigger__notice');
+        const dot = trigger.querySelector('.agent-model-trigger__notice-dot');
+        const box = trigger.getBoundingClientRect();
+        return {
+          text: !!text && getComputedStyle(text).display !== 'none',
+          dot:
+            !!dot &&
+            getComputedStyle(dot).display !== 'none' &&
+            dot.getBoundingClientRect().width > 0,
+          inViewport: box.left >= 0 && box.right <= innerWidth,
+        };
       });
-      expect(hint.display, `${width}px`).not.toBe('none');
-      expect(hint.width, `${width}px`).toBeGreaterThan(0);
-      expect(hint.ownOverflow, `${width}px`).toBeLessThanOrEqual(0);
-      expect(hint, `${width}px`).toMatchObject({
+      expect(phone, `${width}px`).toEqual({
+        text: false,
+        dot: true,
         inViewport: true,
-        clippedBy: null,
       });
-      const row = await page.evaluate(closedTrigger);
-      // The label has collapsed, so the hint follows the marks alone and
-      // does not open with a separator.
-      expect(row.labelWidth, `${width}px`).toBe(0);
-      expect(row.painted, `${width}px`).toBe('Default differs');
-      // An Agent with no mark shows its name only where it can be read:
-      // never a one-letter stub.
-      if (row.agent)
-        expect(row.agent.width, `${width}px`).toBeGreaterThanOrEqual(40);
     }
-    // A wide composer keeps the Agent name beside the hint.
+    // A wide composer states it in words, whole, after the model.
     await page.setViewportSize({ width: 1280, height: 844 });
-    // The phone bar is a rendered state, so wait for it to leave.
     await page.waitForSelector('.chat-input:not([data-phone-compact])');
-    const wide = await page.evaluate(closedTrigger);
-    expect(wide.painted).toBe('· Default differs');
-    expect(wide.agent, 'Agent name at 1280px').not.toBeNull();
-    expect(wide.agent!.width).toBeGreaterThanOrEqual(80);
+    const hint = await page.evaluate(unclipped, '.agent-model-trigger__notice');
+    expect(hint).toMatchObject({
+      found: true,
+      text: '· Default differs',
+      inViewport: true,
+      clippedBy: null,
+    });
+    expect(hint.ownOverflow).toBeLessThanOrEqual(0);
     await page.setViewportSize({ width: 390, height: 844 });
 
     // Not by position alone: the trigger's name and description say it too.
     const trigger = page.getByRole('button', { name: /; Default differs$/ });
     expect(await trigger.count()).toBe(1);
-    expect(
-      await trigger.evaluate(
-        (button) =>
-          document.getElementById(button.getAttribute('aria-describedby')!)
-            ?.textContent,
-      ),
-    ).toBe(
+    expect(await trigger.getAttribute('aria-description')).toContain(
       'Session engine: Claude Code (work). Agent default: OpenCode Zen gateway (work).',
     );
 
-    // Opened, the sheet holds the four real controls and names where the
-    // Default differs, with nothing wider than the sheet and nothing clipped.
+    // Opened, Agent & model names where the Default differs, on its own line
+    // and unclipped at phone widths.
     await trigger.click();
-    const sheet = page.getByRole('dialog', {
-      name: 'Run settings',
-      exact: true,
-    });
-    await sheet.waitFor();
-    for (const name of [
-      /^Agent: /,
-      /^Agent & model: /,
-      /^Session mode: /,
-      /^Approval: /,
-    ])
-      expect(await sheet.getByRole('button', { name }).isVisible()).toBe(true);
-    await sheet.getByLabel(/^Engine details/).click();
+    // The first open waits on a loading surface until the picker loads.
+    await page
+      .getByRole('dialog', { name: 'Agent & model', exact: true })
+      .getByRole('searchbox', { name: 'Search models' })
+      .waitFor();
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
-      await sheet.getByText('Engine differs', { exact: true }).waitFor({
-        state: width > 360 ? 'visible' : 'hidden',
-      });
-      const move = await page.evaluate(
-        unclipped,
-        '.composer-run-panel .chat-input__engine-moved',
-      );
-      expect(move, `${width}px`).toMatchObject({
-        found: true,
-        text: 'Agent default: OpenCode Zen gateway (work)',
-        inViewport: true,
-        clippedBy: null,
-      });
-      expect(move.ownOverflow, `${width}px`).toBeLessThanOrEqual(0);
-      expect(await page.evaluate(moveLine), `${width}px`).toEqual({
-        below: true,
-        separator: false,
-      });
-      expect(await page.evaluate(sheetFaults), `${width}px`).toEqual([]);
-      const labelLefts = await sheet
-        .locator('.chat-input__chip-stack')
-        .evaluateAll((labels) =>
-          labels.map((label) => Math.round(label.getBoundingClientRect().left)),
-        );
-      expect(new Set(labelLefts).size, `${width}px`).toBe(1);
+      for (const [selector, text] of [
+        ['.agent-model-picker__engine', 'Current engine: Claude Code (work)'],
+        [
+          '.agent-model-picker__engine-move',
+          'Agent default: OpenCode Zen gateway (work)',
+        ],
+      ] as const) {
+        const line = await page.evaluate(unclipped, selector);
+        expect(line, `${width}px ${selector}`).toMatchObject({
+          found: true,
+          text,
+          inViewport: true,
+          clippedBy: null,
+        });
+        expect(line.ownOverflow, `${width}px`).toBeLessThanOrEqual(0);
+      }
     }
     expect(errors).toEqual([]);
   } finally {
@@ -496,77 +433,46 @@ test('the Agent & model sheet puts even a short move on its own line', async () 
     composer(false, { to: 'Codex' }),
   );
   try {
-    await page.getByTestId('run-setup-trigger').click();
-    await page
-      .getByRole('dialog', { name: 'Run settings', exact: true })
-      .waitFor();
-    await page.getByLabel(/^Engine details/).click();
-    expect(
-      await page
-        .locator('.composer-run-panel .chat-input__engine-moved')
-        .innerText(),
-    ).toMatch(/^Agent default: Codex$/i);
-    expect(await page.evaluate(moveLine)).toEqual({
-      below: true,
-      separator: false,
+    await page.getByRole('button', { name: /; Default differs$/ }).click();
+    const picker = page.getByRole('dialog', {
+      name: 'Agent & model',
+      exact: true,
     });
-    expect(await page.evaluate(sheetFaults)).toEqual([]);
+    await picker.getByRole('searchbox', { name: 'Search models' }).waitFor();
+    const engine = picker.locator('.agent-model-picker__engine');
+    const move = picker.locator('.agent-model-picker__engine-move');
+    expect(await engine.innerText()).toBe('Current engine: Claude Code (work)');
+    expect(await move.innerText()).toBe('Agent default: Codex');
+    // Its own line: the move takes the note's whole width, so it never sits
+    // beside the engine name however short both are; it starts below the
+    // engine name and ends above the search field. All are read in one frame:
+    // the sheet may still be sliding in, and separate reads would compare
+    // positions from different moments.
+    const lines = await picker.evaluate((sheet) => {
+      const box = (selector: string) => {
+        const rect = sheet.querySelector(selector)!.getBoundingClientRect();
+        return { top: rect.top, bottom: rect.bottom, width: rect.width };
+      };
+      const note = sheet.querySelector('.agent-model-picker__engine-note')!;
+      const style = getComputedStyle(note);
+      return {
+        noteContent:
+          note.getBoundingClientRect().width -
+          Number.parseFloat(style.paddingInlineStart) -
+          Number.parseFloat(style.paddingInlineEnd),
+        engine: box('.agent-model-picker__engine'),
+        move: box('.agent-model-picker__engine-move'),
+        search: box('input[type="search"]'),
+      };
+    });
+    expect(lines.move.width).toBeGreaterThanOrEqual(lines.noteContent - 0.5);
+    expect(lines.move.top).toBeGreaterThanOrEqual(lines.engine.bottom - 0.5);
+    expect(lines.search.top).toBeGreaterThanOrEqual(lines.move.bottom - 0.5);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
   }
 });
-
-/** Whether the sheet's move line sits below the engine name, and whether its
- * painted text (a generated `::before` included) opens with a separator. */
-function moveLine() {
-  const caption = document.querySelector(
-    '.composer-run-panel .composer-run-panel__routing',
-  )!;
-  const engine = caption.querySelector('.chat-input__chip-caption-engine')!;
-  const moved = caption.querySelector('.chat-input__engine-moved')!;
-  // `content` reads back quoted.
-  const before = getComputedStyle(moved, '::before').content;
-  const generated =
-    before === 'none' || before === 'normal'
-      ? ''
-      : before.replace(/^"(.*)"$/, '$1');
-  const text = (generated + (moved as HTMLElement).innerText).trimStart();
-  return {
-    below:
-      moved.getBoundingClientRect().top >=
-      engine.getBoundingClientRect().bottom - 0.5,
-    separator: /^[·•|-]/.test(text),
-  };
-}
-
-/** Anything in the sheet painted outside it, and any choice whose text
- * reaches into its border. */
-function sheetFaults() {
-  const panel = document.querySelector('.composer-run-panel')!;
-  const box = panel.getBoundingClientRect();
-  const faults: string[] = [];
-  if (box.left < 0 || box.right > window.innerWidth) faults.push('sheet');
-  for (const element of panel.querySelectorAll('*')) {
-    const rect = element.getBoundingClientRect();
-    if (
-      rect.width > 0 &&
-      (rect.left < box.left - 0.5 || rect.right > box.right + 0.5)
-    )
-      faults.push(`wider: ${element.className}`);
-  }
-  for (const choice of panel.querySelectorAll('.composer-choice')) {
-    const outer = choice.getBoundingClientRect();
-    const top = outer.top + choice.clientTop;
-    const bottom = top + choice.clientHeight;
-    const text = choice
-      .querySelector('.chat-input__chip-stack')!
-      .getBoundingClientRect();
-    if (text.top < top + 1 || text.bottom > bottom - 1)
-      faults.push(`clipped: ${choice.className}`);
-  }
-  return faults;
-}
 
 test('a freshly reopened context reservation enables a real composer submission', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(

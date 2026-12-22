@@ -161,7 +161,7 @@ describe('StarterRegistry', () => {
     };
     await expect(registry.launchInspection(input)).resolves.toMatchObject({
       state: 'opened',
-      href: '/notifications?approval=notification-1',
+      href: '/inbox?approval=notification-1',
       completion: { state: 'open' },
       correlation: { state: 'bound', replayed: false },
       evidence: { state: 'NOT_VERIFIED' },
@@ -175,7 +175,7 @@ describe('StarterRegistry', () => {
     });
     await expect(registry.observe('inspect-approval')).resolves.toMatchObject({
       targetRef,
-      href: '/notifications?approval=notification-1',
+      href: '/inbox?approval=notification-1',
       completion: { state: 'resolved' },
       evidence: { state: 'NOT_VERIFIED' },
     });

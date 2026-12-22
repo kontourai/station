@@ -1,0 +1,7 @@
+{
+  "revision": "a10e733bc3dd297345c9807e26ed1a7f0bca0627",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"#5900: Upstream doc edits only add a surface-deep-link row to docs/reference/contracts.md and the reference link spelling to self-configuring-agent.md 'Reading a referenced conversation'. This document's claims and links to those pages do not depend on either; re-checked its references to them.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md"]}
+  ]
+}

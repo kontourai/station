@@ -142,9 +142,31 @@
 
     "src-server/runtime/routes/__tests__/runtime-routes-agent-audience.test.ts",
 
+    "src-ui/src/views/station/FleetMap.tsx",
+
+    "src-ui/src/views/station/RunnerCapacityControls.tsx",
+
+    "src-ui/src/views/project-page/FlowFleetDispatch.tsx",
+
+    "src-server/services/projects/flow-fleet-dispatch.ts",
+
+    "src-ui/src/components/session-detail/PeerTaskResult.tsx",
+
+    "src-ui/src/__tests__/SessionDetail.connection.test.tsx",
+
     "src-server/routes/environments/peer-readiness-routes.ts",
 
-    "src-server/routes/environments/__tests__/peer-readiness-routes.test.ts"
+    "src-server/routes/environments/__tests__/peer-readiness-routes.test.ts",
+
+    "src-server/services/projects/shared-task-presence.ts",
+
+    "src-ui/src/views/account/GuestTaskPresence.tsx",
+
+    "src-ui/src/views/account/guest-task-presence.ts",
+
+    "src-ui/src/components/ConnectionGraph.tsx",
+
+    "src-ui/src/views/station/station-health.ts"
   ],
 
   "checks": [

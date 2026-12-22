@@ -1,0 +1,171 @@
+{
+  "path": "docs/architecture/modules/runtime-and-infra.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "The runtime and infrastructure module map describes desktop startup readiness, the shared JSON file mutation helpers, Station home backup/restore and recovery preflight, the resource posture controller with Linux workload budgets, the installed-instance reconciler and four small transport and diagnostic leaf modules. Each section was read against its primary source, its real import and call sites and the names of the tests it cites; three stale statements were corrected.",
+
+  "limits": "This was source inspection only: no test, build, generator or application was run, so the cited tests are confirmed to exist and to name the stated cases, not to pass. It does not establish AppKit rendering, OS dialogs, real IPC, packaged desktop behavior, Linux cgroup or systemd enforcement, power-loss durability or live provider behavior. Several long orchestration and workload sentences were checked at their named symbols and call sites rather than traced end to end; those are listed as unverified.",
+
+  "sources": [
+    "src-desktop/src/startup_readiness.rs",
+
+    "src-desktop/src/lib.rs",
+
+    "src-desktop/src/bundled_server_state.rs",
+
+    "src-desktop/src/login_shell.rs",
+
+    "src-ui/src/platform/native/rendererLiveness.tsx",
+
+    "src-ui/src/platform/native/bundledLocalProfileBootstrap.ts",
+
+    "src-ui/src/main.tsx",
+
+    "scripts/__tests__/startup-readiness-static.test.ts",
+
+    "src-server/runtime/routes/runtime-routes.ts",
+
+    "packages/contracts/src/environment-security.ts",
+
+    "packages/shared/src/json-file-storage.ts",
+
+    "src-server/domain/file-storage-helpers.ts",
+
+    "packages/shared/src/lifecycle-events.ts",
+
+    "packages/shared/src/fs-windows-compat.ts",
+
+    "src-server/runtime/bootstrap/runtime-startup.ts",
+
+    "src-server/telemetry/metrics.ts",
+
+    "src-server/services/usage-telemetry-service.ts",
+
+    "src-server/services/telemetry-local-state.ts",
+
+    "src-server/adapters/file/memory-adapter-conversations.ts",
+
+    "src-server/domain/file-storage-adapter.ts",
+
+    "src-server/domain/config-loader-storage.ts",
+
+    "src-server/services/session-summary/session-summary-store.ts",
+
+    "packages/cli/src/commands/portability-io.ts",
+
+    "src-server/services/__tests__/store-async-lock-cutover.test.ts",
+
+    "src-server/services/__tests__/store-async-lock-cutover.scan.test.ts",
+
+    "src-server/domain/__tests__/config-loader-storage.process.test.ts",
+
+    "packages/shared/src/station-home-archive.ts",
+
+    "packages/shared/src/station-home-store-registry.ts",
+
+    "packages/shared/src/station-home-lifecycle.ts",
+
+    "packages/shared/src/process-identity.mjs",
+
+    "packages/shared/src/station-home-recovery-candidate.ts",
+
+    "packages/shared/src/sqlite-integrity.ts",
+
+    "packages/shared/src/orchestration-store-quarantine.ts",
+
+    "src-server/services/orchestration/event-store.ts",
+
+    "src-server/services/scheduling/scheduler-ledger.ts",
+
+    "src-server/runtime/bootstrap/station-runtime.ts",
+
+    "packages/cli/src/commands/lifecycle.ts",
+
+    "packages/cli/src/cli.ts",
+
+    "packages/shared/src/__tests__/station-home-archive.test.ts",
+
+    "packages/shared/src/__tests__/station-home-lifecycle.test.ts",
+
+    "packages/shared/src/__tests__/station-home-recovery-candidate.test.ts",
+
+    "packages/shared/src/station-home-recovery-preflight.ts",
+
+    "packages/shared/src/__tests__/station-home-recovery-preflight.test.ts",
+
+    "packages/cli/src/__tests__/home-recovery-plan.test.ts",
+
+    "src-server/services/infra/resource-posture.ts",
+
+    "src-server/services/infra/__tests__/resource-posture.test.ts",
+
+    "packages/contracts/src/provider-failure.ts",
+
+    "packages/contracts/src/runtime-events.ts",
+
+    "src-server/services/orchestration/orchestration-service.ts",
+
+    "src-server/services/orchestration/engine-start-preparation.ts",
+
+    "src-server/runtime/bootstrap/runtime-initialize.ts",
+
+    "src-server/services/orchestration/__tests__/engine-start-capacity-recovery.test.ts",
+
+    "src-server/routes/orchestration/__tests__/engine-start-wait.routes.test.ts",
+
+    "src-server/services/scheduling/builtin-scheduler.ts",
+
+    "src-server/services/infra/workload-resources.ts",
+
+    "packages/shared/src/child-workload.ts",
+
+    "src-server/services/infra/workload-budget.ts",
+
+    "src-server/routes/system/workload-routes.ts",
+
+    "src-server/routes/system/resource-posture-routes.ts",
+
+    "src-server/tools/station-control-workload-tools.ts",
+
+    "src-server/providers/adapters/engine-workload-notices.ts",
+
+    "src-server/providers/adapters/claude-adapter.ts",
+
+    "src-server/providers/adapters/codex-adapter-transport.ts",
+
+    "src-server/services/projects/project-session-context-source.ts",
+
+    "src-server/services/orchestration/memory-exhaustion-continuation.ts",
+
+    "src-server/services/infra/__tests__/workload-budget.test.ts",
+
+    "src-server/services/infra/__tests__/workload-resources.process.test.ts",
+
+    "src-server/index.ts",
+
+    "packages/cli/src/commands/station-instance-reconciler.ts",
+
+    "packages/cli/src/commands/service.ts",
+
+    "packages/cli/src/__tests__/station-instance-reconciler.test.ts",
+
+    "packages/shared/src/mcp-connection.ts",
+
+    "packages/shared/src/mcp.ts",
+
+    "packages/shared/src/mcp-local-custody.ts",
+
+    "packages/shared/src/mcp-ui-csp.ts",
+
+    "src-ui/src/lib/foregroundMessageDispatch.ts",
+
+    "src-ui/src/hooks/orchestration/queueDrain.ts",
+
+    "scripts/lib/release-variants.mjs"
+  ],
+
+  "checks": []
+}

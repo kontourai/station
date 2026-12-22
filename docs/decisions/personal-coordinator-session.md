@@ -35,7 +35,8 @@ it is off, every coordinator route but DELETE refuses with
 `feature_preview_disabled`; the wake records nothing, drops waiting items and
 refuses a queued wake at placement (`coordinator_preview_disabled`); the
 designated chat gets no coordinator tools or credentials; and Project
-supervision, the working picture and the UI are off too. Designations are kept.
+supervision, the working picture and the UI are off too. Designations and
+notes are kept.
 DELETE stays open so a person can withdraw their coordinator from a shared
 Station before someone turns the preview back on. The `coordinatorSession`
 capability stays static: an off preview answers its own refusal.
@@ -140,21 +141,42 @@ still held (for example, if a terminal lacks its invocation id). It
 does not use `hasActiveTurn`, which reads that same boundary and so cannot
 tell a stuck one from a running turn; a long turn, an approval wait, or a
 Codex retry in progress reads `ready`. `toolsPending` holds while the live Session
-started without the Station tools; an engine declaring tool servers unsupported
-instead reports that tools are unavailable. These states follow declared
+started without the Station tools; an engine that cannot carry a coordinator's
+tool server (its matrix declares tool servers unsupported, or delivers only a
+chat's default Station tools, as Muse and the Copilot SDK do) instead reports
+that tools are unavailable. These states follow declared
 capabilities and Session events, not an engine-name exception.
 
 ## Working picture
 
-The default-off **Coordinator working picture** Feature Preview keeps up to 30
-short notes per person, each tied to one conversation and classified as in
+The working picture keeps up to 30 short notes per person, each tied to one conversation and classified as in
 flight, waiting or finished. Only the bound designated coordinator may update
 or remove a note, using Station Control. A wake asks it to read the work before
 updating the picture. Reads recheck access to each source; unreadable notes
-are withheld. Finished notes stop showing after seven days and are pruned on a
-later write. A replacement coordinator inherits the person's picture. Notes
-are the coordinator's account, not a live status or evidence that work is done.
-The preview is off by default; enabling it does not grant additional access.
+are withheld and kept, except that a full picture drops the oldest note its
+person can no longer read to admit a new one, since no reader can see or
+remove it. A note the person can read but the coordinator's narrower scope
+cannot stays, and the full picture refuses the new note.
+Deleting a conversation removes every person's note about it. Finished notes
+stop showing after seven days and are pruned on a later write. A replacement
+coordinator inherits the person's picture. Removing the coordinator (DELETE,
+not a replacement) keeps the person's notes: while no coordinator is
+designated, the person's read returns none and the former coordinator is
+refused, and the next designation shows them again. Notes are the
+coordinator's account, not a live status or evidence that work is done.
+
+It shipped as the default-off `coordinator-picture` Feature Preview
+(**Coordinator working picture**), which also needed Coordinator chat. On
+2026-12-18 the owner retired that switch so the notes are part of Coordinator
+chat: with Coordinator chat on they are always available, and the option to
+run Coordinator chat without notes is gone. The owner waived the remaining
+30-day stability window after the December 17 fixes (#6670) and chose to keep
+a removed coordinator's notes as described above. A saved choice for the old
+switch is ignored. For clients from before the change, a personal Station still
+lists `coordinator-picture` in its preview catalog as on and `graduated: true`,
+with no writable switch; current Home reads the notes whenever Coordinator chat
+shows a designation, and skips them only on an older host that lists its
+notes switch off. Enabling Coordinator chat grants no additional access.
 
 ## Provisioning and permissions
 
@@ -168,8 +190,8 @@ included. A running Claude Session refreshes its own server set before its next
 turn. A supported engine without per-Session refresh starts a successor using
 the existing continuity path; the restart reason is recorded with the
 reservation and shown in the chat after the successor starts. Codex never uses
-a host-wide reload. If the engine declares tool servers unsupported, the
-designation remains valid and the card and chat explain the limitation. No
+a host-wide reload. If the engine cannot carry a coordinator's tool server
+(above), the designation remains valid and the card and chat explain the limitation. No
 other restriction or grant is added.
 
 Station Control and Knowledge servers added solely by designation carry

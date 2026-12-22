@@ -234,7 +234,10 @@ export function bubblewrapHiddenPaths(
         ]),
       ),
     ],
-    readable: base.readable,
+    // A readable path through a linked Station root is Seatbelt's (#4807);
+    // here the root as named is left out of the shadowed directory, so only
+    // the resolved installs tree is bound.
+    readable: base.readable.filter((path) => canonicalPath(path) === path),
   };
 }
 
@@ -337,6 +340,66 @@ function nearestExisting(path: string): string {
   return current;
 }
 
+// D-Bus addresses are ordered alternatives. Split before decoding so a
+// percent-escaped comma or semicolon remains part of the socket name.
+// Accept only filesystem sockets. A shared network namespace leaves abstract
+// sockets and TCP reachable even when the child never inherits the address.
+function sessionBusPath(address: string): string {
+  const refusal = new Error(
+    'The bubblewrap sandbox cannot isolate this D-Bus session address. Use a filesystem session bus (unix:path) for every address.',
+  );
+  if (!address.startsWith('unix:')) throw refusal;
+  let path: string | undefined;
+  for (const field of address.slice(5).split(',')) {
+    if (/^guid=[a-fA-F0-9]{32}$/.test(field)) continue;
+    if (path !== undefined || !field.startsWith('path=')) throw refusal;
+    try {
+      path = decodeURIComponent(field.slice(5));
+    } catch {
+      throw refusal;
+    }
+  }
+  if (
+    !path ||
+    !isAbsolute(path) ||
+    path.includes('\0') ||
+    path.split('/').includes('..')
+  )
+    throw refusal;
+  return path;
+}
+
+/** Check both the host bus and any engine override at each actual spawn. */
+function sessionBusMasks(spec: ConfinementSpawnSpec): string[] {
+  const paths = new Set<string>();
+  const mounts = [...spec.grants.readable, ...spec.grants.writable];
+  for (const list of [
+    process.env.DBUS_SESSION_BUS_ADDRESS,
+    spec.env.DBUS_SESSION_BUS_ADDRESS,
+  ]) {
+    if (!list) continue;
+    for (const address of list.replace(/;$/, '').split(';')) {
+      const socket = sessionBusPath(address);
+      for (const path of [
+        join(canonicalPath(dirname(socket)), basename(socket)),
+        canonicalPath(socket),
+      ]) {
+        // A read-only bind still allows connect(). A socket directly under
+        // / has no parent we can shadow against replacement.
+        if (
+          dirname(path) === '/' ||
+          mounts.some((mount) => isCanonicalPathWithin(mount, path))
+        )
+          throw new Error(
+            'The bubblewrap sandbox cannot hide a D-Bus session socket at this location. Move the bus outside the mounted grants.',
+          );
+        paths.add(path);
+      }
+    }
+  }
+  return [...paths];
+}
+
 /**
  * The bubblewrap arguments for `spec`, ending in the engine command. Later
  * mounts cover earlier ones, so the order is load-bearing: the read-only
@@ -371,7 +434,10 @@ export function bubblewrapArgs(spec: ConfinementSpawnSpec): string[] {
       throw new Error(
         'A hidden confinement path is inside a write grant, which would re-open it.',
       );
-  const hidden = hiddenMounts(grants.hidden ?? []);
+  const hidden = hiddenMounts([
+    ...(grants.hidden ?? []),
+    ...sessionBusMasks(spec),
+  ]);
   const args: string[] = [...BUBBLEWRAP_BASE_ARGS, ...hidden.args];
   for (const path of grants.readable.map(requireAbsolute))
     if (kindOf(path)) args.push('--ro-bind', path, path);

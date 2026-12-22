@@ -1,0 +1,7 @@
+{
+  "revision": "b4d84e22a35094bc2e2d2144f9c4d7de04171204",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Re-checked after the # menu detail rule moved to the kit --k-text-muted token: color only, no layout, spacing, touch target or breakpoint change, so responsive UI claims remain accurate.","inputs":["src-ui/src/components/control-surfaces.css"]}
+  ]
+}

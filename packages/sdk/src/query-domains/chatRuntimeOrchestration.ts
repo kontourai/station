@@ -25,6 +25,7 @@ import type {
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import {
   type InfiniteData,
+  type UseQueryResult,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -1097,16 +1098,21 @@ export function useInterruptDelegatedTaskMutation(apiBase?: string) {
 
 export async function fetchDelegationOptions(
   input: DelegationOptionsInput & { apiBase?: string },
+  requestScope?: ApiRequestScope,
 ): Promise<DelegationOptions> {
   const resolvedApiBase = await resolveApiBase(input.apiBase);
   const { apiBase: _apiBase, ...body } = input;
-  return discoverDelegationOptionsClient(resolvedApiBase, body);
+  return discoverDelegationOptionsClient(
+    resolvedApiBase,
+    body,
+    requestScope ? { requestScope } : undefined,
+  );
 }
 
 export function useDelegationOptionsQuery(
   input: DelegationOptionsInput,
   apiBase?: string,
-  config?: QueryConfig<DelegationOptions>,
+  config?: QueryConfig<DelegationOptions> & { requestScope?: ApiRequestScope },
 ) {
   return useApiQuery(
     [
@@ -1115,8 +1121,9 @@ export function useDelegationOptionsQuery(
       input.environmentId ?? 'current',
       input.projectSlug ?? '',
       input.projectPath ?? '',
+      ...(config?.requestScope ? [config.requestScope.authorityKey] : []),
     ],
-    () => fetchDelegationOptions({ ...input, apiBase }),
+    () => fetchDelegationOptions({ ...input, apiBase }, config?.requestScope),
     {
       staleTime: config?.staleTime ?? 10_000,
       gcTime: config?.gcTime,
@@ -1880,8 +1887,27 @@ export function useOrchestrationProvidersQuery(
   );
 }
 
+/**
+ * `select` narrows what an observer re-renders for. The session list is read
+ * again on every turn-progress tick while any session runs, so a reader that
+ * needs a count or a lookup should select it: the selection is deep-shared,
+ * and the observer is notified only when it changes. Keep `select` stable
+ * (module scope or `useCallback`); a new function runs again on every render.
+ */
+export function useOrchestrationSessionsQuery<TSelected>(
+  config: QueryConfig<OrchestrationSessionSummary[]> & {
+    select: (sessions: OrchestrationSessionSummary[]) => TSelected;
+  },
+  requestScope?: ApiRequestScope | null,
+): UseQueryResult<TSelected, Error>;
 export function useOrchestrationSessionsQuery(
   config?: QueryConfig<OrchestrationSessionSummary[]>,
+  requestScope?: ApiRequestScope | null,
+): UseQueryResult<OrchestrationSessionSummary[], Error>;
+export function useOrchestrationSessionsQuery(
+  config?: QueryConfig<OrchestrationSessionSummary[]> & {
+    select?: (sessions: OrchestrationSessionSummary[]) => unknown;
+  },
   requestScope?: ApiRequestScope | null,
 ) {
   const host = useContext(OrchestrationSessionsContext);
@@ -1920,6 +1946,7 @@ export function useOrchestrationSessionsQuery(
       refetchOnMount: config?.refetchOnMount ?? true,
       // Peer reconciliation is still read-driven; SSE cannot replace this safety poll.
       refetchInterval: config?.refetchInterval ?? 60_000,
+      select: config?.select,
     },
   );
 }

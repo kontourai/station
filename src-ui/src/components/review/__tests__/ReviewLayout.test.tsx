@@ -50,15 +50,15 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useApproveProposedChangeMutation: () => ({
     isPending: false,
-    mutate: approve,
+    mutateAsync: async (...args: unknown[]) => approve(...args),
   }),
   useBulkApproveProposedChangesMutation: () => ({
     isPending: false,
-    mutate: bulkApprove,
+    mutateAsync: async (...args: unknown[]) => bulkApprove(...args),
   }),
   useBulkRejectProposedChangesMutation: () => ({
     isPending: false,
-    mutate: bulkReject,
+    mutateAsync: async (...args: unknown[]) => bulkReject(...args),
   }),
   useProjectsQuery: () => ({
     data: [
@@ -72,7 +72,10 @@ vi.mock('@kontourai/station-sdk', () => ({
     isLoading: false,
     isError: proposedChangesErrored,
   }),
-  useRejectProposedChangeMutation: () => ({ isPending: false, mutate: reject }),
+  useRejectProposedChangeMutation: () => ({
+    isPending: false,
+    mutateAsync: async (...args: unknown[]) => reject(...args),
+  }),
   useReviewEvidenceQuery: () => ({
     data: {
       receipts: reviewReceipts,
@@ -234,8 +237,8 @@ describe('the review layout kind', () => {
     window.history.replaceState({}, '', '/projects/project-a/layouts/review');
     approve.mockReset();
     reject.mockReset();
-    bulkApprove.mockReset();
-    bulkReject.mockReset();
+    bulkApprove.mockReset().mockReturnValue([]);
+    bulkReject.mockReset().mockReturnValue([]);
     runReview.mockReset();
     changes = [makeChange()];
     surveyReviews = [makeSurveyReview()];
@@ -370,8 +373,8 @@ describe('the review layout kind', () => {
 
     renderLayout();
 
-    expect(screen.getByRole('status').textContent).toContain(
-      'no longer pending in project-a',
+    expect(screen.getByRole('status').textContent).toBe(
+      'That review item is no longer pending.',
     );
     expect(screen.queryByTestId('review-queue-detail')).toBeNull();
   });

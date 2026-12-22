@@ -202,6 +202,9 @@ const githubMergeability = (value: unknown): PullRequest['mergeability'] =>
 const GITHUB_PULL_REQUEST_LIST_LIMIT = 30;
 const GITHUB_PULL_REQUEST_LIST_FIELDS =
   'number,url,title,state,author,headRefName,baseRefName,headRefOid,isDraft,reviewDecision,mergeable,statusCheckRollup,updatedAt,additions,deletions,changedFiles';
+/** What a reference menu reads: identity, title and state, no checks. */
+const GITHUB_PULL_REQUEST_REFERENCE_FIELDS =
+  'number,url,title,state,author,headRefName,baseRefName,isDraft';
 const GITHUB_PULL_REQUEST_PAGE_QUERY = `query(
   $owner: String!, $name: String!, $first: Int!, $states: [PullRequestState!], $after: String
 ) {
@@ -792,6 +795,30 @@ export class GitHubPullRequestProvider implements IPullRequestProvider {
       { shared: true },
     );
   }
+  listPullRequestReferences(
+    c: PullRequestRepositoryContext,
+    query: { search?: string; limit: number },
+  ) {
+    const host = this.getHost(c);
+    return this.call(
+      c,
+      [
+        'pr',
+        'list',
+        '--repo',
+        `${host}/${c.repository.owner}/${c.repository.name}`,
+        '--json',
+        GITHUB_PULL_REQUEST_REFERENCE_FIELDS,
+        '--state',
+        'all',
+        // One argument, so a search that begins with `-` is never a flag.
+        ...(query.search ? [`--search=${query.search}`] : []),
+        '--limit',
+        String(query.limit),
+      ],
+      { shared: true },
+    );
+  }
   listPullRequestPage(
     context: PullRequestRepositoryContext,
     query: PullRequestListQuery & { cursor?: string },
@@ -1008,16 +1035,19 @@ export class GitHubPullRequestProvider implements IPullRequestProvider {
       '--json',
       GITHUB_PULL_REQUEST_STATUS_FIELDS,
     ];
-    // Only an available answer is retained; a failure is shared in flight.
+    // Keep status-only and queue observations in separate cache entries.
+    const includeMergeQueue = c.includeMergeQueue || this.mergeQueueEnabled();
     const result = await this.statusReads.read(
-      `status ${JSON.stringify(args)}`,
+      `status ${includeMergeQueue ? 'queue' : 'core'} ${JSON.stringify(args)}`,
       repository,
       // Stamped when gh is asked, so a cached answer carries its own age.
       async () => {
         const observedAt = new Date(this.now()).toISOString();
         const read = await this.callByIdentity(c, args);
         return {
-          ...(await this.withMergeQueueLanding(c, ref, read)),
+          ...(includeMergeQueue
+            ? await this.withMergeQueueLanding(c, ref, read)
+            : read),
           observedAt,
         };
       },
@@ -1025,6 +1055,14 @@ export class GitHubPullRequestProvider implements IPullRequestProvider {
     );
     return structuredClone(result);
   }
+  private mergeQueueEnabled(): boolean {
+    try {
+      return this.readMergeQueue();
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * #5064: completes `landing` for an open pull request auto-merge has not
    * claimed: in the merge queue, or neither. A failed read leaves it absent
@@ -1038,11 +1076,6 @@ export class GitHubPullRequestProvider implements IPullRequestProvider {
     if (!read.available || !read.data) return read;
     const pullRequest = read.data;
     if (pullRequest.state !== 'OPEN' || pullRequest.landing) return read;
-    try {
-      if (!this.readMergeQueue()) return read;
-    } catch {
-      return read;
-    }
     const host = c.host.toLowerCase();
     if (
       !GITHUB_HOST.test(host) ||

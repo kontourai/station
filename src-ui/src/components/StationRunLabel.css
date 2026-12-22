@@ -1,0 +1,19 @@
+.station-run-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  vertical-align: middle;
+  color: var(--k-text-muted);
+}
+
+.station-run-label > svg {
+  flex: none;
+}
+
+.station-run-label > bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

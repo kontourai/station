@@ -1,0 +1,141 @@
+{
+  "path": "docs/architecture/modules/plugins.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "The plugins and extensions subsystem map describes nine modules (registry sources, the Agent Plugin loader, the package MCP admission journal, the installed plugin inventory, local Skill mutation and setup import, plugin composition, grant reconciliation, command effects and registry supply-chain policy) plus the registry trust policy decision owner. Each section's exported names, limits, result and refusal names, stated callers and named test files were compared with the primary source, its composition points and its tests.",
+
+  "limits": "This was source inspection only; no test, build or generator was run, so no claim here is that the named tests pass. It does not establish live registry, hosted marketplace, browser or device behavior, and the longest ordering and custody paragraphs (plugin composition cleanup custody, whole-registry grant fingerprint leases, provider boot activation views) were confirmed by owning symbols, reason names and test titles, not by tracing every sentence through the implementation.",
+
+  "sources": [
+    "src-server/providers/registries/registry-source-manager.ts",
+
+    "src-server/providers/registries/registry-source-configuration.ts",
+
+    "src-server/providers/registries/registry-source-detection.ts",
+
+    "src-server/providers/registries/confined-local-read.ts",
+
+    "src-server/providers/registries/register-manifest-registry.ts",
+
+    "src-server/providers/registries/json-manifest-registry.ts",
+
+    "src-server/providers/registries/registry-catalog-installed-state.ts",
+
+    "src-server/providers/registries/registry-app-facts.ts",
+
+    "src-server/routes/plugins/registry.ts",
+
+    "src-server/routes/plugins/__tests__/registry-marketplaces.routes.test.ts",
+
+    "src-server/routes/plugins/__tests__/registry-sources-detected.routes.test.ts",
+
+    "src-server/providers/registries/__tests__/register-manifest-registry.test.ts",
+
+    "src-server/services/agents/skill-service.ts",
+
+    "src-server/services/agents/skill-service-install.ts",
+
+    "packages/sdk/src/query-domains/catalog.ts",
+
+    "src-ui/src/views/apps/DiscoverView.tsx",
+
+    "src-server/services/plugins/registry-trust-policy.ts",
+
+    "src-server/services/plugins/agent-plugin-loader.ts",
+
+    "src-server/services/plugins/__tests__/agent-plugin-loader.test.ts",
+
+    "packages/shared/src/agent-plugin-manifest.ts",
+
+    "src-server/services/plugins/plugin-manifest-loader.ts",
+
+    "src-server/services/plugins/plugin-manifest-bounded-read.ts",
+
+    "src-server/services/plugins/plugin-install-transaction.ts",
+
+    "packages/shared/src/__tests__/mcp-v2.test.ts",
+
+    "src-server/domain/config-loader.ts",
+
+    "src-server/runtime/bootstrap/station-runtime.ts",
+
+    "src-server/runtime/bootstrap/runtime-service-bootstrap.ts",
+
+    "src-server/services/plugins/package-mcp-admission.ts",
+
+    "src-server/services/plugins/__tests__/package-mcp-admission.test.ts",
+
+    "src-server/services/plugins/plugin-runtime-artifact.ts",
+
+    "src-server/routes/plugins/__tests__/plugin-runtime-readiness.test.ts",
+
+    "src-server/services/plugins/plugin-catalog-installation.ts",
+
+    "src-server/services/plugins/plugin-installation-service.ts",
+
+    "packages/contracts/src/required-slots.ts",
+
+    "src-server/services/plugins/required-slot-service.ts",
+
+    "src-server/routes/plugins/plugin-home-role-routes.ts",
+
+    "src-server/routes/plugins/plugin-safe-mode-routes.ts",
+
+    "src-server/services/plugins/installed-plugin-inventory.ts",
+
+    "src-server/services/plugins/__tests__/installed-plugin-inventory.test.ts",
+
+    "src-server/routes/plugins/plugin-install-routes.ts",
+
+    "src-server/providers/resolver.ts",
+
+    "tests/plugin-rejection-visibility.spec.ts",
+
+    "src-server/services/agents/skill-local-mutation.ts",
+
+    "src-server/services/agents/skill-revision.ts",
+
+    "src-server/services/setup/existing-agent-setup-import.ts",
+
+    "src-server/services/setup/__tests__/existing-agent-setup-import.test.ts",
+
+    "src-server/services/plugins/plugin-composition.ts",
+
+    "src-server/services/plugins/__tests__/plugin-composition.test.ts",
+
+    "src-server/services/plugins/plugin-grant-reconciliation.ts",
+
+    "src-server/services/plugins/__tests__/plugin-grant-reconciliation.test.ts",
+
+    "src-server/services/plugins/plugin-installation-generation-fence.ts",
+
+    "src-server/services/plugins/__tests__/plugin-installation-generation-fence.test.ts",
+
+    "src-server/routes/plugins/plugins.ts",
+
+    "src-server/routes/plugins/plugin-public-routes.ts",
+
+    "src-server/routes/plugins/plugin-host-approval-routes.ts",
+
+    "src-server/services/plugins/plugin-command-effects.ts",
+
+    "src-server/services/plugins/plugin-command-effect-admission.ts",
+
+    "src-server/routes/plugins/plugin-command-effect-routes.ts",
+
+    "src-server/services/plugins/__tests__/plugin-command-effects.test.ts",
+
+    "src-server/routes/plugins/__tests__/plugin-command-effect-lifecycle.test.ts",
+
+    "src-server/services/plugins/registry-supply-chain.ts",
+
+    "src-server/services/plugins/registry-acquisition.ts",
+
+    "src-server/services/plugins/__tests__/registry-supply-chain.test.ts"
+  ],
+
+  "checks": []
+}

@@ -658,6 +658,13 @@ it('a failed history read removes the running row clock until recovery', async (
   expect(screen.getByTestId('inbox-row-status').getAttribute('data-tone')).toBe(
     'neutral',
   );
+  expect(
+    screen
+      .getByText('Last known: Working')
+      .closest('[data-testid="inbox-row-status"]')
+      ?.querySelector('[data-kind]')
+      ?.getAttribute('data-animate'),
+  ).toBe('false');
   await act(async () => screen.getByText('Read history').click());
   await within(screen.getByTestId('inbox-row-status')).findByText('Working');
   expect(view.container.querySelector('.inbox-row__elapsed')).not.toBeNull();

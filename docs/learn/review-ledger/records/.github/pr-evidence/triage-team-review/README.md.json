@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/triage-team-review/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Before and after Chromium component captures of an automation rule disclosure shown above a Task mandate, at 390 and 1440 pixels in both themes, comparing a stepped rule with the same rule assigned to a team. Added on 2026-12-15 by commit 70a16c72f8 (PR #6449, feat(automations): require the assigned human reviewer for team triage runs).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says the fixture omits the interactive question and navigation, and does not test a deployed account, a physical phone, alert delivery or a live model.",
+
+  "sources": [],
+
+  "checks": []
+}

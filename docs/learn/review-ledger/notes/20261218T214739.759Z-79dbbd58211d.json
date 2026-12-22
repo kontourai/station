@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked against GuestTaskPresence, GuestTaskAgent and GuestTaskReply: separate label and typing choices, Past answers when the last model is off, discussion link sharing, Tasks navigation and Check access/Retry access labels all exist.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]}
+  ]
+}

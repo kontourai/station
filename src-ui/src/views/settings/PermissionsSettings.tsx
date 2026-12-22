@@ -4,6 +4,7 @@ import type { SettingProvenanceEntry } from '@kontourai/station-contracts/settin
 import {
   useAgentsQuery,
   useEngineConnectionsQuery,
+  useFeaturePreviewsQuery,
 } from '@kontourai/station-sdk';
 import { Button } from '../../components/Button';
 import { InfoTip } from '../../components/InfoTip';
@@ -81,6 +82,13 @@ export function PermissionsSettings({
   const autopilot = useAutopilotStatus(!readOnly);
   const delegation = useDelegationStatus(!readOnly);
   const preview = useSurfaceVisibilityFlags().has('permissions-preview');
+  // Only a Station where agents can ask in chat to read the server logs lists
+  // this graduated entry; hosted Stations never offer that card.
+  const chatLogRequestsServed =
+    useFeaturePreviewsQuery().data?.some(
+      ({ id, graduated }) =>
+        id === 'chat-server-log-approval' && graduated === true,
+    ) === true;
   const stationDefault =
     savedConfig.defaultApprovalMode ?? 'connection-default';
   const exceptions: PermissionException[] = [];
@@ -361,7 +369,11 @@ export function PermissionsSettings({
           </p>
           <StationConfigSection
             {...settingProps}
-            settingKeys={['approvalGuardian']}
+            settingKeys={
+              chatLogRequestsServed
+                ? ['approvalGuardian', 'chatServerLogApproval']
+                : ['approvalGuardian']
+            }
             readOnly={readOnly}
           />
           {!readOnly && (

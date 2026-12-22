@@ -1,0 +1,7 @@
+{
+  "revision": "6344efdbf27d445ad813982eb1d98b8b9346a3a3",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Reviewed Knowledge source selection, result disclosure and Added context controls in pinned Chromium with index.css followed by control-surfaces.css. The existing 16px narrow input assertion and keyboard and pointer checks passed.","inputs":["docs/guides/knowledge.md","src-ui/src/__tests__/memory-sources.browser.test.tsx"]}
+  ]
+}

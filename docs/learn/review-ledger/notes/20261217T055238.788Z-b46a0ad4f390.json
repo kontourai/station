@@ -1,0 +1,7 @@
+{
+  "revision": "c77df1e048184a04d2a0e18c1225c0fb15acddca",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Updated: phone bar side-only inset (no bottom inset, keeps the two-line floor above the keyboard); picker provider sections named by connection, unusable providers not listed, reset always offered outside the Chat workspace preview, 44px picker controls through 768px and on touch. Matches agentModelSections, ChatInputArea reset rule and AgentModelPicker.css.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatInputArea.test.tsx","tests/chat-settings-and-task-notices.spec.ts"]}
+  ]
+}

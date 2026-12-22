@@ -1,3 +1,5 @@
+import { UnavailableAgentProviderAmbiguousError } from '../../services/execution-target/execution-target-resolver.js';
+
 export { isCreateRequestHandle as isForegroundDispatchHandle } from '../../services/orchestration/create-request-claims.js';
 
 import { createHash, randomUUID } from 'node:crypto';
@@ -60,6 +62,10 @@ import {
 } from '@kontourai/station-contracts/execution-target';
 import type { InitialChatMemoryMode } from '@kontourai/station-contracts/knowledge-memory';
 import { MANAGED_POLICY_ENGINE_REFUSED_CODE } from '@kontourai/station-contracts/managed-policy-engines';
+import {
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+  MODEL_PROVIDER_AMBIGUOUS_SUMMARY,
+} from '@kontourai/station-contracts/model-provider-ambiguous';
 import type {
   OrchestrationEngineStartWaitFrame,
   OrchestrationSequencedEvent,
@@ -127,6 +133,7 @@ import {
 } from '@kontourai/station-shared/delegation-files';
 import { type Context, Hono } from 'hono';
 import type { SSEStreamingApi } from 'hono/streaming';
+import type { UnofficialStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod/v3';
 import { CHAT_INPUT_MAX_CHARS } from '../../../src-shared/chat-input-limits.js';
 import { servesSessionInventoryInputRead } from '../../capabilities/station-capability-flags.js';
@@ -354,17 +361,28 @@ import {
   requestedApprovalMode,
 } from './approval-authority.js';
 import {
+  confirmDefaultSetStart,
+  type DefaultSetStartRequest,
+  type DelegationTargetDirectory,
+  decideDefaultSetStart,
+  delegationOptionsForCaller,
   dispatchCwdRefusalFor,
   foregroundDispatchTarget,
   foregroundStartsSession,
   namesAnotherStation,
   newSessionFacts,
+  recheckDefaultSetStart,
   refuseCarriedPosture,
+  refuseDefaultSetNewTaskTarget,
   refuseOutOfScopeDispatch,
+  refuseRemoteForDefaultSetCaller,
   refuseRemoteForStationControlCaller,
+  refuseUnavailableTargetAgent,
   scopeDispatch,
   withCallerProjectWorkspace,
   withCanonicalCwd,
+  withDefaultSetOwnDirectory,
+  withDefaultSetSpawnRecheck,
 } from './dispatch-scope.js';
 import {
   FOREGROUND_DELIVERY_CAPACITY_MESSAGE,
@@ -1007,6 +1025,7 @@ function validateFiles<T>(schema: z.ZodSchema<T>) {
 }
 
 export const delegateTaskSchema = z.object({
+  expectedPeerUpdatedAt: z.number().int().safe().nonnegative().optional(),
   appearanceProposal: z.boolean().optional(),
   clientTurnId: z.string().min(1).max(200),
   attachmentRefs: stagedAttachmentReferencesSchema,
@@ -1151,6 +1170,10 @@ export const foregroundMessageObjectSchema = z.object({
     .strict()
     .optional(),
   conversationId: z.string().min(1).max(512).optional(),
+  // #6067: start the conversation without Station's default orchestration
+  // tools. Restrict-only, and read only when this send starts a conversation;
+  // an older Station strips the key and has no default tools to withhold.
+  stationTools: z.literal('none').optional(),
   ambientContext: z.string().max(4000).optional(),
   attachments: z
     .array(chatAttachmentSchema)
@@ -1621,8 +1644,20 @@ const sessionEventPageQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
+/**
+ * The de facto "client closed request" status (#5846): a Session group request
+ * whose caller went away before Station answered.
+ */
+const CLIENT_CLOSED_REQUEST_STATUS: number = 499;
 /** The most sessions one `GET /sessions/read-model?limit` asks for. */
 const SESSION_READ_MODEL_MAX_LIMIT = 1_000;
+/**
+ * #4992: the shortest interval between snapshot reconciles on one `/events`
+ * stream that has fallen back from per-frame delivery. One second bounds the
+ * read model rebuilds a backlogged subscriber can cause during sustained
+ * streaming; its non-durable state is at most that much older.
+ */
+const SSE_OVERFLOW_RECONCILE_MIN_INTERVAL_MS = 1_000;
 
 const sessionEventWindowQuerySchema = z.object({
   direction: z.literal('newest').optional(),
@@ -1631,6 +1666,7 @@ const sessionEventWindowQuerySchema = z.object({
 });
 
 interface DelegateTaskRequest {
+  expectedPeerUpdatedAt?: number;
   sessionGroupAdmission?: CliSessionGroupDispatchAdmission;
   createRequestCallerSessionId?: string;
   taskRoomAttachments?: ChatAttachmentInput[];
@@ -1713,6 +1749,8 @@ interface ForegroundMessageRequest extends CoordinatorForegroundTurnContext {
   message: string;
   mcpPromptOrigin?: import('@kontourai/station-contracts/mcp-prompts').VerifiedMcpPromptOrigin;
   conversationId?: string;
+  /** #6067: see `ForegroundMessageInput.stationTools`. */
+  stationTools?: 'none';
   attachments?: ChatAttachmentInput[];
   stagedSubmission?: StagedTurnSubmission;
   resolveAttachments?: (binding: {
@@ -2396,6 +2434,13 @@ export function createOrchestrationRoutes(
      * dispatch is refused.
      */
     stationControlDispatchScope?: StationControlDispatchScope;
+    /**
+     * #6067: Agents and Projects as the delegation rules read them, and the
+     * question put to a person before a chat's default tools start work it
+     * was not given. Absent: Agent availability is not decided, and a call
+     * that needs the person's approval is refused.
+     */
+    delegationTargets?: DelegationTargetDirectory;
     delegateTask?: (
       input: DelegateTaskRequest & {
         onLocalStartPending?: (handle: unknown) => void;
@@ -4409,8 +4454,14 @@ export function createOrchestrationRoutes(
       return c.json(
         {
           success: false,
-          error: errorMessage(error),
+          error:
+            errorCode(error) === MODEL_PROVIDER_AMBIGUOUS_CODE
+              ? MODEL_PROVIDER_AMBIGUOUS_SUMMARY
+              : errorMessage(error),
           ...(errorCode(error) ? { code: errorCode(error) } : {}),
+          ...(error instanceof UnavailableAgentProviderAmbiguousError
+            ? providerFailure('model_unavailable', 'refused')
+            : {}),
           ...(error instanceof OrchestrationCommandDispatchError &&
           error.kind !== undefined
             ? {
@@ -5410,8 +5461,14 @@ export function createOrchestrationRoutes(
         return c.json(
           {
             success: false,
-            error: errorMessage(error),
+            error:
+              errorCode(error) === MODEL_PROVIDER_AMBIGUOUS_CODE
+                ? MODEL_PROVIDER_AMBIGUOUS_SUMMARY
+                : errorMessage(error),
             ...(errorCode(error) ? { code: errorCode(error) } : {}),
+            ...(error instanceof UnavailableAgentProviderAmbiguousError
+              ? providerFailure('model_unavailable', 'refused')
+              : {}),
             ...(error instanceof OrchestrationCommandDispatchError &&
             error.kind !== undefined
               ? {
@@ -5453,13 +5510,46 @@ export function createOrchestrationRoutes(
       // below, so each one reads the target that is dispatched.
       const body = {
         ...sent,
-        target: withCallerProjectWorkspace(
+        target: withDefaultSetOwnDirectory(
           c,
           deps.stationControlDispatchScope,
-          sent.target,
-          true,
+          withCallerProjectWorkspace(
+            c,
+            deps.stationControlDispatchScope,
+            sent.target,
+            true,
+          ),
         ),
       };
+      // #6067: what a chat's default tools may start without the person.
+      // Access (the scope rule below, and the owner's Project permissions)
+      // decides what is possible; this decides what is refused outright and
+      // what the person is asked first. The question is put only after every
+      // other refusal below, so the person is asked about a call that would
+      // otherwise run.
+      const targetFacts = newSessionFacts(body.target);
+      const defaultSetRequest: DefaultSetStartRequest = {
+        toolName: 'delegate_task',
+        agent: (body.target as { agent?: unknown }).agent,
+        facts: targetFacts,
+        directoryWorkspace: body.target.workspace?.kind === 'directory',
+        remoteKey: JSON.stringify([
+          body.target.environment ?? null,
+          body.target.workspace?.kind ?? null,
+        ]),
+        // One approval is for this task's text and no other.
+        prompt: body.prompt,
+      };
+      const defaultSetStart = await decideDefaultSetStart(
+        c,
+        deps.stationControlDispatchScope,
+        defaultSetRequest,
+        deps.delegationTargets,
+      );
+      if (defaultSetStart && 'refused' in defaultSetStart)
+        return defaultSetStart.refused;
+      const defaultSetRefused = refuseDefaultSetNewTaskTarget(c, body.target);
+      if (defaultSetRefused) return defaultSetRefused;
       // #2377 slice C3b: an agent delegates without an approval posture.
       const postureRefused = refuseCarriedPosture(c, [
         {
@@ -5491,6 +5581,17 @@ export function createOrchestrationRoutes(
             : undefined,
       );
       if ('refused' in scoped) return scoped.refused;
+      // #6067: the Agent a chat's default tools name must be available where
+      // the task runs, the rule a fork or a move already follows. Every
+      // other caller delegates as it did before.
+      const agentUnavailable = await refuseUnavailableTargetAgent(
+        c,
+        deps.stationControlDispatchScope,
+        (body.target as { agent?: unknown }).agent,
+        targetFacts,
+        deps.delegationTargets,
+      );
+      if (agentUnavailable) return agentUnavailable;
       // #5869: a held chat's Agent delegates on this Station only; the new
       // chat is its delegate and is held with it.
       if (
@@ -5505,6 +5606,33 @@ export function createOrchestrationRoutes(
         )
       )
         return automationChatHeldSendRefusal(c);
+      // #6067: the person's go-ahead, asked on the calling chat. Nothing
+      // above this line started anything, and nothing below runs without it.
+      const unconfirmed = await confirmDefaultSetStart(
+        c,
+        defaultSetStart,
+        deps.delegationTargets,
+      );
+      if (unconfirmed) return unconfirmed;
+      // Second review, finding 4: the wait above can be long. What was
+      // decided before it is decided again, and any change refuses. The
+      // same rules run once more where the engine is spawned (below).
+      const changedWhileAsked = await recheckDefaultSetStart(
+        c,
+        deps.stationControlDispatchScope,
+        defaultSetRequest,
+        deps.delegationTargets,
+        defaultSetStart,
+      );
+      if (changedWhileAsked) return changedWhileAsked;
+      const defaultSetSpawn = withDefaultSetSpawnRecheck(
+        c,
+        deps.stationControlDispatchScope,
+        defaultSetRequest,
+        deps.delegationTargets,
+        defaultSetStart,
+        scoped.spawn,
+      );
       const { principal, userId, ownerAttribution, fullAccessGrant } =
         resolveDispatchActor(deps, c);
       const references = body.attachmentRefs;
@@ -5669,6 +5797,7 @@ export function createOrchestrationRoutes(
       const grantParent =
         caller?.principal?.elevationEligible &&
         caller.assurance === 'bound' &&
+        caller.defaultSet !== true &&
         caller.principal.id === userId &&
         connectedAccountOwnerIdForTurnAccount(caller.principal.id) &&
         !tenantExecutionContextForRequest(c.req.raw) &&
@@ -5859,8 +5988,8 @@ export function createOrchestrationRoutes(
           ownerAttribution,
           fullAccessGrant,
           // #2873: the scope decision above, run again where the engine
-          // spawns.
-          ...(scoped.spawn ? { dispatchCwdAdmission: scoped.spawn } : {}),
+          // spawns. #6067: with the default-tools rules beside it.
+          ...(defaultSetSpawn ? { dispatchCwdAdmission: defaultSetSpawn } : {}),
           clientOrigin,
           ...(sessionId ? { sessionId } : {}),
           ...(sessionId && roomRequest
@@ -6308,8 +6437,10 @@ export function createOrchestrationRoutes(
         };
         const assertCurrent = () => {
           assertStopCurrent();
+          // #5846: a request the client abandoned (it disconnected, or its
+          // own timeout fired) is not an authority refusal.
           if (request.signal.aborted)
-            throw new CliSessionGroupUnavailable('group_authority_required');
+            throw new CliSessionGroupUnavailable('group_request_aborted');
         };
         assertCurrent();
         groups ??= new CliSessionGroups(
@@ -6337,13 +6468,17 @@ export function createOrchestrationRoutes(
           const { code } = error;
           return c.json(
             { success: false, code },
-            code === 'group_authority_required'
-              ? 403
-              : code === 'group_not_found' || code === 'group_unavailable'
-                ? 404
-                : code === 'group_invalid'
-                  ? 400
-                  : 409,
+            code === 'group_request_aborted'
+              ? // The client closed the request; nobody reads this answer,
+                // but logs and proxies see it as a client close, not a 403.
+                (CLIENT_CLOSED_REQUEST_STATUS as UnofficialStatusCode)
+              : code === 'group_authority_required'
+                ? 403
+                : code === 'group_not_found' || code === 'group_unavailable'
+                  ? 404
+                  : code === 'group_invalid'
+                    ? 400
+                    : 409,
           );
         }
         return c.json({ success: false, code: 'group_unavailable' }, 503);
@@ -6633,10 +6768,12 @@ export function createOrchestrationRoutes(
       // here; another Station needs a bound operator, decided before the
       // route connects or forwards anything.
       const body = getBody(c) as z.infer<typeof delegationOptionsSchema>;
-      const remoteRefused = refuseRemoteForStationControlCaller(
-        c,
-        body.environmentId !== undefined,
-      );
+      const remoteRefused =
+        refuseRemoteForDefaultSetCaller(c, body.environmentId !== undefined) ??
+        refuseRemoteForStationControlCaller(
+          c,
+          body.environmentId !== undefined,
+        );
       if (remoteRefused) return remoteRefused;
       const scope = deps.stationControlDispatchScope;
       const authority = stationControlRequestAuthority(c.req.raw);
@@ -6659,12 +6796,43 @@ export function createOrchestrationRoutes(
           : undefined,
       );
       if (refused) return refused;
+      // #6067: a chat's default tools are told here what `delegate_task`
+      // will do with the same target: refused outright, or the person is
+      // asked first. Nothing is asked by listing.
+      const optionsFacts = {
+        ...(projectSlug ? { projectSlug } : {}),
+        ...(body.projectPath ? { directory: body.projectPath } : {}),
+        remote: body.environmentId !== undefined,
+      };
+      const defaultSetStart = await decideDefaultSetStart(
+        c,
+        scope,
+        {
+          toolName: 'delegate_task',
+          facts: optionsFacts,
+          directoryWorkspace:
+            body.projectPath !== undefined && projectSlug === undefined,
+        },
+        deps.delegationTargets,
+      );
+      if (defaultSetStart && 'refused' in defaultSetStart)
+        return defaultSetStart.refused;
       try {
         const data = await deps.discoverDelegationOptions({
           ...body,
           ...(projectSlug ? { projectSlug } : {}),
         });
-        return c.json({ success: true, data });
+        return c.json({
+          success: true,
+          data: await delegationOptionsForCaller(
+            c,
+            scope,
+            deps.delegationTargets,
+            data,
+            optionsFacts,
+            defaultSetStart !== undefined,
+          ),
+        });
       } catch (error) {
         return c.json({ success: false, error: errorMessage(error) }, 400);
       }
@@ -6689,10 +6857,15 @@ export function createOrchestrationRoutes(
       );
     }
     // #2377 slice C2b: as the single-task reads below.
-    const remoteRefused = refuseRemoteForStationControlCaller(
-      c,
-      parsed.data.environmentId !== undefined,
-    );
+    const remoteRefused =
+      refuseRemoteForDefaultSetCaller(
+        c,
+        parsed.data.environmentId !== undefined,
+      ) ??
+      refuseRemoteForStationControlCaller(
+        c,
+        parsed.data.environmentId !== undefined,
+      );
     if (remoteRefused) return remoteRefused;
     try {
       const data = await deps.listDelegatedTasks({
@@ -6807,11 +6980,17 @@ export function createOrchestrationRoutes(
     }
     // #2377 slice C2a (decision 3): another Station needs a bound
     // operator; refused before the route resolves the Environment as
-    // Station's own server code.
-    const remoteRefused = refuseRemoteForStationControlCaller(
-      c,
-      parsed.data.environmentId !== undefined,
-    );
+    // Station's own server code. #6067: a chat's default tools read no
+    // task on another Station, on either credential.
+    const remoteRefused =
+      refuseRemoteForDefaultSetCaller(
+        c,
+        parsed.data.environmentId !== undefined,
+      ) ??
+      refuseRemoteForStationControlCaller(
+        c,
+        parsed.data.environmentId !== undefined,
+      );
     if (remoteRefused) return remoteRefused;
     const { settlementAttemptId, ...query } = parsed.data;
     const taskId = param(c, 'taskId');
@@ -9538,6 +9717,16 @@ export function createOrchestrationRoutes(
             isPersonRequest(c.req.raw)
               ? { personAnswer: true as const }
               : {}),
+            // #6067 second review, finding 1: Station's own question about a
+            // chat's default tools is settled only by an answer typed into
+            // one of Station's apps. The person check above also passes the
+            // CLI, which an agent's shell can run as the operator; this one
+            // does not, nor a delegation-kind device, nor anything an agent
+            // may have sent.
+            ...(command.type === 'respondToRequest' &&
+            personTypedRequest(c.req.raw, deps.resolveInboundDeviceKind?.(c))
+              ? { personTypedAnswer: true as const }
+              : {}),
             ...(command.type === 'respondToRequest'
               ? {
                   serverLogReadDecisionAuthorized: () => canAnswerLogInChat(c),
@@ -9996,6 +10185,11 @@ export function createOrchestrationRoutes(
         };
         let pendingFrameLimit = 16_384;
         let projectionRevision = 0;
+        // #4992: when this stream has fallen back to snapshots, start at most
+        // one reconcile per interval. Revisions that arrive meanwhile fold
+        // into the next one, so sustained streaming cannot rebuild the read
+        // model back to back for a subscriber that overflowed.
+        let lastReconcileAt = Number.NEGATIVE_INFINITY;
         let draining = false;
         let replaying = false;
         let replayTarget = 0;
@@ -10041,8 +10235,21 @@ export function createOrchestrationRoutes(
                     await new Promise<void>((resolve) => setImmediate(resolve));
                   }
                   if (reconciledRevision !== projectionRevision) {
+                    const wait =
+                      lastReconcileAt +
+                      SSE_OVERFLOW_RECONCILE_MIN_INTERVAL_MS -
+                      performance.now();
+                    if (wait > 0) {
+                      await new Promise<void>((resolve) =>
+                        setTimeout(resolve, wait),
+                      );
+                      if (stream.aborted) return;
+                      // Durable frames that arrived while waiting go first.
+                      continue;
+                    }
                     // Compacted non-durable notifications require current state.
                     reconciledRevision = projectionRevision;
+                    lastReconcileAt = performance.now();
                     const sessions =
                       await orchestrationService.listSessionReadModel(
                         authority,

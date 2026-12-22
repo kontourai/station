@@ -83,3 +83,175 @@ test.each([
     expect(decisions).toEqual([{ decision }]);
   },
 );
+
+const PROPOSAL_URL = `${SCOPE.apiBase}/api/mobile-devices/toolchain/agent-access-proposals/${ID}`;
+const UPDATE_URL = `${SCOPE.apiBase}/api/mobile-devices/toolchain/update`;
+
+function renderApprovedCard(
+  answer: (url: string, init?: RequestInit) => Response,
+) {
+  authorizeScope(SCOPE);
+  const calls: Array<{ url: string; body?: unknown }> = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calls.push({
+        url,
+        ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}),
+      });
+      return answer(url, init);
+    }),
+  );
+  const text = JSON.stringify({
+    ok: true,
+    proposal: {
+      id: ID,
+      state: 'pending',
+      version: '0.21.12',
+      expiresAt: Date.now() + 60_000,
+    },
+  });
+  renderInQueryClient(
+    <ConversationConnectionProvider
+      value={{ apiBase: SCOPE.apiBase, requestScope: SCOPE }}
+    >
+      <ToolCallDisplay
+        toolCall={{
+          type: 'tool-invocation',
+          toolName: 'station-control/request_device_agent_access',
+          output: { content: [{ type: 'text', text }] },
+        }}
+      />
+    </ConversationConnectionProvider>,
+  );
+  return calls;
+}
+
+const approved = (install?: unknown) =>
+  ({
+    id: ID,
+    state: 'approved',
+    version: '0.21.12',
+    expiresAt: Date.now() + 60_000,
+    ...(install === undefined ? {} : { install }),
+  }) as DeviceAccessProposal;
+
+test('an approval whose install failed says so, and Retry reinstalls through Device setup without re-enabling access', async () => {
+  let proposal = approved({
+    state: 'failed',
+    reason: 'install-failed',
+    retryable: true,
+  });
+  const calls = renderApprovedCard((url) => {
+    if (url === UPDATE_URL) {
+      proposal = approved({ state: 'installing' });
+      return Response.json({ success: true, data: {} }, { status: 202 });
+    }
+    return Response.json({ success: true, data: proposal });
+  });
+  expect(
+    await screen.findByText(
+      /Device access approved, but installing agent-device 0\.21\.12 failed\. npm did not finish the install\./,
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText('Device access approved')).toBeNull();
+  expect(
+    screen.getByText(
+      'Agents can still control devices through the device helper.',
+    ),
+  ).toBeTruthy();
+
+  await click(screen.getByRole('button', { name: 'Retry' }));
+  expect(
+    await screen.findByText(
+      'Device access approved. Installing agent-device 0.21.12…',
+    ),
+  ).toBeTruthy();
+  expect(calls.filter((call) => call.url === UPDATE_URL)).toEqual([
+    { url: UPDATE_URL, body: { tool: 'agent-device' } },
+  ]);
+  // Retry never goes through the access switch or the decision.
+  expect(
+    calls.every(
+      (call) =>
+        call.url === UPDATE_URL ||
+        (call.url === PROPOSAL_URL && call.body === undefined),
+    ),
+  ).toBe(true);
+});
+
+test('a Retry refused because access was revoked says the agent can ask again', async () => {
+  renderApprovedCard((url) =>
+    url === UPDATE_URL
+      ? Response.json({ success: false, code: 'not-set-up' }, { status: 409 })
+      : Response.json({
+          success: true,
+          data: approved({
+            state: 'failed',
+            reason: 'install-failed',
+            retryable: true,
+          }),
+        }),
+  );
+  await click(await screen.findByRole('button', { name: 'Retry' }));
+  expect(
+    await screen.findByText(
+      'Agent access is off now. The agent can ask again.',
+    ),
+  ).toBeTruthy();
+});
+
+test('a failure Station cannot retry names the reason and offers no Retry', async () => {
+  renderApprovedCard(() =>
+    Response.json({
+      success: true,
+      data: approved({
+        state: 'failed',
+        reason: 'package-manager-unavailable',
+        retryable: false,
+      }),
+    }),
+  );
+  expect(
+    await screen.findByText(
+      /failed\. Station could not find a supported Node\.js with npm\./,
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+});
+
+test('an install still running shows progress, then the installed version', async () => {
+  let proposal = approved({ state: 'installing' });
+  renderApprovedCard(() => Response.json({ success: true, data: proposal }));
+  const progress = await screen.findByText(
+    'Device access approved. Installing agent-device 0.21.12…',
+  );
+  expect(progress.getAttribute('role')).toBe('status');
+  expect(screen.queryByText('Device access approved')).toBeNull();
+  proposal = approved({ state: 'installed', version: '0.21.12' });
+  // The card polls while the install runs.
+  expect(
+    await screen.findByText(
+      'Device access approved. agent-device 0.21.12 is installed.',
+      {},
+      { timeout: 5000 },
+    ),
+  ).toBeTruthy();
+});
+
+test.each([
+  ['an older host that sends no install', undefined],
+  [
+    'a newer host with an install state this client does not know',
+    {
+      state: 'verifying-signature',
+    },
+  ],
+])('%s reads as a plain approval', async (_name, install) => {
+  renderApprovedCard(() =>
+    Response.json({ success: true, data: approved(install) }),
+  );
+  expect(await screen.findByText('Device access approved')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+});

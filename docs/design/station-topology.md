@@ -100,7 +100,11 @@ not make its owner a Project member or a room authority.
 
 The [current access table](../guides/machine-relationships.md#who-can-open-connect-and-run-work)
 describes shipped behavior. The following design separates adding capacity
-from using it. It does not enable new sign-in methods or automatic placement.
+from using it. The personal **Station Fleet** preview now provides
+[owner-reviewed comparison and receiver limits](../guides/machine-relationships.md#choose-a-station-for-a-project-task).
+It covers explicit personal destinations. Organization scheduling, cost
+reservations and automatic replacement after a lost response stay outside
+that authority.
 
 - **Manage destinations** belongs to the sending Station's owner initially.
   A future grant can name a delegate and expire independently. A browser

@@ -34,6 +34,7 @@ import { McpServer, type Transport } from '@modelcontextprotocol/server';
 import { stationControlInitialize } from '../../provider-handshakes.js';
 import { createStationBrowserMcpServer } from '../../tools/station-browser-mcp-server.js';
 import { registerBrowserTools } from '../../tools/station-control-browser-tools.js';
+import { registerComputerTools } from '../../tools/station-control-computer-tools.js';
 import { registerDeviceTools } from '../../tools/station-control-device-tools.js';
 import {
   createSelectedStationControlMcpServer,
@@ -122,8 +123,10 @@ export async function createCodexBoundToolServer(input: {
   const registry = new StationControlToolRegistry(server);
   if (input.includeBrowser) registerBrowserTools(registry);
   // The station-control catalog already registers the device tools.
-  if (input.includeDevices && !input.stationControl)
+  if (input.includeDevices && !input.stationControl) {
     registerDeviceTools(registry);
+    registerComputerTools(registry);
+  }
   let nextId = 0;
   let closed = false;
   const pending = new Map<
@@ -262,7 +265,7 @@ export async function createCodexBoundToolServer(input: {
 
 let proofToolNames: ReadonlySet<string> | undefined;
 
-/** The browser and device tool names, which call only request-proof routes. */
+/** The browser, device and computer tool names, which call only request-proof routes. */
 function codexProofToolNames(): ReadonlySet<string> {
   if (!proofToolNames) {
     const names = new Set<string>();
@@ -272,6 +275,7 @@ function codexProofToolNames(): ReadonlySet<string> {
     );
     registerBrowserTools(registry);
     registerDeviceTools(registry);
+    registerComputerTools(registry);
     proofToolNames = names;
   }
   return proofToolNames;

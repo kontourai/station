@@ -103,7 +103,6 @@ describe.each(['streaming', 'settled', 'folded'] as const)(
           textContent=""
           chatFontSize={14}
           showReasoning={showReasoning}
-          showToolDetails={false}
           isStreamingMessage={false}
           foldWork={phase === 'folded'}
         />
@@ -120,7 +119,9 @@ describe.each(['streaming', 'settled', 'folded'] as const)(
       fireEvent.click(summary);
       expect(summary.getAttribute('aria-expanded')).toBe('true');
       fireEvent.click(
-        screen.getByRole('button', { name: /Reasoning · 4 words/ }),
+        screen.getByRole('button', {
+          name: 'Reasoning: Compare the available sources · 4 words',
+        }),
       );
       expect(screen.getByText('Compare the available sources')).toBeTruthy();
       expect(screen.getByText('Read source.ts')).toBeTruthy();
@@ -349,7 +350,6 @@ test('explicit batch disclosure shows tool rows when inline details are hidden',
       textContent=""
       chatFontSize={14}
       showReasoning={false}
-      showToolDetails={false}
       isStreamingMessage={false}
     />,
   );
@@ -384,7 +384,6 @@ test('two consecutive tool calls collapse to the batch summary, not two rows', a
       textContent=""
       chatFontSize={14}
       showReasoning={false}
-      showToolDetails={false}
       isStreamingMessage={false}
     />,
   );
@@ -418,7 +417,6 @@ test('a UI milestone remains the same mounted node while an adjacent batch toggl
       textContent=""
       chatFontSize={14}
       showReasoning={false}
-      showToolDetails={false}
       isStreamingMessage={false}
     />,
   );
@@ -465,7 +463,6 @@ test('a collapsed run still surfaces Allow once under the summary', async () => 
       textContent=""
       chatFontSize={14}
       showReasoning={false}
-      showToolDetails={false}
       isStreamingMessage={true}
       onToolApproval={onToolApproval}
     />,
@@ -503,7 +500,6 @@ test('a solo tool call stays an inline row with no batch button', () => {
       textContent=""
       chatFontSize={14}
       showReasoning={false}
-      showToolDetails={true}
       isStreamingMessage={false}
     />,
   );

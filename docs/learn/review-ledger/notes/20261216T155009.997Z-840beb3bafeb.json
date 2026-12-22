@@ -1,0 +1,33 @@
+{
+  "revision": "e1eaba63198bb88e9874dd7881268b543cd038d2",
+
+  "notes": [
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Compared the Codex spawn arguments, shared secret list, resolved targets and auth file against the macOS sandbox probe. The profile applies to sandboxed commands. It does not protect a host start, access through native credential APIs or the engine process itself.","inputs":["docs/design/approval-posture-server-ordered.md","src-server/providers/adapters/codex-confinement.ts","src-server/providers/__tests__/codex-project-config.process.test.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Clarified what the named command profile denies and which process still uses its model login. Compared the setup, tool policy and connection authority instructions with the current adapter.","inputs":["docs/guides/connections.md","src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the selected configuration home for fresh launches, adopted sessions and resume. Only its path goes to the command profile. No credential bytes, session fields, approval reviewer, model routing, MCP registration, tool policy or connection setup changed. Verified a synthetic nested chat folder and temp writes under the real macOS command sandbox.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the selected configuration home for fresh launches, adopted sessions and resume. Only its path goes to the command profile. No credential bytes, session fields, approval reviewer, model routing, MCP registration, tool policy or connection setup changed. Verified a synthetic nested chat folder and temp writes under the real macOS command sandbox.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Reviewed the selected configuration home for fresh launches, adopted sessions and resume. Only its path goes to the command profile. No credential bytes, session fields, approval reviewer, model routing, MCP registration, tool policy or connection setup changed. Verified a synthetic nested chat folder and temp writes under the real macOS command sandbox.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the selected configuration home for fresh launches, adopted sessions and resume. Only its path goes to the command profile. No credential bytes, session fields, approval reviewer, model routing, MCP registration, tool policy or connection setup changed. Verified a synthetic nested chat folder and temp writes under the real macOS command sandbox.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the selected configuration home for fresh launches, adopted sessions and resume. Only its path goes to the command profile. No credential bytes, session fields, approval reviewer, model routing, MCP registration, tool policy or connection setup changed. Verified a synthetic nested chat folder and temp writes under the real macOS command sandbox.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed the selected configuration home for fresh launches, adopted sessions and resume. Only its path goes to the command profile. No credential bytes, session fields, approval reviewer, model routing, MCP registration, tool policy or connection setup changed. Verified a synthetic nested chat folder and temp writes under the real macOS command sandbox.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the selected configuration home for fresh launches, adopted sessions and resume. Only its path goes to the command profile. No credential bytes, session fields, approval reviewer, model routing, MCP registration, tool policy or connection setup changed. Verified a synthetic nested chat folder and temp writes under the real macOS command sandbox.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the selected configuration home for fresh launches, adopted sessions and resume. Only its path goes to the command profile. No credential bytes, session fields, approval reviewer, model routing, MCP registration, tool policy or connection setup changed. Verified a synthetic nested chat folder and temp writes under the real macOS command sandbox.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the selected configuration home for fresh launches, adopted sessions and resume. Only its path goes to the command profile. No credential bytes, session fields, approval reviewer, model routing, MCP registration, tool policy or connection setup changed. Verified a synthetic nested chat folder and temp writes under the real macOS command sandbox.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the selected configuration home for fresh launches, adopted sessions and resume. Only its path goes to the command profile. No credential bytes, session fields, approval reviewer, model routing, MCP registration, tool policy or connection setup changed. Verified a synthetic nested chat folder and temp writes under the real macOS command sandbox.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked automation approval and start paths. These additional file restrictions on workspace commands change neither approval selection nor automation scheduling, escalation, or grant lifetime.","inputs":["docs/design/approval-posture-server-ordered.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The change describes sandboxed commands on the computer running Codex. Machine relationship discovery, authorization, connection and trust controls remain the same.","inputs":["docs/guides/connections.md"]}
+  ]
+}

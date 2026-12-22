@@ -175,7 +175,9 @@ not sent across hostnames and a mismatch fails closed as `unauthenticated`. The 
 HTTPS origin is refused and the origin is not an `ALLOWED_ORIGINS` entry.
 Malformed legacy environment configuration still fails startup; malformed
 persisted-origin changes are rejected by the configuration mutation API rather
-than requiring a restart. With the preview enabled, existing review transactions
+than requiring a restart. The operator can clear a persisted origin with the
+preview off, so a value removed then does not take effect again when the
+preview is re-enabled; clearing restores the legacy fallback. With the preview enabled, existing review transactions
 stay pinned to their selected origin and cannot move to a new publication;
 unavailable or mismatched publication refuses review. Follow-up, out of scope
 here: the consent cookie is not `Secure`;
@@ -210,7 +212,8 @@ in `operator-passkey-enrollment.test.ts`:
   credential; another browser gets the same answer as for an unknown id.
 - Each registration challenge is single-use (taken before verification, so a
   failed attempt burns it), expires within two minutes, and belongs to one
-  confirmed request. One confirmation enrolls one passkey.
+  confirmed request. One confirmation enrolls at most two passkeys, both
+  within five minutes of the confirmation (D5).
 - The expected origin and RP ID come from the selected approval origin, never from the
   request. User verification is required, attestation is `none`, and a
   cross-origin (framed) ceremony is refused. Every state-changing route also
@@ -523,6 +526,22 @@ the route and provider accept an exact Station-allowed browser Origin for that
 operation only. Missing or untrusted Origins remain refused, and the exception
 does not widen sign-in or other account operations. Account-tied personal tokens
 retain their separate conflict refusal described below.
+
+[Shared Task presence](../reference/api.md#shared-task-presence) uses direct
+account sign-in and an approved, account-bound browser. Its POST remains
+outside the read-only WhoIs exception. Only the exact presence leaf allows a
+guest to change their own visibility. No publication or membership write is
+implied. The service checks the person and Device behind each live visit and
+the reader's authority at delivery. The guest receives a publication-specific
+label and opaque key for each visible peer. Ordinary room joins, Device
+identifiers and draft text stay out of this roster.
+
+Sharing typing discloses **when** someone edits a reply, even to a hidden
+read-only guest. Empty stream hints can also reveal timing. The browser asks
+separately each visit. The server requires a live visible visit, participation
+and Project `discuss`. The typing header negotiates compatibility and grants
+no authority. Activity is a boolean held in memory for up to five seconds
+after the last positive signal. It cannot extend the 30-second visit.
 
 An approved account-bound Device exchange can supersede a Device with the same
 client-instance correlation only when both approved account issuer and subject
@@ -1513,9 +1532,10 @@ on the host (`ui-bootstrap`):
   blank, or holding only joiners or marks, is refused, and any length bound cuts
   whole graphemes from the earlier hops, never the verified last one. Transcript views show
   them as ordinary user and assistant rows. Pairing a Station therefore
-  lets it author a conversation's earlier history on this one. Every other peer-family write (adding,
-  replacing, enrolling or removing outbound peer credentials) stays
-  operator-only.
+  lets it author a conversation's earlier history on this one. Owner standing
+  alone does not authorize peer setup. A local launcher or desktop sign-in
+  can use the [reviewed enrollment preview](#server-owned-station-peer-enrollment).
+  Direct writes, replacement and removal require the operator credential.
 
 The [tunnel boundary](../../src-server/routes/environments/peer-chat-routes.ts)
 negotiates `peerChatTunnelV1` and receiver `delegationLocalConversationV1` through
@@ -2708,10 +2728,13 @@ machine", and the difference is the residue, stated without softening:
   principals **without** terminal/agent authority (a phone using Developer →
   Logs or a scoped grant that cannot spawn a shell). Agent `read_logs` calls
   require a verified bound session and operator authorization. The operator
-  can grant access through the existing API. When the personal Station preview
-  is on, the owner can approve one query or grant subsequent reads in the same
-  session from the active chat. Chat-approved reads always use redacted output.
-  Station clears the in-memory grant when the session ends or resets.
+  can grant access through the existing API; that standing grant does not
+  read the chat setting. When **Log requests in chat** (`chatServerLogApproval`)
+  is on, on a personal Station, the owner can approve one query or grant
+  subsequent reads in the same session from the active chat. Only the owner
+  in person can change the setting. Chat-approved reads always use redacted
+  output. Station clears the in-memory grant when the session ends or resets,
+  and turning the setting off clears every such grant and cancels open cards.
   Caller-less and weaker-assurance channels cannot use either path.
   Scrubbing the token from PTY/engine env closes the cheaper path that used
   to turn `printenv` into an ephemeral `home-possession` principal.
@@ -2870,18 +2893,90 @@ host confirming a one-time pairing request. Revealing the operator credential
 into Station Connect's masked advanced field is the recovery fallback, not
 normal browser onboarding.
 
+### Pinned local listener and host enrollment (preview, 2026-12-18)
+
+With the `pinned-local-host` Feature Preview on, a personal Station also
+listens on `127.0.0.1` over TLS 1.3. Its certificate is signed by an identity
+key kept in `<STATION_HOME>/security`, so a client that pins that key learns
+from the handshake that it reached this Station and not another program
+holding its port. [How the desktop app trusts a local Station](../design/local-host-trust.md)
+is the design; [What is built](../design/local-host-trust.md#what-is-built)
+lists the implementation and its tests.
+
+Two public routes on that listener issue a credential through
+[host enrollment](../reference/api.md#enroll-a-local-client-preview). The
+caller proves that it can write to the owner-only Station home: it places a
+single-use nonce there and proves it twice within 60 seconds. The routes
+refuse the plain listener, any request that carries a credential, an
+`Origin`, an internal token or a forwarding header, and any request after
+the first for one nonce.
+
+- A `desktop-host` credential holds the authority this document gives the
+  desktop local grant, including native consent. A `cli-host` credential
+  holds `home-possession` locality and never that approval authority.
+- Either kind authenticates only on the pinned listener, under the identity
+  it was issued for, as a bearer, and only if used in the last 90 days. On
+  the plain, Wi-Fi, terminal, voice and consent listeners and through any
+  proxy it is refused as an unknown credential, including on a listener
+  opened while a pinned request was being handled.
+- The `browser` purpose issues no credential. It mints the same
+  single-use launcher sign-in token as the local-grant secret's
+  `pairing/mint-ui-bootstrap`, into the same slot, and the browser redeems
+  it on the ordinary route with its distinct UI-bootstrap mint kind. It
+  needs the same proof of home access, so it gives a caller nothing the
+  local-grant secret did not.
+- The accepted same-user boundary is unchanged: a program running as the
+  Station OS user can read the Station home and could enroll. The preview removes the standing secret a
+  passive reader could copy and authenticates the listener; it does not
+  defend against software the person runs.
+
+With the preview off, the Station creates no identity key, binds no extra
+port and both routes answer `404`. The per-boot local grant is unchanged in
+either case.
+
 ### Server-owned Station peer enrollment
 
 A Station peer grant is separate from the browser or native Device grant. The
 [enrollment routes](../../src-server/routes/environments/peer-credential-routes.ts)
 start, observe, complete and locally cancel a retained enrollment under
-`/api/environments/peers/enrollments`. Mutations retain the existing operator-only
-peer-store boundary and recheck current request authority after lock acquisition
-and when publishing the outbound credential. New enrollment refuses the
+`/api/environments/peers/enrollments`. Direct credential writes, replacement
+and removal require the operator. The **Local task connections** preview on
+personal Stations lets a home-possession Device with a current `local-grant`
+or `ui-bootstrap` mint request an add-only [sender review](../../src-server/routes/environments/peer-enrollment-review.ts).
+An ordinary paired Device, an agent or a Device with inventory access alone
+cannot use that path. The native dialog requires the native host. The browser
+requires the separate consent origin and an HttpOnly cookie scoped to that
+transaction’s review path. Other tabs can review different requests. A saved
+request ID helps resume setup after a reload but carries no authority.
+The review binds the sender, initiating credential, enrollment ID, destination
+origin and identity, label and delegation purpose. A denial or cancellation
+before approval sends no request. The sender stores only an opaque owner hash
+in the private enrollment journal, restricting continuation to the original
+sign-in or operator. Turning off the preview blocks further Device operations.
+It leaves already saved connections in place.
+
+Mutations recheck current request authority after lock acquisition and when
+publishing the outbound credential. New enrollment refuses the
 sender's own environment and an existing destination. The store checks for
 a competing save under its cross-process lock. A conflict keeps the earlier
 connection and directs the operator to revoke an unused grant at the receiver.
 An explicit operator credential upsert can still replace an entry.
+
+A removal confirmation binds to the operator's sending Station and a
+process-keyed digest of the entire private record. The server checks the
+current operator, preview and revision under the mutation lock. A stale
+confirmation cannot delete a replacement. The conditional route has a
+separate path so older servers cannot treat the request as unconditional.
+The remote forwarder compares the original credential and endpoint after
+a readiness probe or SSH connection and when preparing request headers.
+The private store keeps the highest issued update timestamp across removals,
+so replacing a destination within the same clock tick or after a clock
+correction invalidates a previous selection. It retains no deleted peer
+identifier or credential for this check.
+Removing the sender's credential cannot recall requests already sent.
+Only the receiver can revoke the underlying grant. Its device list reports
+the caller's eligibility for this operation without authorizing the write.
+
 A Device's `access:approve`
 promotion permits deciding a receiver's pending request; it does not permit
 configuring the sender's outbound peer credentials.
@@ -2933,6 +3028,47 @@ The [route keeper](../../src-server/services/peers/__tests__/peer-enrollment-rou
 exercises the HTTP/approval/publication seams and transport faults; it does not
 establish a packaged-client, physical-device or complete Project execution
 journey.
+
+### Fleet comparison and admission
+
+The [sender](../../src-server/services/projects/fleet-placement.ts) accepts
+only selected saved task connections. It checks Project incarnation, owner
+standing, destination revision, operate scope, direct transport and the
+matching public handshake before sharing Project identifiers. An identifier
+may itself disclose a repository name. No prompt, local checkout path or
+caller-supplied origin crosses this boundary. Responses are size and time
+bounded. A stale capacity reading, mismatched Project or Agent, or a change
+to the grant cannot produce a new recommendation. The comparison can race
+other submissions, so the [receiver](../../src-server/services/orchestration/runner-capacity.ts)
+admits portable turns under the durable turn writer transaction. Unknown
+turn outcomes remain occupied. Restoring a home must preserve the policy
+and turn records together. Restoring a backup cannot prove that remote work
+has stopped. Reconcile affected attempts before resuming.
+
+[Flow dispatch](../../src-server/services/projects/flow-fleet-dispatch.ts)
+checks the local owner, current Project, canonical ready issue and destination.
+Only the issue reference and fixed work instructions enter the prompt. Treat
+remote issue content as untrusted. The sending
+[assignment store](../../src-server/services/orchestration/flow-assignment-store.ts)
+stores a request and attempt ID, a workspace digest, the grant binding and
+receipt references. It excludes the bearer, issue body and worker output.
+The local Flow claim excludes competing work in the same claim store.
+For issues verified against a Project board, the sender also checks its
+active assignments across Projects before local or remote dispatch.
+Separate Stations with independent claim stores have no common lock.
+When a receiver loses a slot after opening a Session, only a persisted
+capacity rejection for the same initial turn can close the started attempt.
+A full attempt ledger refuses new keys before recording any claim.
+A lost reply or a changed grant must never cause a second dispatch.
+
+The [capacity migration](../../src-server/domain/migrations/033-runner-capacity.ts)
+marks existing active portable turns in one transaction. A fresh policy is
+unlimited. The [SQLite backup test](../../src-server/services/orchestration/__tests__/runner-capacity.test.ts)
+checks a restored pause and an uncertain slot. This does not establish that
+an older sender backup includes later remote work. Preserve the Station
+database and the Project’s Flow claim files together and check the receiver
+before reactivating a restored sender. Avoid running two restored copies of
+the same Station identity.
 
 ## Attached terminal transcripts
 

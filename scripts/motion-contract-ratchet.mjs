@@ -338,6 +338,116 @@ export function inspectMotionCss(content, declaredTokens) {
   return { hardCoded, transitionAll, unresolvedToken, easeIn };
 }
 
+const KEYFRAMES_RULE = /@(?:-webkit-)?keyframes\s+([a-zA-Z_][\w-]*)/g;
+const ANIMATION_NAME_DECLARATION =
+  /(?<![\w-])animation(?:-name)?\s*:\s*([^;{}]+)/gi;
+// Every ident the `animation` shorthand or `animation-name` accepts that is
+// not a keyframe name.
+const ANIMATION_KEYWORDS = new Set([
+  'none',
+  'auto',
+  'infinite',
+  'normal',
+  'reverse',
+  'alternate',
+  'alternate-reverse',
+  'forwards',
+  'backwards',
+  'both',
+  'running',
+  'paused',
+  'linear',
+  'ease',
+  'ease-in',
+  'ease-out',
+  'ease-in-out',
+  'step-start',
+  'step-end',
+  'initial',
+  'inherit',
+  'unset',
+  'revert',
+  'revert-layer',
+  'important',
+]);
+
+/** Every `@keyframes` name a stylesheet declares, once per declaration. */
+export function extractKeyframeNames(content) {
+  const css = content.replace(/\/\*[\s\S]*?\*\//g, '');
+  return Array.from(css.matchAll(KEYFRAMES_RULE), (match) => match[1]);
+}
+
+/**
+ * The keyframe names an `animation`/`animation-name` declaration plays, one
+ * per layer. Functions (`var()`, `cubic-bezier()`, `steps()`), strings,
+ * numbers and keywords are not names; a layer whose name comes from a token
+ * names nothing this can check.
+ */
+export function referencedKeyframeNames(content) {
+  const css = content.replace(/\/\*[\s\S]*?\*\//g, '');
+  const names = [];
+  for (const match of css.matchAll(ANIMATION_NAME_DECLARATION)) {
+    for (const layer of motionLayers(match[1])) {
+      let bare = layer;
+      let previous;
+      do {
+        previous = bare;
+        bare = bare.replace(/[\w-]*\([^()]*\)/g, ' ');
+      } while (bare !== previous);
+      bare = bare.replace(/"[^"]*"|'[^']*'/g, ' ');
+      const name = bare
+        .split(/[\s!]+/)
+        .find(
+          (token) =>
+            /^-?[a-zA-Z_][\w-]*$/.test(token) &&
+            !ANIMATION_KEYWORDS.has(token.toLowerCase()),
+        );
+      if (name) names.push(name);
+    }
+  }
+  return names;
+}
+
+/**
+ * Keyframe names share one document-wide namespace, so two failures are
+ * silent: an animation naming a keyframe nobody declares does not run at all
+ * (`.page-frame` played the retired `page-fade-in` for months), and two
+ * stylesheets declaring the same name hand every user whichever sheet loaded
+ * last (`pulse` and `slideDown` each had two different bodies). Neither is a
+ * count a ceiling can grandfather. The imported kit sheets declare names into
+ * the same namespace, so they count as declarations and as collisions.
+ */
+export function inspectKeyframes(files, readFile, importedSheets = []) {
+  const declaredIn = new Map();
+  for (const file of [...files, ...importedSheets]) {
+    for (const name of extractKeyframeNames(readFile(file))) {
+      declaredIn.set(name, [...(declaredIn.get(name) ?? []), file]);
+    }
+  }
+  const findings = [];
+  for (const file of files) {
+    for (const name of new Set(referencedKeyframeNames(readFile(file)))) {
+      if (!declaredIn.has(name)) {
+        findings.push({
+          file,
+          kind: 'unresolved-keyframe',
+          declaration: `animation: ${name}`,
+        });
+      }
+    }
+  }
+  for (const [name, declaring] of declaredIn) {
+    if (declaring.length > 1) {
+      findings.push({
+        file: declaring.join(', '),
+        kind: 'duplicate-keyframe',
+        declaration: `@keyframes ${name}`,
+      });
+    }
+  }
+  return findings;
+}
+
 export function inspectMotionFiles(files, readFile, declaredTokens) {
   const findings = [];
   for (const file of files) {
@@ -405,6 +515,11 @@ export function evaluateMotionContract(
     (finding) => finding.kind === 'unresolved-token',
   );
   const easeIn = findings.filter((finding) => finding.kind === 'ease-in');
+  const keyframes = findings.filter(
+    (finding) =>
+      finding.kind === 'unresolved-keyframe' ||
+      finding.kind === 'duplicate-keyframe',
+  );
   const currentByFile = new Map();
   for (const finding of hardCoded) {
     currentByFile.set(finding.file, (currentByFile.get(finding.file) ?? 0) + 1);
@@ -421,8 +536,10 @@ export function evaluateMotionContract(
     transitionAll,
     unresolvedToken,
     easeIn,
+    keyframes,
     perFileRegressions,
     passed:
+      keyframes.length === 0 &&
       transitionAll.length === 0 &&
       unresolvedToken.length === 0 &&
       easeIn.length === 0 &&
@@ -456,7 +573,11 @@ function main() {
   // sheets are absent (a partial install), fail loudly rather than silently
   // narrowing the inventory and inventing findings.
   const declaredTokens = collectDeclaredTokens(files, readFile);
-  const findings = inspectMotionFiles(files, readFile, declaredTokens);
+  const findings = [
+    ...inspectMotionFiles(files, readFile, declaredTokens),
+    // collectDeclaredTokens has already refused a missing kit sheet.
+    ...inspectKeyframes(files, readFile, IMPORTED_TOKEN_SHEETS),
+  ];
   const result = evaluateMotionContract(
     findings,
     baseline.hardCodedDeclarationCeiling,
@@ -477,11 +598,11 @@ function main() {
       );
     }
     throw new Error(
-      `motion contract failed: ${result.hardCoded.length} hard-coded declaration(s) (ceiling ${baseline.hardCodedDeclarationCeiling}), ${result.transitionAll.length} transition:all declaration(s), ${result.unresolvedToken.length} unresolved token reference(s), ${result.easeIn.length} ease-in declaration(s)`,
+      `motion contract failed: ${result.hardCoded.length} hard-coded declaration(s) (ceiling ${baseline.hardCodedDeclarationCeiling}), ${result.transitionAll.length} transition:all declaration(s), ${result.unresolvedToken.length} unresolved token reference(s), ${result.easeIn.length} ease-in declaration(s), ${result.keyframes.length} missing or duplicate keyframe name(s)`,
     );
   }
   process.stdout.write(
-    `[motion-contract] OK: ${result.hardCoded.length} hard-coded declaration(s) <= ${baseline.hardCodedDeclarationCeiling}; no transition: all; no unresolved token references; no ease-in\n`,
+    `[motion-contract] OK: ${result.hardCoded.length} hard-coded declaration(s) <= ${baseline.hardCodedDeclarationCeiling}; no transition: all; no unresolved token references; no ease-in; every keyframe name declared once\n`,
   );
 }
 

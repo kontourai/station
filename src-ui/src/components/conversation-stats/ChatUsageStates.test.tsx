@@ -109,6 +109,44 @@ function serve(transport: (url: URL, method?: string) => Response) {
   return read;
 }
 
+test('Usage loads the memory breakdown for the selected chat and retries a failed read', async () => {
+  let available = false;
+  const read = serve((url, method) => {
+    expect(method).toBe('GET');
+    expect(url.href).toBe(
+      `${scope.apiBase}/api/orchestration/conversations/chat%2Fa/context-cache`,
+    );
+    if (!available) return new Response(null, { status: 503 });
+    return Response.json({
+      success: true,
+      data: {
+        sessionId: 'chat/a',
+        prompt: {
+          turnId: 'turn-1',
+          modelId: 'sonnet',
+          inputTokens: 100,
+          estimatedTokens: {
+            systemAndTools: 10,
+            memoryAndBrief: 25,
+            messages: 65,
+            toolWork: 0,
+            delegated: 0,
+          },
+          cache: { state: 'unknown' },
+        },
+        compaction: { mode: 'full-history' },
+      },
+    });
+  });
+  mount({ conversationId: 'chat/a', showContextCache: true });
+  await screen.findByText('Could not read context and cache');
+  available = true;
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  const memory = await screen.findByText('Memory and briefs');
+  expect(memory.nextElementSibling?.textContent).toBe('25');
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
 test.each([false, true])(
   'subscription selects the chat profile and honors account access (restricted = %s)',
   async (restricted) => {
@@ -188,7 +226,7 @@ test.each([false, true])(
     expect(
       screen.getByText('Claude Code compacts it on its own.'),
     ).toBeTruthy();
-    expect(screen.getByText(/\$0\.9600 est\./)).toBeTruthy();
+    expect(await screen.findByText(/\$0\.9600 est\./)).toBeTruthy();
     const account = within(
       screen.getByRole('region', { name: 'Account limits' }),
     );
@@ -284,7 +322,7 @@ test.each([false, true])(
     ).toBe('60');
     expect(screen.getByText('Amazon Bedrock · Work')).toBeTruthy();
     expect(screen.getByText('Pay per use. No allowance to show.')).toBeTruthy();
-    expect(screen.getByText('$0.9600 est.')).toBeTruthy();
+    expect(await screen.findByText('$0.9600 est.')).toBeTruthy();
     expect(
       screen.getByText('Reused from cache').nextElementSibling?.textContent,
     ).toBe('Not reported');
@@ -349,7 +387,9 @@ test('sparse usage keeps measured counts and derives lower-bound tool outcomes f
     return Response.json({ success: true, data: inventory });
   });
   mount({ engineName: 'Goose', threadId: 'child' });
-  expect(screen.getByText('Turns').nextElementSibling?.textContent).toBe('6');
+  expect(
+    (await screen.findByText('Turns')).nextElementSibling?.textContent,
+  ).toBe('6');
   expect(screen.getByText('Tool calls').nextElementSibling?.textContent).toBe(
     '22',
   );

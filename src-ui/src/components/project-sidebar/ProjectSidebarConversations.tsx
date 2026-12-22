@@ -24,7 +24,13 @@ export function ProjectSidebarConversations({
   project,
   onNavigate,
 }: {
-  project: { slug: string; id: string; name: string };
+  project: {
+    slug: string;
+    id: string;
+    name: string;
+    kind?: unknown;
+    sharingEnabled?: boolean;
+  };
   onNavigate?: () => void;
 }) {
   const requestScope = useHostRequestAuthorityScope();
@@ -40,20 +46,6 @@ export function ProjectSidebarConversations({
       current={current}
       onOpenChannel={(channelId) => {
         openProjectRoom(project.slug, channelId);
-        after();
-      }}
-      onOpenTask={(taskId) => {
-        navigationStore.navigate(`/tasks/${encodeURIComponent(taskId)}`, {
-          taskView: 'conversation',
-        });
-        after();
-      }}
-      onMoreTasks={() => {
-        navigationStore.navigate(projectPath(project.slug), {
-          section: 'tasks',
-          channel: null,
-          thread: null,
-        });
         after();
       }}
       onNewChannel={() => {

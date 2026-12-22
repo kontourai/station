@@ -6,11 +6,24 @@
  * once every listener is bound. The supervisor parses this line to learn the
  * actually-bound base port (which is self-allocated when `PORT=0`) without
  * scanning the human-readable banner.
+ *
+ * When the pinned local listener is up (#6019), the line also carries its
+ * port and the identity pin. The pipe is a handle only the supervisor holds,
+ * so it learns both without reading the Station home; it still compares the
+ * pin with the home's identity certificate before trusting either.
  */
 interface ReadinessHandshake {
   event: 'listening';
   port: number;
   host: string;
+  tlsPort?: number;
+  pin?: string;
+}
+
+/** The pinned local listener, as the readiness line reports it. */
+export interface ReadinessPinnedHost {
+  tlsPort: number;
+  pin: string;
 }
 
 interface ErrorObservableWritable {
@@ -47,8 +60,17 @@ export function installStdoutEpipeGuard(
 }
 
 /** Serializes the handshake as a single newline-terminated JSON line. */
-export function formatReadinessHandshake(port: number, host: string): string {
-  const payload: ReadinessHandshake = { event: 'listening', port, host };
+export function formatReadinessHandshake(
+  port: number,
+  host: string,
+  pinnedHost?: ReadinessPinnedHost,
+): string {
+  const payload: ReadinessHandshake = {
+    event: 'listening',
+    port,
+    host,
+    ...(pinnedHost ? { tlsPort: pinnedHost.tlsPort, pin: pinnedHost.pin } : {}),
+  };
   return `${JSON.stringify(payload)}\n`;
 }
 
@@ -61,10 +83,11 @@ export function writeReadinessHandshake(
   port: number,
   host: string,
   enabled: boolean,
+  pinnedHost?: ReadinessPinnedHost,
 ): boolean {
   if (!enabled) return true;
   try {
-    stream.write(formatReadinessHandshake(port, host));
+    stream.write(formatReadinessHandshake(port, host, pinnedHost));
   } catch (error) {
     // Streams can report EPIPE asynchronously *or* synchronously depending
     // on platform and timing. The listener above handles the former; the

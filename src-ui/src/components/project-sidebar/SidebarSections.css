@@ -1,0 +1,47 @@
+.sidebar__new-project-action {
+  margin-block-start: var(--k-space-3);
+  padding-block-start: var(--k-space-3);
+  border-block-start: 1px solid var(--k-line);
+}
+
+.sidebar__group-header {
+  margin: var(--k-space-4) 0 0 var(--k-space-2);
+}
+
+.sidebar__group-header h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: inherit;
+}
+
+.sidebar__group-header .disclosure-toggle {
+  width: 100%;
+  min-height: max(var(--k-space-6), var(--touch-target-min, 0px));
+  gap: var(--k-space-2);
+  text-transform: inherit;
+}
+
+.sidebar__group-header .disclosure-toggle__caret {
+  margin-inline: calc((var(--sidebar-icon-slot) - var(--k-space-3)) / 2);
+}
+
+.sidebar__group-header .disclosure-toggle:hover {
+  color: var(--k-text);
+}
+
+.sidebar__group-header .sidebar__section-add {
+  min-width: var(--k-space-5);
+  min-height: var(--k-space-5);
+}
+
+.sidebar__group-header:is(:hover, :focus-within) .sidebar__board-menu-trigger {
+  opacity: 1;
+}
+
+.sidebar--collapsed
+  .sidebar__group:not(:has(.sidebar__section-label--projects)) {
+  margin-block-start: var(--k-space-2);
+  padding-block-start: var(--k-space-2);
+  border-block-start: 1px solid var(--k-line);
+}

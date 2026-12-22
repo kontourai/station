@@ -5,8 +5,7 @@
  *
  * This shell had five independent menu vocabularies across the six surfaces that
  * predate it — plus the account menu (ProfileMenu), which #1552 D1 added onto the
- * shared spec, for seven measured here (the Boards row menu joined later; see
- * the #2113 note at the foot of this block): the dock's placement menu
+ * shared spec. The earlier menus included the dock's placement menu
  * and its More menu (6px radius, 2px padding, 32px rows, no label inset), the
  * header's `⋯` overflow menu (8px radius, no padding, 44px rows, a hairline
  * between EVERY row), the folded Regions menu (that surface again, plus ruled
@@ -260,11 +259,10 @@ vi.mock('../contexts/NavigationContext', () => {
 import { ChatDockHeaderMoreMenu } from '../components/chat-dock/ChatDockHeaderMoreMenu';
 import { DockPlacementControl } from '../components/chat-dock/DockPlacementControl';
 import { HelpMenu } from '../components/header/HelpMenu';
-import { LayoutSwitcher } from '../components/header/LayoutSwitcher';
 import { OverflowMenu } from '../components/header/OverflowMenu';
 import { ProfileMenu } from '../components/header/ProfileMenu';
 import { RegionToolbarControls } from '../components/header/RegionToolbarControls';
-import { ProjectSidebarBoards } from '../components/project-sidebar/ProjectSidebarBoards';
+import { ProjectSidebarApps } from '../components/project-sidebar/ProjectSidebarApps';
 import type { DockShellChrome } from '../hooks/useDockShellChrome';
 import { RegionChromeBar } from '../workspace-panes/RegionChromeBar';
 
@@ -333,7 +331,7 @@ const MENUS: readonly {
    * adding one here reds just as loudly as losing one elsewhere.
    */
   rowsReserveGlyphSlot?: boolean;
-  open: () => void;
+  open: () => void | Promise<void>;
 }[] = [
   {
     // #2143's empty-region OFFER menu, retired by #2155 — the toolbar's
@@ -393,7 +391,7 @@ const MENUS: readonly {
         <ProfileMenu
           isOpen
           anchor={anchor}
-          isProfileActive={false}
+          isProfileActive={true}
           isSettingsActive={false}
           settingsShortcut="⌘,"
           userInitials="ST"
@@ -438,15 +436,6 @@ const MENUS: readonly {
         />,
       );
       fireEvent.click(screen.getByLabelText('More dock actions'));
-    },
-  },
-  {
-    name: 'the breadcrumb’s layout switcher',
-    selector: '.layout-switcher__menu',
-    rowCount: 2,
-    open: () => {
-      render(<LayoutSwitcher projectSlug="demo" layoutSlug="coding" />);
-      fireEvent.click(screen.getByRole('button', { name: 'Switch layout' }));
     },
   },
   {
@@ -596,18 +585,18 @@ function boardMenuEntries(): {
   selector: string;
   rowCount: number;
   rowsReserveGlyphSlot?: boolean;
-  open: () => void;
+  open: () => void | Promise<void>;
 }[] {
   const board = harness.board.name;
   // Each surface renders its own copy of the section, because reaching the
   // picker means leaving the actions menu. The combined page therefore holds
   // three Boards fragments, told apart by the `aria-label` each menu already
   // announces to a screen reader.
-  const openBoardMenu = (...commands: string[]) => {
+  const openBoardMenu = async (...commands: string[]) => {
     harness.bottomOnly = false;
     harness.isMobile = false;
     render(
-      <ProjectSidebarBoards
+      <ProjectSidebarApps
         collapsed={false}
         isMobile={false}
         navigate={() => {}}
@@ -616,7 +605,7 @@ function boardMenuEntries(): {
     );
     // The row's `⋯`. Its accessible name is the same string the actions menu
     // wears, which is why the selectors below are class-scoped.
-    fireEvent.click(screen.getByLabelText(`${board} actions`));
+    fireEvent.click(await screen.findByLabelText(`${board} actions`));
     for (const command of commands) {
       fireEvent.click(screen.getByRole('menuitem', { name: command }));
     }
@@ -650,11 +639,11 @@ function boardMenuEntries(): {
 }
 
 /** One combined page carrying every menu, so one cascade resolves them all. */
-function fixtureHtml(): string {
+async function fixtureHtml(): Promise<string> {
   const fragments: string[] = [];
   for (const menu of MENUS) {
     document.body.innerHTML = '';
-    menu.open();
+    await menu.open();
     fragments.push(document.body.innerHTML);
     cleanup();
   }
@@ -678,6 +667,8 @@ function fixtureHtml(): string {
 
 type MeasuredRow = {
   text: string;
+  selected: boolean;
+  edgeWidth: number;
   minHeight: number;
   rowLeft: number;
   height: number;
@@ -766,6 +757,12 @@ async function measure(
                 if (label) range.selectNodeContents(label);
                 return {
                   text: (row.textContent ?? '').trim().slice(0, 40),
+                  selected: row.matches(
+                    '[aria-checked="true"], [aria-pressed="true"], [aria-current="page"], .menu-row--active',
+                  ),
+                  edgeWidth: px(
+                    getComputedStyle(row, '::after').borderInlineStartWidth,
+                  ),
                   minHeight: px(style.minHeight),
                   rowLeft: Math.round(rowRect.left),
                   height: Math.round(rowRect.height),
@@ -812,7 +809,7 @@ describe.skipIf(!chromiumAvailable)(
       browser = await chromium.launch();
       // Built ONCE and handed to both contexts: the markup is the control, the
       // pointer is the variable.
-      const html = fixtureHtml();
+      const html = await fixtureHtml();
       fine = await measure(browser, html, false);
       coarse = await measure(browser, html, true);
     });
@@ -850,6 +847,19 @@ describe.skipIf(!chromiumAvailable)(
           padding: 4,
           rowGap: 4,
         });
+      }
+    });
+
+    test('the account menu marks its selected row with an inset edge', () => {
+      const menu = fine.menus.find(
+        (entry) => entry.name === 'the sidebar account menu',
+      );
+      const rows = menu?.rows ?? [];
+      const selected = rows.filter((row) => row.selected);
+      expect(selected).toHaveLength(1);
+      expect(selected[0]?.edgeWidth).toBe(2);
+      for (const row of rows.filter((row) => !row.selected)) {
+        expect(row.edgeWidth).toBe(0);
       }
     });
 

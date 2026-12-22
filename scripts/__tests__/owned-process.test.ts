@@ -1697,6 +1697,80 @@ describe('terminating a POSIX process tree', () => {
     expect(outcome).toMatchObject({ settled: true, escalated: false });
     expect(outcome.errors).toEqual([]);
   });
+
+  /**
+   * #4811: after the launcher closes, `isAlive` probes the process group with
+   * signal 0. ESRCH proves the group is gone; EPERM is a live group this
+   * process may not signal; any other probe failure is unknown. Only the
+   * first may report settlement or let termination return without a signal.
+   */
+  describe('the post-close process-group liveness probe', () => {
+    const unknownProbeError = () =>
+      Object.assign(new Error('probe failed'), { code: 'EIO' });
+
+    function closedExecution(probeError: () => Error) {
+      const attempts: Array<[number, string | number]> = [];
+      const execution = posixExecution({
+        childKill: () => true,
+        kill: (pid, signal) => {
+          attempts.push([pid, signal]);
+          if (signal === 0) throw probeError();
+        },
+      });
+      execution.child.emit('close', 0, null);
+      return { execution, attempts };
+    }
+
+    function terminate(execution: ReturnType<typeof posixExecution>) {
+      return terminateSuiteExecution(execution, {
+        processLabel: 'local collaboration test',
+        terminationGraceMs: 1,
+        terminationForceMs: 1,
+        waitForSuiteSettlement,
+      });
+    }
+
+    test('ESRCH settles the group and termination sends no signal', async () => {
+      const { execution, attempts } = closedExecution(esrch);
+      await execution.completion;
+
+      expect(execution.isAlive()).toBe(false);
+      await expect(waitForSuiteSettlement(execution, 1)).resolves.toBe(true);
+      await expect(terminate(execution)).resolves.toEqual({
+        settled: true,
+        escalated: false,
+        errors: [],
+      });
+      expect(
+        attempts.every(([pid, signal]) => pid === -4242 && signal === 0),
+      ).toBe(true);
+    });
+
+    for (const [name, probeError] of [
+      ['EPERM', eperm],
+      ['an unexpected probe error', unknownProbeError],
+      [
+        'a probe error without a code',
+        () => new Error('probe failed without a code'),
+      ],
+    ] as const) {
+      test(`${name} keeps the group alive, so termination signals it and never reports settlement`, async () => {
+        const { execution, attempts } = closedExecution(probeError);
+        await execution.completion;
+
+        expect(execution.isAlive()).toBe(true);
+        await expect(waitForSuiteSettlement(execution, 1)).resolves.toBe(false);
+        const outcome = await terminate(execution);
+
+        expect(outcome).toMatchObject({ settled: false, escalated: true });
+        expect(outcome.errors.at(-1)?.message).toMatch(/remained alive/);
+        expect(attempts.filter(([, signal]) => signal !== 0)).toEqual([
+          [-4242, 'SIGTERM'],
+          [-4242, 'SIGKILL'],
+        ]);
+      });
+    }
+  });
 });
 
 /**

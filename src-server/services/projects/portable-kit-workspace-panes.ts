@@ -23,6 +23,19 @@ function packageVersion(packageRef: string): string | null {
 }
 
 /**
+ * Station mints every portable Kit pane id as
+ * `pane:plugin%3A<encoded Kit ref>:portable:<encoded view id>`. That namespace
+ * is reserved for Kits (#2901): a plugin pane declaring an id of this shape,
+ * or a plugin layout with slug `portable` (whose adapted panes take the same
+ * shape), could collide with a Kit pane installed now or later.
+ */
+const PORTABLE_KIT_LAYOUT_SLUG = 'portable';
+
+export function isPortableKitPaneId(id: string): boolean {
+  return /^pane:plugin%3A[^:]+:portable:[^:]+$/.test(id);
+}
+
+/**
  * Adapts the existing Kit observability lifecycle record into inert portable
  * pane declarations. No Kit code, MCP resource, or action is invoked here.
  */
@@ -49,7 +62,7 @@ export function portableKitWorkspacePanes(
       const encodedView = encodeURIComponent(view.id);
       const descriptor = parseWorkspacePaneDescriptor({
         version: '1.0',
-        id: `pane:plugin%3A${encodedRef}:portable:${encodedView}`,
+        id: `pane:plugin%3A${encodedRef}:${PORTABLE_KIT_LAYOUT_SLUG}:${encodedView}`,
         name: view.projection,
         description: `Read-only ${view.projection} projection from ${entry.contributionRef}.`,
         rendererId: `renderer:plugin%3A${encodedRef}:standard-data:${encodedView}`,

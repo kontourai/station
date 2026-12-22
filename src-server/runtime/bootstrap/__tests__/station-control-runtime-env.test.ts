@@ -45,7 +45,13 @@ describe('withStationControlRuntimeEnv', () => {
       withStationControlRuntimeEnv(
         'third-party',
         { ...builtinDefinition, id: 'third-party' },
-        { SAFE: 'value', [INTERNAL_API_TOKEN_ENV]: 'must-not-leak' },
+        {
+          SAFE: 'value',
+          [INTERNAL_API_TOKEN_ENV]: 'must-not-leak',
+          STATION_UI_BOOTSTRAP_TOKEN: 'bootstrap',
+          Station_Otel_Api_Key: 'telemetry',
+          STATION_USAGE_TELEMETRY_KEY: 'legacy',
+        },
       ),
     ).toEqual({ SAFE: 'value' });
   });

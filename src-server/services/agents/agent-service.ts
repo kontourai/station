@@ -697,6 +697,7 @@ export class AgentService {
     options?: {
       reviewedToolSources?: true;
       checkStoredExecution?: (current: AgentSpec['execution']) => void;
+      changeSharedModels?: (stored: AgentSpec) => Promise<AgentExecutionConfig>;
     },
   ): Promise<AgentSpec> {
     await this.assertMutableAgent(slug);
@@ -731,6 +732,9 @@ export class AgentService {
     try {
       await this.configLoader.loadAgent(slug);
     } catch {
+      // A policy edit can only target an existing authored Agent.
+      if (options?.changeSharedModels)
+        throw new Error('Reload the agent before changing shared models.');
       options?.checkStoredExecution?.(undefined);
       // A from-scratch record has nothing to clear, and a persisted `null`
       // would be a second spelling of "absent" — the create path takes the
@@ -772,9 +776,11 @@ export class AgentService {
       await this.recordPluginToolApprovalChoice(homeDir, slug, filtered);
     };
     const check = options?.checkStoredExecution;
+    const changeModels = options?.changeSharedModels;
     // A plugin's operator choices are separate writes. Review the effective
     // selection inside the persistence lock before recording any of them.
     const prepareUpdate = async (stored: AgentSpec) => {
+      if (changeModels) return { execution: await changeModels(stored) };
       const current = homeDir
         ? withPluginAgentOperatorOverrides(homeDir, slug, stored)
         : stored;
@@ -796,11 +802,11 @@ export class AgentService {
       await recordChoices();
       return filtered;
     };
-    if (!check) await recordChoices();
+    if (!check && !changeModels) await recordChoices();
     const result = options
       ? await this.configLoader.updateAgent(slug, filtered, {
           ...(options.reviewedToolSources && { reviewedToolSources: true }),
-          ...(check && { prepareUpdate }),
+          ...((check || changeModels) && { prepareUpdate }),
         })
       : await this.configLoader.updateAgent(slug, filtered);
     agentOps.add(1, { operation: 'update', agent: slug });

@@ -1,0 +1,7 @@
+{
+  "revision": "feef7ec5047808dacc393ffd779c5a81a62f8fca",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"Verified that the paired transcript keeps the sender’s record and receiver’s conversation distinct. The details panel omits local pull request controls and workflow queries for peer records. Local tasks keep both.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/session-detail/MutableSessionDetail.tsx","src-ui/src/hooks/useMutableSessionDetailState.ts"]}
+  ]
+}

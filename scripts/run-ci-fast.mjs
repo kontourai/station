@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { ciFastStepId, ciFastStepMarker } from './lib/ci-fast-step-marker.mjs';
 import {
   assertVerificationHost,
@@ -117,6 +119,22 @@ export const CONTENT_INTEGRITY_FAST_COMMAND = Object.freeze([
 export const CHANGESET_STATUS_FAST_COMMAND = Object.freeze([
   process.execPath,
   Object.freeze(['scripts/check-changesets.mjs']),
+]);
+/**
+ * #3372: cheap source ratchets that run FIRST, before the affected-test
+ * selector and the static set's typecheck aggregate, in every scope. The
+ * state-primitives ratchet is a pre-push static gate
+ * (check-prepush-static-gates.mjs) that ci:fast never ran, so a known-bad UI
+ * change passed a whole ci:fast run and was refused only at push. A pure
+ * source read, ~3s on a dev host at load ~20; a failure here returns before
+ * any selection or typecheck is launched.
+ */
+export const STATE_PRIMITIVES_FAST_COMMAND = Object.freeze([
+  process.execPath,
+  Object.freeze(['scripts/state-primitives-ratchet.mjs']),
+]);
+export const FAST_EARLY_COMMANDS = Object.freeze([
+  STATE_PRIMITIVES_FAST_COMMAND,
 ]);
 export const FAST_STATIC_COMMANDS = Object.freeze([
   Object.freeze([
@@ -381,7 +399,13 @@ export function classifyCiFastCommandResult(result) {
   return result.status;
 }
 
-function run(command, args, { cwd, timeout, env }) {
+function run(command, args, { cwd, timeout, env, prerequisite }) {
+  // #3372: an early ratchet whose script is absent is a broken lane, not a
+  // failed check: refuse it as infrastructure (exit 80) before launching.
+  if (prerequisite !== undefined && !existsSync(resolve(cwd, prerequisite)))
+    throw new CiFastInfrastructureError(
+      `ci:fast prerequisite is missing: ${prerequisite}`,
+    );
   let invocation = { command, args };
   if (command === 'npm') {
     try {
@@ -404,9 +428,10 @@ function run(command, args, { cwd, timeout, env }) {
 }
 
 /**
- * Run the exact affected Vitest selection before a short fixed invariant set.
- * The broad static chain and full corpus are intentionally absent:
- * `full-regression` owns both completion-only checks.
+ * Run the cheap early ratchets, then the exact affected Vitest selection,
+ * then a short fixed invariant set. The broad static chain and full corpus
+ * are intentionally absent: `full-regression` owns both completion-only
+ * checks.
  */
 export function runCiFast({
   cwd = process.cwd(),
@@ -417,24 +442,27 @@ export function runCiFast({
 } = {}) {
   const startedAt = now();
   const base = fastBase(env);
-  const selector = fastScope(env) === 'all';
-  const commands = [
-    ...(selector
-      ? [
-          [
-            process.execPath,
-            ['scripts/run-changed-verification.mjs', `--base=${base}`],
-          ],
-        ]
-      : []),
-    ...FAST_STATIC_COMMANDS,
+  const selectorStep = {
+    command: process.execPath,
+    args: ['scripts/run-changed-verification.mjs', `--base=${base}`],
+    selector: true,
+  };
+  const fixedStep = ([command, args]) => ({ command, args, selector: false });
+  // Each early ratchet is a direct node script that must exist to run.
+  const earlyStep = ([command, args]) => ({
+    ...fixedStep([command, args]),
+    prerequisite: args[0],
+  });
+  const steps = [
+    ...FAST_EARLY_COMMANDS.map(earlyStep),
+    // A statics-only lane has no selector.
+    ...(fastScope(env) === 'all' ? [selectorStep] : []),
+    ...FAST_STATIC_COMMANDS.map(fixedStep),
   ];
-  for (const [position, [command, args]] of commands.entries()) {
-    // `index === 0` names the selector; a statics-only lane has none.
-    const index = selector ? position : position + 1;
+  for (const { command, args, selector, prerequisite } of steps) {
     const iterationStartedAt = now();
     const timeout =
-      remaining(startedAt, now) - (index === 0 ? FAST_STATIC_RESERVE_MS : 0);
+      remaining(startedAt, now) - (selector ? FAST_STATIC_RESERVE_MS : 0);
     if (timeout <= 0) {
       throw new CiFastInfrastructureError(
         `${CI_FAST_BUDGET_EXCEEDED_CAUSE} before launching ${ciFastStepId(command, args)}`,
@@ -448,7 +476,8 @@ export function runCiFast({
     const status = execute(command, args, {
       cwd,
       timeout,
-      ...(index === 0
+      ...(prerequisite === undefined ? {} : { prerequisite }),
+      ...(selector
         ? {
             env: {
               ...env,
@@ -471,7 +500,7 @@ export function runCiFast({
     report(
       `[ci:fast] ${describeCiFastCommand(command, args)} ${formatCiFastElapsedSeconds(now() - iterationStartedAt)}s\n`,
     );
-    if (index === 0 && status === SELECTOR_DEFERRED_EXIT_CODE) {
+    if (selector && status === SELECTOR_DEFERRED_EXIT_CODE) {
       report(SELECTOR_DEFERRED_MESSAGE);
       continue;
     }

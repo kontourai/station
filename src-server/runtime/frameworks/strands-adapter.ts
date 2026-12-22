@@ -12,7 +12,7 @@ import { addAgentTools } from '../tools/agent-tool-view.js';
  * This is the counterpart to voltagent-adapter.ts. When the runtime config
  * sets `runtime: 'strands'`, this adapter is used instead of VoltAgent.
  *
- * Stream event mapping (Strands → IStreamChunk / TextStreamPart-compatible):
+ * Stream event mapping (Strands → Station's IStreamChunk union):
  *   modelContentBlockDeltaEvent { delta: { type: 'textDelta', text } }       → { type: 'text-delta', text }
  *   modelContentBlockDeltaEvent { delta: { type: 'reasoningContentDelta' } } → { type: 'reasoning-delta', text }
  *   modelContentBlockStartEvent { start: { type: 'toolUseStart', name } }    → { type: 'tool-call', toolName, toolCallId }
@@ -30,8 +30,8 @@ import {
   Message,
   Agent as StrandsAgent,
 } from '@strands-agents/sdk';
-import type { StorageAdapter } from '@voltagent/core';
 import { excludeChatErrorMarkers } from '../../adapters/file/memory-adapter-prompt-view.js';
+import type { ConversationMemoryStorage } from '../../domain/conversation-memory-storage.js';
 import { gateStationAgentRuns } from '../../security/managed-engine-limits.js';
 import { createLogger } from '../../utils/logger.js';
 import {
@@ -61,7 +61,10 @@ import { getBuiltinVendedToolIdentity } from '../tools/vended-tool-compat.js';
 import type {
   AgentBundle,
   AgentCreationConfig,
+  AgentCreationOptions,
+  AgentToolLoadOptions,
   IAgent,
+  IAgentFramework,
   IAgentHooks,
   IGenerateResult,
   IMemory,
@@ -94,9 +97,17 @@ import {
   destroyStrandsAgentTools,
   loadStrandsTools,
 } from './strands-tool-loader.js';
-import type { CreateAgentOptions } from './voltagent-adapter.js';
 
 const logger = createLogger({ name: 'strands-adapter' });
+
+/** The model a Strands agent runs on: Strands' own wrapper over a provider. */
+type StrandsModel = Awaited<ReturnType<typeof createStrandsManagedModel>>;
+
+/** `model.modelId` when it is a string, else `''` (as the inline check read). */
+function modelIdOf(model: unknown): string {
+  const modelId = (model as { modelId?: unknown } | null | undefined)?.modelId;
+  return typeof modelId === 'string' ? modelId : '';
+}
 
 // ── IAgent wrapper around Strands Agent ────────────────
 
@@ -104,7 +115,8 @@ class StrandsAgentWrapper implements IAgent {
   private strandsAgent: StrandsAgent;
   private memory: IMemory | null;
   private tools: ITool[];
-  /** Accumulated usage from the last stream — read by AfterInvocationEvent hook */
+  /** Accumulated usage of the current invocation, reset when each
+   * invocation starts — read by the AfterInvocationEvent hook (#5497). */
   _lastStreamUsage: {
     promptTokens?: number;
     completionTokens?: number;
@@ -133,7 +145,7 @@ class StrandsAgentWrapper implements IAgent {
     tools: ITool[] = [],
     private readonly native?: {
       agentKey?: string;
-      adapter?: StorageAdapter;
+      adapter?: ConversationMemoryStorage;
       fork?: (
         history: Message[],
         companion: NativeMemoryHistoryCompanion | undefined,
@@ -319,6 +331,9 @@ class StrandsAgentWrapper implements IAgent {
     let fullText = '';
     let reasoning = '';
     const usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+    // #5497: the after-invocation hook reads this field first, so a turn
+    // that reports nothing must not inherit the previous stream's usage.
+    this._lastStreamUsage = null;
 
     for await (const event of this.strandsAgent.stream(
       prompt,
@@ -338,9 +353,13 @@ class StrandsAgentWrapper implements IAgent {
       // Capture usage from metadata events
       const mapped = mapStrandsStreamEvent(event);
       if (mapped && mapped.type === 'usage') {
-        usage.promptTokens += (mapped as any).promptTokens || 0;
-        usage.completionTokens += (mapped as any).completionTokens || 0;
+        usage.promptTokens += mapped.promptTokens || 0;
+        usage.completionTokens += mapped.completionTokens || 0;
         usage.totalTokens = usage.promptTokens + usage.completionTokens;
+        this._lastStreamUsage = {
+          promptTokens: usage.promptTokens,
+          completionTokens: usage.completionTokens,
+        };
       }
     }
 
@@ -439,10 +458,7 @@ class StrandsAgentWrapper implements IAgent {
           if (mapped) {
             // Accumulate usage from metadata events
             if (mapped.type === 'usage') {
-              const last = mapped as {
-                promptTokens?: number;
-                completionTokens?: number;
-              };
+              const last = mapped;
               if (
                 self.modelContext?.afterModelGeneration &&
                 Number.isSafeInteger(last.promptTokens) &&
@@ -480,9 +496,8 @@ class StrandsAgentWrapper implements IAgent {
                 });
               }
               observedUsage = true;
-              accUsage.promptTokens += (mapped as any).promptTokens || 0;
-              accUsage.completionTokens +=
-                (mapped as any).completionTokens || 0;
+              accUsage.promptTokens += mapped.promptTokens || 0;
+              accUsage.completionTokens += mapped.completionTokens || 0;
               accUsage.totalTokens =
                 accUsage.promptTokens + accUsage.completionTokens;
               self._lastStreamUsage = {
@@ -527,6 +542,9 @@ class StrandsAgentWrapper implements IAgent {
     prompt: string,
     _options?: any,
   ): Promise<IGenerateResult> {
+    // #5497: this path reports no usage; never let the after-invocation hook
+    // record the previous stream's.
+    this._lastStreamUsage = null;
     // Use structuredOutputSchema if provided for native structured output
     const schema = _options?.structuredOutputSchema;
     if (schema) {
@@ -579,7 +597,7 @@ class StrandsAgentWrapper implements IAgent {
 
 // ── Strands Framework Adapter ──────────────────────────
 
-export class StrandsFramework {
+export class StrandsFramework implements IAgentFramework {
   private mcpClients = new Map<string, McpClient>();
   /** Track which MCP clients belong to which agent slug */
   private agentMcpClients = new Map<string, string[]>();
@@ -588,7 +606,7 @@ export class StrandsFramework {
     slug: string,
     spec: AgentSpec,
     config: AgentCreationConfig,
-    opts: CreateAgentOptions,
+    opts: AgentCreationOptions,
   ): Promise<AgentBundle> {
     const { model, resolvedModel } = await this.buildManagedModel(spec, config);
     let tools = await this.loadTools(slug, spec, opts);
@@ -729,21 +747,7 @@ export class StrandsFramework {
   async loadTools(
     slug: string,
     spec: AgentSpec,
-    opts: Pick<
-      CreateAgentOptions,
-      | 'configLoader'
-      | 'mcpConfigs'
-      | 'mcpCustody'
-      | 'integrationSecretResolver'
-      | 'mcpToolProvenanceGeneration'
-      | 'mcpConnectionStatus'
-      | 'integrationMetadata'
-      | 'toolNameMapping'
-      | 'toolNameReverseMapping'
-      | 'logger'
-      | 'serverPort'
-      | 'runtimeOwnedStation'
-    >,
+    opts: AgentToolLoadOptions,
   ): Promise<ITool[]> {
     const loaded = await loadStrandsTools({
       slug,
@@ -767,22 +771,16 @@ export class StrandsFramework {
   async createModel(
     spec: AgentSpec,
     config: AgentCreationConfig,
-  ): Promise<any> {
+  ): Promise<StrandsModel> {
     return (await this.buildManagedModel(spec, config)).model;
   }
 
-  async createTempAgent(opts: {
-    purpose: 'agent-run' | 'utility';
-    name: string;
-    agentId?: string;
-    instructions: string | (() => string);
-    model: any;
-    tools?: ITool[];
-    maxSteps?: number;
-    memoryAdapter?: StorageAdapter;
-    hooks?: IAgentHooks;
-    durable?: { home: string; slug: string; definition: string };
-  }): Promise<IAgent> {
+  async createTempAgent(
+    opts: Parameters<IAgentFramework['createTempAgent']>[0],
+  ): Promise<IAgent> {
+    // Strands' own model, or an AI SDK model, which `StrandsAgent` accepts
+    // as it did before this seam was typed.
+    const model = opts.model as StrandsModel;
     const resolved =
       typeof opts.instructions === 'function'
         ? opts.instructions()
@@ -797,7 +795,7 @@ export class StrandsFramework {
       const deniedToolCalls = new Map<string, ToolCallDenial>();
       const purposeEnabledToolNames = new Set<string>();
       const agent = new StrandsAgent({
-        model: opts.model,
+        model,
         messages: history,
         systemPrompt: resolved,
         tools: createStrandsFunctionTools(
@@ -849,7 +847,7 @@ export class StrandsFramework {
         agent,
         opts.name,
         opts.name,
-        opts.model,
+        model,
         opts.memoryAdapter ? durableStationMemory(opts.memoryAdapter) : null,
         invocationCtx,
         viewTools,
@@ -890,8 +888,7 @@ export class StrandsFramework {
             invocation,
             memoryAdapter: durableAgentMemory(opts.memoryAdapter!),
             logger: createLogger({ name: 'strands-native-memory' }),
-            resolvedModel:
-              typeof opts.model?.modelId === 'string' ? opts.model.modelId : '',
+            resolvedModel: modelIdOf(model),
           });
         });
       }
@@ -916,7 +913,7 @@ export class StrandsFramework {
   private async buildManagedModel(
     spec: AgentSpec,
     config: AgentCreationConfig,
-  ): Promise<{ model: any; resolvedModel: string }> {
+  ): Promise<{ model: StrandsModel; resolvedModel: string }> {
     const binding = await resolveManagedModelBinding(spec, {
       appConfig: config.appConfig,
       listProviderConnections: config.listProviderConnections,

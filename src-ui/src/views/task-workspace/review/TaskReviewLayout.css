@@ -574,10 +574,22 @@
   border-radius: var(--k-radius-control);
   box-shadow: var(--st-elev-2);
 }
+/* On a phone it is a bar on the bottom edge of the screen: a rule across its
+   top and nothing else of the floating card's frame. Its buttons stand clear
+   of the safe area, and of a touch screen's corners and gesture bar where the
+   browser reports no inset (`--edge-bar-min-*`, tokens.css). */
 .review-selection[data-mobile] {
   inset: auto 0 0;
   justify-content: center;
-  padding: var(--k-space-2);
+  padding: var(--k-space-2)
+    max(var(--edge-bar-min-side, 0px), var(--k-space-2), var(--safe-right, 0px))
+    max(
+      var(--edge-bar-min-bottom, 0px),
+      calc(var(--k-space-2) + var(--safe-bottom, 0px))
+    )
+    max(var(--edge-bar-min-side, 0px), var(--k-space-2), var(--safe-left, 0px));
+  border-width: var(--k-border-thin) 0 0;
+  border-radius: 0;
 }
 .review-image {
   padding: var(--k-space-4);
@@ -689,22 +701,6 @@
   align-items: center;
   gap: var(--k-space-1);
 }
-.review-hotkeys kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: var(--k-space-4);
-  min-width: var(--k-space-4);
-  padding-inline: var(--k-space-1);
-  border: var(--k-border-thin) solid var(--k-line-strong);
-  border-radius: var(--k-radius-control);
-  box-sizing: border-box;
-}
-.review-hotkeys kbd,
-.review-controls kbd,
-.review-selection kbd {
-  font: inherit;
-}
 .review-composer__quote {
   margin: 0 0 var(--k-space-2);
   padding-left: var(--k-space-2);
@@ -798,11 +794,6 @@
 }
 .review-rail[data-coarse-pointer] .review-hotkeys {
   display: none;
-}
-
-.review-controls kbd {
-  display: inline-flex;
-  align-items: center;
 }
 
 .task-review[data-mobile] .review-thread__footer > .action-overflow__trigger,

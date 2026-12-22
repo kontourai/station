@@ -1,0 +1,7 @@
+{
+  "revision": "79f0921247259052e7c56164a6d04f77d2d1819f",
+
+  "notes": [
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"#4807 follow-up: Seatbelt residuals now state why the as-named deny is needed (a rule on a link's target does not cover the real file renamed into its place) and that a linked Station root keeps installs readable through the link (named installs tree plus read-metadata on the link) while the rest stays hidden, kernel-tested. Checked bubblewrap's 'installs re-opened read-only' and 'installs readable: Matched' claims: bubblewrap still binds only the resolved installs tree.","inputs":["docs/design/approval-posture-server-ordered.md","src-server/security/confinement/bubblewrap.ts","src-server/security/confinement/confinement-provider.ts"]}
+  ]
+}

@@ -8,6 +8,15 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { setClientCredentialResolver } from '../../../../../packages/sdk/src/client/http';
 import { ProjectConversationList } from '../ProjectConversationList';
 
+vi.mock('@kontourai/station-sdk/project-room-coordinator', async (load) => ({
+  ...(await load<
+    typeof import('@kontourai/station-sdk/project-room-coordinator')
+  >()),
+  useProjectRoomCoordinatorCapability: (enabled: boolean) => ({
+    data: enabled ? capability : undefined,
+  }),
+}));
+
 const API = 'https://station.example';
 const general = '11111111-1111-4111-8111-111111111111';
 const design = '22222222-2222-4222-8222-222222222222';
@@ -18,6 +27,9 @@ const running = 'station:fix-login';
 let markers: Map<string, { latest: number; seen: number }>;
 let tasks: Array<Record<string, unknown>>;
 let summaries: string[][];
+let emptyRoom: boolean;
+let preview: boolean;
+let capability: boolean;
 
 function task(id: string, title: string, minute: number, extra = {}) {
   return {
@@ -46,6 +58,9 @@ beforeEach(() => {
     },
   }));
   summaries = [];
+  emptyRoom = false;
+  preview = false;
+  capability = false;
   markers = new Map([
     [`project-room:team:${general}`, { latest: 7, seen: 4 }],
     [`project-room:team:${design}`, { latest: 2, seen: 2 }],
@@ -63,18 +78,22 @@ beforeEach(() => {
     vi.fn(async (input: string, init?: RequestInit) => {
       const url = new URL(input);
       const ok = (data: unknown) => Response.json({ success: true, data });
+      if (url.pathname === '/api/feature-previews')
+        return ok([{ id: 'project-room-coordinator', enabled: preview }]);
       if (url.pathname === '/api/projects/team/channels')
         return ok({
-          channels: [
-            { channelId: general, name: 'general', isDefault: true },
-            { channelId: design, name: 'design', isDefault: false },
-            {
-              channelId: research,
-              name: 'research',
-              archivedAt: '2026-11-01T00:00:00.000Z',
-              isDefault: false,
-            },
-          ],
+          channels: emptyRoom
+            ? []
+            : [
+                { channelId: general, name: 'general', isDefault: true },
+                { channelId: design, name: 'design', isDefault: false },
+                {
+                  channelId: research,
+                  name: 'research',
+                  archivedAt: '2026-11-01T00:00:00.000Z',
+                  isDefault: false,
+                },
+              ],
         });
       if (url.pathname === '/api/tasks') return ok(tasks);
       if (url.pathname === '/api/agents') return ok([]);
@@ -134,27 +153,31 @@ afterEach(() => {
 
 interface Handlers {
   onOpenChannel(channelId: string | undefined): void;
-  onOpenTask(taskId: string): void;
-  onMoreTasks(): void;
   onNewChannel(): void;
 }
 
-function renderList(handlers: Partial<Handlers> = {}) {
+function renderList(
+  handlers: Partial<Handlers> = {},
+  options: { sidebar?: boolean; shared?: boolean } = {},
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const props: Handlers = {
     onOpenChannel: handlers.onOpenChannel ?? (() => {}),
-    onOpenTask: handlers.onOpenTask ?? (() => {}),
-    onMoreTasks: handlers.onMoreTasks ?? (() => {}),
     onNewChannel: handlers.onNewChannel ?? (() => {}),
   };
   render(
     <QueryClientProvider client={client}>
       <ProjectConversationList
-        project={{ slug: 'team', id: 'project-team', name: 'Team' }}
+        project={{
+          slug: 'team',
+          id: 'project-team',
+          name: 'Team',
+          sharingEnabled: options.shared,
+        }}
         requestScope={{ apiBase: API, authorityKey: 'one' }}
-        variant="sidebar"
+        variant={options.sidebar ? 'sidebar' : 'page'}
         {...props}
       />
     </QueryClientProvider>,
@@ -165,7 +188,61 @@ function renderList(handlers: Partial<Handlers> = {}) {
 const UNREAD = 'conversation-list__row--unread';
 const bold = (element: HTMLElement) => element.classList.contains(UNREAD);
 
-test('lists live channels, default first, and only Tasks whose rooms exist, newest first', async () => {
+test('the sidebar lists live channels and leaves Task rooms to Tasks', async () => {
+  renderList({}, { sidebar: true });
+  expect(await screen.findByRole('button', { name: 'design' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Task room/ })).toBeNull();
+});
+
+test.each([
+  {
+    label: 'an ordinary empty project',
+    shared: false,
+    preview: false,
+    capability: true,
+    visible: false,
+  },
+  {
+    label: 'the preview on an unsupported Station',
+    shared: false,
+    preview: true,
+    capability: false,
+    visible: false,
+  },
+  {
+    label: 'the preview on a supported Station',
+    shared: false,
+    preview: true,
+    capability: true,
+    visible: true,
+  },
+  {
+    label: 'a shared project',
+    shared: true,
+    preview: false,
+    capability: false,
+    visible: true,
+  },
+])(
+  'the sidebar uses the shared-project and coordinator authority for $label',
+  async (fixture) => {
+    emptyRoom = true;
+    preview = fixture.preview;
+    capability = fixture.capability;
+    const { client } = renderList(
+      {},
+      { sidebar: true, shared: fixture.shared },
+    );
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    if (fixture.visible)
+      expect(
+        await screen.findByRole('button', { name: 'general' }),
+      ).toBeTruthy();
+    else expect(screen.queryByRole('button', { name: 'general' })).toBeNull();
+  },
+);
+
+test('the channel page lists channels and leaves Task rooms to Tasks', async () => {
   renderList();
   const generalRow = await screen.findByRole('button', {
     name: 'general, 3 unread',
@@ -175,27 +252,14 @@ test('lists live channels, default first, and only Tasks whose rooms exist, newe
     generalRow.compareDocumentPosition(designRow) &
       Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
-  expect(screen.queryByRole('button', { name: /research/ })).toBeNull();
-
-  const login = await screen.findByRole('button', {
-    name: 'Fix the login redirect, Task room, agent working, 2 unread',
-  });
-  const notes = screen.getByRole('button', {
-    name: 'Draft release notes, Task room',
-  });
   expect(
-    login.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
-  expect(
-    screen.queryByRole('button', { name: /Rename the checklist/ }),
+    screen.queryByRole('button', {
+      name: /research|Fix the login redirect|Draft release notes/,
+    }),
   ).toBeNull();
-  // One summary request carries every live channel and candidate Task.
   expect(summaries.at(-1)).toEqual([
     `project-room:team:${general}`,
     `project-room:team:${design}`,
-    'task-room:task-rename',
-    'task-room:task-login',
-    'task-room:task-notes',
   ]);
 });
 
@@ -217,12 +281,10 @@ test('bold follows the server’s read state, not the client', async () => {
 test('Up and Down move between rows with one tab stop; Enter opens the row', async () => {
   const user = userEvent.setup();
   const onOpenChannel = vi.fn();
-  const onOpenTask = vi.fn();
-  renderList({ onOpenChannel, onOpenTask });
+  renderList({ onOpenChannel });
   const first = await screen.findByRole('button', {
     name: 'general, 3 unread',
   });
-  await screen.findByRole('button', { name: /Fix the login redirect/ });
   const rows = screen
     .getAllByRole('button')
     .filter((button) => button.dataset.conversationRow);
@@ -236,65 +298,11 @@ test('Up and Down move between rows with one tab stop; Enter opens the row', asy
   await user.keyboard('{Enter}');
   expect(onOpenChannel).toHaveBeenLastCalledWith(design);
 
-  await user.keyboard('{ArrowDown}');
-  expect(document.activeElement).toBe(
-    screen.getByRole('button', { name: /Fix the login redirect/ }),
-  );
-  await user.keyboard('{Enter}');
-  expect(onOpenTask).toHaveBeenLastCalledWith('task-login');
-
   await user.keyboard('{Home}');
   expect(document.activeElement).toBe(first);
   await user.keyboard('{Enter}');
   // The default channel is addressed without an id, as its room is.
   expect(onOpenChannel).toHaveBeenLastCalledWith(undefined);
-});
-
-test('caps Task rooms and offers More Tasks', async () => {
-  tasks = Array.from({ length: 7 }, (_, index) =>
-    task(`task-${index}`, `Task ${index}`, 10 + index),
-  );
-  for (const item of tasks)
-    markers.set(`task-room:${item.id}`, { latest: 1, seen: 1 });
-  const onMoreTasks = vi.fn();
-  renderList({ onMoreTasks });
-  await screen.findByRole('button', { name: 'Task 6, Task room' });
-  expect(
-    screen.getAllByRole('button', { name: /^Task \d, Task room$/ }),
-  ).toHaveLength(5);
-  // Newest first: the two oldest are behind More.
-  expect(
-    screen.queryByRole('button', { name: 'Task 1, Task room' }),
-  ).toBeNull();
-  await userEvent
-    .setup()
-    .click(screen.getByRole('button', { name: 'More Tasks' }));
-  expect(onMoreTasks).toHaveBeenCalledOnce();
-});
-
-test('a failed summary keeps channels listed and offers a retry for Task rooms', async () => {
-  const fetchMock = vi.mocked(fetch);
-  const real = fetchMock.getMockImplementation()!;
-  fetchMock.mockImplementation(async (input, init) =>
-    new URL(String(input)).pathname === '/api/read-markers/summary'
-      ? new Response('Bad Gateway', { status: 502 })
-      : real(input, init),
-  );
-  renderList();
-  // Unknown read state is not unread.
-  const row = await screen.findByRole('button', { name: 'general' });
-  expect(bold(row)).toBe(false);
-  await waitFor(() =>
-    expect(screen.getByText("Couldn't load task rooms")).toBeTruthy(),
-  );
-  const retry = screen.getByRole('button', { name: 'Retry' });
-  // The sidebar is narrow: the failure is the family's bare glyph row, as the
-  // sidebar's other lists say theirs, with the ghost Retry. A badge and a
-  // bordered button left the label about 40px and split it word by word.
-  expect(retry.classList.contains('button--ghost')).toBe(true);
-  const failure = retry.closest('[role="alert"]')!;
-  expect(failure.textContent).toContain("Couldn't load task rooms");
-  expect(failure.querySelector('.empty--glyph')).not.toBeNull();
 });
 
 test('a failed summary with no Tasks still says unread is unknown and retries it', async () => {

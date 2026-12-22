@@ -59,7 +59,7 @@ export function LegacyConversationRecovery({
     try {
       const lease = await connections.resolve({
         environmentId: legacy.environmentId,
-        legacyPeer: true,
+        freshPeer: true,
       });
       try {
         if (activeChatsStore.getSnapshot()[chat.id]?.peerChat !== legacy)

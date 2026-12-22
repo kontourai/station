@@ -1,0 +1,7 @@
+{
+  "revision": "3b591975a2d7b1c3b808a86a332026308c2c6634",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"module-map.md only gained the ComputerAccessService row; linking pages unaffected.","inputs":["docs/architecture/module-map.md"]}
+  ]
+}

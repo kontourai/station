@@ -1,0 +1,13 @@
+{
+  "revision": "3d5c6fa113d3900e473c63dc32ce5fdaf4c2db7a",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Checked the final short-question filter and regression cases. An action shared by otherwise unrelated notes is weak evidence. Topic lookups still work. The documented limitations on phrasing and partial evidence still apply.","inputs":["docs/guides/knowledge.md","src-server/services/knowledge/__tests__/recall-ranking.test.ts","src-server/services/knowledge/recall-ranking.ts","tests/knowledge-onboarding-smoke.spec.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Checked that the new single-action rejection only filters weak matches in the existing scorer. Registration, file access, caller and store ownership boundaries are unchanged.","inputs":["docs/architecture/modules/knowledge.md","src-server/services/knowledge/recall-ranking.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Ran all three onboarding journeys in a new local Station with Chromium. Confirmed first-store setup in Customize and Settings, returning to the query, saving and reopening a linked note, resolving a live Markdown wiki link and keeping the folder read-only. Checked the guide and rollout table against this expanded coverage.","inputs":["tests/knowledge-onboarding-smoke.spec.ts"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"Ran all three onboarding journeys in a new local Station with Chromium. Confirmed first-store setup in Customize and Settings, returning to the query, saving and reopening a linked note, resolving a live Markdown wiki link and keeping the folder read-only. Checked the guide and rollout table against this expanded coverage.","inputs":["tests/knowledge-onboarding-smoke.spec.ts"]}
+  ]
+}

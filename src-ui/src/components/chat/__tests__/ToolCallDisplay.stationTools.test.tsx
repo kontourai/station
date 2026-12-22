@@ -16,7 +16,11 @@ const sessions = vi.hoisted(() => ({
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  useOrchestrationSessionsQuery: () => ({ data: sessions.data }),
+  useOrchestrationSessionsQuery: (config?: {
+    select?: (rows: typeof sessions.data) => unknown;
+  }) => ({
+    data: config?.select ? config.select(sessions.data) : sessions.data,
+  }),
 }));
 
 afterEach(() => {

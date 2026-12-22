@@ -9,6 +9,36 @@ import {
 } from 'node:child_process';
 import { promisify } from 'node:util';
 
+export const BOOT_INTERNAL_SECRET_ENV_KEYS = [
+  'STATION_INTERNAL_API_TOKEN',
+  'STATION_UI_BOOTSTRAP_TOKEN',
+] as const;
+
+const STATION_PRIVATE_ENV = new Set([
+  ...BOOT_INTERNAL_SECRET_ENV_KEYS,
+  'STATION_CONTROL_CALLER_TOKEN',
+  'STATION_INTERNAL_TENANT',
+  'STATION_OTEL_API_KEY',
+  'STATION_TELEMETRY_API_KEY',
+  'STATION_PRODUCT_TELEMETRY_KEY',
+  'STATION_USAGE_TELEMETRY_KEY',
+]);
+
+/**
+ * Apply after merging the parent, configured values and any secret bindings.
+ * Reserve the names across platforms, including Windows case variants.
+ * Engine credentials and explicitly bound tool credentials keep their own names.
+ */
+export function withoutStationCredentials<T extends string | undefined>(
+  env: Readonly<Record<string, T>>,
+): Record<string, T> {
+  const child = { ...env };
+  for (const key of Object.keys(child)) {
+    if (STATION_PRIVATE_ENV.has(key.toUpperCase())) delete child[key];
+  }
+  return child;
+}
+
 export interface ChildWorkloadOutcome {
   readonly result: string;
   readonly memoryPeakBytes?: number;
@@ -149,12 +179,25 @@ export function installChildWorkloadLauncher(value: WorkloadLauncher): void {
   launcher = value;
 }
 
+/**
+ * #6019 S3: the environment every child this launcher starts receives. An
+ * absent `env` is the server's own, and the server's own holds its boot
+ * credentials (`STATION_INTERNAL_API_TOKEN` among them), so it is never
+ * passed through as it is: a caller that forgot to scrub, or passed none,
+ * still hands the child no Station credential.
+ */
+function childWorkloadEnvironment(
+  env: NodeJS.ProcessEnv | undefined,
+): NodeJS.ProcessEnv {
+  return withoutStationCredentials(env ?? process.env);
+}
+
 export function prepareChildWorkload(
   command: string,
   args: readonly string[],
-  env: NodeJS.ProcessEnv = process.env,
+  env?: NodeJS.ProcessEnv,
 ): ChildWorkloadLaunch | undefined {
-  return launcher?.(command, args, env);
+  return launcher?.(command, args, childWorkloadEnvironment(env));
 }
 
 export function trackChildWorkload(
@@ -202,7 +245,8 @@ export function spawnChildWorkload(
   options: SpawnOptions = {},
   defaultSpawn: typeof spawn = spawn,
 ): ChildProcess {
-  const launch = prepareChildWorkload(command, args, options.env);
+  const env = childWorkloadEnvironment(options.env);
+  const launch = prepareChildWorkload(command, args, env);
   let child: ChildProcess;
   try {
     const spawnProcess = launch ? spawn : defaultSpawn;
@@ -211,7 +255,7 @@ export function spawnChildWorkload(
       launch?.args ?? [...args],
       {
         ...options,
-        env: launch?.env ?? options.env,
+        env: launch?.env ?? env,
         windowsHide: true,
       },
     );
@@ -240,9 +284,10 @@ export async function execFileChildWorkload(
   args: readonly string[],
   options: ExecFileOptionsWithStringEncoding,
 ): Promise<{ stdout: string; stderr: string }> {
-  const launch = prepareChildWorkload(command, args, options.env);
+  const env = childWorkloadEnvironment(options.env);
+  const launch = prepareChildWorkload(command, args, env);
   if (!launch)
-    return execFile(command, args, { ...options, windowsHide: true });
+    return execFile(command, args, { ...options, env, windowsHide: true });
   let pid: number | undefined;
   try {
     const execution = execFile(launch.command, launch.args, {

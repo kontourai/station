@@ -3,10 +3,18 @@
 > **Status: proposal (2026-12-08). Independent security review (2026-12-09,
 > [#6019](https://github.com/kontourai/station/issues/6019#issuecomment-7542386446)):
 > approve with changes. Revised 2026-12-14 for B1–B3 and the owner's
-> confinement decision. Independent confirmation is pending.** This proposal
-> changes no runtime behavior. Under the [lifecycle decision](../decisions/desktop-host-lifecycle.md#l9-the-app-trusts-a-local-service-only-through-a-credential-it-was-given),
-> background connections and adoption of an existing service remain blocked.
-> App-only setup can ship separately with its existing startup proof.
+> confinement decision. Independent confirmation is pending.** The host
+> side and both client libraries are implemented behind the
+> `pinned-local-host` Feature Preview, which is off by default; see
+> [What is built](#what-is-built). The desktop app uses them for one route,
+> **Use the Station already running on this computer** (L10), offered only
+> when that Station has the preview on. The CLI uses them for every request
+> to a local Station whose home has an identity key, and `station open` mints
+> its sign-in link there.
+> Under the [lifecycle decision](../decisions/desktop-host-lifecycle.md#l9-the-app-trusts-a-local-service-only-through-a-credential-it-was-given),
+> background connections remain blocked. Adoption of an existing service is
+> built behind the `pinned-local-host` preview (#6689, #6698). App-only setup
+> can ship separately with its existing startup proof.
 >
 > **Evidence.** Every claim about current behavior below comes from reading
 > source at `origin/main` a5ac952d5, with the migration inventory refreshed at bd7dfcd1ed. None of it was exercised against a
@@ -39,6 +47,7 @@ for the limits of that choice.
 
 ## Contents
 
+- [What is built](#what-is-built)
 - [Background: what exists today](#background-what-exists-today)
 - [Findings that affect the decision or today's security](#findings-that-affect-the-decision-or-todays-security)
 - [Threat model](#threat-model)
@@ -51,6 +60,209 @@ for the limits of that choice.
 - [Evidence plan for the implementing slices](#evidence-plan-for-the-implementing-slices)
 - [NOT_VERIFIED](#not_verified)
 - [Questions for the owner](#questions-for-the-owner)
+
+## What is built
+
+As of 2026-12-18 the following exists behind the `pinned-local-host` Feature
+Preview. With the preview off, a Station creates no identity key, binds no
+extra port and refuses both enrollment routes. Turning it off preserves an
+existing home identity. The CLI continues to require that identity even
+when the private listener is down. The [recovery steps for station open](../reference/cli.md#open)
+restore the listener on the same home without a plain HTTP fallback.
+
+| Part | Where | Tested by |
+| --- | --- | --- |
+| Identity key and certificates | [`host-identity.ts`](../../src-server/security/host-identity.ts), [`host-identity-certificate.ts`](../../src-server/security/host-identity-certificate.ts) | [`host-identity.test.ts`](../../src-server/security/__tests__/host-identity.test.ts): real TLS handshakes with the right and the wrong anchor |
+| Pinned listener | [`pinned-host-listener.ts`](../../src-server/services/connections/pinned-host-listener.ts) | [`pinned-host-enrollment.test.ts`](../../src-server/runtime/__tests__/pinned-host-enrollment.test.ts) |
+| Enrollment requests and routes | [`host-enrollment-requests.ts`](../../src-server/security/host-enrollment-requests.ts), [`host-enrollment-routes.ts`](../../src-server/runtime/routes/host-enrollment-routes.ts) | [`host-enrollment-requests.test.ts`](../../src-server/security/__tests__/host-enrollment-requests.test.ts) and the suite above |
+| Credential kinds and where they are accepted | [`pinned-host-scope.ts`](../../src-server/security/pinned-host-scope.ts), [`host-enrolled-devices.ts`](../../src-server/services/ssh/host-enrolled-devices.ts) | [`host-enrolled-devices.test.ts`](../../src-server/services/ssh/__tests__/host-enrolled-devices.test.ts) |
+| Node client (CLI, tests) | [`pinned-host-client.ts`](../../packages/shared/src/pinned-host-client.ts), [`owner-only-file.ts`](../../packages/shared/src/owner-only-file.ts) | the listener suite: impostor TLS key, plain listener, redirect, closed port |
+| CLI requests, self-authorization and `station open` | [`pinned-local-host.ts`](../../packages/cli/src/commands/pinned-local-host.ts), [`local-self-auth.ts`](../../packages/cli/src/commands/local-self-auth.ts), [`profile-credentials.ts`](../../packages/cli/src/commands/profile-credentials.ts), [`local-browser.ts`](../../packages/cli/src/commands/local-browser.ts), the `browser` purpose in [`host-enrollment-routes.ts`](../../src-server/runtime/routes/host-enrollment-routes.ts) and [`ui-bootstrap-capabilities.ts`](../../src-server/security/ui-bootstrap-capabilities.ts) | [`pinned-host-cli.test.ts`](../../src-server/runtime/__tests__/pinned-host-cli.test.ts): the CLI against the production host, including a moved port, an impostor key and a plain listener that record every byte |
+| Desktop client | [`pinned_host.rs`](../../src-desktop/src/pinned_host.rs) | its own tests, which start the production host and check the same refusals from `rustls` |
+| Offer and connect (L10), request broker | [`pinned_local_service.rs`](../../src-desktop/src/pinned_local_service.rs), the broker in [`lib.rs`](../../src-desktop/src/lib.rs), the host binding in [`native_device_custody.rs`](../../src-desktop/src/native_device_custody.rs) | the same harness: the broker's own agent and request rebase reach the moved listener and send nothing to another key or a plain listener; a missing, unbound or other-bearer record and a replaced home key are refused |
+| Sockets and uploads | [`pinned_socket.rs`](../../src-desktop/src/pinned_socket.rs), [`pinnedSocket.ts`](../../src-ui/src/platform/native/pinnedSocket.ts), [`pinnedUpload.ts`](../../src-ui/src/platform/native/pinnedUpload.ts), the voice upgrade in [`voice.ts`](../../src-server/routes/operations/voice.ts) | the harness above for the bridge against the production ticket route, terminal gateway, voice upgrade and upload leaf; [`pinnedSocket.test.ts`](../../src-ui/src/platform/native/__tests__/pinnedSocket.test.ts), [`pinnedUpload.test.ts`](../../src-ui/src/platform/native/__tests__/pinnedUpload.test.ts) and [`NovaVoiceSessionAdapter.pinned.test.ts`](../../src-ui/src/providers/voice/__tests__/NovaVoiceSessionAdapter.pinned.test.ts) for the webview side |
+| Connection probe for a pinned Station | [`publicHandshakeTransport.ts`](../../src-ui/src/platform/native/publicHandshakeTransport.ts), the health route in [`ApiBaseContext.tsx`](../../src-ui/src/contexts/ApiBaseContext.tsx) | [`serverHealth.test.ts`](../../src-ui/src/__tests__/serverHealth.test.ts), [`publicHandshakeTransport.test.ts`](../../src-ui/src/platform/native/__tests__/publicHandshakeTransport.test.ts), and the manual shell lane below |
+| The whole desktop path in a running app | [`native-local-service.e2e.ts`](../../tests/tauri-shell/native-local-service.e2e.ts) | the real shell, the production server in an isolated home and the mock credential store; see its limits below |
+| Fail-closed service identity | `identityVerified` in [`instance-registry-bridge.ts`](../../src-server/tools/instance-registry-bridge.ts) | [`instance-registry-bridge.test.ts`](../../src-server/tools/__tests__/instance-registry-bridge.test.ts) |
+| First-run and Add Station choice | [`DesktopSetup.tsx`](../../src-ui/src/components/first-run/DesktopSetup.tsx), [`localServiceOffer.ts`](../../src-ui/src/platform/native/localServiceOffer.ts) | [`OnboardingGate.test.tsx`](../../src-ui/src/__tests__/OnboardingGate.test.tsx) drives both entry points through the one dialog |
+
+The implementation follows the [recommended protocol](#recommended-protocol)
+with these differences. Each keeps the property the proposal asked for.
+
+- **The port is published by the host, not in the registry.** The host
+  writes `<home>/runtime/host-tls.json` when the listener binds and removes
+  it when the listener closes. The registry has several writers (the CLI,
+  the service supervisor, the app) and none of them is the process that
+  binds the port. The file is still only a hint: a wrong port fails the
+  handshake. The listener is not held across a supervisor handoff, so its
+  port can change; a client reads the file again when a connection fails.
+- **No certificate library.** The host encodes its two certificate shapes
+  itself. Both clients verify them with their stock TLS stacks, so an
+  encoding mistake can only fail a handshake. This settles the certificate
+  dependency question.
+- **A credential is accepted by scope, not by a check at each route.** The
+  listener runs every request and terminal upgrade inside a request scope
+  that names the identity pin. The pairing store finds a `desktop-host` or
+  `cli-host` credential only inside that scope and under the pin it was
+  issued for. Every other listener and every lookup outside a request fails
+  closed, including ones added later.
+
+  Node passes an asynchronous context on to anything created inside it,
+  including a server. A listener opened while a pinned request was being
+  handled, as when the app turns on the Wi-Fi listener, would otherwise
+  serve every later connection as pinned. So each scope ends when its
+  request's connection closes, the plain listeners leave the scope
+  explicitly, and code that checks a request's principal again later does
+  so by the request itself, which the listener recorded, and not by the
+  context it happens to run in. An independent review of the implementation
+  found this before it shipped; the listener suite reproduces it.
+- **The registry keeps an ordinary record.** The paired-device registry
+  refuses unknown fields, so a new field would make it unreadable to an
+  earlier Station after a rollback. The record stays ordinary, its
+  credential hash is an HMAC under a fixed domain, and the kind, pin and
+  device key live in `security/host-enrolled-devices.json`. An earlier
+  Station can read the registry and can never match the bearer. A record
+  that has lost its entry in that file authenticates nowhere. The hash is
+  keyed rather than prefixed because a prefixed hash equals the ordinary
+  hash of the prefix followed by the credential, which a caller could
+  present. A host-enrolled device is never given a relay alias, which would
+  be an ordinary bearer, and a revoked one loses its entry.
+- **Completion also proves the device key.** The client signs the completion
+  transcript with the key it asked the host to record. A client id belongs
+  to the key it enrolled with: the same key replaces the earlier record, and
+  another key is refused.
+- **Nothing is counted before a proof holds.** A request that names no
+  request file costs one file lookup. The limits of five reservations a
+  minute and three pending apply to proven requests, so a local caller that
+  cannot write to the home cannot use them up and lock the owner out. The
+  HTTP server's own receive limits bound the transport.
+- **Idle expiry is implemented as proposed**, at 90 days, pending the
+  owner's answer.
+
+The desktop side of L10 works as follows.
+
+- **The offer.** The app offers a running Station only when the registry
+  names exactly one live service whose process is proven to be the one
+  that registered, and a handshake pinned to the home's key succeeds. The
+  registry's `pidAlive` stays fail-open because it fences a second writer;
+  the offer reads a separate `identityVerified` that is false on any
+  uncertainty (Finding 4). A managed app with no host installed has no
+  registry reader, so the pinned handshake is its only proof. The offer
+  sends no credential.
+- **The binding.** The credential's keychain companion record, at version
+  3, adds the identity pin and the home. The broker reads it beside the
+  exact bearer, and a record for another bearer, without a binding, or
+  missing refuses the request. Only references named `host-enrolled:` are
+  bound this way. Route discovery, which does not pin the listener, refuses
+  them.
+- **The app's own readers.** The tray's client count, the notification
+  feed, the nearby admission check and plugin bundle delivery
+  ([`pinned_native_consumer.rs`](../../src-desktop/src/pinned_native_consumer.rs))
+  read a host-enrolled Station the way the broker does: the binding must be
+  for that exact bearer, the home's key must still be its pin, and each read
+  is a fresh handshake pinned to that key at the port the home publishes
+  now. Any refusal leaves the reader unavailable; none falls back to the
+  plain listener, and none enrolls again. The tray count and plugin bundles
+  read only the Station this app runs, so they also require the binding to
+  name the desktop runtime's own home. A plugin bundle request names its
+  transport (`transport=pinned` for the enrolled `https://127.0.0.1:<port>`
+  origin), Rust serves it only from the matching owner, and it checks that
+  owner again before handing the bundle over. A pinned Station's bundles get
+  no device activity port or other native grant. Every other Station's
+  readers are unchanged.
+- **The port.** The saved Station keeps the origin it enrolled under. The
+  broker sends each request, and any replay, to the origin the home
+  publishes now, over a connection pinned to the key, so a restart on a new
+  port needs no reconnect.
+- **The enrollment key.** The app keeps one P-256 key per install, channel
+  and home in its own keychain service. The client id is derived from the
+  install id and that key, so enrolling again with the same key replaces
+  the device record, and a new key after a keychain reset gets a new id.
+- **Sockets and uploads.** The webview cannot trust the listener's key, so
+  for a host-enrolled Station the desktop opens terminal and voice sockets
+  itself ([`pinned_socket.rs`](../../src-desktop/src/pinned_socket.rs)),
+  over TLS that trusts only that key, and relays frames to the webview. It
+  opens only the terminal and voice socket paths and sends no credential:
+  a terminal socket is admitted by the ticket the webview fetched through
+  the pinned request broker, and voice on the pinned listener is
+  credential-free speech, as desktop voice is on its own port. Attachment
+  uploads go through `station_native_attachment_upload`, which sends the
+  stage grant, never the credential, over the same pinned connection.
+- **The connection probe.** The app checks a Station by reading its public
+  handshake and then its identity. For a host-enrolled Station the webview
+  can do neither itself, so `station_native_public_handshake` sends the
+  handshake over the same pinned connection, with no credential, and the
+  identity read already went through the request broker. `useApiBase()`'s
+  `pinnedConnection` says whether the selected Station is reached this way;
+  the terminal store, related panes and voice read it to choose the shell's
+  socket.
+- **The saved Station** has setup source `existing` and no `localService`,
+  so the sidecar and service paths never treat it as one they own.
+- **The CLI** shares the saved Stations and the keychain. For a local
+  Station whose home has an identity key (`security/host-identity.crt`;
+  anything at that path counts, so a link or an unreadable file is refused
+  rather than read as "no key"), it never uses `local-grant.secret`.
+  Self-authorization enrolls over the pinned listener with purpose `cli`,
+  and the credential is stored under a `host-enrolled:cli:<uuid>` reference
+  together with the identity pin, the home and the device key. The pin and
+  home stay in the keychain, not `profiles.json`, so a profile edit cannot
+  redirect the credential. Every request for that saved Station then goes
+  over a TLS connection pinned to that key, at the port the home publishes
+  at the time of the request. A failure says why and is not retried any
+  other way. Re-authorizing with the same home and key reuses the device key
+  and client id, so the Station replaces the device record instead of adding
+  one. The CLI's general credential store never returns a `host-enrolled:`
+  value. It still reports the app's own as unavailable and refuses them,
+  matching the prefix without regard to case. The desktop's self-provision
+  probe, which sends a credential over plain loopback HTTP, refuses both.
+- **`station open`** for such a home mints its single-use sign-in link
+  through host enrollment's `browser` purpose. That purpose needs the same
+  proof of home access as `cli` and issues no credential. It writes into
+  the same slot as the local-grant secret's `pairing/mint-ui-bootstrap`, so
+  the browser redeems the link on the ordinary `pairing/ui-bootstrap` route,
+  and a new link replaces an unspent one whichever exchange minted it. The
+  launcher's own browser open takes the same path, and on a refusal it opens
+  the browser without a link.
+
+An independent review of this slice found the CLI and self-provision paths
+above before it shipped; tests for both fail when their refusal is removed.
+A connect that fails after its first saved-Station write removes that
+entry, its pending credential and any credential it wrote, so the next
+attempt saves under the same name. One gap remains: an earlier app build
+has no prefix refusal, so after a downgrade it would
+send the credential over ordinary TLS to the enrolled origin, which only a
+certificate the person's own trust store accepts for `127.0.0.1` could
+answer.
+
+Known gaps in what is built: on Windows the desktop client checks a file's
+access list by path and does not compare the opened handle with it, and
+neither client can require TLS 1.3 by itself (the listener offers nothing
+else). Where a file system has no hard links, creating the identity key is
+a check followed by a rename.
+
+Not built yet: credential rotation, host key rotation, the device-proof
+requirement for privileged requests on the listener, binding terminal
+tickets to the listener that issued them, the app-only
+sidecar and background setup, and the retirement of `local-grant.secret`.
+Reconnect after revocation is not yet offered in the app. A revoked
+credential gets the plain refusal, and no reader or request enrolls again
+on its own. Evidence item S6 has
+one real-app run, described next; S3, S4 and S7 are open, and S5 and S6 are
+otherwise covered at the broker and command boundaries, not in a packaged
+app.
+
+The manual shell lane `native-local-service.e2e.ts` runs the desktop path in
+the real app against the production server in an isolated home: the offer
+arrives before anything is sent, one click enrolls over the pinned listener
+and records one device, the app's own probe settles the connection, a second
+click mints nothing, and the socket bridge refuses a path outside its list.
+Its limits: a debug build with the mock credential store (S7 is not
+covered); the app pauses its probe while its window is hidden, so on a
+locked or asleep screen the lane reports the window visible as a named
+fixture seam; and a WebView on a locked screen runs no animation frames, so
+the screenshots it saves show unpainted content and are not visual
+evidence. Terminals, voice and uploads are not driven through the running
+app there; their evidence is the bridge harness and the webview tests.
 
 ## Background: what exists today
 
@@ -79,12 +291,12 @@ file Station hands an agent (4); and a registry entry is a hint, never trust
 
 | Mechanism | Where | What it does today |
 | --- | --- | --- |
-| Per-boot local grant | [`local-grant-file.ts`](../../src-server/security/local-grant-file.ts), routes in [`runtime-routes.ts`](../../src-server/runtime/routes/runtime-routes.ts) (`configureDevicePairingPublicRoutes`) | Writes 32 random bytes to `<home>/runtime/local-grant.secret` (0700/0600; a protected DACL on Windows, applied by an external trust command). Any direct-loopback caller presenting it can mint a durable paired-device bearer (`pairing/local-grant`, 5 per minute), mint a single-use browser sign-in token (`pairing/ui-bootstrap-mint`), test a bearer (`local-grant-eligibility`) prove startup (`local-grant-startup-proof`) or list and decide pending pairings (`pairing/local-access`). The route comment says it "deliberately adds nothing against a same-user malicious process". |
+| Per-boot local grant | [`local-grant-file.ts`](../../src-server/security/local-grant-file.ts), routes in [`runtime-routes.ts`](../../src-server/runtime/routes/runtime-routes.ts) (`configureDevicePairingPublicRoutes`) | Writes 32 random bytes to `<home>/runtime/local-grant.secret` (0700/0600; a protected DACL on Windows, applied by an external trust command). Any direct-loopback caller presenting it can mint a durable paired-device bearer (`pairing/local-grant`, 5 per minute), mint a single-use browser sign-in token (`pairing/mint-ui-bootstrap`), test a bearer (`local-grant-eligibility`) prove startup (`local-grant-startup-proof`) or list and decide pending pairings (`pairing/local-access`). The route comment says it "deliberately adds nothing against a same-user malicious process". |
 | `station open` | [`local-browser.ts`](../../packages/cli/src/commands/local-browser.ts) | Picks the one live registry entry, reads the secret with a plain `readFileSync`, POSTs it to `http://127.0.0.1:<port>`. |
 | Desktop self-provisioning | `station_local_self_provision` and `read_local_grant_secret` in [`lib.rs`](../../src-desktop/src/lib.rs) | Reads the secret with owner, mode and symlink checks (`service_state::read_owner_only_file`), checks local bookkeeping (supervisor status, port, instance id), then POSTs to `pairing/local-grant` and stores the bearer in the keychain. |
 | Sidecar startup proof | `prove_bundled_startup_identity` in `lib.rs` | Sends the local-grant secret, instance id and boot id to `local-grant-startup-proof` and accepts `{"ready":true}`. |
 | Station proof (CLI) | `verifyLocalOfferHost` in [`environment.ts`](../../packages/cli/src/commands/environment.ts) | The CLI challenges the listener with a nonce. The listener answers with an HMAC keyed by the operator credential in `<home>/security/environment.json`. This is attempt 4's sound construction, keyed by a file instead of the environment. |
-| Spawn scrubbing | [`child-process-environment.ts`](../../src-server/utils/child-process-environment.ts), backstop in `spawnOwnedChild` | A deny-list that removes `STATION_INTERNAL_API_TOKEN`, `STATION_UI_BOOTSTRAP_TOKEN` and supervisor markers. Everything else in `process.env` is inherited. |
+| Spawn scrubbing | [Shared credential filter](../../packages/shared/src/child-workload.ts), [server environment](../../src-server/utils/child-process-environment.ts), [stdio transport](../../packages/shared/src/mcp-connection.ts) | These paths remove Station boot credentials, retired caller and tenant authority, and collector keys by name. The server helper also removes supervisor settings. The filter preserves credentials under other names. S3 still requires verification at every launch site. |
 | Keychain | `keyring-core` with the Apple, Windows and Secret Service stores; names in [`native_secure_entry.rs`](../../src-desktop/src/native_secure_entry.rs) | Bearers live under service `io.kontourai.station`, account `profile:station-bearer:<reference>`, shared by every channel. Custody metadata and proof keys use channel-scoped accounts. There is no plaintext fallback. |
 | Native broker | `lib.rs` native HTTP broker, [`authenticatedTransport.ts`](../../src-ui/src/platform/native/authenticatedTransport.ts) | The webview loads bundled `dist-ui`. Its API traffic goes through Rust (`ureq` with `rustls`), which adds `Authorization: Bearer` from the keychain. |
 | OS confinement | [`confinement-provider.ts`](../../src-server/security/confinement/confinement-provider.ts), `seatbelt.ts`, `bubblewrap.ts` | Only a `workspace` start that will run with no approvals requires an OS profile. Every other start resolves to `host`, which makes no Station guarantee about OS isolation. An engine may still sandbox itself. Seatbelt and bubblewrap apply to Claude and hide the Station root and home. File restrictions alone do not establish that credential APIs are inaccessible. |
@@ -188,7 +400,7 @@ decides trust.
 | **Impostor listener**: any process that binds the recorded port while the real Station is down, including another OS user and a sandboxed app | In scope | This is attempt 3 and Finding 1. Ports are not per user. | The app sends nothing until TLS proves the pinned host key. A port held by an impostor gives it only a refused handshake. |
 | **Another local OS user** | In scope | The OS separates users. Station must not undo that through loopback. | Owner-only Station home (mode checks on POSIX, DACL checks on Windows); pinned TLS; mint authority requires a private home write. |
 | **Agent subprocess Station starts, through Station's channels**: environment, argv, inherited handles, files Station writes into a workspace or temp directory, logs, transcripts, tool results, Station Control and MCP tools, HTTP with the agent's own token | In scope on every OS | Attempt 4 failed here. Station controls every one of these channels. | Nothing secret enters the server environment or argv; enrollment routes refuse any request carrying a Station credential or internal header; nothing is logged; canary tests at every spawn site. |
-| **Agent under OS confinement** (Seatbelt, bubblewrap, Codex's sandbox) | In scope where the profile applies | The profile is an OS boundary Station sets. | The profile hides the Station home and the credential store. Each profile must be tested to deny the challenge directory, the identity key and the credential store. Codex's profile is not yet shown to hide the Station home (see NOT_VERIFIED). |
+| **Agent under OS confinement** (Seatbelt, bubblewrap, Codex's sandbox) | In scope where the profile applies | The profile is an OS boundary Station sets. | The profile hides the Station home and the credential store. Each profile must be tested to deny the challenge directory, the identity key and the credential store. The Codex command profile denies Station paths. Its parent process and OS credential access still require separate confinement (see NOT_VERIFIED). |
 | **Unconfined agent, or any other same-user program, that deliberately attacks Station** | Outside protection once explicitly trusted, or independent of Station | It can read and rewrite the Station home, replace the service definition, read the credential store on Windows and Linux, inject into same-user processes on Windows, ptrace descendants on Linux, and send input to windows on Windows and X11. Station cannot defend a same-user boundary the OS does not draw. | Defense in depth only: no standing mint secret, so the trivial path (`cat local-grant.secret`) is gone; a mint leaves a visible Devices entry; macOS keychain prompts depend on the item ACL. |
 | **Malware with full same-user code execution** | Out of scope | Same as the row above, with intent. | Nothing in this design. |
 | **Root or administrator, physical access, a compromised OS keychain, a compromised Station build** | Out of scope | These defeat every local control. Build integrity is ADR 0020 D4's job. | None. |
@@ -574,9 +786,13 @@ trusting a listener, to `local-grant.secret`, or to plain HTTP.
 - **Same-user exposure.** Another same-user program can read a process's
   environment and arguments (`KERN_PROCARGS2`, as `ps eww` shows). This is
   why nothing secret goes there.
-- **Agents.** Hiding keychain files leaves Mach access to securityd possible.
-  Deny credential service access and test the keychain API from the sandbox.
-  A prompt a person could approve does not establish isolation.
+- **Agents.** Both Station Seatbelt network modes restrict Mach lookups.
+  The [process test](../../src-server/security/confinement/__tests__/seatbelt.process.test.ts)
+  checks the credential service and the data protection Keychain API on a
+  direct network. It queries a random service without requesting any data
+  or allowing prompts. This covers the wrapped process. Other engines,
+  unconfined sessions and access control for signed builds still require
+  independent verification.
 
 ### Windows (per-user Task Scheduler)
 
@@ -620,7 +836,11 @@ trusting a listener, to `local-grant.secret`, or to plain HTTP.
   host non-dumpable (`PR_SET_DUMPABLE`) would block that, but Node cannot do
   it without native code. It is optional hardening, NOT_VERIFIED.
 - **Agents.** bubblewrap hides the Station home and `XDG_RUNTIME_DIR`.
-  Test Secret Service over both filesystem and abstract D-Bus addresses.
+  It also masks filesystem sockets in the host and engine
+  `DBUS_SESSION_BUS_ADDRESS` lists and refuses a launch if any advertised
+  alternative cannot be masked. The shared network namespace still exposes
+  unadvertised abstract sockets. Verify Secret Service isolation separately
+  before enabling enrollment.
 - **Distribution.** No Linux desktop artifact has been published (#1243), so
   every Linux claim is unexercised.
 
@@ -638,7 +858,7 @@ Review renamed helpers, constructed paths and same-count replacements too.
 | `pairing/local-grant`, desktop self-provisioning and CLI self-heal | Pinned enrollment with separate desktop and CLI purposes. CLI profiles, setup, lazy start and core API use the CLI resolver. |
 | `pairing/local-grant-eligibility` and the authenticated eligibility probe | Remove both. Check live custody and handle revocation on the pinned connection. |
 | `pairing/local-grant-startup-proof`, sidecar, service state and desktop companion | Match the inherited readiness pin and the verified home anchor. Replace secret-file presence checks with verified ownership and identity. |
-| `pairing/ui-bootstrap-mint`, `station open` (including `--print`), tray API docs and watcher's open-browser action | Keep one-use links. Mint through the pinned browser-purpose exchange. Never give a browser a host bearer. |
+| `pairing/mint-ui-bootstrap`, `station open` (including `--print`), tray API docs and watcher's open-browser action | Keep one-use links. Mint through the pinned browser-purpose exchange. Never give a browser a host bearer. |
 | `pairing/local-access`, tray polling, listing, approval and denial | Move every operation to pinned desktop requests with device proof. Record the actual decision maker. No legacy secret or CLI authority here. |
 | Pairing service, environment security, request binding, verified identity, scope expansion, device inventory, decision authority and attention routes | Centralize the live record, pin, transport, proof and scope checks. Legacy provenance never authorizes a new grant. CLI scope cannot exceed its existing access. |
 | Native consent, transactions, outside-agent consent, external MCP clients, plugin approvals and home roles | Require verified desktop authority for native decisions. Preserve additional person and scope checks. Keep unwired outside-host CLI and server proof paths disabled pending a separate replacement. |
@@ -698,13 +918,17 @@ S5 and S8 still require production clients.
    environment on current releases.
 4. That unconfined agents can read `<home>/security/environment.json` and
    `runtime/` on each OS (assumed; same-user file access).
-5. Codex's sandbox read scope: its profile denies `.codex` and `.claude` but
-   nothing found denies the Station home.
+5. Codex isolation beyond commands running under `station-workspace`.
+   The [sandbox probe](../../src-server/providers/__tests__/codex-project-config.process.test.ts)
+   covers synthetic Station files, a linked credential directory, a
+   workspace alias and the selected engine credential. Verify each OS,
+   read-only sessions, the engine process itself, tool servers and native
+   credential services separately before enabling enrollment.
 6. That a confined agent cannot reach Secret Service through any session bus.
 7. End-to-end enforcement of the pin, redirect and resumption rules by
    the native broker and CLI, including every profile mutation.
-8. Which certificate-generation library the host can use, and its
-   dependency approval.
+8. Resolved: the host needs no certificate-generation library. See
+   [What is built](#what-is-built).
 9. That libuv sets `SO_EXCLUSIVEADDRUSE` on Windows listeners.
 10. Two items about today's exposures, recorded in the private advisories.
 11. That a LaunchAgent registered through `SMAppService` reads the home and
@@ -723,5 +947,6 @@ S5 and S8 still require production clients.
 1. **Findings 1 and 2.** Prioritise the fixes tracked in the private
    security advisories.
 2. **Idle expiry** of 90 days for `desktop-host` records.
-3. **Certificate dependency** in the host for the TLS listener.
+3. **Certificate dependency.** Resolved: none is needed, because the host
+   encodes its own certificates.
 4. **Compatibility release** length for the old `local-grant` routes.

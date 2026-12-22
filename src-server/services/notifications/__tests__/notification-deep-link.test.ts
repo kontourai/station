@@ -112,7 +112,7 @@ describe('withOpenedNotification never leaves Station', () => {
     'evil.example/phish',
   ])('%j opens the inbox on Station instead', (href) => {
     const link = withOpenedNotification(href, 'n-1');
-    expect(link).toBe('/notifications?openedNotification=n-1');
+    expect(link).toBe('/inbox?openedNotification=n-1');
     const opened = new URL(link, `${origin}/`);
     expect(opened.origin).toBe(origin);
   });
@@ -268,6 +268,6 @@ describe('resolveNotificationTarget: one target for every channel', () => {
         } as unknown as Parameters<typeof notificationOpenLink>[0],
         'env-a',
       ),
-    ).toBe('/notifications?openedNotification=n-1&station=env-a');
+    ).toBe('/inbox?openedNotification=n-1&station=env-a');
   });
 });

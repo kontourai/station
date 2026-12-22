@@ -1,0 +1,7 @@
+{
+  "revision": "5cfa5342242f6c345b263f0a788d54351bea9e72",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"The cold-start expectation now includes the pinned listener the runtime passes to its HTTP server. No telemetry behaviour changes.","inputs":["src-server/runtime/__tests__/runtime-cold-start-custom-agent.test.ts"]}
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "path": "docs/architecture/modules/collaboration.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "The collaboration subsystem map describes SharedWorkingState, LiveWorkSession, the SharedWorkingState editing capability, evidence-gated and retained internal work, and cloud move preparation. Each section was checked by source inspection against its primary source, the Task room runtime and worker that compose it, the planned home transfer modules, the cloud-move packages, and the named test files.",
+
+  "limits": "This was source inspection only; no test, build, or generator was run. It does not establish the pre-v2 downgrade behavior, the measured per-save byte figures, interactive latency, AWS provisioning, or any live home transfer. Generated MCP topics and the learning atlas were not regenerated after the edits.",
+
+  "sources": [
+    "src-server/domain/shared-working-state.ts",
+
+    "src-server/domain/__tests__/shared-working-state.test.ts",
+
+    "src-server/services/orchestration/project-task-room-working-state.ts",
+
+    "src-server/services/orchestration/project-task-room-working-state-worker.ts",
+
+    "src-server/domain/task-room-document-capacity.ts",
+
+    "src-server/domain/migrations/008-project-task-room-revision-publication.ts",
+
+    "src-server/routes/orchestration/project-task-rooms.ts",
+
+    "src-server/domain/live-work-session.ts",
+
+    "src-server/domain/__tests__/live-work-session.test.ts",
+
+    "src-server/services/orchestration/project-task-live-work-history-adapter.ts",
+
+    "src-server/services/orchestration/__tests__/project-task-live-work-history-adapter.test.ts",
+
+    "src-server/services/orchestration/project-task-room-runtime.ts",
+
+    "src-server/services/orchestration/__tests__/project-task-room-runtime.test.ts",
+
+    "src-server/domain/shared-working-state-editing.ts",
+
+    "src-server/domain/__tests__/shared-working-state-editing.test.ts",
+
+    "src-shared/collaborative-edit-limits.ts",
+
+    "scripts/project-resource-shadow-report.ts",
+
+    "src-server/services/evidence/console-bridge-service.ts",
+
+    "src-server/services/orchestration/sqlite-adoption-persistence.ts",
+
+    "src-server/services/orchestration/planned-home-transfer-store.ts",
+
+    "src-server/services/orchestration/paired-home-transfer-authority.ts",
+
+    "src-server/services/orchestration/home-transfer-room-binding.ts",
+
+    "src-server/services/orchestration/planned-home-admission-store.ts",
+
+    "src-server/services/orchestration/planned-home-control-session-authority.ts",
+
+    "src-server/services/orchestration/planned-home-admission-reconciliation.ts",
+
+    "src-server/services/orchestration/planned-home-control-room-write-adapter.ts",
+
+    "src-server/services/orchestration/planned-home-control-room-write-receipt-verifier.ts",
+
+    "src-server/services/orchestration/project-task-room-replica.ts",
+
+    "src-server/services/orchestration/project-task-room-activation.ts",
+
+    "src-server/routes/environments/home-transfer-room-routes.ts",
+
+    "src-server/routes/environments/home-authority-routes.ts",
+
+    "packages/contracts/src/cloud-move.ts",
+
+    "packages/shared/src/cloud-move.ts",
+
+    "packages/shared/src/cloud-aws-ec2.ts",
+
+    "packages/shared/src/workspace-package.ts",
+
+    "packages/cli/src/commands/cloud.ts",
+
+    "packages/cli/src/commands/cloud-project-import.ts",
+
+    "packages/shared/src/__tests__/cloud-move.test.ts",
+
+    "packages/cli/src/__tests__/cloud.test.ts"
+  ],
+
+  "checks": []
+}

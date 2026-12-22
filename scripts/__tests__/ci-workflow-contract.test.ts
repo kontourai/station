@@ -424,6 +424,7 @@ describe('CI verification workflow contracts', () => {
       '.github/workflows/qualification-health.yml',
       '.github/workflows/container-smoke.yml',
       '.github/workflows/daily-driver.yml',
+      '.github/workflows/engine-compatibility.yml',
       '.github/workflows/secret-scan.yml',
       '.github/workflows/android-test.yml',
       '.github/workflows/dependency-advisory.yml',
@@ -3639,6 +3640,14 @@ describe('every pinned Playwright image matches the lockfile', () => {
       >;
     };
     const job = jobs['ui-journeys'];
+    // The Playwright container needs Python for node-gyp before node-pty builds.
+    const install = job.steps.findIndex(
+      (step) => step.run === 'npm run dependencies:ci',
+    );
+    expect(install).toBeGreaterThan(0);
+    expect(job.steps.slice(0, install)).toContainEqual({
+      run: 'bash scripts/install-ci-ubuntu-packages.sh build-essential python3',
+    });
     expect(job.strategy).toMatchObject({
       'fail-fast': false,
       matrix: { browser: ['chromium', 'webkit'] },

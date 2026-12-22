@@ -2,6 +2,7 @@ import { PEER_CHAT_UPLOAD_GRANT_HEADER } from '@kontourai/station-contracts/peer
 import { expect } from '@playwright/test';
 import {
   captureConnectionState,
+  expectChatStation,
   startConnectionChat,
   stationJson,
   test,
@@ -35,7 +36,7 @@ test('owner Device chats through a real Station delegation and keeps target refu
   await expect(transcript).toContainText(
     'Receiver streamed this before completion.',
   );
-  await expect(page.getByText('Via Receiver', { exact: true })).toBeVisible();
+  await expectChatStation(page, 'Receiver');
   await expect(
     page.getByRole('status', {
       name: "Reading this chat's record",
@@ -308,7 +309,7 @@ test('owner Device chats through a real Station delegation and keeps target refu
 test('a settled relay chat reads only through its tunnel and is not re-negotiated by health ticks', async ({
   page,
   stations,
-}) => {
+}, testInfo) => {
   // Wide enough that the session context card (pull requests, Scheduled)
   // sits beside the transcript, as on the desktop client.
   await page.setViewportSize({ width: 1680, height: 1000 });
@@ -317,14 +318,42 @@ test('a settled relay chat reads only through its tunnel and is not re-negotiate
   page.on('response', (response) =>
     responses.push({ url: response.url(), status: response.status() }),
   );
+  const requests: string[] = [];
+  page.on('request', (request) =>
+    requests.push(new URL(request.url()).pathname),
+  );
   const receipt = await startConnectionChat(page, 'relay', 'Settle here.');
   const conversationId = receipt.conversationId!;
   await expect.poll(() => streams.length).toBe(1);
-  streams[0]!.stream.text('Settled receiver reply.');
+  streams[0]!.stream.text(
+    [
+      'Settled receiver reply.',
+      '```station-task-proposal',
+      JSON.stringify({
+        title: 'Review the release notes',
+        goal: 'Describe the new connection settings.',
+        doneWhen: ['Each step names the correct Station.'],
+        firstStep: 'Check the pairing instructions.',
+      }),
+      '```',
+    ].join('\n'),
+  );
   streams[0]!.stream.finish();
   await expect(
     page.getByRole('log', { name: 'Conversation transcript' }),
   ).toContainText('Settled receiver reply.');
+  const proposal = page.getByRole('region', { name: 'Task proposal' });
+  await expect(proposal).toContainText('Each step names the correct Station.');
+  await expect(proposal).toContainText(
+    'Open this chat on Receiver to create this Task.',
+  );
+  await expect(
+    proposal.getByRole('button', { name: 'Create Task' }),
+  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Good response' })).toHaveCount(
+    0,
+  );
+  await captureConnectionState(page, testInfo, 'relay-proposal');
   const negotiations = () =>
     responses.filter((entry) => entry.url.endsWith('/chat-connection')).length;
   const settled = negotiations();
@@ -348,6 +377,20 @@ test('a settled relay chat reads only through its tunnel and is not re-negotiate
       ids.some((id) => entry.url.includes(id)),
   );
   expect(refused).toEqual([]);
+  // The relay exposes the Project list and chat reads. A matching slug or
+  // turn on the sender cannot supply the receiver's details or Basis.
+  expect(
+    requests.filter(
+      (path) =>
+        /\/api\/projects\/receiver-work(?:\/chat-defaults)?$/.test(path) ||
+        /\/chat-api\/api\/orchestration\/sessions\/[^/]+\/continuity$/.test(
+          path,
+        ) ||
+        path.endsWith('/api/feedback/ratings') ||
+        /\/api\/tasks\/sessions\/[^/]+\/relations$/.test(path) ||
+        (path.endsWith('/basis') && ids.some((id) => path.includes(id))),
+    ),
+  ).toEqual([]);
   // The checkpoint read the transcript owns still reaches the receiver.
   expect(
     responses.some(

@@ -118,6 +118,9 @@ describe('pull request feedback reaches Needs you through the production composi
     const port = await listening;
     const context = deepStub({
       featurePreviews: {
+        // configureRuntimeRoutes subscribes to preview changes at setup.
+        subscribe: () => () => {},
+        generation: () => 0,
         bind: (definition: { id: string }) => ({
           select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
             definition.id === 'pull-request-agent-feedback'

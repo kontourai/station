@@ -1,0 +1,15 @@
+{
+  "revision": "32476f2c8215d98c142f4ab930ea8f5c24b7c669",
+
+  "notes": [
+    {"path":"docs/design/native-capabilities.md","note":"Checked the Tauri adapter's new activatePlugin method, which hands locally installed bundles the audio activity and device notification ports only when the host reports audio-input-activity as permission-required. Tray, build, Android and release-port claims do not involve it.","inputs":["src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked the Tauri adapter's new activatePlugin method, which hands locally installed bundles the audio activity and device notification ports only when the host reports audio-input-activity as permission-required. Tray, build, Android and release-port claims do not involve it.","inputs":["src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the Tauri adapter's new activatePlugin method, which hands locally installed bundles the audio activity and device notification ports only when the host reports audio-input-activity as permission-required. Tray, build, Android and release-port claims do not involve it.","inputs":["src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the Tauri adapter's new activatePlugin method, which hands locally installed bundles the audio activity and device notification ports only when the host reports audio-input-activity as permission-required. Tray, build, Android and release-port claims do not involve it.","inputs":["src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked the Tauri adapter's new activatePlugin method, which hands locally installed bundles the audio activity and device notification ports only when the host reports audio-input-activity as permission-required. Tray, build, Android and release-port claims do not involve it.","inputs":["src-ui/src/platform/native/tauri.ts"]}
+  ]
+}

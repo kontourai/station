@@ -1,6 +1,6 @@
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
-import type { Tool } from '@voltagent/core';
 import { SC_AUTO_APPROVED_TOOLS } from '../tools/runtime-control-tools.js';
+import type { ITool } from '../types.js';
 
 interface RuntimeVoiceAgentConfigLoader {
   agentExists(slug: string): Promise<boolean>;
@@ -36,7 +36,7 @@ interface RuntimeVoiceBootstrapContext {
   agentSpecs: Iterable<AgentSpec>;
   configLoader: RuntimeVoiceAgentConfigLoader;
   createVoltAgentInstance: (slug: string) => Promise<unknown>;
-  agentTools: Map<string, Tool<any>[]>;
+  agentTools: Map<string, ITool[]>;
   logger: RuntimeVoiceLogger;
 }
 

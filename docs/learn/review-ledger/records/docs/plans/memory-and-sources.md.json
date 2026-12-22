@@ -1,0 +1,53 @@
+{
+  "path": "docs/plans/memory-and-sources.md",
+
+  "kind": "design",
+
+  "state": "source-reviewed",
+
+  "summary": "Rollout plan for memory, sources and per-turn context across chats, Projects, Tasks, Standing Agents and delegated work. Its status line says implementation is in progress; the delivery sequence is proposed work and the 'What the previews cover' and 'Evidence owners' sections describe shipped previews and tests, which this review checked against the source picker, the knowledge guide and the named test files.",
+
+  "limits": "Source inspection only; no test, browser journey or provider was run. For most evidence-owner rows the review matched test titles and selected bodies to the row, not every assertion. The six delivery steps are proposals and are not established as shipped by this record.",
+
+  "sources": [
+    "docs/guides/knowledge.md",
+
+    "src-ui/src/views/KnowledgeSearchPanel.tsx",
+
+    "src-ui/src/components/KnowledgeSourceSearch.tsx",
+
+    "src-ui/src/components/chat-dock/ChatMemoryDialog.tsx",
+
+    "scripts/__tests__/knowledge-snapshot-integration.test.ts",
+
+    "scripts/__tests__/knowledge-retrieval-bench.test.ts",
+
+    "tests/knowledge-onboarding-smoke.spec.ts",
+
+    "tests/chat-multi-turn-context.spec.ts",
+
+    "src-ui/src/__tests__/memory-sources.browser.test.tsx",
+
+    "src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts",
+
+    "src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts",
+
+    "src-server/routes/knowledge/__tests__/memory-review.routes.test.ts",
+
+    "src-server/routes/orchestration/__tests__/approval-confinement.routes.test.ts",
+
+    "src-server/routes/orchestration/__tests__/standing-agents.routes.test.ts",
+
+    "src-server/routes/chat/__tests__/chat-primary-stream.memory-brief.test.ts",
+
+    "src-server/services/orchestration/__tests__/delegation-result-delivery.test.ts",
+
+    "src-server/services/projects/__tests__/project-session-context-seam.test.ts",
+
+    "src-server/services/projects/__tests__/task-learning-promotion.test.ts",
+
+    "src-server/runtime/routes/__tests__/runtime-routes-task-learning.test.ts"
+  ],
+
+  "checks": []
+}

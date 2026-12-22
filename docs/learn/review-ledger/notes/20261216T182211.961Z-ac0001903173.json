@@ -1,0 +1,53 @@
+{
+  "revision": "72309faad4393f979cc293eec889bfd38c982670",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed creation, template selection, search and pinning against OrbitSetup, OrbitSwitcher, account pin validation and the live desktop and phone journeys. Tested 17 agents, including 15 created from scratch. Only the shared pin list has the 32 item limit.","inputs":["docs/user/settings.md","src-ui/src/views/standing-agents/OrbitAgenda.tsx","src-ui/src/views/standing-agents/OrbitDashboard.tsx","src-ui/src/views/standing-agents/OrbitPatch.tsx","src-ui/src/views/standing-agents/OrbitRuns.tsx","src-ui/src/views/standing-agents/OrbitSetup.tsx","src-ui/src/views/standing-agents/StandingAgentInspector.tsx","src-ui/src/views/standing-agents/StandingAgentsView.tsx","src-ui/src/views/standing-agents/__tests__/PutInOrbit.test.tsx","src-ui/src/views/standing-agents/__tests__/StandingAgentsView.test.tsx","src-ui/src/views/standing-agents/OrbitSwitcher.tsx","src-ui/src/views/customize/useCustomizePins.ts","src-ui/src/components/project-sidebar/PinnedRows.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Added the optional Orbit pin action to the sidebar guide after checking desktop and narrow layouts, account persistence, pin ordering and preview visibility. Regular Customize items and the default sidebar still work through the same navigation model.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The only new route is an encoded child selection under /standing-agents. The old root and all existing Agent, developer, connection, project, task and chat routes, redirects and setup examples retain their previous meanings. This is a preview workspace link and adds no new session API, deployment or trust behavior.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"The only new route is an encoded child selection under /standing-agents. The old root and all existing Agent, developer, connection, project, task and chat routes, redirects and setup examples retain their previous meanings. This is a preview workspace link and adds no new session API, deployment or trust behavior.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/developer-surface.md","note":"The only new route is an encoded child selection under /standing-agents. The old root and all existing Agent, developer, connection, project, task and chat routes, redirects and setup examples retain their previous meanings. This is a preview workspace link and adds no new session API, deployment or trust behavior.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/modality-ladder.md","note":"The only new route is an encoded child selection under /standing-agents. The old root and all existing Agent, developer, connection, project, task and chat routes, redirects and setup examples retain their previous meanings. This is a preview workspace link and adds no new session API, deployment or trust behavior.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/pane-or-shell.md","note":"The only new route is an encoded child selection under /standing-agents. The old root and all existing Agent, developer, connection, project, task and chat routes, redirects and setup examples retain their previous meanings. This is a preview workspace link and adds no new session API, deployment or trust behavior.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The only new route is an encoded child selection under /standing-agents. The old root and all existing Agent, developer, connection, project, task and chat routes, redirects and setup examples retain their previous meanings. This is a preview workspace link and adds no new session API, deployment or trust behavior.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The only new route is an encoded child selection under /standing-agents. The old root and all existing Agent, developer, connection, project, task and chat routes, redirects and setup examples retain their previous meanings. This is a preview workspace link and adds no new session API, deployment or trust behavior.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The only new route is an encoded child selection under /standing-agents. The old root and all existing Agent, developer, connection, project, task and chat routes, redirects and setup examples retain their previous meanings. This is a preview workspace link and adds no new session API, deployment or trust behavior.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The only new route is an encoded child selection under /standing-agents. The old root and all existing Agent, developer, connection, project, task and chat routes, redirects and setup examples retain their previous meanings. This is a preview workspace link and adds no new session API, deployment or trust behavior.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The only new route is an encoded child selection under /standing-agents. The old root and all existing Agent, developer, connection, project, task and chat routes, redirects and setup examples retain their previous meanings. This is a preview workspace link and adds no new session API, deployment or trust behavior.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The only new route is an encoded child selection under /standing-agents. The old root and all existing Agent, developer, connection, project, task and chat routes, redirects and setup examples retain their previous meanings. This is a preview workspace link and adds no new session API, deployment or trust behavior.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The existing Orbit destination now passes through its optional selected id. Shell ownership, lazy loading and the other routes in the module map remain as described.","inputs":["src-ui/src/app-shell/AppViewContent.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked Orbit with an empty Projects read, saved pins and active Chat. Only this preview replaces the empty Projects group with New Project. Nonempty project actions, personal board rows, branding, identity and shell ownership remain in place. Historical sidebar and workspace captures keep their original scope.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"Checked Orbit with an empty Projects read, saved pins and active Chat. Only this preview replaces the empty Projects group with New Project. Nonempty project actions, personal board rows, branding, identity and shell ownership remain in place. Historical sidebar and workspace captures keep their original scope.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Checked Orbit with an empty Projects read, saved pins and active Chat. Only this preview replaces the empty Projects group with New Project. Nonempty project actions, personal board rows, branding, identity and shell ownership remain in place. Historical sidebar and workspace captures keep their original scope.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Checked Orbit with an empty Projects read, saved pins and active Chat. Only this preview replaces the empty Projects group with New Project. Nonempty project actions, personal board rows, branding, identity and shell ownership remain in place. Historical sidebar and workspace captures keep their original scope.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked Orbit with an empty Projects read, saved pins and active Chat. Only this preview replaces the empty Projects group with New Project. Nonempty project actions, personal board rows, branding, identity and shell ownership remain in place. Historical sidebar and workspace captures keep their original scope.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"examples/custom-branding/README.md","note":"Checked Orbit with an empty Projects read, saved pins and active Chat. Only this preview replaces the empty Projects group with New Project. Nonempty project actions, personal board rows, branding, identity and shell ownership remain in place. Historical sidebar and workspace captures keep their original scope.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A pinned Orbit child owns its current page marker. This preserves one current destination and does not move the shell navigation owner.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarNav.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Added a focused preview case covering New Project when Orbit has no projects. Existing default, held and failed project reads retain their separate assertions.","inputs":["src-ui/src/__tests__/ProjectSidebar.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that Orbit suppresses duplicate chat rows while project creation, the palette and the actual dock still work. The chat composer and transcript owners documented in the module map and composer design stay unchanged.","inputs":["src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that Orbit suppresses duplicate chat rows while project creation, the palette and the actual dock still work. The chat composer and transcript owners documented in the module map and composer design stay unchanged.","inputs":["src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]}
+  ]
+}

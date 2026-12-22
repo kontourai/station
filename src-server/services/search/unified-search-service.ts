@@ -745,6 +745,7 @@ export class UnifiedSearchService {
   async search(
     request: UnifiedSearchRequest,
     signal?: AbortSignal,
+    taskProjectRefs?: readonly string[],
   ): Promise<UnifiedSearchOutcome> {
     let query: string;
     let filters: UnifiedSearchFilters | undefined;
@@ -822,6 +823,7 @@ export class UnifiedSearchService {
           filters,
           continuations.get(provider.descriptor.id),
           signal,
+          taskProjectRefs,
         ),
       ),
     );
@@ -883,6 +885,7 @@ export class UnifiedSearchService {
     filters: UnifiedSearchFilters | undefined,
     continuation: string | undefined,
     outerSignal: AbortSignal | undefined,
+    taskProjectRefs: readonly string[] | undefined,
   ): Promise<{
     source: UnifiedSearchSourceState;
     results: UnifiedSearchResult[];
@@ -978,8 +981,10 @@ export class UnifiedSearchService {
           (candidate) =>
             !provider.descriptor.kinds.includes(candidate.kind) ||
             (filters?.kinds && !filters.kinds.includes(candidate.kind)) ||
-            (filters?.projectId &&
-              candidate.scope?.projectId !== filters.projectId) ||
+            (candidate.kind === 'task' && taskProjectRefs
+              ? !taskProjectRefs.includes(candidate.scope?.projectId ?? '')
+              : filters?.projectId &&
+                candidate.scope?.projectId !== filters.projectId) ||
             (filters?.taskId && candidate.scope?.taskId !== filters.taskId),
         )
       ) {

@@ -54,10 +54,24 @@ export function createBedrockProvider(
   return provider.languageModel(model);
 }
 
+const BEDROCK_CREDENTIALS_TIMEOUT_MS = 2_000;
+
 /**
- * Check if AWS credentials are configured
+ * Check if AWS credentials are configured.
+ *
+ * `signal` ends this caller's wait and its timer (#5831): the AWS provider
+ * chain itself cannot be cancelled, so a status scan whose budget ends stops
+ * waiting and leaves no timer behind. Each call still runs its own chain; a
+ * lookup is never shared across callers, so a stalled one given up on by a
+ * status scan cannot decide what the Bedrock adapter's prerequisite sees.
  */
-export async function checkBedrockCredentials(): Promise<boolean> {
+export async function checkBedrockCredentials(
+  options: { signal?: AbortSignal } = {},
+): Promise<boolean> {
+  const { signal } = options;
+  if (signal?.aborted) return false;
+  let timer: NodeJS.Timeout | undefined;
+  let onAbort: (() => void) | undefined;
   try {
     const provider = fromNodeProviderChain();
     // Cap resolution. With no creds configured, the chain falls through to the
@@ -66,12 +80,16 @@ export async function checkBedrockCredentials(): Promise<boolean> {
     // keeps real env/profile/SSO creds working while failing fast when none.
     await Promise.race([
       provider(),
-      new Promise((_, reject) =>
-        setTimeout(
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
           () => reject(new Error('bedrock-credentials-timeout')),
-          2000,
-        ),
-      ),
+          BEDROCK_CREDENTIALS_TIMEOUT_MS,
+        );
+        if (signal) {
+          onAbort = () => reject(new Error('bedrock-credentials-aborted'));
+          signal.addEventListener('abort', onAbort, { once: true });
+        }
+      }),
     ]);
     return true;
   } catch (error) {
@@ -85,6 +103,9 @@ export async function checkBedrockCredentials(): Promise<boolean> {
       );
     }
     return false;
+  } finally {
+    clearTimeout(timer);
+    if (onAbort) signal?.removeEventListener('abort', onAbort);
   }
 }
 
@@ -94,12 +115,15 @@ export async function checkBedrockCredentials(): Promise<boolean> {
  * The AWS provider chain reports exhaustion as `CredentialsProviderError`, and
  * our own 2s ceiling rejects with `bedrock-credentials-timeout` when the chain
  * stalls on the EC2 IMDS probe on a non-EC2 host. Both mean "not configured".
+ * A caller that stopped waiting (`bedrock-credentials-aborted`) learned
+ * nothing, which is not a failure worth logging either.
  */
 function isAbsentCredentials(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   return (
     error.name === 'CredentialsProviderError' ||
     error.message === 'bedrock-credentials-timeout' ||
+    error.message === 'bedrock-credentials-aborted' ||
     /could not load credentials/i.test(error.message)
   );
 }

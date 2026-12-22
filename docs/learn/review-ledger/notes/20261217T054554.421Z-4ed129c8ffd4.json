@@ -1,0 +1,7 @@
+{
+  "revision": "e809ae5a84dd84c8a61d06120fa5c792d80e57a8",
+
+  "notes": [
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Checked after merging main with shared Task presence and answer review. feature-previews.md changes add Task review/Shared Task agents gating and a presence fallback example; the desktop-shell preview section and its anchor are unchanged and the off-by-default delivery claim still holds.","inputs":["docs/decisions/desktop-host-lifecycle.md","docs/guides/feature-previews.md"]}
+  ]
+}

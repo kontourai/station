@@ -377,6 +377,7 @@ test('republishing a Task isolates shared capabilities and submission status fro
         ...input,
         version: TASK_ROOM_SHARED_WORK_VERSION,
         expectedActorId: 'actor',
+        expectedDefinitionFingerprint: `sha256:${'a'.repeat(64)}`,
         taskCreatedAt: incarnation,
         modelId: 'model',
         context: {

@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { backgroundPaint, contrastRatio } from './helpers/color-contrast';
-import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
+import { test } from './helpers/fixture-audit';
 
 /**
  * The semantic status token families — error/danger and success — measured the
@@ -56,41 +56,6 @@ const THEMES = ['light', 'dark'] as const;
 
 /** Backdrops a status control can land on. The worst one is what must pass. */
 const BACKDROPS = ['--bg-primary', '--bg-secondary', '--bg-tertiary'];
-
-async function mockReady(page: import('@playwright/test').Page) {
-  await page.route('**/events', (route) => route.abort());
-  await page.route('**/config/app', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ success: true, data: {} }),
-    }),
-  );
-  await page.route('**/api/**', async (route) => {
-    const path = new URL(route.request().url()).pathname;
-    const body =
-      path === '/api/system/status'
-        ? {
-            ready: true,
-            acp: { connected: false, connections: [] },
-            clis: {},
-            prerequisites: [],
-            providers: {
-              configuredChatReady: true,
-              configured: [],
-              detected: { ollama: false, bedrock: false },
-            },
-            capabilities: { chat: { ready: true, source: 'fixture' } },
-          }
-        : [];
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ success: true, data: body }),
-    });
-  });
-  await mockShellRecoveryStatus(page);
-}
 
 /**
  * The composer's Stop button carries `transition: background 0.2s`, so the
@@ -156,7 +121,6 @@ async function mountProbe(
 
 test.describe('error/danger token family contrast', () => {
   test.beforeEach(async ({ page }) => {
-    await mockReady(page);
     await page.goto('/');
     await expect(page.locator('#root')).toBeAttached();
     // `.button` and `.chat-input__stop-btn` animate `color`/`background`, so a
@@ -204,6 +168,9 @@ test.describe('error/danger token family contrast', () => {
     test(`${surface.name} meets 1.4.3 composited on every backdrop, both themes`, async ({
       page,
     }) => {
+      if (surface.name === '.tool-call__code--error') {
+        await loadStyleChunk(page, 'chat', 'tool-call__code--error');
+      }
       for (const theme of THEMES) {
         await page.evaluate((value) => {
           document.documentElement.setAttribute('data-theme', value);
@@ -377,7 +344,6 @@ test.describe('error/danger token family contrast', () => {
  */
 test.describe('success token family contrast', () => {
   test.beforeEach(async ({ page }) => {
-    await mockReady(page);
     await page.goto('/');
     await expect(page.locator('#root')).toBeAttached();
     await page.addStyleTag({
@@ -957,7 +923,6 @@ const CONVERTED_SUITES: Array<{
 for (const suite of CONVERTED_SUITES) {
   test.describe(`station#1254 — ${suite.title}`, () => {
     test.beforeEach(async ({ page }) => {
-      await mockReady(page);
       // Monitoring's styles now follow the Developer route rather than being
       // named in the entry preload table. Visit the owning route so the test
       // measures the same lazy stylesheet the product loads in practice.
@@ -1057,7 +1022,6 @@ for (const suite of CONVERTED_SUITES) {
  */
 test.describe('station#1254 — recovered surfaces and the fill ramps', () => {
   test.beforeEach(async ({ page }) => {
-    await mockReady(page);
     await page.goto('/');
     await expect(page.locator('#root')).toBeAttached();
     await page.addStyleTag({

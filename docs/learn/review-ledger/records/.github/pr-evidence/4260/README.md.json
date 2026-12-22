@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/4260/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Headless Chromium captures for PR #4260 of a Project layout read failure: the steady error card, Try again while busy, and the recovered Coding workbench, at 390 and 1440 pixels. Added on 2026-10-28 by commit 5c7fd899cd (PR #4260, fix(ui): stop the layout error flicker and refetch loop when the server is unreachable).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The failure was simulated by aborting the layout request in Playwright, and the note says native shell rendering is not shown.",
+
+  "sources": [],
+
+  "checks": []
+}

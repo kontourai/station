@@ -1,5 +1,8 @@
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
-import type { Notification } from '@kontourai/station-contracts/notification';
+import {
+  type Notification,
+  TURN_COMPLETION_NOTIFICATION_SOURCE,
+} from '@kontourai/station-contracts/notification';
 import {
   type AttentionItem,
   type OrchestrationSessionSummary,
@@ -14,7 +17,10 @@ import {
   useMemo,
 } from 'react';
 import { useAgents } from '../../contexts/AgentsContext';
-import { useApiBase } from '../../contexts/ApiBaseContext';
+import {
+  useApiBase,
+  useHostRequestAuthorityScope,
+} from '../../contexts/ApiBaseContext';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { sessionsByThreadId } from '../../utils/answerability';
 import { notificationSessionTitle } from '../../utils/notifications';
@@ -28,6 +34,7 @@ import {
   MonitorGlyph,
 } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
+import { pairedStationName } from '../StationRunLabel';
 
 /**
  * Where a notification comes from: which Station runs the work, which
@@ -105,15 +112,13 @@ export function inboxContextParts(facts: ContextFacts): InboxContextPart[] {
       });
   };
   const delegatedKind = session?.delegation?.environmentKind;
-  const runsElsewhere =
-    Boolean(facts.environmentName) ||
-    (delegatedKind !== undefined && delegatedKind !== 'current');
-  // Remote work keeps saying so even when its Station sent no display name.
-  const remote = runsElsewhere
-    ? (facts.environmentName ??
-      session?.delegation?.environmentName ??
-      'Another Station')
-    : undefined;
+  const remote =
+    facts.environmentName ??
+    (delegatedKind === 'peer'
+      ? pairedStationName(session?.delegation?.environmentName)
+      : delegatedKind === 'ssh'
+        ? session?.delegation?.environmentName?.trim() || 'Another Station'
+        : undefined);
   // Only a row that names work (a session, or a Station it runs on) has a
   // Station to report; a plain job notification is not "running" anywhere.
   push(
@@ -139,7 +144,8 @@ export function inboxContextParts(facts: ContextFacts): InboxContextPart[] {
   const chat = facts.chatTitle ?? (session ? sessionTitle(session) : undefined);
   if (chat && chat !== facts.title && !facts.body?.includes(`“${chat}”`))
     push('chat', chat);
-  const engine = facts.engine ?? session?.provider;
+  const engine =
+    facts.engine ?? (delegatedKind === 'peer' ? undefined : session?.provider);
   const agent = facts.agent ?? session?.assignedAgentSlug;
   // An agent named for its engine ("codex" on Codex) says nothing new.
   if (
@@ -193,7 +199,12 @@ function metadataString(
  * the answerability annotation reads, so the inbox costs no extra fetch.
  */
 export function useInboxContext() {
-  const sessionsQuery = useOrchestrationSessionsQuery();
+  const authority = useHostRequestAuthorityScope();
+  const current = !!authority?.isCurrent();
+  const sessionsQuery = useOrchestrationSessionsQuery(
+    { enabled: current },
+    authority ?? null,
+  );
   const agents = useAgents();
   const { projects } = useProjects();
   const identities = useCallback(
@@ -235,8 +246,8 @@ export function useInboxContext() {
   const { apiBase } = useApiBase();
   const device = useDevicePresentation(apiBase);
   const sessions = useMemo(
-    () => sessionsByThreadId(sessionsQuery.data ?? []),
-    [sessionsQuery.data],
+    () => sessionsByThreadId(current ? (sessionsQuery.data ?? []) : []),
+    [current, sessionsQuery.data],
   );
   const localStationName = device?.hostName;
   const forAttention = useCallback(
@@ -252,7 +263,7 @@ export function useInboxContext() {
         projectSlug: item.projectSlug,
         ...identities(session, agent, item.projectSlug, undefined, remote),
         environmentName: remote
-          ? (item.environmentName ?? 'Another Station')
+          ? pairedStationName(item.environmentName)
           : undefined,
         engine: 'engine' in item ? item.engine : undefined,
         agent,
@@ -278,11 +289,18 @@ export function useInboxContext() {
           : undefined;
       const projectSlug = metadataString(notification, 'projectSlug');
       const title = notificationSessionTitle(notification);
+      const remote =
+        notification.source === TURN_COMPLETION_NOTIFICATION_SOURCE &&
+        source?.kind === 'system' &&
+        notification.metadata?.environmentKind === 'peer';
       return inboxContextParts({
         title: title ?? notification.title,
         body: title ? undefined : notification.body,
         agent,
-        ...identities(session, agent, projectSlug, projectId),
+        ...identities(session, agent, projectSlug, projectId, remote),
+        environmentName: remote
+          ? pairedStationName(metadataString(notification, 'environmentName'))
+          : undefined,
         chatTitle: metadataString(notification, 'chatTitle'),
         session,
         projectSlug,

@@ -1,0 +1,221 @@
+{
+  "revision": "d7b68a9fb671bdfc5e7819f7d0d5dc2d37263d78",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked all nine mounted operations against the request parsers, status codes and local run store. Traced the folder, revision, file and plan digests through review, single launch, restart and recheck. A response needs a current in-person operator, Task access, an active matching gate and the right revision. Cancel and revoke remain available when disabled.","inputs":["docs/reference/api.md","src-server/routes/projects/__tests__/open-factory-run-routes.test.ts","src-server/routes/projects/open-factory-run-routes.ts","src-server/runtime/routes/open-factory-run-composition.ts","src-server/services/open-factory/open-factory-gate-policy.ts","src-server/services/open-factory/open-factory-git-snapshot.ts","src-server/services/open-factory/open-factory-review-host.ts","src-server/services/open-factory/open-factory-run-refusal.ts","src-server/services/open-factory/open-factory-run-service.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the support matrix to the capability checks and the steps to the settings and Task panels. Exercised the guide’s own one-stage example from a local Git repo, reached a human pause and a completed Task, then changed the model and verified refusal. The host follows no prompt and records no provider or release approval.","inputs":["docs/user/settings.md","src-ui/src/views/TaskWorkspaceView.tsx","config/feature-previews/open-factory-runs.json","src-ui/src/views/project-settings/OpenFactoryRehearsalSetup.tsx","src-ui/src/views/project-settings/OpenFactoryRunDetail.tsx","src-ui/src/views/project-settings/OpenFactoryRunParts.tsx","src-ui/src/views/project-settings/OpenFactoryRuns.css","src-ui/src/views/project-settings/ProjectOpenFactoryRunsSection.tsx","src-ui/src/views/project-settings/__tests__/ProjectOpenFactoryRunsSection.test.tsx","src-ui/src/views/project-settings/openFactoryRunClient.ts","src-ui/src/views/task-workspace/TaskOpenFactoryRunPanel.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Compared the run, plan and gate response views with the request parsers, their refusal codes and consumers on both sides. The new pure subpath carries stage facts, not model turns. No root export was added.","inputs":["docs/reference/contracts.md","packages/contracts/src/__tests__/open-factory-run.test.ts","packages/contracts/src/open-factory-run.ts"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Checked that the service loads the public open-factory-plan subpath on an authorized request through the lazy composition port. The version and other consumers remain unchanged.","inputs":["docs/strategy/kontour-integration-surface.md"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Checked the personal-only mount, the in-person operator proof, live preview choice and Task read and execution checks. The service is lazy and the preview starts no background work. Existing enrollment, step-up, screenshots, browser, session, transport, telemetry and device handling stay unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"All nine run routes require access:manage plus a current operator in person. The new rule is scoped to open-factory-runs. Existing Project reads, device membership, remote actions and Task dispatch checks are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"All nine run routes require access:manage plus a current operator in person. The new rule is scoped to open-factory-runs. Existing Project reads, device membership, remote actions and Task dispatch checks are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"All nine run routes require access:manage plus a current operator in person. The new rule is scoped to open-factory-runs. Existing Project reads, device membership, remote actions and Task dispatch checks are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"All nine run routes require access:manage plus a current operator in person. The new rule is scoped to open-factory-runs. Existing Project reads, device membership, remote actions and Task dispatch checks are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"All nine run routes require access:manage plus a current operator in person. The new rule is scoped to open-factory-runs. Existing Project reads, device membership, remote actions and Task dispatch checks are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"All nine run routes require access:manage plus a current operator in person. The new rule is scoped to open-factory-runs. Existing Project reads, device membership, remote actions and Task dispatch checks are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"All nine run routes require access:manage plus a current operator in person. The new rule is scoped to open-factory-runs. Existing Project reads, device membership, remote actions and Task dispatch checks are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"All nine run routes require access:manage plus a current operator in person. The new rule is scoped to open-factory-runs. Existing Project reads, device membership, remote actions and Task dispatch checks are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"All nine run routes require access:manage plus a current operator in person. The new rule is scoped to open-factory-runs. Existing Project reads, device membership, remote actions and Task dispatch checks are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"All nine run routes require access:manage plus a current operator in person. The new rule is scoped to open-factory-runs. Existing Project reads, device membership, remote actions and Task dispatch checks are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"All nine run routes require access:manage plus a current operator in person. The new rule is scoped to open-factory-runs. Existing Project reads, device membership, remote actions and Task dispatch checks are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"All nine run routes require access:manage plus a current operator in person. The new rule is scoped to open-factory-runs. Existing Project reads, device membership, remote actions and Task dispatch checks are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"All nine run routes require access:manage plus a current operator in person. The new rule is scoped to open-factory-runs. Existing Project reads, device membership, remote actions and Task dispatch checks are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"All nine run routes require access:manage plus a current operator in person. The new rule is scoped to open-factory-runs. Existing Project reads, device membership, remote actions and Task dispatch checks are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"All nine run routes require access:manage plus a current operator in person. The new rule is scoped to open-factory-runs. Existing Project reads, device membership, remote actions and Task dispatch checks are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"All nine run routes require access:manage plus a current operator in person. The new rule is scoped to open-factory-runs. Existing Project reads, device membership, remote actions and Task dispatch checks are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"All nine run routes require access:manage plus a current operator in person. The new rule is scoped to open-factory-runs. Existing Project reads, device membership, remote actions and Task dispatch checks are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"All nine run routes require access:manage plus a current operator in person. The new rule is scoped to open-factory-runs. Existing Project reads, device membership, remote actions and Task dispatch checks are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"All nine run routes require access:manage plus a current operator in person. The new rule is scoped to open-factory-runs. Existing Project reads, device membership, remote actions and Task dispatch checks are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"All nine run routes require access:manage plus a current operator in person. The new rule is scoped to open-factory-runs. Existing Project reads, device membership, remote actions and Task dispatch checks are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"All nine run routes require access:manage plus a current operator in person. The new rule is scoped to open-factory-runs. Existing Project reads, device membership, remote actions and Task dispatch checks are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the Factory runs link and Workspace fallback on desktop and phone. The new section is gated independently of inspection. Existing panel state, aliases, knowledge, skeletons and draft navigation are unchanged.","inputs":["src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Reviewed the Factory runs link and Workspace fallback on desktop and phone. The new section is gated independently of inspection. Existing panel state, aliases, knowledge, skeletons and draft navigation are unchanged.","inputs":["src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the Factory runs link and Workspace fallback on desktop and phone. The new section is gated independently of inspection. Existing panel state, aliases, knowledge, skeletons and draft navigation are unchanged.","inputs":["src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The added Factory runs visibility case uses the same settings harness. It preserves knowledge, access and all existing section tests.","inputs":["src-ui/src/__tests__/ProjectSettingsView.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only a rehearsal Task gets the Overview panel. The run list independently checks Task id and creation time and the disabled preview waits for a click. Existing conversation, Plan, sharing and other Task actions stay with their prior owners.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Only a rehearsal Task gets the Overview panel. The run list independently checks Task id and creation time and the disabled preview waits for a click. Existing conversation, Plan, sharing and other Task actions stay with their prior owners.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Only a rehearsal Task gets the Overview panel. The run list independently checks Task id and creation time and the disabled preview waits for a click. Existing conversation, Plan, sharing and other Task actions stay with their prior owners.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only a rehearsal Task gets the Overview panel. The run list independently checks Task id and creation time and the disabled preview waits for a click. Existing conversation, Plan, sharing and other Task actions stay with their prior owners.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Only a rehearsal Task gets the Overview panel. The run list independently checks Task id and creation time and the disabled preview waits for a click. Existing conversation, Plan, sharing and other Task actions stay with their prior owners.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Only a rehearsal Task gets the Overview panel. The run list independently checks Task id and creation time and the disabled preview waits for a click. Existing conversation, Plan, sharing and other Task actions stay with their prior owners.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Only a rehearsal Task gets the Overview panel. The run list independently checks Task id and creation time and the disabled preview waits for a click. Existing conversation, Plan, sharing and other Task actions stay with their prior owners.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Only a rehearsal Task gets the Overview panel. The run list independently checks Task id and creation time and the disabled preview waits for a click. Existing conversation, Plan, sharing and other Task actions stay with their prior owners.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Only a rehearsal Task gets the Overview panel. The run list independently checks Task id and creation time and the disabled preview waits for a click. Existing conversation, Plan, sharing and other Task actions stay with their prior owners.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Reviewed the rehearsal gallery setup and cleanup, including the isolated Git repository, preview restoration and disabled, Project and Task states. Selecting revise without a note keeps submission disabled and sends no answer. Existing fixtures, device enrollment, motion and telemetry screens are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the rehearsal gallery setup and cleanup, including the isolated Git repository, preview restoration and disabled, Project and Task states. Selecting revise without a note keeps submission disabled and sends no answer. Existing fixtures, device enrollment, motion and telemetry screens are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the rehearsal gallery setup and cleanup, including the isolated Git repository, preview restoration and disabled, Project and Task states. Selecting revise without a note keeps submission disabled and sends no answer. Existing fixtures, device enrollment, motion and telemetry screens are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the rehearsal gallery setup and cleanup, including the isolated Git repository, preview restoration and disabled, Project and Task states. Selecting revise without a note keeps submission disabled and sends no answer. Existing fixtures, device enrollment, motion and telemetry screens are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The new run route and settings suites exercise real Git reads and Task stores in disposable repositories. Both use the existing process-heavy classification with no scheduler or budget change.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"The new run route and settings suites exercise real Git reads and Task stores in disposable repositories. Both use the existing process-heavy classification with no scheduler or budget change.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/architecture.md","note":"Verified the new open-factory-run export is a direct subpath. All existing exports and root resolution are unchanged.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Verified the new open-factory-run export is a direct subpath. All existing exports and root resolution are unchanged.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified the new open-factory-run export is a direct subpath. All existing exports and root resolution are unchanged.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Verified the new open-factory-run export is a direct subpath. All existing exports and root resolution are unchanged.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/README.md","note":"Verified the new open-factory-run export is a direct subpath. All existing exports and root resolution are unchanged.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the open-factory-run export was added. No dependency or package build setting changes.","inputs":["packages/contracts/package.json"]},
+
+    {"path":"docs/design/terminal.md","note":"The personal preview exposes a bounded rehearsal, leaving existing Project, terminal, Session, agent, evidence and release endpoints unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The personal preview exposes a bounded rehearsal, leaving existing Project, terminal, Session, agent, evidence and release endpoints unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"The new pure open-factory-run boundary leaves existing domain ownership and import guidance intact.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The new pure open-factory-run boundary leaves existing domain ownership and import guidance intact.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The new pure open-factory-run boundary leaves existing domain ownership and import guidance intact.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The default-off rehearsal documents retention controls and no model execution. Existing previews, operator authentication and default settings are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The default-off rehearsal documents retention controls and no model execution. Existing previews, operator authentication and default settings are unchanged.","inputs":["docs/user/settings.md"]}
+  ]
+}

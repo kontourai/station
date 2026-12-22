@@ -162,8 +162,8 @@
       "lock": "pnpm-lock.yaml",
       "path": "node_modules/koffi",
       "name": "koffi",
-      "version": "3.3.8",
-      "integrity": "sha512-CTDlV3BDh8LFyCgv9vamD+5eu49HQ5wBetAJ9wxERAoAy6rfodahgo28tqhz010l2OGcZvrnBC6MOTyQUt4EIQ==",
+      "version": "3.5.0",
+      "integrity": "sha512-1csUJlk/M0evwpzrppEldrjExoNW+MHDOIfiunvNaWNL6bi9TlQxE/eUjKDSfKrW8Wy3QHjILd+1hYLh1dM5Lw==",
       "hooks": [
         {
           "name": "install",
@@ -179,8 +179,8 @@
         "capability": "koffi",
         "proof": "no-build-fallback"
       },
-      "purl": "pkg:npm/koffi@3.3.8",
-      "reviewedAt": "2026-12-01",
+      "purl": "pkg:npm/koffi@3.5.0",
+      "reviewedAt": "2026-12-17",
       "expiresAt": "2027-02-02",
       "recheck": "dependency refresh, advisory, or platform build change",
       "triggers": [

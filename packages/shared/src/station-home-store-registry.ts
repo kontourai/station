@@ -38,7 +38,7 @@
  * `__tests__/station-home-store-registry.test.ts` fails CI when Station's own
  * source names a home root that is missing here.
  *
- * Both backup kinds omit `live` roots and re-acquirable `media-tools`. Full
+ * Both backup kinds omit `live` roots and downloads in `media-tools` and `engines`. Full
  * home backups still include other in-home external content; update snapshots
  * omit all external paths.
  */
@@ -64,6 +64,9 @@ export const STATION_HOME_ROOTS: Readonly<
   browser: 'state',
   'checkpoint-restores.json': 'state',
   'checkpoint-retention.json': 'state',
+  // Computer access (computer-access-service.ts): the operator's opt-in
+  // and the per-runtime Cua Driver manifests, removed when a runtime exits.
+  'computer-access': 'state',
   config: 'state',
   // #2494: Seatbelt-confined engine config homes and any credential enrolled
   // for confined use; like app-homes, product state.
@@ -107,6 +110,7 @@ export const STATION_HOME_ROOTS: Readonly<
   // with notifications.json so a pruned dismissal is not delivered again.
   'notification-tombstones.json': 'state',
   'principal-notifications.json': 'state',
+  'open-factory': 'state',
   // Reviewed commands and started-effect receipts must survive maintenance.
   'operator-setup': 'state',
   'plugin-grants.json': 'state',
@@ -143,6 +147,7 @@ export const STATION_HOME_ROOTS: Readonly<
   'setup-imports.json': 'state',
   skills: 'state',
   'station-home-recovery.json': 'state',
+  'task-benchmark-runs.json': 'state',
   'task-captures': 'state',
   // #4508: recorded GitHub follow-ups and their cursors, per Task.
   'task-follow-ups': 'state',

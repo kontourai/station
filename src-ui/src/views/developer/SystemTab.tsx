@@ -112,7 +112,7 @@ export default function SystemTab({ apiBase }: { apiBase: string }) {
                   {connection.failureStreak}
                 </p>
                 <p className="system-tab__muted">
-                  Device-local view for this browser session.
+                  Device-local view for this session.
                 </p>
                 {connection.failureWindows.length ? (
                   <ul className="system-tab__rows">

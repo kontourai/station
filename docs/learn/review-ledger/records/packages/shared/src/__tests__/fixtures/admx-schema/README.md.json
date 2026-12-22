@@ -1,0 +1,25 @@
+{
+  "path": "packages/shared/src/__tests__/fixtures/admx-schema/README.md",
+
+  "kind": "fixture",
+
+  "state": "source-reviewed",
+
+  "summary": "Provenance note for three ADMX schema files used as a test fixture. The claims about the consuming test, the namespace used and the rewritten dollar-sign patterns were checked against the schema files and the Group Policy template test.",
+
+  "limits": "The published Microsoft specification text, its licence terms and the statement about what Windows ships were not checked; the comparison with the published schema was not reproduced. The test was not executed, and it skips when xmllint is not installed at its fixed path.",
+
+  "sources": [
+    "packages/shared/src/__tests__/managed-policy-templates.test.ts",
+
+    "packages/shared/src/__tests__/fixtures/admx-schema/BaseTypes.xsd",
+
+    "packages/shared/src/__tests__/fixtures/admx-schema/PolicyDefinitions.xsd",
+
+    "packages/shared/src/__tests__/fixtures/admx-schema/PolicyDefinitionFiles.xsd",
+
+    "packages/shared/src/managed-policy-templates.ts"
+  ],
+
+  "checks": []
+}

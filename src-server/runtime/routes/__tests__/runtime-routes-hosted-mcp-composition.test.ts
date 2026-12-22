@@ -297,6 +297,59 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
     expect(ids(await offered(false))).toEqual(['settle-when-done']);
   });
 
+  // Settings shows Log requests in chat only beside this catalog entry, and
+  // a hosted Station never offers the chat log card.
+  test('only a personal runtime lists Log requests in chat, carrying the saved setting', async () => {
+    const catalogEntry = async (hosted: boolean, saved: boolean) => {
+      const home = makeTempDir('station-chat-log-catalog-');
+      if (hosted) {
+        const registryPath = join(home, 'tenants.json');
+        writeFileSync(
+          registryPath,
+          JSON.stringify({
+            schemaVersion: 1,
+            tenants: [{ id: 'alpha', authority: 'alpha.example.test' }],
+          }),
+        );
+        process.env[registryFileEnv] = registryPath;
+      } else delete process.env[registryFileEnv];
+      const persistence = new FileStorageAdapter(home);
+      const app = new Hono();
+      bindOperatorPrincipal(app);
+      await configureRuntimeRoutes(
+        runtimeContext(app, home, {
+          featurePreviews: new FeaturePreviewRegistry(
+            home,
+            createLogger({ name: 'chat-log-catalog-test', level: 'error' }),
+          ),
+          configLoader: {
+            getProjectHomeDir: () => home,
+            loadAppConfig: async () => ({ chatServerLogApproval: saved }),
+          },
+          storageAdapter: persistence,
+          knowledgeStoreProvider: new KnowledgeStoreProvider(persistence),
+        }),
+      );
+      const response = await app.request(
+        '/api/feature-previews',
+        { headers: hosted ? hostedHeaders('alpha') : {} },
+        loopbackEnv(),
+      );
+      expect(response.status).toBe(200);
+      const { data } = (await response.json()) as {
+        data: Array<{ id: string; enabled: boolean; graduated?: boolean }>;
+      };
+      return data.find(({ id }) => id === 'chat-server-log-approval');
+    };
+    expect(await catalogEntry(true, true)).toBeUndefined();
+    expect(await catalogEntry(false, false)).toEqual(
+      expect.objectContaining({ enabled: false, graduated: true }),
+    );
+    expect(await catalogEntry(false, true)).toEqual(
+      expect.objectContaining({ enabled: true, graduated: true }),
+    );
+  });
+
   // #5869: the real runtime composition binds the GitHub new item triggers
   // preview on a personal Station only.
   test('hosted runtimes do not offer GitHub new item triggers; a personal runtime offers it', async () => {

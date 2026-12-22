@@ -288,7 +288,24 @@ For fixture-backed UI diagnosis on a host without the POSIX Station E2E lifecycl
 
 Inbox refresh has its own group, `--group=inbox-refresh`, in `tests/chat-dock-inbox-open.spec.ts`. Its desktop and mobile-width phases (`inbox-refresh` and `inbox-refresh-mobile`) use 64 session rows and an open, writable stored conversation. The fixture keeps session identities, timestamps and ordering fixed while changing one non-retained title; rendered row identity and ordering are not independently asserted. Initial reads, draft entry, list expansion, nonzero list scrolling and opening the actions menu precede the measured phase. **Refresh chats** must issue successful post-click session, Task, conversation-inventory and supported remote-session reads, display the changed title, return focus to the actions trigger and retain the list's final scroll position within 2px. After the phase, mobile returns to the reader; both widths check the same URL, draft and answer position. This does not prove transient frame stability, a scrolled-away transcript, failure recovery, pull-to-refresh or backend latency.
 
-To diagnose one registered spec independently, add `--spec=tests/task-first-home.spec.ts`, `--spec=tests/mobile-chat-composer.spec.ts`, `--spec=tests/transcript-load-stability.spec.ts`, or `--spec=tests/chat-dock-inbox-open.spec.ts`. To isolate a workload group, use `--group=home-history` (navigation, typing and explicit refresh at both Home widths), `--group=inbox-refresh` (explicit Inbox refresh at both widths), `--group=long-transcript-stream` (transcript and conversation switching), `--group=reply-composer` (multiline typing and clearing), or `--group=desktop-workspace`. The summary records `selectedSpecs` and `selectedGroups`; a focused capture does not qualify omitted journeys. Retain failures from broader attempts rather than presenting the focused selection as an application-wide pass.
+Background session churn has its own group, `--group=session-projection-churn`, in the same spec. With the desktop Inbox and Home open over the same 64 rows, eight `session-projection-updated` frames each advance one quiet row's event counter and last-event time, as a turn-progress tick does. The last frame also renames that row. Each frame must cause exactly one successful session read-model read, and the renamed row must appear. The phase measures what the UI re-renders for a list read that changed one row; it does not model a megabyte list, server projection latency or the read throttle's timing.
+
+To diagnose one registered spec independently, add `--spec=tests/task-first-home.spec.ts`, `--spec=tests/mobile-chat-composer.spec.ts`, `--spec=tests/transcript-load-stability.spec.ts`, or `--spec=tests/chat-dock-inbox-open.spec.ts`. To isolate a workload group, use `--group=home-history` (navigation, typing and explicit refresh at both Home widths), `--group=inbox-refresh` (explicit Inbox refresh at both widths), `--group=session-projection-churn` (background session read-model refreshes), `--group=long-transcript-stream` (transcript and conversation switching), `--group=reply-composer` (multiline typing and clearing), `--group=desktop-workspace`, or `--group=route-navigation` (sidebar navigation, Settings search and command palette typing). The summary records `selectedSpecs` and `selectedGroups`; a focused capture does not qualify omitted journeys. Retain failures from broader attempts rather than presenting the focused selection as an application-wide pass.
+
+To profile with the account's Expressive motion (page and component
+transitions) on, set `STATION_JOURNEY_MOTION=expressive` for the run, for
+example
+`STATION_JOURNEY_MOTION=expressive npm run test:journeys:profile -- --ui-only --group=route-navigation --samples=3`.
+The runner passes its environment to each spec. The shared shell fixtures and
+the route-navigation journey then answer the account-preferences read with
+`motion: 'expressive'`. The navigation journey also emulates
+`prefers-reduced-motion: no-preference` and checks for
+`data-motion="expressive"` before measuring, and its workload records
+`expressiveMotion: 1`. Every profile records `expressiveMotion`: whether the
+root carried that value when the measured phase ended. Unset, journeys run
+with the default (System). Compare only profiles with the same value. Only
+Chromium is profiled, so this does not measure WebKit or the native shells,
+which may lack the View Transitions API.
 
 Long-task records are drained at the browser-clock snapshots and filtered to the recorded interval. Their scope is the final document: a navigation resets the start boundary to that document's time origin and does not retain outgoing-document tasks. Metric endpoints exclude profiler startup and teardown; raw CPU/allocation sampling still has instrumentation overhead.
 
@@ -297,6 +314,10 @@ The UI-only lane runs Chromium. Its 50ms long-task detection boundary is distinc
 Each phase retains `hostObservation` from the Playwright runner host: CPU count (`null` when unavailable), total memory, and samples at phase entry, nominal one-second intervals, and phase exit. Samples contain monotonic offsets, free memory, host-wide busy percentage from deltas of Node's reported CPU ticks, and Unix 1/5/15-minute load averages. The first CPU percentage is `null`, as are unavailable CPU deltas; Windows load averages are `null`, not an idle reading. Short phases may have only the two boundary samples, and a delayed timer can leave longer gaps. Host sampling has its own runner-clock boundaries: elapsed timing includes initialization but ends before the final synchronous sample; browser endpoint reads follow that sample. Its overhead is not calibrated. These observations include Station, the browser, profiling overhead and unrelated host work; they do not identify competing processes, I/O wait, container CPU quotas, physical-phone load or a cause for a timing change. Inspect the retained context and same-source repeatability controls before interpreting small gains. No automatic contention threshold or performance verdict is applied. Compare only captures with the same instrumentation.
 
 Each journey receipt also retains `inputTiming`: browser Event Timing records with a positive interaction ID, filtered to the same final-document interval. Observation starts before the app loads and requests a 16 ms duration threshold. Raw records contain only event names, browser-clock times, durations and interaction IDs, not keys, text or element selectors. Durations are browser-rounded and threshold-censored: unreported events are not zero-latency input. `supported: false` means observation is unavailable; a supported empty capture still has `worstObservedInteractionMs: null`. Event counts and distinct observed interaction counts differ because several events can belong to one interaction. The worst observed duration is not field INP or a per-keystroke census. Separate keyboard records from the initial focus click when assessing typing, and compare only captures with the same instrumentation.
+
+Each UI-only receipt also retains `layoutStability`: Layout Instability API records for the same final-document interval. Each record keeps its browser-clock start, value, `hadRecentInput`, and up to five sources named by tag, id, test id and classes, never text. `cumulativeShift` sums every shift, including those within 500 ms of a press or key, because a navigation's own reflow is what the navigation journey measures. `unexpectedCumulativeShift` and `largestUnexpectedSessionWindow` exclude those shifts and window the rest with a 1 s gap and a 5 s cap, as CLS does. Shifts a person caused by filtering a list are expected; read `topSources` before treating a value as a defect. This is a journey diagnostic, not field CLS.
+
+The `route-navigation` group moves through Home, Automations, Customize and Settings from the sidebar twice, then uses browser Back, at 1440px with 200 sessions and a 4x CPU throttle. The first pass is each destination's first visit, so it shows whether the sidebar's idle and hover warming (`src-ui/src/app-shell/route-preload.ts`) reached the destination before the press; the second returns to code the browser already has. `observations.hops` records, per hop, the press-to-arrival time (the first animation frame showing the destination heading with no route placeholder in `main`), placeholder frames, frames with no page heading, chat dock absence, the longest frame gap and layout shift during the hop. Frame times are read when each `requestAnimationFrame` callback runs, not at compositor presentation. The same test then profiles `settings-search` (type and clear a five-letter Settings filter) and `palette-typing` (type and clear eight characters in the command palette). Settings sections whose reads the fixture does not model answer 503 and render their compact failure state on both sides of a comparison.
 
 Per-journey files describe the measured phase; only a completed wrapper summary means every selected test, including fixture teardown, succeeded. Profiles retain `.cpuprofile`, `.heapprofile`, per-journey JSON, source maps when emitted by the opt-in build, and a median summary. Inspect before choosing a fix. Preserve the real journey's assertions, then compare the same workload after the change. A counter can become a regression assertion when it represents a deterministic contract, such as one store read per request. Do not turn a noisy single-host timing into a blocking gate merely because a cleanup improved one sample.
 
@@ -367,6 +388,23 @@ Add `--idle-seconds=3600` for a full idle hour on the same fixture before the
 read and streaming phases. Each flag accepts 1–3600 whole seconds. Without
 these flags idle lasts 60 seconds and streaming ends after the original batch.
 
+On a heavily loaded host, seeding the fixture can exceed its 180-second setup
+deadline. `--seed-timeout-seconds` raises only that deadline and accepts the
+same range. The build and every runtime phase keep their own deadlines. The
+receipt's `setup` records `buildTimeoutMs`, the `seedTimeoutMs` in effect and
+whether `seedTimeoutOverridden` was set, including on a failed run.
+
+`--identity` requires `--busy`. It times an authenticated
+`GET /api/system/identity` beside each round's public handshake in the
+concurrent, streaming and sustained phases, and adds `identityMs` (`samples`,
+`p50`, `p99`, `max`) to each of those phases. The runner gives the server a
+boot id, which the identity route requires, only when this flag is set.
+Each answer must name the expected instance, that boot id and the source
+revision, and any mismatch fails the run. The receipt records the expected
+values as `identity`. Each round sends one more request, so compare request
+counts and latencies only between runs that both used the flag. Without it,
+the workload is unchanged.
+
 `--stream-seconds` requires `--busy` and adds `phases.sustainedStreaming`.
 The [runner](../../scripts/bench/server-scenario-sustained.mjs) uses one
 continuous serving-worker probe across successive 120-round batches. Each
@@ -427,6 +465,30 @@ inventory is not qualified by this runner.
 The [manual workflow](../../.github/workflows/server-scenario.yml) runs this
 scenario on a hosted Linux worker and uploads receipts/logs for 30 days.
 It has only `workflow_dispatch`, no schedule and no merge-blocking latency gate.
+
+### Weekly engine compatibility
+
+[Engine compatibility](../../.github/workflows/engine-compatibility.yml)
+runs on Mondays and on manual dispatch. To reproduce on macOS or Linux
+after `npm run dependencies:ci`, run
+`node scripts/engine-compatibility.mjs /tmp/engine-compatibility.json`.
+It downloads platform binaries into temporary directories with lifecycle
+scripts disabled. The [runner](../../scripts/engine-compatibility.mjs)
+compares the installed Claude Agent SDK's binary and a fixed Codex control
+with each package's current stable release. Equal versions run once.
+
+The [scenario](../../scripts/lib/engine-smoke.mjs) uses the Claude SDK and
+Codex app-server with fresh homes, synthetic keys and a loopback model.
+It requests a shell tool, declines permission, checks that the refusal
+reaches the model, resumes with prior history and interrupts a pending turn.
+This checks the engine protocols independently of live accounts, model
+quality and Station's UI. No paid model is called.
+
+A failure at either version or during setup fails this scheduled check.
+Main Health tracks it separately from PR admission. Check the version and
+stage in the job summary. A failure confined to the newer release warrants
+investigation before upgrading. A setup failure gives no compatibility
+verdict. Only the version and outcome report is uploaded.
 
 ### Idle weight and request overhead
 
@@ -807,6 +869,28 @@ needed and load optional UI when invoked. Dynamic imports, bundler chunking
 and runtime requests can change the result. Measure
 [Cold Home first paint](development.md#cold-home-first-paint) before arming.
 An absent path gives no assurance about the byte or request budget.
+
+## Affected-test selection accuracy
+
+After failed [main qualification](../../.github/workflows/main-qualification.yml),
+open the **selection-accuracy** job summary and its 90-day JSON artifact.
+The [report](../../scripts/selection-accuracy.mjs) matches a successful
+merge queue run on the same commit and base, then compares its fast-checks
+plan with failing Vitest files from the qualification attempt. It reads the
+existing job manifests. It runs no tests and changes no verdict.
+
+- **Selected** means the file was in the plan. Check the shard receipt
+  before concluding a particular test ran.
+- **Missed** means a failing file was absent from a plan with no full-suite
+  deferral. Check the same failure on the base before attributing a regression.
+- **Deferred** means the file was absent and the plan explicitly left
+  broader verification to full qualification.
+
+A partial report counts only supported failures. Missing or expired plans,
+mismatched revisions and runs without attributable Vitest failures are
+inconclusive. Browser journeys, infrastructure errors and unexplained jobs
+cannot establish a miss. The report samples failed qualifications only, so
+it cannot estimate the fraction of all changes that selection catches.
 
 ## CI health history
 
@@ -1599,6 +1683,47 @@ and grafts are disabled for every Git read. A conflict resolution, an edit
 amended into the merge, a new non-merge commit, a new branch, a tag, or any
 Git or network failure runs every lane. The required CI checks still gate the combined head.
 
+**A pass is recorded, so repeating a dropped push does not repeat its checks
+([#6676](https://github.com/kontourai/station/issues/6676)).** Git opens the
+connection to the remote before it runs `pre-push`, and that connection stays
+idle until the hook exits. GitHub closes an SSH session left idle for about six
+minutes (361 s measured on 2026-12-18). A push whose checks queued that long
+for a [heavy-check slot](#host-heavy-check-slots) passes them, and git then
+reports `Connection to github.com closed by remote host` and moves no ref. The
+hook cannot keep a connection alive that was opened before it started, so its
+last step records the pass and its first step lets the same push through
+without running a check. `scripts/lib/prepush-pass-record.mjs` owns the rule.
+
+- The record is `station-prepush-pass.json` in the worktree's own Git
+  directory. It is reused only when all of these still hold: the remote name
+  and address; the ref lines git hands the hook (each local ref and commit,
+  each remote ref and the commit the remote holds); `HEAD`, with no uncommitted
+  change and no untracked file; the commit behind the base ref
+  (`STATION_BASE_REF`, default `origin/main`); the Node version, platform and
+  architecture; and an age under one hour.
+- Anything else runs every check, as before: no record, an unreadable or
+  malformed one, a different commit or destination, a moved base, a changed
+  working tree, or any Git failure while deciding. A refused push records
+  nothing. A push that lands moves the remote ref, so its record never matches
+  again.
+- The hook's last line says whether the pass was recorded, and why not when it
+  was not (a working tree with uncommitted or untracked files is the usual
+  reason). After five minutes or more on an SSH remote it also says that the
+  connection has probably been closed and that pushing again does not repeat
+  the checks.
+- `git push --dry-run origin <branch>` runs the same hook and records the same
+  pass, so the push that follows it reuses the record and no check runs while
+  its connection is open.
+- A client keepalive prevents the hangup: idle sessions with
+  `ServerAliveInterval` 20 and 30 were still open after 25 minutes on the same
+  day. Station does not set one. The only repository-scoped place for it is a
+  local `core.sshCommand`, which would replace your own ssh command and is a
+  key Station's coding routes refuse to read a repository with. To set it for
+  yourself, add `ServerAliveInterval 30` under `Host github.com` in
+  `~/.ssh/config`.
+- The record is a convenience for repeating one push. It is not a verification
+  receipt, and writing one by hand is the same as `--no-verify`.
+
 **Slow hardware raises `STATION_TRANSFER_CAPTURE_TIMEOUT_MS` (#1279).** Each
 capture is bounded by a liveness timeout that defaults to 60 000 ms,
 calibrated at just under 28 s on the reference Mac. It is a dead-child guard,
@@ -1631,7 +1756,10 @@ is a real finding: raise the fixture envelope only with a matching
 the context Station itself puts in front of every engine session: the
 `tools/list` of each built-in MCP server (name, description and input schema)
 and Station's injected text (orchestration instructions, workload budget,
-chat-image line). station-control is measured twice: `bound`, the listing
+chat-image line). `stationControlDefaultToolListJsonBytes` and
+`stationInstructionsDefaultSetClaudeBytes` measure what a person's own chat is
+given by default (#6067): the default orchestration tools, and Claude's
+instructions for them. station-control is measured twice: `bound`, the listing
 Claude's in-process delivery receives, and `delegated-custody`, the subset ACP
 engines, and Codex without its bound channel, list. `codexBoundToolsJsonBytes`
 measures the `dynamicTools` Codex's bound channel offers at thread start, the
@@ -2053,6 +2181,11 @@ repository opens a font — only that the dependency is written down. Note that
 DM Sans is published in latin and latin-ext only, so this cannot be closed by
 re-subsetting; #1704 shrinks it by replacing the icon-shaped glyphs.
 
+Both Gallery workflows and the weekly UI journeys install `build-essential`
+and `python3` before `npm run dependencies:ci`. The Linux build of `node-pty`
+uses `node-gyp`, which needs Python, make and a C++ compiler. When updating
+Playwright, check that Gallery can load `node-pty` before reviewing pixels.
+
 Gallery and Ubuntu zsh preflight callers use
 [`install-ci-ubuntu-packages.sh`](../../scripts/install-ci-ubuntu-packages.sh).
 It replaces the known Azure Ubuntu archive URI with the canonical HTTPS
@@ -2277,14 +2410,16 @@ photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
 (`tests/helpers/gallery-ui-audit.ts`):
 
 - hit targets (`tests/helpers/hit-target-audit.ts`): controls a clip hides
-  on screen, overlapping targets that both centres can confirm (a pair with
-  a pinned control, in a fixed or sticky layer, counts unless a covering
-  sheet is on top: `aria-modal`, a modal `<dialog>`, or the expanded chat
-  dock. Content behind, or partly under, a covering sheet, including the
-  non-modal expanded chat dock, is cleared; a user can still tap the visible
-  part of such content, which this check accepts. Scroll position is not
-  credited, so content a user could scroll clear of a bar is still reported
-  (conservative by design);
+  on screen (an `overflow` clip, or paint containment: an ancestor whose
+  `contain` includes `paint`, `strict` or `content` cuts at its padding box
+  on both axes whatever its overflow, even visible), overlapping targets
+  that both centres can confirm (a pair with a pinned control, in a fixed
+  or sticky layer, counts unless a covering sheet is on top: `aria-modal`,
+  a modal `<dialog>`, or the expanded chat dock. Content behind, or partly
+  under, a covering sheet, including the non-modal expanded chat dock, is
+  cleared; a user can still tap the visible part of such content, which
+  this check accepts. Scroll position is not credited, so content a user
+  could scroll clear of a bar is still reported (conservative by design);
   controls the UA does not render, inside a closed `<details>`, are
   skipped; accepted limitation: the sheet test trusts markup, so a bar that
   carries `aria-modal="true"` or the `chat-dock` class is treated as a
@@ -2292,7 +2427,10 @@ photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
   the 44px rule: about 1,370 of 1,672 desktop controls measured under 44px
   when it was introduced, so it would measure the desktop design, not defects;
 - horizontal overflow: the document scrolling sideways, and elements that
-  cross the viewport edge without an on-screen scroller or a narrower clip;
+  cross the viewport edge without an on-screen scroller or a narrower clip.
+  A full-width clip still contains decorative overflow the user cannot
+  reach (`aria-hidden` with `pointer-events: none`); interactive content
+  cut off at the viewport edge remains a finding;
 - blocking (serious/critical) axe violations, through
   `getBlockingAccessibilityViolations`.
 
@@ -2302,6 +2440,23 @@ control fits and enough scroll remains to reveal it. This applies at any
 width. Fixed and sticky controls still count as covered if the dock blocks
 them. The browser tests check both a row that scrolls clear and a last row
 whose centre still hits the dock.
+
+The same check reports any other fixed or sticky layer that covers a
+control without holding a control of its own, as
+`hit-target:occluded-by-bar`: a press at the control's on-screen centre
+lands on a non-interactive part of the layer. A layer that holds a control
+there is left to the overlap check. A press that lands in a modal
+(`aria-modal`, a modal `<dialog>`), the expanded chat dock or an open popup
+exempts a control outside that surface, but not one inside it: a surface's
+own sticky header or footer over its own content is reported. A popup is
+open when it is a shown popover or non-modal `<dialog>`, or when a trigger
+outside it has `aria-expanded="true"` and names it (`aria-controls`,
+`aria-owns`, `aria-describedby`) or, controlling nothing else on the page,
+has the matching `aria-haspopup`; a dialog, tooltip or listbox role nobody
+opened is not exempt. Content outside an open modal, and content under a
+full-viewport scrim while a dialog is shown, is exempt too. A row in a
+scroll area that can bring it fully above the layer is credited as it is
+for the dock. No other scroll position is credited.
 
 At widths up to 600px, Gallery reports editable fields below 16px as
 `field-text:small` findings. New findings fail the product check. The capture
@@ -2924,6 +3079,11 @@ whole test run.
   slotted pre-push step, the hook reports an infrastructure failure, prints
   the reproduction command, and refuses the push. A check that reaches a
   finding prints its own guidance and also refuses the push.
+- A pre-push step that waits here does so while git holds its connection to
+  the remote open. After about six minutes GitHub closes an SSH session, and
+  the push fails although every check passed. The hook records the pass, so
+  [the same push made again](#pre-push-orchestration-transfer-gate) skips the
+  queue and the checks.
 - A slotted check started inside another one (for example `test:focused`
   inside `docs:truth:gate`) runs under its ancestor's slot and prints one line
   naming it. `STATION_HEAVY_CHECK_SLOT_HELD` names the holder's exact claim
@@ -3156,8 +3316,9 @@ See `docs/reference/verification-receipts.md` for the field-by-field table.
 
 `ci:fast` is bounded diagnostic feedback, not completion evidence: it has a
 fifteen-minute coordinator deadline, uses `STATION_CI_FAST_BASE` (default
-`origin/main`) in its request identity, runs the affected selection before a
-fixed bounded static invariant set. A selector exit 3 is reported as a
+`origin/main`) in its request identity, runs a cheap early ratchet
+(state-primitives) before the affected selection, then a fixed bounded
+static invariant set. A selector exit 3 is reported as a
 diagnostic defer after those invariants, never completion evidence; the
 separately phase-attested `full-regression` gate remains required. Its
 20-unit scheduler reservation overlaps the 80-unit full test phase, so
@@ -3579,6 +3740,11 @@ arguments and an optional `--grep=pattern` after `--`. The runner rejects specs
 outside the selected manifest bucket, keeps manifest order, uses the same
 temporary-instance startup and cleanup, and pins every child command to the
 Node executable that validated the parent runner.
+`./station start` always rebuilds before it is ready, and the runner bounds it
+at two minutes. On a loaded host, set `STATION_E2E_STARTUP_DEADLINE_MS` to a
+positive integer of milliseconds to allow a longer build; a malformed value
+fails the run before Station starts. It is a liveness bound, not a
+performance budget.
 
 The [E2E coverage matrix](e2e-coverage-matrix.md) maps the primary app
 surfaces to the specs that cover them, and the
@@ -3684,9 +3850,12 @@ Sessions.
 
 `tests/home-font-swap.spec.ts` owns delayed-font Home geometry and draft focus
 at 360, 390 and 1440 pixels in both themes, using the same canonical fixture in
-`tests/helpers/task-first-home.ts`. It is extended coverage because the six
+`tests/helpers/task-first-home.ts`. A seventh case holds the kit's Hanken
+Grotesk and IBM Plex Mono on the Project page at 1440 pixels and checks that
+text drawn in them keeps its height and its summed width (within 2.5%) when the
+faces replace their fallbacks. It is extended coverage because the seven
 cases require actual local Arial. A host without that font skips them; those
-skips establish no font qualification. Windows qualification requires all six
+skips establish no font qualification. Windows qualification requires all seven
 cases to execute without skips. Closed-sheet Home geometry, draft/focus,
 mobile touch targets and model-picker opening/closing are checked before and
 after the real DM Sans font loads; this does not establish model persistence,
@@ -3964,10 +4133,12 @@ verification policy` context reconciles it, and the ruleset lists required
 contexts. `fast-checks-plan`
 computes the affected-test selection once; `fast-checks-shard` runs it as one
 to four deterministic round-robin slices, or up to sixteen for a plan above
-1,600 files (#5829, see below). `FAST_CHECKS_FILES_PER_SHARD` in
+1,600 files or with more than 140 process-heavy files (#5829, #6693, see
+below). `FAST_CHECKS_FILES_PER_SHARD` in
 `scripts/lib/fast-checks-shards.mjs` sets the threshold at 100 files:
 1–100 use one job, 101–200 two, 201–300 three, and 301–1,600 four; above 1,600
-files the adaptive range of 5 to 16 slices applies. It was 40
+files, or above 140 process-heavy files in a plan of more than 300, the
+adaptive range of 5 to 16 slices applies. It was 40
 until hosted runs showed medium plans over-split: a 145-file plan used four
 runners for two to three minutes of tests each behind ~two minutes of setup. With
 `STATION_FAST_CHECKS_SKIP_EMPTY_SHARDS=true`, an empty plan allocates no shard
@@ -3979,12 +4150,25 @@ This is a tunable proxy, first justified by #3101's 2026-10-01 sample (1.4
 minutes of setup for 0.2 minutes of tests per shard while the 20-job pool was
 saturated) and raised from hosted runs of 2026-11-12/13, where shards of
 70–100 files took 4.4–9 minutes, inside the merge-group statics job's
-11.5–17. Plans of 301–1,600 files keep four shards. Above 1,600 files each
+11.5–17. Plans of 301–1,600 files keep four shards unless their process-heavy
+group needs more (below). Above 1,600 files each
 shard takes at most 400 files, up to sixteen shards (#5829): a 2,758-file plan
 on four shards (about 689 files each) overran the twenty-minute shard budget
 five times with no failed test, while the 1,571-file plan on four shards
 (about 393 each) peaked at 15.6 minutes. The 400-file target holds from 1,601
 to 6,400 files; above that the sixteen-shard cap wins and slices grow past 400.
+A plan above 300 files also gives each shard at most 35 process-heavy files
+(#6693), up to the same cap. Round-robin already deals every resource group
+evenly across shards, so only more shards lower that density. A 1,539-file and
+a 1,545-file plan on four shards (about 386 files and 44 process-heavy files
+each) overran the budget in a PR run and a merge group with no failed test.
+The overrunning shard held the same process-heavy files both times, and that
+group took 9 to 10 minutes there against 3 to 7 on the other shards. Of 923
+hosted attempts on four or more shards between 2026-12-05 and 2026-12-19, all
+six overruns had more than 40 process-heavy files a shard, and none of the 895
+at 40 or fewer overran. That plan now takes six shards; on that sample the term
+adds 92 legs to 4,153, where a 300-file large-plan target would add 584 and
+still leave one overrunning plan at 49 process-heavy files a shard.
 Every shard of an ordinary PR still takes one of the five shared PR slots, and
 one run has at most four shard legs in flight (`max-parallel: 4`) on every
 event, so a larger plan runs in waves: sixteen legs are four waves, each a
@@ -4120,6 +4304,10 @@ The `seatbelt-kernel` profile pins the kernel legs of
   (#4769)` legs run real `sandbox-exec` children under the broker-only
   profile with an in-process egress broker and local listeners only; no
   leg reaches the internet.
+- With direct networking, the sandbox must allow DNS service lookup and
+  block access to the credential service and the data protection Keychain.
+  This required test queries a random service name, so it works even when
+  the runner has no saved login items.
 - **Allowed to skip at runtime:** the app-launch and `security`-tool Keychain
   legs skip when the host cannot provide their positive control, and so do
   three restricted-network legs: the host's own non-loopback address (a host
@@ -4160,6 +4348,52 @@ The `linux-bubblewrap-kernel` profile pins the kernel legs of
 - **Required, unlike on macOS:** the live Claude Code handshake. It uses
   `claude` on PATH, or else the Agent SDK's own binary for the platform,
   which `npm run dependencies:ci` installs.
+
+The local host trust evidence items S3, S4 and S7
+([design](../design/local-host-trust.md#evidence-plan-for-the-implementing-slices),
+#6019) each have a repeatable check. None uses the real home, a keychain or
+a real credential; each fixture is a temporary directory.
+
+- **S3, spawn-environment absence:**
+  `npm run test:focused -- src-server/security/__tests__/spawn-environment-absence.process.test.ts`.
+  It plants canaries under every reserved credential name and in a
+  synthetic Station home ([fixture](../../src-server/__test-utils__/spawn-canaries.ts)),
+  drives each covered spawn site so it starts a real child that records its
+  environment and argv, and traces every other launch at runtime. Its first
+  case is the positive control: an inheriting child carries the canaries and
+  both checks report them. Covered: the child workload launcher with no
+  environment, git, in-process PTY and command terminals, the vended bash
+  tool, stdio MCP, the Claude and Codex engine spawns, a Project's Veritas
+  CLI and the plugin draft build worker; `/api/coding/exec` has its own case
+  in `coding-exec-grant.routes.test.ts`. Not covered here: Muse, ACP engines
+  and sign-in, the OpenCode serve pool, supervisor-hosted terminals, the
+  Strands loader, plugin workers, PowerShell and log or telemetry scans.
+  The suite skips on Windows, where these sites are not verified.
+- **S4, confined agents:**
+  `npm run test:focused -- src-server/security/confinement/__tests__/host-trust-confinement.process.test.ts`.
+  An in-process Station with the real pinned listener and enrollment routes
+  serves a synthetic home; each case runs a real child under this host's
+  production confinement and has an unconfined positive control. It runs
+  under Seatbelt on a Mac whose `sandbox-exec` applies the profile, and
+  under bubblewrap on Linux where the `bubblewrap.process.test.ts`
+  prerequisites hold (run there in the same kind of container). It skips
+  loudly elsewhere, and no CI profile pins its legs yet, so a skip there is
+  not evidence. Codex's own sandbox, the keychain or Secret Service from
+  inside, and the terminal, project library, plugin and browser deputies are
+  not exercised by it.
+- **S7, keychain custody on signed builds:** NOT_VERIFIED. It needs a
+  signed and notarized macOS build, a signed Windows build (none exists) and
+  a real GNOME or KDE session, and it reads and prompts on a real keychain,
+  so it is a manual check on a disposable account, never a test run on a
+  developer's own login. On macOS: `codesign --verify --deep --strict` and
+  `spctl --assess --type execute` on the app; after enrollment,
+  `security find-generic-password -s io.kontourai.station` from Terminal
+  must prompt or be refused; install an update signed by the same identity
+  and confirm the app still reads the item without a prompt. On Linux:
+  `secret-tool search service io.kontourai.station` shows the item, and
+  after `secret-tool lock --collection=login` the app reports
+  `credential-store-unavailable`. Record each outcome with the build's
+  version and signing identity.
 
 ### Connected Agents Checklist
 

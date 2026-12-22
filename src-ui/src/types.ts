@@ -179,6 +179,8 @@ export interface ChatMessage {
    * `addEphemeralMessage`/`createEphemeralMessageState`, which always sets
    * this; there is no writer that sets it on any other message. */
   ephemeral?: boolean;
+  /** The send was refused or failed, and its optimistic user row may be gone. */
+  sendFailure?: boolean;
   terminalSession?: boolean;
   action?: {
     label: string;
@@ -213,6 +215,11 @@ export interface ChatMessage {
    * (unattended work it continued): written by Station, not the person.
    */
   stationRestartContinuation?: boolean;
+  /**
+   * The turn Continue started after an interruption, whoever pressed it. Its
+   * text is Station's fixed prompt, so the row is a note, not a bubble.
+   */
+  turnInterruptedContinuation?: boolean;
   /**
    * A delegated Task's brief or an Automation's run: a Station flow sent it,
    * the person did not type it. The row says which (`stationTurnOrigin`).
@@ -668,7 +675,7 @@ export type NavigationView =
   | { type: 'registry'; tab?: RegistryCatalogTab }
   | { type: 'developer'; tab?: DeveloperTab }
   | { type: 'schedule' }
-  | { type: 'standing-agents' }
+  | { type: 'standing-agents'; orbitId?: string }
   /** One automation's own page: `/automations/<name>`, `name` its slug. */
   | { type: 'automation'; name: string }
   | { type: 'settings' }
@@ -687,6 +694,7 @@ export type NavigationView =
    */
   | { type: 'personal-board'; boardSlug: string }
   | { type: 'project'; slug: string }
+  | { type: 'project-files'; slug: string }
   | { type: 'project-session-board'; slug: string }
   | { type: 'project-flow-console'; slug: string; runId?: string }
   | {

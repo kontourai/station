@@ -1,0 +1,7 @@
+{
+  "revision": "b7fb26d70ef9d601bde4ef6d453d0fa97d6d9d06",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"mobile-chat-composer still covers the cited journeys; selectors use the shared picker and the phone +.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

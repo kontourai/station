@@ -1,16 +1,21 @@
 /** @vitest-environment jsdom */
 
+import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { AUTOMATION_CHAT_HELD_REASON } from '@kontourai/station-contracts/automation';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
+import { conversationConnection } from '../components/conversation/__tests__/fixtures';
+import {
+  AutomationChatHeldContext,
+  ConversationConnectionProvider,
+} from '../components/conversation/ConversationConnectionContext';
+import { deviceSettingsStore } from '../lib/device-settings-store';
 import type { ChatMessage } from '../types';
 
 vi.mock('react-markdown', () => ({
   default: ({ children }: { children?: string }) => <div>{children}</div>,
 }));
 vi.mock('remark-gfm', () => ({ default: () => null }));
-vi.mock('../components/chat/message-bubble/MessageRating', () => ({
-  MessageRating: () => null,
-}));
 vi.mock('../components/icons/UserIcon', () => ({ UserIcon: () => null }));
 vi.mock('../components/chat/AttachAnswerToTaskButton', () => ({
   ConnectedAnswerActions: ({
@@ -50,6 +55,7 @@ vi.mock('../components/chat/ConnectedAnswerBasisAffordance', () => ({
   }) => <output data-testid="basis-origin">{`${sessionId}/${turnId}`}</output>,
 }));
 
+const readRatings = vi.hoisted(() => vi.fn(() => ({ data: [] })));
 const createProposalTask = vi.hoisted(() => vi.fn());
 const proposalControls = vi.hoisted(() => ({ unavailable: false }));
 const proposalCardProps = vi.hoisted(
@@ -74,6 +80,9 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   useQueryClient: () => ({
     invalidateQueries: vi.fn().mockResolvedValue(undefined),
   }),
+  useFeedbackRatingsQuery: readRatings,
+  useSaveFeedbackRatingMutation: () => ({ mutateAsync: vi.fn() }),
+  useDeleteFeedbackRatingMutation: () => ({ mutateAsync: vi.fn() }),
   useSessionRelationsQuery: () => ({ data: { links: [] } }),
   useCreateTaskMutation: () => ({
     mutateAsync: createProposalTask,
@@ -125,7 +134,6 @@ function row(
       agents={[]}
       chatFontSize={14}
       showReasoning={false}
-      showToolDetails={false}
       onCopy={() => {}}
     />
   );
@@ -272,6 +280,92 @@ const proposalText =
     firstStep: 'Find the installer.',
   }) +
   '\n```';
+
+test('a hold on the current chat makes its existing proposal read only until release', async () => {
+  const proposal = (held: boolean) => (
+    <AutomationChatHeldContext.Provider
+      value={held ? AUTOMATION_CHAT_HELD_REASON : undefined}
+    >
+      {row(
+        {
+          role: 'assistant',
+          content: proposalText,
+          sessionId: 'original-session',
+          turnId: 'shape-turn',
+          answerEligible: true,
+        },
+        'conversation-1',
+      )}
+    </AutomationChatHeldContext.Provider>
+  );
+  const create = { name: 'Create Task' };
+  const view = render(proposal(false));
+  expect(await screen.findByRole('button', create)).toBeTruthy();
+  view.rerender(proposal(true));
+  const brief = screen.getByRole('region', { name: 'Task proposal' });
+  expect(brief.textContent).toContain('Steps have counts.');
+  expect(brief.textContent).toContain(AUTOMATION_CHAT_HELD_REASON);
+  expect(screen.queryByRole('button', create)).toBeNull();
+  view.rerender(proposal(false));
+  expect(await screen.findByRole('button', create)).toBeTruthy();
+});
+
+test.each(['direct', 'relay', 'record'] as const)(
+  'keeps a %s proposal readable without using host Task, rating or trace controls',
+  async (route) => {
+    const previous = deviceSettingsStore.get('developerToolsEnabled');
+    deviceSettingsStore.set('developerToolsEnabled', true);
+    onTestFinished(() =>
+      deviceSettingsStore.set('developerToolsEnabled', previous),
+    );
+    const transcript = (kind: 'host' | typeof route) => {
+      const station = conversationConnection(kind === 'record' ? 'host' : kind);
+      return (
+        <ConversationConnectionProvider
+          value={{
+            station,
+            apiBase: station.targetApiBase,
+            record: kind === 'record' ? { readOnly: true } : undefined,
+          }}
+        >
+          {row(
+            {
+              role: 'assistant',
+              agentSlug: agentId('station'),
+              content: proposalText,
+              sessionId: 'original-session',
+              turnId: 'shape-turn',
+              traceId: 'trace-123',
+              answerEligible: true,
+            },
+            'conversation-1',
+          )}
+        </ConversationConnectionProvider>
+      );
+    };
+    const rating = { name: 'Good response' };
+    const create = { name: 'Create Task' };
+    const view = render(transcript('host'));
+    expect(await screen.findByRole('button', create)).toBeTruthy();
+    expect(screen.getByRole('button', rating)).toBeTruthy();
+    expect(screen.getByTitle('Trace: trace-123')).toBeTruthy();
+    readRatings.mockClear();
+    proposalCardProps.length = 0;
+    view.rerender(transcript(route));
+    const brief = screen.getByRole('region', { name: 'Task proposal' });
+    expect(brief.textContent).toContain('Steps have counts.');
+    expect(brief.textContent).toContain(
+      route === 'record'
+        ? 'Open the original chat to create this Task.'
+        : 'Open this chat on Receiver to create this Task.',
+    );
+    expect.soft(screen.queryByRole('button', create)).toBeNull();
+    expect.soft(screen.queryByRole('button', rating)).toBeNull();
+    expect.soft(screen.queryByTitle('Trace: trace-123')).toBeNull();
+    expect.soft(readRatings).not.toHaveBeenCalled();
+    expect(proposalCardProps).toHaveLength(0);
+  },
+);
 
 test('a completed chat answer renders a provisional Task card; user text and incomplete answers cannot offer acceptance', async () => {
   const view = render(

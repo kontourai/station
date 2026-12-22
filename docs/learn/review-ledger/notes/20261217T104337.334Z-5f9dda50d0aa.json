@@ -1,0 +1,7 @@
+{
+  "revision": "fbe30b32fa44120c08a73ed32ee66411b88f2afa",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"#5899/#1704 follow-up: classified Keycap.test.tsx as a repo scan and listed it and disclosureChevrons.test.tsx as unreported path-reading suites, each with a reason. The docs' description of REPO_SCAN_SUITES, the path-read pin boundary and its reviewable unreported list is unchanged and still accurate. No prose change.","inputs":["scripts/__tests__/path-read-pin-boundary.test.ts"]}
+  ]
+}

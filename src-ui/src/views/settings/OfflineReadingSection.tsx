@@ -2,9 +2,12 @@ import {
   useConnectionStatus,
   useConnections,
 } from '@kontourai/station-connect';
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
+import { PageRow } from '../../components/PageRow';
+import { ErrorState } from '../../components/state/ErrorState';
 import { Toggle } from '../../components/Toggle';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
@@ -74,27 +77,51 @@ function VerifiedOfflineReadingSection({ namespace }: { namespace: string }) {
     }
   };
   return (
-    <div>
-      <h3>Offline reading on this device</h3>
-      <p>
-        Saves recent chat text here for 24 hours, unencrypted. Anyone using this
-        browser profile can read it, including pasted secrets.
-      </p>
-      <Toggle
-        label="Save offline reading copies"
-        checked={saved.data?.enabled ?? false}
-        disabled={
-          !namespace ||
-          !scope ||
-          !binding ||
-          busy ||
-          saved.isPending ||
-          saved.isError
+    <div className="content-stack">
+      <PageRow
+        title={<h3>Offline reading on this device</h3>}
+        description={
+          <>
+            Anyone using {currentDeviceNoun().noun} can read unencrypted chat
+            text and pasted secrets for 24 hours. Turning this off clears
+            copies.
+          </>
         }
-        onChange={(enabled) => void change(enabled)}
+        control={
+          <Toggle
+            label="Save offline reading copies"
+            showStateLabel
+            checked={saved.data?.enabled ?? false}
+            disabled={
+              !namespace ||
+              !scope ||
+              !binding ||
+              busy ||
+              saved.isPending ||
+              saved.isError
+            }
+            onChange={(enabled) => void change(enabled)}
+          />
+        }
       />
-      <Button disabled={!namespace || busy} onClick={() => void change(false)}>
-        Clear offline copies
+      {saved.isError ? (
+        <ErrorState
+          variant="compact"
+          title="Offline storage is unavailable."
+          onRetry={() => void refetch()}
+          retrying={saved.isFetching}
+        />
+      ) : (
+        error && <p role="alert">{error}</p>
+      )}
+      <Button
+        variant="secondary"
+        disabled={
+          !scope || !binding || busy || (!saved.isError && !saved.data?.enabled)
+        }
+        onClick={() => void change(false)}
+      >
+        Clear copies and stop saving
       </Button>
       <details className="editor-disclosure">
         <summary>Details</summary>
@@ -105,15 +132,9 @@ function VerifiedOfflineReadingSection({ namespace }: { namespace: string }) {
           </li>
           <li>Up to 256 KiB per chat and 2 MiB in total.</li>
           <li>Tools and attachments are left out.</li>
+          <li>Signing out or switching accounts or Stations clears copies.</li>
         </ul>
       </details>
-      <p>
-        Clearing also turns off saving. Sign-out or switching authority removes
-        copies.
-      </p>
-      {(error || saved.isError) && (
-        <p role="alert">{error ?? 'Offline storage is unavailable.'}</p>
-      )}
       {status !== 'connected' && index.data && (
         <p>
           Saved session list from{' '}
@@ -124,6 +145,8 @@ function VerifiedOfflineReadingSection({ namespace }: { namespace: string }) {
         </p>
       )}
       {status !== 'connected' &&
+        !saved.isError &&
+        !saved.isFetching &&
         saved.data?.copies.map((copy) => (
           <details key={copy.conversationId}>
             <summary>

@@ -1,0 +1,7 @@
+{
+  "revision": "8383ea0ae8a5b5471605d08aca77c179343c1d71",
+
+  "notes": [
+    {"path":"docs/plans/feature-preview-review.md","note":"Rewrote the host images, Coordinator notes, external session history, device access and server log approval sections and added the December 18 owner decision table. Checked each claim against the merged lanes: the chatHostImages and chatServerLogApproval settings in settings-registry.ts and config.ts and their STATION_SAFETY_KEYS entries, the graduated catalog entries in routes/system/feature-previews.ts (keepGraduated for host images, coordinatorNotes, externalSessionHistory), the startup migrations, the device proposal install field, the deleted lifecycle records (127 remain) and the cited tests. The deleted chat-host-images record is dropped as a source; the host images claim now rests on the registry, catalog route and its route tests. The original December 16 tables stay as the historical record.","inputs":["docs/plans/feature-preview-review.md","config/feature-previews/chat-host-images.json","docs/guides/feature-previews.md","src-server/routes/system/__tests__/feature-previews.routes.test.ts","src-server/routes/system/feature-previews.ts","src-server/services/feature-previews/feature-preview-registry.ts","src-server/services/orchestration/__tests__/orchestration-host-images.test.ts"]}
+  ]
+}
