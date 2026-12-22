@@ -167,6 +167,15 @@ test.describe('Survey Review Workbench plugin', () => {
         exact: true,
       }),
     ).toBeVisible();
+    // Survey's stylesheet applies only inside its scope, in Station's theme.
+    await expect(workbench.locator('.workbench-shell')).toHaveCSS(
+      'max-width',
+      '940px',
+    );
+    await expect(workbench).toHaveAttribute(
+      'data-theme',
+      (await page.locator('html').getAttribute('data-theme')) ?? '',
+    );
     const field = workbench.getByTestId('review-field').filter({
       hasText: 'Availability Status',
     });
