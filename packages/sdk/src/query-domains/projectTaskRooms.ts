@@ -32,7 +32,6 @@ import {
   submitProjectTaskRoomBatch,
   subscribeProjectTaskRoomEvents,
 } from '../client/project-task-rooms';
-import { projectTaskRoomQueries } from '../queryFactories';
 import type { TaskRoomWorkRequestScope } from './taskRoomWork';
 
 export { TaskRoomWorkNotSentError } from '../client/task-room-work';
@@ -68,7 +67,23 @@ export {
   submitProjectTaskRoomBatch,
   subscribeProjectTaskRoomEvents,
 } from '../client/project-task-rooms';
-export { projectTaskRoomQueries } from '../queryFactories';
+
+// Declared here, not in `queryFactories`: Home loads that module, and only
+// Task room surfaces, which load on demand, read these keys.
+export const projectTaskRoomQueries = {
+  discovery: (taskId: string) => ({
+    queryKey: ['project-task-room', taskId, 'discovery'],
+    staleTime: 10_000,
+  }),
+  history: (taskId: string) => ({
+    queryKey: ['project-task-room', taskId, 'history'],
+    staleTime: 0,
+  }),
+  document: (taskId: string) => ({
+    queryKey: ['project-task-room', taskId, 'document'],
+    staleTime: 0,
+  }),
+};
 
 type ProjectTaskRoomDocumentSnapshot = Extract<
   import('../client/project-task-rooms').ProjectTaskRoomDocument,
