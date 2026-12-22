@@ -10,6 +10,7 @@ scripts/ci-workflow-governance.mjs @briananderson1222
 scripts/dependency-advisory-policy.mjs @briananderson1222
 scripts/native-advisory-gate.mjs @briananderson1222
 scripts/release-advisory-window.mjs @briananderson1222
+scripts/nightly-security-exception.mjs @briananderson1222
 scripts/codeql-sarif-policy.mjs @briananderson1222
 scripts/codeql-sarif-normalize.mjs @briananderson1222
 scripts/dependency-advisory-exceptions.json @briananderson1222

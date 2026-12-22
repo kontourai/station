@@ -79,6 +79,24 @@ read when a publish was attempted. Recovery does not shorten registry visibility
 delays or accept publication output as provenance. Another run's version is not
 a receipt for this run.
 
+### Blocked by a security decision
+
+Nightly publishers check a [dependency security decision](dependency-security.md#nightly-publication)
+for the exact source. By default a bad decision only adds a warning. When
+`STATION_NIGHTLY_SECURITY_GATE` is `enforce`, it stops the publisher:
+
+1. Open the `native-advisory` and `release-advisory` artifacts for the run to
+   see whether a scan found something or could not finish.
+2. Check which publishers already succeeded. A decision can expire partway
+   through a slow run, and stopping one publisher does not undo another.
+3. For a finding, land the dependency fix and let the next Nightly publish it,
+   or request an [emergency exception](dependency-security.md#nightly-publication).
+4. For an unfinished or expired scan, dispatch Nightly again. **Re-run failed
+   jobs** keeps the old decision, which the new attempt refuses.
+
+Recovering an npm receipt for a CLI version that was already published does not
+need a new decision.
+
 The root product base is the next development train (`0.2.0` initially).
 After an immutable RC/final cut, the
 [release-cut command](native-releases.md#product-version-and-release-cut)

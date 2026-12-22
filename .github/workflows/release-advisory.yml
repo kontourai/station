@@ -20,12 +20,18 @@ on:
         required: false
         type: string
         default: ''
+      decision_only:
+        description: Run both scans and leave refusal to the caller's publishers
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   native:
+    continue-on-error: ${{ inputs.decision_only }}
     runs-on: ubuntu-22.04
     timeout-minutes: 12
     outputs:
@@ -86,6 +92,9 @@ jobs:
 
   audit:
     needs: native
+    # A Cargo finding must not hide npm findings from a Nightly approver.
+    if: ${{ !cancelled() && (needs.native.result == 'success' || inputs.decision_only) }}
+    continue-on-error: ${{ inputs.decision_only }}
     outputs:
       decision: ${{ steps.window.outputs.decision }}
     runs-on: ubuntu-22.04

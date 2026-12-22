@@ -6,8 +6,9 @@ npm lockfiles.
 
 ## Where the scan runs
 
-Pull requests, merge-group qualification and Nightly feature/build lanes do not
-execute dependency advisory scans, including optional or report-only scans.
+Pull requests, merge-group qualification and Nightly source tests and builds do
+not wait for dependency advisory scans. Nightly scans separately and checks the
+result only [before publishing](#nightly-publication).
 Functional, secret, CodeQL/dependency-review, signature and integrity checks
 remain in place. Registry disclosure is not a source-test failure.
 
@@ -49,9 +50,7 @@ checked against the candidate tree using the trusted remediation record.
 The shared [release workflow](../../.github/workflows/release-advisory.yml)
 gates tagged staging before GHCR/Play/store effects, protected native/portable
 publication (including pointer repair), manual npm publication and Stable
-TestFlight upload, including the internal cohort entrypoint. Nightly TestFlight
-skips the advisory job and retains its existing source, artifact and provider
-gates. Operational failures retain a separate `NOT_VERIFIED` receipt with
+TestFlight upload, including the internal cohort entrypoint. Operational failures retain a separate `NOT_VERIFIED` receipt with
 `scanCompleted: false`; it cannot stand in for a completed clean scan.
 
 The [admission check](../../scripts/release-advisory-window.mjs) combines the
@@ -75,6 +74,48 @@ fail closed and are not verified compatible.
 
 These are source contracts, not a completed hosted release claim. See
 [the release process](releasing.md).
+
+### Nightly publication
+
+[Nightly](../../.github/workflows/nightly.yml) scans its exact source with the
+same release workflow after the source gate passes. Builds, staging and
+diagnostics continue while it runs. Both scans always run, and a finding does
+not fail the scan jobs in the run summary; read their logs and receipts.
+
+Every job that distributes a Nightly checks the decision: cohort admission,
+Google Play, desktop, TestFlight, the portable server and npm. The internal
+TestFlight cohort runs its own scan. The checks use the same run, attempt,
+source, policy and six-hour limits as a release. The repository variable
+`STATION_NIGHTLY_SECURITY_GATE` decides what a failed, missing, mismatched or
+expired decision does:
+
+| Value | Effect |
+| --- | --- |
+| unset or `report` | Each publisher adds a warning and continues. This is the default. |
+| `enforce` | Each publisher stops before it writes. |
+| anything else | Each publisher stops, so a typo cannot turn enforcement off. |
+
+Review the warnings from recent Nightlies before setting `enforce`. With
+enforcement on, a finding stops every Nightly until the dependency is fixed or
+a reviewer approves an exception.
+
+**Emergency exception.** Set this up before enforcing: create the
+`nightly-security-exception` environment, limit it to `main` and add required
+reviewers. To request an exception, dispatch Nightly from `main` with
+`security_exception_reason` (20 characters or more). When a scan reports a
+finding, the run waits for a reviewer. Read both scan receipts before approving
+and leave a comment. Later Nightlies queue behind a run that is waiting.
+
+[The exception script](../../scripts/nightly-security-exception.mjs) reads
+GitHub's approval history and refuses if no person approved, so an environment
+without reviewers grants nothing. The exception covers one source and one run,
+expires six hours after the earlier scan started and cannot be reused by a
+rerun. Both scans must have completed; an unavailable or partial scan cannot be
+excepted. The `nightly-security-exception` artifact records the requester,
+reviewer, reason, comment, scan digests and expiry for 90 days. The internal
+TestFlight cohort has no exception route.
+
+See [recovery after a blocked Nightly](nightly.md#blocked-by-a-security-decision).
 
 ## Native dependency review (2026-12-16)
 

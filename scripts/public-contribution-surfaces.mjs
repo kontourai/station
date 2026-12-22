@@ -26,6 +26,7 @@ export const TRUST_ROOTS = Object.freeze([
   'scripts/dependency-advisory-policy.mjs',
   'scripts/native-advisory-gate.mjs',
   'scripts/release-advisory-window.mjs',
+  'scripts/nightly-security-exception.mjs',
   'scripts/dependency-advisory-exceptions.json',
   'scripts/issue-lifecycle-reducer.mjs',
   'scripts/main-health-comment-policy.mjs',

@@ -11,6 +11,7 @@ on:
     inputs:
       source_sha: { description: Optional current workflow event SHA; older revisions are rejected, required: false }
       rebuild_index: { description: Optional native rebuild index, required: false }
+      security_exception_reason: { description: Request a reviewed exception for failed security scans and say why, required: false }
 
 permissions: { contents: write, actions: read, id-token: write, attestations: write }
 # Serialize scheduled publication and manual recovery.
@@ -184,6 +185,67 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # The scans never fail this run themselves. Each publisher reads the decision
+  # and STATION_NIGHTLY_SECURITY_GATE: `enforce` stops it, while an unset
+  # variable or `report` warns and continues. Staging does not wait for either.
+  advisory:
+    name: 2 · Security decision
+    needs: [test-gate]
+    if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && needs['test-gate'].result == 'success' && needs['test-gate'].outputs.source_sha == github.sha }}
+    permissions: { contents: read }
+    uses: ./.github/workflows/release-advisory.yml
+    with:
+      audit_id: nightly
+      source_sha: ${{ needs.test-gate.outputs.source_sha }}
+      decision_only: true
+
+  # Runs only for a dispatch that asks for it, after a reviewer approves the
+  # environment. The script requires that approval in GitHub's own history.
+  security-exception:
+    name: 2 · Record an approved security exception
+    needs: [test-gate, advisory]
+    if: ${{ always() && !cancelled() && github.event_name == 'workflow_dispatch' && inputs.security_exception_reason != '' && github.ref == 'refs/heads/main' && needs['test-gate'].result == 'success' && needs['test-gate'].outputs.source_sha == github.sha && needs.advisory.outputs.decision == '' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    environment: nightly-security-exception
+    permissions: { contents: read, actions: read }
+    outputs:
+      decision: ${{ steps.decision.outputs.decision }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.test-gate.outputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '*-advisory-nightly-${{ needs.test-gate.outputs.source_sha }}-${{ github.run_id }}-${{ github.run_attempt }}'
+          path: ${{ runner.temp }}/scans
+          merge-multiple: true
+      - name: Bind the approval to these scans
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ needs.test-gate.outputs.source_sha }}
+          POLICY_SHA: ${{ needs.advisory.outputs.policy_sha }}
+          EXCEPTION_REASON: ${{ inputs.security_exception_reason }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" > "$RUNNER_TEMP/approvals.json"
+          node scripts/nightly-security-exception.mjs "$RUNNER_TEMP/scans/native-advisory.json" "$RUNNER_TEMP/scans/release-advisory.json" "$RUNNER_TEMP/approvals.json" "$RUNNER_TEMP/nightly-security-exception.json"
+      - name: Retain the exception record
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-security-exception-${{ github.run_id }}
+          path: ${{ runner.temp }}/nightly-security-exception.json
+          if-no-files-found: error
+          retention-days: 90
+      - id: decision
+        name: Release the recorded decision to the publishers
+        run: echo "decision=$(node -p 'JSON.parse(fs.readFileSync(process.argv[1])).decision' "$RUNNER_TEMP/nightly-security-exception.json")" >> "$GITHUB_OUTPUT"
+
   # Artifact staging and every publisher require the real source gate.
   native-stage:
     name: 2 · Stage native builds
@@ -200,7 +262,7 @@ jobs:
 
   native-cohort:
     name: 3 · Publish native cohort
-    needs: [test-gate, native-stage]
+    needs: [test-gate, native-stage, advisory, security-exception]
     if: ${{ always() && !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs['test-gate'].result == 'success' && needs['native-stage'].result == 'success' && needs['test-gate'].outputs.source_sha == github.sha }}
     # Reusable workflows can only reduce the caller's token. The cohort writes
     # recovery locks and promotion fences and attests the final receipt.
@@ -213,6 +275,8 @@ jobs:
       marketing_version: ${{ needs.native-stage.outputs.marketing_version }}
       bundle_version: ${{ needs.native-stage.outputs.bundle_version }}
       reservation_tag: ${{ needs.native-stage.outputs.reservation_tag }}
+      security_decision: ${{ needs.advisory.outputs.decision || needs.security-exception.outputs.decision }}
+      security_policy: ${{ needs.advisory.outputs.policy_sha }}
     secrets: inherit
 
   # #2675 slice E: the portable server archives under the native Nightly's
@@ -222,7 +286,7 @@ jobs:
   # STATION_PORTABLE_NIGHTLY_PUBLISH repository variable to `enabled`.
   portable-nightly:
     name: 3 · Portable server Nightly (dry run unless enabled)
-    needs: [test-gate, native-stage]
+    needs: [test-gate, native-stage, advisory, security-exception]
     if: ${{ always() && !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs['test-gate'].result == 'success' && needs['test-gate'].outputs.source_sha == github.sha && needs['native-stage'].outputs.build == 'true' && needs['native-stage'].outputs.bundle_version != '' }}
     # Reusable workflows can only reduce the caller's token. Only the callee's
     # owner-gated publish job uses the write scope.
@@ -232,6 +296,8 @@ jobs:
       source_sha: ${{ needs.test-gate.outputs.source_sha }}
       marketing_version: ${{ needs.native-stage.outputs.marketing_version }}
       version_code: ${{ needs.native-stage.outputs.bundle_version }}
+      security_decision: ${{ needs.advisory.outputs.decision || needs.security-exception.outputs.decision }}
+      security_policy: ${{ needs.advisory.outputs.policy_sha }}
     # Pass caller-available secrets to this reusable workflow. Its publish job
     # separately names the protected portable-nightly-signing environment.
     # An earlier call without inheritance reported an empty signing key; retain
@@ -241,7 +307,7 @@ jobs:
 
   nightly-cli:
     name: 3 · Publish CLI to npm nightly
-    needs: [test-gate]
+    needs: [test-gate, advisory, security-exception]
     if: ${{ always() && !cancelled() && github.event_name != 'pull_request' && needs['test-gate'].result == 'success' && needs['test-gate'].outputs.source_sha == github.sha }}
     runs-on: ubuntu-22.04
     timeout-minutes: 30
@@ -359,6 +425,40 @@ jobs:
             echo "::error::CLI version $CLI_VERSION is already published from a different source: $git_head" >&2
             exit 1
           fi
+      # Checked at the write, so receipt recovery for an accepted publish still runs.
+      - name: Require a current Nightly security decision
+        if: steps.cli_source_decide.outputs.build == 'true' && steps.npm_idempotency.outputs.publish == 'true' && steps.cli_npm_preflight.outputs.trusted_publisher == 'true'
+        shell: bash
+        env:
+          GATE: ${{ vars.STATION_NIGHTLY_SECURITY_GATE }}
+          DECISION: ${{ needs.advisory.outputs.decision || needs.security-exception.outputs.decision }}
+          SOURCE: ${{ needs.test-gate.outputs.source_sha }}
+          POLICY: ${{ needs.advisory.outputs.policy_sha }}
+          BOUNDARY: nightly
+          JOB_MINUTES: '30'
+        run: |
+          set -euo pipefail
+          expires=${DECISION##*/}
+          identity="$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT/$BOUNDARY/$SOURCE/$POLICY"
+          now=$(date +%s)
+          problem=''
+          if [[ ! "$expires" =~ ^[1-9][0-9]{9}$ ]] ||
+             [[ "$DECISION" != "npm/$identity/$expires" && "$DECISION" != "exception/$identity/$expires" ]]; then
+            problem='failed, missing or mismatched'
+          elif (( now + JOB_MINUTES * 60 >= expires || expires > now + 21600 )); then
+            problem='expired'
+          fi
+          case "$GATE" in
+            enforce) level=error ;;
+            '' | report) level=warning ;;
+            *)
+              echo '::error::STATION_NIGHTLY_SECURITY_GATE must be report or enforce.'
+              exit 1
+              ;;
+          esac
+          [ -n "$problem" ] || exit 0
+          echo "::$level::Nightly security decision is $problem. Enforcement stops this publication; report mode lets it continue."
+          [ "$level" = warning ]
       - id: cli_npm_publish
         name: Publish @kontourai/station-cli to npm nightly
         if: steps.cli_source_decide.outputs.build == 'true' && steps.npm_idempotency.outputs.publish == 'true' && steps.cli_npm_preflight.outputs.trusted_publisher == 'true'
