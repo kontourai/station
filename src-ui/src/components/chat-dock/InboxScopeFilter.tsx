@@ -27,33 +27,52 @@ const pullRequestFilters = [
 
 type PullRequestFilter = LinkedPullRequestFilter | 'priority' | '';
 
-export function InboxPullRequestFilter({
+/** One of the list's filters: a plain select in the shared picker's look. */
+export function InboxFilterSelect<Value extends string>({
+  label,
+  options,
   className,
   value,
   onChange,
 }: {
+  label: string;
+  options: readonly { value: Value; label: string }[];
   className?: string;
-  value: PullRequestFilter;
-  onChange: (value: PullRequestFilter) => void;
+  value: Value;
+  onChange: (value: Value) => void;
 }) {
   return (
     <select
       className={className ? `choice-trigger ${className}` : 'choice-trigger'}
-      aria-label="Pull request status"
+      aria-label={label}
       value={value}
       onChange={(event) => {
-        const option = pullRequestFilters.find(
+        const option = options.find(
           ({ value }) => value === event.target.value,
         );
         if (option) onChange(option.value);
       }}
     >
-      {pullRequestFilters.map(({ value, label }) => (
+      {options.map(({ value, label }) => (
         <option key={value} value={value}>
           {label}
         </option>
       ))}
     </select>
+  );
+}
+
+export function InboxPullRequestFilter(props: {
+  className?: string;
+  value: PullRequestFilter;
+  onChange: (value: PullRequestFilter) => void;
+}) {
+  return (
+    <InboxFilterSelect<PullRequestFilter>
+      label="Pull request status"
+      options={pullRequestFilters}
+      {...props}
+    />
   );
 }
 

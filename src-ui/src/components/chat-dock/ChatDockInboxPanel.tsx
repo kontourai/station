@@ -32,7 +32,11 @@ import {
 } from './ChatDockInboxSlot';
 import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
 import { InboxGroupList, type InboxGroupListProps } from './InboxGroupList';
-import { InboxPullRequestFilter, InboxScopeFilter } from './InboxScopeFilter';
+import {
+  InboxFilterSelect,
+  InboxPullRequestFilter,
+  InboxScopeFilter,
+} from './InboxScopeFilter';
 import {
   INBOX_REFRESH_WARNING,
   type InboxFailedRead,
@@ -42,9 +46,13 @@ import {
   INBOX_STATUS_LABELS,
   INBOX_STATUSES,
   type InboxPanelControllerOptions,
-  type InboxStatusFilter,
   useInboxPanelController,
 } from './useInboxPanelController';
+
+const STATUS_OPTIONS = INBOX_STATUSES.map((value) => ({
+  value,
+  label: INBOX_STATUS_LABELS[value],
+}));
 
 export interface ChatDockInboxPanelProps {
   items: HomeWorkItem[];
@@ -266,22 +274,13 @@ function ChatDockInboxPanelImpl({
           )}
         </div>
         {status && (
-          <select
-            className="choice-trigger chat-dock-inbox__pr-filter"
-            aria-label="Status"
+          <InboxFilterSelect
+            className="chat-dock-inbox__pr-filter"
+            label="Status"
+            options={STATUS_OPTIONS}
             value={controller.statusFilter}
-            onChange={(event) =>
-              controller.setStatusFilter(
-                event.target.value as InboxStatusFilter,
-              )
-            }
-          >
-            {INBOX_STATUSES.map((value) => (
-              <option key={value} value={value}>
-                {INBOX_STATUS_LABELS[value]}
-              </option>
-            ))}
-          </select>
+            onChange={controller.setStatusFilter}
+          />
         )}
         {scope.showPullRequestFilter && (
           <InboxPullRequestFilter
