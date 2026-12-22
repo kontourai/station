@@ -466,7 +466,9 @@
 
     "src-ui/src/__tests__/IssueRefinement.test.tsx",
 
-    "src-ui/src/__tests__/answer-quotes.test.ts"
+    "src-ui/src/__tests__/answer-quotes.test.ts",
+
+    "src-ui/src/components/OfflineSavedCopies.tsx"
   ],
 
   "checks": [
