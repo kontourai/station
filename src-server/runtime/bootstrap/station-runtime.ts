@@ -7105,7 +7105,7 @@ export class StationRuntime {
       id: 'project-sharing-setting',
       label: 'Project sharing setting',
       description:
-        'Turn on Project sharing with local accounts from Settings → System. Applying it restarts Station.',
+        'Turn on Project sharing with local accounts in Settings → Advanced → System. Applying the change restarts Station.',
     });
   }
 
