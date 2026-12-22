@@ -27,7 +27,10 @@ export const fixtures: Plugin = {
           ...mutation(),
           mutateAsync:async({slug,requestScope,...fields})=>updateProject(fields),
         });
-        export const useDeleteProjectMutation=mutation,
+        export const useDeleteProjectMutation=()=>({
+          ...mutation(),
+          mutateAsync:async(slug)=>{ document.documentElement.dataset.deletedProject=slug; },
+        }),
           useKnowledgeBulkDeleteMutation=mutation,useKnowledgeDeleteMutation=mutation,
           useKnowledgeSaveMutation=mutation,useKnowledgeScanMutation=mutation,
           useMigratePreIndexKnowledgeMutation=mutation,useApplyProjectLayoutMutation=mutation,

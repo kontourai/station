@@ -633,42 +633,55 @@ describe('ProjectTasksSection', () => {
     expect(within(card).getByText('Working')).toBeTruthy();
   });
 
-  test('phone keyboard order follows Needs you, Board, List and New task', async () => {
-    vi.stubGlobal(
-      'matchMedia',
-      vi.fn(() => ({
-        matches: true,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      })),
-    );
-    try {
-      tasks[0] = { ...tasks[0], status: 'in_progress', sessionId: 'run-1' };
-      sessions = [
-        summary('run-1', {
-          lifecycleState: 'review_pending',
-          pendingReview: true,
-        }),
-      ];
-      render(
-        <ProjectTasksSection
-          slug="project-alpha"
-          presentation="board"
-          onFilterChange={() => {}}
-          onPresentationChange={() => {}}
-        />,
+  test.each([false, true])(
+    'phone keyboard order keeps New task after filters and optional issue actions (previews %s)',
+    async (issues) => {
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn(() => ({
+          matches: true,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        })),
       );
-      const user = userEvent.setup();
-      for (const name of ['Needs you · 1', 'Board', 'List', 'New task']) {
-        await user.tab();
-        expect(document.activeElement).toBe(
-          screen.getByRole('button', { name }),
+      try {
+        enabledPreviews.ids = issues ? ['tracker-issues'] : [];
+        showIssueImport = issues;
+        tasks[0] = { ...tasks[0], status: 'in_progress', sessionId: 'run-1' };
+        sessions = [
+          summary('run-1', {
+            lifecycleState: 'review_pending',
+            pendingReview: true,
+          }),
+        ];
+        render(
+          <ProjectTasksSection
+            slug="project-alpha"
+            projectWorkingDirectory="/work/alpha"
+            presentation="board"
+            onFilterChange={() => {}}
+            onPresentationChange={() => {}}
+          />,
         );
+        const user = userEvent.setup();
+        for (const name of [
+          'Needs you · 1',
+          'Board',
+          'List',
+          ...(issues ? ['Trackers', 'Import issue'] : []),
+          'New task',
+        ]) {
+          await user.tab();
+          expect(document.activeElement).toBe(
+            screen.getByRole('button', { name }),
+          );
+        }
+      } finally {
+        enabledPreviews.ids = [];
+        vi.unstubAllGlobals();
       }
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
+    },
+  );
 
   test('the phone ignores an unknown lane and filter from the address', () => {
     vi.stubGlobal(

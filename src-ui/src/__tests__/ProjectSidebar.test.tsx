@@ -148,6 +148,12 @@ vi.mock('../contexts/ProjectsContext', () => ({
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => agents,
 }));
+// The Inbox harness mounts Help but never starts a chat.
+vi.mock('../hooks/useActiveChatSessions', () => ({
+  useLaunchChat: () => () => {
+    throw new Error('Unexpected chat launch from sidebar fixture');
+  },
+}));
 vi.mock('../contexts/ActiveChatsContext', () => ({
   useAllActiveChats: () => chats,
 }));
@@ -263,12 +269,15 @@ vi.mock('../hooks/useConnectedServerUpdateContext', async (importOriginal) => ({
     isCurrent: () => false,
   }),
 }));
+const deleteProject = vi.hoisted(() => vi.fn());
 vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk')>()),
   useDevicePresentation: () => undefined,
   useCoreUpdateStatusQuery: () => ({ data: undefined }),
   useOrchestrationSessionsQuery: () => ({ data: [] }),
   useProjectLayoutsQuery: () => ({ data: [] }),
+  useProjectDeletionPreviewQuery: () => ({ isPending: true }),
+  useDeleteProjectMutation: () => ({ mutateAsync: deleteProject }),
   useReorderProjectsMutation: () => ({ mutate: vi.fn() }),
   // archive#3313 routed the sidebar's visibility flags through
   // useSurfaceVisibilityFlags, which reads enabled previews from here. A
@@ -1251,6 +1260,45 @@ test('the header toggle event switches the desktop map and remembers the rail', 
       .getByRole('navigation', { name: 'Primary navigation' })
       .classList.contains('sidebar--collapsed'),
   ).toBe(true);
+});
+
+test('retiring a Project Delete dialog at a closed drawer returns focus to Toggle menu', async () => {
+  resetState();
+  projects.push({ id: 'p1', slug: 'demo', name: 'Demo' });
+  const trigger = document.createElement('button');
+  trigger.setAttribute('aria-controls', 'mobile-navigation');
+  trigger.setAttribute('aria-label', 'Toggle menu');
+  document.body.append(trigger);
+  try {
+    renderSidebar(<ProjectSidebar />);
+    fireEvent.click(screen.getByRole('button', { name: 'Demo actions' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete…' }));
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Delete Project',
+    });
+    expect(document.activeElement).toBe(
+      within(dialog).getByRole('button', { name: 'Cancel' }),
+    );
+    act(() => {
+      presentation.isMobile = true;
+      deviceSettingsStore.set('theme', 'light');
+    });
+    expect(
+      screen
+        .getByRole('navigation', { hidden: true })
+        .getAttribute('aria-hidden'),
+    ).toBe('true');
+    expect(dialog.isConnected).toBe(false);
+    await act(
+      async () =>
+        new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+    );
+    expect(document.activeElement).toBe(trigger);
+    expect(deleteProject).not.toHaveBeenCalled();
+  } finally {
+    trigger.remove();
+    presentation.isMobile = false;
+  }
 });
 
 test('an open project popup is retired when the rail becomes a closed mobile drawer', () => {

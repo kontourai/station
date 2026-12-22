@@ -2225,8 +2225,16 @@ document the server cannot read is a query error, not the defaults.
 
 `PATCH`es a `NotificationPreferencesPatch`: only the named fields change,
 server-side in one step, so a mute and a settings edit never lose each other.
-A map entry of `null` removes it; `quietHours: null` turns quiet hours off.
-Prefer this over a read-modify-write `PUT`.
+Send only the device field that changed, such as
+`{ perSurface: { 'device:phone': { minUrgency: 'failed' } } }`. This keeps
+any newer `hideContent` choice. A new device entry starts with `info` and
+visible content. A map entry of `null` removes it.
+
+For an existing quiet window, send just `start`, `end` or `allowAttention`.
+A complete window replaces the previous one, including its time zone.
+`quietHours: null` turns quiet hours off. A single-field edit cannot turn
+them back on. Older Stations may reject incomplete entries with HTTP 400.
+Refresh the settings before retrying. Avoid resending a stale full entry.
 
 #### `useUpdateNotificationPreferencesMutation(apiBase?: string)`
 

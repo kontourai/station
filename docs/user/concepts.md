@@ -276,6 +276,9 @@ inline and offers **Download** for the rest.
   layout; hidden files (such as `.git` or `.env`) and installed-package folders are
   skipped. Each file can be up to 25 MB, with up to 2,000 uploads and 2 GiB
   of uploaded data in each Project.
+- To remove an upload, open its **More actions** menu and choose **Remove…**.
+  Confirm to delete the Library copy. The original file stays in your folder.
+  If removal fails, check the file list before trying again.
 - The operator’s chats in the Project can read the Library on every engine. Agents
   list it with `list_project_library` and read a file with
   `read_project_library_file`. A chat started before its Project was recorded
