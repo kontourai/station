@@ -1,6 +1,7 @@
 import type {
   MemoryClaimView,
   MemoryDecisionOutcome,
+  MemoryDecisionRequest,
   MemoryQueueItem,
   MemoryRecallEntry,
 } from '@kontourai/station-contracts/knowledge-memory';
@@ -15,7 +16,7 @@ import {
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { Input } from '@kontourai/ui/react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
@@ -263,6 +264,7 @@ export function MemoryReview() {
 }
 
 type ReviewScope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
+type ReviewChoice = Pick<MemoryDecisionRequest, 'outcome' | 'correctedValue'>;
 
 function refusedAccess(error: unknown): error is PrivateMemoryRequestError {
   return (
@@ -359,20 +361,27 @@ function MemoryReviewPanel({
     },
   );
   const [lastNote, setLastNote] = useState<string | null>(null);
+  // The host may have recorded a decision even when its reply was lost.
+  // Keep retries local to this owner and discard them on acknowledgement.
+  const unconfirmed = useRef(
+    new Map<string, ReviewChoice & { requestKey: string }>(),
+  );
   const decide = useApiMutation(
-    async (variables: {
-      itemId: string;
-      outcome: MemoryDecisionOutcome;
-      correctedValue?: string;
-    }) => {
+    async ({ itemId, ...choice }: ReviewChoice & { itemId: string }) => {
       if (!scope.isCurrent()) throw new Error('unavailable');
-      return client.decide(variables.itemId, {
-        outcome: variables.outcome,
-        ...(variables.correctedValue
-          ? { correctedValue: variables.correctedValue }
-          : {}),
-        requestKey: randomCorrelationId(),
-      });
+      let request = unconfirmed.current.get(itemId);
+      if (
+        !request ||
+        request.outcome !== choice.outcome ||
+        request.correctedValue !== choice.correctedValue
+      ) {
+        request = { ...choice, requestKey: randomCorrelationId() };
+        unconfirmed.current.set(itemId, request);
+      }
+      const result = await client.decide(itemId, request);
+      if (unconfirmed.current.get(itemId) === request)
+        unconfirmed.current.delete(itemId);
+      return result;
     },
     {
       evictSettledVariables: true,
@@ -494,7 +503,7 @@ function MemoryReviewPanel({
           {decide.isError && (
             <ErrorState
               variant="compact"
-              title="Couldn’t save that decision"
+              title="Couldn’t confirm that decision"
               action={<Button onClick={() => decide.reset()}>Dismiss</Button>}
             />
           )}

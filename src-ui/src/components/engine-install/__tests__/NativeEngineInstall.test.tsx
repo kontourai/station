@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -23,6 +24,9 @@ const recheck = vi.fn(
 vi.mock('../../../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({ data: statusData, refetch }),
   useEngineRecheck: () => recheck,
+}));
+vi.mock('../../../hooks/useDevicePresentation', () => ({
+  useDevicePresentation: () => ({ deviceClass: 'host', hostName: 'Test Host' }),
 }));
 const installer = vi.fn();
 vi.mock('../EngineInstallTerminal', () => ({
@@ -178,8 +182,31 @@ test('checking again after a check that could not be made asks again and clears 
   const checked = renderMissingClaude();
   fireEvent.click(screen.getByRole('button', { name: 'finish' }));
   await waitFor(() => expect(lookup().couldNotCheck).toBe(true));
-  lookup().checkAgain();
+  await act(async () => lookup().checkAgain());
   await waitFor(() => expect(checked).toHaveBeenCalledTimes(2));
   expect(recheck).toHaveBeenCalledTimes(2);
   expect(lookup().couldNotCheck).toBe(false);
+});
+
+test('Check again in Add clears the notice only after the host checks this engine', async () => {
+  statusData = { externalEngines: [] };
+  recheck.mockResolvedValueOnce({ observed: false }).mockResolvedValueOnce({
+    observed: true,
+    engines: [{ engineId: 'codex', detected: true }],
+  });
+  const checked = vi.fn();
+  render(<NativeEngineInstall engineId="claude" addStep onChecked={checked} />);
+  const retry = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+  retry();
+  expect((await screen.findByRole('status')).textContent).toContain(
+    "couldn't look",
+  );
+  retry();
+  await waitFor(() => expect(checked).toHaveBeenCalledTimes(2));
+  expect(screen.getByRole('status').textContent).toContain("couldn't look");
+  retry();
+  await waitFor(() => expect(checked).toHaveBeenCalledTimes(3));
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(recheck).toHaveBeenCalledTimes(3);
 });

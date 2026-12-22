@@ -1,0 +1,11 @@
+{
+  "revision": "90ba699d1be0b8c8a618c3126a970f5a3329cd12",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"contracts.md only gained a Computer access entry; pages that route to it for other contracts are unaffected.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"contracts.md only gained a Computer access entry; pages that route to it for other contracts are unaffected.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"contracts.md only gained a Computer access entry; pages that route to it for other contracts are unaffected.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

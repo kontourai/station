@@ -412,11 +412,13 @@ read again; this is not a continuous backup.
 Message text can contain pasted secrets. These local IndexedDB copies have no
 additional encryption, and anyone using this browser profile can read them
 while offline. Enable this only on a device where that trade-off is acceptable.
-**Clear offline copies** deletes the saved text and turns saving off. Signing out,
+**Clear copies and stop saving** removes local text. Turning the switch off does the same. Signing out,
 changing credential authority or account, or switching Station also clears the
 copies. A build change also turns saving off with the expired copies, so enable it
 again after an update. Reachability failures leave saved copies and the saving
-preference intact.
+preference intact. If the browser cannot read offline storage, Station hides
+the previously displayed copies. Choose **Retry** to read them again without
+reconnecting or clearing them.
 
 A browser reload while the Station route is unavailable shows a separate, read-only reader with a **Read-only
 copy saved** timestamp. If you lose connectivity in an already open workspace,
@@ -1785,8 +1787,9 @@ no supported forge. Each search reads the repository through the host's
 Select text in an answer and choose **Cite** to quote it in your reply. With a
 mouse, **Cite** appears beside the selection. In the Station phone apps it is
 in the selection menu, next to Copy. In a phone browser, **Cite selection**
-appears above the message box. The quote appears where your cursor was, as a
-chip, and you can keep typing around it. A reply can cite up to 16 passages.
+appears above the message box. The quote appears where your cursor was as a
+numbered marker, such as “1, with a chip above the message box showing the
+quoted words, and the cursor stays after it so you can keep typing. A reply can cite up to 16 passages.
 
 With the **Citations** preview on (Settings → Advanced → Feature previews),
 you can also cite your own messages, tool output and text in a visual reply,

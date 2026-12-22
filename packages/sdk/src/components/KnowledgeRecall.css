@@ -14,34 +14,37 @@
 .knowledge-recall-node-list,
 .knowledge-recall-links {
   display: grid;
+  align-content: start;
+  min-width: 0;
   gap: 0.45rem;
 }
 
 .knowledge-recall-node {
   display: grid;
+  overflow-wrap: anywhere;
   width: 100%;
   gap: 0.3rem;
-  border: 1px solid var(--border, #283548);
+  border: 1px solid var(--border, var(--k-line, ButtonBorder));
   border-radius: 0.5rem;
   padding: 0.75rem;
-  color: inherit;
+  color: var(--k-text, CanvasText);
   text-align: left;
-  background: var(--background, #0b1017);
+  background: var(--background, var(--k-panel, Canvas));
   cursor: pointer;
 }
 
 .knowledge-recall-node:hover,
 .knowledge-recall-node--selected {
-  border-color: var(--accent, #60a5fa);
+  border-color: var(--accent, var(--st-accent, Highlight));
 }
 
 .knowledge-recall-node--selected {
-  box-shadow: inset 3px 0 var(--accent, #60a5fa);
+  box-shadow: inset 3px 0 var(--accent, var(--st-accent, Highlight));
 }
 
 .knowledge-recall-node:focus-visible,
 .knowledge-recall-link:focus-visible {
-  outline: 2px solid var(--accent, #60a5fa);
+  outline: 2px solid var(--accent, var(--st-accent, Highlight));
   outline-offset: 2px;
 }
 
@@ -51,7 +54,7 @@
 
 .knowledge-recall-node__meta,
 .knowledge-recall-muted {
-  color: var(--text-secondary, #9ba8b8);
+  color: var(--text-secondary, inherit);
   font-size: 0.8rem;
 }
 
@@ -63,6 +66,8 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
   gap: 1rem;
 }
 
@@ -74,7 +79,7 @@
 
 .knowledge-recall-eyebrow {
   margin: 0 0 0.25rem;
-  color: var(--text-secondary, #9ba8b8);
+  color: var(--text-secondary, inherit);
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -84,22 +89,22 @@
 .knowledge-recall-status {
   display: inline-flex;
   align-items: center;
-  border: 1px solid var(--border, #334155);
+  border: 1px solid var(--border, var(--k-line, ButtonBorder));
   border-radius: 999px;
   padding: 0.3rem 0.65rem;
-  color: var(--text-secondary, #b8c2cf);
+  color: var(--text-secondary, inherit);
   font-size: 0.75rem;
   white-space: nowrap;
 }
 
 .knowledge-recall-status--retired {
-  color: #fda4af;
-  border-color: #9f1239;
+  color: var(--st-danger-ink, inherit);
+  border-color: currentColor;
 }
 
 .knowledge-recall-status--implemented {
-  color: #86efac;
-  border-color: #166534;
+  color: var(--st-success-ink, inherit);
+  border-color: currentColor;
 }
 
 .knowledge-recall-facts,
@@ -116,7 +121,7 @@
 
 .knowledge-recall-facts dt,
 .knowledge-recall-provenance dt {
-  color: var(--text-secondary, #9ba8b8);
+  color: var(--text-secondary, inherit);
   font-size: 0.75rem;
   text-transform: uppercase;
 }
@@ -129,7 +134,7 @@
 
 .knowledge-recall-detail section {
   margin-top: 1.25rem;
-  border-top: 1px solid var(--border, #283548);
+  border-top: 1px solid var(--border, var(--k-line, ButtonBorder));
   padding-top: 1rem;
 }
 
@@ -140,24 +145,25 @@
 
 .knowledge-recall-link {
   border: 0;
+  min-height: var(--touch-target-min, 0px);
   padding: 0;
-  color: var(--accent, #93c5fd);
+  color: var(--st-link, var(--accent, LinkText));
   text-align: left;
   background: transparent;
   cursor: pointer;
 }
 
 .knowledge-recall-state {
-  color: var(--text-secondary, #9ba8b8);
+  color: var(--text-secondary, inherit);
 }
 
 @media (max-width: 800px) {
   .knowledge-recall-browser {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .knowledge-recall-facts,
   .knowledge-recall-provenance {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }

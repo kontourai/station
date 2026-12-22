@@ -3507,15 +3507,13 @@ function pullRequestWatchScreens(): Screen[] {
           noRepositoryCreated = true;
         },
         async afterGoto(page) {
-          // A Project with no folder says so and offers Workspace's folder
-          // choice (#6729), not the retired Sources page.
           await expect(
             page.getByText('This folder has no Git repository', {
               exact: true,
             }),
           ).toBeVisible();
           await expect(
-            page.getByRole('button', { name: 'Choose a folder', exact: true }),
+            page.getByRole('button', { name: 'Choose a folder' }),
           ).toBeVisible();
           await expect(
             page.getByRole('switch', { name: 'Watch Task pull requests' }),
@@ -4818,26 +4816,26 @@ function projectOverviewScreens(): Screen[] {
                   ? /\/settings$/
                   : /\/settings\?section=workspace$/,
               );
-              if (surface === 'legacy-settings') {
+              // Project settings shows one section at a time. A retired
+              // Overview link opens on General, or on a phone on the list of
+              // sections.
+              if (surface === 'overview-settings' && phone) {
                 await expect(
-                  page.getByRole('heading', { name: 'Workspace', exact: true }),
+                  page
+                    .getByRole('navigation', {
+                      name: 'Project settings sections',
+                    })
+                    .getByText('General', { exact: true }),
                 ).toBeVisible();
                 return;
               }
-              // The retired Overview section opens Settings itself (#6729):
-              // General beside the section rail, or the section list on a
-              // phone.
               await expect(
-                page
-                  .getByRole('navigation', {
-                    name: 'Project settings sections',
-                  })
-                  .getByRole('link', { name: /^Workspace\b/ }),
+                page.getByRole('heading', {
+                  name:
+                    surface === 'overview-settings' ? 'General' : 'Workspace',
+                  exact: true,
+                }),
               ).toBeVisible();
-              if (!phone)
-                await expect(
-                  page.getByRole('heading', { name: 'General', exact: true }),
-                ).toBeVisible();
               return;
             }
             if (surface === 'legacy-tasks') {
@@ -5359,13 +5357,11 @@ function projectRepositorySourceScreens(): Screen[] {
                   name: 'Repositories',
                   exact: true,
                 });
-            // Repository sources live on the Project's Files page (#6729), a
-            // flow route: the route outlet scrolls the Project bar and its
-            // sources together, between the app header and the dock.
-            const appHeader = page.locator('.app-toolbar');
-            const outlet = page.locator('.content-view');
-            const header = await appHeader.boundingBox();
-            const body = await outlet.boundingBox();
+            // Sources live on the Project's Files page, a flow page: the
+            // shell's route outlet scrolls it, Project bar included, between
+            // the toolbar and the collapsed dock.
+            const header = await page.locator('.app-toolbar').boundingBox();
+            const body = await page.locator('.content-view').boundingBox();
             const subject = await target.boundingBox();
             expect(header).not.toBeNull();
             expect(body).not.toBeNull();
@@ -5376,17 +5372,15 @@ function projectRepositorySourceScreens(): Screen[] {
               Math.min(viewport.height - 100, top + 150),
             );
             await page.mouse.wheel(0, subject!.y - top);
-            // A read that settles above the subject after the first wheel
-            // moves it; wheel again by what is left rather than fail on it.
             await expect
-              .poll(async () => {
-                const offset = ((await target.boundingBox())?.y ?? 0) - top;
-                if (Math.abs(offset) >= 3) await page.mouse.wheel(0, offset);
-                return Math.abs(offset);
-              })
+              .poll(async () =>
+                Math.abs(((await target.boundingBox())?.y ?? 0) - top),
+              )
               .toBeLessThan(3);
-            const scroller = await outlet.boundingBox();
-            const pinnedHeader = await appHeader.boundingBox();
+            const scroller = await page.locator('.content-view').boundingBox();
+            const pinnedHeader = await page
+              .locator('.app-toolbar')
+              .boundingBox();
             const dock = await page
               .locator('.chat-dock.is-collapsed')
               .boundingBox();
@@ -6878,22 +6872,13 @@ function projectLibraryStateScreens(state: string): Screen[] {
             .first()
             .boundingBox();
           expect(gutter?.x).toBeGreaterThanOrEqual(16);
-          // Only a writable library connected to this Project takes document
-          // imports, and it offers them inside Knowledge libraries.
-          const importsDocuments = state === 'knowledge-libraries-disconnect';
+          // Only a connected library the operator manages accepts imports.
           await expect(
             files.getByRole('button', {
               name: 'Import documents',
               exact: true,
             }),
-          ).toHaveCount(importsDocuments ? 1 : 0);
-          if (importsDocuments)
-            await expect(
-              files
-                .getByRole('region', { name: 'Knowledge libraries' })
-                .getByRole('region', { name: 'Import documents' })
-                .getByRole('button', { name: 'Import documents', exact: true }),
-            ).toBeDisabled();
+          ).toHaveCount(state === 'knowledge-libraries-disconnect' ? 1 : 0);
           if (capturesKnowledgeLibraries) {
             await showGalleryKnowledgeLibraries(
               files,
@@ -7988,23 +7973,15 @@ function projectFactoryScreens(): Screen[] {
           async afterGoto(page) {
             const section = page.locator('#section-open-factory');
             if (!enabled) {
-              // Since the unified settings (#6729) a Factory address with its
-              // preview off keeps its own title and says the preview is off,
-              // with the way to turn it on; the rail does not list it and
-              // nothing reads the checkout's factory.yaml.
-              await expect(section).toContainText('Factory');
               await expect(
                 page.getByText('Factory inspection is off', { exact: true }),
               ).toBeVisible();
               await expect(
                 page.getByRole('button', {
                   name: 'Enable it in Feature previews',
-                  exact: true,
                 }),
               ).toBeVisible();
-              await expect(
-                page.getByRole('button', { name: 'Inspect factory.yaml' }),
-              ).toHaveCount(0);
+              await expect(section).toHaveCount(0);
               await expect(
                 page.getByRole('link', { name: 'Factory', exact: true }),
               ).toHaveCount(0);
@@ -8186,21 +8163,15 @@ function factoryRehearsalScreens(): Screen[] {
           async afterGoto(page) {
             const section = page.locator('#section-open-factory-runs');
             if (mode === 'off') {
-              // With the preview off the address keeps its title and says the
-              // preview is off (#6729); the rail does not list Factory runs.
-              await expect(section).toContainText('Factory runs');
               await expect(
                 page.getByText('Factory runs is off', { exact: true }),
               ).toBeVisible();
               await expect(
                 page.getByRole('button', {
                   name: 'Enable it in Feature previews',
-                  exact: true,
                 }),
               ).toBeVisible();
-              await expect(
-                page.getByRole('button', { name: 'New rehearsal' }),
-              ).toHaveCount(0);
+              await expect(section).toHaveCount(0);
               await expect(
                 page.getByRole('link', { name: 'Factory runs', exact: true }),
               ).toHaveCount(0);

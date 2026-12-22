@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import { mkdir, rm, stat, symlink } from 'node:fs/promises';
 import * as os from 'node:os';
 import { dirname, isAbsolute, join, relative } from 'node:path';
@@ -36,10 +37,15 @@ test('Windows chat workspaces avoid private Station ancestors and remain isolate
     { kind: 'session', connectionId: 'codex', threadId: 'conversation' },
     home,
   );
+  // The workspaces are real paths. Compare them with the real profile and
+  // private Station root: a temporary directory can sit behind a link
+  // (`/var` is `/private/var` on macOS).
+  const realProfile = realpathSync(profile);
+  const realHome = join(realProfile, relative(profile, home));
   for (const cwd of [scratch, managed]) {
     expect(isAbsolute(cwd)).toBe(true);
-    expect(relative(home, cwd).startsWith('..')).toBe(true);
-    expect(relative(profile, cwd).startsWith('..')).toBe(false);
+    expect(relative(realHome, cwd).startsWith('..')).toBe(true);
+    expect(relative(realProfile, cwd).startsWith('..')).toBe(false);
     expect((await stat(cwd)).isDirectory()).toBe(true);
     expect(isStationChatFolder(cwd, home)).toBe(true);
   }

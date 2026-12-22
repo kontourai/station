@@ -7225,6 +7225,11 @@ existing behavior.
 only for the exact selected loaded record. It introduces no Station UI dependency
 into the SDK. Station's Memory view uses it to open the source inspector.
 
+The default record list honors the host’s `--background` and `--border` tokens.
+When absent, it uses Station’s `--bg-secondary` and `--border-primary`. The
+[Meeting Notes example](../../examples/meeting-notes/README.md) uses
+`KnowledgeGraphRecordList` for narrow graph panes.
+
 #### Public source-inspection integration behavior
 
 This surface is usable by any host built against the public Station packages; it
