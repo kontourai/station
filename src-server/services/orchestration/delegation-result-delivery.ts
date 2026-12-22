@@ -2093,12 +2093,23 @@ function storedTurnOutput(
   const deltas = ports.turnEvents(
     threadId,
     turnId,
-    ['content.text-delta'],
+    ['content.text-delta', 'content.text-discarded'],
     DELEGATION_RESULT_OUTPUT_MAX_EVENTS + 1,
     invocationId,
     'newest',
   );
-  let kept = deltas.slice(-DELEGATION_RESULT_OUTPUT_MAX_EVENTS);
+  const discarded = new Set<unknown>();
+  let kept = deltas
+    .slice(-DELEGATION_RESULT_OUTPUT_MAX_EVENTS)
+    // #6860: newest first, as `withoutDiscardedText`: these rows carry the
+    // method outside the payload and all belong to one turn.
+    .reduceRight<DelegationResultOutputEvent[]>((rows, row) => {
+      const itemId = (row.payload as { itemId?: unknown }).itemId;
+      if (row.method === 'content.text-discarded') discarded.add(itemId);
+      else if (!discarded.has(itemId)) rows.push(row);
+      return rows;
+    }, [])
+    .reverse();
   let incomplete = deltas.length > DELEGATION_RESULT_OUTPUT_MAX_EVENTS;
   // The terminal says its text joins several messages, though the text itself
   // was too large to keep: quote the last message here too.

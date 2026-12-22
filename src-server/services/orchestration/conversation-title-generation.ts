@@ -3,6 +3,7 @@ import { runtimeEventContentText } from '@kontourai/station-contracts/runtime-ev
 import {
   type CanonicalRuntimeEvent,
   SERVER_EVENTS,
+  withoutDiscardedText,
 } from '@kontourai/station-contracts/runtime-events';
 import { errorMessage } from '../../utils/error-message.js';
 import type { EventBus } from './event-bus.js';
@@ -136,17 +137,18 @@ export class ConversationTitleGeneration {
       return event.outputText;
     const store = this.deps.eventStore;
     let text = '';
-    for (const stored of store.resolveEventContent(
+    const stored = store.resolveEventContent(
       store.listTurnEventsByMethods(
         event.threadId,
         event.turnId,
-        ['content.text-delta'],
+        ['content.text-delta', 'content.text-discarded'],
         TURN_TEXT_EVENT_LIMIT,
       ),
-    )) {
-      if (stored.payload.method === 'content.text-delta')
-        text += stored.payload.delta;
-    }
+    );
+    for (const payload of withoutDiscardedText(
+      stored.map((row) => row.payload),
+    ))
+      if (payload.method === 'content.text-delta') text += payload.delta;
     return text;
   }
 }

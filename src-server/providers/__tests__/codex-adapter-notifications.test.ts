@@ -93,6 +93,8 @@ describe('codex-adapter-notifications', () => {
         for (const delta of deltas)
           notify('item/agentMessage/delta', { itemId, delta });
       };
+      const writeOn = (itemId: string, delta: string) =>
+        notify('item/agentMessage/delta', { itemId, delta });
       const completed = (id: string) =>
         notify('item/completed', { item: { type: 'agentMessage', id } });
       const lost = () =>
@@ -130,7 +132,32 @@ describe('codex-adapter-notifications', () => {
           ),
         };
       };
-      return { started, write, completed, lost, finish };
+      /** A steer, as the adapter publishes it and Codex then echoes it. */
+      const steer = (prompt: string) => {
+        events.push({
+          eventId: `steer-${events.length}`,
+          provider: 'codex',
+          threadId: 'thread-1',
+          createdAt: '2026-12-22T00:00:00.000Z',
+          method: 'turn.started',
+          turnId: 'turn-1',
+          inputKind: 'steer',
+          prompt,
+        });
+        started('user', 'userMessage');
+      };
+      const completedWith = (id: string, text: string) =>
+        notify('item/completed', { item: { type: 'agentMessage', id, text } });
+      return {
+        started,
+        write,
+        writeOn,
+        completed,
+        completedWith,
+        lost,
+        steer,
+        finish,
+      };
     }
 
     test('shows and stores the reply once', () => {
@@ -142,9 +169,7 @@ describe('codex-adapter-notifications', () => {
       const { reply, outputText, discards } = turn.finish();
       expect(outputText).toBe('THE FULL REPLY');
       expect(reply).toBe('THE FULL REPLY');
-      expect(discards).toMatchObject([
-        { turnId: 'turn-1', itemId: 'msg_1', length: 13 },
-      ]);
+      expect(discards).toMatchObject([{ turnId: 'turn-1', itemId: 'msg_1' }]);
     });
 
     test('keeps what Codex had completed before the drop', () => {
@@ -191,6 +216,57 @@ describe('codex-adapter-notifications', () => {
       expect(outputText).toBe('HALF');
       expect(reply).toBe('HALF');
       expect(discards).toEqual([]);
+    });
+
+    test('a steer sent while Codex reconnects does not bring the abandoned text back', () => {
+      const turn = replay();
+      turn.write('msg_1', 'HALF WRITTEN');
+      turn.lost();
+      turn.steer('be brief');
+      turn.write('msg_2', 'Whole.');
+      const { reply, outputText, discards } = turn.finish();
+      expect(discards).toHaveLength(1);
+      expect(outputText).toBe('Whole.');
+      expect(reply).toBe('Whole.');
+    });
+
+    test('a retry that reuses the item id replaces the text; one that only writes on keeps it', () => {
+      const reused = replay();
+      reused.write('note', 'Kept.');
+      reused.completed('note');
+      reused.write('msg_1', 'HALF');
+      reused.lost();
+      reused.write('msg_1', 'Whole', ' reply.');
+      expect(reused.finish()).toMatchObject({
+        outputText: 'Kept.\n\nWhole reply.',
+        reply: 'Kept.\n\nWhole reply.',
+      });
+      const continued = replay();
+      continued.write('msg_1', 'HALF ');
+      continued.lost();
+      continued.writeOn('msg_1', 'and half.');
+      expect(continued.finish()).toMatchObject({
+        reply: 'HALF and half.',
+        discards: [],
+      });
+    });
+
+    test('a retry delivered whole, without deltas, replaces the text once', () => {
+      const turn = replay();
+      turn.write('msg_1', 'HALF');
+      turn.lost();
+      turn.started('msg_2');
+      turn.completedWith('msg_2', 'Whole reply.');
+      expect(turn.finish()).toMatchObject({
+        outputText: 'Whole reply.',
+        reply: 'Whole reply.',
+      });
+      const streamed = replay();
+      streamed.write('msg_1', 'HALF');
+      streamed.lost();
+      streamed.write('msg_2', 'Whole reply.');
+      streamed.completedWith('msg_2', 'Whole reply.');
+      expect(streamed.finish().reply).toBe('Whole reply.');
     });
 
     test('a drop after a completed message takes nothing back', () => {

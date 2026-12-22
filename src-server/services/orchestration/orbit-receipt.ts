@@ -1,4 +1,5 @@
 import type { ConversationInboxEntry } from '@kontourai/station-contracts/orchestration';
+import { withoutDiscardedText } from '@kontourai/station-contracts/runtime-events';
 import type { OrbitRunReceipt } from '@kontourai/station-contracts/standing-agents';
 import type { EventStore } from './event-store.js';
 
@@ -41,13 +42,16 @@ export function readOrbitReceipt(
     const deltas = store.listTurnEventsByMethods(
       sessionId,
       turnId,
-      ['content.text-delta'],
+      ['content.text-delta', 'content.text-discarded'],
       deltaLimit + 1,
     );
     partial = deltas.length > deltaLimit;
-    reply = store
-      .resolveEventContent(deltas.slice(0, deltaLimit))
-      .map(({ payload }) =>
+    reply = withoutDiscardedText(
+      store
+        .resolveEventContent(deltas.slice(0, deltaLimit))
+        .map(({ payload }) => payload),
+    )
+      .map((payload) =>
         payload.method === 'content.text-delta' ? payload.delta : '',
       )
       .join('');

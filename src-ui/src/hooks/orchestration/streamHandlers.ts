@@ -111,6 +111,14 @@ export function handleReasoningDeltaEvent(
   handleContentDelta(event, 'reasoning', station);
 }
 
+/**
+ * #6860: the newest text item a streaming message grew from and how much of
+ * it this client received, which is what a `content.text-discarded` may take
+ * back. Follows the message object, so it ends with it.
+ */
+type ReceivedTextItem = { turnId?: string; itemId: string; length: number };
+const receivedTextItems = new WeakMap<object, ReceivedTextItem>();
+
 /** #6860: the engine is rewriting the message it had half written. */
 export function handleTextDiscardedEvent(
   event: Extract<OrchestrationEvent, { method: 'content.text-discarded' }>,
@@ -120,15 +128,25 @@ export function handleTextDiscardedEvent(
   const message = chatStore.getChatForExecutionSession(
     event.threadId,
   )?.streamingMessage;
-  if (!message) return;
+  const received = message && receivedTextItems.get(message);
+  if (
+    !message ||
+    received?.itemId !== event.itemId ||
+    received.turnId !== event.turnId
+  ) {
+    // Received before this client attached, or behind a tool row: the stored
+    // events say what is left.
+    scheduleTurnlessRefetch(event.threadId, undefined, station);
+    return;
+  }
   const content = message.content ?? '';
   chatStore.updateChat(event.threadId, {
     streamingMessage: {
       role: 'assistant',
-      content: content.slice(0, Math.max(0, content.length - event.length)),
+      content: content.slice(0, content.length - received.length),
       contentParts: withoutTrailingText(
         message.contentParts ?? [],
-        event.length,
+        received.length,
         'content',
       ),
     },
@@ -173,6 +191,17 @@ function handleContentDelta(
           event.itemId,
         ),
       };
+
+  const received = receivedTextItems.get(streamingMessage);
+  if (type === 'text') {
+    const same =
+      received?.itemId === event.itemId && received.turnId === event.turnId;
+    receivedTextItems.set(nextStreamingMessage, {
+      turnId: event.turnId,
+      itemId: event.itemId,
+      length: (same ? received.length : 0) + event.delta.length,
+    });
+  } else if (received) receivedTextItems.set(nextStreamingMessage, received);
 
   // #2309: no `status: 'sending'` here. A delta is content for a turn some
   // other signal already opened; it never mints liveness on its own.

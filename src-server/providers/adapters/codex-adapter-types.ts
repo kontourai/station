@@ -221,13 +221,15 @@ export interface CodexSessionRecord extends CodexUsageLimitState {
    * #6860: the agent message streaming now, and where it starts in its turn's
    * output (its paragraph break included). `abandoned` once Codex says it
    * lost the stream and will retry: Codex never completes that message, and
-   * the next attempt writes the reply again under another item id.
+   * the next attempt writes the reply again, usually under another item id.
    */
   openAgentMessage?: {
     turnId: string;
     itemId: string;
     start: number;
     abandoned?: true;
+    /** The retry opened this same item id again: its next text is new. */
+    restarted?: true;
   };
   toolNames: Map<string, string>;
   /**

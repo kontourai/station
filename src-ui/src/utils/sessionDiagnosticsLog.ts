@@ -17,7 +17,7 @@ function describeEvent(event: OrchestrationEvent): string {
     case 'content.reasoning-delta':
       return event.delta;
     case 'content.text-discarded':
-      return `Took back ${event.length} characters to write them again`;
+      return 'The engine lost this message part-way and writes it again';
     case 'tool.started':
       return `→ ${event.toolName}`;
     case 'tool.progress':

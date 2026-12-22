@@ -2333,8 +2333,10 @@ For ACP-connected and other streaming-capable providers, assistant text arrives 
 sequence of `content.text-delta` events (`{ itemId, delta }` chunks that must be
 concatenated in event order to reconstruct the full message — a single delta chunk may
 split a word or a nonce in half). A `content.text-discarded` event
-(`{ turnId, itemId, length }`) takes back the last `length` characters of the turn's text:
-the engine lost its connection part-way through a message and writes it again next.
+(`{ turnId, itemId }`) takes back every earlier delta of that item: the engine lost its
+connection part-way through the message and writes it again next. `withoutDiscardedText`
+from `@kontourai/station-contracts/runtime-events` applies it to a list of events. A client
+that does not know the event shows both attempts.
 Reconstructing that by hand from raw events works but
 is unnecessary busywork: **`GET /api/orchestration/sessions/:threadId/messages`** already
 does it for you, via the same shared projection (`projectRuntimeEventsToMessages`,

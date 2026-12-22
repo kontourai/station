@@ -388,20 +388,29 @@ export function recordClaudeSteer(
   ledger.unreadSteers.add(steerUuid);
 }
 
-/** The running turn, when a steer into it is still waiting to be read. */
-export function unreadClaudeSteerTurnId(
+/** The newest steer into the running turn that is still waiting to be read. */
+export function unreadClaudeSteer(
   record: ClaudeSdkTurnState,
-): string | undefined {
+): { uuid: string; turnId: string } | undefined {
   const ledger = record.sdkTurns;
   const running = ledger?.running;
   if (!ledger?.unreadSteers.size || !running || running.stopRequested)
     return undefined;
-  for (const uuid of ledger.unreadSteers)
-    if (ledger.steers.get(uuid) === running.turnId) return running.turnId;
-  return undefined;
+  const uuid = [...ledger.unreadSteers].findLast(
+    (steer) => ledger.steers.get(steer) === running.turnId,
+  );
+  return uuid === undefined ? undefined : { uuid, turnId: running.turnId };
 }
 
-/** A tool result reached Claude: an older CLI takes queued input here. */
+/** Whether a Stop named this turn, also after its entry closed. */
+export function claudeTurnStopRequested(
+  record: ClaudeSdkTurnState,
+  turnId: string,
+): boolean {
+  return record.sdkTurns?.stoppedTurnIds?.has(turnId) === true;
+}
+
+/** Every call of a tool round ended: an older CLI takes queued input here. */
 export function observeClaudeToolRoundBoundary(
   record: ClaudeSdkTurnState,
 ): void {

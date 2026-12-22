@@ -768,19 +768,19 @@ export interface ContentTextDeltaEvent extends CanonicalRuntimeEventBase {
 }
 
 /**
- * #6860: the end of the turn's reply so far was abandoned: the engine lost its
- * connection part-way through a message and is writing it again. The last
- * `length` characters of the turn's assistant text are not part of the reply.
- * Published just before the replacement, so a retry that never writes
- * anything leaves the partial text standing. A reader that does not know this
- * event shows both.
+ * #6860: one assistant message of the turn was abandoned: the engine lost its
+ * connection part-way through it and writes the reply again. Every delta of
+ * `itemId` before this event is not part of the reply; one after it is, since
+ * an engine may reuse the id. Published just before the replacement, so a
+ * retry that never writes anything leaves the partial text standing. Read a
+ * turn's text through {@link withoutDiscardedText}. A reader that does not
+ * know this event shows both attempts.
  */
 export interface ContentTextDiscardedEvent extends CanonicalRuntimeEventBase {
   method: 'content.text-discarded';
   turnId: string;
   /** The abandoned item, as its deltas named it. */
   itemId: string;
-  length: number;
 }
 
 /**
@@ -1858,3 +1858,31 @@ export type ProviderRuntimeEvent =
     >
   | Omit<ToolCompletedEvent, 'stationDelivery'>
   | ProviderRuntimeErrorEvent;
+
+/**
+ * `events`, in order, without the text deltas a later
+ * `content.text-discarded` took back, and without those markers. Matches by
+ * thread, turn and item, so a list that starts part-way through the abandoned
+ * message, or has other events inside it, loses nothing else.
+ */
+export function withoutDiscardedText<
+  T extends {
+    method?: unknown;
+    threadId?: unknown;
+    turnId?: unknown;
+    itemId?: unknown;
+  },
+>(events: readonly T[]): readonly T[] {
+  if (!events.some((event) => event.method === 'content.text-discarded'))
+    return events;
+  const discarded = new Set<string>();
+  const kept: T[] = [];
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index]!;
+    const item = JSON.stringify([event.threadId, event.turnId, event.itemId]);
+    if (event.method === 'content.text-discarded') discarded.add(item);
+    else if (event.method !== 'content.text-delta' || !discarded.has(item))
+      kept.push(event);
+  }
+  return kept.reverse();
+}

@@ -173,11 +173,13 @@ export class HostImageTurnCapture {
       store.listTurnEventsByMethods(
         event.threadId,
         event.turnId,
-        ['content.text-delta'],
+        ['content.text-delta', 'content.text-discarded'],
         TURN_TEXT_EVENT_LIMIT,
       ),
     )) {
       const payload = stored.payload;
+      if (payload.method === 'content.text-discarded')
+        byItem.delete(payload.itemId);
       if (payload.method !== 'content.text-delta') continue;
       byItem.set(
         payload.itemId,

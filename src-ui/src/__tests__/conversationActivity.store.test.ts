@@ -357,9 +357,19 @@ describe('#2309 deltas never mint liveness', () => {
       ...base(),
       method: 'content.text-discarded',
       itemId: 'msg_1',
-      length: '\n\nHALF WRITTEN'.length,
     });
     expect(chatOf(client).streamingMessage?.content).toBe('Looking.');
+    // Not text this client holds: nothing goes, and the history is re-read.
+    vi.useFakeTimers();
+    const revision = chatOf(client).orchestrationHistoryRevision ?? 0;
+    client.handleOrchestrationEvent(API, {
+      ...base(),
+      method: 'content.text-discarded',
+      itemId: 'seen-by-someone-else',
+    });
+    expect(chatOf(client).streamingMessage?.content).toBe('Looking.');
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(chatOf(client).orchestrationHistoryRevision).toBe(revision + 1);
     write('msg_2', '\n\nDone.');
     const { streamingMessage } = chatOf(client);
     expect(streamingMessage?.content).toBe('Looking.\n\nDone.');

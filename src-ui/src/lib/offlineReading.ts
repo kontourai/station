@@ -1,6 +1,7 @@
 import type { RequestCredentialEvidence } from '@kontourai/station-connect';
 import type { OrchestrationSequencedEvent } from '@kontourai/station-contracts/orchestration';
 import { runtimeEventContentDisplayText } from '@kontourai/station-contracts/runtime-event-content';
+import { withoutDiscardedText } from '@kontourai/station-contracts/runtime-events';
 import { createStore, get, update } from 'idb-keyval';
 import { buildCacheBuster } from './buildCacheBuster';
 
@@ -184,12 +185,11 @@ export async function saveOfflineReading(
         ? runtimeEventContentDisplayText(prompt.prompt)
         : undefined;
     if (promptText) turns.push({ role: 'user', text: promptText });
-    const text = events
+    const text = withoutDiscardedText(events.map(({ event }) => event))
       .filter(
-        ({ event }) =>
-          event.method === 'content.text-delta' && event.turnId === id,
+        (event) => event.method === 'content.text-delta' && event.turnId === id,
       )
-      .map(({ event }) =>
+      .map((event) =>
         event.method === 'content.text-delta' ? event.delta : '',
       )
       .join('');

@@ -1,7 +1,8 @@
 import { errorMessage } from '../../utils/error-message.js';
 import {
   type ClaudeSdkTurnState,
-  unreadClaudeSteerTurnId,
+  claudeTurnStopRequested,
+  unreadClaudeSteer,
 } from './claude-sdk-turns.js';
 
 /**
@@ -34,34 +35,45 @@ export interface ClaudeForegroundToolCall {
   startedAtMs?: number;
   /** Started in the background, or moved there since. */
   backgrounded?: true;
+  registeredAsTask?: true;
 }
 
 export interface ClaudeSteerBackgroundState extends ClaudeSdkTurnState {
   stopping?: boolean;
   activeToolCalls?: Map<string, ClaudeForegroundToolCall>;
-  /** Tool calls with a move scheduled or in flight. */
+  activeTasks?: ReadonlyMap<string, { taskId: string; toolCallId: string }>;
+  /** Moves already scheduled, by steer, call and registration. */
   steerMoves?: Set<string>;
+  /**
+   * Calls Station moved, or is moving, to the background, by tool call id.
+   * Stopping their turn must end them too (see {@link stopWorkMovedForSteer}).
+   */
+  movedForSteer?: Map<string, { turnId: string }>;
   /** Claude refused to background work in this session (it is disabled). */
   steerMovesUnavailable?: true;
 }
 
 export interface ClaudeSteerBackgroundPorts {
   backgroundTasks?: (toolUseId: string) => Promise<boolean>;
+  stopTask: (taskId: string) => Promise<void>;
   onUnavailable: (reason: string) => void;
+  onStopFailed: (reason: string) => void;
 }
 
-function blocksUnreadSteer(
+/** Whether this call is what the steer `uuid` is still waiting on. */
+function blocksSteer(
   record: ClaudeSteerBackgroundState,
+  uuid: string,
   toolCallId: string,
 ): boolean {
   const call = record.activeToolCalls?.get(toolCallId);
-  const turnId = unreadClaudeSteerTurnId(record);
+  const steer = unreadClaudeSteer(record);
   return (
     !record.stopping &&
     !record.steerMovesUnavailable &&
-    turnId !== undefined &&
+    steer?.uuid === uuid &&
     call !== undefined &&
-    call.turnId === turnId &&
+    call.turnId === steer.turnId &&
     !call.backgrounded &&
     MOVABLE_TOOLS.has(call.toolName)
   );
@@ -71,46 +83,86 @@ function blocksUnreadSteer(
  * Schedules a move for every call an unread steer is waiting on. Called when
  * a steer is sent and after each engine message, so a call that starts while
  * the steer is still unread is covered too. Cheap when no steer is unread.
+ *
+ * Each steer asks for a call at most {@link MOVE_ATTEMPTS_MAX} times, and once
+ * more that often after Claude registers it as a task: a call that waited
+ * longer than the first round for an approval can be moved only then.
  */
 export function moveWorkForUnreadClaudeSteer(
   record: ClaudeSteerBackgroundState,
   ports: ClaudeSteerBackgroundPorts,
 ): void {
+  stopWorkMovedForSteer(record, ports);
   const { backgroundTasks } = ports;
-  if (!backgroundTasks || unreadClaudeSteerTurnId(record) === undefined) return;
+  const steer = unreadClaudeSteer(record);
+  if (!steer) {
+    record.steerMoves?.clear();
+    return;
+  }
+  if (!backgroundTasks) return;
   for (const [toolCallId, call] of record.activeToolCalls ?? []) {
-    if (!blocksUnreadSteer(record, toolCallId)) continue;
+    if (!blocksSteer(record, steer.uuid, toolCallId)) continue;
+    const key = JSON.stringify([
+      steer.uuid,
+      toolCallId,
+      call.registeredAsTask === true,
+    ]);
     record.steerMoves ??= new Set();
-    const moves = record.steerMoves;
-    if (moves.has(toolCallId)) continue;
-    moves.add(toolCallId);
+    if (record.steerMoves.has(key)) continue;
+    record.steerMoves.add(key);
     const attempt = async (attemptsLeft: number): Promise<void> => {
-      if (!blocksUnreadSteer(record, toolCallId)) {
-        moves.delete(toolCallId);
-        return;
-      }
+      if (!blocksSteer(record, steer.uuid, toolCallId)) return;
+      record.movedForSteer ??= new Map();
+      const moved = record.movedForSteer;
+      // Recorded before asking: a Stop can land while the answer is out.
+      moved.set(toolCallId, { turnId: steer.turnId });
       try {
         if (await backgroundTasks(toolCallId)) {
-          const moved = record.activeToolCalls?.get(toolCallId);
-          if (moved) moved.backgrounded = true;
-          moves.delete(toolCallId);
+          const movedCall = record.activeToolCalls?.get(toolCallId);
+          if (movedCall) movedCall.backgrounded = true;
+          stopWorkMovedForSteer(record, ports);
           return;
         }
+        moved.delete(toolCallId);
       } catch (error) {
-        moves.delete(toolCallId);
+        moved.delete(toolCallId);
         // A closing session rejects its control requests; that is not news.
         if (record.stopping || record.steerMovesUnavailable) return;
         record.steerMovesUnavailable = true;
         ports.onUnavailable(errorMessage(error));
         return;
       }
-      if (attemptsLeft <= 1) moves.delete(toolCallId);
-      else schedule(MOVE_RETRY_MS, attemptsLeft - 1);
+      if (attemptsLeft > 1) schedule(MOVE_RETRY_MS, attemptsLeft - 1);
     };
     const schedule = (delayMs: number, attemptsLeft: number) => {
       setTimeout(() => void attempt(attemptsLeft), delayMs).unref?.();
     };
     const ranForMs = Date.now() - (call.startedAtMs ?? Date.now());
     schedule(Math.max(0, STEER_GRACE_MS - ranForMs), MOVE_ATTEMPTS_MAX);
+  }
+}
+
+/**
+ * Ends the work Station moved to the background for a turn that was stopped.
+ * An interrupt spares background tasks (`perTaskStopAffordance`), but the
+ * person did not put this one there: without the move, Stop would have ended
+ * it. Called after the interrupt, when a move succeeds, and after each engine
+ * message, because the task's id can arrive after any of them.
+ */
+export function stopWorkMovedForSteer(
+  record: ClaudeSteerBackgroundState,
+  ports: Pick<ClaudeSteerBackgroundPorts, 'stopTask' | 'onStopFailed'>,
+): void {
+  if (!record.movedForSteer?.size || record.stopping) return;
+  for (const [toolCallId, { turnId }] of record.movedForSteer) {
+    if (!claudeTurnStopRequested(record, turnId)) continue;
+    const task = [...(record.activeTasks?.values() ?? [])].find(
+      (candidate) => candidate.toolCallId === toolCallId,
+    );
+    if (!task) continue;
+    record.movedForSteer.delete(toolCallId);
+    ports
+      .stopTask(task.taskId)
+      .catch((error: unknown) => ports.onStopFailed(errorMessage(error)));
   }
 }

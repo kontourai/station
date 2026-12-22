@@ -12,6 +12,7 @@ import {
 import {
   type ClaudeSteerBackgroundState,
   moveWorkForUnreadClaudeSteer,
+  stopWorkMovedForSteer,
 } from '../adapters/claude-steer-background.js';
 
 /** #6859: a steer reaches Claude while a command or subagent is running. */
@@ -31,8 +32,14 @@ function harness(backgroundTasks = vi.fn(async (_toolUseId: string) => true)) {
     lastSessionState: 'running',
   } as ClaudeMessageState & ClaudeSteerBackgroundState;
   const onUnavailable = vi.fn();
-  const move = () =>
-    moveWorkForUnreadClaudeSteer(record, { backgroundTasks, onUnavailable });
+  const stopTask = vi.fn(async (_taskId: string) => undefined);
+  const ports = {
+    backgroundTasks,
+    stopTask,
+    onUnavailable,
+    onStopFailed: vi.fn(),
+  };
+  const move = () => moveWorkForUnreadClaudeSteer(record, ports);
   /** One engine message, handled as the adapter handles it. */
   const receive = (message: Record<string, unknown>) => {
     mapClaudeSdkMessage({
@@ -56,7 +63,23 @@ function harness(backgroundTasks = vi.fn(async (_toolUseId: string) => true)) {
     record,
     backgroundTasks,
     onUnavailable,
+    stopTask,
     receive,
+    registered: (toolCallId: string) =>
+      receive({
+        type: 'system',
+        subtype: 'task_started',
+        task_id: `task-${toolCallId}`,
+        tool_use_id: toolCallId,
+        task_type: 'local_bash',
+        description: 'Tests',
+        is_backgrounded: false,
+      }),
+    /** What the adapter does once the engine confirmed its interrupt. */
+    stop: () => {
+      recordClaudeTurnStopRequested(record, TURN);
+      stopWorkMovedForSteer(record, ports);
+    },
     call: (id: string, name = 'Bash', input: Record<string, unknown> = {}) =>
       receive({
         type: 'assistant',
@@ -157,6 +180,71 @@ describe('#6859 moving work for an unread Claude steer', () => {
     never.steer();
     await pass(120_000);
     expect(never.backgroundTasks).toHaveBeenCalledTimes(15);
+    // Later messages do not start the count again.
+    for (let index = 0; index < 5; index += 1) {
+      never.call(`read-${index}`, 'Read');
+      await pass(30_000);
+    }
+    expect(never.backgroundTasks).toHaveBeenCalledTimes(15);
+    // Being registered as a task is new evidence: one more bounded round.
+    never.registered('never-registers');
+    await pass(120_000);
+    expect(never.backgroundTasks).toHaveBeenCalledTimes(30);
+  });
+
+  test('Stop ends work that was moved, or is being moved, for a steer', async () => {
+    const moved = harness();
+    moved.call('tests');
+    moved.registered('tests');
+    moved.steer();
+    await pass(3_100);
+    expect(moved.stopTask).not.toHaveBeenCalled();
+    moved.stop();
+    expect(moved.stopTask.mock.calls).toEqual([['task-tests']]);
+
+    let answer = (_moved: boolean) => {};
+    const racing = harness(
+      vi.fn(
+        (_toolUseId: string) =>
+          new Promise<boolean>((resolve) => {
+            answer = resolve;
+          }),
+      ),
+    );
+    racing.call('tests');
+    racing.steer();
+    await pass(3_100);
+    racing.stop();
+    answer(true);
+    await pass(0);
+    // Its task id arrives last of all.
+    racing.registered('tests');
+    expect(racing.stopTask.mock.calls).toEqual([['task-tests']]);
+  });
+
+  test('Stop leaves work Claude or the person put in the background', async () => {
+    const h = harness();
+    h.call('server', 'Bash', { run_in_background: true });
+    h.registered('server');
+    h.steer();
+    await pass(10_000);
+    h.stop();
+    expect(h.stopTask).not.toHaveBeenCalled();
+  });
+
+  test('without lifecycle messages, a steer stays unread until the last parallel call reports', async () => {
+    const h = harness();
+    h.record.sdkTurns!.lifecycleMessages = false;
+    h.call('quick');
+    h.call('slow');
+    h.steer();
+    h.result('quick');
+    await pass(3_100);
+    expect(h.backgroundTasks.mock.calls).toEqual([['slow']]);
+    h.result('slow');
+    h.call('next');
+    await pass(60_000);
+    expect(h.backgroundTasks).toHaveBeenCalledTimes(1);
   });
 
   test('a stopped turn, an ended turn and a closing session move nothing', async () => {

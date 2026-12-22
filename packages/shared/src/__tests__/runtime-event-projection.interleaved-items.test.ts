@@ -96,8 +96,8 @@ describe('text and reasoning from items streaming at once', () => {
 });
 
 describe('#6860 text the engine took back', () => {
-  const discard = (itemId: string, length: number) =>
-    ev({ method: 'content.text-discarded', itemId, length });
+  const discard = (itemId: string) =>
+    ev({ method: 'content.text-discarded', itemId });
 
   it('drops the abandoned text around reasoning written since', () => {
     expect(
@@ -106,7 +106,7 @@ describe('#6860 text the engine took back', () => {
         text('m1', 'Kept. '),
         text('m2', 'HALF'),
         reasoning('r1', 'Again.'),
-        discard('m2', 4),
+        discard('m2'),
         text('m3', 'Whole.'),
         done('Kept. Whole.'),
       ]),
@@ -117,13 +117,12 @@ describe('#6860 text the engine took back', () => {
     ]);
   });
 
-  it('never reaches text before a tool row', () => {
+  it('takes nothing else when the abandoned text is not in the window', () => {
     const parts = assistantParts([
       start(),
       text('m1', 'Before.'),
       ev({ method: 'tool.started', toolCallId: 't', toolName: 'Bash' }),
-      text('m2', 'HALF'),
-      discard('m2', 400),
+      discard('m2'),
       done('Before.'),
     ]);
     expect(parts?.filter((part) => part.type === 'text')).toEqual([

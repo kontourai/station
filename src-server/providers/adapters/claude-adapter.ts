@@ -317,7 +317,11 @@ import {
   sweepStaleSkillOverlays,
 } from './claude-skills-overlay.js';
 import { resolveClaudeStationDocs } from './claude-station-docs.js';
-import { moveWorkForUnreadClaudeSteer } from './claude-steer-background.js';
+import {
+  type ClaudeSteerBackgroundPorts,
+  moveWorkForUnreadClaudeSteer,
+  stopWorkMovedForSteer,
+} from './claude-steer-background.js';
 import { applyEngineProxyAuthPrerequisite } from './engine-proxy-auth-prerequisite.js';
 import {
   EngineWorkloadNotices,
@@ -3943,6 +3947,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     // confirms what happened; a second Stop must not clear the first one's
     // still-pending receipt either.
     await record.query.interrupt();
+    stopWorkMovedForSteer(record, this.steerBackgroundPorts(record));
     // #3071: the SDK can ask for one more permission while that interrupt is
     // in flight. Whatever was raised in the gap is settled before the abort
     // by the same rule as above, a subagent's included: every reader of the
@@ -6361,17 +6366,32 @@ export class ClaudeAdapter implements ProviderAdapterShape {
 
   /** #6859: see `claude-steer-background.ts`. */
   private moveWorkForUnreadSteer(record: ClaudeSessionRecord): void {
+    moveWorkForUnreadClaudeSteer(record, this.steerBackgroundPorts(record));
+  }
+
+  private steerBackgroundPorts(
+    record: ClaudeSessionRecord,
+  ): ClaudeSteerBackgroundPorts {
     const { query } = record;
-    moveWorkForUnreadClaudeSteer(record, {
+    const { threadId } = record.session;
+    const warn = (message: string, reason: string) =>
+      (this.options.logger ?? console).warn?.(message, { threadId, reason });
+    return {
       ...(typeof query.backgroundTasks === 'function'
         ? { backgroundTasks: (id: string) => query.backgroundTasks(id) }
         : {}),
+      stopTask: (taskId) => query.stopTask(taskId),
       onUnavailable: (reason) =>
-        (this.options.logger ?? console).warn?.(
+        warn(
           'Claude cannot move running work to the background; a steer waits for it to finish',
-          { threadId: record.session.threadId, reason },
+          reason,
         ),
-    });
+      onStopFailed: (reason) =>
+        warn(
+          'Work Station had moved to the background could not be stopped with its turn',
+          reason,
+        ),
+    };
   }
 
   private publish(incoming: CanonicalRuntimeEvent): void {

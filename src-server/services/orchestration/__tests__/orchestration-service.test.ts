@@ -29984,6 +29984,7 @@ describe('OrchestrationService', () => {
       'turn.aborted': 'fold',
       'runtime.error': 'fold',
       'content.text-delta': 'non-fold',
+      'content.text-discarded': 'non-fold',
       'content.reasoning-delta': 'non-fold',
       'content.host-images': 'non-fold',
       'tool.started': 'non-fold',

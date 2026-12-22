@@ -725,6 +725,8 @@ export function mapClaudeSdkMessage({
     const toolName = claudeTaskToolName(message);
     if (message.is_backgrounded === true)
       markClaudeToolCallBackgrounded(record, toolCallId);
+    const startedCall = record.activeToolCalls?.get(toolCallId);
+    if (startedCall) startedCall.registeredAsTask = true;
     if (!record.activeTasks) {
       record.activeTasks = new Map();
     }
@@ -1406,7 +1408,6 @@ export function mapClaudeSdkMessage({
       const toolCallId = toolResult.tool_use_id;
       if (typeof toolCallId !== 'string') continue;
       const tracked = record.activeToolCalls?.get(toolCallId);
-      if (tracked) observeClaudeToolRoundBoundary(record);
       // station#1569 (item 1): an id the session-end settle already moved to
       // `settledToolCalls` is not an untracked id. It is a call Station told
       // the reader it had no answer for, and this is the answer arriving late
@@ -1423,6 +1424,11 @@ export function mapClaudeSdkMessage({
       const toolName = entry.toolName;
       if (tracked) {
         record.activeToolCalls?.delete(toolCallId);
+        // Parallel calls report one by one; the round ends with the last.
+        const roundOpen = [...(record.activeToolCalls?.values() ?? [])].some(
+          (call) => call.turnId === tracked.turnId && !call.backgrounded,
+        );
+        if (!roundOpen) observeClaudeToolRoundBoundary(record);
       } else {
         record.settledToolCalls?.delete(toolCallId);
         logInfo?.('Claude tool result arrived after the session-end settle', {
@@ -1514,6 +1520,8 @@ interface ClaudeActiveToolCall {
   /** #6859: when the call was seen, and whether it blocks its turn. */
   startedAtMs?: number;
   backgrounded?: true;
+  /** Claude registered it as a task, so it can be moved now. */
+  registeredAsTask?: true;
   /**
    * station#1558 (fix round, H1): a terminal `tool.completed` has already
    * been published for this call id by a path that does NOT remove the entry
