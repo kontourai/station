@@ -373,12 +373,19 @@ describe('#6854 compressed Codex rollouts', () => {
         })(),
       ]);
     };
+    // Whole milliseconds: a finer time would not survive being set again.
+    const modified = new Date('2026-12-01T00:00:00.000Z');
     writeFileSync(path, pack('short\n'));
+    utimesSync(path, modified, modified);
     const before = realFs.statSync(path);
     expect((await readCompressedWindow(path, 0, 100)).size).toBe(6);
     writeFileSync(path, pack('short\nand more\n'));
-    utimesSync(path, before.atime, before.mtime);
-    expect(realFs.statSync(path).size).toBe(before.size);
+    utimesSync(path, modified, modified);
+    expect(realFs.statSync(path)).toMatchObject({
+      size: before.size,
+      mtimeMs: before.mtimeMs,
+      ino: before.ino,
+    });
     expect((await readCompressedWindow(path, 6, 100)).content.toString()).toBe(
       'and more\n',
     );
