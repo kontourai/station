@@ -3462,7 +3462,8 @@ describe('CI verification workflow contracts', () => {
     );
     // tsc's verdict is OS-independent and ci:fast's typecheck aggregate owns
     // it; repeating it here only lengthened the required check. The policy
-    // gate above stays: it is the only Windows run of the policy scripts.
+    // gate above stays: it is the only Windows run of the policy scripts. It
+    // and the ratchets run when those scripts can have changed.
     const windowsRuns = document.jobs['windows-pr-portable'].steps.map((step) =>
       String(step.run ?? ''),
     );
@@ -3470,6 +3471,14 @@ describe('CI verification workflow contracts', () => {
     expect(windows).toContain(
       'run: npm run gate:naming && npm run gate:ui-contracts',
     );
+    const gateSteps = document.jobs['windows-pr-portable'].steps.filter(
+      (step) => /verification:policy:gate|gate:naming/.test(String(step.run)),
+    ) as Array<{ if?: string }>;
+    expect(gateSteps).toHaveLength(2);
+    for (const step of gateSteps)
+      expect(step.if).toMatch(
+        / && steps\.gate_relevance\.outputs\.relevant != 'false'$/,
+      );
     // The cargo compile is skipped only on an exact base-controlled `false`.
     // The shared readiness and arming guard controls PR admission.
     // Merge groups always run the floor (see the ready-gating suite).

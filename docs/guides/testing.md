@@ -2312,8 +2312,9 @@ fork PR the artifact is produced by the fork's code. A capture that did not
 complete is reported separately and must not be re-baselined. On a composed PR, `scripts/gallery-pr-selection.mjs` selects the union
 of screens loading the changed UI components, runtime TypeScript helpers and styles using the
 `gate:for` import graph. Capture, comparison and product assertions share
-the selection. Shell, unmapped, deleted or other Gallery inputs, an empty
-selection, a failed selector and the `full-checks` label use all screens.
+the selection. Shell, unmapped, deleted or other Gallery inputs and an empty
+selection capture nothing on the PR; Nightly covers them. The `full-checks`
+label, or a selector that fails, uses all screens.
 Attribution requires the exact requested set of screens and their capture
 records, including on a targeted run. Nightly captures all screens. A computed
 import the graph cannot follow can leave an affected screen out until Nightly.
@@ -3399,8 +3400,8 @@ was checked on one such macOS profile. Other developer, Windows and macOS
 profiles are unverified without those prerequisites. There is no automatic
 installer, profile-wide bootstrap change, silent skip or portability claim.
 
-Ordinary CI runs on Blacksmith's runners, with
-[one setting to return to GitHub's](private-runner-partition.md#blacksmith-and-the-switch-back-to-github).
+Ordinary CI runs on GitHub's runners, with
+[one setting to use a paid provider](private-runner-partition.md#choosing-who-runs-ci).
 npm publishing, attestation and the secret scan stay on GitHub-hosted images. A
 private native Windows host remains for the hardware-reference
 performance lane, the Windows Vitest

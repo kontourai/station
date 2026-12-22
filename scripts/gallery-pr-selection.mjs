@@ -33,9 +33,12 @@ if (invokedDirectly(import.meta.url)) {
   if (!/^[0-9a-f]{40}$/.test(base))
     throw new Error('Expected the composed base SHA');
   const screens = selectGalleryScreens(changedPathsSince(base));
-  if (screens) console.log(screens.join(','));
-  else
+  // The workflow captures nothing for `defer`: Nightly covers it, or the
+  // full-checks label asks for every screen. A crash prints neither, and the
+  // workflow then captures everything.
+  console.log(screens ? screens.join(',') : 'defer');
+  if (!screens)
     console.error(
-      'Full Gallery required: the changed inputs do not map to a strict screen subset.',
+      'The changed inputs do not map to a strict screen subset, so this pull request defers its Gallery to Nightly.',
     );
 }
