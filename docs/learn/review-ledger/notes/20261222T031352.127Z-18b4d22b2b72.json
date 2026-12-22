@@ -1,0 +1,17 @@
+{
+  "revision": "8ebd1687504915c913aa1764d9ff3e3abfcdb655",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Checked against turn-completion-notifications.ts: only the peer task notice lost its Station Fleet preview check; this page's toast, swipe, delivery and native status claims do not mention that preview and remain accurate.","inputs":["docs/design/notification-delivery.md","src-server/services/orchestration/turn-completion-notifications.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The only change in its cited input is a Settings catalog test fixture that now lists two graduated catalog entries; the desktop build steps are unaffected.","inputs":["docs/guides/desktop-build.md","src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked against session-project-activity.ts: the person-facing Session reads lost their preview gate; this page describes the agent-only Station Control tools and the Station tools in chats preview, which are unchanged.","inputs":["docs/guides/self-configuring-agent.md","src-server/routes/orchestration/session-project-activity.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The only change in its cited input is a test fixture dropping a removed previewEnabled member from a remote task service stub; the durability profile contract is unchanged.","inputs":["docs/reference/contracts.md","src-server/providers/__tests__/engine-durability-profile.test.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked against the regenerated settings-registry.json: two rows were added (plugin-tool-gateway and storage-size-samples); the page describes the route and generation process, which are unchanged.","inputs":["docs/reference/settings-deep-links.md","src-server/generated/settings-registry.json"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked against StationConfigSection.tsx: the change adds servedStationSettingKeys and two keys outside the telemetry section; the telemetry section keys and behavior are unchanged.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/settings/StationConfigSection.tsx"]}
+  ]
+}
