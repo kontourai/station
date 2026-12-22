@@ -8507,11 +8507,13 @@ export class EventStore extends SessionListingReader {
     const payload = omitTranscriptBodies
       ? "CASE WHEN json_valid(payload) THEN json_remove(payload, '$.prompt', '$.attachments', '$.outputText', '$.delta') ELSE payload END"
       : 'payload';
+    // `+sequence` sorts the named rows instead of walking the thread's whole
+    // history in order. Not INDEXED BY: this also reads the archive database.
     const rows = this.retention.read(threadId, (db) =>
       (db === this.db ? this.cachedStatement.bind(this) : db.prepare.bind(db))(
         `SELECT ${payload} AS payload, observed_at FROM orchestration_events WHERE thread_id = ?
        ${methods ? `AND (method IN (${methods.map(() => '?').join(', ')}) ${includeLatest ? 'OR sequence = (SELECT MAX(sequence) FROM orchestration_events WHERE thread_id = ?)' : ''})` : ''}
-       ORDER BY sequence ASC`,
+       ORDER BY ${methods && !includeLatest ? '+sequence' : 'sequence'} ASC`,
       ).all(
         threadId,
         ...(methods ?? []),
@@ -11550,7 +11552,7 @@ export class EventStore extends SessionListingReader {
         `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
            FROM orchestration_events
            WHERE thread_id = ? AND method IN (${placeholders})
-           ORDER BY sequence ASC`,
+           ORDER BY +sequence ASC`,
       )
       .all(threadId, ...methods)
       .map((row) => this.mapEventRow(row));

@@ -93,3 +93,22 @@ test('opening a store looks up a projectless chat by method, not by walking its 
   expect(plans).toHaveLength(1);
   expect(plans[0]).toContain('(thread_id=? AND method=?');
 });
+
+test('named event reads seek their methods and keep history order', () => {
+  const methods = ['turn.completed', 'session.started', 'turn.started'];
+  const order = ['session.started', 'turn.started', 'turn.completed'];
+  const payloadPlans = eventReadPlans(() => {
+    expect(
+      store.listEventPayloads(THREAD, methods).map((event) => event.method),
+    ).toEqual(order);
+  }, /AS payload, observed_at FROM orchestration_events/);
+  const eventPlans = eventReadPlans(() => {
+    expect(
+      store.listEventsByMethods(THREAD, methods).map((event) => event.method),
+    ).toEqual(order);
+  }, /SELECT id, provider, thread_id[\s\S]*method IN/);
+  for (const plans of [payloadPlans, eventPlans]) {
+    expect(plans).toHaveLength(1);
+    expect(plans[0]).toContain('(thread_id=? AND method=?');
+  }
+});
