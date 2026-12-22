@@ -121,13 +121,13 @@ async function createSchemaHome(prefix: string): Promise<string> {
  * Save `codexBoundTools` as the operator would, before a runtime starts, so
  * the write is not a mid-test config change the runtime reloads from disk.
  */
-function saveCodexBoundToolsSetting(home: string): void {
-  const path = join(home, 'config', 'app.json');
-  const current = existsSync(path)
-    ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>)
-    : {};
-  mkdirSync(join(home, 'config'), { recursive: true });
-  writeFileSync(path, JSON.stringify({ ...current, codexBoundTools: true }));
+async function saveCodexBoundToolsSetting(home: string): Promise<void> {
+  const loader = new ConfigLoader({ projectHomeDir: home, watchFiles: false });
+  try {
+    await loader.updateAppConfig({ codexBoundTools: true });
+  } finally {
+    loader.dispose();
+  }
 }
 
 const routeMocks = vi.hoisted(() => {
@@ -656,7 +656,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     await runtime.shutdown();
     // Off by default; the setting that replaced the preview turns it on for
     // Sessions started after it is saved.
-    saveCodexBoundToolsSetting(home);
+    await saveCodexBoundToolsSetting(home);
     runtime = new StationRuntime({
       projectHomeDir: home,
       port: TEST_PORT,
@@ -707,7 +707,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     );
     process.env[hostedRegistryFileEnv] = registryPath;
     // A hosted runtime never offers the bound channel, whatever the setting.
-    saveCodexBoundToolsSetting(home);
+    await saveCodexBoundToolsSetting(home);
     runtime = new StationRuntime({
       projectHomeDir: home,
       port: TEST_PORT,
@@ -913,7 +913,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         },
       }),
     );
-    saveCodexBoundToolsSetting(home);
+    await saveCodexBoundToolsSetting(home);
     routeMocks.armRoutesConfigured();
     runtime = new StationRuntime({
       projectHomeDir: home,
