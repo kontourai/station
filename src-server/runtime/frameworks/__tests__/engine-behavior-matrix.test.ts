@@ -600,3 +600,39 @@ matrix(
     expect(JSON.stringify(next.calls[0]?.prompt)).toContain(steer);
   },
 );
+
+matrix(
+  'after a turn with 12 tool calls, the next prompt has each call once and still has the question (#6883)',
+  async (engine) => {
+    const storage = await conversationStore('station-matrix-step-records-');
+    const first = scriptedModel({ toolSteps: 12 });
+    const writer = await agentFor(engine, first.model, {
+      memoryAdapter: storage,
+      maxSteps: 20,
+      tools: [probe()],
+      hooks: { beforeToolCall: async () => true },
+    });
+    const turn1 = await writer.streamText('THE_FIRST_QUESTION', turn);
+    await drain(turn1);
+    await turn1.text;
+    expect(first.calls).toHaveLength(13);
+
+    const { model, calls } = scriptedModel();
+    const reader = await agentFor(engine, model, { memoryAdapter: storage });
+    const turn2 = await reader.streamText('NEXT_QUESTION', turn);
+    await drain(turn2);
+    await turn2.text;
+    const prompt = calls[0]?.prompt ?? [];
+    const callIds = prompt.flatMap((message) =>
+      Array.isArray(message.content)
+        ? message.content.flatMap((part) =>
+            part.type === 'tool-call' ? [part.toolCallId] : [],
+          )
+        : [],
+    );
+    expect(callIds).toEqual(
+      Array.from({ length: 12 }, (_, index) => `first-${index}`),
+    );
+    expect(JSON.stringify(prompt)).toContain('THE_FIRST_QUESTION');
+  },
+);

@@ -3,6 +3,7 @@
  */
 
 import type { EventEmitter } from 'node:events';
+import { latestMessageVersions } from '../../adapters/file/memory-adapter-prompt-view.js';
 import { SSE_KEEPALIVE_INTERVAL_MS } from '../../constants.js';
 import { errorMessage } from '../schemas/schemas.js';
 import { getCachedUser } from '../system/auth.js';
@@ -241,7 +242,8 @@ export function createMonitoringRoutes(deps: MonitoringDeps) {
                   conv.userId,
                   conv.id,
                 );
-                totalMessages += messages.length;
+                // #6883: messages, not step records of one message.
+                totalMessages += latestMessageVersions(messages).length;
               }
               stats = {
                 conversationCount: conversations.length,

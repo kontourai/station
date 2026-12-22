@@ -93,6 +93,44 @@ export function isContentlessAssistantMessage(message: unknown): boolean {
   });
 }
 
+/**
+ * #6883: one stored message per id, as its last stored version, at that
+ * version's position.
+ *
+ * Outside a durable turn an engine writes the response at each step under
+ * the turn's one message id, and the file store appends every write, so a
+ * long tool turn is stored as one record per step. Read back as is, each
+ * step became its own message: the model saw every tool call once per later
+ * step, and a history limit counted records, so a 12-call turn filled the
+ * window and pushed the question out.
+ *
+ * The last version takes the last position. A mid-turn steer is stored
+ * between two step records of the response that answered it, so this keeps
+ * the steer ahead of that response; the first position would put the steer
+ * after its own answer, where the model reads it as unanswered. A record
+ * with no id, or an empty one, is never merged.
+ */
+export function latestMessageVersions<T>(messages: T[]): T[] {
+  const idOf = (message: T) => {
+    const id =
+      message && typeof message === 'object'
+        ? (message as { id?: unknown }).id
+        : undefined;
+    return typeof id === 'string' && id !== '' ? id : undefined;
+  };
+  const last = new Map<string, number>();
+  messages.forEach((message, index) => {
+    const id = idOf(message);
+    if (id !== undefined) last.set(id, index);
+  });
+  if (last.size === messages.filter((m) => idOf(m) !== undefined).length)
+    return messages;
+  return messages.filter((message, index) => {
+    const id = idOf(message);
+    return id === undefined || last.get(id) === index;
+  });
+}
+
 /** Filters `[CHAT_ERROR]` marker messages out of a message list. */
 export function excludeChatErrorMarkers<T>(messages: T[]): T[] {
   return messages.filter((message) => !isChatErrorMarkerMessage(message));
@@ -154,8 +192,22 @@ export function createPromptOnlyMemoryView(
             nativeMemory.currentSessionId === args[1]
           )
             return nativeMemory.read(target, ...args);
-          const messages = await target.getMessages(...args);
-          return excludeChatErrorMarkers(messages);
+          // #6883: the limit counts messages, so it applies after records
+          // of one message are merged.
+          const [userId, conversationId, options, context] = args;
+          const messages = excludeChatErrorMarkers(
+            latestMessageVersions(
+              await target.getMessages(
+                userId,
+                conversationId,
+                options ? { ...options, limit: undefined } : options,
+                context,
+              ),
+            ),
+          );
+          return options?.limit && messages.length > options.limit
+            ? messages.slice(-options.limit)
+            : messages;
         };
       }
       // Bind to `target` (the real adapter), never to the proxy, so
