@@ -1,0 +1,13 @@
+{
+  "revision": "ff9f31107f4450f57fbb106ae3660d21098698bb",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"One entry extended: the detail footer slot now names the test for a Save bar that wraps. No surface, strategy or rule changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"One entry extended: the detail footer slot now names the test for a Save bar that wraps. No surface, strategy or rule changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"One entry extended: the detail footer slot now names the test for a Save bar that wraps. No surface, strategy or rule changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"One entry extended: the detail footer slot now names the test for a Save bar that wraps. No surface, strategy or rule changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}
