@@ -1,0 +1,29 @@
+{
+  "revision": "ee565024963b21d1dbe49ca6f6b70c7cafe468e3",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Added the nightly Gallery split and checked each statement against nightly-gallery.yml, scripts/gallery-shards.mjs and its tests, main-health.yml and usability-feedback.mjs: stages, shard size, no-verdict and failed-screen outcomes, artifact name and layout, re-runs, the per-shard diagnostics file and the recorded processor. The 51 to 58 minute timings come from hosted runs of the unsplit job.","inputs":["docs/guides/testing.md",".github/workflows/nightly-gallery.yml","scripts/__tests__/ci-workflow-contract.test.ts","scripts/vitest-resource-manifest.mjs","scripts/gallery-shards.mjs","scripts/__tests__/gallery-shards.test.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Only the nightly Gallery section and the asset-diagnostics file name changed. Searched the citing pages for the nightly Gallery's jobs, artifact and diagnostics file; none describes them.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Only the nightly Gallery section and the asset-diagnostics file name changed. Searched the citing pages for the nightly Gallery's jobs, artifact and diagnostics file; none describes them.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Only the nightly Gallery section and the asset-diagnostics file name changed. Searched the citing pages for the nightly Gallery's jobs, artifact and diagnostics file; none describes them.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Only the nightly Gallery section and the asset-diagnostics file name changed. Searched the citing pages for the nightly Gallery's jobs, artifact and diagnostics file; none describes them.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Only the nightly Gallery section and the asset-diagnostics file name changed. Searched the citing pages for the nightly Gallery's jobs, artifact and diagnostics file; none describes them.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Only the nightly Gallery section and the asset-diagnostics file name changed. Searched the citing pages for the nightly Gallery's jobs, artifact and diagnostics file; none describes them.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Only the nightly Gallery section and the asset-diagnostics file name changed. Searched the citing pages for the nightly Gallery's jobs, artifact and diagnostics file; none describes them.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Only the nightly Gallery section and the asset-diagnostics file name changed. Searched the citing pages for the nightly Gallery's jobs, artifact and diagnostics file; none describes them.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Adds one classification entry for the new shard test; the citing pages describe the classification rule, which is unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Adds one classification entry for the new shard test; the citing pages describe the classification rule, which is unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"Adds one classification entry for the new shard test; the citing pages describe the classification rule, which is unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}
