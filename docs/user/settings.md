@@ -712,9 +712,9 @@ them, and a hosted Station does not show them. These have their own sections:
 Where graduating would quietly turn back on something a saved "off" was
 holding back, the Station keeps it off once instead: Wi-Fi connections stay
 closed, an Installation analytics enrollment stops sharing, saved provider
-fallbacks are cleared, Orbit routines are paused, saved automatic compaction
-is turned off, followed plugin updates are pinned, and Private memory keeps
-its brief out of new chats. A saved "off" for a preview that only worked
+fallbacks are cleared, Orbit routines are paused, Work map stops its alerts
+and daily summary, saved automatic compaction is turned off, followed plugin
+updates are pinned, and Private memory keeps its brief out of new chats. A saved "off" for a preview that only worked
 beside another (Project supervision, Pull request head review, Settle when
 merged, new issue and pull request triggers, Automation steps) keeps that
 other setting off until you turn it on.

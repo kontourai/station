@@ -159,7 +159,7 @@ preview" outcomes are superseded.
 | `usage-views` | Usage views | Engines | Graduated. |
 | `visual-assistance` | Visual assistance | Chat | Graduated. |
 | `walkthroughs` | Walkthroughs | Chat | Graduated. |
-| `work-follow-up` | Work map | Projects | Graduated. |
+| `work-follow-up` | Work map | Projects | Graduated. A saved "off" turns its alerts and daily summary off once. |
 | `notification-inbox` | Notification inbox | Chat | Graduated. |
 | `paired-station-chats` | Paired Station chats | Chat | Graduated. |
 | `settings-overview` | Settings overview | Chat | Graduated. |
