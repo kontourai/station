@@ -29,14 +29,6 @@ export type AgentProfileCapability =
   (typeof AGENT_PROFILE_CAPABILITIES)[number];
 
 /**
- * Shared wire projection returned by the enriched Agent catalog.
- *
- * Capability identity (`engineId`) is deliberately distinct from the
- * navigable connection identity carried by `execution.agentConnectionId`.
- * Keeping this shape in contracts prevents API, SDK, and UI consumers from
- * silently widening one namespace into the other.
- */
-/**
  * Why Station refuses every model on an Agent's saved shared Task list. A code
  * only: it never names a connection, an address or an account.
  */
@@ -57,13 +49,23 @@ export type AgentSharedRequestsIssue =
   | 'provider-capability'
   /** Not Ollama's standard local address. */
   | 'provider-address'
-  /** Has settings shared requests do not accept, or could not be read. */
+  /** Has settings shared requests do not accept. */
   | 'provider-settings'
-  /** Not the name of an installed local model, such as a cloud model. */
+  /** A cloud model, a malformed name or an empty list. */
   | 'model-name'
   /** The connection's default is a different model. */
-  | 'default-model';
+  | 'default-model'
+  /** The saved connections could not be read, so nothing is known. */
+  | 'provider-unreadable';
 
+/**
+ * Shared wire projection returned by the enriched Agent catalog.
+ *
+ * Capability identity (`engineId`) is deliberately distinct from the
+ * navigable connection identity carried by `execution.agentConnectionId`.
+ * Keeping this shape in contracts prevents API, SDK, and UI consumers from
+ * silently widening one namespace into the other.
+ */
 export interface EnrichedAgentProjection {
   slug: AgentId;
   name: string;
@@ -88,6 +90,13 @@ export interface EnrichedAgentProjection {
    */
   stationTools?: AgentStationToolsConfig;
   execution?: AgentExecutionConfig;
+  /**
+   * Set when no model on `execution.sharedTurns` can serve a shared Task.
+   * Absent is not "ready": installed models, audience and approvals are
+   * checked when a request is made. Kept out of `execution`, which an editor
+   * sends back to prove it reviewed the stored settings.
+   */
+  sharedRequestsIssue?: AgentSharedRequestsIssue;
   delegation?: AgentDelegationPolicy;
   /**
    * Built-in and Agent-configured delegated-child denials. Detail reads only;

@@ -659,6 +659,26 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
     }
   });
 
+  test('only the operator is told why an admitted Agent’s shared requests can’t run', async () => {
+    const { base, configLoader } = await setup();
+    await configLoader.updateAgent('concierge', {
+      execution: {
+        modelConnectionId: 'removed',
+        sharedTurns: {
+          version: 'station.agent-shared-turns/v1',
+          mode: 'model-only',
+          allowedModelIds: ['writer:7b'],
+        },
+      },
+    });
+    const operator = await asOperator(base, '/api/agents/concierge');
+    expect(operator.body.data.sharedRequestsIssue).toBe('provider-missing');
+    const listed = await asAccount(base, '/api/agents');
+    expect(listed.body.data).toEqual([memberConcierge]);
+    const detail = await asAccount(base, '/api/agents/concierge');
+    expect(detail.body.data).toEqual(memberConcierge);
+  });
+
   test('a member’s account request reads an admitted Agent; every other slug is the uniform not-found', async () => {
     const { base } = await setup();
     const detail = await asAccount(base, '/api/agents/concierge');

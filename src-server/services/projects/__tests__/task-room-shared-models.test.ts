@@ -120,6 +120,63 @@ const cases: Case[] = [
     issue: 'model-name',
   },
   { name: 'an empty list', models: [], issue: 'model-name' },
+  {
+    name: 'engine options',
+    execution: { ...execution, runtimeOptions: { effort: 'high' } },
+    issue: 'agent-options',
+  },
+  {
+    name: 'malformed text in the instructions',
+    agent: { prompt: 'Answer \ud800' },
+    issue: 'instructions',
+  },
+  {
+    name: 'a connection id with a space',
+    execution: { modelConnectionId: ' local' },
+    issue: 'provider-missing',
+  },
+  {
+    name: 'a cloud model, then one the default rules out',
+    connection: { config: { defaultModel: 'editor:7b' } },
+    models: ['writer:cloud', model],
+    issue: 'default-model',
+  },
+  {
+    name: 'the same two in the other order',
+    connection: { config: { defaultModel: 'editor:7b' } },
+    models: [model, 'writer:cloud'],
+    issue: 'default-model',
+  },
+  // When several things are wrong, name the one to fix first.
+  {
+    name: 'an external engine with model options',
+    execution: {
+      ...execution,
+      agentConnectionId: engineConnectionId('codex'),
+      modelOptions: { temperature: 0.9 },
+    },
+    issue: 'engine',
+  },
+  {
+    name: 'model options and blank instructions',
+    agent: { prompt: '' },
+    execution: { ...execution, modelOptions: { temperature: 0.9 } },
+    issue: 'agent-options',
+  },
+  {
+    name: 'blank instructions and a deleted connection',
+    agent: { prompt: '' },
+    rows: [],
+    issue: 'instructions',
+  },
+  {
+    name: 'a connection that is off at another address',
+    connection: {
+      enabled: false,
+      config: { baseUrl: 'http://localhost:12345' },
+    },
+    issue: 'provider-off',
+  },
 ];
 
 test.each(cases)('$name: $issue', (entry) => {
@@ -137,11 +194,9 @@ test.each(cases)('$name: $issue', (entry) => {
       },
     },
   };
-  const providers = {
-    listProviderConnections: () =>
-      entry.rows ?? [{ ...row, ...entry.connection }],
-  };
-  expect(sharedRequestsIssue(providers, spec) ?? null).toBe(entry.issue);
+  const rows = entry.rows ?? [{ ...row, ...entry.connection }];
+  const providers = { listProviderConnections: () => rows };
+  expect(sharedRequestsIssue(rows, spec) ?? null).toBe(entry.issue);
   // What the operator is told and what a request gets are the same answer.
   expect(sharedModelProvider(providers, spec, models) !== undefined).toBe(
     entry.issue === null,
@@ -149,11 +204,8 @@ test.each(cases)('$name: $issue', (entry) => {
 });
 
 test('one working model means the list has no issue, while a request for the other is still refused', () => {
-  const providers = {
-    listProviderConnections: () => [
-      { ...row, config: { defaultModel: model } },
-    ],
-  };
+  const rows = [{ ...row, config: { defaultModel: model } }];
+  const providers = { listProviderConnections: () => rows };
   const spec: AgentSpec = {
     name: 'Writer',
     prompt: 'Answer briefly.',
@@ -166,7 +218,7 @@ test('one working model means the list has no issue, while a request for the oth
       },
     },
   };
-  expect(sharedRequestsIssue(providers, spec)).toBeUndefined();
+  expect(sharedRequestsIssue(rows, spec)).toBeUndefined();
   expect(sharedModelProvider(providers, spec, [model])).toBeDefined();
   expect(sharedModelProvider(providers, spec, ['editor:7b'])).toBeUndefined();
   // Saving both at once stays refused, as before.
@@ -175,11 +227,21 @@ test('one working model means the list has no issue, while a request for the oth
   ).toBeUndefined();
 });
 
-test('an Agent without a saved list has no issue to report', () => {
+test('unreadable connections are reported as unknown, only for an Agent with a saved list', () => {
+  const personal: AgentSpec = { name: 'Writer', prompt: 'Answer briefly.' };
+  expect(sharedRequestsIssue([], personal)).toBeUndefined();
+  expect(sharedRequestsIssue(null, personal)).toBeUndefined();
   expect(
-    sharedRequestsIssue(
-      { listProviderConnections: () => [] },
-      { name: 'Writer', prompt: 'Answer briefly.' },
-    ),
-  ).toBeUndefined();
+    sharedRequestsIssue(null, {
+      ...personal,
+      execution: {
+        ...execution,
+        sharedTurns: {
+          version: 'station.agent-shared-turns/v1',
+          mode: 'model-only',
+          allowedModelIds: [model],
+        },
+      },
+    }),
+  ).toBe('provider-unreadable');
 });

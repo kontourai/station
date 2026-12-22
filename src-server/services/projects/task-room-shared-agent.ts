@@ -54,6 +54,10 @@ const localOllama = z
   })
   .strict();
 
+type SavedConnection = ReturnType<
+  IStorageAdapter['listProviderConnections']
+>[number];
+
 type SharedModelDecision =
   | { provider: z.infer<typeof localOllama>; refusal?: undefined }
   | { provider?: undefined; refusal: AgentSharedRequestsIssue };
@@ -107,9 +111,7 @@ function decideSharedModels(
 }
 
 /** Only for a connection the schema refused, most basic cause first. */
-function explainProvider(
-  row: ReturnType<IStorageAdapter['listProviderConnections']>[number],
-): AgentSharedRequestsIssue {
+function explainProvider(row: SavedConnection): AgentSharedRequestsIssue {
   if (row.type !== 'ollama') return 'provider-type';
   if (row.enabled !== true) return 'provider-off';
   if (!row.capabilities?.includes('llm')) return 'provider-capability';
@@ -130,21 +132,27 @@ export function sharedModelProvider(
  * Why no model on the saved list can be served. A list that works for even one
  * model has no issue. Absence is not readiness: installed models, audience,
  * plugin ownership and approvals are checked when a request is made.
+ * `connections` is one snapshot for a whole request, or null when the saved
+ * connections could not be read.
  */
 export function sharedRequestsIssue(
-  providers: Pick<IStorageAdapter, 'listProviderConnections'>,
+  connections: readonly SavedConnection[] | null,
   spec: AgentSpec,
 ): AgentSharedRequestsIssue | undefined {
   const models = spec.execution?.sharedTurns?.allowedModelIds;
   if (!models) return;
-  let first: AgentSharedRequestsIssue | undefined;
+  if (!connections) return 'provider-unreadable';
+  const providers = { listProviderConnections: () => [...connections] };
+  const refusals: AgentSharedRequestsIssue[] = [];
   // Each request names one model, so each is decided on its own.
   for (const one of models.length ? models.map((model) => [model]) : [[]]) {
     const { refusal } = decideSharedModels(providers, spec, one);
     if (!refusal) return;
-    first ??= refusal;
+    refusals.push(refusal);
   }
-  return first;
+  // Changing the default makes a listed model work. Prefer the reason with
+  // that fix, whatever order the list was saved in.
+  return refusals.includes('default-model') ? 'default-model' : refusals[0];
 }
 
 /**
