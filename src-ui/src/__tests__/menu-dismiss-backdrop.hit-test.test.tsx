@@ -170,6 +170,12 @@ vi.mock('../hooks/useKeyboardShortcut', () => ({
 
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 
+// The Help menu starts a chat from a prompt, which this file never presses.
+vi.mock('../hooks/useActiveChatSessions', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../hooks/useActiveChatSessions')>()),
+  useLaunchChat: () => async () => {},
+}));
+
 vi.mock('../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({
     isDesktop: false,
@@ -389,6 +395,8 @@ interface Shape {
   readonly device: 'phone' | 'desktop' | 'tablet';
   /** The backdrop this menu renders, by accessible name. */
   readonly backdropLabel: string;
+  /** A row only the loaded menu has, where another state shares its backdrop. */
+  readonly menuRow?: string;
   /**
    * The control that OPENS this menu, by accessible name, where the chrome has
    * one. `null` where it genuinely does not: `HelpMenu` is opened from a row
@@ -431,6 +439,8 @@ const SHAPES: readonly Shape[] = [
     viewport: PHONE,
     device: 'phone',
     backdropLabel: 'Close help menu',
+    // Its loading and failed states draw the same backdrop.
+    menuRow: 'Report a problem',
     openerLabel: null,
   },
   {
@@ -439,6 +449,8 @@ const SHAPES: readonly Shape[] = [
     viewport: DESKTOP,
     device: 'desktop',
     backdropLabel: 'Close help menu',
+    // Its loading and failed states draw the same backdrop.
+    menuRow: 'Report a problem',
     openerLabel: null,
   },
   {
@@ -721,6 +733,8 @@ async function renderShellMarkup(
         { cause },
       );
     }
+    if (shape.menuRow)
+      await screen.findByRole('button', { name: shape.menuRow });
   }
 
   return document.body.innerHTML;
