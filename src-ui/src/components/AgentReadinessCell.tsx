@@ -28,7 +28,12 @@ export type AgentFixRoute = 'models' | 'enable' | 'engines' | 'edit';
 
 export type ReadinessAgent = Pick<
   AgentData,
-  'available' | 'unavailableReason' | 'unavailableFix' | 'enable'
+  | 'available'
+  | 'unavailableReason'
+  | 'unavailableFix'
+  | 'enable'
+  | 'engineDisplayName'
+  | 'name'
 >;
 
 /**
