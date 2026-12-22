@@ -18,7 +18,7 @@ import { useSidebarPins } from '../../views/customize/useSidebarPins';
 import { NewChatGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { UpdatesControl } from '../updates/UpdatesControl';
-import { destinationIcon } from './nav-items';
+import { SIDEBAR_ICONS } from './nav-items';
 import { ProjectSidebarApps } from './ProjectSidebarApps';
 import { QuietRow } from './QuietRow';
 import { SidebarAccountControl } from './SidebarAccountControl';
@@ -106,7 +106,7 @@ function QuietFooter({
                 })
               : locale.builtIn(customize.label())
           }
-          icon={destinationIcon('customize')}
+          icon={SIDEBAR_ICONS.customize}
           current={customizeCurrent}
           collapsed={collapsed}
           trailing={
@@ -122,7 +122,7 @@ function QuietFooter({
         {settings && (
           <QuietRow
             label={locale.builtIn(settings.label())}
-            icon={destinationIcon('settings')}
+            icon={SIDEBAR_ICONS.settings}
             current={view.type === 'settings'}
             collapsed={collapsed}
             onSelect={() => go(settings.route)}
@@ -270,7 +270,7 @@ function QuietPlaces(props: Omit<QuietSidebarPartProps, 'part'>) {
   return (
     <QuietRow
       label={locale.builtIn(automations.label())}
-      icon={destinationIcon('schedule')}
+      icon={SIDEBAR_ICONS.schedule}
       current={current}
       collapsed={props.collapsed}
       onSelect={() => {

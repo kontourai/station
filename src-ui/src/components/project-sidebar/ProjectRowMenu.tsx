@@ -50,7 +50,8 @@ export function ProjectRowMenu({
   const scope = useHostRequestAuthorityScope();
   const lifecycle = useProjectLifecycleMutation(project.slug, scope);
   const update = useUpdateProjectMutation();
-  const [editing, setEditing] = useState<'name' | 'icon' | 'delete'>();
+  const [editing, setEditing] = useState<'name' | 'icon'>();
+  const [deleteTrigger, setDeleteTrigger] = useState<HTMLElement>();
   const archived = project.lifecycle?.state === 'archived';
   const path = `/projects/${encodeURIComponent(project.slug)}`;
   const rename = useConfirmedWrite({
@@ -160,7 +161,7 @@ export function ProjectRowMenu({
       key: 'delete',
       label: 'Delete…',
       tone: 'danger',
-      onSelect: () => setEditing('delete'),
+      onSelect: setDeleteTrigger,
     },
   ];
 
@@ -225,14 +226,15 @@ export function ProjectRowMenu({
           />
         </Dialog>
       )}
-      {editing === 'delete' && (
+      {deleteTrigger && (
         <ProjectDeleteConfirm
           name={project.name}
           slug={project.slug}
           open
-          onClose={() => setEditing(undefined)}
+          returnFocusTarget={deleteTrigger}
+          onClose={() => setDeleteTrigger(undefined)}
           onDeleted={() => {
-            setEditing(undefined);
+            setDeleteTrigger(undefined);
             navigate('/');
             onNavigate?.();
           }}
