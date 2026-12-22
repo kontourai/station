@@ -1765,7 +1765,8 @@ export const MUTATIONS = [
   {
     id: 'terminal-remote-admission-guard',
     test: 'src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts',
-    failure: "production terminal ticket mint for a member's paired device",
+    failure:
+      'production terminal ticket mint refuses a current member-bound device with terminal scope',
     files: [
       {
         path: 'src-server/runtime/routes/runtime-routes.ts',
