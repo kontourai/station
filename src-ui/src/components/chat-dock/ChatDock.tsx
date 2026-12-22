@@ -7536,8 +7536,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   activeProjectSlug: newChatDefaultProjectSlug,
                                   newChatProjectOverride,
                                   startWithDefault:
-                                    newChatRequest?.startWithDefault,
-                                  taskShaping: newChatRequest?.taskShaping,
+                                    newChatRequest?.startWithDefault === true,
+                                  taskShaping:
+                                    newChatRequest?.taskShaping === true,
                                   initialPrompt:
                                     newChatRequest?.initialPrompt ??
                                     (newChatRestoresKept
@@ -7547,10 +7548,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   startSelection: newChatRequest?.selection,
                                   handoff: newChatRequest?.handoff,
                                   selectionInvalid:
-                                    newChatRequest?.selectionInvalid,
+                                    newChatRequest?.selectionInvalid === true,
                                   startBinding: newChatRequest?.binding,
                                   startBindingInvalid:
-                                    newChatRequest?.bindingInvalid,
+                                    newChatRequest?.bindingInvalid === true,
                                   onBoundStart: newChatRequest?.onBoundStart,
                                   startRefusal: newChatRequest?.startRefusal,
                                   onDraftChange: reportNewChatDraft,
