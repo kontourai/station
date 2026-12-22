@@ -260,10 +260,13 @@ Bundled Home and Inbox/Chat extraction remains tracked in #3010 and #3011.
 
 ### Safe mode
 
-Open `/safe-mode` on the Station's web origin, choose **Enter Safe mode**
-under **Settings → System**, or start the Station with
-`station start --safe-mode`. In the desktop app, use **Settings → System**
-for the app window. Opening the web URL opens recovery in the browser.
+As the Station operator, open **Settings → Advanced** and choose
+**Enter Safe mode** just below **System**. This restarts the current window
+with plugin browser code paused. In the desktop app, use that action to
+recover the app window. Opening `/safe-mode` on the Station's web origin
+opens recovery in the browser.
+
+To start the Station in Safe mode, run `station start --safe-mode`.
 A direct server launch can set
 `STATION_SHELL_SAFE_MODE=1`. The startup option stays in effect until an
 operator leaves Safe mode or the server starts without it.
@@ -858,27 +861,28 @@ with no layout and no pane reads `{ "kind": "none" }`. A remote source is not
 fetched for this, and a manifest or layout that is missing, malformed or over
 a bound leaves only that row without `app`.
 
-### Install and use a bundled layout
+### Install and use a bundled app
 
-**Apps › Discover** is the discovery and installation surface; **Apps ›
-Library** manages what is installed. On a fresh Station installation, open
-**Apps › Discover**, find a bundled starter such as **Minimal Workspace**,
-choose **Review**, and confirm the install. No local path is needed for a
-bundled item. Discover's filters and card facts come from each entry's `app`
-facts; an entry that has no screen, or whose facts Station could not read,
-appears only with no filter chosen.
+1. Open **Apps › Discover** and select **Show examples**. Find **Minimal
+   Workspace** and choose **Review**. Bundled examples need no local path.
+2. Check the permissions and choose **Install**. When the card reads **Added**,
+   open **Apps › Library** and check that the app is ready.
+3. Open a Project, choose **Files → Add a pane**, then select **Minimal
+   Workspace**. The pane opens in that Project.
 
-After installation, its card reads **Added**; open **Apps › Library** to confirm
-that runtime activation is ready. Open the target project, choose **Add view**,
-then select **Add** beside the app. Its view opens as a project tab. You can
-reorder or hide tabs in **Project settings → Views**.
+For an app that contributes a layout, open the Project’s **Overview**.
+In **Views**, choose **Add view**, then **Add** beside the app. You can also
+open **What it adds** in **Apps › Library**. With one Project, the button
+names it. Otherwise, choose **Add to project…** to pick a destination.
+If the app already has a Project view, choose **Add another view**.
+Reorder or hide tabs in **Project settings → Views**.
 
-A plugin whose screen is a pane rather than a layout reaches you the same two
-ways. If the pane needs no project, choose **Add to my apps** beside it in
-**Apps › Library** (with the **Plugin apps** preview on) to put it in your
-sidebar; see [Let a pane be an app of its own](#let-a-pane-be-an-app-of-its-own).
-A pane that accepts a project is added to that project: open the project,
-expand **Open workspace** and choose **Add pane**.
+For a pane that needs no Project, turn on the **Plugin apps** preview and
+choose **Add to my apps** to put it in your sidebar. See
+[Let a pane be an app of its own](#let-a-pane-be-an-app-of-its-own).
+
+Discover uses each entry's `app` facts for filters and card details. Clear the
+filters to find entries with no screen or with details Station could not read.
 
 If a listing shares a name with an app installed separately, Discover shows
 **In library** and the local name and version when available. **Manage** opens
@@ -897,8 +901,12 @@ one renders Station's explicit unavailable-component recovery state rather than
 silently substituting another layout. Reinstall the same registry item, refresh
 the project, and open the preserved layout again.
 
-With the **Plugin apps** preview on, the same question also names your apps
-that **Add to my apps** made from the plugin's panes. The ones you have not
+With the **Plugin apps** preview on, a Board made from a plugin **layout**
+stays in your sidebar after you remove the plugin. To remove that Board too,
+open its actions menu under **Apps**, choose **Remove…**, then confirm.
+
+For apps made from plugin **panes**, the plugin removal dialog names the ones
+that **Add to my apps** created. The ones you have not
 changed are removed from your sidebar once the plugin is. One you renamed or
 gave more tabs is yours: it stays, shows the unavailable state, and the
 question says so. Only your own apps are affected; another person's stay until
@@ -1816,6 +1824,9 @@ does not grant trusted permissions.
   offering approval; approving them does not expand the supported permission set.
   The Apps › Library and Apps › Discover install flows route each installed dependency through
   that existing host approval before claiming its providers are active.
+  The install and recovery reviews describe each permission, show its identifier,
+  and name the dependency that asks for it. **Custom permission** means the
+  identifier is outside Station's built-in list.
 
 Physical cleanup depends on the installation format. The digest-bound legacy
 dependency path can remove owned trees under those conditions. Managed portable
@@ -1838,7 +1849,7 @@ Report package readiness, visible controls and any Chat handoff separately.
 | --- | --- |
 | The app is missing from Library | Check the Station menu and account. A local folder belongs on the machine hosting the selected Station. |
 | A reinstall lists an Agent conflict | Check the existing Agent’s owner before choosing what to keep. Preview recognizes the app’s own Agent when the ownership marker and installed manifest agree. Skipping an Agent omits it from the replacement. |
-| No sidebar entry | Look under **What it adds** for **Add to my apps**. A Project-only pane opens through **Add pane** in a Project. |
+| No sidebar entry | Look under **What it adds** for **Add to my apps**. For a Project-only pane, open the Project and choose **Files → Add a pane**. |
 | **Extensions are off on this device** | Review the origin in **Apps › Discover**. Permission applies to all extensions from that Station on this device. The same page offers **Turn off extensions**. |
 | **Couldn't load extensions** or an older client's **Unsupported layout tab** | Check extension access first, then retry. When several apps break together, check the Station version and asset responses before changing a manifest. |
 | Only one pane is missing | Match the renderer name to a key in the bundle's `components` export, check plugin provenance and confirm the installed version is ready. |
@@ -2024,7 +2035,9 @@ a Git URL or a folder are still checked.
 Update, update checks, git details, and the changelog read only the plugin
 directory's own repository (its `.git`). A plugin without one reports no git
 details and has no git update source, even when the Station home sits inside
-another git checkout.
+another git checkout. For a legacy plugin updated with Git, check that the
+installed branch tracks an upstream branch and can fast-forward. If it
+cannot, preview the new version from its source before reinstalling.
 
 A local folder that an open install proposal names (one an agent asked for)
 is copied with every `.git` entry left out, at any depth, and a proposed local
@@ -2578,7 +2591,7 @@ the registry, but no global host placement is established by that contract.
 | `examples/minimal-layout/` | Minimal entry point, no agents |
 | `examples/custom-branding/` | Branding provider only |
 | `examples/elevenlabs-voice/` | STT/TTS voice provider |
-| `examples/nova-sonic-voice/` | Nova Sonic voice provider |
+| [`examples/nova-sonic-voice/`](../../examples/nova-sonic-voice/README.md) | Nova Sonic provider structure only. The relay cannot stream voice and returns HTTP 501 even with the AWS SDK installed. |
 | `examples/meeting-transcription/` | Meeting transcription over a registered STT provider |
 | `examples/builder-delivery-viewer/` | Read-only Builder Kit lifecycle artifacts, Surface report, and exact Flow-run join |
 

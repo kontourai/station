@@ -23,7 +23,8 @@ const registry = vi.hoisted(() => ({
   getTrustedLayoutCalls: [] as unknown[][],
 }));
 
-vi.mock('../../../core/PluginRegistry', () => ({
+vi.mock('../../../core/PluginRegistry', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../core/PluginRegistry')>()),
   pluginRegistry: {
     subscribe: () => () => undefined,
     getLoadStatus: () => registry.loadStatus,
@@ -366,7 +367,7 @@ describe('a granted Home whose renderer is unavailable', () => {
     );
   });
 
-  test('the other failure cases keep their path and reason', () => {
+  test('an unreadable plugin inventory shows the built-in Home and explains why', () => {
     registry.loadStatus = {
       state: 'degraded',
       failedPluginNames: [],
@@ -379,9 +380,13 @@ describe('a granted Home whose renderer is unavailable', () => {
         onRevoke={() => undefined}
       />,
     );
-    expect(screen.getByRole('status').textContent).toContain(
-      'could not render:',
+    expect(screen.getByTestId('builtin-home')).toBeTruthy();
+    const notice = screen.getByRole('status');
+    expect(notice.textContent).toContain('could not render:');
+    expect(notice.textContent).toContain(
+      'Station could not read the installed plugin inventory.',
     );
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
 
   const withStandardData = {

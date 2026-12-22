@@ -45,7 +45,7 @@ test('keeps a real rejected installed plugin visible and recovers after repair',
       name: REJECTED_DIRECTORY,
       exact: true,
     });
-    await expect(rejected).toContainText('Rejected');
+    await expect(rejected).toHaveAccessibleDescription(/^Rejected · /);
     await rejected.click();
     await expect(page.getByText('Rejected', { exact: true })).toBeVisible();
     await expect(page.getByRole('alert')).toContainText(
@@ -70,10 +70,17 @@ test('keeps a real rejected installed plugin visible and recovers after repair',
     renameSync(pluginDirectory, repairedDirectory);
     await page.getByRole('button', { name: 'Reload plugins' }).click();
 
+    const repaired = page.getByRole('button', {
+      name: 'Legacy Plugin',
+      exact: true,
+    });
+    await expect(repaired).toHaveAccessibleDescription(/v2\.0\.0/);
+    await expect(rejected).toHaveCount(0);
+    // The renamed directory has a new identity. Open it to check its detail.
+    await repaired.click();
     await expect(
-      page.getByText('Legacy Plugin', { exact: true }),
+      page.getByRole('heading', { name: 'Legacy Plugin', exact: true }),
     ).toBeVisible();
-    await expect(page.getByText(/v2\.0\.0/)).toBeVisible();
     await expect(page.getByText('Rejected', { exact: true })).toHaveCount(0);
   } finally {
     rmSync(pluginDirectory, { recursive: true, force: true });

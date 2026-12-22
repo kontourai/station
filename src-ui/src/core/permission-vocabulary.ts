@@ -1,4 +1,17 @@
-import type { PermissionTier } from '@kontourai/station-contracts/plugin';
+import type {
+  PermissionTier,
+  PluginPermissionPrompt,
+} from '@kontourai/station-contracts/plugin';
+
+/**
+ * A permission named in an install or recovery review. The dependency that
+ * asks for it stays in its own field: `permission` is looked up for its
+ * description, so a name written into it reads as a custom permission.
+ */
+export interface ReviewedPermission extends PluginPermissionPrompt {
+  /** Set when the permission belongs to a dependency, not the plugin itself. */
+  dependency?: string;
+}
 
 /**
  * The words Station uses for what a plugin permission LETS A PLUGIN DO

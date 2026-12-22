@@ -99,6 +99,31 @@ function isFocusCandidate(node: HTMLElement): boolean {
 }
 
 /**
+ * Focus `node`, and say whether it took it. Programmatically focusable, never
+ * tabbable: tabindex="0" here would add a tab stop to every list in the app. A
+ * successful attempt leaves the attribute in place rather than cleaning it up
+ * on blur — it is inert (no tab order change, no ring, since the UA ring is
+ * :focus-visible, nothing announced) and setting it again on a later dialog is
+ * idempotent. A failed attempt removes what it added, so a node that refused
+ * focus is left exactly as it was found.
+ */
+function takeFocus(node: HTMLElement): boolean {
+  if (!node.isConnected || !isFocusCandidate(node)) return false;
+  const added = node.tabIndex < 0 && !node.hasAttribute('tabindex');
+  if (added) node.setAttribute('tabindex', '-1');
+  node.focus();
+  if (document.activeElement === node) return true;
+  if (added) node.removeAttribute('tabindex');
+  return false;
+}
+
+/**
+ * The substitute this module last focused because a trigger was gone. While
+ * focus still sits there nobody else has claimed it.
+ */
+let substitute: HTMLElement | null = null;
+
+/**
  * Restore focus, synchronously. Prefer `restoreReturnFocus`, which schedules
  * this after the closing surface has actually been torn down — except where
  * the caller's existing restore was synchronous and its timing is load-bearing
@@ -112,6 +137,10 @@ function isFocusCandidate(node: HTMLElement): boolean {
  * behaviour, where the detached trigger meant nothing happened and the other
  * actor won. Focus still inside our own surface is not another actor; it is our
  * teardown not having run yet, so we proceed.
+ *
+ * Nor is a `substitute`. Dialogs opened from one another can close together:
+ * the inner one's trigger went with the dialog that held it, so it lands on a
+ * container, and the outer one still has the control that started the flow.
  */
 export function applyReturnFocus(
   chain: readonly HTMLElement[],
@@ -126,34 +155,21 @@ export function applyReturnFocus(
     active.isConnected &&
     !surface?.contains(active)
   ) {
+    if (active === substitute && chain[0]) takeFocus(chain[0]);
     return;
   }
 
+  substitute = null;
   for (const node of chain) {
-    if (!node.isConnected || !isFocusCandidate(node)) continue;
-    // Programmatically focusable, never tabbable: tabindex="0" here would add
-    // a tab stop to every list in the app. A successful attempt leaves the
-    // attribute in place rather than cleaning it up on blur — it is inert (no
-    // tab order change, no ring, since the UA ring is :focus-visible, nothing
-    // announced) and setting it again on a later dialog is idempotent. A
-    // failed attempt removes what it added, so a node that refused focus is
-    // left exactly as it was found.
-    const added = node.tabIndex < 0 && !node.hasAttribute('tabindex');
-    if (added) node.setAttribute('tabindex', '-1');
-    node.focus();
-    if (document.activeElement === node) return;
-    if (added) node.removeAttribute('tabindex');
+    if (!takeFocus(node)) continue;
+    if (node !== chain[0]) substitute = node;
+    return;
   }
   // Nothing in the chain survived (the whole region was replaced): the nearest
   // landmark is the sensible substitute, never `body`.
   const landmark = document.querySelector<HTMLElement>('main, [role="main"]');
-  if (landmark && !surface?.contains(landmark) && isFocusCandidate(landmark)) {
-    const added = landmark.tabIndex < 0 && !landmark.hasAttribute('tabindex');
-    if (added) landmark.setAttribute('tabindex', '-1');
-    landmark.focus();
-    if (added && document.activeElement !== landmark)
-      landmark.removeAttribute('tabindex');
-  }
+  if (landmark && !surface?.contains(landmark) && takeFocus(landmark))
+    substitute = landmark;
 }
 
 /**

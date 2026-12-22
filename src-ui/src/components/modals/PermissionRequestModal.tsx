@@ -1,30 +1,28 @@
-import type {
-  PermissionTier,
-  PluginPermissionPrompt,
-} from '@kontourai/station-contracts/plugin';
-import { describePermission } from '../../core/permission-vocabulary';
+import type { PermissionTier } from '@kontourai/station-contracts/plugin';
+import {
+  describePermission,
+  type ReviewedPermission,
+  TIER_LABEL,
+} from '../../core/permission-vocabulary';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 
 const TIER_STYLES: Record<
   PermissionTier,
-  { label: string; color: string; bg: string; border: string }
+  { color: string; bg: string; border: string }
 > = {
   passive: {
-    label: 'Passive',
     color: 'var(--success-text)',
     bg: 'var(--success-bg)',
     border: 'var(--success-border)',
   },
   active: {
-    label: 'Active',
     color: 'var(--warning-text)',
     bg: 'var(--warning-bg)',
     border: 'var(--warning-border)',
   },
   trusted: {
-    label: 'Trusted',
     color: 'var(--error-text)',
     bg: 'var(--error-bg)',
     border: 'var(--error-border)',
@@ -39,7 +37,7 @@ export function PermissionRequestModal({
   request: {
     pluginName: string;
     displayName?: string;
-    permissions: PluginPermissionPrompt[];
+    permissions: ReviewedPermission[];
     decisionOnly?: boolean;
     recovery?: boolean;
   };
@@ -91,19 +89,21 @@ export function PermissionRequestModal({
           : ' is requesting the following permissions:'}
       </p>
 
-      <div
+      <ul
         style={{
           display: 'flex',
           flexDirection: 'column',
           gap: '8px',
-          marginBottom: '1.25rem',
+          listStyle: 'none',
+          margin: '0 0 1.25rem',
+          padding: 0,
         }}
       >
         {request.permissions.map((p) => {
           const style = TIER_STYLES[p.tier];
           return (
-            <div
-              key={p.permission}
+            <li
+              key={`${p.dependency ?? ''}:${p.permission}`}
               style={{
                 padding: '10px 12px',
                 borderRadius: 8,
@@ -123,15 +123,19 @@ export function PermissionRequestModal({
                   background: style.bg,
                   color: style.color,
                   border: `1px solid ${style.border}`,
+                  // The widest tier sets the column, so the names line up.
+                  minWidth: '4.75rem',
+                  boxSizing: 'border-box',
+                  textAlign: 'center',
                   textTransform: 'uppercase',
                   letterSpacing: '0.5px',
                 }}
               >
-                {style.label}
+                {TIER_LABEL[p.tier]}
               </span>
-              <div>
+              <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
                 <div style={{ fontSize: 'var(--st-body)', fontWeight: 500 }}>
-                  {p.permission}
+                  {describePermission(p.permission)}
                 </div>
                 <div
                   style={{
@@ -139,13 +143,16 @@ export function PermissionRequestModal({
                     color: 'var(--text-muted)',
                   }}
                 >
-                  {describePermission(p.permission)}
+                  {p.dependency && `Dependency ${p.dependency}: `}
+                  <code style={{ fontFamily: 'var(--font-mono)' }}>
+                    {p.permission}
+                  </code>
                 </div>
               </div>
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
 
       {request.permissions.some((p) => p.tier === 'trusted') && (
         <div

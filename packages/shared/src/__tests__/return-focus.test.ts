@@ -90,6 +90,44 @@ describe('applyReturnFocus — gap 1: never override another actor', () => {
     );
   });
 
+  test('dialogs that close together return to the control that opened the first one', () => {
+    mount(
+      '<main id="main"><button id="opener" type="button">Install</button></main>',
+    );
+    const portal = document.createElement('div');
+    portal.innerHTML = '<button id="next" type="button">Next</button>';
+    document.body.append(portal);
+    const outer = captureReturnFocus(
+      document.querySelector<HTMLElement>('#opener'),
+    );
+    const inner = captureReturnFocus(
+      document.querySelector<HTMLElement>('#next'),
+    );
+    portal.remove();
+
+    applyReturnFocus(inner);
+    expect(document.activeElement?.id).toBe('main');
+    applyReturnFocus(outer);
+    expect(document.activeElement?.id).toBe('opener');
+    // A third surface whose trigger is gone leaves the restored control alone.
+    applyReturnFocus(inner);
+    expect(document.activeElement?.id).toBe('opener');
+  });
+
+  test('a container someone else focused is not a substitute to override', () => {
+    mount(
+      '<main id="main" tabindex="-1"><button id="opener" type="button">Install</button></main>',
+    );
+    const chain = captureReturnFocus(
+      document.querySelector<HTMLElement>('#opener'),
+    );
+    document.querySelector<HTMLElement>('#main')!.focus();
+
+    applyReturnFocus(chain);
+
+    expect(document.activeElement?.id).toBe('main');
+  });
+
   test('still restores when focus sits on <body> — nobody else claimed it', () => {
     const root = mount(`
       <main id="main"><section id="section"><div id="row">

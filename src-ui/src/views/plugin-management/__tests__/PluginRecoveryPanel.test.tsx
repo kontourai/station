@@ -234,7 +234,29 @@ test('a refused recovery shows the server reason, not the field key', async () =
   }
 });
 
-test('cancelled permission review performs no recovery mutation', async () => {
+test('names a dependency beside its permission and approves the original scope', async () => {
+  state.data.dependencies[0].consent.permissions = ['tools.invoke'];
+  render(<PluginRecoveryPanel plugin={plugin} onRemove={vi.fn()} />);
+  await reviewLoaded();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Recover plugin' }),
+  );
+  await waitFor(() => expect(state.recover).toHaveBeenCalledOnce());
+  expect(state.approve).toHaveBeenCalledWith(
+    'fixture',
+    'Fixture',
+    [
+      { permission: 'agents.invoke', tier: 'active' },
+      { permission: 'tools.invoke', tier: 'active', dependency: 'child' },
+    ],
+    { action: 'recover' },
+  );
+  expect(
+    state.recover.mock.calls[0][0].consent.dependencyApprovals,
+  ).toMatchObject([{ id: 'child', permissions: ['tools.invoke'] }]);
+});
+
+test('declining recovery keeps its review and button, without a write', async () => {
   state.approve.mockResolvedValue(false);
   render(<PluginRecoveryPanel plugin={plugin} onRemove={vi.fn()} />);
   await reviewLoaded();
@@ -242,6 +264,12 @@ test('cancelled permission review performs no recovery mutation', async () => {
     await screen.findByRole('button', { name: 'Recover plugin' }),
   );
   await waitFor(() => expect(state.approve).toHaveBeenCalledOnce());
+  // The same button asks again, so the first answer has settled.
+  await act(async () => {});
+  fireEvent.click(screen.getByRole('button', { name: 'Recover plugin' }));
+  await waitFor(() => expect(state.approve).toHaveBeenCalledTimes(2));
+  expect(screen.queryByRole('button', { name: 'Review recovery' })).toBeNull();
+  expect(state.refetch).toHaveBeenCalledOnce();
   expect(state.recover).not.toHaveBeenCalled();
 });
 

@@ -1,0 +1,7 @@
+{
+  "revision": "3b8357a39ed0a1edf3b7983413c777fb7b4165ab",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Rechecked the permission review rows and the Needs recovery section after the dialog gained a fixed badge column and declining recovery stopped discarding the loaded review. Recovering still asks for confirmation each time, sends the exact revision and digests, and a changed installation is refused by the server, so a new review is still required. Prose unchanged.","inputs":["docs/guides/plugins.md","src-ui/src/components/modals/PermissionRequestModal.tsx"]}
+  ]
+}
