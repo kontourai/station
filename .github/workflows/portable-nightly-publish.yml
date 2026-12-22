@@ -59,7 +59,7 @@ jobs:
   plan:
     name: Plan the Nightly version
     continue-on-error: ${{ vars.STATION_PORTABLE_NIGHTLY_PUBLISH != 'enabled' }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -73,7 +73,7 @@ jobs:
       manifest_asset: ${{ steps.locations.outputs.manifest_asset }}
       rolling_manifest_url: ${{ steps.locations.outputs.rolling_manifest_url }}
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         # Abort a stalled fetch so checkout's bounded retries can run before
         # the job deadline. Every attempt still fetches the exact event SHA.
         env:
@@ -152,14 +152,14 @@ jobs:
     name: Assemble, dry-run sign and verify
     needs: [plan, archives]
     continue-on-error: ${{ vars.STATION_PORTABLE_NIGHTLY_PUBLISH != 'enabled' }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 15
     permissions:
       contents: read
     outputs:
       verified: ${{ steps.verified.outputs.verified }}
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -235,7 +235,7 @@ jobs:
     name: Sign and publish (owner-gated)
     needs: [plan, assemble]
     if: ${{ vars.STATION_PORTABLE_NIGHTLY_PUBLISH == 'enabled' && github.ref == 'refs/heads/main' && contains(fromJSON(format('["{0}/.github/workflows/nightly.yml@refs/heads/main","{0}/.github/workflows/main-qualification.yml@refs/heads/main"]', github.repository)), github.workflow_ref) && needs.plan.outputs.reserved == 'true' && needs.plan.outputs.release_tag != '' && needs.assemble.result == 'success' && needs.assemble.outputs.verified == 'true' }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 30
     environment: portable-nightly-signing
     concurrency:
@@ -252,7 +252,7 @@ jobs:
       MANIFEST_ASSET: ${{ needs.plan.outputs.manifest_asset }}
       ROLLING_MANIFEST_URL: ${{ needs.plan.outputs.rolling_manifest_url }}
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false

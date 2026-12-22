@@ -1245,10 +1245,10 @@ function DockFixture() {
           isMobile
           session={session}
           gitStatus={null}
-          canOpenFiles={false}
+          link={{ projectSlug: null, projectId: null, dockProjectSlug: null, openPathInMain: null }}
+          readsSessionDirectory={false}
           returnFocusTarget={opener.current}
           onClose={close}
-          onOpenFile={() => {}}
           onOpenProjectContext={() => {}}
         />
       )}
@@ -1313,9 +1313,17 @@ createRoot(document.getElementById('phone-modal-fixture')).render(<DockFixture /
       ]) {
         const page = await browser.newPage({ viewport: PHONE });
         try {
-          await page.setContent(
-            fixtureHtml(notification + '<div id="phone-modal-fixture"></div>'),
+          // The panel's modules read device storage as they load, which a page
+          // without an origin refuses.
+          await page.route('http://station.test/**', (route) =>
+            route.fulfill({
+              contentType: 'text/html',
+              body: fixtureHtml(
+                notification + '<div id="phone-modal-fixture"></div>',
+              ),
+            }),
           );
+          await page.goto('http://station.test/');
           await applyViewportVars(page, PHONE);
           await page.evaluate((value) => {
             document.body.dataset.auditSurface = value;

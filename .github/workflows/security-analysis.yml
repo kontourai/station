@@ -2,7 +2,7 @@ name: "PR: Security analysis"
 
 on:
   # The workflow definition is read from the protected base branch. Candidate
-  # code runs only on the disposable GitHub-hosted runner below.
+  # code runs only on the disposable hosted runner below.
   pull_request_target:
     branches: [main]
   merge_group:
@@ -28,7 +28,7 @@ jobs:
   dependency-review:
     name: Dependency review
     if: ${{ github.event_name == 'pull_request_target' || github.event_name == 'merge_group' }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     permissions:
       contents: read
     steps:
@@ -62,7 +62,7 @@ jobs:
   gate-change:
     name: CodeQL gate-change classification
     if: ${{ github.event_name == 'pull_request_target' }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 5
     outputs:
       analyse: ${{ steps.classify.outputs.analyse }}
@@ -121,13 +121,13 @@ jobs:
     # The pull_request_target branches in the checkout refs, TRAP switch and
     # stale-baseline mode below apply to that PR-level run.
     if: ${{ !cancelled() && (github.event_name != 'pull_request_target' || needs.gate-change.result != 'success' || needs.gate-change.outputs.analyse != 'false') }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     # A successful security-extended run took 10m55; retain bounded headroom
     # for post-analysis normalization and base-policy enforcement.
     timeout-minutes: 30
     steps:
       - name: Check out base policy
-        uses: useblacksmith/checkout@v1 # v7.0.1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           fetch-depth: 1
           persist-credentials: false
@@ -143,7 +143,7 @@ jobs:
           BASE_POLICY_DIRECTORY: ${{ runner.temp }}/base-policy
         run: mv base-policy "$BASE_POLICY_DIRECTORY"
       - name: Check out candidate
-        uses: useblacksmith/checkout@v1 # v7.0.1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           fetch-depth: 1
           persist-credentials: false

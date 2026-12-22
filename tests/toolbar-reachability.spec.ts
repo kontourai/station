@@ -78,6 +78,9 @@ const PHONE = {
   hasTouch: PIXEL_7.hasTouch,
 } as const;
 
+const PENDING_COUNT = 101;
+const INBOX_LABEL = `Inbox, ${PENDING_COUNT} need you`;
+
 /**
  * Controls that must appear in the measured inventory before any verdict is
  * trusted. Each is identified by the same key `measureToolbarControls` reports,
@@ -86,12 +89,12 @@ const PHONE = {
  *
  * No Settings gear: Settings is the account menu's "Open settings" row in
  * the sidebar drawer's footer (`SidebarAccountControl`), reached through
- * `Toggle menu`. The bell (`Notifications`) holds the fourth slot instead.
+ * `Toggle menu`. The Inbox bell holds the fourth slot instead.
  */
 const REQUIRED_CONTROL_KEYS = [
   'Toggle menu', // aria-label, .app-toolbar__sidebar-toggle
   'app-toolbar-connection', // data-testid, the connection chip
-  'Notifications', // aria-label, the notification bell
+  INBOX_LABEL, // aria-label, including the uncapped count
   'Search or run a command', // aria-label, command palette
   'More actions', // aria-label, .app-toolbar__overflow-btn
 ] as const;
@@ -124,7 +127,6 @@ const NAME_HIDDEN_WIDTHS: Readonly<Record<string, readonly number[]>> = {
 const TOOLBAR_GUTTER = 12;
 
 const STATION_NAME = 'Station for the Connected Operations Workspace';
-const PENDING_COUNT = 101;
 
 async function driveWideToolbar(page: Page): Promise<void> {
   await page.addInitScript((name) => {
@@ -159,6 +161,7 @@ async function driveWideToolbar(page: Page): Promise<void> {
   const date = '2026-01-01T00:00:00.000Z';
   const data: AttentionProjection = {
     pendingCount: PENDING_COUNT,
+    needsYouCount: PENDING_COUNT,
     items: Array.from({ length: PENDING_COUNT }, (_, index) => ({
       kind: 'approval',
       id: `approval-${index}`,
@@ -692,10 +695,8 @@ function assertToolbarPreconditions(
   // A non-empty, complete inventory — precondition 2.
   const keys = measurement.controls.map((control) => control.key);
   for (const required of REQUIRED_CONTROL_KEYS) {
-    // The bell's label gains a ", N need attention" suffix when its first
-    // notification arrives, which lands at a different moment per run.
     expect(
-      keys.map((key) => (key.startsWith(`${required}, `) ? required : key)),
+      keys,
       `required toolbar control '${required}' is missing from the measured ` +
         `inventory — this guard would be checking less than it claims\n${context}`,
     ).toContain(required);
@@ -803,9 +804,8 @@ for (const width of TOOLBAR_WIDTHS) {
 
           await expect(connection).toHaveAccessibleName(state.accessibleName);
           const notifications = toolbar.getByRole('button', {
-            name: new RegExp(
-              `^Notifications, ${PENDING_COUNT} need attention$`,
-            ),
+            name: INBOX_LABEL,
+            exact: true,
           });
           await expect(notifications).toBeVisible();
           await expect(

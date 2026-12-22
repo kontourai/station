@@ -53,7 +53,7 @@ interface NotificationHistoryProps {
   onViewAll: () => void;
 }
 
-export function NotificationHistory({
+export default function NotificationHistory({
   isOpen,
   onClose,
   onViewAll,

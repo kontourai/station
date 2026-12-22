@@ -13,10 +13,10 @@ concurrency:
 
 jobs:
   build:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 120
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           persist-credentials: false
           repository: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name || github.repository }}
@@ -45,7 +45,7 @@ jobs:
 
   windows-bundle:
     name: Windows NSIS packaging
-    runs-on: blacksmith-4vcpu-windows-2025
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-windows-2025-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-windows-2025' || 'windows-latest' }}
     timeout-minutes: 120
     permissions: { contents: read }
     steps:
@@ -70,6 +70,7 @@ jobs:
       - name: Verify signed updater install and signature refusals
         shell: pwsh
         env:
-          STATION_UPDATER_RUNNER: ${{ runner.environment }}
+          # GitHub reports Blacksmith's disposable VMs as self-hosted.
+          STATION_UPDATER_RUNNER: ${{ startsWith(runner.name, 'blacksmith-') && 'blacksmith' || runner.environment }}
           CARGO_PROFILE_TEST_DEBUG: '0'
         run: ./scripts/verify-windows-updater-install.ps1

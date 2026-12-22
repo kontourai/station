@@ -41,7 +41,7 @@ jobs:
   plan-cohort:
     name: Plan cohort (reserve version code)
     if: ${{ github.ref == 'refs/heads/main' && inputs.source_sha == github.sha }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 20
     permissions:
       contents: write
@@ -53,7 +53,7 @@ jobs:
       reservation_tag: ${{ steps.allocate.outputs.reservation_tag }}
       web_build_version: ${{ steps.web_identity.outputs.version }}
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha }}
           fetch-depth: 0
@@ -222,7 +222,7 @@ jobs:
     name: Build Android (sign arm64 AAB + APK)
     needs: plan-cohort
     if: ${{ github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && needs.plan-cohort.outputs.build == 'true' }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-22.04
     environment: native-release
     timeout-minutes: 100
     permissions: { contents: read, id-token: write, attestations: write }
@@ -241,7 +241,7 @@ jobs:
       STATION_FIREBASE_SENDER_ID: ${{ vars.STATION_FIREBASE_SENDER_ID }}
       STATION_FIREBASE_APP_ID: ${{ vars.STATION_FIREBASE_APP_ID_NIGHTLY }}
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.plan-cohort.outputs.source_sha }}
           fetch-depth: 0
@@ -382,7 +382,7 @@ jobs:
     name: Build macOS (sign + notarize)
     needs: plan-cohort
     if: ${{ github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && needs.plan-cohort.outputs.build == 'true' }}
-    runs-on: blacksmith-6vcpu-macos-15
+    runs-on: macos-15
     environment: native-release
     timeout-minutes: 120
     permissions: { contents: read, id-token: write, attestations: write }
@@ -531,12 +531,12 @@ jobs:
     name: Build Linux desktop packages and sign the AppImage
     needs: plan-cohort
     if: ${{ github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && needs.plan-cohort.outputs.build == 'true' }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-22.04
     environment: native-release
     timeout-minutes: 120
     permissions: { contents: read, id-token: write, attestations: write }
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: '${{ inputs.source_sha }}', fetch-depth: 0, persist-credentials: false }
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with: { install: false }
@@ -596,7 +596,7 @@ jobs:
     name: Build Windows NSIS installer (updater sign + verify)
     needs: plan-cohort
     if: ${{ github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && needs.plan-cohort.outputs.build == 'true' }}
-    runs-on: blacksmith-4vcpu-windows-2025
+    runs-on: windows-latest
     environment: native-release
     timeout-minutes: 120
     permissions: { contents: read, id-token: write, attestations: write }
@@ -664,12 +664,12 @@ jobs:
   assemble-desktop:
     name: Assemble one desktop manifest
     needs: [plan-cohort, stage-macos, stage-windows, stage-linux]
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-22.04
     timeout-minutes: 30
     environment: native-release
     permissions: { contents: read, id-token: write, attestations: write }
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: '${{ inputs.source_sha }}', persist-credentials: false }
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with: { install: false }

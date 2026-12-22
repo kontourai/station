@@ -28,7 +28,7 @@ name: "Tool: node-pty prebuilds"
 # enforces that the manifest and the allowlist flip together.
 #
 # Decisions this matrix encodes (#1245 risks):
-# - glibc baseline: built on ubuntu-22.04 runners. The proof report records
+# - glibc baseline: built on GitHub's ubuntu-22.04 runners. The proof report records
 #   each artifact's actual GLIBC_/GLIBCXX_ symbol-version floor; the
 #   consuming PR must copy those floors into the manifest and the docs. A
 #   host below the floor falls back to compiling from source.
@@ -63,9 +63,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: blacksmith-4vcpu-ubuntu-2404
+          - runner: ubuntu-22.04
             target: linux-x64
-          - runner: blacksmith-4vcpu-ubuntu-2404-arm
+          - runner: ubuntu-22.04-arm
             target: linux-arm64
     name: Build and prove ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
@@ -75,7 +75,7 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Setup pinned pnpm
