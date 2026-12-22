@@ -1268,6 +1268,12 @@ reads, edit planning and batch submission honor the same per-call
 append. Set `requireCredential: true` to refuse a mismatched Station origin
 before sending. Live presence and event streams have separate transports.
 
+For presence in a mounted Task, pass the original `requestScope` alongside
+each command to `useCommandProjectTaskRoomLiveMutation(taskId)`. The hook
+checks the scope at dispatch and sends only the command to that Station.
+This keeps a delayed departure from acting on a replacement session.
+Callers that omit the scope continue to use the configured Station.
+
 The [headless review example](../../examples/headless-agent/README.md#invite-a-different-station-to-review-one-task-plan)
 uses these operations behind Task review on each Station. Each operator
 keeps their own credential. A signed invitation authorizes the example to
@@ -1682,6 +1688,11 @@ access.
 `maxEntries` from 1 to 5000; defaults are 3 and 500. Invalid values receive
 400 rather than being clamped. Listings exclude symlinks and preserve workspace
 containment while traversing asynchronously.
+
+`createCodingFile` and `renameCodingFile` reject a name already in use by a
+file or folder with a `StationHttpError` carrying status 409 and code
+`file-exists`. Choose another name before trying again. Older hosts may
+return a generic 400 without a code.
 
 `fetchCodingFileContent` and `useCodingFileContentQuery` use
 `GET /api/coding/files/content`. Text previews are limited to 2 MiB; larger
@@ -3380,10 +3391,14 @@ creates the branch from HEAD.
 
 ### `useGitCommitMutation(location)`
 
-`mutate({ message })` commits every change through `/api/coding/git/commit`
-and resolves to `GitCommitResult` (`{ sha }`). The server resolves the
-Project's own folder from `projectSlug`; `workingDir` selects a repository
-inside it.
+`mutate({ message })` commits staged and unstaged changes, including staged
+renames and deletions, and adds non-ignored untracked files. Station skips
+nested repositories.
+If the index has unresolved conflicts, `/api/coding/git/commit` returns
+`409 unresolved-conflicts` before staging anything. Resolve and stage those
+files in Git before retrying. Success resolves to `GitCommitResult` (`{ sha }`).
+The server resolves the Project's own folder from `projectSlug`.
+`workingDir` selects a repository inside it.
 
 ### `useGitPushMutation(location)`
 
@@ -3394,12 +3409,13 @@ alone.
 
 Commit and push are the Station operator's act: the server answers any other
 caller with `403`, and the SDK grants nothing of its own. A write whose
-location lacks a Project or folder rejects without sending a request. Every
-other refusal is the server's: its validation reasons when it sends them,
-otherwise its `error` sentence (a refused secret-looking file, repository
-configuration or remote is named there). A successful write invalidates that
+location lacks a Project or folder rejects without sending a request. A
+server refusal rejects with a `StationHttpError` carrying the HTTP status and
+the server's `code` when supplied. Its message includes validation reasons
+when available, otherwise the server's `error` sentence. A successful write invalidates that
 folder's `useGitStatusQuery`, `useGitBranchesQuery` and `useGitLogQuery`
-reads.
+reads. Checkout and commit also invalidate the folder's `useCodingDiffQuery`
+so an open pane refreshes, and a closed pane refreshes when it reopens.
 
 ### `useProviderCommandsQuery(provider, config?)`
 

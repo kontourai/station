@@ -65,6 +65,8 @@ test('repo-free Tasks keep human review available without showing code-specific 
   await expect(
     page.getByRole('tab', { name: 'Review', exact: true }),
   ).toBeVisible();
+  await page.getByRole('tab', { name: 'Details', exact: true }).click();
+  await expect(page.getByRole('tabpanel', { name: 'Details' })).toBeVisible();
   await expect(
     page.getByRole('region', { name: 'Code review', exact: true }),
   ).toHaveCount(0);
@@ -138,7 +140,7 @@ async function fixture(page: Page, info: TestInfo) {
       dirty: false,
     },
   });
-  await openReviewTask(page, task.id, `/tasks/${task.id}?taskView=overview`);
+  await openReviewTask(page, task.id, `/tasks/${task.id}?taskView=details`);
   const panel = page.getByRole('region', { name: 'Code review', exact: true });
   await expect(panel).toBeVisible();
   return { panel, task, view: response.data, endpoint, directory };
@@ -172,6 +174,31 @@ async function openReviewTask(
   await review.finished();
 }
 
+async function selectTheme(page: Page, theme: 'light' | 'dark') {
+  await page.goto('/appearance');
+  const mode = page.getByRole('radiogroup', { name: 'Mode', exact: true });
+  const radio = mode.getByRole('radio', {
+    name: theme === 'dark' ? 'Dark' : 'Light',
+    exact: true,
+  });
+  if (!(await radio.isChecked())) {
+    const [saved] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/api/me/preferences' &&
+          response.request().method() === 'PATCH' &&
+          response.request().postDataJSON()?.theme === theme,
+      ),
+      mode
+        .getByText(theme === 'dark' ? 'Dark' : 'Light', { exact: true })
+        .click(),
+    ]);
+    expect(saved.ok()).toBe(true);
+    await saved.finished();
+  }
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+}
+
 async function capture(
   page: Page,
   testInfo: TestInfo,
@@ -181,28 +208,7 @@ async function capture(
 ) {
   for (const theme of ['dark', 'light'] as const) {
     const url = page.url();
-    await page.goto('/appearance');
-    const mode = page.getByRole('radiogroup', { name: 'Mode', exact: true });
-    const radio = mode.getByRole('radio', {
-      name: theme === 'dark' ? 'Dark' : 'Light',
-      exact: true,
-    });
-    if (!(await radio.isChecked())) {
-      const [saved] = await Promise.all([
-        page.waitForResponse(
-          (response) =>
-            new URL(response.url()).pathname === '/api/me/preferences' &&
-            response.request().method() === 'PATCH' &&
-            response.request().postDataJSON()?.theme === theme,
-        ),
-        mode
-          .getByText(theme === 'dark' ? 'Dark' : 'Light', { exact: true })
-          .click(),
-      ]);
-      expect(saved.ok()).toBe(true);
-      await saved.finished();
-    }
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await selectTheme(page, theme);
     await openReviewTask(page, taskId, url, unavailable ? 403 : 200);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     const panel = unavailable
@@ -216,7 +222,7 @@ async function capture(
       ? panel.getByRole('button', { name: /Review incomplete/ })
       : undefined;
     await review?.press('Enter');
-    await expect(page.getByText(fixtureGoal, { exact: true })).toBeVisible();
+    await expect(page.getByRole('tabpanel', { name: 'Details' })).toBeVisible();
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       await panel.scrollIntoViewIfNeeded();
@@ -335,6 +341,65 @@ test('actual Task checkout and dirty-file disclosure stay distinct from review o
     .getByRole('button', { name: 'Open Agents', exact: true })
     .press('Enter');
   await expect(page).toHaveURL(/\/agents(?:\?|$)/);
+});
+
+test('Task inspection keeps the diff and room history usable together and returns to the same Task', async ({
+  page,
+}, info) => {
+  await selectTheme(page, 'light');
+  const { directory, task, panel, endpoint, view } = await fixture(page, info);
+  const { stdout } = await execGit(['rev-parse', 'HEAD'], {
+    cwd: directory,
+    encoding: 'utf-8',
+  });
+  expect(view.workspace.headSha).toBe(stdout.trim());
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await writeFile(join(directory, 'README.md'), 'Uncommitted edit\n');
+  await writeFile(join(directory, 'notes.md'), 'Review notes\n');
+  await page.getByRole('button', { name: 'Inspect worktree diff' }).click();
+  const details = page.getByRole('tabpanel', { name: 'Details', exact: true });
+  const history = details.locator('details').filter({
+    has: page.getByText('Raw room history', { exact: true }),
+  });
+  const summary = history.locator('summary');
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await expect(
+      details.getByText('Uncommitted edit', { exact: true }),
+    ).toBeVisible();
+    const notes = details.getByText('Review notes', { exact: true });
+    await expect(notes).toBeVisible();
+    const counts = details.locator(
+      '.diff-file-stat__additions, .diff-file-stat__deletions',
+    );
+    await expect(counts).toHaveCount(4);
+    for (const count of await counts.all()) {
+      await expect(count).toBeVisible();
+      expect(await contrastRatio(count)).toBeGreaterThanOrEqual(4.5);
+    }
+    await summary.click();
+    await expect(history.locator('pre')).toBeVisible();
+    await expect(notes).toBeVisible();
+    await summary.press('Enter');
+    await expect(history.locator('pre')).toBeHidden();
+  }
+  await page.getByRole('tab', { name: 'Overview', exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === `/tasks/${task.id}`);
+  await expect(page.getByText(fixtureGoal, { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(fixtureGoal, { exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Details', exact: true }).click();
+  await expect(panel).toContainText(
+    'Uncommitted changes are outside this review.',
+  );
+  const returned = await apiJson<{
+    success: boolean;
+    data: TaskCodeReviewView;
+  }>(page, endpoint);
+  expect(returned).toMatchObject({
+    success: true,
+    data: { workspace: { headSha: stdout.trim(), dirty: true } },
+  });
 });
 
 test('controlled review transport loss never automatically starts another review and retains freshness and failure states', async ({

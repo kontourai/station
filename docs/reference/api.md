@@ -685,7 +685,10 @@ If a chat is still running at the deadline, Delete returns 409 and leaves the
 Project and schedules on hold. Retry once the chat stops. Station reads the
 Project's jobs before removing the exact revision it put on hold. A Resume,
 edit or replacement while chats stop or jobs are read returns 409 without
-deleting jobs or Library uploads. After removal, Station cleans up each listed job by its recorded ID.
+deleting jobs or Library uploads. After removal, Station attempts to clear
+the retired Library folder, remove each listed job by its recorded ID and
+end the Project's terminals. A Library cleanup failure does not skip the
+other steps. A folder that changed identity is left untouched.
 Deletion still succeeds if cleanup fails. Station logs the failure and
 holds any remaining jobs because their Project is missing.
 Shared members cannot preview or delete a Project. The request guard
@@ -4746,7 +4749,7 @@ out, is the
 A verified Station Owner acting in person can use `PUT /config/app` to
 change `defaultApprovalMode`, `approvalGuardian`,
 `defaultWorkspaceIsolation`, `noProjectChatFolder`, `confinedNetwork`,
-`registryTrust`, `mcpUiHost` or `chatHostImages`. A Member's request to change one of these
+`registryTrust`, `mcpUiHost`, `promptSuggestions` or `chatHostImages`. A Member's request to change one of these
 fields returns 403 `command-not-granted` with `persisted: false`. A patch
 that repeats the currently stored value can save other fields it is
 authorized to change.

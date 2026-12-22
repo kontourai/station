@@ -293,7 +293,7 @@ idempotent and does not move the recorded moment.
 - **Manage** links in Settings → Privacy & sharing → *Shared answers*.
   Match the link by its short record ID. Settings checks server state again
   at the next expiry. Each row shows Live, Revoked or Expired. Expand the turn to check its
-  full identifier. Only live links offer **Revoke**, then **Confirm**.
+  full identifier. Only live links offer **Revoke**, then **Revoke link**.
   The list never shows a token or its digest.
 
 ## 8. Out of scope for v1, and recorded residuals

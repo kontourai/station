@@ -12,9 +12,22 @@ import type {
   MemberProjectView,
   ProjectConfig,
 } from '@kontourai/station-contracts/project';
+import {
+  createWorkspaceCodingFileBrowserPaneInstance,
+  WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR,
+} from '@kontourai/station-contracts/workspace-coding-panels';
+import {
+  WORKSPACE_DEVICE_PANE_DESCRIPTOR,
+  WORKSPACE_DEVICE_PANE_INSTANCE,
+} from '@kontourai/station-contracts/workspace-device-pane';
+import { paneAdaptationFromLayoutTab } from '@kontourai/station-contracts/workspace-pane-layout-adapter';
 import { StationHttpError } from '@kontourai/station-sdk/client';
+import type {
+  ProjectWorkspacePaneAvailabilityProjection,
+  ProjectWorkspacePaneCatalog,
+} from '@kontourai/station-sdk/workspace-pane';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEGRADED_QUERY_TIMEOUT_MS } from '../hooks/useDegradedQueryState';
 
@@ -76,6 +89,11 @@ const sdkMocks = vi.hoisted(() => ({
   layoutsLoading: false,
   layoutsError: false,
   refetchLayouts: vi.fn(),
+  panes: [] as ProjectWorkspacePaneCatalog['descriptors'],
+  paneInstances: [] as ProjectWorkspacePaneCatalog['instances'],
+  paneAvailability: [] as ProjectWorkspacePaneAvailabilityProjection[],
+  paneCatalogError: false,
+  refetchPanes: vi.fn(),
   librarySupported: true,
   libraryUpload: vi.fn(),
   sessions: [] as Array<Record<string, unknown>>,
@@ -83,16 +101,43 @@ const sdkMocks = vi.hoisted(() => ({
   engineConnections: [] as Array<Record<string, unknown>>,
 }));
 
+// The remote-isolation renderer gate is a PluginRegistry load-status fact.
+// One test sets it; the default is the ordinary settled-with-no-failure shape.
+const pluginRegistryState = vi.hoisted(() => ({
+  loadStatus: {} as { failure?: string },
+}));
 vi.mock('../components/home/HomeStartComposer', () => ({
   HomeStartComposer: () => <div>Project start composer</div>,
 }));
 
+vi.mock('../core/PluginRegistry', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../core/PluginRegistry')>()),
+  pluginRegistry: {
+    subscribe: () => () => undefined,
+    getLoadStatus: () => pluginRegistryState.loadStatus,
+  },
+}));
+
 const navigationMocks = vi.hoisted(() => ({
+  openSurfaceInRegion: vi.fn(),
   navigate: vi.fn(),
   setLayout: vi.fn(),
   setConversation: vi.fn(),
   setDockState: vi.fn(),
 }));
+
+vi.mock('../contexts/RegionModelContext', async (importOriginal) => {
+  const { DEFAULT_DEVICE_REGION_ARRANGEMENT } = await import(
+    '../regions/region-model'
+  );
+  return {
+    ...(await importOriginal<object>()),
+    useRegionModelOptional: () => ({
+      regions: DEFAULT_DEVICE_REGION_ARRANGEMENT,
+      openSurfaceInRegion: navigationMocks.openSurfaceInRegion,
+    }),
+  };
+});
 
 // `RegionModelProvider` wraps the whole application, so `useShowSurface`
 // requires it. This harness mounts a fragment of that tree, and nothing
@@ -268,6 +313,25 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   useEngineConnectionsQuery: sdkMocks.operatorEngineConnectionsQuery,
 }));
 
+vi.mock('@kontourai/station-sdk/workspace-pane', () => ({
+  useProjectWorkspacePanesQuery: () => ({
+    // A catalog that failed with no answer has no data (TanStack's
+    // `isLoadingError`); error WITH data is a failed background refresh,
+    // which the picker marks instead of reporting a load failure (#2345).
+    data: sdkMocks.paneCatalogError
+      ? undefined
+      : {
+          projectId: sdkMocks.project?.id,
+          descriptors: sdkMocks.panes,
+          instances: sdkMocks.paneInstances,
+          availability: sdkMocks.paneAvailability,
+        },
+    isLoading: false,
+    isError: sdkMocks.paneCatalogError,
+    refetch: sdkMocks.refetchPanes,
+  }),
+}));
+
 vi.mock('@kontourai/station-sdk/project-library', async (original) => ({
   ...(await original<object>()),
   readProjectLibraryCapability: async () => sdkMocks.librarySupported,
@@ -335,6 +399,49 @@ function selectCurrentNativeRelayAccount() {
   };
 }
 
+/**
+ * One Coding-hosted pane occurrence, exactly as the layout adapter derives it
+ * from a built-in layout tab — the shape `/api/projects/:slug/panes` returns.
+ */
+function codingPaneAdaptation(label: string, layoutSlug: string) {
+  const adaptation = paneAdaptationFromLayoutTab(
+    {
+      id: 'coding',
+      label,
+      component: { kind: 'builtin-component', name: 'coding' },
+    },
+    {
+      layoutSlug,
+      instanceScope: 'project:project-demo:source:builtin:coding',
+      modeContextRequirement: { project: true, source: true },
+      boundContext: { projectId: 'project-demo', sourceId: 'builtin:coding' },
+    },
+  );
+  if (!adaptation) throw new Error('pane adaptation fixture is invalid');
+  return adaptation;
+}
+
+/** The server availability projection for a pane nothing is wrong with. */
+function availableFor(
+  descriptorId: ProjectWorkspacePaneAvailabilityProjection['descriptorId'],
+): ProjectWorkspacePaneAvailabilityProjection {
+  return {
+    descriptorId,
+    availability: {
+      state: 'available',
+      reason: { code: 'ready', source: 'resolver' },
+    },
+    input: {
+      rollout: 'available',
+      distribution: 'enabled',
+      host: { state: 'supported' },
+      deployment: { state: 'supported' },
+      renderer: 'present',
+      context: { project: 'present' },
+    },
+  };
+}
+
 async function renderProjectPage(
   waitForRenderTick = true,
   page: 'overview' | 'files' = 'overview',
@@ -384,6 +491,7 @@ async function renderProjectPage(
 describe('ProjectPage (#762 query-failure regression)', () => {
   afterEach(() => vi.useRealTimers());
   beforeEach(() => {
+    pluginRegistryState.loadStatus = {};
     sdkMocks.project = projectFixture;
     sdkMocks.memberProject = undefined;
     sdkMocks.isMemberProject = false;
@@ -411,10 +519,18 @@ describe('ProjectPage (#762 query-failure regression)', () => {
     sdkMocks.isError = false;
     sdkMocks.error = undefined;
     sdkMocks.refetch.mockClear();
+    navigationMocks.openSurfaceInRegion
+      .mockReset()
+      .mockReturnValue({ ok: true });
     sdkMocks.layouts = [];
     sdkMocks.layoutsLoading = false;
     sdkMocks.layoutsError = false;
     sdkMocks.refetchLayouts.mockClear();
+    sdkMocks.panes = [];
+    sdkMocks.paneInstances = [];
+    sdkMocks.paneAvailability = [];
+    sdkMocks.paneCatalogError = false;
+    sdkMocks.refetchPanes.mockClear();
     sdkMocks.librarySupported = true;
     sdkMocks.libraryUpload.mockReset().mockResolvedValue(undefined);
     sdkMocks.sessions = [];
@@ -665,6 +781,347 @@ describe('ProjectPage (#762 query-failure regression)', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  // #1536 E8: the page carried a second grid listing every pane the
+  // distribution installs — a catalog rendered as this project's state, and a
+  // duplicate of the "+ Add pane" picker. The picker is now the only place the
+  // catalog is presented, and it lists strictly more than the grid could (the
+  // grid filtered the same entries down to placed occurrences).
+  test('lists no pane catalog on the page, and reaches every catalog pane through the picker', async () => {
+    const placed = codingPaneAdaptation('Files', 'placed');
+    sdkMocks.panes = [placed.descriptor];
+    sdkMocks.paneInstances = [placed.instance];
+    sdkMocks.paneAvailability = [availableFor(placed.descriptor.id)];
+
+    await renderProjectPage(true, 'files');
+
+    // Not on the page: no card, no subsection label, no "Open Files" action.
+    expect(screen.queryByText('Workspace panes')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Files Add$/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add a pane' }));
+
+    expect(screen.getByRole('heading', { name: 'Add a pane' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Files Add$/ })).toBeTruthy();
+  });
+
+  // #2465: the Device pane is host-global and dock-only (`supportedRegions:
+  // ['docked']`, no Project context). Its catalog entry exists for the dock;
+  // opened from a Project it is refused as "belongs to a different Project",
+  // so the Project's picker does not offer it.
+  test('the Add pane picker does not offer the dock-only Device pane (#2465)', async () => {
+    const placed = codingPaneAdaptation('Files', 'placed');
+    sdkMocks.panes = [placed.descriptor, WORKSPACE_DEVICE_PANE_DESCRIPTOR];
+    sdkMocks.paneInstances = [placed.instance, WORKSPACE_DEVICE_PANE_INSTANCE];
+    sdkMocks.paneAvailability = [
+      availableFor(placed.descriptor.id),
+      availableFor(WORKSPACE_DEVICE_PANE_DESCRIPTOR.id),
+    ];
+
+    await renderProjectPage(true, 'files');
+    fireEvent.click(screen.getByRole('button', { name: 'Add a pane' }));
+
+    expect(screen.getByRole('button', { name: /^Files Add$/ })).toBeTruthy();
+    expect(screen.queryByText('Device')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Open Device$/ })).toBeNull();
+  });
+
+  // archive#801 kept this shape: a layouts FAILURE is not emptiness, and it
+  // must not take the pane catalog down with it. The catalog now lives in the
+  // picker, so that is where the pane has to stay reachable from.
+  test('states a layouts failure as a failure and leaves panes reachable through the picker', async () => {
+    sdkMocks.layoutsError = true;
+    const healthy = codingPaneAdaptation('Healthy pane', 'healthy');
+    sdkMocks.panes = [healthy.descriptor];
+    sdkMocks.paneAvailability = [availableFor(healthy.descriptor.id)];
+    sdkMocks.paneInstances = [healthy.instance];
+
+    await renderProjectPage(true, 'files');
+
+    expect(
+      screen.queryByRole('button', { name: /^Healthy pane Add$/ }),
+    ).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add a pane' }));
+
+    fireEvent.click(screen.getByRole('button', { name: /^Healthy pane Add$/ }));
+    const picker = screen.getByRole('dialog', { name: 'Add a pane' });
+    expect(within(picker).getByRole('alert').textContent).toContain(
+      "Couldn't load layouts.",
+    );
+    expect(screen.queryByRole('dialog', { name: 'Add layout' })).toBeNull();
+    expect(navigationMocks.navigate).not.toHaveBeenCalled();
+  });
+
+  function seedFilesPane(projectId: string) {
+    const descriptor = WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR;
+    const instance = createWorkspaceCodingFileBrowserPaneInstance(projectId);
+    if (!instance) throw new Error('Expected a Files occurrence');
+    sdkMocks.panes = [descriptor];
+    sdkMocks.paneInstances = [instance];
+    return availableFor(descriptor.id);
+  }
+
+  async function filesPicker(projectId = projectFixture.id) {
+    const catalog = seedFilesPane(projectId);
+    sdkMocks.paneAvailability = [
+      {
+        ...catalog,
+        input: {
+          ...catalog.input,
+          context: { project: 'present', workspace: 'present' },
+        },
+      },
+    ];
+    await renderProjectPage(true, 'files');
+    fireEvent.click(screen.getByRole('button', { name: 'Add a pane' }));
+    return screen.getByRole('button', { name: 'Files Add' });
+  }
+
+  test('Files without a layout reports a refused region and closes only after a successful retry', async () => {
+    navigationMocks.openSurfaceInRegion.mockReturnValueOnce({
+      ok: false,
+      reason: 'region-unavailable',
+    });
+    const open = await filesPicker();
+    fireEvent.click(open);
+    const picker = screen.getByRole('dialog', { name: 'Add a pane' });
+    expect(within(picker).getByRole('alert').textContent).toContain(
+      'not available on this device',
+    );
+    fireEvent.click(open);
+    expect(navigationMocks.openSurfaceInRegion).toHaveBeenCalledTimes(2);
+    expect(navigationMocks.openSurfaceInRegion).toHaveBeenCalledWith(
+      'coding:file-browser',
+      undefined,
+    );
+    expect(picker.isConnected).toBe(false);
+    expect(navigationMocks.navigate).not.toHaveBeenCalled();
+    expect(navigationMocks.setLayout).not.toHaveBeenCalled();
+  });
+
+  test('Files offers Project settings when the server reports a missing workspace', async () => {
+    sdkMocks.project = { ...projectFixture, workingDirectory: '' };
+    const catalog = seedFilesPane(projectFixture.id);
+    sdkMocks.paneAvailability = [
+      {
+        descriptorId: catalog.descriptorId,
+        availability: {
+          state: 'not-configured',
+          reason: { code: 'missing-workspace', source: 'context' },
+          action: { type: 'setup', code: 'select-workspace' },
+        },
+        input: {
+          ...catalog.input,
+          context: { project: 'present', workspace: 'missing' },
+        },
+      },
+    ];
+    await renderProjectPage(true, 'files');
+    fireEvent.click(screen.getByRole('button', { name: 'Add a pane' }));
+    expect(screen.queryByRole('button', { name: 'Files Add' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Select workspace' }));
+    expect(navigationMocks.navigate).toHaveBeenCalledWith(
+      '/projects/demo/settings',
+    );
+    expect(navigationMocks.openSurfaceInRegion).not.toHaveBeenCalled();
+  });
+
+  test('Files needs a Project folder and drops the warning when the picker closes', async () => {
+    sdkMocks.project = { ...projectFixture, workingDirectory: '' };
+    fireEvent.click(await filesPicker());
+    const picker = screen.getByRole('dialog', { name: 'Add a pane' });
+    expect(within(picker).getByRole('alert').textContent).toContain(
+      'Choose a folder in Project settings',
+    );
+    expect(navigationMocks.openSurfaceInRegion).not.toHaveBeenCalled();
+    fireEvent.click(within(picker).getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a pane' }));
+    expect(
+      screen.queryByRole('alert', { name: 'Workspace pane could not open' }),
+    ).toBeNull();
+  });
+
+  test('Files rejects a catalog occurrence for another Project', async () => {
+    fireEvent.click(await filesPicker('other-project'));
+    expect(
+      screen.getByRole('alert', { name: 'Workspace pane could not open' })
+        .textContent,
+    ).toContain('Reopen this Project');
+    expect(navigationMocks.openSurfaceInRegion).not.toHaveBeenCalled();
+  });
+
+  test('Files cannot open after the Station authority expires', async () => {
+    const open = await filesPicker();
+    if (!authorityRef.current) throw new Error('Expected a current Station');
+    authorityRef.current.isCurrent = () => false;
+    fireEvent.click(open);
+    expect(navigationMocks.openSurfaceInRegion).not.toHaveBeenCalled();
+    expect(navigationMocks.navigate).not.toHaveBeenCalled();
+  });
+
+  test('Files waits for the layouts read before choosing a host', async () => {
+    sdkMocks.layoutsLoading = true;
+    fireEvent.click(await filesPicker());
+    expect(
+      screen.getByRole('alert', { name: 'Workspace pane could not open' })
+        .textContent,
+    ).toContain('Layouts are still loading');
+    expect(navigationMocks.openSurfaceInRegion).not.toHaveBeenCalled();
+  });
+
+  test('a missing Coding layout keeps other layout panes in the picker', async () => {
+    const pane = codingPaneAdaptation('Terminal', 'coding');
+    sdkMocks.panes = [pane.descriptor];
+    sdkMocks.paneAvailability = [availableFor(pane.descriptor.id)];
+    sdkMocks.paneInstances = [pane.instance];
+    await renderProjectPage(true, 'files');
+    fireEvent.click(screen.getByRole('button', { name: 'Add a pane' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Terminal Add' }));
+    expect(
+      screen.getByRole('alert', { name: 'Workspace pane could not open' })
+        .textContent,
+    ).toContain('needs an existing Coding layout');
+    expect(navigationMocks.openSurfaceInRegion).not.toHaveBeenCalled();
+    expect(navigationMocks.navigate).not.toHaveBeenCalled();
+  });
+
+  test('opens a layout-bound pane through its Coding host, not another installed layout', async () => {
+    sdkMocks.layouts = [
+      {
+        id: 'tasks',
+        slug: 'tasks',
+        name: 'Tasks',
+        type: 'tasks',
+      },
+      {
+        id: 'coding',
+        slug: 'coding',
+        name: 'Coding',
+        type: 'coding',
+      },
+    ];
+    const pane = codingPaneAdaptation('Terminal', 'coding');
+    sdkMocks.panes = [pane.descriptor];
+    sdkMocks.paneAvailability = [availableFor(pane.descriptor.id)];
+    sdkMocks.paneInstances = [pane.instance];
+
+    await renderProjectPage(true, 'files');
+    fireEvent.click(screen.getByRole('button', { name: 'Add a pane' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Terminal Add$/ }));
+
+    expect(navigationMocks.setLayout).not.toHaveBeenCalled();
+    expect(navigationMocks.navigate).toHaveBeenCalledTimes(1);
+    expect(navigationMocks.navigate).toHaveBeenCalledWith(
+      `/projects/demo/layouts/coding/panes/${encodeURIComponent(pane.descriptor.id)}/${encodeURIComponent(pane.instance.instanceId)}`,
+    );
+  });
+
+  test('does not present a positively unavailable pane as healthy', async () => {
+    const unavailable = codingPaneAdaptation('Coding', 'unavailable');
+    sdkMocks.panes = [unavailable.descriptor];
+    sdkMocks.paneAvailability = [
+      {
+        descriptorId: unavailable.descriptor.id,
+        availability: {
+          state: 'temporarily-unavailable',
+          reason: { code: 'health-unavailable', source: 'health' },
+        },
+        input: {
+          rollout: 'available',
+          distribution: 'enabled',
+          host: { state: 'supported' },
+          deployment: { state: 'supported' },
+          renderer: 'present',
+          context: { project: 'present' },
+          health: 'unavailable',
+        },
+      },
+    ];
+    sdkMocks.paneInstances = [unavailable.instance];
+    await renderProjectPage(true, 'files');
+    fireEvent.click(screen.getByRole('button', { name: 'Add a pane' }));
+    expect(screen.getByText('Temporarily unavailable')).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Coding Temporarily unavailable',
+      }),
+    );
+    expect(
+      screen.getByText(
+        'The pane is temporarily unavailable. Try again shortly.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Open Coding$/ })).toBeNull();
+  });
+
+  // #1536 E8: the removed page grid was the ONLY surface that passed
+  // `onReviewInRegistry`. Without it a card whose availability names the
+  // Registry silently falls back to a bounded action
+  // (`WorkspacePaneAvailabilityList.tsx` `actionPresentation`), so the remedy
+  // the copy promises has no affordance. The gate here is derived, not stated:
+  // a plugin-hosted descriptor plus a remote-isolation registry load failure is
+  // what makes `reviewExtensions` true.
+  test('the picker reviews extension access without leaving the Project', async () => {
+    pluginRegistryState.loadStatus = { failure: 'remote-isolation' };
+    const contributed = paneAdaptationFromLayoutTab(
+      {
+        id: 'starter',
+        label: 'SDK Patterns',
+        component: { kind: 'plugin-component', name: 'sdk-patterns' },
+      },
+      {
+        layoutSlug: 'starter',
+        instanceScope: 'project:project-demo:source:plugin:starter',
+        pluginId: 'getting-started-starter',
+        modeContextRequirement: { project: true, source: true },
+        boundContext: { projectId: 'project-demo', sourceId: 'plugin:starter' },
+      },
+    );
+    if (!contributed) throw new Error('plugin pane fixture is invalid');
+    sdkMocks.panes = [contributed.descriptor];
+    sdkMocks.paneInstances = [contributed.instance];
+    sdkMocks.paneAvailability = [availableFor(contributed.descriptor.id)];
+
+    await renderProjectPage(true, 'files');
+    fireEvent.click(screen.getByRole('button', { name: 'Add a pane' }));
+
+    const review = screen.getByRole('button', { name: 'Review and enable' });
+    fireEvent.click(review);
+    expect(
+      screen.getByRole('dialog', {
+        name: /Allow extensions from/,
+      }),
+    ).toBeTruthy();
+    expect(navigationMocks.navigate).not.toHaveBeenCalledWith('/registry');
+  });
+
+  test('keeps view tabs visible when the panes catalog fails, and reports the failure in the picker', async () => {
+    sdkMocks.layouts = [
+      {
+        id: 'coding',
+        slug: 'notes',
+        name: 'Notes',
+        type: 'default',
+      },
+    ];
+    sdkMocks.paneCatalogError = true;
+
+    await renderProjectPage(true, 'files');
+
+    expect(screen.getByRole('tab', { name: 'Notes' })).toBeTruthy();
+    // A pane-catalog failure is not the project page's failure any more.
+    expect(screen.queryByText("Couldn't load panes")).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add a pane' }));
+
+    // The Project room on the same page has its own Retry: ask the picker's.
+    const failure = screen
+      .getByText("Couldn't load panes")
+      .closest<HTMLElement>('[role="alert"]');
+    fireEvent.click(within(failure!).getByRole('button', { name: 'Retry' }));
+    expect(sdkMocks.refetchPanes).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('ProjectPage scope migration (#481 slice A)', () => {
@@ -688,6 +1145,10 @@ describe('ProjectPage scope migration (#481 slice A)', () => {
     sdkMocks.layouts = [];
     sdkMocks.layoutsLoading = false;
     sdkMocks.layoutsError = false;
+    sdkMocks.panes = [];
+    sdkMocks.paneInstances = [];
+    sdkMocks.paneAvailability = [];
+    sdkMocks.paneCatalogError = false;
     sdkMocks.sessions = [];
     sdkMocks.agents = [];
     sdkMocks.engineConnections = [];
