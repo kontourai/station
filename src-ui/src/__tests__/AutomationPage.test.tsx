@@ -2438,7 +2438,7 @@ describe('check script (#6862)', () => {
     expect(held!.textContent).not.toContain('hours late');
     expect(screen.getByText('It was skipped')).toBeTruthy();
     expect(screen.queryByText("It didn't work")).toBeNull();
-    expect(screen.queryByText('Working')).toBeNull();
-    expect(screen.queryByText('Failed')).toBeNull();
+    for (const row of [waiting!, held!])
+      expect(row.textContent).not.toMatch(/Working|Failed/);
   });
 });

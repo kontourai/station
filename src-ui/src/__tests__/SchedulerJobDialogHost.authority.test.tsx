@@ -43,6 +43,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   useSchedulerJobDisplayNameCapability: () => ({ data: true }),
   useScheduledCheckScriptsCapability: () => ({ data: false }),
   useProjectsQuery: () => ({ data: [], isSuccess: true }),
+  useFeaturePreviewsQuery: () => ({ data: [] }),
   useConfigQuery: () => ({ data: {} }),
   useAgentsQuery: () => ({
     data: inputs.agents,
