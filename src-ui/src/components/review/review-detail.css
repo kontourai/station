@@ -20,6 +20,11 @@
   min-height: 0;
 }
 
+.review-queue-detail ul {
+  margin: 0;
+  padding-inline-start: var(--k-space-4);
+}
+
 .review-queue-detail:focus {
   outline: 2px solid var(--accent-primary);
   outline-offset: -2px;

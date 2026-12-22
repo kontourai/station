@@ -24,6 +24,7 @@ import {
   useProposedChangeDecision,
 } from './proposedChangeDecision';
 import {
+  isReviewEvidenceIncomplete,
   REVIEW_UNAVAILABLE_REASON_COPY,
   SURVEY_UNAVAILABLE_REASON_COPY,
 } from './reviewEvidenceCopy';
@@ -184,10 +185,10 @@ function ProjectReview({ projectSlug, projectName }: ReviewLayoutProps) {
   // its own copy naming the reason, because the remedy differs.
   const partialNotices = [
     !surveyError && unavailableSurveyProjects.length > 0
-      ? `Flow reviews are unavailable for ${projectSlug} (${unavailableSurveyProjects.map((project) => SURVEY_UNAVAILABLE_REASON_COPY[project.reason]).join(', ')}).`
+      ? `Flow reviews are unavailable for ${projectName ?? projectSlug} (${unavailableSurveyProjects.map((project) => SURVEY_UNAVAILABLE_REASON_COPY[project.reason]).join(', ')}).`
       : null,
     !reviewEvidenceError && unavailableReviewProjects.length > 0
-      ? `Independent review evidence is unavailable for ${projectSlug} (${unavailableReviewProjects.map((project) => REVIEW_UNAVAILABLE_REASON_COPY[project.reason]).join(', ')}).`
+      ? `Independent review evidence is unavailable for ${projectName ?? projectSlug} (${unavailableReviewProjects.map((project) => REVIEW_UNAVAILABLE_REASON_COPY[project.reason]).join(', ')}).`
       : null,
   ];
   const sourceNotices = [
@@ -245,7 +246,8 @@ function ProjectReview({ projectSlug, projectName }: ReviewLayoutProps) {
         )
         .map((receipt) => ({
           id: reviewEvidenceItemId(receipt.receiptId),
-          name: `${receipt.findings.length} independent finding${receipt.findings.length === 1 ? '' : 's'}`,
+          // A count alone reads as a clean result when reviewers never finished.
+          name: `${isReviewEvidenceIncomplete(receipt.executions) ? 'Unfinished review, ' : ''}${receipt.findings.length} independent finding${receipt.findings.length === 1 ? '' : 's'}`,
           subtitle: `${receipt.mode} · ${receipt.target.baseSha.slice(0, 8)}..${receipt.target.headSha.slice(0, 8)}`,
           section: 'Independent reviews',
         })),

@@ -914,6 +914,11 @@ describe('the review layout kind', () => {
     );
     renderLayout();
 
+    expect(
+      screen.getByText('Unfinished review, 0 independent findings'),
+    ).toBeTruthy();
+    expect(screen.getByText('0 independent findings')).toBeTruthy();
+
     detail = screen.getByTestId('independent-review-receipt-detail');
     expect(detail.textContent).toContain(
       'All reviewers finished with no findings.',
