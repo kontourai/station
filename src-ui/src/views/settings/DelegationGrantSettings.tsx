@@ -1,13 +1,6 @@
 import './DelegationGrantSettings.css';
 import { authenticatedFetch } from '@kontourai/station-sdk/client';
-import {
-  Checkbox,
-  Empty,
-  Field,
-  Input,
-  Select,
-  Textarea,
-} from '@kontourai/ui/react';
+import { Empty, Field, Input, Select, Textarea } from '@kontourai/ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
@@ -215,164 +208,195 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
         </section>
       ))}
       {grants.isSuccess && (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (save.isPending) return;
-            const form = event.currentTarget;
-            const values = settings(new FormData(form));
-            if (!values) {
-              setInvalidPaths(true);
-              form.querySelector('textarea')?.focus();
-              return;
-            }
-            save.mutate(
-              { values },
-              {
-                onSuccess: () => {
-                  form.reset();
-                  setScope('project');
-                  setNetwork('default');
-                  setExpiry('parent-session');
-                },
-              },
-            );
-          }}
-        >
-          <fieldset className="content-stack" disabled={save.isPending}>
-            <legend>Add a grant</legend>
-            <Field htmlFor={`${id}-access`} label="Access">
-              <Select id={`${id}-access`} name="access">
-                <option value="confined">Confined coding</option>
-                <option value="full-access">Full access</option>
-              </Select>
-            </Field>
-            <Field htmlFor={`${id}-scope`} label="Scope">
-              <Select
-                id={`${id}-scope`}
-                name="scope"
-                value={scope}
-                onChange={(e) => setScope(e.target.value)}
-              >
-                <option value="project">Project</option>
-                <option value="station">Station</option>
-                <option value="conversation">Parent conversation</option>
-              </Select>
-            </Field>
-            {scope === 'conversation' && (
-              <Field
-                htmlFor={`${id}-parent`}
-                label="Parent conversation ID"
-                required
-              >
-                <Input id={`${id}-parent`} name="conversationId" required />
-              </Field>
-            )}
-            <p>
-              Enter at least one name in each list. Separate names with commas.
-            </p>
-            {(
-              [
-                ['agents', 'Agents'],
-                ['models', 'Models'],
-                ['projects', 'Projects'],
-              ] as const
-            ).map(([name, label]) => (
-              <Field
-                key={name}
-                htmlFor={`${id}-${name}`}
-                label={label}
-                required
-              >
-                <Input
-                  id={`${id}-${name}`}
-                  name={name}
-                  required
-                  pattern=".*[^,\s].*"
-                  title="Enter at least one name."
-                />
-              </Field>
-            ))}
-            <Field htmlFor={`${id}-network`} label="Network">
-              <Select
-                id={`${id}-network`}
-                name="network"
-                value={network}
-                onChange={(e) => setNetwork(e.target.value)}
-              >
-                <option value="default">Engine default</option>
-                <option value="open">Open</option>
-                <option value="allowlist">Allowlist</option>
-              </Select>
-            </Field>
-            {network === 'allowlist' && (
-              <Field
-                htmlFor={`${id}-hosts`}
-                label="Allowed hosts, comma-separated"
-              >
-                <Input id={`${id}-hosts`} name="allowedHosts" />
-              </Field>
-            )}
-            <Checkbox name="ownWorktree" defaultChecked label="Own worktree" />
-            <Field
-              htmlFor={`${id}-paths`}
-              label="Extra Git paths by project (JSON map)"
-              error={
-                invalidPaths && (
-                  <span id={`${id}-paths-error`}>
-                    Enter a JSON object that lists Git paths for each project.
-                  </span>
-                )
+        <details className="settings__subsection">
+          <summary>Add a grant</summary>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (save.isPending) return;
+              const form = event.currentTarget;
+              const values = settings(new FormData(form));
+              if (!values) {
+                setInvalidPaths(true);
+                form.querySelector('textarea')?.focus();
+                return;
               }
+              save.mutate(
+                { values },
+                {
+                  onSuccess: () => {
+                    form.reset();
+                    setScope('project');
+                    setNetwork('default');
+                    setExpiry('parent-session');
+                    const disclosure = form.closest('details');
+                    if (disclosure?.open) {
+                      const restoreFocus =
+                        form.contains(document.activeElement) ||
+                        document.activeElement === document.body;
+                      disclosure.open = false;
+                      if (restoreFocus)
+                        disclosure.querySelector('summary')?.focus();
+                    }
+                  },
+                },
+              );
+            }}
+          >
+            <fieldset
+              aria-label="Add a grant"
+              className="content-stack"
+              disabled={save.isPending}
             >
-              <Textarea
-                id={`${id}-paths`}
-                name="extraGitWritePaths"
-                placeholder='{"project":["hooks"]}'
-                invalid={invalidPaths}
-                aria-describedby={
-                  invalidPaths ? `${id}-paths-error` : undefined
-                }
-                onChange={() => setInvalidPaths(false)}
-              />
-            </Field>
-            <Checkbox
-              name="highRiskGitWritesConfirmed"
-              label="I confirm shared Git writes. Changes to hooks or config can run code as me on my next Git command."
-            />
-            <Field htmlFor={`${id}-expiry`} label="Expiry">
-              <Select
-                id={`${id}-expiry`}
-                name="expiry"
-                value={expiry}
-                onChange={(e) => setExpiry(e.target.value)}
-              >
-                <option value="parent-session">Parent session ends</option>
-                <option value="duration">After a duration</option>
-                <option value="revoked">Until revoked</option>
-              </Select>
-            </Field>
-            {expiry === 'duration' && (
-              <Field
-                htmlFor={`${id}-duration`}
-                label="Duration in minutes"
-                required
-              >
-                <Input
-                  id={`${id}-duration`}
-                  name="duration"
-                  type="number"
-                  min="1"
-                  max="525600"
+              <Field htmlFor={`${id}-access`} label="Access">
+                <Select id={`${id}-access`} name="access">
+                  <option value="confined">Confined coding</option>
+                  <option value="full-access">Full access</option>
+                </Select>
+              </Field>
+              <Field htmlFor={`${id}-scope`} label="Scope">
+                <Select
+                  id={`${id}-scope`}
+                  name="scope"
+                  value={scope}
+                  onChange={(e) => setScope(e.target.value)}
+                >
+                  <option value="project">Project</option>
+                  <option value="station">Station</option>
+                  <option value="conversation">Parent conversation</option>
+                </Select>
+              </Field>
+              {scope === 'conversation' && (
+                <Field
+                  htmlFor={`${id}-parent`}
+                  label="Parent conversation ID"
                   required
+                >
+                  <Input id={`${id}-parent`} name="conversationId" required />
+                </Field>
+              )}
+              <p>
+                Enter at least one name in each list. Separate names with
+                commas.
+              </p>
+              {(
+                [
+                  ['agents', 'Agents'],
+                  ['models', 'Models'],
+                  ['projects', 'Projects'],
+                ] as const
+              ).map(([name, label]) => (
+                <Field
+                  key={name}
+                  htmlFor={`${id}-${name}`}
+                  label={label}
+                  required
+                >
+                  <Input
+                    id={`${id}-${name}`}
+                    name={name}
+                    required
+                    pattern=".*[^,\s].*"
+                    title="Enter at least one name."
+                  />
+                </Field>
+              ))}
+              <Field htmlFor={`${id}-network`} label="Network">
+                <Select
+                  id={`${id}-network`}
+                  name="network"
+                  value={network}
+                  onChange={(e) => setNetwork(e.target.value)}
+                >
+                  <option value="default">Engine default</option>
+                  <option value="open">Open</option>
+                  <option value="allowlist">Allowlist</option>
+                </Select>
+              </Field>
+              {network === 'allowlist' && (
+                <Field
+                  htmlFor={`${id}-hosts`}
+                  label="Allowed hosts, comma-separated"
+                >
+                  <Input id={`${id}-hosts`} name="allowedHosts" />
+                </Field>
+              )}
+              <label className="checkbox-field">
+                <input
+                  className="checkbox"
+                  type="checkbox"
+                  name="ownWorktree"
+                  defaultChecked
+                />
+                <span className="checkbox-field__label">Own worktree</span>
+              </label>
+              <Field
+                htmlFor={`${id}-paths`}
+                label="Extra Git paths by project (JSON map)"
+                error={
+                  invalidPaths && (
+                    <span id={`${id}-paths-error`}>
+                      Enter a JSON object that lists Git paths for each project.
+                    </span>
+                  )
+                }
+              >
+                <Textarea
+                  id={`${id}-paths`}
+                  name="extraGitWritePaths"
+                  placeholder='{"project":["hooks"]}'
+                  invalid={invalidPaths}
+                  aria-describedby={
+                    invalidPaths ? `${id}-paths-error` : undefined
+                  }
+                  onChange={() => setInvalidPaths(false)}
                 />
               </Field>
-            )}
-            <Button type="submit" variant="primary">
-              Add grant
-            </Button>
-          </fieldset>
-        </form>
+              <label className="checkbox-field">
+                <input
+                  className="checkbox"
+                  type="checkbox"
+                  name="highRiskGitWritesConfirmed"
+                />
+                <span className="checkbox-field__label">
+                  I confirm shared Git writes. Changes to hooks or config can
+                  run code as me on my next Git command.
+                </span>
+              </label>
+              <Field htmlFor={`${id}-expiry`} label="Expiry">
+                <Select
+                  id={`${id}-expiry`}
+                  name="expiry"
+                  value={expiry}
+                  onChange={(e) => setExpiry(e.target.value)}
+                >
+                  <option value="parent-session">Parent session ends</option>
+                  <option value="duration">After a duration</option>
+                  <option value="revoked">Until revoked</option>
+                </Select>
+              </Field>
+              {expiry === 'duration' && (
+                <Field
+                  htmlFor={`${id}-duration`}
+                  label="Duration in minutes"
+                  required
+                >
+                  <Input
+                    id={`${id}-duration`}
+                    name="duration"
+                    type="number"
+                    min="1"
+                    max="525600"
+                    required
+                  />
+                </Field>
+              )}
+              <Button type="submit" variant="primary">
+                Add grant
+              </Button>
+            </fieldset>
+          </form>
+        </details>
       )}
       {save.isError && (
         <ErrorState

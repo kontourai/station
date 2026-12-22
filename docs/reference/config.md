@@ -143,7 +143,8 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 ### Delegation grants
 
 Enable **Delegation grants** in **Settings → Advanced → Feature previews**.
-Use **Settings → Permissions and safety → Delegation** to add or revoke grants as the operator.
+As the operator, open **Settings → Permissions and safety → Delegation**.
+Choose **Add a grant** to set the limits. You can review or revoke existing grants with the form closed.
 Station stores them in `config/delegation-grants.json` in the instance home.
 The operator configuration endpoint is `/config/delegation-grants`. The
 general `PUT /config/app` route refuses writes to `delegationGrants`.

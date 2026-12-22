@@ -5,17 +5,14 @@
 
 .delegation-grants fieldset {
   margin: 0;
-  padding: 0;
+  padding: var(--k-space-3) 0 0;
   border: 0;
 }
 
-.delegation-grants legend {
-  padding: 0 0 var(--k-space-3);
-  font-weight: 600;
-}
-
+.delegation-grants summary,
 .delegation-grants .checkbox-field {
   min-block-size: var(--touch-target-min, 0px);
+  align-content: center;
 }
 
 .delegation-grants dl {

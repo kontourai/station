@@ -43,7 +43,16 @@ async function mount() {
       <DelegationGrantSettings />
     </QueryClientProvider>,
   );
-  return screen.findByRole('button', { name: 'Add grant' });
+  const summary = await screen.findByText('Add a grant', {
+    selector: 'summary',
+  });
+  expect(summary.closest('details')?.open).toBe(false);
+  return summary;
+}
+
+async function openForm() {
+  fireEvent.click(await mount());
+  return screen.getByRole('button', { name: 'Add grant' });
 }
 
 function fill(name: RegExp, value: string) {
@@ -53,7 +62,7 @@ function fill(name: RegExp, value: string) {
 }
 
 test('requires a target in each list and focuses invalid paths without contacting Station', async () => {
-  const add = await mount();
+  const add = await openForm();
   fireEvent.click(add);
   for (const name of [/Agents/, /Models/, /Projects/]) {
     const input = fill(name, ' , , ');
@@ -88,7 +97,7 @@ test('keeps refused input, prevents duplicate saves, and clears consent after a 
       ),
     )
     .mockReturnValueOnce(pending);
-  const add = await mount();
+  const add = await openForm();
   const agents = fill(/Agents/, ' writer, reviewer ');
   fill(/Models/, 'local');
   fill(/Projects/, 'demo');
@@ -98,6 +107,10 @@ test('keeps refused input, prevents duplicate saves, and clears consent after a 
     'Remove the high-risk Git paths or confirm shared Git writes.',
   );
   expect(agents.value).toBe(' writer, reviewer ');
+  const summary = screen.getByText('Add a grant', { selector: 'summary' });
+  expect(summary.closest('details')?.open).toBe(true);
+  fireEvent.click(summary);
+  fireEvent.click(summary);
   expect(paths.value).toBe('{"demo":["hooks"]}');
   const consent = screen.getByRole('checkbox', {
     name: /I confirm/,
@@ -126,6 +139,8 @@ test('keeps refused input, prevents duplicate saves, and clears consent after a 
     Response.json({ success: true, data: { id: 'saved' } }, { status: 201 }),
   );
   await waitFor(() => expect(agents.value).toBe(''));
+  expect(summary.closest('details')?.open).toBe(false);
+  expect(document.activeElement).toBe(summary);
   expect(consent.checked).toBe(false);
   expect(paths.value).toBe('');
 });
@@ -156,8 +171,9 @@ test('revokes the selected grant and rereads the scoped list', async () => {
   vi.mocked(authenticatedFetch).mockResolvedValueOnce(
     Response.json({ success: true, data: { revoked: true } }),
   );
-  await mount();
+  const summary = await mount();
   fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));
+  expect(summary.closest('details')?.open).toBe(false);
   await waitFor(() =>
     expect(screen.queryByRole('button', { name: 'Revoke' })).toBeNull(),
   );
