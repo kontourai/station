@@ -22,10 +22,14 @@ function fixture() {
     execFileSyncBounded('git', args, { cwd });
   }
   function run(...args: string[]) {
+    return runWithEnv(args);
+  }
+  function runWithEnv(args: string[], env?: NodeJS.ProcessEnv) {
     git(['add', '-A']);
     return spawnSyncBounded(process.execPath, [script, ...args], {
       cwd,
       encoding: 'utf8',
+      env: env ? { ...process.env, ...env } : undefined,
     });
   }
   git(['init', '-q']);
@@ -60,7 +64,18 @@ function fixture() {
   const original = JSON.stringify(baseline);
   write(baselinePath, original);
   const readBaseline = () => readFileSync(join(cwd, baselinePath), 'utf8');
-  return { write, run, readBaseline, original, code, css, map, owned, orphan };
+  return {
+    write,
+    run,
+    runWithEnv,
+    readBaseline,
+    original,
+    code,
+    css,
+    map,
+    owned,
+    orphan,
+  };
 }
 
 describe('architecture ratchet', () => {
@@ -146,5 +161,32 @@ describe('architecture ratchet', () => {
     const restored = f.run();
     expect(restored.status).toBe(1);
     expect(restored.stderr).toContain(`htmlSinks: ${f.code} (1 > 0)`);
+  });
+
+  it('catches server helpers, escaped UI sinks, and JSX external asset URLs without spawning git grep', () => {
+    const f = fixture();
+    const trace = join(makeTempDir('station-arch-trace-'), 'git.trace');
+    f.write(
+      'src-server/helper.ts',
+      '// https://example.invalid/comment\nexport const sha256Hex = (v: string) => v;\n',
+    );
+    f.write(
+      'src-ui/src/escaped.ts',
+      "export function set(el: HTMLElement, x: string) { el['\\x69nnerHTML'] = x; }\n",
+    );
+    f.write(
+      'src-ui/src/banner.tsx',
+      'export const Banner = () => <img src="https://cdn.example/banner.png" />;\n',
+    );
+    const result = f.runWithEnv([], { GIT_TRACE: trace });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      'coreHelpers: hashing src-server/helper.ts',
+    );
+    expect(result.stderr).toContain('htmlSinks: src-ui/src/escaped.ts');
+    expect(result.stderr).toContain(
+      'externalAssetUrls: src-ui/src/banner.tsx https://cdn.example/banner.png',
+    );
+    expect(readFileSync(trace, 'utf8')).not.toContain('git grep');
   });
 });
