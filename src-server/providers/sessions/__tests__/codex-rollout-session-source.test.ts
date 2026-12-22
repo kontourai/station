@@ -271,7 +271,24 @@ describe('#6854 compressed Codex rollouts', () => {
     ).toBeGreaterThan(5);
     const damaged = Buffer.from(second);
     damaged.fill(0, 0, 4);
+    // Small enough to be decoded whole while its first record is read.
     frames(damaged);
+    await expect(
+      new CodexRolloutSessionSource({ homeDir }).discover(),
+    ).resolves.toMatchObject({ outcome: 'malformed_record', sessions: [] });
+    // Large: listed from its first record, refused once it is read.
+    const noise = Array.from({ length: 3000 }, (_, index) =>
+      line(
+        envelope('event_msg', {
+          type: 'note',
+          text: createHash('sha512').update(String(index)).digest('hex'),
+        }),
+      ),
+    ).join('');
+    writeFileSync(
+      `${file}.zst`,
+      Buffer.concat([zstdCompressSync(head! + noise), damaged]),
+    );
     const source = new CodexRolloutSessionSource({ homeDir });
     await expect(source.read(await discoverOne(source))).resolves.toMatchObject(
       { outcome: 'rejected_candidate', events: [] },
