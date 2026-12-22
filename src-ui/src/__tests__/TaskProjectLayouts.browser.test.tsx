@@ -199,11 +199,27 @@ test('the worktree branch fits in both the Task header and Board card at phone a
     const out = process.env.STATION_TASK_HEADER_SCREENSHOTS;
     for (const width of [1440, 390, 320]) {
       await page.setViewportSize({ width, height: 844 });
+      // The media query changes the layout before the selected lane scrolls
+      // into place. Its branch is in the DOM throughout that transition.
+      const layout = width === 1440 ? 'board' : 'swipe';
+      await page
+        .locator(`.project-task-board[data-layout="${layout}"]`)
+        .waitFor();
       if (width === 320) {
         await page.evaluate(() => {
           document.documentElement.dataset.density = 'compact';
           document.documentElement.style.setProperty('--st-font-scale', '1.25');
         });
+      }
+      if (layout === 'swipe') {
+        await expect
+          .poll(() =>
+            lane.evaluate((section) => {
+              const box = section.getBoundingClientRect();
+              return box.left >= 0 && box.right <= window.innerWidth;
+            }),
+          )
+          .toBe(true);
       }
       if (out) {
         for (const theme of ['light', 'dark']) {
