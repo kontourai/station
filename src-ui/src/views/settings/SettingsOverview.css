@@ -105,7 +105,8 @@
 
 .settings-overview[data-mobile] .settings-overview__stations tbody tr {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Keep a seven-day total on one line as the text size grows. */
+  grid-template-columns: repeat(auto-fit, minmax(clamp(50%, 10em, 100%), 1fr));
 }
 
 .settings-overview[data-mobile]
