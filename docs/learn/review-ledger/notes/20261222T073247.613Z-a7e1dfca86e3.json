@@ -1,0 +1,11 @@
+{
+  "revision": "cef695f60586d5e0035ba89f3412937f572c0996",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the Help loading, retry and focus claims against HeaderActions and its deferred menu tests. They are unchanged. The account button now takes its name from its content, and the tests check its name and ARIA references while loading, failed, loaded and with the preview off.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/HeaderActionsDeferredMenus.test.tsx","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the Station chip and menu claims against HeaderActions. The chip, its accessible name and the menu are unchanged. Only the account button's naming changed.","inputs":["docs/guides/connections.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Checked the dated header focus observations. The manager trigger is unchanged; HeaderActions changed only how the account button is named. The recorded November run remains historical.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/header/HeaderActions.tsx"]}
+  ]
+}

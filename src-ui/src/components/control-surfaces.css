@@ -48,8 +48,8 @@
  * `More actions` — the only mobile route to Connections, so a disconnected
  * phone user could not reach the surface that would reconnect them.
  *
- * On narrow screens the Station name absorbs cluster shrink. The cluster
- * stays unclipped so its controls and their focus rings remain reachable.
+ * On phones the wordmark and breadcrumb yield space to the fixed controls.
+ * Shrinking their wrapper pushes the last button beyond the viewport.
  */
 .app-toolbar__actions {
   display: flex;
@@ -1401,6 +1401,34 @@
 }
 
 @media (max-width: 480px) {
+  /* A pane keeps its Project link and page title in the same toolbar row.
+     Stack only the loaded pair. The fallback needs room beside its name
+     for the full Reload target. */
+  .app-toolbar
+    .app-toolbar__breadcrumb.app-toolbar__breadcrumb--pane:has(
+      > .app-toolbar__breadcrumb-link
+    ) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    line-height: 1.25;
+  }
+
+  .app-toolbar__breadcrumb--pane > .app-toolbar__breadcrumb-link {
+    line-height: 24px;
+  }
+
+  .app-toolbar__breadcrumb--pane > .app-toolbar__breadcrumb-sep {
+    display: none;
+  }
+
+  .app-toolbar
+    .app-toolbar__breadcrumb--pane
+    > .app-toolbar__breadcrumb-current {
+    max-width: none;
+    font-weight: 600;
+  }
+
   /* station#1630: two declarations lived here that never applied — an
      `.app-toolbar__icon-btn` padding/font-size pair and an
      `.app-toolbar__workspace-btn { display: none }` — because the base rules
@@ -2264,12 +2292,6 @@
      later in the same file. */
   .app-toolbar__actions {
     gap: var(--space-2);
-    flex-shrink: 1;
-    min-width: 0;
-  }
-
-  .app-toolbar__actions > :not(.app-toolbar__conn) {
-    flex-shrink: 0;
   }
 
   .message__rating-btn {
