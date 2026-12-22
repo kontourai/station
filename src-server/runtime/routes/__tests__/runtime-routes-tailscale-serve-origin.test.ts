@@ -27,6 +27,7 @@ import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const makeTempDir = trackTempDirs();
 const NODE = 'station.example.ts.net';
@@ -174,7 +175,7 @@ async function composedHarness() {
         reconcile: () => ({ kind: 'available', interrupted: [] }),
       }),
     }),
-    taskGraphService: { listTasks: () => [] },
+    taskGraphService: routeTaskGraphStub(),
     projectService: { listProjects: () => [], getProject: () => undefined },
     environmentSecurityService: deepStub({
       verifyCredential: (credential: string) => credential === OPERATOR_TOKEN,

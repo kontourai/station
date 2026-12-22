@@ -618,14 +618,12 @@ the switch, the choice shows the reason.
 New chat and the handoff dialog use the existing model picker. Handoff runtime
 settings stay with the exact request when a lost response requires a safe retry.
 On an engine override, **Use Agent defaults** returns to the authored engine and
-model through that handoff when the switch is open. Whenever it is not, the
-picker's reset is disabled with the reason (the open resolution's refusal reads
-"This conversation can’t change its engine right now."). The composer's reset
-chip is not shown when the open resolution denies changes. While the reset is
+model through that handoff when the switch is open. The reset is in the picker
+only; the composer has no reset control of its own. The picker leaves it out
+when the open resolution denies changes. While the reset is
 temporarily blocked (a turn running, or queued or offline messages unresolved,
-still being checked or with their state unavailable) the chip stays in place,
-disabled, with the reason as its accessible description, and the picker states
-the reason as text, so the row does not shift each turn. It never falls
+still being checked or with their state unavailable) it stays in the picker,
+disabled, with the reason as text. It never falls
 back to a model-only reset that would leave the engine override in place. In a
 new-start
 picker, resetting also clears an explicit Station choice, restoring configured
@@ -1888,8 +1886,7 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   Model does not stretch into unused space. Both composers share the horizontal
   selector rail. Selectors keep an 88px minimum (112px for Model or with an icon).
   The rail scrolls instead of wrapping, its trailing edge faded until scrolled
-  to the end. A model caption with an Agent-move hint keeps 144px so the hint
-  remains visible.
+  to the end.
 - On an ACP engine the approval control says who decides which actions ask
   (#3290). OpenCode, whose rules Station sets at launch, offers Station's
   approval modes, with OpenCode-specific descriptions. Its Default says

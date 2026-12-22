@@ -1,3 +1,5 @@
+import type { WORKSPACE_BASIS_PANE_DESCRIPTOR_ID } from '@kontourai/station-basis-pane/workspace-basis-pane';
+import type { WORKSPACE_FILE_PREVIEW_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-file-preview';
 import type {
   WorkspacePaneDescriptor,
   WorkspacePaneInstance,
@@ -150,6 +152,36 @@ const ACTION_LABELS: Record<WorkspacePaneAvailabilityAction['code'], string> = {
  * host diagnostics, paths, URLs, or renderer details enter this projection.
  */
 const WORKSPACE_PANE_AVAILABILITY_PENDING_LABEL = 'Loading…';
+
+// Checked against their owners by type only: importing the values would make
+// this chunk load the Basis and File Preview modules just to choose copy.
+const BASIS_DESCRIPTOR_ID =
+  'pane:builtin:basis' satisfies typeof WORKSPACE_BASIS_PANE_DESCRIPTOR_ID;
+const FILE_PREVIEW_DESCRIPTOR_ID =
+  'pane:builtin:workspace-preview:file-preview' satisfies typeof WORKSPACE_FILE_PREVIEW_PANE_DESCRIPTOR_ID;
+
+/** A ready renderer alone gives neither the picker nor the palette a target. */
+export function presentWorkspacePaneCatalogEntry(
+  entry: WorkspacePaneAvailabilityCatalogEntry,
+): WorkspacePaneAvailabilityPresentation {
+  const presentation = presentWorkspacePaneAvailability(
+    entry.availability,
+    entry.rendererGate,
+    entry.rendererResolution,
+  );
+  if (entry.instance || presentation.state !== 'available') return presentation;
+  const guidance =
+    entry.descriptor.id === FILE_PREVIEW_DESCRIPTOR_ID
+      ? 'Select a file in Files to preview it.'
+      : entry.descriptor.id === BASIS_DESCRIPTOR_ID
+        ? 'Open Basis from an answer or a Task.'
+        : undefined;
+  return {
+    ...presentation,
+    stateLabel: guidance ? 'How to open' : 'Details',
+    reasonLabel: guidance ?? 'This pane can’t be opened here.',
+  };
+}
 
 export function presentWorkspacePaneAvailability(
   availability: WorkspacePaneAvailability,

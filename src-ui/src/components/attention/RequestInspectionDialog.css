@@ -15,7 +15,7 @@
   font-size: var(--st-body);
 }
 .request-inspection-identity dd {
-  margin: 0 0 var(--space-2, 8px);
+  margin: 0 0 var(--k-space-2);
   overflow-wrap: anywhere;
   color: var(--text-secondary);
 }
@@ -35,6 +35,7 @@
   font-size: var(--st-heading);
   font-weight: var(--st-w-medium);
   line-height: var(--st-leading-tight);
+  overflow-wrap: anywhere;
 }
 .request-inspection-actions {
   display: flex;

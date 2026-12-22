@@ -1,0 +1,9 @@
+{
+  "revision": "849b8c77c489481171f911d799abbac8ea5473a1",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed Settings / Customize against the existing settings.spec.ts product route. The new check measures actual hit ownership along Permissions links and a tip at 390px. It leaves the manifest, runner isolation, text size, navigation, save/discard and Customize checks unchanged.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/settings.spec.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed UX-13, the identity handoff and the phone hit and focus requirements. The Permissions regression covers the lower edges of the Devices link, Managed limit and Autopilot. It does not change the campaign, preview defaults, grant handling or the requirements for physical device evidence.","inputs":["docs/plans/whole-app-ux-campaign.md"]}
+  ]
+}

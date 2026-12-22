@@ -39,6 +39,7 @@ import {
 } from '../../../utils/internal-api-token.js';
 import { createLogger } from '../../../utils/logger.js';
 import { configureRuntimeRoutes as configureRuntimeRoutesProduction } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 // The runtime support composition is out of scope here; the credential
 // pipeline under test is NOT mocked.
@@ -273,7 +274,7 @@ describe('Project feedback defaults over the REAL auth path', () => {
         },
       ),
       environmentSecurityService: environmentSecurityServiceFor(pairing),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
     });
     Reflect.set(context as object, 'buildRuntimeContext', () => context);
     const result = configureRuntimeRoutesProduction(
