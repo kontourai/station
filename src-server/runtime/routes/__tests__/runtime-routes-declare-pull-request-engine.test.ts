@@ -1283,7 +1283,8 @@ describe('an external engine declares a pull request: the Task shows it, a merge
     e.appSettings.pullRequestAgentFeedback = false;
     e.states['kontourai/station#7'] = 'MERGED';
     e.states['kontourai/station#8'] = 'MERGED';
-    await e.tick(2);
+    // Off: the poller reads nothing, so it sees no merge.
+    await e.tick(0);
     expect(existsSync(join(e.homeDir, 'conversation-work-state.json'))).toBe(
       false,
     );

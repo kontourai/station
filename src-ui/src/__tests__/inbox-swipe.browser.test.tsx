@@ -1245,7 +1245,9 @@ test.each([false, true])(
       await button('Mark reviewed').press('Enter');
       await expectBrowser(count).toHaveText('2');
       await expectBrowser(button('Mark reviewed')).toHaveCount(0);
-      await mountTasks();
+      // Collapse the rows opened above.
+      while ((await button('Hide').count()) > 0)
+        await button('Hide').first().click();
       await expectBrowser(count).toHaveText('2');
       await button('View questions').click();
       await expectBrowser(page.getByText('Ship the CLI?')).toBeVisible();

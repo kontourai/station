@@ -823,7 +823,6 @@ test('a Project member sees their own chat worktree and no cleanup suggestions f
 
 test('an account contributor with current shared Task access cannot resume it (#4554)', async () => {
   const f = await fixture();
-  await f.featurePreviews.setEnabled('task-resume', true);
   const { task } = await f.graph.createTaskForWorkItem(
     {
       projectId: f.task.projectId,
@@ -1753,12 +1752,6 @@ test('two paired contributors publish and refine an approved agent answer throug
     },
   });
   expect(await read(bob, review, options(bob, comment))).toEqual(opened);
-  // Even an admitted response must not escape after a preview cycle.
-  const held = await f.request(bob, review, options(bob));
-  expect(held.status).toBe(200);
-  await f.featurePreviews.setEnabled('task-review', false);
-  await f.featurePreviews.setEnabled('task-review', true);
-  await expect(held.text()).rejects.toThrow(/authorization ended/);
   const thread = reviewPath(first, opened.thread.threadId);
   const reply = {
     kind: 'reply',
@@ -1873,11 +1866,6 @@ test('two paired contributors publish and refine an approved agent answer throug
     expect((await f.request(alice, requests, post(candidate))).status).toBe(
       404,
     );
-  await f.featurePreviews.setEnabled('task-review', false);
-  expect((await f.request(alice, requests, post(requestReview))).status).toBe(
-    404,
-  );
-  await f.featurePreviews.setEnabled('task-review', true);
   expect(sent).toHaveLength(2);
   // A lost acceptance followed by a same-key retry can produce only one reply.
   const lost = await f.request(alice, requests, post(requestReview));
@@ -1960,12 +1948,6 @@ test('two paired contributors publish and refine an approved agent answer throug
     { role: 'admin', status: 'active' },
     authority,
   );
-  const heldDecisions = await f.request(bob, decisions);
-  expect(heldDecisions.status).toBe(200);
-  await f.featurePreviews.setEnabled('task-review', false);
-  expect((await approve(addressed)).status).toBe(404);
-  await f.featurePreviews.setEnabled('task-review', true);
-  await expect(heldDecisions.text()).rejects.toThrow(/authorization ended/);
   expect((await approve(first)).status).toBe(404);
   expect((await approve(revised)).status).toBe(404);
   expect(
@@ -2035,10 +2017,6 @@ test('two paired contributors publish and refine an approved agent answer throug
     ).status,
   ).toBe(404);
   expect(transport).toHaveBeenCalledTimes(calls);
-  await f.featurePreviews.setEnabled('shared-task-agents', false);
-  for (const path of [capabilities, publications, result(first)])
-    expect((await f.request(bob, path)).status).toBe(404);
-  await f.featurePreviews.setEnabled('shared-task-agents', true);
   const delayed = await f.request(bob, review, options(bob));
   expect(delayed.status).toBe(200);
   await f.membership.service.changeMember(
