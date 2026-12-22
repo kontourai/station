@@ -2023,6 +2023,22 @@ describe('Chat workspace owns only what it adds', () => {
     },
   );
 
+  // A sheet row closes the sheet before opening its surface; Setup's
+  // buttons follow the same rule, so focus never lands behind the sheet.
+  test('with the workspace preview, Setup’s Change model closes the Details sheet before opening the model picker', async () => {
+    fixture.chatWorkspace = true;
+    fixture.authority = AUTHORITY;
+    await renderDetailsDock();
+    const details = screen.getByRole('dialog', { name: 'Details' });
+    fireEvent.click(
+      await within(details).findByRole('button', { name: 'Change model' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull(),
+    );
+    expect(fixture.openModelForExecution).toHaveBeenCalledOnce();
+  });
+
   test('without Chat workspace the More menu keeps Summarize and Step through this chat', async () => {
     fixture.authority = AUTHORITY;
     deviceSettingsStore.set('developerToolsEnabled', true);

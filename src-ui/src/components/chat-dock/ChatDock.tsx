@@ -1824,9 +1824,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     ? (activeSession?.currentSessionId ?? inventoryChatStoreId)
     : undefined;
   const inventoryProjectSlug = activeSession?.projectSlug;
-  const inventoryProjectId = inventoryProjectSlug
-    ? projects.find((project) => project.slug === inventoryProjectSlug)?.id
-    : undefined;
   // #5869: a chat an automation rule started, or one its Agent delegated
   // to, keeps its work here: nothing continues it in another conversation
   // and nothing copies it elsewhere. Read from this chat's own Station for
@@ -5738,10 +5735,21 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   chatEngineConnection,
                 ).modelSelection.overridePerTurn === false,
               modelBlockedReason: chatInput.modelSelectionReason,
+              // Like the sheet's own rows, these close the Details sheet
+              // before opening their surface, so focus never lands behind
+              // an open dialog (the inline /chats inspector stays open).
               onOpenModel: conversationCanMutate
-                ? openReplyModelPicker
+                ? () => {
+                    setIsSessionContextSheetOpen(false);
+                    openReplyModelPicker();
+                  }
                 : undefined,
-              onSwitch: switchAgent?.onSelect,
+              onSwitch: switchAgent
+                ? () => {
+                    setIsSessionContextSheetOpen(false);
+                    switchAgent.onSelect();
+                  }
+                : undefined,
               stationName: conversationConnection?.stationName,
               accountId:
                 hostConversation &&
@@ -5802,7 +5810,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               taskId: activeOrchestrationSession?.inputOrigin?.taskId,
               hostInventory: hostConversation && !activeSession.replay,
               stationName: chatStationName,
-              projectId: inventoryProjectId,
+              // Tasks name their Project by the slug they were created with
+              // (`TaskGraphService`), and the Task picker lists by it.
+              projectId: inventoryProjectSlug,
               conversationCanMutate,
               answer:
                 detailsTarget?.owner === detailsOwner
