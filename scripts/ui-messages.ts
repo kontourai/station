@@ -92,6 +92,7 @@ export function compileUiMessages(
   source: string,
   id: string,
   collect?: (key: string) => void,
+  sourceMap = false,
 ) {
   if (
     source.includes('__stationText') ||
@@ -299,11 +300,13 @@ export function compileUiMessages(
   );
   return {
     code: out.toString(),
-    map: out.generateMap({
-      hires: 'boundary',
-      source: id,
-      includeContent: true,
-    }),
+    map: sourceMap
+      ? out.generateMap({
+          hires: 'boundary',
+          source: id,
+          includeContent: true,
+        })
+      : null,
   };
 }
 
@@ -318,16 +321,22 @@ export function isUiMessageSource(relative: string) {
   );
 }
 
-export function uiMessages(root: string): Plugin {
+export function uiMessages(root: string) {
+  let sourceMap = false;
   const prefix = `${root.replaceAll('\\', '/')}/`;
   return {
     name: 'station-ui-messages',
     enforce: 'pre',
+    configResolved(config) {
+      // Rollup retains decoded maps through chunk rendering, even when
+      // the build emits none. Keep them for development and profiling.
+      sourceMap = config.command === 'serve' || Boolean(config.build.sourcemap);
+    },
     transform(source, id) {
       if (!id.startsWith(prefix)) return;
       const relative = id.slice(prefix.length);
       if (!isUiMessageSource(relative)) return;
-      return compileUiMessages(source, id);
+      return compileUiMessages(source, id, undefined, sourceMap);
     },
-  };
+  } satisfies Plugin;
 }

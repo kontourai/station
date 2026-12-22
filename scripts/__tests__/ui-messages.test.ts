@@ -1,5 +1,6 @@
+import { resolveConfig } from 'vite';
 import { expect, test } from 'vitest';
-import { compileUiMessages } from '../ui-messages';
+import { compileUiMessages, uiMessages } from '../ui-messages';
 
 test('the translator inventory includes display copy and substitutions, excluding identifiers, code and supplied text', () => {
   const messages: string[] = [];
@@ -89,3 +90,27 @@ test('keeps offline error discriminators stable while translating error sentence
   expect(result?.code).toContain("setError('read'); setError('clear');");
   expect(result?.code).toContain('setError(__stationText("Could not save."))');
 });
+
+test.each([
+  ['build', false, false],
+  ['build', 'hidden', true],
+  ['serve', false, true],
+] as const)(
+  'translation source maps for %s with sourcemap=%s',
+  async (command, sourcemap, enabled) => {
+    const plugin = uiMessages('/station');
+    await resolveConfig(
+      { configFile: false, plugins: [plugin], build: { sourcemap } },
+      command,
+    );
+    const source = 'export function Page() { return <p>New chat</p>; }';
+    const result = plugin.transform(source, '/station/src-ui/src/Page.tsx');
+    expect(result?.code).toContain('__stationText("New chat")');
+    if (enabled) {
+      expect(result?.map?.sourcesContent).toEqual([source]);
+      expect(result?.map?.mappings).toBeTruthy();
+    } else {
+      expect(result?.map).toBeNull();
+    }
+  },
+);
