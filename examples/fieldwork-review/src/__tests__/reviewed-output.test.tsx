@@ -156,3 +156,60 @@ test('an open review closes once, even while the run list is still refreshing', 
   expect(closes).toBe(2);
   client.clear();
 });
+
+test('one outcome shows at a time, and a refused read gives its reason', async () => {
+  vi.useFakeTimers();
+  const newer = 'This review was saved by a newer version of Fieldwork.';
+  const run = {
+    id: 'run-1',
+    proposalCount: 1,
+    createdAt: '2026-01-01T00:00:00Z',
+    open: false,
+  };
+  let runs: (typeof run)[] = [];
+  let refuse = true;
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (input.endsWith('/open') && !refuse)
+      return Response.json({
+        review: { url: 'http://127.0.0.1:53122/#cap=fixture' },
+      });
+    if (input.endsWith('/open') || input.endsWith('/reviewed-output'))
+      return Response.json({ success: false, error: newer }, { status: 409 });
+    expect(input).toMatch(/\/review-project\/runs$/);
+    if (init?.method !== 'POST') return Response.json({ runs });
+    runs = [run];
+    return Response.json({ run }, { status: 201 });
+  });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <FieldworkReview />
+    </QueryClientProvider>,
+  );
+  const tick = () => act(() => vi.advanceTimersByTimeAsync(20));
+  await tick();
+  fireEvent.click(screen.getByRole('button', { name: 'Start review' }));
+  await tick();
+  await tick();
+  expect(screen.getByText('Review created. Open it when ready.')).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Open review' }));
+  await tick();
+  expect(screen.getByRole('alert').textContent).toBe(newer);
+  expect(screen.queryByText(/^Review created/)).toBeNull();
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Check reviewed output' }),
+  );
+  await tick();
+  expect(screen.getByRole('status').textContent).toBe(newer);
+
+  refuse = false;
+  fireEvent.click(screen.getByRole('button', { name: 'Open review' }));
+  await tick();
+  expect(screen.getByText('Review opened.')).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+  client.clear();
+});

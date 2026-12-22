@@ -471,6 +471,58 @@ describe('fieldwork-review server module', () => {
     expect((await closed.json()).run.open).toBe(false);
   });
 
+  it.each([
+    {
+      name: 'says a review saved by a newer Fieldwork needs a Station update',
+      saved: { schemaVersion: 2, exportProfile: 'v2' },
+      status: 409,
+      error:
+        'This review was saved by a newer version of Fieldwork. Update Station to open it.',
+    },
+    {
+      name: 'does not call a damaged review newer',
+      saved: { schemaVersion: 0 },
+      status: 500,
+      error: 'Fieldwork request could not be completed',
+    },
+    {
+      name: 'does not call a review with other faults newer',
+      saved: { taskName: 7 },
+      status: 500,
+      error: 'Fieldwork request could not be completed',
+    },
+  ])('$name', async ({ saved, status, error }) => {
+    const { run } = await launchRun();
+    const file = join(
+      harness.projectHomeDir,
+      'projects',
+      PROJECT,
+      'plugin-data/fieldwork-review/runs',
+      run.id,
+      'run.json',
+    );
+    const stored = JSON.stringify({
+      ...JSON.parse(readFileSync(file, 'utf8')),
+      ...saved,
+    });
+    writeFileSync(file, stored);
+
+    const url = `/projects/${PROJECT}/runs/${run.id}`;
+    for (const response of [
+      await harness.app.request(`${url}/open`, {
+        method: 'POST',
+        headers: { Origin: 'http://station.example.test' },
+      }),
+      await harness.app.request(`${url}/reviewed-output`),
+    ]) {
+      expect(response.status).toBe(status);
+      expect(await response.json()).toEqual({ success: false, error });
+    }
+    expect(readFileSync(file, 'utf8')).toBe(stored);
+    const listed = await harness.app.request(`/projects/${PROJECT}/runs`);
+    expect((await listed.json()).runs).toMatchObject([{ open: false }]);
+  });
+
   it('persists open false when the host disposes an active review', async () => {
     const launched = await launchRun();
     const opened = await harness.app.request(
