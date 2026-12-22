@@ -3,6 +3,7 @@ import type {
   AccountPreferencesPatch,
   AccountPreferencesView,
 } from '@kontourai/station-contracts/account-preferences';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { devices, expect, type Locator, type Page } from '@playwright/test';
 import { ensureChatDockOpen } from './helpers/agents-journey';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
@@ -118,6 +119,7 @@ async function completeStartedTurn(
   page: Page,
   prompt: string,
   provider = 'codex',
+  outputText = 'Ready.',
 ) {
   await waitForMockOrchestrationSse(page);
   const event = (
@@ -144,7 +146,7 @@ async function completeStartedTurn(
     );
   await event(1, 'started', 'turn.started', { prompt });
   await event(2, 'completed', 'turn.completed', {
-    outputText: 'Ready.',
+    outputText,
     finishReason: 'stop',
   });
   await expect(page.locator('.chat-dock textarea')).toHaveAttribute(
@@ -1254,10 +1256,10 @@ test.describe('Task-first Home (#332, mocked)', () => {
           releaseLayouts();
           await expect
             .poll(() => new URL(page.url()).pathname)
-            .toBe('/projects/station/layouts/coding');
+            .toBe('/projects/station');
           await expect(
             page
-              .getByRole('region', { name: 'Chat', exact: true })
+              .getByRole('region', { name: 'Chat dock', exact: true })
               .getByRole('button', {
                 name: /^Worker task · task first home\b/,
               }),
@@ -1375,21 +1377,24 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(newProject).toBeVisible();
     await expect(page.getByText('Default Model')).toHaveCount(0);
 
-    // A desktop continuation of project work opens the chat where it lives,
-    // the project's Coding layout, with that chat active (design round
-    // 2026-10, U1); only project-less work stays in the dock.
+    // A desktop continuation of project work opens the chat where it lives.
+    // A stored built-in Coding layout now leads to the Project with that chat
+    // open in the dock (`legacyCodingChatPath`).
     await continuation.click();
     await expect
       .poll(() => new URL(page.url()).pathname)
-      .toBe('/projects/station/layouts/coding');
+      .toBe('/projects/station');
     await expect
       .poll(() => new URL(page.url()).searchParams.get('chat'))
       .toBe('task-first-home');
-    // And the Coding layout's Chat shows that chat: its inbox row is the
-    // current one, not merely named in the URL.
-    const codingChat = page.getByRole('region', { name: 'Chat', exact: true });
+    // And the dock shows that chat: its inbox row is the current one, not
+    // merely named in the URL.
+    const dockChat = page.getByRole('region', {
+      name: 'Chat dock',
+      exact: true,
+    });
     await expect(
-      codingChat.getByRole('button', {
+      dockChat.getByRole('button', {
         name: /^Worker task · task first home Station Codex Idle .+$/,
       }),
     ).toHaveAttribute('aria-current', 'true');
@@ -1830,8 +1835,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
           geometry.clientHeight + 1,
         );
 
-        // A changed file opens in the editor route, where the same chat's
-        // composer is still the usable surface.
+        // A changed file opens beside the chat, where the same composer is
+        // still the usable surface. The page under them does not change.
+        const pageBefore = new URL(page.url()).pathname;
         await actionsMenuTrigger.click();
         await expect(menu).toBeVisible();
         await filesTrigger.click();
@@ -1844,14 +1850,8 @@ test.describe('Task-first Home (#332, mocked)', () => {
             response.request().method() === 'POST',
         );
         await page
-          .getByRole('button', { name: 'Open src-ui/src/App.tsx in editor' })
+          .getByRole('button', { name: 'Open src-ui/src/App.tsx', exact: true })
           .click();
-        await expect
-          .poll(() => new URL(page.url()).pathname)
-          .toBe('/projects/station/layouts/coding');
-        expect(new URL(page.url()).searchParams.get('previewPath')).toBe(
-          'src-ui/src/App.tsx',
-        );
         const changes = await changesRead;
         expect(changes.status()).toBe(200);
         // The pane asked for the file it opened.
@@ -1864,6 +1864,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
         await expect(
           page.getByRole('button', { name: 'Changes vs HEAD, 1 changed line' }),
         ).toBeVisible();
+        expect(new URL(page.url()).pathname).toBe(pageBefore);
         await expect(
           page.getByRole('textbox', { name: 'Message', exact: true }),
         ).toBeVisible();
@@ -2396,6 +2397,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
         requestId: 'request-private-identifier',
         requestEventId: 'request-open-1',
       };
+      // The server states which answers a request takes. Without them the row
+      // offers a link instead of Answer.
+      const allowedDecisions = approvalDecisions({ singleCallApproval: true });
       await mockTaskFirstHome(page, {
         commands,
         delegatedConversation: true,
@@ -2408,6 +2412,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
             method: 'request.opened',
             requestId: 'request-private-identifier',
             requestType: 'approval',
+            allowedDecisions,
             title: 'Allow shell command',
           },
         ],
@@ -2421,6 +2426,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
                   state: 'open',
                   reference,
                   requestType: 'approval',
+                  allowedDecisions,
                   provider: 'codex',
                   title: 'Allow shell command',
                   openedAt: '2026-07-13T00:00:01Z',
@@ -2705,6 +2711,71 @@ test.describe('Task-first Home (#332, mocked)', () => {
       expect(geometry.overflow).toBeLessThanOrEqual(1);
     });
 
+    for (const pane of ['file', 'pull request'] as const) {
+      test(`Back from a ${pane} opened by a chat link returns to that chat, also after rotating`, async ({
+        page,
+      }) => {
+        await installMockOrchestrationSse(page);
+        await mockTaskFirstHome(page);
+        await page.route(
+          (url) =>
+            url.pathname ===
+            '/api/pull-requests/github/github.com/kontourai/station/2049/review',
+          (route) =>
+            route.request().method() === 'GET'
+              ? route.fulfill({
+                  status: 503,
+                  json: { success: false, error: 'Review unavailable' },
+                })
+              : rejectUnexpectedFixtureRequest(route),
+        );
+        await page.goto('/');
+        await startProjectTask(page);
+        await completeStartedTurn(
+          page,
+          'Start the project task.',
+          'codex',
+          'See [App.tsx](src-ui/src/App.tsx) and [PR 2049](https://github.com/kontourai/station/pull/2049).',
+        );
+        const dock = page.locator('#chat-dock');
+        const message = dock.getByRole('textbox', {
+          name: 'Message',
+          exact: true,
+        });
+        const layer = () =>
+          page.evaluate(() =>
+            String(window.history.state?.__stationDialog).startsWith(
+              'phone-pane-layer:',
+            ),
+          );
+        for (const rotate of [false, true]) {
+          await expect(message).toBeVisible();
+          await dock
+            .getByRole('link', {
+              name: pane === 'file' ? /App\.tsx/ : /PR 2049/,
+            })
+            .click();
+          await expect(message).toBeHidden();
+          await expect.poll(layer).toBe(true);
+          if (rotate) {
+            const portrait = page.viewportSize();
+            if (!portrait) throw new Error('The phone has no viewport');
+            await page.setViewportSize({
+              width: portrait.height,
+              height: portrait.width,
+            });
+            await expect.poll(layer).toBe(true);
+            await page.setViewportSize(portrait);
+          }
+          await page.goBack();
+          await expect(message).toBeVisible();
+          expect(new URL(page.url()).searchParams.get('chat')).toBe(
+            'task-first-home',
+          );
+        }
+      });
+    }
+
     test('contains focus and dismisses active-work sheets for navigation across dock states', async ({
       page,
     }) => {
@@ -2931,14 +3002,18 @@ test.describe('Task-first Home (#332, mocked)', () => {
       });
       await expect(filesDialog).toBeVisible();
       await page
-        .getByRole('button', { name: 'Open src-ui/src/App.tsx in editor' })
+        .getByRole('button', { name: 'Open src-ui/src/App.tsx', exact: true })
         .click();
       await expect(filesDialog).toHaveCount(0);
-      await expect(page).toHaveURL(
-        (url) =>
-          url.pathname === '/projects/station/layouts/coding' &&
-          url.searchParams.get('previewPath') === 'src-ui/src/App.tsx',
-      );
+      // The file opens over Chat, and Back returns to the conversation.
+      const openedFile = page.getByText('export function App() {}');
+      await expect(openedFile).toBeVisible();
+      expect(new URL(page.url()).pathname).toBe('/projects/station');
+      await page.goBack();
+      await expect(openedFile).toBeHidden();
+      await expect(
+        page.getByRole('textbox', { name: 'Message', exact: true }),
+      ).toBeVisible();
     });
   });
 });
@@ -3524,6 +3599,7 @@ const SETTINGS_SECTION_READS_UNAVAILABLE = new Set([
   '/api/access/tokens',
   '/api/browser/projects/station/local-targets',
   '/api/browser/projects/station/settings',
+  '/api/computer-access/status',
   '/api/notifications/preferences',
   '/api/operator/accounts',
   '/api/pairing/devices',
@@ -3571,6 +3647,8 @@ test('profiles navigation between primary destinations at 1440px', async ({
     if (path === '/api/runs') return route.fulfill(json([]));
     if (path === '/api/plugins/visibility')
       return route.fulfill(json({ principals: [] }));
+    // Typing in the palette also searches chat messages. None match here.
+    if (path === '/api/conversations/search') return route.fulfill(json([]));
     // Searching Settings mounts every matching section at once. These
     // sections' own reads are declared unavailable, so they render their
     // compact failure state: the same partial page on both sides of a
@@ -3779,8 +3857,8 @@ test('profiles navigation between primary destinations at 1440px', async ({
 // the route that holds it.
 test.describe('boot placeholders', () => {
   test.use({ serviceWorkers: 'block' });
-  // The palette pill's keycap comes from the shortcut the palette chunk
-  // registers; until then the pill holds the default keycap's width.
+  // The shell itself names the pill's shortcut. The palette's code loads only
+  // when search opens, and neither that wait nor the palette moves the pill.
   test('boot placeholders hold the command palette pill width', async ({
     page,
   }) => {
@@ -3802,13 +3880,22 @@ test.describe('boot placeholders', () => {
       const pill = page
         .getByRole('banner')
         .getByRole('button', { name: /^Search or run a command/ });
-      await expect(pill).toBeVisible();
-      await expect.poll(() => paletteRequests).toBeGreaterThan(0);
-      const before = await pill.boundingBox();
-      releasePalette();
       await expect(pill).toHaveAccessibleName(/^Search or run a command \S/);
-      const after = await pill.boundingBox();
-      expect(after).toEqual(before);
+      const before = await pill.boundingBox();
+      expect(before).not.toBeNull();
+      expect(paletteRequests).toBe(0);
+      await pill.click();
+      await expect(
+        page.getByRole('status', { name: 'Opening search' }),
+      ).toBeVisible();
+      expect(paletteRequests).toBeGreaterThan(0);
+      expect(await pill.boundingBox()).toEqual(before);
+      releasePalette();
+      const palette = page.getByRole('dialog', { name: 'Command palette' });
+      await expect(palette).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(palette).toBeHidden();
+      expect(await pill.boundingBox()).toEqual(before);
     } finally {
       releasePalette();
     }
