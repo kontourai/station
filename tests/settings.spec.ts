@@ -1391,9 +1391,9 @@ test.describe('Desktop Settings shortcuts', () => {
       await page.keyboard.press('ControlOrMeta+k');
       await expect(query).toBeFocused();
       await query.fill(label);
+      // The destination itself, not a Settings row whose title starts the same.
       await palette
-        .getByRole('option')
-        .filter({ has: page.getByText(label, { exact: true }) })
+        .getByRole('option', { name: new RegExp(`^${label} Go to$`) })
         .click();
       await expect(page.locator('#' + id)).toBeInViewport();
     }
@@ -1528,17 +1528,21 @@ test.describe('Back and Forward on desktop', () => {
       const prompt = page.locator('#systemPrompt');
       await prompt.fill('Keep this unsaved edit');
       const guard = page.getByRole('dialog', { name: 'Unsaved Changes' });
+      // Back to Overview stays in Settings, so the draft is kept without asking.
+      await back.click();
+      await expectOverview(page);
+      await expect(guard).toHaveCount(0);
+      // Leaving Settings asks first.
       await back.click();
       await expect(guard).toBeVisible();
       await guard.getByRole('button', { name: 'Cancel' }).click();
       await expect(page).toHaveURL((url) => url.pathname === '/settings');
+      await settingsTopic(page, 'General').click();
       await expect(prompt).toHaveValue('Keep this unsaved edit');
       await back.click();
-      await guard.getByRole('button', { name: 'Discard' }).click();
-      // Discarding leaves General for Overview, the entry before it.
-      await expect(page).toHaveURL((url) => url.pathname === '/settings');
       await expectOverview(page);
       await back.click();
+      await guard.getByRole('button', { name: 'Discard' }).click();
       await expect(page).toHaveURL((url) => url.pathname === '/customize');
     });
   });
