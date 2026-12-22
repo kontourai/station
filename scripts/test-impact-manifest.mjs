@@ -2000,10 +2000,20 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     pattern: 'packages/sdk/src/workspace-file-preview.ts',
     tests: [
       'packages/sdk/src/__tests__/workspace-file-preview-query.integration.test.tsx',
+      'packages/sdk/src/__tests__/workspace-file-changes-query.test.tsx',
       'packages/sdk/src/__tests__/browser-entry-bundles.test.ts',
       'packages/sdk/src/__tests__/publicBarrel.test.ts',
     ],
     reason: 'Workspace file preview SDK opt-in subpath',
+  },
+  {
+    pattern: 'packages/sdk/src/client/workspace-file-preview.ts',
+    tests: [
+      'packages/sdk/src/__tests__/workspace-file-preview-query.integration.test.tsx',
+      'packages/sdk/src/__tests__/workspace-file-changes-query.test.tsx',
+      'packages/sdk/src/__tests__/publicBarrel.test.ts',
+    ],
+    reason: 'Workspace file preview SDK client',
   },
   {
     pattern: 'src-server/services/projects/workspace-file-preview-service.ts',
@@ -2083,7 +2093,6 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     pattern: 'packages/sdk/src/query-domains/workspaceProjects.ts',
     tests: [
       'packages/sdk/src/__tests__/workspace-project-layouts-query.integration.test.tsx',
-      'packages/sdk/src/__tests__/workspace-file-preview-query.integration.test.tsx',
     ],
     reason: 'Workspace Pane React query seam',
   },
@@ -2091,7 +2100,6 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     pattern: 'packages/sdk/src/client/projects.ts',
     tests: [
       'packages/sdk/src/__tests__/workspace-project-layouts-query.integration.test.tsx',
-      'packages/sdk/src/__tests__/workspace-file-preview-query.integration.test.tsx',
     ],
     reason: 'Workspace Pane SDK project client',
   },
