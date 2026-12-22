@@ -1,6 +1,6 @@
 # Station agent instructions
 
-Lead with outcomes, hierarchy, familiar icons and useful charts. Review full screens against a polished sibling before handoff.
+Lead with outcomes, hierarchy, icons and charts. Review full screens against a polished sibling before handoff.
 
 ## Start here
 
