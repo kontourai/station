@@ -36,6 +36,34 @@ export type AgentProfileCapability =
  * Keeping this shape in contracts prevents API, SDK, and UI consumers from
  * silently widening one namespace into the other.
  */
+/**
+ * Why Station refuses every model on an Agent's saved shared Task list. A code
+ * only: it never names a connection, an address or an account.
+ */
+export type AgentSharedRequestsIssue =
+  /** Runs on an external engine. */
+  | 'engine'
+  /** Uses its own account, model options or engine options. */
+  | 'agent-options'
+  /** Has no usable instructions, or they are over the limit. */
+  | 'instructions'
+  /** Names no saved connection, or one that is gone. */
+  | 'provider-missing'
+  | 'provider-duplicate'
+  /** Not an Ollama connection. */
+  | 'provider-type'
+  | 'provider-off'
+  /** The connection does not offer chat models. */
+  | 'provider-capability'
+  /** Not Ollama's standard local address. */
+  | 'provider-address'
+  /** Has settings shared requests do not accept, or could not be read. */
+  | 'provider-settings'
+  /** Not the name of an installed local model, such as a cloud model. */
+  | 'model-name'
+  /** The connection's default is a different model. */
+  | 'default-model';
+
 export interface EnrichedAgentProjection {
   slug: AgentId;
   name: string;

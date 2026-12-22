@@ -7,6 +7,7 @@ import {
   agentId,
   isStationAgentIdentity,
 } from '@kontourai/station-contracts/agent-identity';
+import type { AgentSharedRequestsIssue } from '@kontourai/station-contracts/enriched-agent';
 import type {
   ProjectMembershipScope,
   ProjectMemberView,
@@ -53,44 +54,97 @@ const localOllama = z
   })
   .strict();
 
-/** Setup and execution must agree on the exact local connection. */
-export function sharedModelProvider(
+type SharedModelDecision =
+  | { provider: z.infer<typeof localOllama>; refusal?: undefined }
+  | { provider?: undefined; refusal: AgentSharedRequestsIssue };
+
+/**
+ * The one decision on whether an Agent may serve these models to a shared
+ * Task. The strict connection schema decides; a refusal only explains it.
+ */
+function decideSharedModels(
   providers: Pick<IStorageAdapter, 'listProviderConnections'>,
   spec: AgentSpec,
   models: readonly string[],
-) {
+): SharedModelDecision {
   const execution = spec.execution;
-  const id = execution?.modelConnectionId;
+  if (execution?.agentConnectionId !== undefined) return { refusal: 'engine' };
+  if (
+    execution?.credentialProfileRef != null ||
+    execution?.modelOptions ||
+    execution?.runtimeOptions
+  )
+    return { refusal: 'agent-options' };
   if (
     !spec.prompt?.trim() ||
     !isWellFormedUnicode(spec.prompt) ||
-    Buffer.byteLength(spec.prompt) > 32 * 1024 ||
-    !execution ||
-    !id ||
-    id.trim() !== id ||
-    execution.agentConnectionId !== undefined ||
-    execution.credentialProfileRef != null ||
-    execution.modelOptions ||
-    execution.runtimeOptions ||
-    !models.length
+    Buffer.byteLength(spec.prompt) > 32 * 1024
   )
-    return;
+    return { refusal: 'instructions' };
+  const id = execution?.modelConnectionId;
+  if (!id || id.trim() !== id) return { refusal: 'provider-missing' };
+  if (!models.length) return { refusal: 'model-name' };
   const matches = providers
     .listProviderConnections()
     .filter((row) => row.id === id);
-  if (matches.length !== 1) return;
-  const provider = localOllama.safeParse(matches[0]);
-  if (!provider.success) return;
+  const [row] = matches;
+  if (!row) return { refusal: 'provider-missing' };
+  if (matches.length !== 1) return { refusal: 'provider-duplicate' };
+  const provider = localOllama.safeParse(row);
+  if (!provider.success) return { refusal: explainProvider(row) };
   const preferred = provider.data.config.defaultModel;
   if (
-    models.every(
+    !models.every(
       (model) =>
         /^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$/.test(model) &&
-        !/[:-]cloud$/i.test(model) &&
-        (preferred === undefined || preferred === model),
+        !/[:-]cloud$/i.test(model),
     )
   )
-    return provider.data;
+    return { refusal: 'model-name' };
+  if (preferred !== undefined && models.some((model) => model !== preferred))
+    return { refusal: 'default-model' };
+  return { provider: provider.data };
+}
+
+/** Only for a connection the schema refused, most basic cause first. */
+function explainProvider(
+  row: ReturnType<IStorageAdapter['listProviderConnections']>[number],
+): AgentSharedRequestsIssue {
+  if (row.type !== 'ollama') return 'provider-type';
+  if (row.enabled !== true) return 'provider-off';
+  if (!row.capabilities?.includes('llm')) return 'provider-capability';
+  const address = row.config?.baseUrl;
+  if (address !== undefined && address !== DEFAULT_OLLAMA_BASE_URL)
+    return 'provider-address';
+  return 'provider-settings';
+}
+
+/** Setup and execution must agree on the exact local connection. */
+export function sharedModelProvider(
+  ...args: Parameters<typeof decideSharedModels>
+) {
+  return decideSharedModels(...args).provider;
+}
+
+/**
+ * Why no model on the saved list can be served. A list that works for even one
+ * model has no issue. Absence is not readiness: installed models, audience,
+ * plugin ownership and approvals are checked when a request is made.
+ */
+export function sharedRequestsIssue(
+  providers: Pick<IStorageAdapter, 'listProviderConnections'>,
+  spec: AgentSpec,
+): AgentSharedRequestsIssue | undefined {
+  const models = spec.execution?.sharedTurns?.allowedModelIds;
+  if (!models) return;
+  let first: AgentSharedRequestsIssue | undefined;
+  // Each request names one model, so each is decided on its own.
+  for (const one of models.length ? models.map((model) => [model]) : [[]]) {
+    const { refusal } = decideSharedModels(providers, spec, one);
+    if (!refusal) return;
+    first ??= refusal;
+  }
+  return first;
 }
 
 /**
