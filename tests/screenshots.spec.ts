@@ -1325,6 +1325,37 @@ async function withRoute(
 }
 
 /**
+ * A default-off Station setting a scene turns on, put back as it was after
+ * the capture (a key that was unset is cleared again). These settings replaced
+ * Feature previews on 2026-12-21.
+ */
+function stationSetting(page: Page, key: string) {
+  const request = createAuthenticatedE2ERequest(page.request);
+  const url = `${resolveE2EApiBase()}/config/app`;
+  let previous: unknown;
+  let changed = false;
+  return {
+    request,
+    async enable() {
+      const read = await request.get(url);
+      expect(read.ok()).toBe(true);
+      previous = (await read.json()).data?.[key];
+      const enabled = await request.put(url, { data: { [key]: true } });
+      expect(enabled.ok()).toBe(true);
+      changed = true;
+    },
+    async restore() {
+      if (!changed) return;
+      changed = false;
+      const restored = await request.put(url, {
+        data: { [key]: previous ?? null },
+      });
+      expect(restored.ok()).toBe(true);
+    },
+  };
+}
+
+/**
  * `GET /api/orchestration/sessions/read-model` fixture overriding the
  * gallery's global empty-array mock (registered once, before every screen)
  * with one durable session — the canonical-provider reconciliation path
@@ -3168,38 +3199,8 @@ function pullRequestWatchScreens(): Screen[] {
   return (['dark', 'light'] as const).flatMap((theme) =>
     [DESKTOP, MOBILE].flatMap((viewport): Screen[] => {
       const form = viewport.width === DESKTOP.width ? 'desktop' : 'mobile';
-      const preview = (page: Page) => {
-        const request = createAuthenticatedE2ERequest(page.request);
-        let previous: boolean | undefined;
-        return {
-          request,
-          async enable() {
-            const previews = await request.get(
-              `${resolveE2EApiBase()}/api/feature-previews`,
-            );
-            expect(previews.ok()).toBe(true);
-            const entry = (await previews.json()).data.find(
-              (item: { id: string }) =>
-                item.id === 'pull-request-agent-feedback',
-            );
-            expect(entry).toBeDefined();
-            previous = entry.enabled;
-            const enabled = await request.put(
-              `${resolveE2EApiBase()}/api/feature-previews/pull-request-agent-feedback`,
-              { data: { enabled: true } },
-            );
-            expect(enabled.ok()).toBe(true);
-          },
-          async restore() {
-            if (previous === undefined) return;
-            const restored = await request.put(
-              `${resolveE2EApiBase()}/api/feature-previews/pull-request-agent-feedback`,
-              { data: { enabled: previous } },
-            );
-            expect(restored.ok()).toBe(true);
-          },
-        };
-      };
+      const preview = (page: Page) =>
+        stationSetting(page, 'pullRequestAgentFeedback');
 
       const taskSlug = `gallery-pr-watch-${theme}-${viewport.width}`;
       let taskFixture: ReturnType<typeof preview> | undefined;
@@ -3359,7 +3360,6 @@ function pullRequestWatchScreens(): Screen[] {
       const projectSlug = `gallery-pr-setting-${theme}-${viewport.width}`;
       let projectFixture: ReturnType<typeof preview> | undefined;
       let projectCreated = false;
-      let previousHeadReview = false;
       const projectScreen: Screen = {
         name: `project-pull-requests-${theme}-${form}`,
         title: `Project pull request setting — ${theme}, ${viewport.width}px`,
@@ -3367,22 +3367,9 @@ function pullRequestWatchScreens(): Screen[] {
         viewport,
         captureTheme: theme,
         async beforeGoto(page) {
+          // Head review is part of the pullRequestAgentFeedback setting.
           projectFixture = preview(page);
           await projectFixture.enable();
-          const flags = await projectFixture.request.get(
-            `${resolveE2EApiBase()}/api/feature-previews`,
-          );
-          previousHeadReview = (await flags.json()).data.find(
-            (entry: { id: string }) => entry.id === 'pull-request-head-review',
-          ).enabled;
-          expect(
-            (
-              await projectFixture.request.put(
-                `${resolveE2EApiBase()}/api/feature-previews/pull-request-head-review`,
-                { data: { enabled: true } },
-              )
-            ).ok(),
-          ).toBe(true);
           // Repository discovery requires one unambiguous forge identity.
           // A contributor's checkout can have no remote or several unrelated ones.
           const workingDirectory = test.info().outputPath(projectSlug);
@@ -3475,14 +3462,6 @@ function pullRequestWatchScreens(): Screen[] {
               expect(deleted.ok()).toBe(true);
             }
           } finally {
-            expect(
-              (
-                await projectFixture!.request.put(
-                  `${resolveE2EApiBase()}/api/feature-previews/pull-request-head-review`,
-                  { data: { enabled: previousHeadReview } },
-                )
-              ).ok(),
-            ).toBe(true);
             await projectFixture?.restore();
           }
         },
@@ -3729,8 +3708,6 @@ function taskCapabilityScreens(): Screen[] {
     [DESKTOP, MOBILE].map((viewport): Screen => {
       const slug = `gallery-task-tools-${theme}-${viewport.width}`;
       let request: ReturnType<typeof createAuthenticatedE2ERequest>;
-      let reviewPreviousEnabled = false;
-      let reviewChanged = false;
       let releasePreview!: () => void;
       let previewRequested!: Promise<void>;
       let previewRoute: ((route: Route) => Promise<void>) | undefined;
@@ -3743,23 +3720,8 @@ function taskCapabilityScreens(): Screen[] {
         viewport,
         async beforeGoto(page) {
           pageForCleanup = page;
+          // Task review graduated; its tab is always offered.
           request = createAuthenticatedE2ERequest(page.request);
-          const previews = await request.get(
-            `${resolveE2EApiBase()}/api/feature-previews`,
-          );
-          expect(previews.ok()).toBe(true);
-          const catalog = await previews.json();
-          const reviewPreview = catalog.data.find(
-            (entry: { id: string }) => entry.id === 'task-review',
-          );
-          expect(reviewPreview).toBeDefined();
-          reviewPreviousEnabled = reviewPreview.enabled;
-          const enabledReview = await request.put(
-            `${resolveE2EApiBase()}/api/feature-previews/task-review`,
-            { data: { enabled: true } },
-          );
-          expect(enabledReview.ok()).toBe(true);
-          reviewChanged = true;
           const project = await request.post(
             `${resolveE2EApiBase()}/api/projects`,
             { data: { name: slug, slug } },
@@ -4003,19 +3965,6 @@ function taskCapabilityScreens(): Screen[] {
             await page.unroute('**/api/feature-previews', previewRoute);
             previewRoute = undefined;
           }
-          const restoredReview = await request.put(
-            `${resolveE2EApiBase()}/api/feature-previews/task-review`,
-            { data: { enabled: reviewPreviousEnabled } },
-          );
-          expect(restoredReview.ok()).toBe(true);
-          reviewChanged = false;
-          if (!reviewPreviousEnabled) {
-            await page.goto(screen.path);
-            await expect(tabs.getByRole('tab', { name: 'Review' })).toHaveCount(
-              0,
-            );
-            await expect(overview).toHaveAttribute('aria-selected', 'true');
-          }
           await page.evaluate(
             (selected) =>
               document.documentElement.setAttribute('data-theme', selected),
@@ -4097,13 +4046,6 @@ function taskCapabilityScreens(): Screen[] {
                 '**/api/feature-previews',
                 previewRoute,
               );
-            if (reviewChanged) {
-              const restored = await request.put(
-                `${resolveE2EApiBase()}/api/feature-previews/task-review`,
-                { data: { enabled: reviewPreviousEnabled } },
-              );
-              expect(restored.ok()).toBe(true);
-            }
           }
         },
       };
@@ -5043,35 +4985,14 @@ function projectRepositorySourceScreens(): Screen[] {
         let request: ReturnType<typeof createAuthenticatedE2ERequest>;
         const cleanups: (() => Promise<void>)[] = [];
         let created = false;
-        let previousPreview = false;
         return {
           name: `project-repository-${accessDetails ? 'access' : 'sources'}-${theme}-${viewport.width === DESKTOP.width ? 'desktop' : 'mobile'}`,
           title: `Project repository sources — ${theme}, ${viewport.width}px`,
           path: `/projects/${slug}/files`,
           viewport,
           async beforeGoto(page) {
+            // Repository sign-in details graduated (2026-12-21).
             request = createAuthenticatedE2ERequest(page.request);
-            const previews = await request.get(
-              `${resolveE2EApiBase()}/api/feature-previews`,
-            );
-            expect(previews.ok()).toBe(true);
-            const preview = (await previews.json()).data.find(
-              (item: { id: string }) => item.id === 'repository-auth-details',
-            );
-            expect(preview).toBeDefined();
-            previousPreview = preview.enabled;
-            const enabled = await request.put(
-              `${resolveE2EApiBase()}/api/feature-previews/repository-auth-details`,
-              { data: { enabled: true } },
-            );
-            expect(enabled.ok()).toBe(true);
-            cleanups.push(async () => {
-              const restored = await request.put(
-                `${resolveE2EApiBase()}/api/feature-previews/repository-auth-details`,
-                { data: { enabled: previousPreview } },
-              );
-              expect(restored.ok()).toBe(true);
-            });
             cleanups.push(
               await withRoute(
                 page,
@@ -6196,9 +6117,9 @@ function roomConversationScreens(): Screen[] {
  * #5063: `#general` with its coordinator, at 1440 and 390 in both themes: a
  * routed reply with its suggested-Tasks card (one Task done, two to start,
  * so Start all shows), a settled Task's result and the coordinator bar. The
- * `project-room-coordinator` preview is turned on on the e2e Station and the
- * handshake advertises `projectRoomCoordinator`; the room and its card come
- * from the room fixture.
+ * coordinator graduated on 2026-12-21; the handshake advertises
+ * `projectRoomCoordinator` and the room and its card come from the room
+ * fixture.
  */
 function roomCoordinatorScreens(): Screen[] {
   return (['dark', 'light'] as const).flatMap((theme) =>
@@ -6207,7 +6128,6 @@ function roomCoordinatorScreens(): Screen[] {
       const slug = `gallery-coordinator-${theme}-${viewport.width}`;
       let request: ReturnType<typeof createAuthenticatedE2ERequest>;
       let created = false;
-      let previousPreview: boolean | undefined;
       let fixture:
         | Awaited<ReturnType<typeof installProjectRoomFixture>>
         | undefined;
@@ -6219,20 +6139,6 @@ function roomCoordinatorScreens(): Screen[] {
         viewport,
         async beforeGoto(page) {
           request = createAuthenticatedE2ERequest(page.request);
-          const previews = await request.get(
-            `${resolveE2EApiBase()}/api/feature-previews`,
-          );
-          expect(previews.ok()).toBe(true);
-          const preview = (await previews.json()).data.find(
-            (item: { id: string }) => item.id === 'project-room-coordinator',
-          );
-          expect(preview).toBeDefined();
-          previousPreview = preview.enabled;
-          const enabled = await request.put(
-            `${resolveE2EApiBase()}/api/feature-previews/project-room-coordinator`,
-            { data: { enabled: true } },
-          );
-          expect(enabled.ok()).toBe(true);
           const response = await request.post(
             `${resolveE2EApiBase()}/api/projects`,
             { data: { name: 'Onboarding revamp', slug } },
@@ -6304,13 +6210,6 @@ function roomCoordinatorScreens(): Screen[] {
               `${resolveE2EApiBase()}/api/projects/${slug}`,
             );
             expect(removed.ok()).toBe(true);
-          }
-          if (previousPreview !== undefined) {
-            const restored = await request.put(
-              `${resolveE2EApiBase()}/api/feature-previews/project-room-coordinator`,
-              { data: { enabled: previousPreview } },
-            );
-            expect(restored.ok()).toBe(true);
           }
         },
       };
@@ -8067,7 +7966,6 @@ function projectCoordinationScreens(): Screen[] {
     'draft',
     'refused',
     'rules-offer',
-    'unavailable',
     'pull-requests-unavailable',
     'partial-save',
   ] as const;
@@ -8086,18 +7984,15 @@ function projectCoordinationScreens(): Screen[] {
           section === 'refused' ||
           section === 'rules-offer'
             ? 'general'
-            : section === 'unavailable'
-              ? 'memory'
-              : section === 'pull-requests-unavailable' ||
-                  section === 'partial-save'
-                ? 'pull-requests'
-                : section === 'views-remove'
-                  ? 'views'
-                  : section;
+            : section === 'pull-requests-unavailable' ||
+                section === 'partial-save'
+              ? 'pull-requests'
+              : section === 'views-remove'
+                ? 'views'
+                : section;
         let request: ReturnType<typeof createAuthenticatedE2ERequest>;
         const cleanups: (() => Promise<void>)[] = [];
         let created = false;
-        let previousPreview = false;
         return {
           name: `project-${section}-${theme}-${size}`,
           title: `Project settings ${section} — ${theme}, ${viewport.width}px`,
@@ -8120,27 +8015,7 @@ function projectCoordinationScreens(): Screen[] {
                 }),
               ),
             );
-            const previews = await request.get(
-              `${resolveE2EApiBase()}/api/feature-previews`,
-            );
-            expect(previews.ok()).toBe(true);
-            const preview = (await previews.json()).data.find(
-              (item: { id: string }) => item.id === 'project-coordination',
-            );
-            expect(preview).toBeDefined();
-            previousPreview = preview.enabled;
-            const enabled = await request.put(
-              `${resolveE2EApiBase()}/api/feature-previews/project-coordination`,
-              { data: { enabled: section !== 'unavailable' } },
-            );
-            expect(enabled.ok()).toBe(true);
-            cleanups.push(async () => {
-              const restored = await request.put(
-                `${resolveE2EApiBase()}/api/feature-previews/project-coordination`,
-                { data: { enabled: previousPreview } },
-              );
-              expect(restored.ok()).toBe(true);
-            });
+            // Project memory, models and usage graduated (2026-12-21).
             const response = await request.post(
               `${resolveE2EApiBase()}/api/projects`,
               {
@@ -8194,26 +8069,9 @@ function projectCoordinationScreens(): Screen[] {
               );
             }
             if (section === 'partial-save') {
-              const previewId = 'pull-request-agent-feedback';
-              const prior = (await previews.json()).data.find(
-                (item: { id: string }) => item.id === previewId,
-              );
-              expect(prior).toBeDefined();
-              const previewUrl = `${resolveE2EApiBase()}/api/feature-previews/${previewId}`;
-              expect(
-                (
-                  await request.put(previewUrl, { data: { enabled: true } })
-                ).ok(),
-              ).toBe(true);
-              cleanups.push(async () => {
-                expect(
-                  (
-                    await request.put(previewUrl, {
-                      data: { enabled: prior.enabled },
-                    })
-                  ).ok(),
-                ).toBe(true);
-              });
+              const feedback = stationSetting(page, 'pullRequestAgentFeedback');
+              await feedback.enable();
+              cleanups.push(() => feedback.restore());
               cleanups.push(
                 await withRoute(
                   page,
@@ -8595,17 +8453,6 @@ function projectCoordinationScreens(): Screen[] {
                 ),
               ).toBeVisible();
               await expect(feedback).toBeChecked();
-            } else if (section === 'unavailable') {
-              await expect(
-                body.getByText('Project memory, models and usage is off', {
-                  exact: true,
-                }),
-              ).toBeVisible();
-              await expect(
-                body.getByRole('button', {
-                  name: 'Enable it in Feature previews',
-                }),
-              ).toBeVisible();
             } else if (section === 'pull-requests-unavailable') {
               await expect(
                 body.getByRole('button', { name: 'Choose a folder' }),
@@ -13278,7 +13125,9 @@ test('build gallery — capture key screens', async ({ page }) => {
 test('Factory rehearsal can start a fresh capture after stopping before navigation', async ({
   page,
 }) => {
-  const name = 'factory-rehearsal-off-dark-desktop';
+  // Any rehearsal scene sets up the same repository; the off scene went with
+  // the retired Factory runs preview.
+  const name = 'factory-rehearsal-project-dark-desktop';
   const screen = factoryRehearsalScreens().find((entry) => entry.name === name);
   if (!screen?.beforeGoto || !screen.cleanup)
     throw new Error(`Missing rehearsal fixture for ${name}`);
