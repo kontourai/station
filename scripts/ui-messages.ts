@@ -291,8 +291,11 @@ export function compileUiMessages(
   for (const tag of textElements)
     out.appendLeft(tag.tagName.end, ` dir={${message}.direction}`);
   for (const arr of deps) out.appendLeft(arr.getStart() + 1, `${message},`);
+  // The alias resolves in the transformed UI module. Vite's Node-side
+  // configuration only needs the specifier to generate that import.
+  const runtimeModule = '@/i18n/UiMessages';
   out.prepend(
-    "import {useUiMessages as __useStationMessages} from '@/i18n/UiMessages';\n",
+    `import {useUiMessages as __useStationMessages} from ${JSON.stringify(runtimeModule)};\n`,
   );
   return {
     code: out.toString(),

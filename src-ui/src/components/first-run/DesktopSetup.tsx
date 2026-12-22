@@ -182,9 +182,7 @@ export function DesktopSetup({
                   className="desktop-setup__choice"
                   variant="primary"
                   disabled={busy}
-                  aria-label={locale.ui(
-                    'Use the Station already running on this computer',
-                  )}
+                  aria-label="Use the Station already running on this computer"
                   aria-describedby={serviceDetails}
                   pending={pending === 'use-local-service'}
                   pendingLabel="Connecting…"
@@ -193,14 +191,11 @@ export function DesktopSetup({
                   <MonitorGlyph />
                   <span>
                     <strong {...locale.textProps}>
-                      {locale.ui(
-                        'Use the Station already running on this computer',
-                      )}
+                      Use the Station already running on this computer
                     </strong>
                     <span {...locale.textProps} id={serviceDetails}>
-                      {locale.ui(
-                        'No address or code needed. It keeps running when you close the app.',
-                      )}
+                      No address or code needed. It keeps running when you close
+                      the app.
                     </span>
                   </span>
                   <ArrowRightGlyph />
@@ -212,7 +207,7 @@ export function DesktopSetup({
                     className="desktop-setup__choice"
                     variant="primary"
                     disabled={busy}
-                    aria-label={locale.ui('Set up on this computer')}
+                    aria-label="Set up on this computer"
                     aria-describedby={localDetails}
                     pending={pending === 'install'}
                     pendingLabel="Setting up Station…"
@@ -221,12 +216,11 @@ export function DesktopSetup({
                     <MonitorGlyph />
                     <span>
                       <strong {...locale.textProps}>
-                        {locale.ui('Set up on this computer')}
+                        Set up on this computer
                       </strong>
                       <span {...locale.textProps} id={localDetails}>
-                        {locale.ui(
-                          'Download once, then run Station locally while the app is open.',
-                        )}
+                        Download once, then run Station locally while the app is
+                        open.
                       </span>
                     </span>
                     <ArrowRightGlyph />
