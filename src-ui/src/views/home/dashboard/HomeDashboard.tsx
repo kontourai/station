@@ -582,7 +582,6 @@ function TokensChart({
             days={columns}
             ceiling={axisCeiling(peak)}
             formatTick={formatTokenCount}
-            readout={(column) => column.detail}
           />
           {split && series.length > 0 && (
             <ul className="home-dash__legend" aria-label="Engines">

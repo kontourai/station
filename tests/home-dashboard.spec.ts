@@ -381,6 +381,27 @@ test('Needs you lists three, opens the rest in place, and its figure leads there
   ).toBeFocused();
 });
 
+test('with nothing waiting, Continue follows the figures on a phone', async ({
+  page,
+}) => {
+  await openHome(page, {
+    width: 390,
+    sessions: SESSIONS.filter((one) => one.lifecycleState !== 'needs_input'),
+    tasks: TASKS.filter(({ status }) => status !== 'blocked'),
+  });
+  const tokens = await box(chart(page, 'Tokens by engine'));
+  await expect(page.getByRole('region', { name: /^Needs you/ })).toHaveCount(0);
+  const figures = await box(
+    page
+      .getByRole('region', { name: /^At a glance/ })
+      .getByRole('list')
+      .first(),
+  );
+  const next = await box(page.getByRole('region', { name: /^Continue/ }));
+  expect(next.y).toBeGreaterThanOrEqual(figures.y + figures.height);
+  expect(tokens.y).toBeGreaterThanOrEqual(next.y + next.height);
+});
+
 test('a failed usage read says so and recovers, and the other charts stay', async ({
   page,
 }) => {

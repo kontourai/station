@@ -446,11 +446,12 @@
     "stack"
     "activity" / minmax(0, 1fr);
 }
+/* With nothing waiting, Continue has the place of Needs you at every width. */
 .home-view__board[data-calm] {
   grid-template:
     "figures" minmax(calc(13rem * var(--hold)), auto)
-    "tokens" minmax(calc(19.5rem * var(--hold)), auto)
     "continue"
+    "tokens" minmax(calc(19.5rem * var(--hold)), auto)
     "stack"
     "activity" / minmax(0, 1fr);
 }

@@ -29,7 +29,7 @@ import {
 document.getElementById('root').innerHTML = [
   '<h1 class="page__title" data-probe="title">Page</h1>',
   '<h2 data-probe="heading" style="font-size: var(--st-title)">Title role</h2>',
-  '<div class="sidebar__recent-task"><span data-probe="row">Row</span></div>',
+  '<div class="sidebar__project-btn"><span data-probe="row">Row</span></div>',
   '<div class="message assistant" data-probe="chat" style="font-size:' + scaledPx(14) + '">Hi</div>',
   '<div class="code-block-frame"><div class="code-block-body"><code data-probe="code">x</code></div></div>',
   '<span data-probe="kit" style="font: var(--k-text-md) var(--k-font-ui)">Kit</span>',

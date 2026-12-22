@@ -1,9 +1,4 @@
-import {
-  type KeyboardEvent,
-  type PointerEvent,
-  type ReactNode,
-  useState,
-} from 'react';
+import { type KeyboardEvent, type PointerEvent, useState } from 'react';
 
 export interface DayColumn {
   key: string;
@@ -27,13 +22,11 @@ export function DayColumns({
   days,
   ceiling,
   formatTick,
-  readout,
 }: {
   name: string;
   days: readonly DayColumn[];
   ceiling: number;
   formatTick: (value: number) => string;
-  readout: (day: DayColumn) => ReactNode;
 }) {
   const last = days.length - 1;
   const [chosen, setChosen] = useState<number>();
@@ -62,7 +55,7 @@ export function DayColumns({
   };
   return (
     <div className="day-columns">
-      <p className="day-columns__readout">{readout(day)}</p>
+      <p className="day-columns__readout">{day.detail}</p>
       <div className="day-columns__frame">
         <div className="day-columns__ticks" aria-hidden="true">
           <span>{formatTick(ceiling)}</span>
