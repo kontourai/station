@@ -640,7 +640,17 @@ function createStationOwner(home: string) {
             }
           }
         });
-      })();
+      })().finally(() => {
+        // Stop can close the relay before the model unwinds. The journal
+        // settles even when run() rethrows the model's abort. Only a committed
+        // cancellation of an orchestration turn can supply the missing event.
+        if (
+          correlation &&
+          kernelInvocationId &&
+          lease?.settlement?.state === 'cancelled'
+        )
+          return settled?.(lease);
+      });
       void work.then(
         async () => {
           if (!transportAttached)

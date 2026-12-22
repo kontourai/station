@@ -22,6 +22,7 @@ import {
 } from '../../lib/cost-formatting';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { Button } from '../Button';
+import { ArrowDownGlyph, ChartGlyph, glyph } from '../icons/Glyph';
 import { pairedStationName } from '../StationRunLabel';
 import { ErrorState, SkeletonBlock } from '../state';
 import { Tag } from '../Tag';
@@ -50,6 +51,8 @@ function who(node: ThreadUsageNode): string {
   const kind = node.kind === 'engine-subagent' ? 'subagent' : 'delegated task';
   return node.title ? `${node.title} · ${kind}` : (node.kindLabel ?? kind);
 }
+
+const TableGlyph = glyph('M2 3h12v10H2zM2 6.5h12M2 10h12M7 6.5V13');
 
 function tokenSplit(stats: ConversationStatsResponse) {
   const cache = providerPromptCacheInclusivity(stats.measurement?.provider);
@@ -157,7 +160,7 @@ export function ConversationUsage({
   const missing = [
     !hasContext && 'Context size',
     !hasSplit && !byEngine && 'Tokens',
-    !singleModel && modelIds.length === 0 && 'Models',
+    modelIds.length === 0 && 'Models',
     stats.estimatedCost === undefined && reported.length === 0 && 'Cost',
     !accountKind && 'Account limits',
   ].filter(Boolean);
@@ -165,13 +168,31 @@ export function ConversationUsage({
   const averageCost = perTurnCostUsd(stats);
   return (
     <div className="conversation-usage">
-      <dl className="chat-details-usage__totals">
-        {!byEngine && (
-          <div>
-            <dt>Tokens</dt>
-            <dd>{formatMeasuredTokens(total)}</dd>
+      <h4>This chat used</h4>
+      <dl className="conversation-usage__summary">
+        <div>
+          <dt>Tokens</dt>
+          <dd>
+            {byEngine ? 'Reported by engine' : formatMeasuredTokens(total)}
+          </dd>
+        </div>
+        {!byEngine && (costs.length > 0 || accountKind !== 'model') && (
+          <div
+            className={
+              costs.length > 1 ? 'conversation-usage__costs' : undefined
+            }
+          >
+            <dt>Cost</dt>
+            <dd>
+              {costs.join(' · ') ||
+                (stats.estimatedCost !== undefined && !showEstimates
+                  ? 'Estimates hidden'
+                  : 'Not reported')}
+            </dd>
           </div>
         )}
+      </dl>
+      <dl className="conversation-usage__counts">
         <div>
           <dt>Turns</dt>
           <dd>{stats.turns.toLocaleString()}</dd>
@@ -180,12 +201,6 @@ export function ConversationUsage({
           <dt>Tool calls</dt>
           <dd>{stats.toolCalls.toLocaleString()}</dd>
         </div>
-        {!byEngine && accountKind !== 'subscription' && costs.length > 0 && (
-          <div>
-            <dt>Cost</dt>
-            <dd>{costs.join(' · ') || 'Not reported'}</dd>
-          </div>
-        )}
       </dl>
       {sparse && missing.length > 0 && (
         <section aria-label="Unreported usage">
@@ -258,7 +273,7 @@ export function ConversationUsage({
             aria-pressed={!table}
             onClick={() => deviceSettingsStore.set('chatUsageView', 'chart')}
           >
-            Chart
+            <ChartGlyph /> Chart
           </Button>
           <Button
             size="sm"
@@ -266,7 +281,7 @@ export function ConversationUsage({
             aria-pressed={table}
             onClick={() => deviceSettingsStore.set('chatUsageView', 'table')}
           >
-            Table
+            <TableGlyph /> Table
           </Button>
         </fieldset>
       )}
@@ -318,7 +333,7 @@ export function ConversationUsage({
                   <span
                     key={label}
                     className="usage-chart__bar"
-                    data-shade={index}
+                    data-color={index}
                     style={
                       {
                         '--usage-bar-size': `${(100 * value) / total}%`,
@@ -329,19 +344,44 @@ export function ConversationUsage({
               )}
             </div>
             <dl className="chat-details-usage__totals">
-              {segments.map(({ label, value }) => (
+              {segments.map(({ label, value }, index) => (
                 <div key={label}>
-                  <dt>{label}</dt>
+                  <dt>
+                    {value !== undefined && (
+                      <span
+                        className="usage-chart__bar"
+                        aria-hidden="true"
+                        data-color={index}
+                      />
+                    )}
+                    {label}
+                  </dt>
                   <dd>{formatMeasuredTokens(value)}</dd>
                 </div>
               ))}
             </dl>
-            {stats.cacheWriteTokens !== undefined && (
-              <p>New input includes cache writes.</p>
-            )}
+            {stats.cacheWriteTokens !== undefined &&
+              stats.cacheWriteTokens > 0 && (
+                <p>New input includes cache writes.</p>
+              )}
           </>
         ))}
-      {rows.length === 0 && singleModel && <p>All on {singleModel}</p>}
+      {rows.length === 0 && singleModel && (
+        <details className="conversation-usage__model" key={modelIds[0]}>
+          <summary>
+            <ArrowDownGlyph />
+            Model
+            <span>{singleModel}</span>
+          </summary>
+          <textarea
+            aria-label="Model ID"
+            value={modelIds[0]}
+            readOnly
+            rows={2}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+        </details>
+      )}
       {treeLoading && (
         <SkeletonBlock count={1} label="Loading usage by agent" />
       )}
@@ -389,6 +429,7 @@ export function ConversationUsage({
             <UsageViewChart
               label="Usage by agent"
               keyboardNavigation
+              showValues
               marks={rows.map(({ node, parent }) => {
                 const remote = node.location === 'paired-station';
                 const value = remote ? undefined : node.own?.totalTokens;
@@ -428,7 +469,10 @@ export function ConversationUsage({
         (averageCost !== undefined &&
           (showEstimates || costSource === 'reported'))) && (
         <details>
-          <summary>More</summary>
+          <summary>
+            <ArrowDownGlyph />
+            More
+          </summary>
           <dl className="chat-details-usage__totals">
             {measuredCost && accountKind === 'subscription' && (
               <div>

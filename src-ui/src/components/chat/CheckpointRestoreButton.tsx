@@ -39,7 +39,7 @@ function restoreFailureMessage(cause: unknown): string {
       refusal.reason === 'workspace_changed'
         ? 'The workspace changed after the preview. Review a new preview.'
         : refusal.reason === 'workspace_has_active_turn'
-          ? 'Wait for the active workspace turn to finish, then review a new preview.'
+          ? 'Wait for work in this folder to finish, then review a new preview.'
           : refusal.reason === 'checkpoint_missing' ||
               refusal.reason === 'checkpoint_pruned'
             ? 'That checkpoint is no longer available. Choose another checkpoint.'
@@ -102,6 +102,7 @@ export function CheckpointRestoreButton({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const generation = useRef(0);
+  const trigger = useRef<HTMLButtonElement>(null);
   const owner = `${apiBase}\0${phase}\0${sessionId}\0${turnId}\0${authority?.authorityKey ?? ''}`;
   const ownerRef = useRef(owner);
   if (ownerRef.current !== owner) {
@@ -156,8 +157,10 @@ export function CheckpointRestoreButton({
       if (operation === generation.current) setBusy(false);
     }
   };
+  // #6794: closing forgets a refused confirm, so a fresh preview starts clean.
   const close = () => {
     setCaptured(undefined);
+    setError(undefined);
     onFinish?.();
   };
   const targetTime = time === undefined ? undefined : formatDateTime(time);
@@ -181,6 +184,7 @@ export function CheckpointRestoreButton({
   return (
     <>
       <Button
+        ref={trigger}
         type="button"
         role={menuItem ? 'menuitem' : undefined}
         variant={menuItem ? 'ghost' : 'secondary'}
@@ -207,6 +211,7 @@ export function CheckpointRestoreButton({
           }}
           dismissible={!busy}
           role="alertdialog"
+          returnFocusTarget={trigger.current}
           footer={
             <>
               <button
@@ -220,7 +225,8 @@ export function CheckpointRestoreButton({
               <button
                 type="button"
                 className="button button--danger"
-                disabled={busy}
+                // #6794: a refused confirm is not retried with the same preview.
+                disabled={busy || Boolean(error)}
                 onClick={() => {
                   const {
                     preview: capturedPreview,
@@ -258,6 +264,9 @@ export function CheckpointRestoreButton({
                         !capturedAuthority.isCurrent()
                       )
                         return;
+                      // Re-enable the launcher before closing the dialog so
+                      // it can take focus back (#6794).
+                      setBusy(false);
                       for (const queryKey of [
                         ['coding-files', capturedPreview.repoRoot],
                         ['coding-diff', capturedPreview.repoRoot],
@@ -333,7 +342,11 @@ export function CheckpointRestoreButton({
               {redesigned ? 'Restoring files…' : 'Restoring workspace…'}
             </p>
           )}
-          {error && <p role="alert">{error}</p>}
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
           <ul>
             {preview.paths.map((path) => (
               <li key={`${path.status}:${path.path}`}>

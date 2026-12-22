@@ -1,4 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Hono } from 'hono';
@@ -60,6 +66,32 @@ function asOperator(app: Hono) {
 }
 
 describe('Coding Routes', () => {
+  test('duplicate creates and renames preserve both files and identify the name conflict', async () => {
+    const app = asOperator(appFor());
+    const path = join(project, 'names');
+    mkdirSync(path);
+    writeFileSync(join(path, 'draft.txt'), 'draft');
+    writeFileSync(join(path, 'taken.txt'), 'keep');
+    for (const [op, args] of [
+      ['create', { target: 'taken.txt', type: 'file' }],
+      ['create', { target: 'taken.txt', type: 'directory' }],
+      ['rename', { from: 'draft.txt', to: 'taken.txt' }],
+    ] as const) {
+      const response = await app.request(`/files/${op}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ projectSlug: 'p', path, ...args }),
+      });
+      expect(response.status).toBe(409);
+      expect(await json(response)).toMatchObject({
+        success: false,
+        code: 'file-exists',
+      });
+      expect(readFileSync(join(path, 'taken.txt'), 'utf8')).toBe('keep');
+      expect(readFileSync(join(path, 'draft.txt'), 'utf8')).toBe('draft');
+    }
+  });
+
   test('GET /files refuses a request that names no Project', async () => {
     const res = await appFor().request(
       `/files?path=${encodeURIComponent(project)}`,

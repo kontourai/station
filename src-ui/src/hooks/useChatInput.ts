@@ -540,17 +540,17 @@ export function useChatInput({
     if (restored && !activeChatsStore.getSnapshot()[sessionId]?.input) {
       updateChat(sessionId, { input: restored });
     }
-  }, [sessionId, getDraft, updateChat]);
+    // The same dock can switch chats before the next autosave.
+    return flushDraft;
+  }, [sessionId, getDraft, updateChat, flushDraft]);
 
   useEffect(() => {
     const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') flushDraft();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => {
+    return () =>
       document.removeEventListener('visibilitychange', onVisibilityChange);
-      flushDraft();
-    };
   }, [flushDraft]);
 
   // Handlers
