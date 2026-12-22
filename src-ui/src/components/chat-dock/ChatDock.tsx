@@ -6003,7 +6003,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               <LazyBoundary
                 load={loadChatDetailsSetupSummary}
                 surface={{ id: 'chat-details-setup-summary', label: 'account' }}
-                pending={null}
+                pending={
+                  <span
+                    className="session-context-card__summary-pending"
+                    aria-hidden="true"
+                  />
+                }
                 componentProps={{}}
               />
             ),
@@ -6011,7 +6016,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               <LazyBoundary
                 load={loadChatDetailsUsageSummary}
                 surface={{ id: 'chat-details-usage-summary', label: 'usage' }}
-                pending={null}
+                pending={
+                  <span
+                    className="session-context-card__summary-pending"
+                    aria-hidden="true"
+                  />
+                }
                 componentProps={{}}
               />
             ),
@@ -6019,7 +6029,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               <LazyBoundary
                 load={loadChatDetailsWorkSummary}
                 surface={{ id: 'chat-details-work-summary', label: 'work' }}
-                pending={null}
+                pending={
+                  <span
+                    className="session-context-card__summary-pending"
+                    aria-hidden="true"
+                  />
+                }
                 componentProps={{
                   data: chatInspectorData,
                   details: blockDetails(cardProps),

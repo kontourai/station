@@ -310,11 +310,9 @@
   gap: var(--k-space-2);
 }
 
-.session-context-sheet-overlay[data-sheet] .chat-details-sheet {
-  height: 100dvh;
-  max-height: 100dvh;
-  border-radius: 0;
-}
+/* On a phone Details keeps the dock's sheet geometry: it opens at its
+   content's height (up to the shared cap) over the chat, and the handle
+   drags it to full height, as main's chat sheet does. */
 
 .chat-details-work__list {
   list-style: none;
@@ -370,6 +368,7 @@
     .session-context-card__summary,
     .session-context-card__section,
     .session-context-card__usage,
+    .session-context-card__rows,
     [data-chat-details-section] > div,
     .chat-inspector__details
   ) {
