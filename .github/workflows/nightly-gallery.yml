@@ -296,6 +296,10 @@ jobs:
     if: "!cancelled() && github.event_name != 'pull_request'"
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 20
+    permissions:
+      contents: read
+      # Only to read the last nightly's artifact, for what is new since.
+      actions: read
     outputs:
       # `success` only when every screen was photographed exactly once.
       combined: ${{ steps.merge.outcome }}
@@ -345,6 +349,40 @@ jobs:
 
       - name: Report exact pixel differences
         run: npm run screenshot:diff -- --report-only --summary="$GITHUB_STEP_SUMMARY"
+
+      # Touch targets, overflow and blocking accessibility findings, recorded
+      # with each photograph. Nothing else judges them for a pull request that
+      # leaves its Gallery to the nightly. Report only, with one exception: a
+      # rendered screen that was not checked fails the job. Switch `report` to
+      # `check` when every current problem is fixed or listed with an owner
+      # (docs/guides/testing.md, "Gallery product assertions").
+      - id: previous
+        name: Find the last nightly gallery
+        if: always() && steps.merge.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          previous=test-results/previous-gallery
+          runs=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/nightly-gallery.yml/runs?branch=main&status=completed&per_page=20" --jq '.workflow_runs[].id') || runs=''
+          for run in $runs; do
+            [[ "$run" != "$GITHUB_RUN_ID" ]] || continue
+            rm -rf "$previous"
+            # A nightly without a verdict has no manifest; look further back.
+            if gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "nightly-gallery-$run" --dir "$previous" && [[ -f "$previous/capture.json" ]]; then
+              echo "run=$run" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "::warning title=Gallery product problems::No earlier nightly gallery could be read, so new problems cannot be told from old ones."
+
+      - name: Report product problems
+        if: always() && steps.merge.outcome == 'success'
+        env:
+          PREVIOUS_RUN: ${{ steps.previous.outputs.run }}
+        run: |
+          node scripts/gallery-ui-findings.mjs report --summary="$GITHUB_STEP_SUMMARY" \
+            ${PREVIOUS_RUN:+--previous=test-results/previous-gallery --previous-label="nightly $PREVIOUS_RUN"}
 
       - name: Report that there is no verdict
         if: always() && steps.merge.outcome != 'success'

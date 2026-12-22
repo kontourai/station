@@ -526,6 +526,52 @@ describe('the nightly combines every screen or gives no verdict', () => {
     expect(out).toContain('This is not a pixel change');
   });
 
+  it('compares with the last nightly that has a gallery, never with itself', () => {
+    const find = (available: Record<string, string[]>, listing = 'ok') => {
+      const dir = makeTempDir('gallery-previous-');
+      const bin = join(dir, 'bin');
+      mkdirSync(bin);
+      // `gh api` lists runs newest first; `gh run download` serves artifacts.
+      writeFileSync(
+        join(bin, 'gh'),
+        [
+          '#!/usr/bin/env bash',
+          `if [[ "$1" == api ]]; then ${listing === 'ok' ? "printf '9\\n8\\n7\\n6\\n'" : 'exit 1'}; exit; fi`,
+          'dir="${@: -1}"; mkdir -p "$dir"',
+          'case "$3" in',
+          ...Object.entries(available).map(
+            ([run, files]) =>
+              `${run}) ${files.map((file) => `echo "$3" > "$dir/${file}"`).join('; ')} ;;`,
+          ),
+          '*) exit 1 ;;',
+          'esac',
+        ].join('\n'),
+        { mode: 0o755 },
+      );
+      const result = bash(stepRun('screenshot-diff', 'previous'), dir, {
+        PATH: `${bin}:${process.env.PATH}`,
+        GITHUB_REPOSITORY: 'o/r',
+        GITHUB_RUN_ID: '9',
+      });
+      return { ...result, dir };
+    };
+    // 8 has no artifact, 7 was cancelled before its manifest.
+    const found = find({
+      9: ['capture.json'],
+      7: ['home.png'],
+      6: ['capture.json'],
+    });
+    expect(found.status, found.out).toBe(0);
+    expect(found.output).toBe('run=6\n');
+    const kept = readdirSync(join(found.dir, 'test-results/previous-gallery'));
+    expect(kept).toEqual(['capture.json']);
+    for (const none of [find({}), find({ 6: ['capture.json'] }, 'down')]) {
+      expect(none.status, none.out).toBe(0);
+      expect(none.output).toBe('');
+      expect(none.out).toContain('No earlier nightly gallery could be read');
+    }
+  });
+
   it('says "no verdict", and never a pixel change, in the run and its summary', () => {
     const dir = makeTempDir('gallery-no-verdict-');
     const summary = join(dir, 'summary.md');

@@ -1773,6 +1773,25 @@ describe('CI verification workflow contracts', () => {
       "steps.merge.outputs.capture != 'success'",
     );
     expect(steps[at('Report exact pixel differences')].if).toBeUndefined();
+    // Every combined gallery is checked for product problems, whatever the
+    // comparison did. The report never fails on a problem, only when the
+    // checks did not run, so nothing may hide its exit status.
+    expect(jobs['screenshot-diff'].permissions).toEqual({
+      contents: 'read',
+      actions: 'read',
+    });
+    const combined = "always() && steps.merge.outcome == 'success'";
+    const report = steps[at('Report product problems')];
+    expect(steps[at('previous')].if).toBe(combined);
+    expect(at('previous')).toBeLessThan(at('Report product problems'));
+    expect(report.if).toBe(combined);
+    expect(report.env).toEqual({
+      PREVIOUS_RUN: `\${{ steps.previous.outputs.run }}`,
+    });
+    expect(report.run).toMatch(
+      /^node scripts\/gallery-ui-findings\.mjs report --summary="\$GITHUB_STEP_SUMMARY" \\\n/,
+    );
+    expect(report.run).not.toMatch(/\|\||;|\| /);
     // "No verdict" is said exactly when no complete gallery was compared.
     expect(steps[at('Report that there is no verdict')].if).toBe(
       "always() && steps.merge.outcome != 'success'",

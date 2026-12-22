@@ -2194,6 +2194,9 @@ keeps one capture's limit of five second captures across all its shards.
   diff screenshot gallery** succeeds.
 - **Failed screens:** when every screen was attempted but one failed, the job fails
   as `Gallery capture failed`. The combined gallery is uploaded for inspection.
+- **Product problems:** the job then reports the touch-target, overflow and
+  accessibility problems below, even when a screen failed. See
+  [what would make it fail](#nightly-product-report).
 - **Artifact:** `nightly-gallery-<run>` has `capture.json` and the PNGs at its root,
   where the usability review reads them, and `screenshot:baseline` and
   `gallery-review-evidence.mjs` do once it is downloaded. Its `index.html` links
@@ -2316,8 +2319,8 @@ accidents out, nothing more. Nothing may trust the PR Gallery
 conclusion, which is one reason it is not a required check. Merge-queue candidates run the allowlist ceiling and skip both capture and its
 input classifier. GitHub still reports the Gallery job contexts for each candidate. Combined changes
 are otherwise captured after landing by `Nightly: Gallery` once a day, which
-checks capture integrity and reports pixel differences but does not run the
-product assertions below. Pixel differences are advisory in both workflows: `--report-only` retains the
+checks capture integrity and reports pixel differences and the product problems
+below. Pixel differences are advisory in both workflows: `--report-only` retains the
 exact changed rows and diff PNGs, but exits successfully for visual changes.
 The job summary includes the comparison table and the PR artifact link. An
 unchanged capture has no `REVIEW` advisory. Capture failures, missing screens,
@@ -2567,6 +2570,24 @@ To add
 a screen: add it to `SCREENS` and the screen map, capture it, run
 `node scripts/gallery-ui-findings.mjs adopt --screens=<name>`, and review the
 listed findings in the PR.
+
+<a id="nightly-product-report"></a>
+**The nightly reports these; it does not fail on them yet.** A pull request that
+leaves its Gallery to the nightly has nothing else judging its touch targets,
+overflow and accessibility. `node scripts/gallery-ui-findings.mjs report` judges
+the full capture by the same rules and allowlist. The run summary opens with the
+number of problems, how many are new since the last nightly that has a gallery,
+and how many are gone, then names every problem and its screens. A warning on the
+run page repeats the count and the first ten new problems.
+
+It fails in one case: a screen rendered but its checks did not run. A screen that
+failed to render already fails the capture, and is listed as not checked. When no
+earlier nightly can be read, the report says so and lists every problem.
+
+**To make it a failing check**, replace `report` with `check` in
+`nightly-gallery.yml` once every current problem is fixed, or listed with an
+owner. The allowlist ceiling refuses new entries for existing screens, so listing
+one needs a reviewed exception that names its owner; fixing it does not.
 
 #### Named lazy-surface readiness
 
