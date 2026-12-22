@@ -357,6 +357,17 @@ describe('steering Claude during a long foreground call (#6859)', () => {
     expect(moves()).toEqual([]);
   });
 
+  test("a steer in the next turn leaves the ended turn's open call alone", async () => {
+    await runForeground('call');
+    await result();
+    ({ turnId } = await adapter.sendTurn({ threadId: THREAD, input: 'next' }));
+    await prompts.next();
+    await lifecycle(turnId, 'started');
+    await steer();
+    await wait(60_000);
+    expect(moves()).toEqual([]);
+  });
+
   test('stopping the session during the grace clears its timer', async () => {
     await runForeground('call');
     await steer();
