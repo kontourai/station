@@ -67,19 +67,52 @@ describe.each(['packages/cli/src/bin.ts', 'scripts/station-cli.ts'])(
       expect(result.stderr).not.toContain('PASSIVE_COMMAND_GRAPH_LOADED');
     });
 
-    it('lists Stations without initializing the pairing QR encoder', () => {
-      const rejectQr = `data:text/javascript,${encodeURIComponent(`
+    it('lists Stations without initializing the pairing QR encoder, server stores, SDK client barrel, or unrelated commands', () => {
+      const rejectUnused = `data:text/javascript,${encodeURIComponent(`
         import { registerHooks } from 'node:module';
         registerHooks({ load(url, context, next) {
           if (url.includes('/qrcode/')) throw Error('QR_ENCODER_LOADED');
+          if (url.includes('/src-server/')) throw Error('SRC_SERVER_LOADED');
+          if (url.includes('/packages/sdk/src/client/')) throw Error('SDK_CLIENT_LOADED');
+          if (url.includes('/dev/server.ts')) throw Error('DEV_SERVER_LOADED');
+          if (url.includes('/commands/lifecycle.ts')) throw Error('LIFECYCLE_LOADED');
           return next(url, context);
         } });
       `)}`;
-      const result = run(entry, ['stations', 'list'], rejectQr);
+      const result = run(entry, ['stations', 'list'], rejectUnused);
       expect(result.error).toBeUndefined();
       expect(result.status, result.stderr).toBe(0);
       expect(result.stdout).toContain('No Stations saved.');
       expect(result.stderr).not.toContain('QR_ENCODER_LOADED');
+      expect(result.stderr).not.toContain('SRC_SERVER_LOADED');
+      expect(result.stderr).not.toContain('SDK_CLIENT_LOADED');
+      expect(result.stderr).not.toContain('DEV_SERVER_LOADED');
+      expect(result.stderr).not.toContain('LIFECYCLE_LOADED');
+    });
+
+    it('still rejects invalid STATION_REQUEST_TIMEOUT_MS on deferred local commands', () => {
+      const result = spawnSyncBounded(
+        process.execPath,
+        [
+          ...(entry.endsWith('.ts') ? ['--import', 'tsx/esm'] : []),
+          entry,
+          'stations',
+          'list',
+        ],
+        {
+          windowsHide: true,
+          encoding: 'utf8',
+          timeout: 30_000,
+          env: {
+            ...process.env,
+            STATION_ROOT: scratch,
+            STATION_HOME: join(scratch, 'instances', 'passive'),
+            STATION_REQUEST_TIMEOUT_MS: 'not-a-number',
+          },
+        },
+      );
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('STATION_REQUEST_TIMEOUT_MS');
     });
 
     it('actually reaches the command graph for a non-passive invocation', () => {

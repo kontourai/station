@@ -2759,42 +2759,7 @@ async function readSavedStationRecord(
   }
 }
 
-export function normalizeEnvironmentArgsForParsing(args: string[]): string[] {
-  const valueFlags = new Set([
-    '--ssh',
-    '--project',
-    '--name',
-    '--remote-port',
-    '--api-base',
-    '--credential',
-    '--device-name',
-    '--timeout',
-    '--station',
-    '--environment-id',
-    '--scope',
-    '--label',
-    '--advertise-url',
-    // #1796: `access scope`'s scope lists.
-    '--add',
-    '--remove',
-    '--set',
-    '--tailscale-serve-port',
-    // `operator passkeys approve --device <id-prefix>`.
-    '--device',
-  ]);
-  const normalized: string[] = [];
-  for (let index = 0; index < args.length; index += 1) {
-    const value = args[index];
-    const next = args[index + 1];
-    if (valueFlags.has(value) && next && !next.startsWith('--')) {
-      normalized.push(`${value}=${next}`);
-      index += 1;
-    } else {
-      normalized.push(value);
-    }
-  }
-  return normalized;
-}
+export { normalizeEnvironmentArgsForParsing } from './cli-runtime-state.js';
 
 function requireValueFlag(
   flags: Record<string, string | boolean>,

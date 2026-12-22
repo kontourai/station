@@ -1,71 +1,25 @@
 #!/usr/bin/env tsx
 
-import {
-  mintLocalBrowserToken,
-  runOpenCommand,
-} from './commands/local-browser.js';
-import { runMediaToolsCommand } from './commands/media-tools.js';
-import { runPolicyCommand } from './commands/policy.js';
-
-/**
- * @kontourai/station-cli — Unified CLI for Station
- *
- * Dispatch only. The command vocabulary (summaries, valid actions, per-command
- * help) lives in `./help.ts` so the top-level summary, `station <verb> --help`,
- * and the unknown-input messages cannot drift apart; the prose reference is
- * `docs/reference/cli.md`.
- *
- * The recognized-verb tree is a Commander program built fresh per invocation by
- * `buildProgram` (so injected dependencies and lazy `.action()` callbacks never
- * leak across calls or run at module load). Commander does the routing; the
- * per-command flag semantics stay in the existing hand-rolled parsers
- * (`parseLifecycleArgs`, `parseCoreArgs`, …) because those encode ~20 pinned
- * behavioural contracts the tests assert. To keep Commander's own option
- * parsing from ever touching those flags, every verb receives its raw argument
- * list as variadic operands after a `--` separator. Help-at-any-depth, the
- * version short-circuit, the bare/default launcher, and the unknown-command arm
- * are all resolved BEFORE Commander parses, so Commander never overrides the
- * pinned exitCode / stdout-stderr semantics.
- */
-
 import { existsSync, statSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import {
-  TaskToolResultRequestError,
-  TaskUserInputReferenceRequestError,
-} from '@kontourai/station-sdk/client';
 import { installNodeHttpCompatibility } from '@kontourai/station-shared/node-http-compat';
 import { Command } from 'commander';
-import { build as buildPlugin } from './commands/build.js';
-import { runCheckpointsCommand } from './commands/checkpoints.js';
-import { runCloudCommand } from './commands/cloud.js';
-import { configGet, configSet } from './commands/config.js';
-import { runCoreCommand } from './commands/core.js';
 import {
-  configureApiCredential,
-  configureClientOrigin,
-  configureRequestTimeout,
+  getChatOperationFailure,
   getResolvedApiBase,
+  parseAllowedOriginFlag,
   parseCoreArgs,
-  printJson,
-  requestJson,
-  resolveApiBase,
-} from './commands/core-api.js';
-import { runDevCommand } from './commands/dev-command.js';
-import { readStationConfinementPreflight } from './commands/doctor-confinement-reader.js';
-import {
-  type EnvironmentSecurityServiceFactory,
-  type PeerCredentialStoreFactory,
-  pairSavedStation,
-  runEnvironmentCommand,
-  type SshEnvironmentProfileStoreFactory,
+  parseRequestTimeoutEnv,
+} from './commands/cli-runtime-state.js';
+import type {
+  EnvironmentSecurityServiceFactory,
+  PeerCredentialStoreFactory,
+  SshEnvironmentProfileStoreFactory,
 } from './commands/environment.js';
 import {
   explainFullAccessRefusal,
   explainRequestFailure,
 } from './commands/errors.js';
-import { runExperienceCommand } from './commands/experience.js';
-import { exportConfig } from './commands/export.js';
 import {
   DEFAULT_SERVER_PORT,
   DEFAULT_UI_PORT,
@@ -74,64 +28,14 @@ import {
   PROJECT_HOME,
   resolveLifecycleHomeTarget,
 } from './commands/helpers.js';
-import { importConfig, readConfigImportStatus } from './commands/import.js';
-import { createPlugin, init } from './commands/init.js';
-import {
-  info,
-  install,
-  installRegistryPlugin,
-  list,
-  preview,
-  recover,
-  registry,
-  remove,
-  update,
-} from './commands/install.js';
-import { type LazyStartOptions, runLazyStart } from './commands/lazy-start.js';
-import {
-  buildApplication,
-  clean,
-  homeBackup,
-  homeRecoveryPlan,
-  homeReset,
-  homeRestore,
-  homeVerify,
-  link,
-  restart,
-  type StopOptions,
-  shortcut,
-  start,
-  stop,
-  supervisorStatus,
-  upgrade,
-  validateLifecyclePorts,
-} from './commands/lifecycle.js';
-import { doctor, doctorJson } from './commands/lifecycle-doctor.js';
-import { runStationsCommand } from './commands/profile-command.js';
+import type { LazyStartOptions } from './commands/lazy-start.js';
+import type { StopOptions } from './commands/lifecycle.js';
 import {
   refuseStrandsRuntimeEnvironment,
   refuseStrandsRuntimeOption,
 } from './commands/retired-features-option.js';
-import {
-  parseAllowedOriginFlag,
-  runServiceCommand,
-} from './commands/service.js';
-import { runServiceMenu } from './commands/service-menu.js';
-import { getChatOperationFailure } from './commands/session-client.js';
-import { runSetupCommand } from './commands/setup-command.js';
-import { runSetupImportCommand } from './commands/setup-import.js';
-import {
-  runRegistryCatalogCommand,
-  runSurfaceCommand,
-} from './commands/surfaces.js';
-import { runTargetCommand } from './commands/target-command.js';
-import { runTelemetryCommand } from './commands/telemetry.js';
-import {
-  runTriageCommand,
-  runTriageDraftReport,
-  type TriageDependencies,
-} from './commands/triage.js';
-import { type DevFlags, startDevServer } from './dev/server.js';
+import type { TriageDependencies } from './commands/triage.js';
+import type { DevFlags } from './dev/server.js';
 import {
   assertCommandAvailable,
   assertDefaultInvocationAvailable,
@@ -141,6 +45,35 @@ import { actionsFor, didYouMean, knownCommands, usageText } from './help.js';
 import { runPassiveCli } from './passive-cli.js';
 
 export { usageText };
+
+/**
+ * Verbs that operate strictly locally unless a sub-action explicitly loads
+ * `core-api.js` (e.g., `stations pair`). Keeping `core-api.js` (and the SDK
+ * client barrel it imports) off their hot path avoids loading ~1.2 s of
+ * unused client modules on cold start.
+ */
+const DEFERRED_CORE_API_COMMANDS: ReadonlySet<string> = new Set([
+  'stations',
+  'open',
+  'link',
+  'shortcut',
+  'home',
+  'start',
+  'stop',
+  'restart',
+  'supervisor',
+  'fresh',
+  'build',
+  'export',
+]);
+
+async function configureCoreApi(configureTimeout: boolean): Promise<void> {
+  const { configureClientOrigin, configureRequestTimeout } = await import(
+    './commands/core-api.js'
+  );
+  if (configureTimeout) configureRequestTimeout();
+  configureClientOrigin();
+}
 
 /**
  * Unknown/incomplete commands are failures, not help requests: the message
@@ -592,7 +525,12 @@ async function probeInstance(serverPort: number): Promise<boolean> {
  * loopback. Any failure returns null so the opener falls back to opening the
  * browser without a token — never a hard error on the launch path.
  */
-const mintBootstrapTokenForOpener = mintLocalBrowserToken;
+async function mintBootstrapTokenForOpener(
+  serverPort: number,
+): Promise<string | null> {
+  const { mintLocalBrowserToken } = await import('./commands/local-browser.js');
+  return mintLocalBrowserToken(serverPort);
+}
 
 /**
  * Builds a lifecycle arg list from the default-command options.
@@ -614,6 +552,9 @@ export function lifecycleArgvFrom(options: LazyStartOptions): string[] {
 }
 
 async function runInlineStart(options: LazyStartOptions): Promise<void> {
+  const { start, validateLifecyclePorts } = await import(
+    './commands/lifecycle.js'
+  );
   const lifecycleArgs = parseLifecycleArgs(lifecycleArgvFrom(options));
   validateLifecyclePorts(
     lifecycleArgs.serverPort,
@@ -633,6 +574,9 @@ async function runInlineStart(options: LazyStartOptions): Promise<void> {
 }
 
 async function runServiceInstall(options: LazyStartOptions): Promise<void> {
+  const [{ validateLifecyclePorts }, { runServiceCommand }] = await Promise.all(
+    [import('./commands/lifecycle.js'), import('./commands/service.js')],
+  );
   const argv = lifecycleArgvFrom({ ...options, tempHome: false });
   const lifecycleArgs = parseLifecycleArgs(argv);
   validateLifecyclePorts(lifecycleArgs.serverPort, lifecycleArgs.uiPort);
@@ -785,6 +729,7 @@ async function showOrSaveRegistryFromArgs(
     failUnknownCommand(`${label} option ${reference}`);
     return;
   }
+  const { registry } = await import('./commands/install.js');
   await registry(reference);
 }
 
@@ -814,10 +759,16 @@ function buildProgram(
     register(name, (rawArgs) => runCoreCliAction(name, rawArgs));
   }
   for (const name of SURFACE_COMMANDS) {
-    register(name, (rawArgs) => runSurfaceCommand(name, rawArgs));
+    register(name, async (rawArgs) => {
+      const { runSurfaceCommand } = await import('./commands/surfaces.js');
+      await runSurfaceCommand(name, rawArgs);
+    });
   }
 
   register('upgrade', async (rawArgs) => {
+    const { upgrade, validateLifecyclePorts } = await import(
+      './commands/lifecycle.js'
+    );
     const lifecycleArgs = parseLifecycleArgs(rawArgs);
     validateLifecyclePorts(lifecycleArgs.serverPort, lifecycleArgs.uiPort);
     await upgrade({
@@ -827,13 +778,18 @@ function buildProgram(
       uiPort: lifecycleArgs.uiPort,
     });
   });
-  register('link', () => {
+  register('link', async () => {
+    const { link } = await import('./commands/lifecycle.js');
     link();
   });
-  register('shortcut', () => {
+  register('shortcut', async () => {
+    const { shortcut } = await import('./commands/lifecycle.js');
     shortcut();
   });
   register('import', async (rawArgs) => {
+    const { importConfig, readConfigImportStatus } = await import(
+      './commands/import.js'
+    );
     if (rawArgs.length === 1 && rawArgs[0] === '--status') {
       console.log(JSON.stringify(readConfigImportStatus(), null, 2));
       return;
@@ -855,11 +811,23 @@ function buildProgram(
     }
   });
   register('stations', async (rawArgs) => {
+    const { runStationsCommand } = await import(
+      './commands/profile-command.js'
+    );
     await runStationsCommand(rawArgs);
   });
-  register('target', (rawArgs) => runTargetCommand(rawArgs));
-  register('open', (rawArgs) => runOpenCommand(rawArgs));
+  register('target', async (rawArgs) => {
+    const { runTargetCommand } = await import('./commands/target-command.js');
+    await runTargetCommand(rawArgs);
+  });
+  register('open', async (rawArgs) => {
+    const { runOpenCommand } = await import('./commands/local-browser.js');
+    await runOpenCommand(rawArgs);
+  });
   register('triage', async (rawArgs) => {
+    const { runTriageCommand, runTriageDraftReport } = await import(
+      './commands/triage.js'
+    );
     if (rawArgs[0] === 'draft-report') {
       await runTriageDraftReport(rawArgs.slice(1));
       return;
@@ -873,8 +841,13 @@ function buildProgram(
       sourceRevision: dependencies.sourceRevision,
     });
   });
-  register('dev', (rawArgs) => runDevCommand(rawArgs));
+  register('dev', async (rawArgs) => {
+    const { runDevCommand } = await import('./commands/dev-command.js');
+    await runDevCommand(rawArgs);
+  });
   register('storage', async (rawArgs) => {
+    const { configureApiCredential, printJson, requestJson, resolveApiBase } =
+      await import('./commands/core-api.js');
     const parsed = parseCoreArgs(rawArgs);
     if (parsed.positionals.length) throw new Error('Usage: station storage');
     const apiBase = resolveApiBase(parsed);
@@ -892,6 +865,7 @@ function buildProgram(
   });
   register('doctor', async (rawArgs) => {
     if (isBundledDistribution()) {
+      const { runTargetCommand } = await import('./commands/target-command.js');
       await runTargetCommand(rawArgs.filter((arg) => arg !== '--json'));
       return;
     }
@@ -899,6 +873,11 @@ function buildProgram(
       await runPlaybookMigrationReport(rawArgs, dependencies);
       return;
     }
+    const [{ readStationConfinementPreflight }, { doctor, doctorJson }] =
+      await Promise.all([
+        import('./commands/doctor-confinement-reader.js'),
+        import('./commands/lifecycle-doctor.js'),
+      ]);
     // #4774: the selected Station's confinement preflight, read with the
     // target and credential flags this invocation carries.
     const inspectConfinement = () => readStationConfinementPreflight(rawArgs);
@@ -910,10 +889,15 @@ function buildProgram(
   register('plugin', async (args) => {
     const [sub, ...subArgs] = args;
     switch (sub) {
-      case 'experience':
+      case 'experience': {
+        const { runExperienceCommand } = await import(
+          './commands/experience.js'
+        );
         runExperienceCommand(subArgs);
         break;
+      }
       case 'install': {
+        const { install } = await import('./commands/install.js');
         const parsed = parseCoreArgs(subArgs);
         const skipArg = subArgs.find((a) => a.startsWith('--skip='));
         const skipList = skipArg
@@ -924,16 +908,24 @@ function buildProgram(
         break;
       }
       case 'preview': {
+        const { preview } = await import('./commands/install.js');
         const parsed = parseCoreArgs(subArgs);
         await preview(parsed.positionals[0], parsed);
         break;
       }
       case 'list': {
+        const { list } = await import('./commands/install.js');
         const parsed = parseCoreArgs(subArgs);
         await list(parsed);
         break;
       }
       case 'recovery-backups': {
+        const {
+          configureApiCredential,
+          printJson,
+          requestJson,
+          resolveApiBase,
+        } = await import('./commands/core-api.js');
         const parsed = parseCoreArgs(subArgs);
         const apiBase = resolveApiBase(parsed);
         configureApiCredential(parsed, apiBase);
@@ -953,21 +945,25 @@ function buildProgram(
         break;
       }
       case 'remove': {
+        const { remove } = await import('./commands/install.js');
         const parsed = parseCoreArgs(subArgs);
         await remove(parsed.positionals[0], parsed);
         break;
       }
       case 'info': {
+        const { info } = await import('./commands/install.js');
         const parsed = parseCoreArgs(subArgs);
         await info(parsed.positionals[0], parsed);
         break;
       }
       case 'recover': {
+        const { recover } = await import('./commands/install.js');
         const parsed = parseCoreArgs(subArgs);
         await recover(parsed.positionals[0], parsed);
         break;
       }
       case 'update': {
+        const { update } = await import('./commands/install.js');
         const parsed = parseCoreArgs(subArgs);
         await update(parsed.positionals[0], parsed);
         break;
@@ -976,10 +972,16 @@ function buildProgram(
         if (
           ['agents', 'skills', 'integrations', 'plugins'].includes(subArgs[0])
         ) {
+          const { runRegistryCatalogCommand } = await import(
+            './commands/surfaces.js'
+          );
           await runRegistryCatalogCommand(subArgs);
           break;
         }
         if (subArgs[0] === 'install') {
+          const { installRegistryPlugin } = await import(
+            './commands/install.js'
+          );
           const registryId = subArgs[1];
           await installRegistryPlugin(
             registryId,
@@ -989,10 +991,13 @@ function buildProgram(
         }
         await showOrSaveRegistryFromArgs('plugin registry', subArgs[0]);
         break;
-      case 'init':
+      case 'init': {
+        const { init } = await import('./commands/init.js');
         init(subArgs[0]);
         break;
+      }
       case 'create': {
+        const { createPlugin } = await import('./commands/init.js');
         const name = subArgs.find((arg) => !arg.startsWith('--'));
         const templateArg = subArgs.find((arg) =>
           arg.startsWith('--template='),
@@ -1018,9 +1023,11 @@ function buildProgram(
         createPlugin(name, { template, cwd: INVOKED_CWD });
         break;
       }
-      case 'build':
+      case 'build': {
+        const { build: buildPlugin } = await import('./commands/build.js');
         await buildPlugin();
         break;
+      }
       case 'dev': {
         const flags: DevFlags = {};
         let devPort = 4200;
@@ -1056,6 +1063,7 @@ function buildProgram(
           failUnknownCommand(`plugin dev port ${devPort}`);
           return;
         }
+        const { startDevServer } = await import('./dev/server.js');
         await startDevServer(devPort, flags);
         break;
       }
@@ -1071,6 +1079,9 @@ function buildProgram(
   register('start', async (args) => {
     // Before `--clean` can wipe the home.
     refuseStrandsRuntimeEnvironment(process.env);
+    const { clean, start, validateLifecyclePorts } = await import(
+      './commands/lifecycle.js'
+    );
     const lifecycleArgs = parseLifecycleArgs(args);
     validateLifecyclePorts(
       lifecycleArgs.serverPort,
@@ -1117,12 +1128,18 @@ function buildProgram(
     if (args.includes('--temp-home')) {
       throw new Error('--temp-home cannot be used with service commands');
     }
+    const [{ validateLifecyclePorts }, { runServiceCommand }] =
+      await Promise.all([
+        import('./commands/lifecycle.js'),
+        import('./commands/service.js'),
+      ]);
     const lifecycleArgs = parseLifecycleArgs(args.slice(1));
     validateLifecyclePorts(lifecycleArgs.serverPort, lifecycleArgs.uiPort);
     // No action + a TTY: present the interactive menu. Otherwise (an action, or
     // no TTY) fall through to the ordinary command, whose usage error is the
     // deterministic non-TTY fallback.
     if (args.length === 0) {
+      const { runServiceMenu } = await import('./commands/service-menu.js');
       await runServiceMenu(lifecycleArgs, {
         isInteractive: interactive,
         runService: (serviceArgs, lifecycle) =>
@@ -1143,12 +1160,21 @@ function buildProgram(
 
   register('setup', async (args) => {
     if (args[0] === 'import') {
+      const { runSetupImportCommand } = await import(
+        './commands/setup-import.js'
+      );
       await runSetupImportCommand(args.slice(1));
       return;
     }
+    const { runSetupCommand } = await import('./commands/setup-command.js');
     await runSetupCommand(args, {
       installLocalService: async (serviceArgs) => {
         assertCommandAvailable('service', ['install', ...serviceArgs]);
+        const [{ validateLifecyclePorts }, { runServiceCommand }] =
+          await Promise.all([
+            import('./commands/lifecycle.js'),
+            import('./commands/service.js'),
+          ]);
         const lifecycleArgs = parseLifecycleArgs(serviceArgs);
         validateLifecyclePorts(lifecycleArgs.serverPort, lifecycleArgs.uiPort);
         const receipt = await runServiceCommand(
@@ -1162,11 +1188,17 @@ function buildProgram(
         }
         return receipt;
       },
-      pair: (input) => pairSavedStation(input),
+      pair: async (input) => {
+        const { pairSavedStation } = await import('./commands/environment.js');
+        return pairSavedStation(input);
+      },
     });
   });
 
   register('build', async (args) => {
+    const { buildApplication, validateLifecyclePorts } = await import(
+      './commands/lifecycle.js'
+    );
     const lifecycleArgs = parseLifecycleArgs(args);
     validateLifecyclePorts(lifecycleArgs.serverPort, lifecycleArgs.uiPort);
     await buildApplication({
@@ -1177,7 +1209,8 @@ function buildProgram(
     });
   });
 
-  register('stop', (args) => {
+  register('stop', async (args) => {
+    const { stop } = await import('./commands/lifecycle.js');
     const lifecycleArgs = parseLifecycleArgs(args);
     stop({
       ...lifecycleSelector(args),
@@ -1186,10 +1219,11 @@ function buildProgram(
   });
 
   register('restart', async (args) => {
+    const { restart } = await import('./commands/lifecycle.js');
     await restart(lifecycleSelector(args));
   });
 
-  register('supervisor', (args) => {
+  register('supervisor', async (args) => {
     const [action, ...rest] = args;
     if (action !== 'status') {
       failUnknownCommand(
@@ -1203,6 +1237,7 @@ function buildProgram(
       );
       return;
     }
+    const { supervisorStatus } = await import('./commands/lifecycle.js');
     supervisorStatus({
       ...lifecycleSelector(rest),
       json: rest.includes('--json'),
@@ -1210,6 +1245,9 @@ function buildProgram(
   });
 
   register('fresh', async (args) => {
+    const { clean, validateLifecyclePorts } = await import(
+      './commands/lifecycle.js'
+    );
     const lifecycleArgs = parseLifecycleArgs(args);
     validateLifecyclePorts(lifecycleArgs.serverPort, lifecycleArgs.uiPort);
     await clean({
@@ -1224,9 +1262,20 @@ function buildProgram(
     });
   });
 
-  register('cloud', (args) => runCloudCommand(args));
+  register('cloud', async (args) => {
+    const { runCloudCommand } = await import('./commands/cloud.js');
+    await runCloudCommand(args);
+  });
 
-  register('home', (args) => {
+  register('home', async (args) => {
+    const {
+      homeBackup,
+      homeRecoveryPlan,
+      homeReset,
+      homeRestore,
+      homeVerify,
+      validateLifecyclePorts,
+    } = await import('./commands/lifecycle.js');
     const [homeAction, ...homeArgs] = args;
     if (homeAction === 'recovery-plan') {
       // This branch must precede lifecycle argument parsing: --temp-home
@@ -1397,11 +1446,21 @@ function buildProgram(
     }
   });
 
-  register('telemetry', runTelemetryCommand);
-  register('media-tools', runMediaToolsCommand);
-  register('policy', runPolicyCommand);
+  register('telemetry', async (args) => {
+    const { runTelemetryCommand } = await import('./commands/telemetry.js');
+    await runTelemetryCommand(args);
+  });
+  register('media-tools', async (args) => {
+    const { runMediaToolsCommand } = await import('./commands/media-tools.js');
+    await runMediaToolsCommand(args);
+  });
+  register('policy', async (args) => {
+    const { runPolicyCommand } = await import('./commands/policy.js');
+    await runPolicyCommand(args);
+  });
 
   register('config', async (args) => {
+    const { configGet, configSet } = await import('./commands/config.js');
     // `--offline` is a flag, not a positional — parse it out before reading
     // `sub`/`key`/`value` so `station config --offline` (bare, offline) still
     // resolves `sub` to `undefined` rather than the flag string itself.
@@ -1421,10 +1480,12 @@ function buildProgram(
   });
 
   register('checkpoints', async (args) => {
+    const { runCheckpointsCommand } = await import('./commands/checkpoints.js');
     await runCheckpointsCommand(args);
   });
 
   register('environment', async (args) => {
+    const { runEnvironmentCommand } = await import('./commands/environment.js');
     await runEnvironmentCommand(args, {
       ...(dependencies.createEnvironmentSecurityService
         ? { createService: dependencies.createEnvironmentSecurityService }
@@ -1446,7 +1507,7 @@ function buildProgram(
     });
   });
 
-  register('export', (args) => {
+  register('export', async (args) => {
     const formatArg = args.find((arg) => arg.startsWith('--format='));
     const outputArg = args.find((arg) => arg.startsWith('--output='));
     const format = formatArg?.slice(formatArg.indexOf('=') + 1);
@@ -1455,6 +1516,7 @@ function buildProgram(
         'Usage: station export --format=<agents-md|claude-desktop>',
       );
     }
+    const { exportConfig } = await import('./commands/export.js');
     exportConfig({
       format: format as 'agents-md' | 'claude-desktop',
       output: outputArg?.slice(outputArg.indexOf('=') + 1),
@@ -1464,10 +1526,14 @@ function buildProgram(
 
   register('registry', async (args) => {
     if (['agents', 'skills', 'integrations', 'plugins'].includes(args[0])) {
+      const { runRegistryCatalogCommand } = await import(
+        './commands/surfaces.js'
+      );
       await runRegistryCatalogCommand(args);
       return;
     }
     if (args[0] === 'install') {
+      const { installRegistryPlugin } = await import('./commands/install.js');
       const registryId = args[1];
       await installRegistryPlugin(registryId, parseCoreArgs(args.slice(2)));
       return;
@@ -1506,18 +1572,6 @@ function protectedReferenceFailureStatus(error: unknown): number | undefined {
   return typeof value === 'number' ? value : undefined;
 }
 
-function taskUserInputReferenceFailureStatus(
-  error: unknown,
-): number | undefined {
-  if (!(error instanceof TaskUserInputReferenceRequestError)) return undefined;
-  return [404, 503].includes(error.status) ? error.status : undefined;
-}
-
-function taskToolResultFailureStatus(error: unknown): number | undefined {
-  if (!(error instanceof TaskToolResultRequestError)) return undefined;
-  return error.status;
-}
-
 function protectedReferenceFailureMessage(
   action: string,
   status: number | undefined,
@@ -1540,15 +1594,11 @@ function protectedReferenceFailureMessage(
   return describeCliError(error);
 }
 
-/**
- * Protected capability reads keep their CLI failures generic, and let --json
- * remain machine-readable without exposing server diagnostics. Other core
- * commands keep their established propagation shape.
- */
 async function runCoreCliAction(
   command: string,
   rawArgs: string[],
 ): Promise<void> {
+  const { runCoreCommand } = await import('./commands/core.js');
   try {
     await runCoreCommand(command, rawArgs);
   } catch (error) {
@@ -1559,14 +1609,21 @@ async function runCoreCliAction(
       command === 'sessions' && action === 'inspect';
     if (!isTaskProtectedAction && !isSessionToolResultAction) throw error;
 
+    const { TaskToolResultRequestError, TaskUserInputReferenceRequestError } =
+      await import('@kontourai/station-sdk/client');
     const isUserInputAction = TASK_USER_INPUT_REFERENCE_ACTIONS.has(action);
     const isToolResultAction =
       TASK_TOOL_RESULT_REFERENCE_ACTIONS.has(action) ||
       isSessionToolResultAction;
     const status = isUserInputAction
-      ? taskUserInputReferenceFailureStatus(error)
+      ? error instanceof TaskUserInputReferenceRequestError &&
+        [404, 503].includes(error.status)
+        ? error.status
+        : undefined
       : isToolResultAction
-        ? taskToolResultFailureStatus(error)
+        ? error instanceof TaskToolResultRequestError
+          ? error.status
+          : undefined
         : protectedReferenceFailureStatus(error);
     if ((isUserInputAction || isToolResultAction) && status === undefined) {
       throw error;
@@ -1653,7 +1710,8 @@ export async function runCli(
       console.log(usageText());
       return;
     }
-    configureRequestTimeout();
+    await configureCoreApi(true);
+    const { runLazyStart } = await import('./commands/lazy-start.js');
     await runLazyStart(options, {
       isInteractive: interactive,
       probe: probeInstance,
@@ -1678,8 +1736,7 @@ export async function runCli(
 
   // Every Station request gets a deadline from here on, so a listening-but-
   // silent server fails loudly instead of hanging with no output.
-  if (!recoveryObservation) configureRequestTimeout();
-  configureClientOrigin();
+  if (!recoveryObservation) parseRequestTimeoutEnv();
 
   // Manual unknown-command arm: an unrecognized verb never reaches Commander,
   // so Commander's own "unknown command" handling can never override the pinned
@@ -1690,6 +1747,10 @@ export async function runCli(
   }
 
   refuseLocalInstanceSelectors(command!, args);
+
+  if (!DEFERRED_CORE_API_COMMANDS.has(command!)) {
+    await configureCoreApi(!recoveryObservation);
+  }
 
   // Help, version, default/contributor/host refusals, and unknown input must
   // not construct or query the platform keyring. The executable provides this

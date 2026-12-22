@@ -12,7 +12,7 @@ import {
 } from '@kontourai/station-shared/instance-registry';
 import { requestPinnedBrowserSignIn } from '@kontourai/station-shared/pinned-host-client';
 import { admitStationRuntimeHome } from '@kontourai/station-shared/runtime-path-resolver';
-import { parseCoreArgs } from './core-api.js';
+import { parseCoreArgs } from './cli-runtime-state.js';
 import { PROJECT_HOME } from './helpers.js';
 import { openBrowser } from './open-browser.js';
 import {
