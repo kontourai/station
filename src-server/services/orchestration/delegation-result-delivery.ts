@@ -2106,11 +2106,10 @@ function storedTurnOutput(
     const itemOf = (event: DelegationResultOutputEvent) =>
       (event.payload as { itemId?: unknown }).itemId;
     const last = kept.at(-1);
-    const before = last
-      ? kept.findLastIndex((event) => itemOf(event) !== itemOf(last))
-      : -1;
-    if (before >= 0) {
-      kept = kept.slice(before + 1);
+    let start = kept.length;
+    while (start > 0 && itemOf(kept[start - 1]!) === itemOf(last!)) start -= 1;
+    if (start > 0) {
+      kept = kept.slice(start);
       incomplete = false;
     }
   }
