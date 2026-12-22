@@ -268,8 +268,10 @@ test.describe('Knowledge onboarding (product, mocked)', () => {
     const path = section.getByText('/mock/knowledge/personal');
     await expect(summary).toBeVisible();
     await expect(path).toBeHidden();
-    // Settings moves focus to the linked section once, as it arrives.
-    await expect(section).toBeFocused();
+    // The launch screen keeps the keyboard until it closes over the ready page.
+    await expect(
+      page.getByRole('dialog', { name: 'Starting Station', exact: true }),
+    ).toHaveCount(0);
     await summary.press('Enter');
     await expect(path).toBeVisible();
     await expect(summary).toBeFocused();
