@@ -9,6 +9,7 @@ import {
   readPluginLifecycleResponse,
 } from '@kontourai/station-contracts/plugin';
 import { _getApiBase } from '../api';
+import { unlessDeadline } from '../client/request-deadline';
 import type {
   IntegrationInventory,
   IntegrationViewModel,
@@ -135,14 +136,14 @@ export async function requestIntegration<T>(
 export async function fetchIntegrationInventory(): Promise<IntegrationInventory> {
   const apiBase = await _getApiBase();
   const response = await authenticatedFetch(`${apiBase}/integrations`);
-  const envelope = response
-    .clone()
-    .json()
-    .catch(() => null) as Promise<{ inventory?: unknown } | null>;
+  const copy = response.clone();
   const servers = (await readEnvelopeOrThrow<IntegrationViewModel[]>(
     response,
   )) as IntegrationViewModel[];
-  const gaps = (await envelope)?.inventory as
+  const envelope = (await copy.json().catch(unlessDeadline(() => null))) as {
+    inventory?: unknown;
+  } | null;
+  const gaps = envelope?.inventory as
     | { unreadable?: unknown; complete?: unknown }
     | undefined;
   return {
