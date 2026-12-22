@@ -217,7 +217,7 @@ async function openChat(page: Page, viewport: { width: number }) {
 }
 
 /** Details' redesigned sheet is part of the Chat workspace preview. */
-async function enableChatDetails(page: Page) {
+async function enableChatWorkspace(page: Page) {
   await page.route('**/api/feature-previews', (route) =>
     route.fulfill({
       json: {
@@ -296,7 +296,7 @@ for (const [label, viewport] of [
     test('Details keeps its close button reachable while scrolled', async ({
       page,
     }, testInfo) => {
-      await enableChatDetails(page);
+      await enableChatWorkspace(page);
       await openChat(page, viewport);
       const dialog = await openChatDetails(page);
       const done = dialog.getByRole('button', { name: 'Close details' });
@@ -423,7 +423,7 @@ for (const theme of ['light', 'dark'] as const) {
   }, testInfo) => {
     await page.setViewportSize(PHONE);
     await seedChat(page);
-    await enableChatDetails(page);
+    await enableChatWorkspace(page);
     await page.emulateMedia({ colorScheme: theme });
     await openChat(page, PHONE);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
