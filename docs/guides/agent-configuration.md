@@ -285,8 +285,8 @@ If the maintainer leaves the Project or can no longer run work there, Station
 stops the Agent and refuses new work until someone accepts it. Restoring that
 person's access does not resume it. An Admin can take it over at once.
 
-A suspension covers chats, Tasks, schedules, automations, delegation, voice and
-direct API calls. A schedule that comes due meanwhile records why its run did not start. Station asks a running engine to stop and ends open voice. An engine may
+A suspension covers chats, Tasks, Open Factory runs, schedules, automations,
+delegation, voice and direct API calls. A schedule that comes due meanwhile records why its run did not start. Station asks a running engine to stop and ends open voice. An engine may
 already have finished an action. A direct API call or schedule already waiting
 for its model finishes that reply. Tool calls Station checks are refused from
 then on. Changing the engine keeps the maintainer, history and any suspension.
