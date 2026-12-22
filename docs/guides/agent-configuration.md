@@ -237,8 +237,7 @@ affect running chats. Copying an Agent preserves its portable configuration
 and restrictive choices. Set any foreground or unattended grants again on
 the copy.
 
-For a Task, the default-off **Task capabilities** Feature Preview adds
-**Overview → Inspect Project tools**. It searches this same Project catalog
+For a Task, **Details → Inspect Project tools** searches this same Project catalog
 without changing an Agent's selection or approval rules. See the
 [Task journey](starter-work.md#start-your-first-task) for the work and evidence path.
 

@@ -158,12 +158,6 @@ export class FeaturePreviewRegistry {
         'Answer one visual skill question at a time and review grouped answers before sending.',
     });
     this.rememberConsumer({
-      id: 'task-capabilities',
-      label: 'Task capabilities',
-      description:
-        'Inspect Project tool setup and follow Task work to its artifacts and receipts.',
-    });
-    this.rememberConsumer({
       id: 'global-find',
       label: 'Global find',
       description:

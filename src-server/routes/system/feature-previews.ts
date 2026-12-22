@@ -131,6 +131,14 @@ const GRADUATED_PREVIEWS = [
     enabled: true,
     graduated: true,
   },
+  {
+    id: 'task-capabilities',
+    label: 'Task capabilities',
+    description:
+      'Now part of Task Details. This switch can no longer be changed.',
+    enabled: true,
+    graduated: true,
+  },
 ] as const;
 
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */

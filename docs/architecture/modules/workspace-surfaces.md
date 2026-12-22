@@ -763,9 +763,8 @@ mounts one `ProjectTaskRoomProvider` across Overview, Conversation, Work chats, 
 Details. Overview shows status, completion criteria, subtasks, decisions, blockers and
 kept deliverables; Plan owns the autosaved document, and Work chats opens independently
 authorized canonical Conversations.
-The UI-only, default-off `task-capabilities` preview mounts
-[TaskCapabilityPath](../../../src-ui/src/views/task-workspace/TaskCapabilityPath.tsx)
-only in Overview. Its links use the existing Task view selector. Opening tool
+Details mounts
+[TaskCapabilityPath](../../../src-ui/src/views/task-workspace/TaskCapabilityPath.tsx). Its links use the existing Task view selector. Opening tool
 inspection reads the SDK tool library's access projection, then the exact
 Project catalog only for a person who can manage its Agents. Reads are bound to
 the current Station authority and Task incarnation; mismatched Project or
