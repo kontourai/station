@@ -12,6 +12,15 @@
 // question BEFORE writing anything. The output is a report plus matching
 // Veritas guidance. It runs no evidence checks and exits 2 when the edit scope
 // or required governance context cannot be read.
+import { existsSync, realpathSync } from 'node:fs';
+import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
+import {
+  buildExplainGuidance,
+  loadRepoMap,
+  loadRepoStandards,
+  normalizeRepoPath,
+  resolveVeritasPaths,
+} from '@kontourai/veritas/engine';
 import {
   GALLERY_SCREEN_ENTRIES,
   GALLERY_SHELL_ENTRIES,
@@ -31,7 +40,6 @@ import {
   galleryCoverage,
 } from './lib/gallery-screen-coverage.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
-import { npmInvocation } from './lib/npm-cli.mjs';
 import { createUiModuleGraph } from './lib/ui-module-graph.mjs';
 import { fixturePolicyCommands } from './test-fixture-policy.mjs';
 
@@ -272,44 +280,81 @@ function guidanceLinesForRule(rule) {
   return lines;
 }
 
+function canonicalizeBoundaryPath(inputPath) {
+  const resolvedPath = resolve(inputPath);
+  if (existsSync(resolvedPath)) {
+    return realpathSync.native
+      ? realpathSync.native(resolvedPath)
+      : realpathSync(resolvedPath);
+  }
+  const missingSegments = [];
+  let currentPath = resolvedPath;
+  while (!existsSync(currentPath)) {
+    const parentPath = dirname(currentPath);
+    if (parentPath === currentPath) break;
+    missingSegments.unshift(basename(currentPath));
+    currentPath = parentPath;
+  }
+  const basePath = existsSync(currentPath)
+    ? realpathSync.native
+      ? realpathSync.native(currentPath)
+      : realpathSync(currentPath)
+    : resolve(currentPath);
+  return resolve(basePath, ...missingSegments);
+}
+
+function assertWithinRepoRoot(candidatePath, allowedDir) {
+  const rel = relative(
+    canonicalizeBoundaryPath(allowedDir),
+    canonicalizeBoundaryPath(candidatePath),
+  );
+  if (
+    rel === '' ||
+    (rel !== '..' &&
+      !rel.startsWith('../') &&
+      !rel.startsWith('..\\') &&
+      !isAbsolute(rel))
+  ) {
+    return;
+  }
+  throw new Error('Plan paths must stay inside the repository');
+}
+
 /**
  * The Veritas rules that govern `changedPaths`, as data: each rule once,
- * with the paths it matched.
+ * with the paths it matched. Uses the frozen `@kontourai/veritas/engine` API
+ * directly in-process instead of spawning `npm exec -- veritas plan`.
  * @returns {(ReturnType<typeof import('@kontourai/veritas').buildExplainGuidance>['rules'][number] & { paths: string[] })[]}
  */
 export function veritasGuidanceRules(changedPaths, rootDir = process.cwd()) {
   if (changedPaths.length === 0) return [];
-  const invocation = npmInvocation([
-    'exec',
-    '--no',
-    '--',
-    'veritas',
-    'plan',
-    '--root',
-    rootDir,
-    '--json',
-    ...changedPaths,
-  ]);
-  const resource = JSON.parse(
-    execFileSyncBounded(invocation.command, invocation.args, {
-      cwd: rootDir,
-      encoding: 'utf8',
-      windowsHide: true,
-    }),
-  );
-  if (
-    resource.apiVersion !== 'veritas.kontour.ai/v1alpha1' ||
-    resource.kind !== 'ChangePlan' ||
-    resource.status.executed !== false
-  ) {
-    throw new Error(
-      'Veritas did not return an unexecuted ChangePlan resource.',
-    );
+  const root = resolve(rootDir);
+  const paths = resolveVeritasPaths({ rootDir: root });
+  const config = loadRepoMap(paths.repoMapPath, { strict: true });
+  const repoStandards = loadRepoStandards(paths.repoStandardsPath, {
+    strict: true,
+  });
+  const files = [
+    ...new Set(
+      changedPaths.map((filePath) => {
+        assertWithinRepoRoot(resolve(root, filePath), root);
+        return normalizeRepoPath(filePath, root);
+      }),
+    ),
+  ];
+  const guidance = new Map();
+  for (const filePath of files) {
+    for (const rule of buildExplainGuidance({
+      rootDir: root,
+      repoMap: config,
+      repoStandards,
+      filePath,
+    }).rules) {
+      if (!guidance.has(rule.id)) guidance.set(rule.id, { ...rule, paths: [] });
+      guidance.get(rule.id).paths.push(filePath);
+    }
   }
-  return resource.status.guidance.map(({ files, ...rule }) => ({
-    ...rule,
-    paths: files,
-  }));
+  return [...guidance.values()];
 }
 
 /** Present the exact Veritas path guidance during Station's required pre-edit route. */

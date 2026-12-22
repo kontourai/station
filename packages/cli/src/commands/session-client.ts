@@ -23,7 +23,14 @@ import {
   inspectAttentionRequest,
   sendExecutionMessage,
 } from '@kontourai/station-sdk/client';
+import {
+  getChatOperationFailure,
+  recordChatOperationFailure,
+} from './cli-runtime-state.js';
 import { describeApiError, printJson, requestJson } from './core-api.js';
+
+export { getChatOperationFailure };
+
 import { EXIT_ON_REQUEST_FAIL, type OnRequestMode } from './model-options.js';
 import {
   type PublishedApprovalChoices,
@@ -453,17 +460,6 @@ function createManagedSessionClient(
   };
 }
 
-const chatOperationFailures = new WeakMap<
-  object,
-  { clientTurnId: string; conversationId: string; jsonMode: boolean }
->();
-
-export function getChatOperationFailure(error: unknown) {
-  return typeof error === 'object' && error !== null
-    ? chatOperationFailures.get(error)
-    : undefined;
-}
-
 /**
  * Canonical #1418 foreground chat surface. The CLI opens the controlling
  * Station's event stream for presentation, but target selection and all
@@ -497,13 +493,11 @@ export async function sendExecutionTargetChat(
       },
     );
   } catch (error) {
-    if (typeof error === 'object' && error !== null) {
-      chatOperationFailures.set(error, {
-        clientTurnId,
-        conversationId: threadId,
-        jsonMode: options.jsonMode,
-      });
-    }
+    recordChatOperationFailure(error, {
+      clientTurnId,
+      conversationId: threadId,
+      jsonMode: options.jsonMode,
+    });
     throw error;
   }
 }

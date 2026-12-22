@@ -1,10 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync } from 'node:fs';
 import ts from 'typescript-api';
-import {
-  execFileSyncBounded,
-  spawnSyncBounded,
-} from './lib/bounded-capture.mjs';
 import { isTestPath, trackedFiles } from './lib/hygiene/source-text.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import {
@@ -46,7 +42,15 @@ function addUrls(counts, path, text) {
 
 function scanCode(path, text, counts) {
   const ui = path.startsWith('src-ui/');
-  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+  const source = ts.createSourceFile(
+    path,
+    text,
+    {
+      languageVersion: ts.ScriptTarget.Latest,
+      jsDocParsingMode: ts.JSDocParsingMode.ParseNone,
+    },
+    ui,
+  );
   function visit(node) {
     if (
       ts.isFunctionDeclaration(node) ||
@@ -121,26 +125,24 @@ function scanAsset(path, text, counts) {
   }
 }
 
-function candidates() {
-  const roots = ['src-server', 'src-shared', 'src-ui', 'packages'];
-  const terms =
-    'estimat|roughToken|countEstimated|normaliz|hash|sha256|fnv1a|truncat|innerHTML|dangerouslySetInnerHTML|//[a-z0-9]';
-  const grep = spawnSyncBounded(
-    'git',
-    ['grep', '--cached', '-I', '-l', '-z', '-i', '-E', terms, '--', ...roots],
-    { encoding: 'utf8' },
+const HELPER_CANDIDATE =
+  /\b(?:estimate\w*Tokens|estimateTokenCount|roughTokenCount|countEstimatedTokens|normalize(?:Relative|Absolute|Posix|Windows|Fs|File)?Path|normalizedRelativePath|hash|hashString|sha256(?:Hex)?|hashSha256|fnv1aHash|stableHash|truncate(?:Utf8|Bytes|String|Text|OneLine|Display|JsonString)?)\b/i;
+const UI_SINK_CANDIDATE = /innerHTML|dangerouslySetInnerHTML|\\[ux]/i;
+const UI_JSX_CODE = /\.(?:tsx|jsx|[cm]?js)$/;
+const UI_ASSET_URL_CANDIDATE = /\/\/[a-z0-9]|\\[ux]/i;
+const UI_JSX_ASSET_ATTR =
+  /\b(?:src|srcSet|srcset|poster|data|xlinkHref|href)\s*(?:=|\/[*/])/i;
+const UI_ASSET_FILE = /\.(?:css|scss|html|svg)$/i;
+
+function needsCodeScan(path, text) {
+  if (HELPER_CANDIDATE.test(text)) return true;
+  if (!path.startsWith('src-ui/')) return false;
+  if (UI_SINK_CANDIDATE.test(text)) return true;
+  return (
+    UI_JSX_CODE.test(path) &&
+    UI_ASSET_URL_CANDIDATE.test(text) &&
+    UI_JSX_ASSET_ATTR.test(text)
   );
-  if (grep.error || ![0, 1].includes(grep.status))
-    throw new Error(
-      'Could not scan staged architecture sources: ' +
-        (grep.error?.message ?? grep.stderr),
-    );
-  const changed = execFileSyncBounded(
-    'git',
-    ['diff', '--name-only', '-z', '--', ...roots],
-    { encoding: 'utf8' },
-  );
-  return new Set((grep.stdout + changed).split('\0').filter(Boolean));
 }
 
 function scan(files, read) {
@@ -163,21 +165,19 @@ function scan(files, read) {
     externalAssetUrls: Object.create(null),
     unownedServices: Object.fromEntries([...unowned].map((path) => [path, 1])),
   };
-  const tracked = new Set(files);
-  for (const path of candidates()) {
-    if (!tracked.has(path) || !CODE_ROOT.test(path) || isTestPath(path))
-      continue;
+  for (const path of files) {
+    if (!CODE_ROOT.test(path) || isTestPath(path)) continue;
     if (
       CODE.test(path) &&
       !path.endsWith('.d.ts') &&
       !SHARED_OWNER.test(path)
     ) {
-      scanCode(path, read(path), counts);
-    } else if (
-      path.startsWith('src-ui/') &&
-      /\.(?:css|scss|html|svg)$/i.test(path)
-    ) {
-      scanAsset(path, read(path), counts.externalAssetUrls);
+      const text = read(path);
+      if (needsCodeScan(path, text)) scanCode(path, text, counts);
+    } else if (path.startsWith('src-ui/') && UI_ASSET_FILE.test(path)) {
+      const text = read(path);
+      if (UI_ASSET_URL_CANDIDATE.test(text))
+        scanAsset(path, text, counts.externalAssetUrls);
     }
   }
   return Object.fromEntries(

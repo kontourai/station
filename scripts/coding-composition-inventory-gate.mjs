@@ -303,20 +303,53 @@ const semantic =
 
 function walk(root, dir, includeTests = false) {
   const paths = [];
-  for (const name of readdirSync(resolve(root, dir))) {
+  for (const entry of readdirSync(resolve(root, dir), {
+    withFileTypes: true,
+  })) {
     // Installed dependencies are not repository source or owned test proof.
     // Skip before stat: pnpm links may be dangling or lead back into packages.
-    if (name === 'node_modules') continue;
-    const relative = `${dir}/${name}`;
-    const stat = statSync(resolve(root, relative));
-    if (stat.isDirectory()) paths.push(...walk(root, relative, includeTests));
+    if (entry.name === 'node_modules') continue;
+    const relative = `${dir}/${entry.name}`;
+    const isDir = entry.isSymbolicLink()
+      ? statSync(resolve(root, relative)).isDirectory()
+      : entry.isDirectory();
+    if (isDir) paths.push(...walk(root, relative, includeTests));
     else if (
-      /\.(?:ts|tsx|css)$/.test(name) &&
+      /\.(?:ts|tsx|css)$/.test(entry.name) &&
       (includeTests || !relative.includes('/__tests__/'))
     )
       paths.push(relative);
   }
   return paths;
+}
+
+const TEST_PROOF_ROOTS = ['src-ui/src/', 'src-server/', 'packages/'];
+const TEST_PROOF_EXTENSION = /\.(?:test|spec)\.tsx?$/;
+
+function readOwnedTestProof(root, proofPath, source, cache) {
+  if (cache.has(proofPath)) return cache.get(proofPath);
+  const segments = typeof proofPath === 'string' ? proofPath.split('/') : [];
+  const validPath =
+    typeof proofPath === 'string' &&
+    TEST_PROOF_ROOTS.some((prefix) => proofPath.startsWith(prefix)) &&
+    TEST_PROOF_EXTENSION.test(proofPath) &&
+    !segments.some(
+      (segment) =>
+        segment === '' ||
+        segment === '.' ||
+        segment === '..' ||
+        segment === 'node_modules',
+    );
+  let text;
+  if (validPath) {
+    try {
+      if (statSync(resolve(root, proofPath)).isFile()) text = source(proofPath);
+    } catch {
+      text = undefined;
+    }
+  }
+  cache.set(proofPath, text);
+  return text;
 }
 
 export function auditCodingCompositionInventory(
@@ -385,20 +418,13 @@ export function auditCodingCompositionInventory(
   if (rowIds.size !== rows.length)
     findings.push('capability ids must be unique');
   const tests = new Map();
-  for (const file of [
-    ...walk(root, 'src-ui/src', true),
-    ...walk(root, 'src-server', true),
-    ...walk(root, 'packages', true),
-  ])
-    if (/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(file))
-      tests.set(file, source(file));
   const validateTestProofs = (owner, proofs) => {
     if (!Array.isArray(proofs) || proofs.length === 0) {
       findings.push(`${owner} lacks testProofs`);
       return;
     }
     for (const proof of proofs) {
-      const text = tests.get(proof.path);
+      const text = readOwnedTestProof(root, proof.path, source, tests);
       if (!text)
         findings.push(`${owner} names missing test path ${proof.path}`);
       else if (!text.includes(proof.anchor))

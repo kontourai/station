@@ -56,11 +56,14 @@ function moduleSpecifiers(absolutePath, text) {
   const source = ts.createSourceFile(
     absolutePath,
     text,
-    ts.ScriptTarget.Latest,
+    {
+      languageVersion: ts.ScriptTarget.Latest,
+      jsDocParsingMode: ts.JSDocParsingMode.ParseNone,
+    },
     false,
     absolutePath.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   );
-  const visit = (node) => {
+  const recordImportOrExport = (node) => {
     if (
       ts.isImportDeclaration(node) &&
       ts.isStringLiteral(node.moduleSpecifier) &&
@@ -74,7 +77,15 @@ function moduleSpecifiers(absolutePath, text) {
       !node.isTypeOnly
     ) {
       staticSpecs.push(node.moduleSpecifier.text);
-    } else if (
+    }
+  };
+  if (!/\bimport\s*\(/.test(text)) {
+    for (const statement of source.statements) recordImportOrExport(statement);
+    return { staticSpecs, dynamicSpecs };
+  }
+  const visit = (node) => {
+    recordImportOrExport(node);
+    if (
       ts.isCallExpression(node) &&
       node.expression.kind === ts.SyntaxKind.ImportKeyword &&
       node.arguments.length > 0 &&
@@ -95,7 +106,96 @@ function moduleSpecifiers(absolutePath, text) {
 export function createUiModuleGraph(rootDir = process.cwd()) {
   const root = realpathSync(rootDir);
   const options = readCompilerOptions(root);
-  const host = ts.createCompilerHost(options);
+  const baseHost = ts.createCompilerHost(options);
+  const fileExistsCache = new Map();
+  const dirExistsCache = new Map();
+  const readFileCache = new Map();
+  const realpathCache = new Map();
+  const cachedFileExists = (filePath) => {
+    let result = fileExistsCache.get(filePath);
+    if (result === undefined) {
+      result = baseHost.fileExists(filePath);
+      fileExistsCache.set(filePath, result);
+    }
+    return result;
+  };
+  const cachedDirectoryExists = baseHost.directoryExists
+    ? (dirPath) => {
+        let result = dirExistsCache.get(dirPath);
+        if (result === undefined) {
+          result = baseHost.directoryExists(dirPath);
+          dirExistsCache.set(dirPath, result);
+        }
+        return result;
+      }
+    : undefined;
+  const cachedReadFile = (filePath) => {
+    if (readFileCache.has(filePath)) return readFileCache.get(filePath);
+    const result = baseHost.readFile(filePath);
+    readFileCache.set(filePath, result);
+    return result;
+  };
+  const cachedRealpath = (filePath) => {
+    let result = realpathCache.get(filePath);
+    if (result === undefined) {
+      result = realpathSync(filePath);
+      realpathCache.set(filePath, result);
+    }
+    return result;
+  };
+  const host = {
+    ...baseHost,
+    fileExists: cachedFileExists,
+    ...(cachedDirectoryExists
+      ? { directoryExists: cachedDirectoryExists }
+      : {}),
+    readFile: cachedReadFile,
+    ...(baseHost.realpath ? { realpath: cachedRealpath } : {}),
+  };
+  const moduleResolutionCache = ts.createModuleResolutionCache(
+    root,
+    (fileName) => host.getCanonicalFileName(fileName),
+    options,
+  );
+  // Precompute tsconfig `paths` entries so bare non-workspace packages (react,
+  // lucide-react, etc.) that resolve strictly into node_modules can be
+  // short-circuited after the first check instead of repeatedly parsing their
+  // package.json across hundreds of files.
+  const pathPatterns = Object.keys(options.paths ?? {});
+  const matchesTsPath = (spec) =>
+    pathPatterns.some((pattern) => {
+      const star = pattern.indexOf('*');
+      if (star === -1) return spec === pattern;
+      return (
+        spec.startsWith(pattern.slice(0, star)) &&
+        spec.endsWith(pattern.slice(star + 1))
+      );
+    });
+  const barePackageName = (spec) => {
+    if (spec.startsWith('@')) {
+      const parts = spec.split('/');
+      return parts.length >= 2 ? `${parts[0]}/${parts[1]}` : spec;
+    }
+    return spec.split('/', 1)[0];
+  };
+  /** Bare package names proven to live only inside node_modules (outside repo source). */
+  const externalPackages = new Map();
+  const isExternalBarePackage = (spec) => {
+    if (spec.startsWith('.') || spec.startsWith('/') || matchesTsPath(spec))
+      return false;
+    const pkg = barePackageName(spec);
+    let external = externalPackages.get(pkg);
+    if (external !== undefined) return external;
+    const candidate = join(root, 'node_modules', pkg);
+    if (existsSync(candidate)) {
+      const real = cachedRealpath(candidate);
+      external = toRepoPath(root, real) === null;
+    } else {
+      external = false;
+    }
+    externalPackages.set(pkg, external);
+    return external;
+  };
   const cache = new Map();
 
   const resolveSpecifier = (spec, containingFile) => {
@@ -111,18 +211,20 @@ export function createUiModuleGraph(rootDir = process.cwd()) {
               options.pathsBasePath ?? root,
               mapped.slice(0, -1) + spec.slice(pattern.length - 1),
             );
-      return target && existsSync(target) ? realpathSync(target) : null;
+      return target && cachedFileExists(target) ? cachedRealpath(target) : null;
     }
+    if (isExternalBarePackage(spec)) return null;
     const resolved = ts.resolveModuleName(
       spec,
       containingFile,
       options,
       host,
+      moduleResolutionCache,
     ).resolvedModule;
     // Workspace packages are symlinked into node_modules, so TypeScript may
     // call them external; their real path decides (toRepoPath drops the rest).
     if (!resolved || resolved.resolvedFileName.endsWith('.d.ts')) return null;
-    return realpathSync(resolved.resolvedFileName);
+    return cachedRealpath(resolved.resolvedFileName);
   };
 
   /** @returns {{ static: string[], dynamic: string[] }} */
@@ -159,7 +261,7 @@ export function createUiModuleGraph(rootDir = process.cwd()) {
     while (stack.length > 0) {
       const current = stack.pop();
       if (seen.has(current)) continue;
-      if (!existsSync(join(root, current)))
+      if (!cache.has(current) && !existsSync(join(root, current)))
         throw new Error(`ui-module-graph: entry ${current} does not exist`);
       seen.add(current);
       const next = edges(current);
