@@ -1281,6 +1281,10 @@ for a fixed interval, or `at` for one future instant:
 }
 ```
 
+An agent cannot give a job a [check script](../user/automations.md#check-before-running)
+or change one: that is a command on the host outside the agent's approvals, so
+the route refuses it with `command-not-granted`. The tools have no field for it.
+
 A proposed job targets the proposing conversation, where each scheduled run
 is a new framed turn using the stored prompt. A job without a conversation
 target uses the Station engine and writes an output file. Creating the job

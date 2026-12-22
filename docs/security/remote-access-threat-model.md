@@ -1403,6 +1403,14 @@ non-operator members is a separate program and is not widened here.
   WebSocket path to Station; the client refuses raw terminal egress there
   before minting a ticket. That egress stays closed until a broker transport
   for the socket exists and this model is updated.
+- **Scheduled check scripts (#6862).** A job's `check` runs on the host as
+  Station's account, on a schedule, with no engine confinement. Setting one, or
+  changing the target of a job that has one, needs the operator in person or a
+  device with `coding:exec`; agents, delegations and other devices get 403
+  `command-not-granted`. The grant is checked when the script is saved.
+  Revoking a device does not remove scripts it set, so review the operator's
+  automations after revoking one. Station credentials are removed from the
+  script's environment, and its output is not stored.
 - **Agent commands and restart.** On a personal host an ACP engine's
   terminals are command sessions in the same store, recorded under the
   agent session's Project (or a reserved `.agent-terminals` Project) and its

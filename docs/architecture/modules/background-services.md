@@ -520,7 +520,8 @@ monitors and retries. The ledger records a targeted occurrence more than six
 hours late as missed (`skipped: 'late'`, with every passed-over occurrence in
 `missedCount`, stamped so the failure outbox skips it). Fatigue disables a
 job after five consecutive failed occurrences (retries of one occurrence count
-once; a re-enable resets the count) through `applyFatigue`, one transaction
+once; a re-enable resets the count, and a check script that finds nothing to do
+clears earlier failures of the script) through `applyFatigue`, one transaction
 that disables the job and records its owed notification
 (`scheduler_fatigue_announcements`), reconciled at startup, each tick and
 after every failed run. The same row stores the one failure the paused runs
