@@ -1323,8 +1323,11 @@ test('Details’ Work lists the files an answer changed, with only Chat workspac
       }),
   );
   await openChat(page, PHONE);
+  // The transcript already shows them on the answer.
   await expect(
-    page.getByRole('button', { name: /1 changed file/ }),
+    page
+      .getByRole('log', { name: 'Conversation transcript' })
+      .getByText('1 changed file'),
   ).toBeVisible();
   const { panel } = await openChatDetails(page);
   await panel.getByRole('button', { name: 'Work', exact: true }).click();
