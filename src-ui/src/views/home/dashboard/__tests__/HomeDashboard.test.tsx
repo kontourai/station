@@ -270,6 +270,17 @@ describe('Home’s figures', () => {
     ).toBeTruthy();
   });
 
+  test('offline with nothing held says Offline, not loading', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    mount();
+    expect(
+      screen.getByRole('link', { name: /^Tokens Unavailable/ }),
+    ).toBeTruthy();
+    expect(screen.getAllByText('Offline')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    vi.restoreAllMocks();
+  });
+
   test('Needs you counts the item in Continue, and leads to what is listed', async () => {
     const both = [work('a', 'Needs attention'), work('b', 'Needs attention')];
     mount({ needsYou: both }, { needsYou: [both[1]] });

@@ -257,7 +257,15 @@ vi.mock('../contexts/open-chats-store', async () => {
   };
 });
 
+// Home's figures have their own tests; their usage and automation reads have
+// not answered here.
+vi.mock('@kontourai/station-sdk/usage-rollup-query', () => ({
+  fetchUsageRollup: vi.fn(),
+  useUsageRollupQuery: () => ({ fetchStatus: 'idle' }),
+}));
 vi.mock('@kontourai/station-sdk', () => ({
+  useApiQuery: () => ({ fetchStatus: 'idle' }),
+  useSchedulerJobs: () => ({ fetchStatus: 'idle' }),
   // The first-run start asks whether Station can record a default for new chats.
   useNewChatDefaultCapability: () => ({ data: false }),
   useGitStatusQuery: () => ({ data: undefined, isLoading: false }),

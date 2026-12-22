@@ -20,11 +20,13 @@ import { InlineLink } from '../../../components/InlineLink';
 import { jobLabel } from '../../../components/scheduler/jobName';
 import {
   Empty,
+  HeldReadNote,
   ReadFailure,
   SkeletonBlock,
   useRetainedReadFailure,
 } from '../../../components/state';
 import { useHostRequestAuthorityScope } from '../../../contexts/ApiBaseContext';
+import { useOnline } from '../../../hooks/useOnline';
 import {
   formatCostBuckets,
   useShowEstimatedCosts,
@@ -163,6 +165,7 @@ export function HomeDashboard({
 }: HomeDashboardProps) {
   const { usage, split } = useDashboardUsage();
   const usageFailure = useRetainedReadFailure(usage, { held: true });
+  const online = useOnline();
   const showEstimates = useShowEstimatedCosts();
   const [tables, setTables] = useState(false);
   const totals = useMemo(
@@ -191,7 +194,7 @@ export function HomeDashboard({
   const usageValue = (value: string | undefined) =>
     usage.data
       ? (value ?? (usage.data.rows.length ? 'Not reported' : 'None recorded'))
-      : usageFailure
+      : usageFailure || !online
         ? 'Unavailable'
         : null;
   const reported = formatCostBuckets(
@@ -203,7 +206,7 @@ export function HomeDashboard({
   const estimated = showEstimates
     ? formatCostBuckets(undefined, totals.estimated, true, 'signature')
     : undefined;
-  const usagePending = !usage.data && !usageFailure;
+  const usagePending = !usage.data && !usageFailure && online;
 
   return (
     <section className="home-dash" aria-labelledby="home-dash-heading">
@@ -282,7 +285,8 @@ export function HomeDashboard({
           busy={usagePending}
           tall
         >
-          {usageFailure && !usage.data ? (
+          {!online && <HeldReadNote since={usage.dataUpdatedAt} />}
+          {usageFailure && !usage.data && online ? (
             <ReadFailure
               thing="usage"
               failure={usageFailure}
@@ -293,12 +297,12 @@ export function HomeDashboard({
               usage={usage.data}
               split={split.data}
               splitFailed={split.isError}
-              stale={usageFailure !== null}
+              stale={online && usageFailure !== null}
               note={note}
               tables={tables}
             />
           ) : (
-            <SkeletonBlock count={1} label="Loading tokens" />
+            online && <SkeletonBlock count={1} label="Loading tokens" />
           )}
         </ChartCard>
         <TasksCard projects={model.projects} tables={tables} />
@@ -607,7 +611,7 @@ function TasksCard({
                 <>
                   <span className="home-dash__bar-name" title={row.name}>
                     {row.name}
-                  </span>
+                  </span>{' '}
                   <span className="home-dash__bar" aria-hidden="true">
                     {states.map((state) => (
                       <span
@@ -671,6 +675,7 @@ function TasksCard({
 function AutomationsCard({ tables }: { tables: boolean }) {
   const jobs = useSchedulerJobs();
   const failure = useRetainedReadFailure(jobs, { held: true });
+  const online = useOnline();
   const known = jobs.data ?? [];
   const run = automationsWithRuns(known);
   const shown = tables ? run : run.slice(0, CHART_ROWS);
@@ -680,17 +685,18 @@ function AutomationsCard({ tables }: { tables: boolean }) {
       period="Latest 12 runs of each, oldest first"
       to="/automations"
       linkLabel="Automations"
-      busy={!jobs.data && !failure}
+      busy={!jobs.data && !failure && online}
       short={run.length === 0}
     >
-      {failure && !jobs.data ? (
+      {!online && <HeldReadNote since={jobs.dataUpdatedAt} />}
+      {failure && !jobs.data && online ? (
         <ReadFailure
           thing="automations"
           failure={failure}
           onRetry={() => void jobs.refetch()}
         />
       ) : !jobs.data ? (
-        <SkeletonBlock count={1} label="Loading automation runs" />
+        online && <SkeletonBlock count={1} label="Loading automation runs" />
       ) : run.length === 0 ? (
         <Empty
           variant="compact"
@@ -735,7 +741,7 @@ function AutomationsCard({ tables }: { tables: boolean }) {
                   >
                     <span className="home-dash__bar-name" title={jobLabel(job)}>
                       {jobLabel(job)}
-                    </span>
+                    </span>{' '}
                     <OutcomeCells
                       outcomes={outcomes}
                       label={outcomesSummary(job)}
@@ -751,7 +757,7 @@ function AutomationsCard({ tables }: { tables: boolean }) {
           <OutcomeLegend jobs={shown} />
         </>
       )}
-      {failure && jobs.data && (
+      {failure && jobs.data && online && (
         <p className="home-dash__note">
           Couldn’t refresh, so these are the last runs read.
         </p>

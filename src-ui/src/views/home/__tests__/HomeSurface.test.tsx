@@ -92,6 +92,27 @@ vi.mock('../../../components/home/HomeCardSlot', () => ({
   ),
 }));
 
+// The figures' own reads are `HomeDashboard.test.tsx`'s; here they have not
+// answered, and the lanes and the activity chart are what Home hands down.
+vi.mock('@kontourai/station-sdk/usage-rollup-query', async (original) => ({
+  ...(await original<
+    typeof import('@kontourai/station-sdk/usage-rollup-query')
+  >()),
+  useUsageRollupQuery: () => ({ fetchStatus: 'idle' }),
+}));
+vi.mock('@kontourai/station-sdk', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-sdk')>()),
+  useApiQuery: () => ({ fetchStatus: 'idle' }),
+  useSchedulerJobs: () => ({ fetchStatus: 'idle' }),
+  useTasksQuery: () => ({ data: [] }),
+  useOrchestrationSessionsQuery: () => ({ data: [] }),
+}));
+vi.mock('../../../components/InlineLink', () => ({
+  InlineLink: ({ to, children }: { to: string; children: ReactNode }) => (
+    <a href={to}>{children}</a>
+  ),
+}));
+
 import { forgetOpener, peekOpener } from '../../../hooks/sectionFocusIntent';
 import { OVERVIEW_PRODUCT_NAME } from '../../../lib/productNames';
 import { HomeSurface } from '../HomeSurface';
@@ -736,7 +757,8 @@ describe('HomeSurface composition', () => {
         workItems: [item('a', 'Held work', 'Station', 3, 'Running')],
         workHeld: { since: min(5), failed: false },
       });
-      expect(screen.getByRole('status').textContent).toMatch(
+      const recent = screen.getByRole('region', { name: 'Recent work' });
+      expect(within(recent).getByRole('status').textContent).toMatch(
         /^Offline · from /,
       );
       expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
