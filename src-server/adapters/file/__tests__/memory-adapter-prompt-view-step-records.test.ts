@@ -96,8 +96,14 @@ describe('the prompt-only view', () => {
       'conversation',
     );
     const view = createPromptOnlyMemoryView(adapter, 'assistant');
-    const read = await view.getMessages('owner', 'conversation', { limit: 2 });
-    expect(read.map((message) => message.id)).toEqual(['answer', 'next']);
+    // Unmerged, the last three records are all one message's steps or the
+    // next turn: ['answer', 'answer', 'next'], with the question gone.
+    const read = await view.getMessages('owner', 'conversation', { limit: 3 });
+    expect(read.map((message) => message.id)).toEqual([
+      'question',
+      'answer',
+      'next',
+    ]);
   });
 
   test('stored files are not rewritten', async () => {
