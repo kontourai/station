@@ -176,7 +176,11 @@ and what the item says, through
   field or a bare caret never shows it, whatever the page reports. A changed
   report rebuilds an open menu (Android invalidates the action mode; iOS
   reloads the visible edit menu). Android forgets the report when the WebView
-  detaches.
+  detaches. The page withdraws Cite while the selection is changing and
+  reports again once it has been still for 350 ms. It does not wait for the
+  finger to lift: after a selection-handle drag iOS WebKit delivers a
+  `touchstart` but no `touchend` or `touchcancel`, and the menu shown after
+  the drag lacked Cite until the next tap.
 - **Label.** The same report carries the item's label from the page's locale
   catalog, and a new label is sent even when availability did not change.
   Both shells use it only when it is one non-empty line (no control
@@ -194,6 +198,28 @@ and what the item says, through
   after that script returns, because Chromium clears the DOM selection when the
   mode is destroyed; WebKit keeps the selection when its menu closes. The page
   reads `window.getSelection()` in its listener.
+- **Keyboard on Android.** The page then puts the caret after the new anchor
+  in the composer, but Chromium raises the soft keyboard only for a focus that
+  follows a touch on the page, and a native menu tap is not one. So a Cite tap
+  that dispatched arms the WebView for two seconds: the first editable field
+  the page focuses in that window, seen as the input connection Wry's
+  generated `onCreateInputConnection` override opens, gets
+  `InputMethodManager.showSoftInput`. The window is used once, and is
+  forgotten when the WebView detaches or after a stale tap that dispatched
+  nothing. No page command is involved.
+- **Keyboard on iOS.** WebKit likewise starts an input session for a
+  programmatic focus only while the person is interacting with the page, so
+  the composer was focused with no keyboard. WKWebView has no public setting
+  for this. The plugin becomes the webview's input delegate (the
+  `_WKInputDelegate` SPI, set through `_setInputDelegate:`) and answers
+  WebKit's `_webView:decidePolicyForFocusedElement:`: Allow for the first
+  focus within two seconds of a Cite tap while the webview is on the app
+  origin, and Auto (WebKit's own rule) for every other focus. The window is
+  used once. Nothing is installed when the SPI is missing or another input
+  delegate is already set; Cite then still focuses the composer, without the
+  keyboard. No page command is involved. This is private API: App Review
+  may reject a build that carries it, in which case this hook is reverted
+  and the keyboard again waits for a tap.
 - **Detection.** The plugin's init script defines a read-only
   `__STATION_NATIVE_CITE_MENU__` marker so the page can tell synchronously that
   this shell carries the hook. The marker selects UI and authorizes nothing.
@@ -202,9 +228,14 @@ and what the item says, through
   paste. iOS adds it in `buildMenu(with:)` for the `UIMenuSystem.context`
   builder, installed on the Tauri webview's own class only.
 
-JVM tests cover the Android placement, label, availability and dispatch rules. They
-do not prove the rendered toolbar or the iOS edit menu; those need device
-evidence.
+JVM tests cover the Android placement, label, availability, dispatch and
+keyboard-window rules. The iOS plugin has no test target (its Swift package
+builds only inside the generated Xcode project). They do not prove the
+rendered toolbar, the keyboard appearing, or the iOS edit menu; those need
+device evidence. On an iOS 27.2 simulator (2026-12-21) the edit menu showed
+Cite after a long-press and after a handle drag, a Cite tap raised the
+keyboard with the caret after the new anchor, and a timer focus on a fresh
+launch still raised no keyboard.
 
 ### Nearby Station discovery
 

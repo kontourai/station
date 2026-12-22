@@ -1,6 +1,8 @@
+import type { ReactNode } from 'react';
 import {
   APP_DESTINATION_REGISTRY,
   type DestinationDefinition,
+  type DestinationIconId,
 } from '../../app-shell/destination-registry';
 import { resolveViewFromPath } from '../../app-shell/routing';
 import { usePendingRouteSurfaceId } from '../../app-shell/useRoutePending';
@@ -8,7 +10,9 @@ import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import { useShowSurfacePage } from '../../contexts/useShowSurface';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { NavRow } from '../NavRow';
-import { destinationIcon } from './nav-items';
+import { SIDEBAR_ICONS } from './nav-items';
+
+const icons: Partial<Record<DestinationIconId, ReactNode>> = SIDEBAR_ICONS;
 
 interface ProjectSidebarNavProps {
   collapsed: boolean;
@@ -68,7 +72,7 @@ export function ProjectSidebarNav({
       <NavRow
         key={destination.id}
         className={`sidebar__nav-btn${isPending ? ' sidebar__nav-btn--pending' : ''}`}
-        icon={destination.icon ? destinationIcon(destination.icon) : null}
+        icon={destination.icon ? icons[destination.icon] : null}
         label={label}
         current={isCurrent}
         aria-busy={isPending || undefined}

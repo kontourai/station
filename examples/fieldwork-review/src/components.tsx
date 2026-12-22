@@ -204,7 +204,7 @@ export function ReviewCard({
               type="button"
               className="fieldwork-review__secondary"
               onClick={close}
-              disabled={closePending || !selectedRun.open}
+              disabled={closePending || !(reviewUrl || selectedRun.open)}
             >
               Close review
             </button>

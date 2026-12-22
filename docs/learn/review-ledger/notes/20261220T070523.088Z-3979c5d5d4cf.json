@@ -1,0 +1,35 @@
+{
+  "revision": "54e49e2b586ad5e6c58e82923f7779ee9ffbe89b",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Checked the Workspace composition row and starting journey against the revised Workspace Surfaces context. The destination registry, host action test and UX owners remain current.","inputs":["CONTEXT-MAP.md","docs/contexts/workspace-surfaces/CONTEXT.md"]},
+
+    {"path":"CONTEXT.md","note":"The Workspace Surfaces link still describes the same ownership. The change distinguishes a direct pane route from a docked Files opener.","inputs":["CONTEXT.md","docs/contexts/workspace-surfaces/CONTEXT.md"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Traced CodingFileBrowserPane through filesOpener, workspacePaneDirectRoute and openerSelectionKey. Updated the preview lifetime to distinguish the direct route from Files bound to a Project in the dock.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/workspace-panes/RegionPaneHost.tsx","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed useExactPaneReturn and RegionPaneHost against the two phone exits. Same-path direct Files and plugin children use guarded close. Back from a preview replacing docked Files leaves the entire layer.","inputs":["docs/design/pane-relationships.md","src-ui/src/workspace-panes/RegionPaneHost.tsx","src-ui/src/workspace-panes/RelatedPaneStrip.tsx","src-ui/src/workspace-panes/__tests__/RelatedPaneStrip.up.test.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Compared the original previous state in openPhonePaneLayer with the phone chrome caption and the separate Up control. Documented why only Up restores a replaced Files layer.","inputs":["docs/design/placement.md","src-ui/src/workspace-panes/RegionChromeBar.tsx","src-ui/src/workspace-panes/RegionPaneHost.tsx","src-ui/src/workspace-panes/__tests__/RegionChromeBar.test.tsx"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The canonical Files path contains the catalog occurrence and layout. No session is launched and the attempt identifier and claim recovery rules are untouched.","inputs":["docs/guides/delegation-attempt-claims.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The direct opener path is local device navigation. The change runs no home transfer and neither sends the file nor creates a transferable receipt.","inputs":["docs/guides/home-transfer-controller.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"The additional same-path case runs in the existing component suite and changes no runner lane, resource contract or performance gate.","inputs":["docs/guides/private-runner-partition.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked the visible Back and Up outcomes against the caller and guard evidence requirements. The new case reuses the existing guard and checks Cancel and history directly.","inputs":["docs/guides/product-law-authoring.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Confirmed the Files renderer and shared route return hook remain in the UI workspace. No package entry point, CLI, or published dependency boundary moved.","inputs":["docs/guides/repository-layout.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Compared the registry change with the Work Board admission and ownership claims. It affects the Files opener only, with no additional resource grant or Work Board write.","inputs":["docs/guides/work-board-security.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"The layout pane path only identifies the opening tree. The UI does not copy, unpack or delegate a workspace package in this path.","inputs":["docs/guides/workspace-packages.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The same UX-05 and INT-04 return journeys apply to the direct and docked phone cases. The shipped Back and Up behavior was exercised separately at phone width.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified exact plugin-occurrence Up still derives the route from catalog-issued IDs and rechecks the live relation and generation. The built-in Files renderer creates its own app route and exposes no new plugin input.","inputs":["docs/reference/sdk.md","src-ui/src/workspace-panes/RelatedPaneStrip.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Inspected the light and dark phone exits after opening a Project file. Back leaves docked browsing and Up restores its highlighted row. A direct browser can hide a preview alongside the tree.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

@@ -1,7 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import { PEER_CHAT_UPLOAD_GRANT_HEADER } from '@kontourai/station-contracts/peer-chat';
+import type { DelegatedTaskHandle } from '@kontourai/station-sdk/client';
 import { expect } from '@playwright/test';
+import { ensureChatDockOpen } from './helpers/agents-journey';
 import {
   captureConnectionState,
+  ensureConnectionInboxOpen,
   expectChatStation,
   startConnectionChat,
   stationJson,
@@ -304,6 +308,183 @@ test('owner Device chats through a real Station delegation and keeps target refu
       .getByRole('region', { name: 'Station access required' })
       .getByRole('heading', { name: 'Connect to your Station', exact: true }),
   ).toBeVisible();
+});
+
+test('an authorized sender follows up on a completed peer task from Chats without changing its outcome', async ({
+  page,
+  stations,
+}) => {
+  const { source, receiverId, streams } = stations;
+  await stationJson(
+    source,
+    '/api/feature-previews/station-fleet-dashboard',
+    'PUT',
+    { enabled: true },
+  );
+  const prompt = 'Prepare the release notes';
+  const firstReply = 'The release notes are ready.';
+  const dispatch = await page.request.post(
+    `${source.ui}/api/orchestration/delegations`,
+    {
+      headers: { Origin: source.ui },
+      data: {
+        prompt,
+        clientTurnId: randomUUID(),
+        target: {
+          environment: { kind: 'saved', id: receiverId },
+          agent: 'connection-qualification',
+          workspace: { kind: 'project', projectSlug: 'receiver-work' },
+        },
+      },
+    },
+  );
+  expect(dispatch.ok()).toBe(true);
+  const { data: task }: { data: DelegatedTaskHandle } = await dispatch.json();
+  expect(task.environment.id).toBe(receiverId);
+  expect(task.conversationId).toBeTruthy();
+  await expect.poll(() => streams.length).toBe(1);
+  expect(streams[0]!.station).toBe('receiver');
+  streams[0]!.stream.text(firstReply);
+  streams[0]!.stream.finish();
+
+  // On a phone, Chats opens to the list until the user chooses a task.
+  await page.setViewportSize({ width: 390, height: 900 });
+  const taskRow = async () => {
+    await ensureChatDockOpen(page);
+    const inbox = await ensureConnectionInboxOpen(page);
+    const row = inbox.getByTestId('inbox-row').filter({ hasText: prompt });
+    await expect(row.getByTestId('inbox-row-status')).toContainText('Done', {
+      timeout: 125_000,
+    });
+    await expect(row.getByText('Receiver', { exact: true })).toBeVisible();
+    return row.getByRole('button', { name: new RegExp(`^${prompt}`) });
+  };
+  await page.reload();
+  const openTask = await taskRow();
+  const remote = `/api/environments/peers/${receiverId}/chat-api/api`;
+  const id = encodeURIComponent(task.conversationId);
+  const [opened] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname ===
+        `${remote}/conversations/${id}/open`,
+    ),
+    openTask.click(),
+  ]);
+  expect(await opened.json()).toMatchObject({
+    data: {
+      status: 'resolved',
+      canContinue: true,
+      callerAccess: { continue: true },
+      conversation: { id: task.conversationId },
+    },
+  });
+  const detail = page.getByTestId('session-detail');
+  const transcript = detail.getByRole('log', {
+    name: 'Conversation transcript',
+  });
+  await expect(transcript).toContainText(firstReply);
+  const composer = detail.getByRole('textbox', {
+    name: 'Message',
+    exact: true,
+  });
+  await expect(composer).toBeEditable();
+  const followUp = 'Which platforms passed?';
+  await composer.fill(followUp);
+  const [accepted] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname ===
+          `${remote}/orchestration/chat/${id}/continue`,
+    ),
+    detail.getByRole('button', { name: 'Send', exact: true }).click(),
+  ]);
+  expect(accepted.ok()).toBe(true);
+  expect(await accepted.json()).toMatchObject({
+    data: { conversationId: task.conversationId },
+  });
+  await expect.poll(() => streams.length).toBe(2);
+  expect(streams[1]!.station).toBe('receiver');
+  expect(JSON.stringify(streams[1]!.request)).toContain(followUp);
+  const answer = 'Desktop and phone both passed.';
+  streams[1]!.stream.text(answer);
+  streams[1]!.stream.finish();
+  await expect(transcript).toContainText(answer);
+  await expect(composer).toBeEditable();
+  const checkTaskDetails = async () => {
+    const sheet = page.getByRole('dialog', { name: 'This chat' });
+    const evidence = sheet.getByRole('region', { name: 'Task', exact: true });
+    await expect(
+      evidence.getByRole('status').filter({ hasText: 'Done' }),
+    ).toBeVisible();
+    await expect(evidence.getByTitle('Station: Receiver')).toBeVisible();
+    await expect(
+      evidence.getByRole('button', { name: 'Copy ID', exact: true }),
+    ).toBeInViewport({ ratio: 1 });
+    await expect(
+      sheet.getByText(/Open project|Terminal|Change model|Usage|Files/, {
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await sheet.getByRole('button', { name: 'Close details' }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(composer).toBeEditable();
+  };
+  await page.getByRole('button', { name: 'Chat actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'This chat', exact: true }).click();
+  await checkTaskDetails();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(composer).toBeEditable();
+  await expect(transcript).toContainText(answer);
+  // The same Details entry opens the sender's evidence, with no host actions.
+  await expect(detail.getByText('Task conversation')).toHaveCount(0);
+  await expect(detail.getByTestId('session-details-disclosure')).toHaveCount(0);
+  await expect(
+    page.getByText('Task on Receiver', { exact: true }),
+  ).toBeVisible();
+  const context = page.getByRole('button', { name: 'This chat', exact: true });
+  await context.click();
+  await checkTaskDetails();
+  // The same sender can still read the conversation after losing write access.
+  await stationJson(
+    stations.receiver,
+    `/api/pairing/devices/${encodeURIComponent(stations.delegationDeviceId)}/scope`,
+    'POST',
+    { scope: ['orchestration:read'] },
+  );
+  const readOnly = detail.getByText('Read only', { exact: true });
+  await expect(readOnly).toBeVisible({ timeout: 35_000 });
+  await expect(composer).toHaveCount(0);
+  await expect(transcript).toContainText(answer);
+  const denied = await page.request.post(accepted.url(), {
+    headers: { Origin: source.ui },
+    data: { ...accepted.request().postDataJSON(), clientTurnId: randomUUID() },
+  });
+  expect(denied.status()).toBe(424);
+  expect(await denied.json()).toMatchObject({
+    details: {
+      failureAuthority: 'target',
+      environmentId: receiverId,
+      remoteStatus: 403,
+      disposition: 'refused-before-dispatch',
+    },
+  });
+  const reopened = await page.request.get(opened.url());
+  expect(await reopened.json()).toMatchObject({
+    data: {
+      status: 'resolved',
+      callerAccess: { continue: false },
+      conversation: { id: task.conversationId },
+    },
+  });
+  await page.reload();
+  await (await taskRow()).click();
+  await expect(transcript).toContainText(firstReply);
+  await expect(transcript).toContainText(answer);
+  await expect(readOnly).toBeVisible();
+  await expect(composer).toHaveCount(0);
+  expect(streams).toHaveLength(2);
 });
 
 test('a settled relay chat reads only through its tunnel and is not re-negotiated by health ticks', async ({

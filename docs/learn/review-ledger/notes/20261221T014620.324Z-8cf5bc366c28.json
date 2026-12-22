@@ -1,0 +1,7 @@
+{
+  "revision": "b99cbe59c3317a2067cff4653ff179a583fb90a6",
+
+  "notes": [
+    {"path":"docs/guides/computer-access.md","note":"Only export visibility changed in computer-host.ts, cua-driver-runtime.ts and computer-agent.ts: COMPUTER_DRIVER_PATH_ENV, findDriverOnPath and authorizeComputerAgentCaller are module-private and an unused type alias was removed. STATION_CUA_DRIVER_PATH, PATH lookup and caller refusal behavior the guide describes are unchanged.","inputs":["docs/guides/computer-access.md","src-server/routes/computer-agent.ts","src-server/services/computer/computer-host.ts","src-server/services/computer/cua-driver-runtime.ts"]}
+  ]
+}

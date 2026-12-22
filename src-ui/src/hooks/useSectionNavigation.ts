@@ -19,6 +19,8 @@ interface SectionNavigationOptions {
   clearHighlightOnNavigate?: boolean;
   /** Selected panels can take focus without scrolling the page chrome away. */
   scrollOnNavigate?: boolean;
+  /** A panel may own the section anchor while its heading receives focus. */
+  focusIdForSection?: (section: string) => string;
 }
 
 function currentSection(
@@ -36,9 +38,13 @@ function currentSection(
   return section && allowed.includes(section) ? section : fallback;
 }
 
-function focusSection(section: string, scroll = true) {
+function defaultFocusId(section: string) {
+  return `section-${section}`;
+}
+
+function focusSection(targetId: string, scroll: boolean) {
   const reveal = () => {
-    const target = document.getElementById(`section-${section}`);
+    const target = document.getElementById(targetId);
     if (!target) return false;
     // A background route must not scroll or take focus from an open dialog.
     if (
@@ -91,6 +97,7 @@ export function useSectionNavigation(
     [aliasesKey],
   );
   const clearHighlightOnNavigate = options.clearHighlightOnNavigate ?? false;
+  const focusIdForSection = options.focusIdForSection ?? defaultFocusId;
   const scrollOnNavigate = options.scrollOnNavigate ?? true;
   const allowedKey = allowedSections.join('\u0000');
   const allowed = useMemo(
@@ -165,7 +172,7 @@ export function useSectionNavigation(
         allowed.includes(aliases[requested] ?? requested) &&
         !hasHighlight;
       cancelFocusRef.current = moveFocus
-        ? focusSection(next, scrollOnNavigate)
+        ? focusSection(focusIdForSection(next), scrollOnNavigate)
         : undefined;
       if (moveFocus) focusedSectionRef.current = next;
     },
@@ -177,6 +184,7 @@ export function useSectionNavigation(
       pathname,
       queryKey,
       scrollOnNavigate,
+      focusIdForSection,
     ],
   );
 
@@ -233,7 +241,7 @@ export function useSectionNavigation(
         setHasSection(Boolean(section));
         cancelFocusRef.current?.();
         cancelFocusRef.current = section
-          ? focusSection(section, scrollOnNavigate)
+          ? focusSection(focusIdForSection(section), scrollOnNavigate)
           : undefined;
         focusedSectionRef.current = section;
       }
@@ -245,6 +253,7 @@ export function useSectionNavigation(
       legacyQueryKey,
       queryKey,
       scrollOnNavigate,
+      focusIdForSection,
     ],
   );
 

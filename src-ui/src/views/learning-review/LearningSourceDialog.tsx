@@ -1,5 +1,6 @@
 import { useLearningSourceObservationQuery } from '@kontourai/station-sdk';
 import type { LearningSourceReference } from '@kontourai/station-sdk/client';
+import { Fragment } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import {
@@ -8,6 +9,7 @@ import {
   SkeletonList,
   useRetainedReadFailure,
 } from '../../components/state';
+import { Tag } from '../../components/Tag';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useLocale } from '../../i18n/LocaleContext';
 import './LearningSourceDialog.css';
@@ -41,6 +43,13 @@ export function LearningSourceDialog({
   const failure = useRetainedReadFailure(query);
   const observed =
     current && query.data?.state === 'observed' ? query.data : undefined;
+  const timestamps = observed
+    ? Object.entries({
+        Created: observed.source.created_at,
+        Updated: observed.source.updated_at,
+        Observed: observed.observation.observedAt,
+      })
+    : [];
   return (
     <Dialog
       title="Learning source"
@@ -62,7 +71,7 @@ export function LearningSourceDialog({
         </>
       }
     >
-      <div className="learning-source-body">
+      <div className="content-stack learning-source-body">
         {!current ? (
           <ErrorState
             variant="compact"
@@ -78,18 +87,20 @@ export function LearningSourceDialog({
           <SkeletonList count={3} label="Checking the exact learning source" />
         ) : observed ? (
           <>
-            <p className="learning-source-label">Source only</p>
-            <h3>{observed.source.title}</h3>
+            <header className="learning-source-heading">
+              <h3>{observed.source.title}</h3>
+              <Tag>Source only</Tag>
+            </header>
             <p className="learning-source-disclosure">
               Learning status is unverified.
             </p>
-            <details open>
+            <details className="editor-disclosure" open>
               <summary>Source content</summary>
               <pre className="learning-source-content">
                 {observed.source.body}
               </pre>
             </details>
-            <details>
+            <details className="editor-disclosure">
               <summary>Exact source and provenance</summary>
               <dl className="learning-source-facts">
                 <dt>Record type</dt>
@@ -102,19 +113,23 @@ export function LearningSourceDialog({
                 <dd>Unknown</dd>
                 <dt>Owner revision</dt>
                 <dd>Unknown</dd>
-                <dt>Observed</dt>
-                <dd>
-                  <time
-                    dateTime={observed.observation.observedAt}
-                    title={observed.observation.observedAt}
-                  >
-                    {formatDate(observed.observation.observedAt, {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    })}
-                  </time>
-                </dd>
-
+                {timestamps.map(([label, value]) => (
+                  <Fragment key={label}>
+                    <dt>{label}</dt>
+                    <dd>
+                      {Number.isFinite(Date.parse(value)) ? (
+                        <time dateTime={value} title={value}>
+                          {formatDate(value, {
+                            dateStyle: 'medium',
+                            timeStyle: 'short',
+                          })}
+                        </time>
+                      ) : (
+                        'Unknown'
+                      )}
+                    </dd>
+                  </Fragment>
+                ))}
                 <dt>Store</dt>
                 <dd>{observed.source.rootId}</dd>
                 <dt>Record</dt>
@@ -139,15 +154,24 @@ export function LearningSourceDialog({
                     <dd>{observed.source.provenance.source_ids.join(', ')}</dd>
                   </>
                 ) : null}
-                <dt>Created</dt>
-                <dd>{observed.source.created_at}</dd>
-                <dt>Updated</dt>
-                <dd>{observed.source.updated_at}</dd>
-                <dt>Observed content digest</dt>
-                <dd>
-                  <code>{observed.observation.contentDigest}</code>
-                </dd>
               </dl>
+              <details className="editor-disclosure">
+                <summary>Exact timestamps and digest</summary>
+                <dl className="learning-source-facts">
+                  {timestamps.map(([label, value]) => (
+                    <Fragment key={label}>
+                      <dt>{label}</dt>
+                      <dd>
+                        <code>{value}</code>
+                      </dd>
+                    </Fragment>
+                  ))}
+                  <dt>Observed content digest</dt>
+                  <dd>
+                    <code>{observed.observation.contentDigest}</code>
+                  </dd>
+                </dl>
+              </details>
               <p className="learning-source-disclosure">
                 A snapshot of the record when it was read. It may have changed
                 since.

@@ -79,7 +79,10 @@ miss records. Try **Text** on a file store or
 run `./station knowledge reindex --root <id>`. After reconnecting a source,
 choose **Refresh** and select it again. The file picker excludes conversation
 records, author-private roots and older stores without registration IDs.
-A changed selection clears the previous results.
+A changed selection clears the previous results. While you view matches,
+Station periodically checks the connected sources without repeating your
+search. If another device disconnects or replaces a selected source,
+the next check removes those results and their citation controls.
 
 You can also search a file store directly from **Your knowledge** or an
 expanded Project knowledge store.
@@ -214,7 +217,7 @@ People with access will see future edits and new files in its subfolders.
 | Who should find the notes? | Where to connect |
 | --- | --- |
 | You and your personal agents | **Settings → Your knowledge → Markdown folders → Connect folder**. Check the folder, then choose **Connect read only**. |
-| Project members and agents with access to that Project | **Project settings → Sources → Connect an existing library on this Station**. Select **Markdown folder · read only**, check the source, then choose **Share folder**. |
+| Project members and agents with access to that Project | **Project Files → Knowledge libraries → Connect an existing library on this Station**. Select **Markdown folder · read only**, check the source, then choose **Share folder**. |
 
 Search for a distinctive phrase in the folder row. Expand a result for its
 relative path and citation. A citation follows edits at the same path.
@@ -480,6 +483,11 @@ In **Settings → Your knowledge → Your saved memories**, choose **Add
 memory**, enter a topic and a statement, and choose **Send for review**.
 Open **Review** and choose **Remember** or **Don’t save**. Station uses
 your words as evidence and creates your private store on the first draft.
+
+If Station can’t confirm a decision, choose the same action again while
+the review is open. Station retries it without recording a second decision.
+Changing the action or correction sends a new decision. After reopening
+Settings, check **Decided** before trying again.
 
 In a **Normal** direct chat on your personal Station, you can also send
 one line such as `Remember that my timezone is UTC.`, `Remember I prefer
@@ -1026,15 +1034,19 @@ Obsidian-specific folder structure you're pointing it at.
 
 ### Project Files → Folder and repositories
 
-**Folder and repositories** brings repository resolution and knowledge registrations
-into one section. Create a managed store without selecting a folder, or choose a
-supported store format, enter its path on the Station host, check it, and
-connect it. Changing the path or format requires another check. The server
-also applies the adapter's check when registering the store. An adapter without
-a validation hook, including the default adapter, accepts a path without
-confirming that it exists or contains readable records. A connected default-format
-store replaces the managed-create action so repeated clicks do not add aliases
-of the same managed directory.
+On the Project's **Files** tab, **Folder and repositories** includes
+repository setup, S3 prefixes and Learning review. To register a source, go to
+**Knowledge libraries → Connect an existing library on this Station**. Choose
+a format, enter its path on the Station host and select **Check library**.
+Review the result before you connect it. Changing the path or format requires
+another check. The server also applies the adapter's check at registration.
+For adapters without a validation hook, including the default adapter, a
+successful check does not confirm that the directory exists or contains
+readable records.
+
+To start without a folder, go to **Knowledge → Browse knowledge libraries →
+Create library**. This action appears when you can manage sources and the
+Project has no libraries or only read-only Markdown folders.
 
 Refresh rereads the registry. Registration does not prove successful indexing,
 live reads, or Agent access. **Disconnect** confirms the exact observed source
@@ -1052,7 +1064,7 @@ confirms member visibility and atomically binds the exact observed registration.
 Attachment keeps its files in place; it is not a copy or migration.
 
 Source registration, host-path checking and HTTP mutations require the Station
-operator. Sources reads the current connection's capabilities before offering
+operator. The Knowledge libraries section reads the current connection's capabilities before offering
 management actions; failed permission reads withhold cached controls. Account-bound people can list and read stores for Projects they may
 view, including graph and canonical-record reads. Personal file stores remain
 operator-only. HTTP member writes stay denied until the registry can bind
@@ -1068,11 +1080,13 @@ its identifier.
 
 ### Import documents from your computer
 
-In **Files → Folder and repositories → Import documents**, choose a registered default-format
+In **Files → Knowledge libraries → Import documents**, choose a registered default-format
 Project store and select Markdown (`.md`, `.markdown`) or plain-text (`.txt`)
 files. Preview text, byte counts and SHA-256 hashes before importing. A selection
 admits up to eight nonempty UTF-8 files, 256 KiB per file and 1 MiB in total.
-It needs no repository, host folder or embedding connection.
+If a file is empty, contains binary data or appears twice, correct the selection
+and choose the files again. Nothing is sent before you confirm the preview.
+No repository, host folder or embedding connection is required.
 
 The operator imports files into canonical raw records. Station retains exact
 original bytes and provenance under its home, independently of the generated
@@ -1080,21 +1094,31 @@ record body. Importing does not rebuild the retrieval index. Agents with
 authorized Knowledge tools can list and read the records without embeddings;
 registration and import alone do not establish a successful Agent answer.
 
-Before sending, the browser saves a recovery pointer scoped to the Station,
+Before sending, the app or browser saves a recovery pointer scoped to the Station,
 account and durable Project. It contains request/source identities and file
-hashes, without document content. Separate imports retain separate pointers
-across tabs. A lost response or reload checks the saved receipt without resending
-documents. Pending work can be continued explicitly; uncertain publication needs
+hashes, without document content. Starting an import in another tab leaves your
+local selection in place while Station reads the files and shows the preview.
+If you leave the page, Station asks before discarding the selection. After you
+import your files or discard the selection and return, **Saved imports** still
+lists the other tab's import.
+
+A lost response or reload checks the saved receipt without resending documents.
+You can continue pending work explicitly. Uncertain publication needs
 a separate retry confirmation. A confirmed record that later disappears is
 unavailable and is never recreated by recovery. A replaced source registration
-cannot inherit a saved import.
+cannot inherit a saved import. If the original registration is gone, Station
+stops checking the receipt. You can still set the saved import aside.
 
-**Set aside** removes only the selected browser pointer. Retained originals and
-records remain on the Station; keep the displayed import ID for recovery.
+**Set aside** clears only the selected reminder in the app or browser you’re
+using. Keep the displayed import ID for recovery. The originals and records
+remain on the Station.
 Receipt observation is operator-only and may repair existing store indexes or
 record a publication witness. These effects recheck current authority after
 lock waits. Original downloads require current root visibility and registration
-identity. No original download is a public URL.
+identity. After disconnect, a saved original link returns 404 and the old
+operator receipt returns 409. Reconnecting the same directory can make
+the records readable again under a new registration. It does not restore
+the old download links or transfer the import.
 
 The [import service](../../src-server/services/knowledge/knowledge-document-import-service.ts),
 [HTTP routes](../../src-server/routes/knowledge/knowledge-document-import-routes.ts)
@@ -1162,16 +1186,33 @@ document sources; their readiness and permission checks remain independent.
 ### Project Files → Knowledge
 
 The **Knowledge** section holds document upload, indexing and migration.
-Open **Folder and repositories** on the same tab to register or attach a
-store. Document actions apply immediately. Removing one document, or
-every document with **Remove all**, first asks for confirmation. Failed reads
-offer **Retry**; upload failures name the affected files while remaining files
-continue. Indexing and removal failures remain visible in the section.
+Open **Knowledge libraries** on the same tab to register or attach a store.
+Choose **Add documents** under **All** to upload to Documents, or select
+a category first to upload there. The upload reports each failed
+file and continues with the rest. Select a document's name to read it.
+To remove several documents, select their checkboxes, check the count on
+**Remove** and confirm. Switching categories clears the selection. Removing
+a single document also asks for confirmation. You can retry a failed removal
+in that dialog.
 
-**Migrate this project's existing knowledge** appears when earlier document
-storage contains files. It runs the [migration described above](#the-non-destructive-guarantee),
-keeps the source corpus, and does not cut over or clean it up. An unbound
-migration registration still needs explicit operator attachment before members
+Only custom categories have storage settings. Check the folder and **Write
+files** choice before selecting **Save storage**. Clear the field and save
+to return to the default folder. A folder change leaves the old files in
+place. It does not move or copy them.
+
+In **Rules & Steering**, **Save Rules** updates only `project-rules.md` or
+creates it if absent. Other files stay separate. If saving fails, the editor
+keeps your draft. For instructions that apply to new sessions, use **Project
+settings → General → Instructions**. Editing an old rules file does not
+update instructions you already copied.
+
+When earlier document storage contains files, expand **Migrate existing
+knowledge** and select **Copy and index**. [Migration](#the-non-destructive-guarantee)
+keeps the original files in place. If an embedding model is missing, enable
+one in **Customize → Providers**. For other failures, check the destination
+library before retrying.
+
+An unbound migration registration still needs explicit operator attachment before members
 or automatic Project tool delivery can use it.
 
 ### Project tools and automatic store detection
@@ -1186,7 +1227,7 @@ Project's [Tool permissions](agent-configuration.md#shared-projects) and operato
 Defaults cannot broaden the Owner's selected source ceiling.
 
 The [Project Knowledge panel](../../src-ui/src/views/project-page/ProjectKnowledgeStores.tsx)
-detects registered stores and offers **Create store** when none exists. Expand a
+detects connected libraries and offers **Create library** as described above. Expand a
 store to browse its derived record graph; selecting a record reads it through
 the canonical store adapter. Detection never creates, imports, or migrates a
 store automatically, and records are not added wholesale to Agent prompts.
@@ -1284,9 +1325,11 @@ three tabs: **Capture**, **Library**, and **Ask**.
 
 ### Capture: transcript → raw record → compiled note
 
-The **Capture** tab has a root picker (your personal knowledge store, plus the active project's, if
-any — manual choice only, nothing is auto-selected), a transcript textarea
-for pasted text or an uploaded `.txt` file, and two actions. Live recording is
+In **Capture**, choose a registered personal or active Project Kit store and
+paste a transcript or upload a `.txt` file. Read-only folders and stores
+without a registration ID are excluded. Both writes check the selected
+registration. If a store is removed or replaced, your draft stays in the
+open tab. Choose the destination again and save before compiling. Live recording is
 currently unavailable through the public SDK: the optional recording component
 requires `useSTT`, which this checkout does not export. Browser speech support
 alone cannot enable it.
@@ -1321,7 +1364,9 @@ The **Library** tab renders the selected knowledge store's records as a wikilink
 per Kit record (grouped in rings by type: raw, compiled, concept, snapshot, person), one edge per
 forward link. Click a node to see its title, type, category, a body excerpt, and its own outgoing
 links; clicking a linked node re-selects it, so you can walk a provenance chain (compiled note →
-its raw transcript, and onward) without leaving the pane.
+its raw transcript, and onward) without leaving the pane. Narrow panes show
+the records as a list with connection counts. Select a record to follow the
+same links. When the store registration changes, select a store again.
 
 **Files vs. Neo4j: which graph you're looking at.** Every knowledge store root has a file-based
 graph view for free — `GET /api/knowledge/roots/:rootId/graph` derives it directly from the store's
@@ -1409,14 +1454,23 @@ alone does not configure the Station process's graph connection.
 
 ### Ask: retrieval-grounded Q&A
 
-The **Ask** tab is a search box over the retrieval index described earlier in this guide, scoped to
-your personal store plus the active project's — not a chat. Type a question, submit, and each result
-comes back as an excerpt card: title, category, the matched text, a relevance score, and a "View
-source record →" affordance that opens the full record (title, type, category, and body) inline.
-There is no generation step: nothing here composes an answer for you, it only finds and cites. If
-you want the exact wording behind an excerpt, follow its source link — every excerpt is traceable
-back to the Kit record it came from (`examples/meeting-notes/src/AskPane.tsx`, backed by
-`POST /api/knowledge/index/search`, `src-server/routes/knowledge/knowledge-index-routes.ts`).
+The Meeting Notes example starts with all personal and active Project
+stores. Choose one under **Search scope** to narrow the search. **Ask**
+returns excerpts with a title, category and relevance score. When the
+submitted phrase occurs on just one line of a longer excerpt, Ask shows
+that line first. Choose **Full excerpt** to see the surrounding text.
+Ask quotes the source without generating an answer.
+**View source record** waits for a fresh read before
+showing the full text. If the read fails, choose **Retry** to check again.
+
+Changing the scope clears the results and closes the record. When
+[Ask](../../examples/meeting-notes/src/AskPane.tsx) refreshes the list of
+stores and sees a registration change, it also drops pending results and
+keeps your question. If your selected store was disconnected or replaced,
+choose a scope before searching again. Changes made elsewhere can take
+until the next refresh to appear. The
+[search route](../../src-server/routes/knowledge/knowledge-index-routes.ts)
+checks access independently.
 
 **Search without a model.** [Scoped recall](#scoped-recall-preview) can
 return direct matches from eligible file sources. With the preview off and no
@@ -1569,7 +1623,7 @@ Members will see the title and instructions exactly as written. Remove any
 private text, including details copied from the original Task. Rated responses
 can only be used for operator guidance.
 
-In **Project settings → Sources → Learning review**, evaluate and approve the
+In **Project Files → Folder and repositories → Learning review**, evaluate and approve the
 proposal. Choose **activate**, check the Project and audience again, then
 choose **Publish to Project members**. For operator guidance the button reads
 **Activate for Task briefs**. Publication grants no access. A member needs

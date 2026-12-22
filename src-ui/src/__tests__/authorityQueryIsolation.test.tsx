@@ -66,6 +66,7 @@ import {
 } from '../contexts/AuthorityQueryContext';
 import { isTurnInFlight } from '../contexts/active-chats-state';
 import { activeChatsStore } from '../contexts/active-chats-store';
+import { BrowserSessionRemoved } from '../contexts/BrowserSessionContext';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
 import {
   readTranscriptWindow,
@@ -365,6 +366,7 @@ function renderTree(
   harness: Harness,
   options?: {
     localUiApiBase?: string;
+    localBrowser?: boolean;
     /**
      * Use the PRODUCTION observation read (real `getAuthorityObservation`
      * through the stubbed global fetch) instead of the harness wire double,
@@ -389,21 +391,25 @@ function renderTree(
   const rendered = render(
     <ApiBaseProvider>
       <ConnectionsProbe />
-      <QueryClientProvider client={bootstrap}>
-        <AuthorityQueryProvider
-          {...(options?.defaultObservation
-            ? {}
-            : { fetchObservation: harness.fetchObservation })}
-          storage={harness.asyncStorage.storage}
-          localUiApiBase={options?.localUiApiBase ?? 'http://127.0.0.1:9'}
-          persistThrottleTimeMs={0}
-          observationTimeoutMs={options?.observationTimeoutMs}
-        >
-          <Probe />
-          {harness.mountReloadProbe ? <ReloadProbe /> : null}
-          <UserProbe />
-        </AuthorityQueryProvider>
-      </QueryClientProvider>
+      <BrowserSessionRemoved.Provider
+        value={options?.localBrowser ? vi.fn() : null}
+      >
+        <QueryClientProvider client={bootstrap}>
+          <AuthorityQueryProvider
+            {...(options?.defaultObservation
+              ? {}
+              : { fetchObservation: harness.fetchObservation })}
+            storage={harness.asyncStorage.storage}
+            localUiApiBase={options?.localUiApiBase ?? 'http://127.0.0.1:9'}
+            persistThrottleTimeMs={0}
+            observationTimeoutMs={options?.observationTimeoutMs}
+          >
+            <Probe />
+            {harness.mountReloadProbe ? <ReloadProbe /> : null}
+            <UserProbe />
+          </AuthorityQueryProvider>
+        </QueryClientProvider>
+      </BrowserSessionRemoved.Provider>
     </ApiBaseProvider>,
   );
   return Object.assign(rendered, { bootstrap });
@@ -1560,6 +1566,52 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
     expect(
       (Probe as unknown as { reobserve?: () => void }).reobserve,
     ).toBeUndefined();
+    const refusedReads = harness.observationCalls.length;
+    try {
+      act(() => onlineManager.setOnline(false));
+      await act(async () => onlineManager.setOnline(true));
+      expect(harness.observationCalls).toHaveLength(refusedReads);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it('keeps a rejected browser session refused through a throttled observation, but a 429 alone is transient', async () => {
+    const harness = createHarness();
+    const throttled = async () => {
+      throw new StationHttpError(429, 'Try later');
+    };
+    harness.observationPlan.set('default', throttled);
+    renderTree(harness, { localBrowser: true });
+    await waitFor(() =>
+      expect(probe().getAttribute('data-status')).toBe('unverified'),
+    );
+    const { id } = await addHome('throttled');
+    harness.observationPlan.set('default', async () => OBS_DEFAULT);
+    await act(async () => connections?.markDeviceSession(id));
+    await switchTo(id);
+    await waitFor(() =>
+      expect(probe().getAttribute('data-status')).toBe('verified'),
+    );
+    harness.observationPlan.set('default', throttled);
+    await act(async () => connections?.markCredentialRequired(id));
+    await waitFor(() =>
+      expect(probe().getAttribute('data-refused')).toBe('true'),
+    );
+    expect(probe().getAttribute('data-namespace')).toBe('');
+    const reads = harness.observationCalls.length;
+    try {
+      act(() => onlineManager.setOnline(false));
+      await act(async () => onlineManager.setOnline(true));
+      expect(harness.observationCalls).toHaveLength(reads);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+    harness.observationPlan.set('default', async () => OBS_DEFAULT);
+    await act(async () => connections?.markDeviceSession(id));
+    await waitFor(() =>
+      expect(probe().getAttribute('data-status')).toBe('verified'),
+    );
   });
 
   it('offline with no observation shows zero A rows and retains the blob byte-identical', async () => {

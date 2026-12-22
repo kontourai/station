@@ -3,12 +3,6 @@
   "description": "Existing laundered casts. Entries may be removed, never added after this introduction. PASS does not qualify these sites.",
   "entries": [
     {
-      "file": "examples/meeting-notes/src/AskPane.tsx",
-      "rule": "as-unknown",
-      "fingerprint": "417cd87d4aecd6688e4a82a4ea28f25f7fea4956492961df907271163ac5bc3f",
-      "reason": "legacy-cast"
-    },
-    {
       "file": "examples/shared-providers/src/providers/ldap-directory.ts",
       "rule": "as-any",
       "fingerprint": "017899b24b4bf0b35ad42be41ba79be12ad815d25d98c26d3a3fff09f98cffcf",
@@ -1680,12 +1674,6 @@
       "file": "src-ui/src/utils/heif-normalizer-worker.ts",
       "rule": "as-unknown",
       "fingerprint": "26c635bf178667b09ef3d39fbd1e0c5ae6fb519df34d9ecaeca2be4ff82b0ade",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/views/project-page/ProjectKnowledgeSection.tsx",
-      "rule": "as-any",
-      "fingerprint": "6f4b910ee36ffe52a3b9ca158af999c71016335cef92dd062c594f2cd575d311",
       "reason": "legacy-cast"
     },
     {

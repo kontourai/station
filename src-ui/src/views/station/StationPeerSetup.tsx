@@ -5,8 +5,8 @@ import { PageGroup } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useThisStationName } from '../../hooks/useActiveStationName';
-import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { peerPlacementRefusals } from '../../utils/executionPlacement';
+import { openTaskSetup } from './savedTaskRoute';
 import { STATION_SECTION_GLYPHS } from './station-glyphs';
 import { stationSectionPath } from './station-sections';
 
@@ -72,13 +72,7 @@ export function StationPeerSetup({
             label="Connect for tasks"
             aria-describedby={taskRouteId}
             description={<SetupRoute id={taskRouteId} sender={name} />}
-            onSelect={() => {
-              if (scope.isCurrent())
-                openConnectionsModal({
-                  mode: 'connect-station',
-                  peerOnly: true,
-                });
-            }}
+            onSelect={() => openTaskSetup(scope)}
           />
         )}
         {canEnroll === false && (
@@ -86,7 +80,9 @@ export function StationPeerSetup({
             label="Connect for tasks"
             description={
               <>
-                Ask the owner to set this up on <bdi>{name}</bdi>.
+                Ask the owner to set this up on <bdi>{name}</bdi>. If you own
+                this Station, check Local task connections and the approval
+                address.
               </>
             }
           />

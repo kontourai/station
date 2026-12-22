@@ -10,7 +10,15 @@
   "limits": "Reviewed the relocated device-surface wording against Station and its credential owners. Live pairing was outside this review.",
 
   "sources": [
-    "patches/better-auth-1.7.15.patch",
+    "src-ui/src/views/station/StationDevices.tsx",
+
+    "src-server/services/ssh/environment-security-service.ts",
+
+    "src-server/services/ssh/device-pairing-service.ts",
+
+    "src-server/services/identity/__tests__/local-account-oidc.test.ts",
+
+    "patches/better-auth-1.7.16.patch",
 
     "src-desktop/src/native_requester_consent.rs",
 
@@ -18,19 +26,11 @@
 
     "src-server/routes/system/account-sharing-routes.ts",
 
-    "src-server/services/identity/__tests__/local-account-oidc.test.ts",
-
-    "src-server/services/ssh/device-pairing-service.ts",
-
-    "src-server/services/ssh/environment-security-service.ts",
-
     "src-ui/src/platform/native/requesterConsent.ts",
 
     "src-ui/src/views/settings/AccountSharingSection.tsx",
 
     "src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx",
-
-    "src-ui/src/views/station/StationDevices.tsx",
 
     "src-ui/src/platform/native/accountSharingConsent.ts",
 

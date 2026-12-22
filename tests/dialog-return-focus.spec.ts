@@ -23,8 +23,13 @@
 import http from 'node:http';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { expect, type Page } from '@playwright/test';
 import { build } from 'esbuild';
+import {
+  assertNoImportsSurvive,
+  resolveCssImports,
+} from './helpers/css-cascade-fixture';
 import { test } from './helpers/fixture-audit';
 import { workspaceConnectSource } from './helpers/workspace-connect-source';
 
@@ -439,14 +444,47 @@ test.afterAll(async () => {
   );
 });
 
-async function mount(page: Page, scenario: Scenario) {
+/** The shell stylesheets `main.tsx` loads eagerly, then the bundled components'. */
+function appStyles() {
+  const shell = ['components/editor-controls.css', 'index.css']
+    .map((path) => resolveCssImports(resolve(REPO_ROOT, 'src-ui/src', path)))
+    .join('\n');
+  assertNoImportsSurvive(shell);
+  return `${shell}\n${harnessStyle}`;
+}
+
+/** Pass `styles` to measure layout: it also mounts in standards mode. */
+async function mount(page: Page, scenario: Scenario, styles?: string) {
   await page.goto(blankOrigin);
-  await page.setContent('<div id="root"></div>');
+  await page.setContent(
+    `${styles ? '<!doctype html>' : ''}<div id="root"></div>`,
+  );
+  if (styles) await page.addStyleTag({ content: styles });
   await page.evaluate((name) => {
     (window as unknown as { __scenario: string }).__scenario = name;
   }, scenario);
   await page.addScriptTag({ content: harnessScript });
   await expect(page.locator('#trigger')).toBeVisible();
+}
+
+/** Pixels of sideways overflow in the approval dialog, by element. */
+function readApprovalOverflow(page: Page) {
+  return page.getByRole('dialog').evaluate((dialog) => {
+    const overflow = (selector: string) => {
+      const element = dialog.querySelector(selector);
+      if (!element) throw new Error(`${selector} is not in the dialog`);
+      return element.scrollWidth - element.clientWidth;
+    };
+    return {
+      page:
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+      dialog: dialog.scrollWidth - dialog.clientWidth,
+      body: overflow('.station-dialog__body'),
+      title: overflow('.request-inspection-body h3'),
+      identity: overflow('.request-inspection-identity'),
+    };
+  });
 }
 
 /** What actually holds focus, plus the residue the walk leaves behind. */
@@ -650,9 +688,10 @@ for (const width of [390, 1280]) {
         ).toBeFocused();
       }
     });
-    test('approval inspector tabs from Request identity to Deny', async ({
+    test('approval inspector fits a long title and tabs from Request identity to Deny', async ({
       page,
     }) => {
+      const title = `Approve command ${'StationWorkspace'.repeat(7)}`;
       await page.route(
         '**/api/orchestration/sessions/thread/requests/request?eventId=event',
         (route) =>
@@ -667,8 +706,9 @@ for (const width of [390, 1280]) {
                   requestEventId: 'event',
                 },
                 requestType: 'approval',
+                allowedDecisions: approvalDecisions(),
                 provider: 'codex',
-                title: 'Approve command',
+                title,
                 openedAt: '2026-10-14T00:00:00Z',
                 answerability: { answerable: true },
                 canRespond: true,
@@ -676,13 +716,35 @@ for (const width of [390, 1280]) {
             },
           }),
       );
-      await mount(page, 'approval');
+      await mount(page, 'approval', appStyles());
       await page.locator('#trigger').click();
-      await page.getByText('Request identity', { exact: true }).click();
+      await expect(
+        page.getByRole('heading', { name: title, exact: true }),
+      ).toBeVisible();
+      const identity = page.getByText('Request identity', { exact: true });
+      const engine = page.getByText('codex', { exact: true });
+      await expect(engine).toBeHidden();
+      if (width === 390) {
+        await expect
+          .poll(async () => (await identity.boundingBox())?.height)
+          .toBeGreaterThanOrEqual(44);
+      }
+      await identity.click();
+      await expect(engine).toBeVisible();
+      for (const viewportWidth of width === 390 ? [320, 390] : [width]) {
+        await page.setViewportSize({ width: viewportWidth, height: 860 });
+        await expect
+          .poll(() => readApprovalOverflow(page))
+          .toEqual({ page: 0, dialog: 0, body: 0, title: 0, identity: 0 });
+      }
+      await expect(identity).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(
         page.getByRole('button', { name: 'Deny', exact: true }),
       ).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(page.locator('#trigger')).toBeFocused();
     });
   });
 }

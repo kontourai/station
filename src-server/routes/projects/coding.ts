@@ -42,6 +42,7 @@ import { listVerifiedWorktrees } from '../../services/projects/verified-worktree
 import { readWorkspaceDiff } from '../../services/projects/workspace-diff-service.js';
 import { codingOps } from '../../telemetry/metrics.js';
 import { mapWithConcurrency } from '../../utils/bounded-async.js';
+import { childProcessEnvironment } from '../../utils/child-process-environment.js';
 import { execGit } from '../../utils/git-exec.js';
 import { isCanonicalPathWithin } from '../../utils/path-containment.js';
 import { expandTilde } from '../../utils/paths.js';
@@ -417,6 +418,8 @@ function refusalMessage(refusal: CodingGitRefusal): string {
         )} look${refusal.files.length === 1 ? 's' : ''} like secrets. Add them to .gitignore or remove them, then commit again`;
     case 'nothing-to-commit':
       return 'There is nothing to commit';
+    case 'unresolved-conflicts':
+      return 'Resolve and stage the conflicting files in Git, then commit again';
     case 'too-many-changes':
       return 'More than 5000 files would be committed. Add build output and dependencies to .gitignore, or commit from a terminal';
     case 'detached-head':
@@ -768,6 +771,18 @@ export function createCodingRoutes(
   const commandFailure = (c: Context, error: unknown) =>
     c.json({ success: false, error: errorMessage(error) }, 400);
 
+  const fileNameFailure = (c: Context, error: unknown) =>
+    error instanceof Error && 'code' in error && error.code === 'EEXIST'
+      ? c.json(
+          {
+            success: false,
+            code: 'file-exists',
+            error: 'A file or folder with that name already exists.',
+          },
+          409,
+        )
+      : commandFailure(c, error);
+
   app.get('/files', async (c) => {
     codingOps.add(1, { operation: 'files' });
     try {
@@ -866,7 +881,7 @@ export function createCodingRoutes(
       const entry = fileTreeService.createEntry(location.target, target, type);
       return c.json({ success: true, data: entry });
     } catch (e: unknown) {
-      return c.json({ success: false, error: errorMessage(e) }, 400);
+      return fileNameFailure(c, e);
     }
   });
 
@@ -879,7 +894,7 @@ export function createCodingRoutes(
       const entry = fileTreeService.renameEntry(location.target, from, to);
       return c.json({ success: true, data: entry });
     } catch (e: unknown) {
-      return c.json({ success: false, error: errorMessage(e) }, 400);
+      return fileNameFailure(c, e);
     }
   });
 
@@ -1446,6 +1461,9 @@ export function createCodingRoutes(
           : ['-c', command];
       const result = await execFile(shell, args, {
         cwd: dir,
+        // #6019 S3: the operator's command, never the server's credentials
+        // or supervisor settings.
+        env: childProcessEnvironment(),
         encoding: 'utf-8',
         timeout: 30000,
         maxBuffer: 1024 * 1024,

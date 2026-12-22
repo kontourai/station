@@ -28,13 +28,13 @@ Updating has three separate steps:
 1. **Download.** Open **Updates** in the sidebar, including its collapsed
    rail or mobile drawer, to review app and connected-server updates in one
    panel. Its app row offers one button that follows the update (**Check
-   now**, **Download**, **Restart to update**); the same controls remain in
-   Settings → System → **Desktop app updates**. The download policy (Updates:
-   **Download updates** with Automatically, After 24 hours, Never; Settings:
-   **Automatic desktop app download**; default After 24 hours) decides when it
-   downloads without a click; the 24-hour clock
-   starts when that version is first seen and survives restarts. A manual
-   download always works. Downloading shows byte progress and never restarts
+   now**, **Download**, **Restart to update**). You can also find these controls
+   in **Settings → Advanced → System → Desktop app updates**.
+   In **Updates**, set **Download updates** to **Never**, **After 24 hours**
+   (the default) or **Automatically**. In Settings, the same preference is
+   called **Automatic desktop app download**. The 24-hour clock starts when
+   Station first sees that version and survives restarts. You can always
+   start a download yourself. Downloading shows byte progress and never restarts
    anything. The download is written to the app's cache directory with its
    SHA-256 and release manifest; it is not kept in memory while it waits.
    During the download itself the updater plugin still buffers the whole
@@ -91,8 +91,9 @@ upgrades can each open a changelog once; server presentation is remembered per
 endpoint and instance, and the app prompt takes precedence when both are pending.
 The first observation of each server records its version without a popup.
 
-**Update settings** opens Settings. In Settings, **Automatic server download**
-appears within the connected server’s card when that server supports staging
+**Update settings** takes you directly to the app or server update controls
+in **System**. **Automatic server download** appears within the connected
+server’s card when that server supports staging
 updates from a release archive. Manual host guidance remains in the server
 section, and source-installation details appear there with Developer tools on; see [update mechanisms](nightly.md#update-checks-in-settings-source-check-vs-release-check).
 
@@ -205,9 +206,10 @@ offline on subsequent checks. Staging leaves `active` and its accepted
 version unchanged.
 
 **Local server updates (preview)** is separate from setup and starts off.
-Open Updates or Settings → System while connected to the verified local
-server. Choose **Restart when idle** or **Ask me** and confirm in the native
-dialog. The [desktop supervisor](../../src-desktop/src/managed_update.rs)
+While connected to the verified local server, open **Updates** or go to
+**Settings → Advanced → System**. Choose **Restart when idle** or **Ask me**
+and confirm in the native dialog. The
+[desktop supervisor](../../src-desktop/src/managed_update.rs)
 stores this choice per installation. It checks at startup when the server
 confirms the private restart protocol, on enable and on **Check now**.
 Both policies download a compatible release in the background.
@@ -392,7 +394,8 @@ installed service's code or user data.
 - the stable Rust toolchain
 - Tauri's platform prerequisites for your operating system
 
-On Ubuntu 22.04, the clean-checkout CI lane installs:
+On Ubuntu 24.04 (22.04 when CI is switched back to GitHub's runners), the
+clean-checkout CI lane installs:
 
 ```sh
 sudo apt-get install -y \
@@ -456,8 +459,9 @@ runs the same npm command. The shared
 for affected PR heads after required source checks and for scheduled main
 qualification after the full corpus succeeds; manual dispatch remains available.
 It no longer starts independently on each `main` push. Its separate Windows job
-exercises unsigned diagnostic NSIS packaging. Neither job's definition
-establishes that the current revision passed.
+builds an unsigned diagnostic NSIS installer, then signs a copy with a
+throwaway updater key for the [installation and signature checks](native-shell-verification.md#windows-updater-signature-and-installation).
+Check the workflow run for the revision under review.
 
 ## Startup cost and Linux graphics
 
@@ -587,6 +591,12 @@ JS
 Map inclusion in an installed release is a separate packaging concern. If the
 map is absent, obtain the matching build output before attempting symbolication.
 
+The Linux AppImage keeps its bundled libraries for WebKitGTK. Before starting
+the Node sidecar or registry bridge, Station removes the AppImage directories
+from `LD_LIBRARY_PATH` and preserves host library paths in order. Otherwise a
+provider CLI that starts through `/usr/bin/env` can load the bundle's older
+`libsystemd` and fail even when its installation succeeded.
+
 On Linux, before WebKitGTK starts, Station sets
 `WEBKIT_DISABLE_DMABUF_RENDERER=1` only when a Wayland session and the loaded
 proprietary NVIDIA kernel module (`/sys/module/nvidia`) are both detected.
@@ -699,7 +709,11 @@ capacity. Each window's UI loads plugins sequentially.
 
 The capability is a per-launch 256-bit secret checked in constant time, not
 bound to label, path or port; those checks are separate. The UI loads
-script/stylesheet URLs with the supervised port and capability query. These
+script/stylesheet URLs with the supervised port and capability query. For a
+Station reached through the pinned local listener (a host-enrolled
+credential, enrolled origin `https://127.0.0.1:<port>`), the query also
+carries `transport=pinned`; see the [plugin delivery boundary](plugins.md#bundle-origins-and-csp)
+for how Rust binds each request to its transport and owner. These
 loads do not navigate or store the URL in settings or routes. The URL can remain
 in element `src`/`href`, `data-station-plugin` markers and resource timing
 entries for the page's lifetime. Both elements and the protocol response use
@@ -709,7 +723,10 @@ shell code and developer tools, including the unchanged developer console, can
 still inspect the capability. No IPC command returns it. See the
 [plugin delivery boundary](plugins.md) for the pinned Tauri source,
 frame assumptions and remaining platform qualification. Rust
-requires the current local owner and active native profile to agree, reads the
+requires the current local owner and active native profile to agree (for a
+pinned request, the host-enrolled active profile, its enrolled origin and a
+keychain binding that names this runtime's home, fetched over TLS pinned to
+that binding's key), reads the
 credential from native custody, disables redirects, caps decoded content at
 16 MiB, and revalidates authority after reading. No renderer headers or
 upstream response headers are forwarded. The installed endpoint checks its
