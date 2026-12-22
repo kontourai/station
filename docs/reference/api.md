@@ -817,15 +817,16 @@ diagnostics.
 
 ## Open Factory runs
 
-`/api/open-factory-runs` rehearses a supported Open Factory Spec 0.2.0
-Blueprint from a Project's checkout on Station's read-only review host
-(`station.read-only-review`), behind the off-by-default `open-factory-runs`
-Feature Preview, on personal Stations only (not mounted when hosted). The host
-runs no model, follows no stage prompt, starts no process and has no network
-code path: each stage attempt records what it received (bound commit, factory,
-prompt and worker digests, declared inputs, earlier outputs, human responses)
-and the git change facts read before launch, with `runsModel: false` and
-`promptFollowed: false`. See the
+`/api/open-factory-runs` supports Open Factory Spec 0.2.0 on personal
+Stations with the off-by-default `open-factory-runs` preview. The rehearsal
+host `station.read-only-review` records Git change facts without a model.
+The `station.local-ollama` host sends bounded text to the local Ollama
+server through a private provider Session. It supplies no tools or credentials.
+Each stage records its inputs and results. A completed local stage reports
+`promptSent: true`. The legacy `promptFollowed` stays false because Station
+cannot verify that a model followed the instructions. A model stage also reports
+`inference` with the Agent, model, Session, turn, input digest and answer.
+See the
 [routes](../../src-server/routes/projects/open-factory-run-routes.ts) and
 [service](../../src-server/services/open-factory/open-factory-run-service.ts).
 
@@ -843,6 +844,8 @@ does not offer the route. A typed 404 can also identify a missing Project, grant
 
 | Method and path | Body | Success | Needs the preview |
 | --- | --- | --- | --- |
+| `GET /policy?projectId=…` | — | 200 `{ runId: string or null }` | No |
+| `POST /policy` | `{ projectId, runId, expectedRunId }` | 200 `{ runId }` | Yes to set, no to remove |
 | `POST /preview` | `OpenFactoryRunPreviewRequest` | 200 `OpenFactoryRunPreview` | Yes |
 | `POST /grants` | Preview request plus `reviewDigest` | 201 `OpenFactoryRunGrantView` | Yes |
 | `POST /grants/:grantId/revoke` | None | 200 `OpenFactoryRunGrantView` | No |
@@ -855,8 +858,17 @@ does not offer the route. A typed 404 can also identify a missing Project, grant
 
 A preview is never permission. `revision` is `HEAD` (default), a full object id
 or a plain ref name; `change` is an optional `{ base, head }` of the same kind.
-`mapping.workers` must map every planned worker to `station.read-only-review`,
-and `gates[stage][gate] = { answers: string[1..16], notesRequired? }` must
+`mapping.workers` maps the worker to the selected host. For local execution
+also send `local: { agentId, modelId, subject?: { taskId, requiredAnswer } }`.
+The server binds the current Agent, local connection, model artifact, committed
+Factory and optional Task brief into the review. Both Task permissions apply.
+Only a completed local run for that Task with the required response at every
+gate can establish a Project requirement. `POST /policy` compares the current
+run ID against `expectedRunId` (null for an unconfigured Project). Supply a
+new approved run ID to set or replace the rule, or null to remove it. A stale
+comparison returns 409. See [scope and limits](../user/settings.md#require-an-approved-review-for-task-dispatch-and-resume).
+
+`gates[stage][gate] = { answers: string[1..16], notesRequired? }` must
 cover every gate. A preview with no mapping or gates still returns the plan
 (`status: 'blocked'` with `mapping.unmapped-worker` and `gate.open-vocabulary`
 diagnostics), which is how a client discovers workers and gates before asking

@@ -8208,7 +8208,9 @@ function factoryRehearsalScreens(): Screen[] {
             const section = page.locator('#section-open-factory-runs');
             if (mode === 'off') {
               await expect(
-                page.getByText('Factory runs is off', { exact: true }),
+                page.getByText('The Factory runs preview is off', {
+                  exact: true,
+                }),
               ).toBeVisible();
               await expect(
                 page.getByRole('button', {
@@ -8222,11 +8224,9 @@ function factoryRehearsalScreens(): Screen[] {
               return;
             }
             await expect(
-              section.getByText('Rehearsal only. No model runs.'),
+              section.getByText('Choose how stages run'),
             ).toBeVisible();
-            await section
-              .getByRole('button', { name: 'New rehearsal' })
-              .click();
+            await section.getByRole('button', { name: 'New run' }).click();
             await section
               .getByRole('button', { name: 'Check blueprint' })
               .click();

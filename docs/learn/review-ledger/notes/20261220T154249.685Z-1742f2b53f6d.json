@@ -1,0 +1,7 @@
+{
+  "revision": "d076cce37f5c2b87de2ea9e47f87ee2a83bdeb28",
+
+  "notes": [
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed merged Device removal copy and the real reduced-grant approval. The launcher can read sign-in settings using owner standing, subject to scope. The recovered Device is checked separately with no Terminal or access management grant. Neither path changes operator passkey confirmation or cancellation.","inputs":["docs/guides/operator-passkeys.md","src-ui/src/views/station/StationDevices.tsx","tests/connection-lost-access-request.spec.ts"]}
+  ]
+}

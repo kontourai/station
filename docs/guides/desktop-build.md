@@ -394,7 +394,8 @@ installed service's code or user data.
 - the stable Rust toolchain
 - Tauri's platform prerequisites for your operating system
 
-On Ubuntu 22.04, the clean-checkout CI lane installs:
+On Ubuntu 24.04 (22.04 when CI is switched back to GitHub's runners), the
+clean-checkout CI lane installs:
 
 ```sh
 sudo apt-get install -y \
@@ -458,8 +459,9 @@ runs the same npm command. The shared
 for affected PR heads after required source checks and for scheduled main
 qualification after the full corpus succeeds; manual dispatch remains available.
 It no longer starts independently on each `main` push. Its separate Windows job
-exercises unsigned diagnostic NSIS packaging. Neither job's definition
-establishes that the current revision passed.
+builds an unsigned diagnostic NSIS installer, then signs a copy with a
+throwaway updater key for the [installation and signature checks](native-shell-verification.md#windows-updater-signature-and-installation).
+Check the workflow run for the revision under review.
 
 ## Startup cost and Linux graphics
 
