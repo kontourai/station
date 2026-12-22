@@ -695,10 +695,9 @@ with 404.
 ## Project checkout freshness
 
 `GET /api/projects/:slug/checkout-freshness` says how far the Project's
-working directory checkout is behind its upstream branch, behind the
-`stale-project-checkout` Feature Preview. While the preview is off it answers
-404 with `code: 'feature_preview_disabled'`, `previewId` and `settingsPath`, and
-reads nothing. A shared member, like an unknown Project, gets 404
+working directory checkout is behind its upstream branch. A Station from
+before December 21, 2026 with its `stale-project-checkout` preview off answers
+404 with `code: 'feature_preview_disabled'` and reads nothing. A shared member, like an unknown Project, gets 404
 `Project not found`: the answer names a host path.
 
 `GET /api/projects/:slug/memory` lists a Project's memory notes without their

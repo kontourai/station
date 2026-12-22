@@ -675,7 +675,6 @@ removed, or kept for a stated reason
 | `device-developer-loop` | Device developer loop | Enables app-filtered logs, Device clips and agent-open auto-float. | Device clips also require Walkthroughs; logs and recordings may contain private information. |
 | `station-voice` | Station Voice | Adds Talk to eligible chats, reply playback, voice previews and speech management in Customize → Providers. | Audio or reply text may leave the device. Calls can submit messages and use the chat’s normal allowance. Automatic sending requires a choice on each call. |
 | `local-speech` | Local speech | Offers Station (local) in Voice → Speech-to-text: record a message, then transcribe it on this Station. | One-time consented tool/model download; English batch dictation only; microphone permission; shares one recognizer and a bounded wait queue with Walkthroughs. |
-| `stale-project-checkout` | Stale checkout warning | Warns in a Project's Workspace settings, and in `get_project` for agents, when the Project's checkout is far behind its upstream branch. | Reads local git refs (cached for ten seconds); never fetches or updates the checkout. |
 | `github-task-updates` | GitHub Task updates | In **Task → Details → Written to the issue**, review a comment, link, completed summary or status label change before sending it to the verified GitHub issue. | Off by default on personal Stations. Uses the host’s GitHub CLI account and GitHub API requests. Anyone who can read the issue can see the posted content. Turning this off stops new requests and leaves past updates in place. |
 | `tracker-issues` | Jira and Linear | [Connect a Jira Cloud project or Linear team](getting-started.md#connect-jira-cloud-or-linear), import issues into Project Tasks and review changes on the Task. | Off by default on personal Stations. Starts read-only. Turning it off leaves credentials in the host keyring. Disconnect first to remove them. |
 | `open-factory-inspection` | Open Factory inspection | Adds a **Factory** section to Project settings that shows what the Project's `factory.yaml` declares: workers, workflow, triggers, evaluation and requested access. See [Open Factory](#open-factory). | Reads the checkout only when the Project's operator asks; never runs, fetches or writes anything. Personal Stations only. |
@@ -1106,10 +1105,9 @@ it, Station checks again, even after another restart. It skips the note if
 you turned off the preview, the chat moved on, or the Task is done, canceled
 or blocked. Resuming a finished Task leaves its former lead stopped.
 
-**Stale checkout warning** (`stale-project-checkout`): an agent started in a
-Project reads that checkout's instructions, so a checkout far behind its
-upstream can give it rules the upstream has since dropped. With the preview on,
-Project settings → **Workspace** warns when the current branch is at least
+**Stale checkout warning**: an agent started in a Project reads that
+checkout's instructions, so a checkout far behind its upstream can give it
+rules the upstream has since dropped. Project settings → **Workspace** warns when the current branch is at least
 **Stale checkout after commits** (default 50) behind its upstream, has lacked
 an upstream commit for **Stale checkout after days** (default 3), or was last
 fetched at least that many days ago, and shows `git -C <directory> pull

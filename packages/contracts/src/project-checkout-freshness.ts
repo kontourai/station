@@ -13,7 +13,11 @@
 export const PROJECT_CHECKOUT_FRESHNESS_VERSION =
   'station.project-checkout-freshness/v1';
 
-/** The Feature Preview that gates the read and every surface showing it. */
+/**
+ * The graduated Stale checkout warning preview. Hosts list it as on, so
+ * clients from before it graduated still show the warning; Stations older
+ * than that may still refuse the read while it is off.
+ */
 export const PROJECT_CHECKOUT_FRESHNESS_PREVIEW_ID = 'stale-project-checkout';
 
 /** `AppConfig.checkoutStaleAfterCommits` when unset. */

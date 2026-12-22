@@ -13502,14 +13502,6 @@ export function configureRuntimeRoutes(
     context.configLoader.getProjectHomeDir(),
     context.storageAdapter,
   );
-  // Bound at composition so the preview is offered before it is enabled; the
-  // route selects on every read.
-  const checkoutFreshnessPreview = context.featurePreviews.bind({
-    id: 'stale-project-checkout',
-    label: 'Stale checkout warning',
-    description:
-      "Warn when a Project's checkout is far behind its upstream branch, from local git refs. Station never fetches or updates it.",
-  });
   const checkoutFreshnessReader = createProjectCheckoutFreshnessReader();
   context.app.route(
     '/api/projects',
@@ -13521,7 +13513,6 @@ export function configureRuntimeRoutes(
         repositoryAcquisitions: context.repositoryAcquisitions,
         libraryUploads: projectLibrary?.project.uploads,
         checkoutFreshness: {
-          preview: checkoutFreshnessPreview,
           read: async (project) =>
             checkoutFreshnessReader.read(
               project.workingDirectory?.trim()

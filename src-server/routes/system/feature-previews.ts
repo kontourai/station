@@ -1,4 +1,5 @@
 import { EXTERNAL_SESSION_HISTORY_PREVIEW } from '@kontourai/station-contracts/orchestration';
+import { PROJECT_CHECKOUT_FRESHNESS_PREVIEW_ID } from '@kontourai/station-contracts/project-checkout-freshness';
 import { Hono } from 'hono';
 import {
   FeaturePreviewDisabledError,
@@ -92,6 +93,14 @@ const GRADUATED_PREVIEWS = [
     label: 'Repository sign-in details',
     description:
       'Now part of Project Sources. This switch can no longer be changed.',
+    enabled: true,
+    graduated: true,
+  },
+  {
+    id: PROJECT_CHECKOUT_FRESHNESS_PREVIEW_ID,
+    label: 'Stale checkout warning',
+    description:
+      'Now part of Workspace settings. This switch can no longer be changed.',
     enabled: true,
     graduated: true,
   },

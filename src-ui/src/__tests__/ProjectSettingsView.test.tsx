@@ -405,22 +405,8 @@ describe('stale checkout warning', () => {
     updateCommand: 'git -C /workspace/demo pull --ff-only',
     checkedAt: '2026-10-28T12:00:00.000Z',
   };
-  const enablePreview = () => {
-    sdkMocks.previews = [{ id: 'stale-project-checkout', enabled: true }];
-  };
-
-  test('does not read or show anything while the preview is off', () => {
-    sdkMocks.checkoutFreshness = stale;
-    renderProjectSettings();
-    expect(screen.queryByTestId('project-checkout-stale')).toBeNull();
-    expect(sdkMocks.checkoutFreshnessQuery).toHaveBeenCalledWith(
-      'demo',
-      expect.objectContaining({ enabled: false }),
-    );
-  });
 
   test('a stale checkout shows how far behind it is and the update command', () => {
-    enablePreview();
     sdkMocks.checkoutFreshness = stale;
     renderProjectSettings();
     const notice = screen.getByTestId('project-checkout-stale');
@@ -434,7 +420,6 @@ describe('stale checkout warning', () => {
   });
 
   test('warns that the pull will refuse when the checkout has its own commits', () => {
-    enablePreview();
     sdkMocks.checkoutFreshness = { ...stale, ahead: 1 };
     renderProjectSettings();
     expect(screen.getByTestId('project-checkout-stale').textContent).toContain(
@@ -443,7 +428,6 @@ describe('stale checkout warning', () => {
   });
 
   test('shows nothing for a checkout that is not stale or cannot be judged', () => {
-    enablePreview();
     sdkMocks.checkoutFreshness = {
       ...stale,
       status: 'not-stale',
@@ -464,7 +448,6 @@ describe('stale checkout warning', () => {
   });
 
   test('an old fetch with nothing behind says when it was fetched, not a count', () => {
-    enablePreview();
     sdkMocks.checkoutFreshness = {
       ...stale,
       staleBecause: ['fetch-age'],
@@ -479,7 +462,6 @@ describe('stale checkout warning', () => {
   });
 
   test('a few commits behind with only an old fetch leads with the fetch, not the count', () => {
-    enablePreview();
     sdkMocks.checkoutFreshness = {
       ...stale,
       staleBecause: ['fetch-age'],
@@ -495,7 +477,6 @@ describe('stale checkout warning', () => {
   });
 
   test('a checkout Station refused to read says so quietly, and an unjudgeable one says nothing', () => {
-    enablePreview();
     sdkMocks.checkoutFreshness = {
       version: 'station.project-checkout-freshness/v1',
       status: 'unknown',
@@ -518,7 +499,6 @@ describe('stale checkout warning', () => {
   });
 
   test('a checkout only ahead is not told its pull will refuse', () => {
-    enablePreview();
     sdkMocks.checkoutFreshness = {
       ...stale,
       staleBecause: ['fetch-age'],
@@ -533,7 +513,6 @@ describe('stale checkout warning', () => {
   });
 
   test('asks again whenever the person comes back, since a pull happens outside Station', () => {
-    enablePreview();
     renderProjectSettings();
     expect(sdkMocks.checkoutFreshnessQuery).toHaveBeenCalledWith(
       'demo',
@@ -546,7 +525,6 @@ describe('stale checkout warning', () => {
   });
 
   test('a failed read offers a retry that reads again', () => {
-    enablePreview();
     sdkMocks.checkoutFreshnessError = new Error('Station is unreachable');
     renderProjectSettings();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));

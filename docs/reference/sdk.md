@@ -2870,8 +2870,8 @@ in the start composers, a chat that has not started, and Project settings.
 Fetches `GET /api/projects/:slug/checkout-freshness` through
 `getProjectCheckoutFreshness`: how far the Project's checkout is behind its
 upstream ([Project checkout freshness](api.md#project-checkout-freshness)), or
-`null` when the route answers 404 or 501 (the Stale checkout warning preview is
-off, an older Station, a shared member, or no such Project); other failures
+`null` when the route answers 404 or 501 (an older Station, including one whose
+Stale checkout warning preview is off, a shared member, or no such Project); other failures
 throw. Scoped like `useProjectChatDefaultsQuery`, under
 `[PROJECT_CHECKOUT_FRESHNESS_QUERY_KEY_PREFIX, apiBase, identity, slug]`
 (`'project-checkout-freshness'`), outside the persisted `'projects'` prefix.
