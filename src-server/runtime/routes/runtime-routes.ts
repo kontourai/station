@@ -7287,14 +7287,7 @@ export function configureRuntimeRoutes(
       ...(context.orchestrationEventStore
         ? {
             prepareQuestionInbox: async (request) => {
-              if (
-                !projectTaskRoomRuntime ||
-                isHostedTenantExecutionRequired() ||
-                !context.featurePreviews.taskInboxActions.select({
-                  enabled: () => true,
-                  disabled: () => false,
-                })
-              )
+              if (!projectTaskRoomRuntime || isHostedTenantExecutionRequired())
                 return;
               if (!automationActions || !mayReviewAutomation(request))
                 return () => false;

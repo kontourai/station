@@ -1335,7 +1335,7 @@ conversations. Hover an agent icon to read its name. To browse
 chats from a side dock, open **More dock actions** and choose **Open chat…**.
 The picker opens over the current dock placement.
 
-With the **Task Inbox actions** preview on, Tasks in **Needs you** show the
+Tasks in **Needs you** show the
 Project first and explain what needs your attention. Choose **View questions**
 to load the open questions, then **Reply** or **Review choices** to go to that
 question in **Plan**. With **Task review** on, choose **View reviews** to

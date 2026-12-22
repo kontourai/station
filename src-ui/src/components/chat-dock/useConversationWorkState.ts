@@ -90,7 +90,7 @@ export function ConversationWorkStateProvider({
   // Loading or switching the preview never suspends or remounts the app.
   const value = snapshot?.activation === activation ? snapshot : inactive;
   const taskInboxScope =
-    flags.has('task-inbox-actions') && namespace && scope?.isCurrent()
+    namespace && scope?.isCurrent()
       ? JSON.stringify([scope.apiBase, scope.authorityKey, namespace])
       : undefined;
   const state = useMemo(

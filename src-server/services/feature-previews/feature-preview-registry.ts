@@ -110,7 +110,6 @@ export function featurePreviewStateStore(
  */
 export class FeaturePreviewRegistry {
   readonly chatWorkspace: FeaturePreviewSelector;
-  readonly taskInboxActions: FeaturePreviewSelector;
   readonly stationFleet: FeaturePreviewSelector;
   private readonly consumers = new Map<string, FeaturePreviewDefinition>();
   private readonly graduatedEntries = new Map<
@@ -174,12 +173,6 @@ export class FeaturePreviewRegistry {
       label: 'Notification inbox',
       description:
         'Review requests beside the list, see mentions and group notifications by Project.',
-    });
-    this.taskInboxActions = this.bind({
-      id: 'task-inbox-actions',
-      label: 'Task Inbox actions',
-      description:
-        'Open questions and reviews from Tasks in Chats. Mark failed checks reviewed on this device.',
     });
     this.rememberConsumer({
       id: 'conversation-mcp',

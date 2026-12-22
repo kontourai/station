@@ -197,7 +197,6 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
         subscribe: () => () => {},
         generation: () => 0,
         bind: bindPreview,
-        taskInboxActions: bindPreview({ id: 'task-inbox-actions' }),
       },
       projectSharedTasks: undefined,
       deploymentAuthentication: undefined,
@@ -757,8 +756,6 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
       key: 'scope',
       text: 'CLI too?',
     });
-    expect(await listed()).not.toHaveProperty('openAutomationWaitIds');
-    e.enabledPreviews.add('task-inbox-actions');
     expect(await listed()).toMatchObject({
       openQuestionCount: 1,
       openAutomationWaitIds: [],

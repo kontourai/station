@@ -567,8 +567,7 @@ How a run moves:
    Task question, authored as the run's Session and marked as the run's own
    (see "The question on the Task"). That open question raises the Task's
    `openQuestionCount`, which is what Home and the Inbox read for Needs you;
-   Inbox Task rows also link to the Plan. With **Task Inbox actions**
-   enabled, the list counts only automation waits for the current operator
+   Inbox Task rows also link to the Plan. The list counts only automation waits for the current operator
    or assigned reviewer. It checks the recorded Task incarnation, current
    team and authority on a read-only path. A failed read marks the count
    unavailable. The mutation rechecks the wait before recording any answer.

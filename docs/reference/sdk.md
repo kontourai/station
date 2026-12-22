@@ -5971,7 +5971,7 @@ content, while retaining the observed HTTP status (usually 200).
   Conversation IDs are a presentation projection, not a lead assignment or
   permission grant. Servers predating that projection may omit it.
   If `openQuestionCountUnavailable` is true, keep the Task visible and
-  report incomplete counts. With **Task Inbox actions** on, positive counts
+  report incomplete counts. Positive counts
   come with `openAutomationWaitIds`. Show automation questions only for
   those wait IDs. Ordinary questions remain separate. Older hosts may omit
   both fields. Refetch before acting and use the answer route for authority.

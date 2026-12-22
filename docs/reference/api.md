@@ -1960,7 +1960,7 @@ characters, and when that revision was written) to a Task with a summary.
 
 If the open-question count cannot be read, the list still returns the Tasks
 with `openQuestionCountUnavailable: true`. Treat counts as incomplete until
-the next successful read. With **Task Inbox actions** on, a positive count
+the next successful read. A positive count
 includes only automation questions routed to the current reader, alongside
 ordinary questions. `openAutomationWaitIds` lists the included automation
 waits for that Task, or an empty array if none qualify. Neither a count nor

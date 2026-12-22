@@ -498,7 +498,7 @@ the Task and choose an answer under **Plan → Open questions** or
 **Details → Started by automation**. By default the Station operator answers
 in person, including through
 `station automation answer-step <run-id> <wait-id> <choice-id>`.
-With **Task Inbox actions** enabled, **Needs you** counts an open team
+**Needs you** counts an open team
 question for its signed-in reviewer on a device with management access.
 An unassigned step goes to the operator. Open **Chats → View questions**
 and choose **Review choices**. A Task can still need your attention for a

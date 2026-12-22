@@ -1036,10 +1036,6 @@ test('Inbox focuses only the requested open review version without writing to it
       inboxReview: JSON.stringify([task.createdAt, 'one', events]),
     });
   act(() => {
-    client.setQueryData(
-      ['feature-previews', 'default'],
-      [{ id: 'task-inbox-actions', enabled: true }],
-    );
     route(2);
   });
   await screen.findByText(/That review thread changed/);
