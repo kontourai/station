@@ -23,10 +23,10 @@ concurrency:
 jobs:
   enforce:
     if: github.event_name != 'pull_request'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 5
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -59,13 +59,13 @@ jobs:
   # after a successful audit, so a failed read never closes the issue.
   backlog-issue:
     needs: enforce
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 5
     permissions:
       contents: read
       issues: write
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
