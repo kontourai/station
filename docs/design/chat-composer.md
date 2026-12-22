@@ -701,7 +701,12 @@ composer share one **Open task** action. It opens the sender’s Activity
 record for a peer and the local child Session for a local run. If a remote
 dispatch returns no sender record, the confirmation has no link. With
 Paired Station chats off, a peer record shows read-only task output through
-the sender’s authorized events API. **Connect a Station for this task** keeps the
+the sender’s authorized events API. With the preview on, Chat checks the
+receiver’s conversation and the current connection before offering a reply.
+The composer sends through that connection and lets you draft while a turn
+is running. Reply access alone grants neither Stop nor approval controls.
+
+**Connect a Station for this task** keeps the
 task draft, chosen Station and Project resource while setup opens; returning
 refreshes discovery and still requires an explicit **Run task** action.
 Editing the task message updates the originating draft, so Cancel retains

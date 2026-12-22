@@ -1314,13 +1314,17 @@ the column divider to resize it. On phones, **Back to chats** opens the grouped
 list with the saved status filter.
 
 In **Chats**, look for the monitor icon and Station name to see where remote
-work runs. A lock by the Station name marks a read-only task record.
-A checkmark means the task finished. **Task output** shows the replies returned
-to the sending Station. With **Paired Station chats** enabled and permission
-to read the conversation, **Task conversation** shows the transcript and
-**Details**. To reply, open the original chat with a sign-in that can continue
-it. The task keeps its original outcome. If a task needs a decision, its
-approval or question has separate permissions.
+work runs. **Task** marks delegated work. Open it to see the result.
+
+- **Task output** shows the replies returned to the sending Station.
+- With **Paired Station chats** on, you can open the receiving Station’s
+  conversation if you have access. Reply in the same chat. A lock means
+  this connection can only read the conversation. To see the original task
+  status and session ID, open **Details** or **This chat** and look under
+  **Task**.
+
+The task keeps its original outcome. Approvals and questions have separate
+permissions.
 
 With **Station Fleet** enabled, open **Monitoring → Usage → Delegated runs**.
 Choose **Runs on** to filter by Station or **Group by** to compare Stations,

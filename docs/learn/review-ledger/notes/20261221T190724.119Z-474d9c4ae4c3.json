@@ -1,0 +1,53 @@
+{
+  "revision": "f4792880d10ed8385829d381bdd6dde7b4243d88",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked task access and evidence navigation from the shared Chat controls, including the This chat label in the classic dock. The task stays on its original Station.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/conversation/SessionReaderBinding.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the shared details sheet and the connection-bound task reader. The mounted task supplies the sender record and its own evidence. A covered conversation cannot supply project or change actions.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/session-detail/MutableSessionDetail.tsx","src-ui/src/components/session-detail/SessionDetail.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed which card facts are visible, how zero differs from missing data, and how the two Chat header designs open the same task details. No new access to resource data.","inputs":["docs/guides/machine-relationships.md","src-ui/src/views/station/StationFleet.tsx","src-ui/src/views/station/__tests__/StationFleet.test.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked empty, stale, permission-limited and zero readings. Model permission is separate from actual availability. Storage remains scoped by the server.","inputs":["src-ui/src/views/station/StationFleet.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked empty, stale, permission-limited and zero readings. Model permission is separate from actual availability. Storage remains scoped by the server.","inputs":["src-ui/src/views/station/StationFleet.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the caller checks for stale telemetry, zero storage, engine availability and mobile refresh. Missing readings drop out without masking actual connection errors.","inputs":["src-ui/src/views/station/__tests__/StationFleet.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the caller checks for stale telemetry, zero storage, engine availability and mobile refresh. Missing readings drop out without masking actual connection errors.","inputs":["src-ui/src/views/station/__tests__/StationFleet.test.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Traced Chat presentation from the imported record to the mounted task reader. Only the resolved receiver conversation can supply reply access.","inputs":["src-ui/src/components/session-detail/SessionDetail.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked original sender evidence, diagnostics, copy ID and read-only state in the shared Chat sheet, and retained the inline disclosure for standalone readers.","inputs":["src-ui/src/components/session-detail/MutableSessionDetail.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the dock title, This chat, Details and keyboard shortcut entry points. A visible peer record registers its own target and clears it on unmount. Other chats keep their existing inspector, project, terminal, usage and panel ownership. No new API, configuration, shortcut or plugin contract.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the dock title, This chat, Details and keyboard shortcut entry points. A visible peer record registers its own target and clears it on unmount. Other chats keep their existing inspector, project, terminal, usage and panel ownership. No new API, configuration, shortcut or plugin contract.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the dock title, This chat, Details and keyboard shortcut entry points. A visible peer record registers its own target and clears it on unmount. Other chats keep their existing inspector, project, terminal, usage and panel ownership. No new API, configuration, shortcut or plugin contract.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the dock title, This chat, Details and keyboard shortcut entry points. A visible peer record registers its own target and clears it on unmount. Other chats keep their existing inspector, project, terminal, usage and panel ownership. No new API, configuration, shortcut or plugin contract.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed the dock title, This chat, Details and keyboard shortcut entry points. A visible peer record registers its own target and clears it on unmount. Other chats keep their existing inspector, project, terminal, usage and panel ownership. No new API, configuration, shortcut or plugin contract.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the dock title, This chat, Details and keyboard shortcut entry points. A visible peer record registers its own target and clears it on unmount. Other chats keep their existing inspector, project, terminal, usage and panel ownership. No new API, configuration, shortcut or plugin contract.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the dock title, This chat, Details and keyboard shortcut entry points. A visible peer record registers its own target and clears it on unmount. Other chats keep their existing inspector, project, terminal, usage and panel ownership. No new API, configuration, shortcut or plugin contract.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the dock title, This chat, Details and keyboard shortcut entry points. A visible peer record registers its own target and clears it on unmount. Other chats keep their existing inspector, project, terminal, usage and panel ownership. No new API, configuration, shortcut or plugin contract.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the dock title, This chat, Details and keyboard shortcut entry points. A visible peer record registers its own target and clears it on unmount. Other chats keep their existing inspector, project, terminal, usage and panel ownership. No new API, configuration, shortcut or plugin contract.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the dock title, This chat, Details and keyboard shortcut entry points. A visible peer record registers its own target and clears it on unmount. Other chats keep their existing inspector, project, terminal, usage and panel ownership. No new API, configuration, shortcut or plugin contract.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the dock title, This chat, Details and keyboard shortcut entry points. A visible peer record registers its own target and clears it on unmount. Other chats keep their existing inspector, project, terminal, usage and panel ownership. No new API, configuration, shortcut or plugin contract.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the dock title, This chat, Details and keyboard shortcut entry points. A visible peer record registers its own target and clears it on unmount. Other chats keep their existing inspector, project, terminal, usage and panel ownership. No new API, configuration, shortcut or plugin contract.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the mounted reader’s scoped registration for the shared Details controls. It supplies no credentials or cross-Station data lookup and does not modify Work, message anchors or placement ownership.","inputs":["src-ui/src/components/conversation/SessionReaderBinding.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Compared the sender and receiver evidence checks, desktop This chat entry and permission downgrade. Only the isolated Station journey is exercised, with a controlled model.","inputs":["tests/station-connection-chat.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Compared the sender and receiver evidence checks, desktop This chat entry and permission downgrade. Only the isolated Station journey is exercised, with a controlled model.","inputs":["tests/station-connection-chat.spec.ts"]}
+  ]
+}
