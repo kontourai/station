@@ -251,34 +251,6 @@ const DIFF_FILE_KIND_LABEL: Record<Exclude<DiffFileKind, 'lines'>, string> = {
 };
 
 /** Sum of `diffFileChangeCounts` across every file in the diff. */
-function diffTotalChangeCounts(files: FileDiffMetadata[]): DiffChangeCounts {
-  let additions = 0;
-  let deletions = 0;
-  for (const fileDiff of files) {
-    const counts = diffFileChangeCounts(fileDiff);
-    additions += counts.additions;
-    deletions += counts.deletions;
-  }
-  return { additions, deletions };
-}
-
-export function useWorkingTreeLineCounts(
-  location: { projectSlug: string; workingDir: string } | undefined,
-) {
-  const { apiBase } = useApiBase();
-  const { data } = useCodingDiffQuery(location, apiBase);
-  return useMemo(() => {
-    if (!data) return undefined;
-    const files = parseDiffFiles(data);
-    if (
-      files.some((file) => file.combined) ||
-      !files.some((file) => file.hunks.length)
-    )
-      return undefined;
-    return diffTotalChangeCounts(files);
-  }, [data]);
-}
-
 /**
  * A file whose total changed lines (additions + deletions) exceed this is
  * collapsed by default (archive#3104) — keeps a many-file agent turn

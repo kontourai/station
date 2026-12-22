@@ -8,7 +8,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { createPortal, flushSync } from 'react-dom';
+import { flushSync } from 'react-dom';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { conversationAccessFor } from '../../connections/station-connection';
 import { chatBelongsToStation } from '../../connections/station-state';
@@ -59,11 +59,9 @@ import {
   useAutomationChatHeld,
   useOptionalConversationConnection,
 } from '../conversation/ConversationConnectionContext';
-import { WorkOutletContext } from '../conversation/SessionReaderBinding';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { AgentIcon } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
-import { SkeletonList } from '../state';
 import {
   REVEAL_APPROVAL_EVENT,
   type RevealApprovalEventDetail,
@@ -163,16 +161,6 @@ import { TranscriptToolRecordSource } from './useObservedRunningToolCalls';
 import { useTurnBrowserNavigation } from './useTurnBrowserNavigation';
 import { useTurnVisit } from './useTurnVisit';
 
-// Both surfaces belong to this reader. Place them in the dock's existing
-// controls and inspector slots so they keep its approval and event context.
-function placeReaderContent(
-  content: React.ReactNode,
-  target?: HTMLElement | null,
-) {
-  return target ? createPortal(content, target) : content;
-}
-
-const loadWork = () => import('./ChatWork');
 const loadTurnBrowser = () =>
   import('./TranscriptTurnBrowser').then((module) => ({
     default: module.TranscriptTurnBrowser,
@@ -3401,9 +3389,8 @@ function ChatMessageListComponent({
     scheduleSettledCatchUp(chatId);
   };
 
-  const outlet = React.useContext(WorkOutletContext);
   const work =
-    workEnabled && (turnBrowserOpen || outlet)
+    workEnabled && turnBrowserOpen
       ? {
           previousVisit,
           rows: transcriptRows,
@@ -3731,27 +3718,6 @@ function ChatMessageListComponent({
                   aria-hidden="true"
                 />
               </div>
-              {outlet &&
-                outlet.conversationId === activeSession.conversationId &&
-                placeReaderContent(
-                  <LazyBoundary
-                    key={JSON.stringify([
-                      outlet.requestScope.apiBase,
-                      outlet.requestScope.authorityKey,
-                      outlet.conversationId,
-                      outlet.sessionId,
-                    ])}
-                    load={loadWork}
-                    pending={<SkeletonList count={2} label="Loading work" />}
-                    componentProps={{
-                      target: outlet,
-                      work,
-                      landmarks: turnLandmarks,
-                      jump: jumpToTurn,
-                    }}
-                  />,
-                  outlet.node,
-                )}
               {turnBrowserOpen && (
                 <LazyBoundary
                   load={loadTurnBrowser}

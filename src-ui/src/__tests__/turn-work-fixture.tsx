@@ -121,7 +121,6 @@ export async function workFixture(width: number, theme: 'dark' | 'light') {
         '../components/Tag.css',
         '../components/chat/MessageActionBar.css',
         '../components/coding-layout/DiffPanel.css',
-        '../components/chat/ChatWork.css',
         '../components/state/state-family.css',
         '../../../packages/sdk/src/components/ErrorState.css',
       ]
