@@ -3734,7 +3734,9 @@ even when the invoking shell configured endpoints, does not seed an
 established-user profile, and pins its resource observation healthy so
 unrelated host load cannot replace the intended product journey with an honest
 deferral. Resource-posture fault tests separately own degraded and critical
-admission proof. Use these scripts for verification claims instead of ad hoc
+admission proof. The first-run, Starter clean-install and screenshot suites also
+ignore coding engines installed on the host, so a fresh Station looks the same
+on every machine. Use these scripts for verification claims instead of ad hoc
 default-port runs.
 For focused verification, pass one or more exact `--spec=tests/...spec.ts`
 arguments and an optional `--grep=pattern` after `--`. The runner rejects specs
