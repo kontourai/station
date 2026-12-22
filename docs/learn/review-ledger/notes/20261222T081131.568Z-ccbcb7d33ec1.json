@@ -1,0 +1,51 @@
+{
+  "revision": "07bf436db617ab98ab98546a071dc19d76ce9a5b",
+
+  "notes": [
+    {"path":"README.md","note":"The CLI reference changed one word: the host's Inbox, not Notifications, approves a pairing request. The README links the reference for target and credential setup only.","inputs":["README.md","docs/reference/cli.md"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"The pairing prompt now tells the operator to open the Inbox instead of Notifications. Only that sentence changed in environment.ts; this page makes no claim about where a request is approved.","inputs":["deploy/public-ingress/README.md","packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The CLI reference changed one word: the host's Inbox, not Notifications, approves a pairing request. This page cites the reference for home reset and distribution, which did not change.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"An allow, once or for the session, now waits in the Inbox row until a clipped request is fully shown. The change is in what the row offers. The grants a request carries, their scopes and which requests they answer are unchanged, so the tables here still hold.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/components/attention/ExactRequestInline.tsx","src-ui/src/components/chat/message-bubble/MessageContent.tsx"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"MessageContent changed only its decision row's blocked-allow property. It still mounts UIBlockRenderer for persisted ui-block parts as this page says.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/components/chat/message-bubble/MessageContent.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"MessageContent changed only its decision row's blocked-allow property; the composer is untouched. The Chat settings spec now scrolls the dialog body and uses the shared contrast helper. Return in chat behavior is unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/message-bubble/MessageContent.tsx","tests/chat-settings-and-task-notices.spec.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"The CLI reference changed one word: the host's Inbox, not Notifications, approves a pairing request. Triage commands and their output are unchanged.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"The pairing prompt now tells the operator to open the Inbox instead of Notifications. Only that sentence changed in environment.ts; verifyLocalOfferHost and the nonce challenge described here are untouched.","inputs":["docs/design/local-host-trust.md","packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Settings changed one Work map cell, from Notifications to the Inbox. This page's channel and sharing claims do not depend on it.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Settings changed one Work map cell, from Notifications to the Inbox. This guide's efficiency settings and their defaults are unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/deployment.md","note":"The pairing prompt now tells the operator to open the Inbox instead of Notifications. Only that sentence changed in environment.ts; the access list and approve commands shown here are unchanged.","inputs":["docs/guides/deployment.md","packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Settings changed one Work map cell, from Notifications to the Inbox. The preview's id, label, default and lifecycle are unchanged, and the preview documentation check passes.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The CLI reference changed one word: the host's Inbox, not Notifications, approves a pairing request. The linked conversation server, mcp-clients and automation sections are unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/cli.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Both approval directions now name the Inbox, matching the header button and page views on main. The dialog and the Inbox row now share one sentence for request content that is loading or unavailable. The dialog's wording is unchanged. Opening a record still decides nothing.","inputs":["docs/guides/starter-work.md","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The dialog and the Inbox row now share one sentence for request content that is loading or unavailable. The dialog's wording is unchanged. The guide already says to expand a clipped command with Show all before choosing an allow or a session grant, which the row now enforces for both.","inputs":["docs/learn/walkthroughs.md","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"The pairing prompt now tells the operator to open the Inbox instead of Notifications. Only that sentence changed in environment.ts; the bind-person approval cited here is unchanged. The work summary notification names the Inbox; the Work map routes, revisions and errors are unchanged.","inputs":["docs/reference/api.md","packages/cli/src/commands/environment.ts","src-server/services/projects/work-follow-up.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"The access request section now names the host's Inbox, matching the sentence the command prints. Checked it against environment.ts. The number, approve command, timeout and retry rules are unchanged.","inputs":["docs/reference/cli.md","packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The pairing prompt now tells the operator to open the Inbox instead of Notifications. Only that sentence changed in environment.ts; approval surfaces, scope limits and six-digit entry described here are unchanged.","inputs":["docs/reference/connect.md","packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The Inbox section now says a clipped command must be expanded before allowing it once or for the session. Checked against ExactRequestInline, which holds the grants with a reason. The dialog and the Inbox row now share one sentence for request content that is loading or unavailable. The dialog's wording is unchanged.","inputs":["docs/user/getting-started.md","docs/guides/starter-work.md","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The Work map row now names the Inbox. The Inbox page mounts LazyWorkMap, and the summary notification opens it. Its default, owner limit and daily summary are unchanged.","inputs":["docs/user/settings.md","src-server/services/projects/work-follow-up.ts"]},
+
+    {"path":"packages/cli/README.md","note":"The CLI reference changed one word: the host's Inbox, not Notifications, approves a pairing request. The pairing role, remote support and command lists in this README are unchanged.","inputs":["packages/cli/README.md","docs/reference/cli.md","packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Read the capture and sampled clip frames. The request has four lines, so neither the padding fix, which hides part of a fifth line, nor the held grants change what they show. No media was recaptured.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/components/attention/ExactRequestInline.css","src-ui/src/components/attention/ExactRequestInline.tsx","src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Read the capture and sampled clip frames. The request has four lines, so neither the padding fix, which hides part of a fifth line, nor the held grants change what they show. No media was recaptured.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/components/attention/ExactRequestInline.css","src-ui/src/components/attention/ExactRequestInline.tsx","src-ui/src/components/attention/RequestInspectionDialog.tsx"]}
+  ]
+}
