@@ -17,8 +17,6 @@ import {
   useProviderAllowanceMutation,
 } from '@kontourai/station-sdk/engine-accounts';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { Select } from '@kontourai/ui/react';
-import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AccountWindows } from '../components/AccountWindows';
 import { Button } from '../components/Button';

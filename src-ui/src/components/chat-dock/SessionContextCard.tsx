@@ -93,6 +93,12 @@ export interface SessionContextCardProps {
     approvals?: string;
     startedAt?: string;
     usage?: ReactNode;
+    /** More of Usage: the bound account's week and the chat's engine history. */
+    usageMore?: ReactNode;
+    /** Top of Work: what is running, its checkout, linked changes, lineage. */
+    overview?: ReactNode;
+    /** A folded section's main figure, so nobody opens it to learn if it matters. */
+    summaries?: Partial<Record<'setup' | 'usage' | 'work', string>>;
     runningWork?: ReactNode;
     goalSessionId?: string;
     switchAgent?: { onSelect: () => void; disabledReason?: string };
@@ -275,21 +281,28 @@ function DetailsSection({
   section,
   children,
   target,
+  foldedByDefault = false,
+  summary,
 }: {
   section: keyof typeof detailSectionLabels;
   target?: NonNullable<SessionContextCardProps['details']>['target'];
   children: ReactNode;
+  /** Details opens short: a section someone has not chosen starts folded. */
+  foldedByDefault?: boolean;
+  /** Shown beside a folded section's name. */
+  summary?: string;
 }) {
   const id = useId();
   const { chatDetailsCollapsed } = useDeviceSettings();
   const { setDeviceSetting } = useDeviceSettingsActions();
+  const collapsed = chatDetailsCollapsed[section] ?? foldedByDefault;
   const targetId =
     target?.intent.section === section ? target.revision : undefined;
   const ref = useRef<HTMLDivElement>(null);
   const [dismissedIntent, setDismissedIntent] = useState<number>();
-  const [opened, setOpened] = useState(!chatDetailsCollapsed[section]);
+  const [opened, setOpened] = useState(!collapsed);
   const forced = targetId !== undefined && dismissedIntent !== targetId;
-  const expanded = forced || !chatDetailsCollapsed[section];
+  const expanded = forced || !collapsed;
   if (expanded && !opened) setOpened(true);
   const anchor = target?.intent.anchor;
   useLayoutEffect(() => {
@@ -324,6 +337,11 @@ function DetailsSection({
         >
           {detailSectionLabels[section]}
         </DisclosureToggle>
+        {!expanded && summary && (
+          <span className="session-context-card__section-summary">
+            {summary}
+          </span>
+        )}
       </h3>
       <div id={id} ref={ref} hidden={!expanded}>
         {(expanded || opened) && children}
@@ -637,7 +655,11 @@ export function SessionContextRows({
           </>
         )}
       </div>
-      <DetailsSection section="setup" target={details.target}>
+      <DetailsSection
+        section="setup"
+        target={details.target}
+        summary={details.summaries?.setup}
+      >
         {details.setup ? (
           <>
             {details.setup}
@@ -660,14 +682,25 @@ export function SessionContextRows({
           <ul className="session-context-card__rows">{setupRows}</ul>
         )}
       </DetailsSection>
-      <DetailsSection section="usage" target={details.target}>
+      <DetailsSection
+        section="usage"
+        target={details.target}
+        foldedByDefault={details.redesigned}
+        summary={details.summaries?.usage}
+      >
         {details.usage ? (
           <div className="session-context-card__usage">{details.usage}</div>
         ) : (
           <Empty variant="compact" label="Usage unavailable" />
         )}
+        {details.usageMore}
       </DetailsSection>
-      <DetailsSection section="work" target={details.target}>
+      <DetailsSection
+        section="work"
+        target={details.target}
+        summary={details.summaries?.work}
+      >
+        {details.overview}
         {(!details.redesigned || !details.work) && (
           <ul className="session-context-card__rows">{workRows}</ul>
         )}

@@ -1,6 +1,9 @@
 /** @vitest-environment jsdom */
 
-import { agentId } from '@kontourai/station-contracts/agent-identity';
+import {
+  agentId,
+  engineConnectionId,
+} from '@kontourai/station-contracts/agent-identity';
 import type { ConversationStatsResponse } from '@kontourai/station-contracts/runtime';
 import {
   SESSION_INVENTORY_V1,
@@ -14,6 +17,7 @@ import {
   conversationCapabilitiesFromAuthority,
   type StationConnection,
 } from '../../connections/station-connection';
+import { conversationConnection } from '../conversation/__tests__/fixtures';
 import { ChatDetailsUsage } from './ChatDetailsUsage';
 import { SharedChatUsage } from './ContextPercentage';
 import { canShowContextCache } from './canShowContextCache';
@@ -550,6 +554,42 @@ test('relay Usage reads the usage tree and live context without stats, inventory
     ['/api/orchestration/conversations/chat/usage-tree'],
   );
 });
+
+function subscriptionSource(station?: StationConnection, resolved = true) {
+  const id = engineConnectionId('claude-work');
+  const source = chatUsageSource({
+    chat: {
+      id: 'chat',
+      conversationId: 'chat',
+      currentSessionId: 'child',
+      stationBinding: station?.binding,
+      agentSlug: agentId('agent'),
+      agentName: 'Agent',
+      agentConnectionId: id,
+      agentConnectionObservedFor: 'child',
+      orchestrationProvider: 'claude',
+      title: 'Review',
+      source: 'manual',
+      messages: [],
+      input: '',
+      inputHistory: [],
+      attachments: [],
+      queuedMessages: [],
+      status: 'idle',
+      createdAt: 1,
+      updatedAt: 1,
+    },
+    engine: resolved ? { name: 'Claude Code', config: {} } : undefined,
+    execution: { agentConnectionId: id, credentialProfileRef: 'work' },
+    station,
+    scope,
+    apiBase: scope.apiBase,
+    poll: false,
+    cachePreview: false,
+  });
+  if (!source) throw new Error('Expected a chat usage source');
+  return source;
+}
 
 test('a handoff never labels a cached engine reading as the successor’s context', () => {
   fixture.stats = {

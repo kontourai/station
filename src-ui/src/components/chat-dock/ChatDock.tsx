@@ -527,6 +527,14 @@ const loadChatDetailsUsage = () =>
   import('../conversation-stats/ChatDetailsUsage').then((module) => ({
     default: module.ChatDetailsUsage,
   }));
+const loadChatDetailsOverview = () =>
+  import('../coding-layout/ChatDetailsInspectorBlocks').then((module) => ({
+    default: module.ChatDetailsOverview,
+  }));
+const loadChatDetailsUsageMore = () =>
+  import('../coding-layout/ChatDetailsInspectorBlocks').then((module) => ({
+    default: module.ChatDetailsUsageMore,
+  }));
 const loadChatDetailsSetup = () =>
   import('./ChatDetailsSetup').then((module) => ({
     default: module.ChatDetailsSetup,
@@ -5842,9 +5850,140 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           work: detailsModel.work,
         }
       : detailsModel;
-  const inspectorData = inspectorTab
-    ? { title: activeSession?.title }
+  // What the inspector's Details blocks read from, for the dock's Details
+  // and /chats alike; building it reads nothing.
+  const activeFork =
+    activeSession?.conversationId && hostConversation
+      ? inventoryById.get(activeSession.conversationId)?.forkProvenance
+      : undefined;
+  const inspectorEffort =
+    activeOrchestrationSession?.effectiveModelOptions?.effort ??
+    activeOrchestrationSession?.effectiveModelOptions?.reasoningEffort;
+  const inspectorIdentity = useAgentModelLabel({
+    agent: activeChatAgent?.name ?? activeSession?.agentName,
+    modelId:
+      activeOrchestrationSession?.reportedModel ??
+      activeOrchestrationSession?.appliedModel ??
+      activeChatModelId ??
+      undefined,
+    models: effectiveModels,
+    effort:
+      typeof inspectorEffort === 'string'
+        ? effortLabel(inspectorEffort)
+        : undefined,
+  });
+  const inspectorEngine =
+    activeOrchestrationSession?.provider ?? activeSession?.provider;
+  const { activeConnection } = useConnections();
+  const chatInspectorData = activeSession?.conversationId
+    ? {
+        conversationId: activeSession?.conversationId ?? '',
+        apiBase: conversationConnection?.targetApiBase ?? apiBase,
+        requestScope: conversationConnection
+          ? {
+              ...conversationConnection.requestScope,
+              isCurrent: conversationConnection.isCurrent,
+            }
+          : hostConversation
+            ? requestAuthority
+            : null,
+        station: conversationConnection ?? undefined,
+        accountScope: hostConversation
+          ? (requestAuthority ?? undefined)
+          : undefined,
+        connectionId: chatEngineConnection?.id,
+        agent: activeChatAgent?.name ?? activeSession?.agentName,
+        engine: chatEngineConnection?.name ?? inspectorEngine,
+        provider: inspectorEngine,
+        model: inspectorIdentity.model,
+        effort: inspectorIdentity.effort,
+        where:
+          conversationConnection?.stationName ??
+          (hostConversation ? activeConnection?.name : undefined),
+        since:
+          activeSession?.openTurnStartedAt ??
+          activeOrchestrationSession?.createdAt,
+        toolServers: activeSession?.engineMcpServers,
+        onOpenTools: hostConversation
+          ? () => navigate('/customize/tools')
+          : undefined,
+        lineage: activeFork
+          ? {
+              parent: activeFork.forkedFrom?.sourceConversationId,
+              children: (activeFork.forkedTo ?? [])
+                .filter(({ relation }) => relation === 'side-chat')
+                .map(({ targetConversationId }) => targetConversationId),
+              inventory: inventoryById,
+              onOpen: selectChatsRouteChat,
+            }
+          : undefined,
+        onOpenModel: conversationCanMutate ? openReplyModelPicker : undefined,
+        modelBlockedReason: conversationCanMutate
+          ? undefined
+          : switchBlockedReason,
+      }
     : undefined;
+  const inspectorData = inspectorTab ? chatInspectorData : undefined;
+  // With Chat workspace, Details holds the inspector's blocks in its one
+  // scroll (N-1): what is running and its checkout, linked changes, lineage
+  // and delegated work at Work's top; the account's week and the engine
+  // history in Usage. The same in the dock's sheet and in /chats.
+  const detailsBlocks = (
+    cardProps: SessionContextCardProps | null | undefined,
+  ) =>
+    chatWorkspace && chatInspectorData && cardProps
+      ? {
+          overview: (
+            <LazyBoundary
+              load={loadChatDetailsOverview}
+              surface={{
+                id: 'chat-details-overview',
+                label: 'what is running',
+              }}
+              pending={<SkeletonBlock label="Loading what is running" />}
+              componentProps={{
+                data: chatInspectorData,
+                details: cardProps,
+                checkout:
+                  hostConversation &&
+                  activeSession?.projectSlug &&
+                  sessionDisplayCwd
+                    ? {
+                        projectSlug: activeSession.projectSlug,
+                        workingDir: sessionDisplayCwd,
+                      }
+                    : undefined,
+                onOpenUsage: () => openDetailsAt({ section: 'usage' }),
+                onOpenChanges: () => {
+                  if (inChatsRoute) selectInspectorTab('changes');
+                  else {
+                    setIsSessionContextSheetOpen(false);
+                    setActiveWorkPanel('files');
+                  }
+                },
+                onOpenFiles: () => {
+                  if (inChatsRoute) selectInspectorTab('files');
+                  else {
+                    setIsSessionContextSheetOpen(false);
+                    setActiveWorkPanel('files');
+                  }
+                },
+              }}
+            />
+          ),
+          usageMore: (
+            <LazyBoundary
+              load={loadChatDetailsUsageMore}
+              surface={{
+                id: 'chat-details-usage-more',
+                label: 'engine history',
+              }}
+              pending={<SkeletonBlock label="Loading engine history" />}
+              componentProps={{ data: chatInspectorData, details: cardProps }}
+            />
+          ),
+        }
+      : {};
   const codingLayoutSlug = sessionCodingLayout?.slug ?? null;
   const conversationProjectDirectory = conversationProjectSlug
     ? (projects.find((project) => project.slug === conversationProjectSlug)
@@ -8155,7 +8294,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               id: inspectorId,
                               tab: inspectorTab,
                               chatWorkspace,
-                              data: inspectorData,
                               patch:
                                 turnPatch?.chatId === activeSessionId
                                   ? turnPatch.target
@@ -8194,6 +8332,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                 details: {
                                   ...previewDetails,
                                   runningWork,
+                                  ...detailsBlocks(
+                                    sessionContextCardProps && {
+                                      ...sessionContextCardProps,
+                                      gitStatus: visibleSessionGit,
+                                    },
+                                  ),
                                 },
                               },
                             }}
@@ -8274,7 +8418,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             station: conversationConnection ?? undefined,
                           }
                         : undefined,
-                    details: previewDetails,
+                    details: previewDetails && {
+                      ...previewDetails,
+                      ...detailsBlocks(sessionContextCardProps),
+                    },
                     anchorRef: sessionContextChipRef,
                     returnFocusTarget:
                       isMobile || chatWorkspace
@@ -8551,4 +8698,6 @@ export function ChatDock({
 }
 
 import { useConnections } from '@kontourai/station-connect';
+import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
 import { effortLabel } from '../../utils/modelCapabilities';
+import type { SessionContextCardProps } from './SessionContextCard';

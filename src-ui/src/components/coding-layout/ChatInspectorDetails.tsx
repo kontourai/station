@@ -37,6 +37,7 @@ import { ErrorState, SkeletonBlock } from '../state';
 import { ChatInspectorChecks } from './ChatInspectorChecks';
 import {
   ChatInspectorCustomization,
+  type DetailSectionId,
   detailLabels,
   useChatInspectorCustomization,
 } from './ChatInspectorCustomization';
@@ -399,12 +400,19 @@ export function ChatInspectorDetails({
   onOpenChanges,
   onOpenFiles,
   checkout,
+  only,
+  customize = true,
 }: {
   checkout?: { projectSlug: string; workingDir: string };
+  /** The blocks this mount draws; Details puts Usage's in its Usage section. */
+  only?: readonly DetailSectionId[];
+  /** Whether this mount draws the show, hide and reorder control. */
+  customize?: boolean;
   data: ChatInspectorData;
   details: SessionContextCardProps;
   history: ReturnType<typeof useChatInspectorLineage>;
-  onOpenUsage: () => void;
+  /** Absent where this mount is already the Usage section. */
+  onOpenUsage?: () => void;
   onOpenChanges: () => void;
   onOpenFiles: () => void;
 }) {
@@ -448,7 +456,7 @@ export function ChatInspectorDetails({
   return (
     <div className="chat-inspector__details">
       {preferences.sections
-        .filter(({ shown }) => shown)
+        .filter(({ id, shown }) => shown && (!only || only.includes(id)))
         .map(({ id }) =>
           id === 'checks' ? (
             <ChatInspectorChecks
@@ -472,7 +480,7 @@ export function ChatInspectorDetails({
                     : undefined
                 }
               >
-                {id === 'usage' ? (
+                {id === 'usage' && onOpenUsage ? (
                   <Button
                     variant="ghost"
                     aria-label="View usage"
@@ -490,7 +498,7 @@ export function ChatInspectorDetails({
             </section>
           ),
         )}
-      <ChatInspectorCustomization {...preferences} />
+      {customize && <ChatInspectorCustomization {...preferences} />}
     </div>
   );
 }

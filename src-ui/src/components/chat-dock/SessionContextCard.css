@@ -280,6 +280,28 @@
   min-block-size: var(--touch-target-min, var(--k-space-6));
 }
 
+/* A folded section keeps its main figure on the heading row. */
+.session-context-card__section:has(.session-context-card__section-summary) {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+.session-context-card__section:has(.session-context-card__section-summary)
+  .session-context-card__section-toggle {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.session-context-card__section-summary {
+  flex: none;
+  max-inline-size: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+}
+
 /* The worktree's state and its one action, on one line. */
 .session-context-card__worktree {
   display: flex;
