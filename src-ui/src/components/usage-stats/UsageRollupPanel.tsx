@@ -220,7 +220,7 @@ export function UsageRollupPanel() {
           }
         />
       ) : emptyWindow ? (
-        <Empty variant="compact" label="No usage reported for this window" />
+        <Empty variant="compact" label="Usage not reported for this window" />
       ) : (
         <>
           <p className="usage-rollup__legend">
@@ -384,7 +384,7 @@ export function UsageRollupPanel() {
           {!isLoading && !error && coverage.length === 0 && (
             <Empty
               variant="compact"
-              label="No source coverage reported for this window"
+              label="Source coverage unknown for this window"
             />
           )}
           {error && <p>Coverage could not be refreshed.</p>}

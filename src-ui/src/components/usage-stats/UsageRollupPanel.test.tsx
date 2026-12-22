@@ -155,7 +155,7 @@ describe('UsageRollupPanel (station#4135)', () => {
       render(<UsageRollupPanel />);
       fireEvent.click(screen.getByRole('button', { name: 'Coverage unknown' }));
       expect(
-        screen.getByText('No source coverage reported for this window'),
+        screen.getByText('Source coverage unknown for this window'),
       ).toBeTruthy();
     } finally {
       result.data.coverage = savedCoverage;
@@ -177,7 +177,7 @@ describe('UsageRollupPanel (station#4135)', () => {
       ).toBeNull();
       expect(screen.queryByRole('table')).toBeNull();
       expect(
-        screen.getByText('No usage reported for this window'),
+        screen.getByText('Usage not reported for this window'),
       ).toBeTruthy();
       expect(
         screen.getByRole('button', { name: 'Coverage incomplete' }),
