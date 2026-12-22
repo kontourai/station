@@ -8,6 +8,7 @@ import { describe, expect, test } from 'vitest';
 import {
   discoverAccentFilledRules,
   discoverAccentForegroundOffenders,
+  findAccentFilledRules,
 } from '../../../scripts/accent-foreground-ratchet.mjs';
 import {
   accentContrastColor,
@@ -104,12 +105,22 @@ describe('accent-filled controls take their fill’s own foreground', () => {
     expect(failures).toEqual([]);
   });
 
-  test('every yellow-filled control clears AA in both shipped themes', () => {
-    const yellow = derived.filter((rule) => rule.fill === 'yellow');
-    // The remaining first-run coachmark consumes this token. Keep a non-empty
-    // population assertion so the contrast loop cannot turn vacuously green
-    // when that control changes or leaves the shipped surface.
-    expect(yellow.length).toBeGreaterThanOrEqual(1);
+  test('yellow fills require their own foreground and clear AA in both themes', () => {
+    // Exercise both shipped tokens even when no control currently uses them.
+    const fixture = findAccentFilledRules(
+      `.direct { background: var(--accent-yellow); color: var(--text-on-accent-yellow); }
+       .alias { background: var(--color-accent); color: var(--text-on-accent-yellow); }
+       .wrong { background: var(--color-accent); color: var(--text-on-accent); }`,
+      'yellow.css',
+    );
+    expect(fixture).toMatchObject([
+      { fill: 'yellow', fillToken: '--accent-yellow', derived: true },
+      { fill: 'yellow', fillToken: '--color-accent', derived: true },
+      { selector: '.wrong', fill: 'yellow', derived: false },
+    ]);
+    const yellow = [...rules, ...fixture].filter(
+      (rule) => rule.fill === 'yellow' && rule.derived,
+    );
     for (const theme of ['dark', 'light'] as const) {
       const tokens = themeTokens(theme);
       const foreground = resolveToken(tokens, '--text-on-accent-yellow');

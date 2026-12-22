@@ -69,8 +69,8 @@ function collectChunkGraph(
 
 /**
  * The required install set: the static shell, then the entry, `main` and
- * voice graphs (boot imports main; the voice context in main loads the voice
- * runtime after the first view, with no screen asking for it) and every asset the document names.
+ * voice graphs, the saved-copy reader and every asset the document names.
+ * The first time someone opens the reader they may already be offline.
  */
 function shellFiles(bundle: Rollup.OutputBundle, html: string): Set<string> {
   const files = new Set<string>([
@@ -85,8 +85,10 @@ function shellFiles(bundle: Rollup.OutputBundle, html: string): Set<string> {
       output.type === 'chunk' &&
       (output.isEntry ||
         output.name === 'main' ||
-        output.moduleIds.some((id) =>
-          id.endsWith('/src-ui/src/providers/voice/index.ts'),
+        output.moduleIds.some(
+          (id) =>
+            id.endsWith('/src-ui/src/providers/voice/index.ts') ||
+            id.endsWith('/src-ui/src/components/OfflineSavedCopies.tsx'),
         ))
     )
       collectChunkGraph(bundle, output.fileName, files);

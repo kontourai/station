@@ -3508,10 +3508,12 @@ function pullRequestWatchScreens(): Screen[] {
         },
         async afterGoto(page) {
           await expect(
-            page.getByText('Add a repository to use pull requests'),
+            page.getByText('This folder has no Git repository', {
+              exact: true,
+            }),
           ).toBeVisible();
           await expect(
-            page.getByRole('button', { name: 'Open Sources' }),
+            page.getByRole('button', { name: 'Choose a folder' }),
           ).toBeVisible();
           await expect(
             page.getByRole('switch', { name: 'Watch Task pull requests' }),
@@ -4814,8 +4816,25 @@ function projectOverviewScreens(): Screen[] {
                   ? /\/settings$/
                   : /\/settings\?section=workspace$/,
               );
+              // Project settings shows one section at a time. A retired
+              // Overview link opens on General, or on a phone on the list of
+              // sections.
+              if (surface === 'overview-settings' && phone) {
+                await expect(
+                  page
+                    .getByRole('navigation', {
+                      name: 'Project settings sections',
+                    })
+                    .getByText('General', { exact: true }),
+                ).toBeVisible();
+                return;
+              }
               await expect(
-                page.getByRole('heading', { name: 'Workspace', exact: true }),
+                page.getByRole('heading', {
+                  name:
+                    surface === 'overview-settings' ? 'General' : 'Workspace',
+                  exact: true,
+                }),
               ).toBeVisible();
               return;
             }
@@ -5094,7 +5113,7 @@ function projectRepositorySourceScreens(): Screen[] {
         return {
           name: `project-repository-${accessDetails ? 'access' : 'sources'}-${theme}-${viewport.width === DESKTOP.width ? 'desktop' : 'mobile'}`,
           title: `Project repository sources — ${theme}, ${viewport.width}px`,
-          path: `/projects/${slug}/edit?section=resources`,
+          path: `/projects/${slug}/files`,
           viewport,
           async beforeGoto(page) {
             request = createAuthenticatedE2ERequest(page.request);
@@ -5338,10 +5357,11 @@ function projectRepositorySourceScreens(): Screen[] {
                   name: 'Repositories',
                   exact: true,
                 });
-            const header = await page.locator('.detail-header').boundingBox();
-            const body = await page
-              .locator('.project-settings__body')
-              .boundingBox();
+            // Sources live on the Project's Files page, a flow page: the
+            // shell's route outlet scrolls it, Project bar included, between
+            // the toolbar and the collapsed dock.
+            const header = await page.locator('.app-toolbar').boundingBox();
+            const body = await page.locator('.content-view').boundingBox();
             const subject = await target.boundingBox();
             expect(header).not.toBeNull();
             expect(body).not.toBeNull();
@@ -5357,11 +5377,9 @@ function projectRepositorySourceScreens(): Screen[] {
                 Math.abs(((await target.boundingBox())?.y ?? 0) - top),
               )
               .toBeLessThan(3);
-            const scroller = await page
-              .locator('.project-settings__body')
-              .boundingBox();
+            const scroller = await page.locator('.content-view').boundingBox();
             const pinnedHeader = await page
-              .locator('.detail-header')
+              .locator('.app-toolbar')
               .boundingBox();
             const dock = await page
               .locator('.chat-dock.is-collapsed')
@@ -6854,12 +6872,13 @@ function projectLibraryStateScreens(state: string): Screen[] {
             .first()
             .boundingBox();
           expect(gutter?.x).toBeGreaterThanOrEqual(16);
+          // Only a connected library the operator manages accepts imports.
           await expect(
             files.getByRole('button', {
               name: 'Import documents',
               exact: true,
             }),
-          ).toHaveCount(0);
+          ).toHaveCount(state === 'knowledge-libraries-disconnect' ? 1 : 0);
           if (capturesKnowledgeLibraries) {
             await showGalleryKnowledgeLibraries(
               files,
@@ -7954,7 +7973,14 @@ function projectFactoryScreens(): Screen[] {
           async afterGoto(page) {
             const section = page.locator('#section-open-factory');
             if (!enabled) {
-              await expect(page.locator('#section-workspace')).toBeVisible();
+              await expect(
+                page.getByText('Factory inspection is off', { exact: true }),
+              ).toBeVisible();
+              await expect(
+                page.getByRole('button', {
+                  name: 'Enable it in Feature previews',
+                }),
+              ).toBeVisible();
               await expect(section).toHaveCount(0);
               await expect(
                 page.getByRole('link', { name: 'Factory', exact: true }),
@@ -8137,7 +8163,14 @@ function factoryRehearsalScreens(): Screen[] {
           async afterGoto(page) {
             const section = page.locator('#section-open-factory-runs');
             if (mode === 'off') {
-              await expect(page.locator('#section-workspace')).toBeVisible();
+              await expect(
+                page.getByText('Factory runs is off', { exact: true }),
+              ).toBeVisible();
+              await expect(
+                page.getByRole('button', {
+                  name: 'Enable it in Feature previews',
+                }),
+              ).toBeVisible();
               await expect(section).toHaveCount(0);
               await expect(
                 page.getByRole('link', { name: 'Factory runs', exact: true }),
