@@ -130,12 +130,15 @@ test('an SSH entry replaced after the last check starts nothing, keeps the draft
     await page.addStyleTag({
       content: resolveCssImports(resolve('src-ui/src/index.css')),
     });
-    const task = page.getByLabel('Task', { exact: true });
+    const task = page.getByRole('textbox', { name: 'Task', exact: true });
     const delegate = page.getByRole('button', {
       name: 'Delegate',
       exact: true,
     });
-    const station = page.getByLabel('Station', { exact: true });
+    const station = page.getByRole('combobox', {
+      name: 'Station',
+      exact: true,
+    });
     const notice = page.getByText('This destination could not be confirmed.');
     await task.fill('Review the intended checkout');
     await expectBrowser(delegate).toBeEnabled();
