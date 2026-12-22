@@ -558,7 +558,7 @@ test.describe('Review confirmation at large text', () => {
       await expect(dialog.getByText(HEAD, { exact: true })).toBeVisible();
       await page.keyboard.press('Tab');
       await expect(
-        dialog.getByRole('button', { name: 'Approve' }),
+        dialog.getByRole('button', { name: 'Approve', exact: true }),
       ).toBeFocused();
       await page.keyboard.press('Shift+Tab');
       await expect(
