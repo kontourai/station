@@ -11,7 +11,7 @@ export type SpeechPlace = 'station' | 'browser' | 'direct' | 'extension';
 
 export const SPEECH_PLACES: Record<SpeechPlace, string> = {
   station: 'On this Station',
-  browser: 'In this browser, may go online',
+  browser: 'Browser service, may go online',
   direct: 'Direct from this device',
   extension: 'Chosen by an extension',
 };

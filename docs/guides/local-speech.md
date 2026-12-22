@@ -87,7 +87,7 @@ Services are grouped by where processing happens:
 | Group | Who receives the recording |
 | --- | --- |
 | On this Station | The named Station. Needs **Local speech**. English only. |
-| In this browser, may go online | The browser's speech service, which may process audio online. |
+| Browser service, may go online | The browser's speech service, which may process audio online. |
 | Direct from this device | A Speaches server you connected, until reload. |
 | Chosen by an extension | The extension decides. Station does not claim it is local. |
 
