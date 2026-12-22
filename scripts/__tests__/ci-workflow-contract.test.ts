@@ -1970,6 +1970,7 @@ describe('CI verification workflow contracts', () => {
       CAPTURE: `\${{ steps.capture.outcome }}`,
       DIFF: `\${{ steps.diff.outcome }}`,
       ASSERTIONS: `\${{ steps.assertions.outcome }}`,
+      DEFERRED: `\${{ steps.capture.outputs.deferred }}`,
       ATTRIBUTION: `\${{ steps.attribution.outputs.verdict }}`,
       BASE_SHA: `\${{ steps.compose.outputs.base }}`,
     });

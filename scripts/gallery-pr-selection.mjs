@@ -9,14 +9,19 @@ import { invokedDirectly } from './lib/module-entry.mjs';
 
 // A missing path must not silently disappear from a mixed selection. Reuse
 // only the exclusions the PR workflow already accepts for whole changes.
-export function selectGalleryScreens(paths) {
+/** @param {{moduleGraph?: any}} [options] a UI module graph to reuse */
+export function selectGalleryScreens(paths, { moduleGraph } = {}) {
   const inputs = paths.filter(
     (path) => classifyGalleryChangedPaths([path]).relevant,
   );
   const options = { includeHelpers: true };
   if (!inputs.length || !inputs.every((path) => isGalleryUiPath(path, options)))
     return null;
-  const coverage = galleryCoverage({ changedPaths: inputs, ...options });
+  const coverage = galleryCoverage({
+    changedPaths: inputs,
+    ...(moduleGraph && { moduleGraph }),
+    ...options,
+  });
   if (
     !coverage ||
     coverage.screens === 'all' ||
