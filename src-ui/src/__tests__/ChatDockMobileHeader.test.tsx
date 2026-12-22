@@ -157,6 +157,7 @@ function renderHeader(
     sideChatParent?: { title: string; onOpen: () => void };
     sentFromApp?: string;
     automationLabel?: string;
+    automationHeldReason?: string;
   } = {},
 ) {
   const onClear = overrides.onClear ?? vi.fn<() => void>();
@@ -181,6 +182,7 @@ function renderHeader(
         taskStation={overrides.taskStation}
         sentFromApp={overrides.sentFromApp}
         automationLabel={overrides.automationLabel}
+        automationHeldReason={overrides.automationHeldReason}
         inboxActive={overrides.inboxActive}
         hasConversation={overrides.hasConversation}
         draftOpen={overrides.draftOpen}

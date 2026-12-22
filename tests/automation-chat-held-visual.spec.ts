@@ -325,6 +325,7 @@ test.describe('a held automation chat, as it looks (#5869)', () => {
                   hasText: 'Automation chat',
                 });
           if (chat.held) await expect(chip.first()).toBeVisible();
+          else await expect(chip).toHaveCount(0);
           if (chat.held && view.width < 768)
             // The line ellipsizes, so the words must fit before its edge.
             expect(
@@ -346,7 +347,6 @@ test.describe('a held automation chat, as it looks (#5869)', () => {
                 return false;
               }),
             ).toBe(true);
-          else await expect(chip).toHaveCount(0);
           await shot(page, testInfo, `${tag}-${kind}-header`);
           // The dock's More menu.
           await (view.width >= 768

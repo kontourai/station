@@ -66,8 +66,6 @@ export function useQueryCacheReconnectSync(): void {
     last.current = { connected, id, bootId };
     if (!connected) return;
 
-    const invalidate = (...queryKey: string[]) =>
-      void queryClient.invalidateQueries({ queryKey });
     if (previous?.connected) {
       // Only a known boot change on the same Station signals a restart.
       if (
@@ -78,13 +76,15 @@ export function useQueryCacheReconnectSync(): void {
       )
         return;
       // Ordinary reconnects refresh runs with the persisted queries below.
-      invalidate('runs');
+      void queryClient.invalidateQueries({ queryKey: ['runs'] });
     }
-    invalidate('scheduler', 'conversation-target-capability');
+    void queryClient.invalidateQueries({
+      queryKey: ['scheduler', 'conversation-target-capability'],
+    });
     if (previous) {
       // Scheduler events missed while offline are not replayed, even if
       // the new subscription opens without observing a stream failure.
-      invalidate('scheduler', 'jobs');
+      void queryClient.invalidateQueries({ queryKey: ['scheduler', 'jobs'] });
       wakeLiveStreams();
     }
     if (!previous?.connected) {
