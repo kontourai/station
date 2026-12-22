@@ -1,0 +1,7 @@
+{
+  "revision": "be5bd254e15ce562ee5e20529da2b8ce216ef746",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"media.json changed only the digest, capturedRevision and evidence revision of the four project-invitation captures; the page's statements about how the capture manifest is used are unchanged.","inputs":["docs/guides/starter-work.md","docs/learn/media.json"]}
+  ]
+}

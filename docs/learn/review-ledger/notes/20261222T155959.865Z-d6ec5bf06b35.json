@@ -1,0 +1,7 @@
+{
+  "revision": "be5bd254e15ce562ee5e20529da2b8ce216ef746",
+
+  "notes": [
+    {"path":"docs/design/portable-project-identity.md","note":"The fixture now mounts ConnectionsProvider and no longer passes the removed stationName prop; the prepare, transfer, attach and review steps it verifies are unchanged.","inputs":["src-ui/src/__tests__/project-task-connections.browser.test.tsx"]}
+  ]
+}

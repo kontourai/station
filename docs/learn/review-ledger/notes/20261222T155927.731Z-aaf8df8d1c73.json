@@ -1,0 +1,15 @@
+{
+  "revision": "be5bd254e15ce562ee5e20529da2b8ce216ef746",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"The invitation form and link card no longer force the kit face; they inherit Station's interface face at body size. Invitation captures were regenerated from project-settings.browser.test.tsx at db33c965e9.","inputs":["src-ui/src/components/people/people.css"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"The invitation form and link card no longer force the kit face; they inherit Station's interface face at body size. Invitation captures were regenerated from project-settings.browser.test.tsx at db33c965e9.","inputs":["src-ui/src/components/people/people.css"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"The invitation form and link card no longer force the kit face; they inherit Station's interface face at body size. Invitation captures were regenerated from project-settings.browser.test.tsx at db33c965e9.","inputs":["src-ui/src/components/people/people.css"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"The invitation form and link card no longer force the kit face; they inherit Station's interface face at body size. Invitation captures were regenerated from project-settings.browser.test.tsx at db33c965e9.","inputs":["src-ui/src/components/people/people.css"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"The invitation form and link card no longer force the kit face; they inherit Station's interface face at body size. Invitation captures were regenerated from project-settings.browser.test.tsx at db33c965e9.","inputs":["src-ui/src/components/people/people.css"]}
+  ]
+}
