@@ -394,7 +394,8 @@ installed service's code or user data.
 - the stable Rust toolchain
 - Tauri's platform prerequisites for your operating system
 
-On Ubuntu 22.04, the clean-checkout CI lane installs:
+On Ubuntu 24.04 (22.04 when CI is switched back to GitHub's runners), the
+clean-checkout CI lane installs:
 
 ```sh
 sudo apt-get install -y \
