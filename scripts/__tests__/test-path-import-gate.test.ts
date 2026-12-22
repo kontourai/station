@@ -9,7 +9,8 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, test } from 'vitest';
+import ts from 'typescript-api';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { SECURITY_CODEQL_CONFIG } from '../actionlint-gate.mjs';
 import { PREPUSH_STATIC_GATES } from '../check-prepush-static-gates.mjs';
 import { FAST_STATIC_COMMANDS } from '../run-ci-fast.mjs';
@@ -196,6 +197,35 @@ describe('gate as a child process', () => {
     const { status, output } = runGate(root);
     expect(output).toContain('OK: 4 product file(s) scanned');
     expect(status).toBe(0);
+  });
+
+  test('skips TypeScript AST parsing on clean product imports while still catching escaped and template-literal ignored imports', () => {
+    const cleanRoot = scratchRepo({
+      'src-ui/src/a.ts': "import { b } from './b';\nexport const a = b;\n",
+      'src-ui/src/b.ts': 'export const b = 1;\n',
+    });
+    const parseSpy = vi.spyOn(ts, 'createSourceFile');
+    try {
+      expect(scanRepository(cleanRoot).findings).toEqual([]);
+      expect(parseSpy).not.toHaveBeenCalled();
+    } finally {
+      parseSpy.mockRestore();
+    }
+
+    const escapedRoot = scratchRepo({
+      'src-ui/src/lib/a.ts': "import { x } from '../\\x5f_tests__/x';\n",
+      'src-ui/src/lib/b.ts': "import { x } from '\\x2e/../__tests__/x';\n",
+      'src-ui/src/lib/c.ts': 'const m = await import(`../__tests__/x`);\n',
+      'src-ui/src/lib/d.ts': "import { x } from '..\\\n/__tests__/x';\n",
+      'src-ui/src/__tests__/x.ts': 'export const x = 1;\n',
+    });
+    const { findings } = scanRepository(escapedRoot);
+    expect(findings.map((f) => f.file).sort()).toEqual([
+      'src-ui/src/lib/a.ts',
+      'src-ui/src/lib/b.ts',
+      'src-ui/src/lib/c.ts',
+      'src-ui/src/lib/d.ts',
+    ]);
   });
 
   test('an empty scope fails rather than reporting a vacuous OK', () => {

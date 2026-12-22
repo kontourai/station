@@ -87,19 +87,48 @@ export function isScannedProductFile(repoPath, isIgnored) {
   );
 }
 
+const SPECIFIER_KEYWORD = /\b(?:import|export|require)\b/;
+const DYNAMIC_OR_REQUIRE = /\b(?:import|require)\s*\(/;
+
 /** Every module specifier a file references, with its offset. */
 export function extractModuleSpecifiers(content, fileName = 'module.ts') {
+  if (!SPECIFIER_KEYWORD.test(content)) return [];
   const source = ts.createSourceFile(
     fileName,
     content,
-    ts.ScriptTarget.Latest,
-    true,
+    {
+      languageVersion: ts.ScriptTarget.Latest,
+      jsDocParsingMode: ts.JSDocParsingMode.ParseNone,
+    },
+    false,
   );
   const found = [];
   const record = (specifier, owner) => {
     if (specifier && ts.isStringLiteralLike(specifier))
       found.push({ specifier: specifier.text, index: owner.getStart(source) });
   };
+  if (!DYNAMIC_OR_REQUIRE.test(content)) {
+    const visitTop = (statements) => {
+      for (const node of statements) {
+        if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+          record(node.moduleSpecifier, node);
+        } else if (
+          ts.isImportEqualsDeclaration(node) &&
+          ts.isExternalModuleReference(node.moduleReference)
+        ) {
+          record(node.moduleReference.expression, node);
+        } else if (
+          ts.isModuleDeclaration(node) &&
+          node.body &&
+          ts.isModuleBlock(node.body)
+        ) {
+          visitTop(node.body.statements);
+        }
+      }
+    };
+    visitTop(source.statements);
+    return found;
+  }
   const visit = (node) => {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
       record(node.moduleSpecifier, node);
@@ -189,16 +218,66 @@ function isFile(absolute) {
   }
 }
 
+const CANDIDATE_SPECIFIER =
+  /(["'`])((?:\.\.?\/|\.\.?(?=["'`?#])|@\/|@shared\/)[^"'`\r\n]*)\1/g;
+const ESCAPED_SPECIFIER_START =
+  /["'`](?:\.\.?\/|@\/|@shared\/)?\\(?:[xu0-7]|\r?\n)/;
+
+function targetMayBeIgnored(target, isIgnored, targetIgnoredCache) {
+  let hit = targetIgnoredCache?.get(target);
+  if (hit !== undefined) return hit;
+  hit = resolutionCandidates(target).some((candidate) => isIgnored(candidate));
+  targetIgnoredCache?.set(target, hit);
+  return hit;
+}
+
+/**
+ * Sound pre-filter: every module specifier that `lexicalTarget` accepts is a
+ * string literal starting with `.`, `..`, `@/`, or `@shared/`. If no such
+ * literal in `content` can resolve onto an ignored candidate (and no escape
+ * could disguise one), TypeScript AST parsing cannot produce a finding.
+ */
+function mayImportIgnoredPath(
+  repoPath,
+  content,
+  isIgnored,
+  targetIgnoredCache,
+) {
+  if (!SPECIFIER_KEYWORD.test(content)) return false;
+  if (ESCAPED_SPECIFIER_START.test(content)) return true;
+  CANDIDATE_SPECIFIER.lastIndex = 0;
+  let match;
+  while ((match = CANDIDATE_SPECIFIER.exec(content)) !== null) {
+    const specifier = match[2];
+    if (specifier.includes('\\')) return true;
+    const target = lexicalTarget(repoPath, specifier);
+    if (
+      target !== null &&
+      targetMayBeIgnored(target, isIgnored, targetIgnoredCache)
+    )
+      return true;
+  }
+  return false;
+}
+
 /**
  * The repo-relative file a specifier resolves to under `root`. When nothing
  * on disk matches, the lexical target stands in for it: an unresolvable
  * `../__tests__/x` still names an ignored directory.
  */
-function resolveTarget(root, importerRepoPath, specifier) {
+function resolveTarget(
+  root,
+  importerRepoPath,
+  specifier,
+  isIgnored,
+  fileCheck,
+  targetIgnoredCache,
+) {
   const target = lexicalTarget(importerRepoPath, specifier);
   if (target === null) return null;
+  if (!targetMayBeIgnored(target, isIgnored, targetIgnoredCache)) return null;
   const resolved = resolutionCandidates(target).find((candidate) =>
-    isFile(path.join(root, candidate)),
+    fileCheck(path.join(root, candidate)),
   );
   return { path: resolved ?? target, resolved: resolved !== undefined };
 }
@@ -210,13 +289,29 @@ function lineNumberAt(content, index) {
 }
 
 /** Findings for one product file: each import that lands on an ignored path. */
-function scanFile({ root, repoPath, content, isIgnored }) {
+function scanFile({
+  root,
+  repoPath,
+  content,
+  isIgnored,
+  fileCheck = isFile,
+  targetIgnoredCache,
+}) {
+  if (!mayImportIgnoredPath(repoPath, content, isIgnored, targetIgnoredCache))
+    return [];
   const findings = [];
   for (const { specifier, index } of extractModuleSpecifiers(
     content,
     repoPath,
   )) {
-    const target = resolveTarget(root, repoPath, specifier);
+    const target = resolveTarget(
+      root,
+      repoPath,
+      specifier,
+      isIgnored,
+      fileCheck,
+      targetIgnoredCache,
+    );
     if (target === null) continue;
     // An unresolved target is also judged as the file or directory index it
     // would most plausibly become, so `./foo.spec` is not waved through.
@@ -246,7 +341,26 @@ function listTrackedFiles(root) {
 
 /** Runs the whole gate against a checkout. */
 export function scanRepository(root, { config = SECURITY_CODEQL_CONFIG } = {}) {
-  const isIgnored = ignoredPathMatcher(codeqlIgnoreGlobs(config));
+  const rawIsIgnored = ignoredPathMatcher(codeqlIgnoreGlobs(config));
+  const ignoredCache = new Map();
+  const isIgnored = (repoPath) => {
+    let hit = ignoredCache.get(repoPath);
+    if (hit === undefined) {
+      hit = rawIsIgnored(repoPath);
+      ignoredCache.set(repoPath, hit);
+    }
+    return hit;
+  };
+  const targetIgnoredCache = new Map();
+  const fileCache = new Map();
+  const fileCheck = (absolute) => {
+    let hit = fileCache.get(absolute);
+    if (hit === undefined) {
+      hit = isFile(absolute);
+      fileCache.set(absolute, hit);
+    }
+    return hit;
+  };
   const files = listTrackedFiles(root).filter((file) =>
     isScannedProductFile(file, isIgnored),
   );
@@ -261,6 +375,8 @@ export function scanRepository(root, { config = SECURITY_CODEQL_CONFIG } = {}) {
         repoPath,
         content: readFileSync(absolute, 'utf8'),
         isIgnored,
+        fileCheck,
+        targetIgnoredCache,
       }),
     );
   }
