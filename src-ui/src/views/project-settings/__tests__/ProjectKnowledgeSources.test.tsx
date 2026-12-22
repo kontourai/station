@@ -515,7 +515,7 @@ test('an empty Project tells a read-only viewer who can add a library', () => {
       authority={authority}
     />,
   );
-  expect(screen.getByText('No knowledge libraries yet')).toBeTruthy();
+  expect(screen.getByText('Knowledge libraries appear here')).toBeTruthy();
   expect(
     screen.getByText('The Station operator can create or connect one.'),
   ).toBeTruthy();

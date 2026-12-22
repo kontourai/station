@@ -257,7 +257,7 @@ export function ProjectKnowledgeSources({
           ) : (
             <Empty
               variant="compact"
-              label="No knowledge libraries yet"
+              label="Knowledge libraries appear here"
               description={
                 readOnly
                   ? 'The Station operator can create or connect one.'
