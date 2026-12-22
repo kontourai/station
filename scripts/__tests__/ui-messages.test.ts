@@ -74,3 +74,18 @@ test('collects both count phrases and keeps subsequent interpolations stable', (
   expect(keys).toEqual(['Move {0} file to {2}', 'Move {0} files to {2}']);
   expect(result?.code).toContain('__stationText.withSuffix(1)');
 });
+
+test('keeps offline error discriminators stable while translating error sentences', () => {
+  const messages: string[] = [];
+  const result = compileUiMessages(
+    `function Copies() {
+      function fail() { setError('read'); setError('clear'); setError('Could not save.'); }
+      return <button onClick={fail}>Retry</button>;
+    }`,
+    'copies.tsx',
+    (key) => messages.push(key),
+  );
+  expect(messages).toEqual(['Could not save.', 'Retry']);
+  expect(result?.code).toContain("setError('read'); setError('clear');");
+  expect(result?.code).toContain('setError(__stationText("Could not save."))');
+});

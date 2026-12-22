@@ -249,7 +249,15 @@ export function compileUiMessages(
           node.expression.getText(),
         )
       ) {
-        expression(node.arguments[0], body);
+        const value = node.arguments[0];
+        // Error setters can store a state discriminator used by the retry UI.
+        if (
+          node.expression.getText() !== 'setError' ||
+          !ts.isStringLiteralLike(value) ||
+          !/^[a-z][a-z0-9_-]*$/.test(value.text)
+        ) {
+          expression(value, body);
+        }
       }
       if (
         ts.isJsxExpression(node) &&
