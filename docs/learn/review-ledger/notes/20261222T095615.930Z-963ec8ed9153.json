@@ -1,9 +1,0 @@
-{
-  "revision": "166a11a4727d3b0a99309e2146ab519513da512f",
-
-  "notes": [
-    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"#6859: session-api.md gained only a Claude sentence in the Steer bullet; the claims this page makes about managed chat routing or event content spill do not depend on it.","inputs":["docs/reference/session-api.md"]},
-
-    {"path":"docs/design/event-content-spill.md","note":"#6859: session-api.md gained only a Claude sentence in the Steer bullet; the claims this page makes about managed chat routing or event content spill do not depend on it.","inputs":["docs/reference/session-api.md"]}
-  ]
-}

@@ -178,9 +178,7 @@
 
     "src-server/services/orchestration/prompt-suggestions.ts",
 
-    "src-ui/src/hooks/orchestration/dispatchQueuedMessage.ts",
-
-    "src-server/providers/adapters/claude-steer-background.ts"
+    "src-ui/src/hooks/orchestration/dispatchQueuedMessage.ts"
   ],
 
   "checks": [
