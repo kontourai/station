@@ -1,15 +1,18 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, test } from 'vitest';
 import { npmBuildInvocation } from '../lib/desktop-build-command.mjs';
 import {
@@ -415,54 +418,182 @@ describe('desktop build manifest', () => {
     );
     expect(wrapper).not.toMatch(/TAURI_CONFIG:/);
     expect(wrapper).toContain('build:desktop:resources');
-    // The Windows argv carries caller text (see the npm-cli test below); no
-    // spawn test on this host reaches the win32 branch, so the spawn options
-    // that keep it inert and hidden are pinned here.
+    // The Windows argv carries caller text (see the npm-cli tests below).
+    // Only a Windows host reaches the win32 branch at run time, so the spawn
+    // options that keep it inert and hidden are also pinned here.
     expect(wrapper).toContain('shell: false');
     expect(wrapper).toContain('windowsHide: true');
   });
 
-  test('forwards desktop build arguments to Tauri unchanged outside Windows', () => {
-    const bin = mkdtempSync(join(tmpdir(), 'station-fake-npm-'));
-    roots.push(bin);
-    const capturedArgs = join(bin, 'tauri-args.json');
-    const fakeNpm = join(bin, 'npm');
-    writeFileSync(
-      fakeNpm,
-      `#!${process.execPath}\nimport { writeFileSync } from 'node:fs';\nwriteFileSync(process.env.STATION_CAPTURED_TAURI_ARGS, JSON.stringify(process.argv.slice(2)));\n`,
-    );
-    chmodSync(fakeNpm, 0o755);
+  // A Unix shebang `npm` on PATH: only the non-Windows branch spawns `npm`.
+  test.skipIf(process.platform === 'win32')(
+    'forwards desktop build arguments to Tauri unchanged outside Windows',
+    () => {
+      const bin = mkdtempSync(join(tmpdir(), 'station-fake-npm-'));
+      roots.push(bin);
+      const capturedArgs = join(bin, 'tauri-args.json');
+      const fakeNpm = join(bin, 'npm');
+      writeFileSync(
+        fakeNpm,
+        `#!${process.execPath}\nimport { writeFileSync } from 'node:fs';\nwriteFileSync(process.env.STATION_CAPTURED_TAURI_ARGS, JSON.stringify(process.argv.slice(2)));\n`,
+      );
+      chmodSync(fakeNpm, 0o755);
 
-    const requestedArgs = [
-      '--bundles',
-      'app',
-      '--target',
-      'aarch64-apple-darwin',
-    ];
-    const result = spawnSync(
-      process.execPath,
-      [
-        new URL('../build-desktop.mjs', import.meta.url).pathname,
-        ...requestedArgs,
-      ],
-      {
-        env: {
-          ...process.env,
-          PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`,
-          STATION_CAPTURED_TAURI_ARGS: capturedArgs,
+      const requestedArgs = [
+        '--bundles',
+        'app',
+        '--target',
+        'aarch64-apple-darwin',
+      ];
+      const result = spawnSync(
+        process.execPath,
+        [
+          fileURLToPath(new URL('../build-desktop.mjs', import.meta.url)),
+          ...requestedArgs,
+        ],
+        {
+          env: {
+            ...process.env,
+            PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`,
+            STATION_CAPTURED_TAURI_ARGS: capturedArgs,
+          },
         },
-      },
-    );
+      );
 
-    expect(result.status, result.stderr.toString()).toBe(0);
-    expect(JSON.parse(readFileSync(capturedArgs, 'utf8'))).toEqual([
-      'run',
-      'tauri',
-      '--',
-      'build',
-      ...requestedArgs,
-    ]);
-  });
+      expect(result.status, result.stderr.toString()).toBe(0);
+      expect(JSON.parse(readFileSync(capturedArgs, 'utf8'))).toEqual([
+        'run',
+        'tauri',
+        '--',
+        'build',
+        ...requestedArgs,
+      ]);
+    },
+  );
+
+  /** The inherited Windows system variables Node needs to start, by any
+   * spelling of their names, and nothing else. */
+  function windowsBaseEnv(): Record<string, string> {
+    const wanted = [
+      'SystemRoot',
+      'SystemDrive',
+      'windir',
+      'ComSpec',
+      'PATHEXT',
+      'TEMP',
+      'TMP',
+      'USERPROFILE',
+    ];
+    const env: Record<string, string> = {};
+    for (const name of wanted) {
+      const found = Object.entries(process.env).find(
+        ([key, value]) =>
+          key.toLowerCase() === name.toLowerCase() && value !== undefined,
+      );
+      if (found?.[1] !== undefined) env[name] = found[1];
+    }
+    return env;
+  }
+
+  // The real win32 branch, end to end: stage resources through npm-cli, then
+  // pass the staged config to Tauri with --config. The wrapper derives its
+  // project root from its own location, so a temporary copy of it and its
+  // imports keeps every write out of this checkout.
+  test.skipIf(process.platform !== 'win32')(
+    'stages Windows resources and forwards the staged config through npm-cli',
+    () => {
+      // Registered for cleanup; its empty dist-server folder is harmless.
+      const project = makeRoot();
+      for (const file of [
+        'build-desktop.mjs',
+        'lib/desktop-build-command.mjs',
+        'lib/desktop-server-runtime.mjs',
+        'lib/server-build-config.mjs',
+      ]) {
+        const target = join(project, 'scripts', file);
+        mkdirSync(dirname(target), { recursive: true });
+        copyFileSync(
+          fileURLToPath(new URL(`../${file}`, import.meta.url)),
+          target,
+        );
+      }
+      const calls = join(project, 'npm-calls.jsonl');
+      const npmCli = join(project, 'npm-cli.js');
+      // A CommonJS stand-in for npm: records each argv and the target the
+      // wrapper passed, and stages the config the resource step would write.
+      writeFileSync(
+        npmCli,
+        [
+          "const { appendFileSync, mkdirSync, writeFileSync } = require('node:fs');",
+          "const { join } = require('node:path');",
+          'const args = process.argv.slice(2);',
+          'appendFileSync(process.env.STATION_CAPTURED_NPM_CALLS, JSON.stringify({ args, cwd: process.cwd(), target: process.env.STATION_DESKTOP_TARGET_TRIPLE ?? null }) + "\\n");',
+          "if (args.join(' ') === 'run build:desktop:resources') {",
+          "  mkdirSync(join(process.cwd(), 'dist-desktop-wix-resources'), { recursive: true });",
+          "  writeFileSync(join(process.cwd(), 'dist-desktop-wix-resources', 'tauri-config.json'), '{}');",
+          '}',
+        ].join('\n'),
+      );
+      const requestedArgs = [
+        '--bundles',
+        'nsis&whoami',
+        '--target',
+        'x86_64-pc-windows-msvc & echo injected',
+      ];
+      const result = spawnSync(
+        process.execPath,
+        [join(project, 'scripts', 'build-desktop.mjs'), ...requestedArgs],
+        {
+          // Windows merges environment names case-insensitively, so an
+          // inherited NPM_EXECPATH (or any npm_* setting) could shadow the
+          // stand-in and start the real npm. Pass only what Node needs on
+          // Windows, plus the stand-in. No PATH: nothing is looked up.
+          env: {
+            ...windowsBaseEnv(),
+            npm_execpath: npmCli,
+            STATION_CAPTURED_NPM_CALLS: calls,
+          },
+          windowsHide: true,
+        },
+      );
+
+      expect(result.status, result.stderr.toString()).toBe(0);
+      const recorded = readFileSync(calls, 'utf8')
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line));
+      // Both steps ran in the staged copy, never this checkout. The wrapper
+      // spells its root as Node resolved its path, so compare real paths.
+      const root = recorded[0]?.cwd;
+      expect(realpathSync(root)).toBe(realpathSync(project));
+      const configPath = join(
+        root,
+        'dist-desktop-wix-resources',
+        'tauri-config.json',
+      );
+      expect(existsSync(configPath)).toBe(true);
+      expect(recorded).toEqual([
+        {
+          args: ['run', 'build:desktop:resources'],
+          cwd: root,
+          target: 'x86_64-pc-windows-msvc & echo injected',
+        },
+        {
+          args: [
+            'run',
+            'tauri',
+            '--',
+            'build',
+            ...requestedArgs,
+            '--config',
+            configPath,
+          ],
+          cwd: root,
+          target: null,
+        },
+      ]);
+    },
+  );
 
   test('forwards Windows arguments through npm-cli as inert argv elements', () => {
     const root = makeRoot();

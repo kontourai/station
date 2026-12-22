@@ -1842,6 +1842,21 @@ describe('engine built-ins and other servers read the same on every engine', () 
     );
   });
 
+  test("OpenCode's code-mode script is counted as a script, not a command", () => {
+    const code = 'const r = await search({ query: "todo" });\nreturn r;';
+    const group = classifyFirstRun([
+      call('a', { toolName: 'execute', args: { code } }),
+      call('b', { toolName: 'execute', args: { code } }),
+      call('c', { toolName: 'shell', args: { command: 'uname -s' } }),
+    ]);
+    expect(group.calls.map((entry) => entry.label)).toEqual([
+      'Ran a script',
+      'Ran a script',
+      'Ran uname -s',
+    ]);
+    expect(group.aggregateSummary).toBe('Ran 1 command, ran 2 scripts');
+  });
+
   test("an engine's tool loading takes no row and no place in the summary", () => {
     const group = classifyFirstRun([
       call('a', { toolName: 'Bash', args: { command: 'ls' } }),

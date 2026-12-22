@@ -13,11 +13,13 @@ import {
   KNOWLEDGE_ROOT_IDENTITY_HEADER,
   knowledgeRootIncarnationKey,
 } from '@kontourai/station-shared/knowledge-root-identity';
+import type { Page } from '@playwright/test';
 import {
   type AuthenticatedE2ERequest,
   expect,
   test,
 } from './helpers/authenticated-request';
+import { contrastRatio } from './helpers/color-contrast';
 import {
   type DeviceClassContext,
   openDeviceClassContext,
@@ -90,6 +92,18 @@ async function remove(
   expect(response.ok()).toBeTruthy();
 }
 
+async function selectSourceRecord(page: Page) {
+  const tab = page.getByRole('tab', {
+    name: 'Learning source proof',
+    exact: true,
+  });
+  const record = page.getByTestId(`knowledge-recall-node-${RECORD_ID}`);
+  // A single library has no tabs. Wait for either layout to finish loading.
+  await expect(tab.or(record).first()).toBeVisible();
+  if (await tab.isVisible()) await tab.click();
+  await record.click();
+}
+
 for (const viewport of [
   { label: 'desktop', width: 1280, height: 900 },
   { label: 'mobile', width: 390, height: 844 },
@@ -124,13 +138,24 @@ for (const viewport of [
         height: viewport.height,
       });
       const page = local.page;
+      const colorScheme = viewport.label === 'desktop' ? 'light' : 'dark';
+      await page.emulateMedia({ colorScheme });
       await page.goto(`${baseURL}/developer/memory`);
-      const rootTab = page.getByRole('tab', {
-        name: 'Learning source proof',
-        exact: true,
-      });
-      if (await rootTab.count()) await rootTab.click();
-      await page.getByTestId(`knowledge-recall-node-${RECORD_ID}`).click();
+      await selectSourceRecord(page);
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-theme',
+        colorScheme,
+      );
+      await page.mouse.move(0, 0);
+      const node = page.getByTestId(`knowledge-recall-node-${RECORD_ID}`);
+      for (const text of [
+        node.getByText(TITLE, { exact: true }),
+        node.getByText(/feedback/),
+      ]) {
+        await expect
+          .poll(() => contrastRatio(text))
+          .toBeGreaterThanOrEqual(4.5);
+      }
       const action = page.getByRole('button', {
         name: 'Inspect learning source',
         exact: true,
@@ -217,12 +242,7 @@ test('learning source inspection refuses a real replacement root with the same r
     });
     const page = local.page;
     await page.goto(`${baseURL}/developer/memory`);
-    const tab = page.getByRole('tab', {
-      name: 'Learning source proof',
-      exact: true,
-    });
-    if (await tab.count()) await tab.click();
-    await page.getByTestId(`knowledge-recall-node-${RECORD_ID}`).click();
+    await selectSourceRecord(page);
     await page
       .getByRole('button', { name: 'Inspect learning source', exact: true })
       .click();
@@ -257,7 +277,7 @@ test('learning source inspection refuses a real replacement root with the same r
     );
     expect(refused.status()).toBe(200);
     expect((await refused.json()).data).toEqual({ state: 'restricted' });
-    await page.getByTestId(`knowledge-recall-node-${RECORD_ID}`).click();
+    await selectSourceRecord(page);
     await page
       .getByRole('button', { name: 'Inspect learning source', exact: true })
       .click();
@@ -297,12 +317,7 @@ test('paired source inspection explains supported local access without exposing 
     });
     const page = paired.page;
     await page.goto(`${baseURL}/developer/memory`);
-    const tab = page.getByRole('tab', {
-      name: 'Learning source proof',
-      exact: true,
-    });
-    if (await tab.count()) await tab.click();
-    await page.getByTestId(`knowledge-recall-node-${RECORD_ID}`).click();
+    await selectSourceRecord(page);
     await page
       .getByRole('button', { name: 'Inspect learning source', exact: true })
       .click();

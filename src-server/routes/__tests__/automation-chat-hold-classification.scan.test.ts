@@ -84,6 +84,11 @@ const STATION_CONTROL_TOOLS: Record<string, Row> = {
   device_snapshot: exempt(NO_CHAT),
   device_input: exempt(NO_CHAT),
   device_close: exempt(NO_CHAT),
+  // Computer access: one operator-approved native window, like a device.
+  computer_request_access: exempt(NO_CHAT),
+  computer_status: exempt(NO_CHAT),
+  computer_screenshot: exempt(NO_CHAT),
+  computer_act: exempt(NO_CHAT),
   list_agents: exempt(NO_CHAT),
   get_agent: exempt(NO_CHAT),
   create_agent: exempt(NO_CHAT),

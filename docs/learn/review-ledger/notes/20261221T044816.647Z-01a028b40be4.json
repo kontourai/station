@@ -1,0 +1,7 @@
+{
+  "revision": "d837d95b7edc8e0df45ea563977f28001a9286af",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Correction to the previous review note. The changed shipped topic is SessionQueryModule, generated from the orchestration architecture guide. Regenerating after the CLI metrics clarification left that topic unchanged. Verified all 141 shipped topics and the authority, scope and freshness rules in the changed topic. Discovery and credential-free access are unchanged.","inputs":["docs/reference/station-docs.md"]}
+  ]
+}

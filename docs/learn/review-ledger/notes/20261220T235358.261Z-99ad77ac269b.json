@@ -1,0 +1,7 @@
+{
+  "revision": "3b2909b71b6e741a40d465a7f53f284393e1df3f",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Added the computer-access contract entry; checked exported shapes and pure helpers against packages/contracts/src/computer-access.ts and the package exports. Other sections unchanged.","inputs":["docs/reference/contracts.md","packages/contracts/package.json","packages/contracts/package.json#/exports","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/tools/station-control-policy.ts"]}
+  ]
+}
