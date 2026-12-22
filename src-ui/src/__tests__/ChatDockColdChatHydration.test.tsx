@@ -712,7 +712,7 @@ test('the Chats inspector opens Changes and clears the prior chip on a failed ro
 });
 
 test.each([false, true])(
-  'the Usage route selects the inspector tab with Chat workspace %s',
+  'the Usage route opens this chat’s usage in the inspector with Chat workspace %s',
   async (chatWorkspace) => {
     mountExistingRouteChat({ chatWorkspace });
     if (chatWorkspace) {
@@ -728,16 +728,26 @@ test.each([false, true])(
       ).toBe('true');
     }
     act(() => navigationStore.navigate('/usage/conversation-original'));
-    expect(
-      (await screen.findByRole('tab', { name: 'Usage' })).getAttribute(
-        'aria-selected',
-      ),
-    ).toBe('true');
-    expect(Boolean(screen.queryByRole('tab', { name: 'Delegated' }))).toBe(
-      chatWorkspace,
+    // With Chat workspace, Usage is a section of Details: the route opens
+    // Details with that section expanded. Without it, Usage is its own tab.
+    const selected = await screen.findByRole('tab', {
+      name: chatWorkspace ? 'Details' : 'Usage',
+    });
+    expect(selected.getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByRole('tab', { name: 'Usage' })).toBe(
+      chatWorkspace ? null : selected,
     );
-    const tab = within(screen.getByRole('tabpanel', { name: 'Usage' }));
-    expect(tab.getByText('1,200')).toBeTruthy();
+    const panel = screen.getByRole('tabpanel', {
+      name: chatWorkspace ? 'Details' : 'Usage',
+    });
+    const usage = chatWorkspace
+      ? panel.querySelector<HTMLElement>(
+          '[data-chat-details-section="usage"] > div',
+        )!
+      : panel;
+    expect(usage.hidden).toBe(false);
+    const tab = within(usage);
+    expect(await tab.findByText('1,200')).toBeTruthy();
     expect(tab.getByText('Tool calls').nextElementSibling?.textContent).toBe(
       '4',
     );

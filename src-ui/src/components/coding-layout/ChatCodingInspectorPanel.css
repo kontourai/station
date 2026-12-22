@@ -70,10 +70,7 @@
   overflow-wrap: anywhere;
 }
 
-.chat-inspector__details section,
-.chat-inspector__facts,
-.chat-inspector__list,
-.chat-inspector__section-picker {
+.chat-inspector__details section {
   display: grid;
   gap: var(--k-space-2);
   min-inline-size: 0;
@@ -87,29 +84,4 @@
 
 .chat-inspector__details :is(h3, p, dd) {
   margin: 0;
-}
-
-.chat-inspector__facts > div {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: var(--k-space-2);
-}
-
-.chat-inspector__facts dt {
-  color: var(--k-text-muted);
-}
-
-.chat-inspector__section-option {
-  display: flex;
-  align-items: center;
-  gap: var(--k-space-1);
-}
-
-.chat-inspector__section-option label {
-  flex: 1;
-}
-
-/* The reader is absent for an empty chat or an unavailable transcript. */
-.chat-inspector__work:not(:empty) + .chat-inspector__work-empty {
-  display: none;
 }

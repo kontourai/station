@@ -5163,14 +5163,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       : []),
   ];
 
-  const canOpenWork =
-    !!requestAuthority &&
-    chatWorkspace &&
-    inChatsRoute &&
-    !!sessionInventoryControls &&
-    !!activeSession?.conversationId &&
-    !activeSession.replay &&
-    activeOrchestrationSessionRead === 'present';
   const chatActions = buildChatActions({
     workspacePreview: chatWorkspace,
     projectSlug: activeSession?.projectSlug,
@@ -5669,8 +5661,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     ? {
         redesigned: chatWorkspace,
         canMutate: conversationCanMutate,
+        // The Usage route opens Details at Usage, which is a section of it.
         target:
-          detailsTarget?.owner === detailsOwner ? detailsTarget : undefined,
+          detailsTarget?.owner === detailsOwner
+            ? detailsTarget
+            : chatWorkspace && inChatsRoute && inspectorTab === 'usage'
+              ? {
+                  owner: detailsOwner,
+                  intent: { section: 'usage' as const },
+                  revision: 0,
+                }
+              : undefined,
         agentModel: [
           activeChatAgent?.name ?? activeSession.agentName,
           activeChatModelLabel,
@@ -5815,84 +5816,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           work: detailsModel.work,
         }
       : detailsModel;
-  const activeFork =
-    inspectorTab && activeSession?.conversationId && hostConversation
-      ? inventoryById.get(activeSession.conversationId)?.forkProvenance
-      : undefined;
-  const inspectorEffort =
-    activeOrchestrationSession?.effectiveModelOptions?.effort ??
-    activeOrchestrationSession?.effectiveModelOptions?.reasoningEffort;
-  const inspectorIdentity = useAgentModelLabel({
-    agent: activeChatAgent?.name ?? activeSession?.agentName,
-    modelId:
-      activeOrchestrationSession?.reportedModel ??
-      activeOrchestrationSession?.appliedModel ??
-      activeChatModelId ??
-      undefined,
-    models: effectiveModels,
-    effort:
-      typeof inspectorEffort === 'string'
-        ? effortLabel(inspectorEffort)
-        : undefined,
-  });
-  const inspectorEngine =
-    activeOrchestrationSession?.provider ?? activeSession?.provider;
-  const { activeConnection } = useConnections();
   const inspectorData = inspectorTab
-    ? {
-        conversationId: activeSession?.conversationId ?? '',
-        title: activeSession?.title,
-        apiBase: conversationConnection?.targetApiBase ?? apiBase,
-        requestScope: conversationConnection
-          ? {
-              ...conversationConnection.requestScope,
-              isCurrent: conversationConnection.isCurrent,
-            }
-          : hostConversation
-            ? requestAuthority
-            : null,
-        station: conversationConnection ?? undefined,
-        accountScope: hostConversation
-          ? (requestAuthority ?? undefined)
-          : undefined,
-        connectionId:
-          hostConversation &&
-          !conversationConnection &&
-          activeSession?.currentSessionId &&
-          activeSession.agentConnectionObservedFor ===
-            activeSession.currentSessionId
-            ? chatEngineConnection?.id
-            : undefined,
-        agent: activeChatAgent?.name ?? activeSession?.agentName,
-        engine: chatEngineConnection?.name ?? inspectorEngine,
-        provider: inspectorEngine,
-        model: inspectorIdentity.model,
-        effort: inspectorIdentity.effort,
-        where:
-          conversationConnection?.stationName ??
-          (hostConversation ? activeConnection?.name : undefined),
-        since:
-          activeSession?.openTurnStartedAt ??
-          activeOrchestrationSession?.createdAt,
-        toolServers: activeSession?.engineMcpServers,
-        onOpenTools: hostConversation
-          ? () => navigate('/customize/tools')
-          : undefined,
-        lineage: activeFork
-          ? {
-              parent: activeFork.forkedFrom?.sourceConversationId,
-              children: (activeFork.forkedTo ?? [])
-                .filter(({ relation }) => relation === 'side-chat')
-                .map(({ targetConversationId }) => targetConversationId),
-              inventory: inventoryById,
-              onOpen: selectChatsRouteChat,
-            }
-          : undefined,
-        onOpenModel: conversationCanMutate ? openReplyModelPicker : undefined,
-        modelBlockedReason: conversationCanMutate
-          ? undefined
-          : switchBlockedReason,
-      }
+    ? { title: activeSession?.title }
     : undefined;
   const codingLayoutSlug = sessionCodingLayout?.slug ?? null;
   const conversationProjectDirectory = conversationProjectSlug
@@ -6919,20 +6844,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         onInitialChildConsumed={consumeInitialChild}
       >
         <SessionReaderBindingProvider
-          work={
-            canOpenWork && inspectorTab === 'work'
-              ? {
-                  conversationId: activeSession.conversationId!,
-                  sessionId: sessionInventoryControls.executionId,
-                  taskId: activeOrchestrationSession?.inputOrigin?.taskId,
-                  projectId: inventoryProjectId,
-                  inline: inspectorBesideChat,
-                  requestScope: requestAuthority,
-                  running: runningWork,
-                  close: () => selectInspectorTab(null),
-                }
-              : undefined
-          }
           binding={{
             apiBase,
             sessionId: importedSessionId ?? undefined,
@@ -8200,7 +8111,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               tab: inspectorTab,
                               chatWorkspace,
                               data: inspectorData,
-                              canOpenWork,
                               patch:
                                 turnPatch?.chatId === activeSessionId
                                   ? turnPatch.target
@@ -8596,5 +8506,4 @@ export function ChatDock({
 }
 
 import { useConnections } from '@kontourai/station-connect';
-import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
 import { effortLabel } from '../../utils/modelCapabilities';

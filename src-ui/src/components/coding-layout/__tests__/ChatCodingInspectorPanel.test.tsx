@@ -1,13 +1,10 @@
 // @vitest-environment jsdom
 
-import type { EngineAccountUsageWindow } from '@kontourai/station-contracts/engine-accounts';
-import type { SessionGoalRead } from '@kontourai/station-contracts/session-goal';
-import { type ApiRequestScope, getJson } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
-import { beforeEach, expect, test, vi } from 'vitest';
-import { setShowEstimatedCosts } from '../../../lib/cost-formatting';
+import { expect, test, vi } from 'vitest';
+import { NavigationProvider } from '../../../contexts/NavigationContext';
 import {
   ChatTurnPatchContext,
   type ChatTurnPatchTarget,
@@ -17,50 +14,6 @@ import {
   ChatInspectorPanel,
   type ChatInspectorTab,
 } from '../ChatCodingInspectorPanel';
-
-const scope = {
-  apiBase: 'https://station.example',
-  authorityKey: 'owner',
-  isCurrent: () => true,
-} satisfies ApiRequestScope & { isCurrent: () => boolean };
-const account = vi.hoisted((): { windows: EngineAccountUsageWindow[] } => ({
-  windows: [],
-}));
-const onOpen = vi.fn();
-const onOpenModel = vi.fn();
-const textDiff = [
-  'diff --git a/a.ts b/a.ts',
-  '--- a/a.ts',
-  '+++ b/a.ts',
-  '@@ -1 +1,2 @@',
-  '-before',
-  '+after',
-  '+added',
-].join('\n');
-let checkoutDiff: string | undefined;
-
-const goal: SessionGoalRead = {
-  state: 'available',
-  capability: {
-    implementation: 'engine',
-    operations: ['read', 'set', 'clear'],
-    maxObjectiveChars: 4000,
-    tokenBudget: 'enforced-by-implementation',
-    completion: 'implementation-reported',
-    saveState: 'paused',
-  },
-  goal: {
-    objective: 'Ship the release',
-    status: 'budget-limited',
-    tokensUsed: 64000,
-    tokenBudget: 200000,
-  },
-};
-
-vi.mock('@kontourai/station-sdk/session-goals', () => ({
-  useSessionGoalQuery: () => ({ data: goal }),
-  useSessionGoalMutation: () => ({ isPending: false }),
-}));
 
 vi.mock('../../chat/CheckpointRestoreButton', () => ({
   CheckpointRestoreButton: () => null,
@@ -89,155 +42,25 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
     isCurrent: () => true,
   }),
 }));
-// The host grants access:manage, so the inspector reads the account's plan
-// and windows through the scoped account-usage route (lane O, O-SQ1).
-vi.mock('@kontourai/station-sdk/authority-observation', () => ({
-  getAuthorityObservation: async () => ({
-    schemaVersion: 'station.authority-observation/v1',
-    environmentId: 'test',
-    principal: { kind: 'human', id: 'human:local:operator' },
-    grant: { kind: 'operator' },
-  }),
-}));
-vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
-  engineAccountUsageQueryOptions: (
-    id: string,
-    ref: string | null,
-    scope: { apiBase: string; authorityKey: string },
-    enabled: boolean,
-  ) => ({
-    queryKey: ['engine-accounts', scope.apiBase, scope.authorityKey, id, ref],
-    queryFn: async () => ({
-      status: 'ok',
-      planLabel: 'Personal Max',
-      windows: account.windows,
-    }),
-    enabled,
-  }),
-}));
-vi.mock('@kontourai/station-sdk/conversation-pull-request-links', () => ({
-  getConversationPullRequestLinks: async () => ({
-    links: [
-      {
-        provider: 'github',
-        host: 'github.com',
-        repository: { owner: 'org', name: 'project' },
-        ref: '57',
-        status: {
-          state: 'current',
-          pullRequestState: 'OPEN',
-          checks: 'failing',
-          title: 'Build docs',
-          url: 'https://github.com/org/project/pull/57',
-          changedFiles: 2,
-          additions: 59,
-          deletions: 3,
-        },
-      },
-    ],
-  }),
-}));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  getJson: vi.fn(),
   useFeaturePreviewsQuery: () => ({
-    data: [
-      { id: 'parallel-worktree', enabled: true },
-      { id: 'session-goals', enabled: true },
-    ],
-  }),
-  useCodingDiffQuery: (location?: {
-    projectSlug: string;
-    workingDir: string;
-  }) => ({
-    data:
-      location?.projectSlug === 'station' &&
-      location.workingDir === '/repo/station'
-        ? checkoutDiff
-        : undefined,
-  }),
-  useConversationUsageTreeQuery: () => ({
-    data: {
-      total: {
-        tokens: { totalTokens: 1590, complete: true },
-        cost: {
-          complete: true,
-          reportedCost: [{ currency: 'USD', amount: 0.25 }],
-          estimatedCost: [{ currency: 'EUR', amount: 0.58 }],
-        },
-        partialReasons: [],
-      },
-    },
-  }),
-  fetchOrchestrationConversationEventWindow: async (id: string) => ({
-    events: [
-      {
-        sequence: 1,
-        event: {
-          method: 'session.configured',
-          threadId: 'old',
-          eventId: 'one',
-          model: 'Haiku',
-        },
-      },
-      {
-        sequence: 2,
-        event: {
-          method: 'session.configured',
-          threadId: 'old',
-          eventId: 'two',
-          model: 'Sonnet',
-        },
-      },
-      {
-        sequence: 3,
-        event: {
-          method: 'child-work.updated',
-          threadId: 'current',
-          provider: 'codex',
-          eventId: 'three',
-          delta: {
-            kind: 'upsert',
-            item: {
-              producer: 'engine-subagent',
-              reporterThreadId: 'current',
-              childId: 'reviewer',
-              status: 'running',
-              parent: { turnId: 'review-turn' },
-              title: 'Reviewer',
-            },
-          },
-        },
-      },
-    ].filter(
-      ({ event }) => id !== 'empty' || event.method !== 'child-work.updated',
-    ),
-    sessionLineage: [
-      { sessionId: 'old' },
-      { sessionId: 'current', agentDisplayName: 'Release agent' },
-    ],
-    handoffs: [
-      {
-        sessionId: 'current',
-        targetAgentId: 'release',
-        targetModelId: 'GPT-5',
-      },
-    ],
+    data: [{ id: 'parallel-worktree', enabled: true }],
   }),
 }));
 
 function Panel({
-  conversationId,
-  provider,
+  chatWorkspace,
+  initialTab,
   inProject,
   changes,
 }: {
-  conversationId: string;
-  provider: 'claude' | 'codex';
+  chatWorkspace: boolean;
+  initialTab: ChatInspectorTab;
   inProject: boolean;
   changes: string[];
 }) {
-  const [tab, setTab] = useState<ChatInspectorTab>('details');
+  const [tab, setTab] = useState<ChatInspectorTab>(initialTab);
   const [patch, setPatch] = useState<ChatTurnPatchTarget>();
   return (
     <ChatTurnPatchContext.Provider
@@ -253,7 +76,7 @@ function Panel({
         <TurnChanges sessionId="current" turnId="second" hasChanges />
       </article>
       <ChatInspectorPanel
-        chatWorkspace
+        chatWorkspace={chatWorkspace}
         patch={patch}
         id="chat"
         inline
@@ -265,33 +88,7 @@ function Panel({
         project={
           inProject ? { slug: 'station', workingDir: '/repo/station' } : null
         }
-        data={{
-          conversationId,
-          apiBase: scope.apiBase,
-          requestScope: scope,
-          accountScope: scope,
-          connectionId: 'codex',
-          agent: 'Coder agent',
-          engine: provider === 'codex' ? 'Codex' : 'Claude Code',
-          provider,
-          model: 'GPT-5',
-          effort: 'High',
-          where: 'Anderson',
-          since: '2026-12-09T11:31:00Z',
-          toolServers: [
-            { name: 'Linear', state: 'needs-auth', scope: 'engine-config' },
-          ],
-          onOpenModel,
-          lineage: {
-            parent: 'parent',
-            children: ['child'],
-            inventory: new Map([
-              ['parent', { title: 'Transcript polish' }],
-              ['child', { title: 'Review the fold' }],
-            ]),
-            onOpen,
-          },
-        }}
+        data={{ title: 'Release prep' }}
         details={{
           workspace: { projectName: 'Station', directory: '/repo/station' },
           gitStatus: {
@@ -308,8 +105,8 @@ function Panel({
           status: null,
           backgroundTasksRunning: 0,
           pendingMessages: 0,
-          conversationId,
-          details: { approvals: 'Ask first', goalSessionId: 'current' },
+          conversationId: 'conv',
+          details: { redesigned: chatWorkspace, approvals: 'Ask first' },
         }}
       />
     </ChatTurnPatchContext.Provider>
@@ -317,8 +114,8 @@ function Panel({
 }
 
 function mount(
-  conversationId = 'conv',
-  provider: 'claude' | 'codex' = 'codex',
+  chatWorkspace = true,
+  initialTab: ChatInspectorTab = 'details',
   inProject = false,
   changes = ['a.ts', 'b.ts'],
 ) {
@@ -327,168 +124,47 @@ function mount(
   });
   return render(
     <QueryClientProvider client={client}>
-      <Panel
-        conversationId={conversationId}
-        provider={provider}
-        inProject={inProject}
-        changes={changes}
-      />
+      <NavigationProvider>
+        <Panel
+          chatWorkspace={chatWorkspace}
+          initialTab={initialTab}
+          inProject={inProject}
+          changes={changes}
+        />
+      </NavigationProvider>
     </QueryClientProvider>,
   );
 }
 
-beforeEach(() => {
-  account.windows = [
-    {
-      id: 'five-hour',
-      label: 'Five hours',
-      scope: 'account',
-      usedPercent: 92,
-      durationSeconds: 18000,
-    },
-    { id: 'seven-day', label: 'Weekly', scope: 'account', usedPercent: 38 },
-  ];
-  localStorage.clear();
-  checkoutDiff = textDiff;
-  setShowEstimatedCosts(true);
-  vi.clearAllMocks();
-  vi.mocked(getJson).mockImplementation(async () =>
-    Response.json({
-      success: true,
-      data: { isRepo: true, projectBase: null },
-    }),
-  );
-});
+const tabNames = () =>
+  within(screen.getByRole('tablist', { name: 'Chat inspector' }))
+    .getAllByRole('tab')
+    .map((tab) => tab.textContent?.trim());
 
-test('Details reads the compared base from the inspector checkout on its Station', async () => {
-  vi.mocked(getJson).mockResolvedValue(
-    Response.json({
-      success: true,
-      data: {
-        isRepo: true,
-        projectBase: { ref: 'refs/remotes/origin/main', ahead: 2, behind: 0 },
-      },
-    }),
-  );
-  mount('conv', 'codex', true);
-  expect(await screen.findByText('origin/main · ↑2 ↓0')).toBeTruthy();
-  expect(getJson).toHaveBeenCalledWith(
-    'https://station.example/api/coding/git/status?projectSlug=station&path=%2Frepo%2Fstation&compareProjectBase=1',
-    expect.objectContaining({ requestScope: scope }),
-  );
-});
-
-test('Details shows the active execution, lineage, child-inclusive usage, provider limit and checks', async () => {
-  mount('conv', 'codex', true);
-  const running = within(screen.getByRole('region', { name: 'Now running' }));
-  for (const fact of [
-    'Coder agent',
-    'Codex',
-    'GPT-5',
-    'High',
-    'Anderson',
-    'Ask first',
-    'Since',
-  ]) {
-    expect(running.getByText(fact)).toBeTruthy();
-  }
+test('with Chat workspace the Usage route opens Details, which holds Usage, beside Files, Changes and Terminal', () => {
+  mount(true, 'usage');
+  expect(tabNames()).toEqual(['Details', 'Files', 'Changes 2', 'Terminal']);
   expect(
-    running.getByRole('button', { name: '2 changed files · +2 −1' }),
-  ).toBeTruthy();
-  const lineage = within(screen.getByRole('region', { name: 'Lineage' }));
-  expect(await lineage.findByText('Haiku → Sonnet')).toBeTruthy();
-  expect(
-    lineage.getByText('Release agent · GPT-5 · Model or agent switched'),
-  ).toBeTruthy();
-  expect(lineage.getByText('Reviewer · Subagent')).toBeTruthy();
-  fireEvent.click(lineage.getByRole('button', { name: 'Transcript polish' }));
-  fireEvent.click(lineage.getByRole('button', { name: 'Review the fold' }));
-  expect(onOpen.mock.calls).toEqual([['parent'], ['child']]);
-  const usage = within(screen.getByRole('region', { name: 'Usage' }));
-  expect(usage.getByText('1,590')).toBeTruthy();
-  expect(usage.getByText('$0.25 reported · €0.58 est.')).toBeTruthy();
-  try {
-    act(() => setShowEstimatedCosts(false));
-    expect(usage.getByText('$0.25 reported', { exact: true })).toBeTruthy();
-    expect(usage.queryByText(/€0\.58/)).toBeNull();
-  } finally {
-    act(() => setShowEstimatedCosts(true));
-  }
-  expect(await usage.findByText('62% week left')).toBeTruthy();
-  expect(screen.queryByRole('region', { name: 'Checks' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Checks' }));
-  const checks = within(screen.getByRole('region', { name: 'Checks' }));
-  expect(
-    await checks.findByText(
-      '#57 Build docs · org/project · Open, checks failing',
-    ),
-  ).toBeTruthy();
-  expect(checks.getByText(/2 files \+59 −3/)).toBeTruthy();
-  expect(
-    checks
-      .getByRole('link', { name: 'Open pull request #57' })
-      .getAttribute('href'),
-  ).toBe('https://github.com/org/project/pull/57');
-});
-
-test('the inspector switches between chat-owned tabs, including Setup and Delegated', async () => {
-  mount('conv', 'claude');
-  const primary = within(
-    screen.getByRole('tablist', { name: 'Chat inspector' }),
-  );
-  expect(
-    primary.getAllByRole('tab').map((tab) => tab.textContent?.trim()),
-  ).toEqual(['Details', 'Files', 'Changes 2', 'Terminal']);
-  expect(
-    primary.getByRole('tab', { name: 'Details' }).getAttribute('aria-selected'),
+    screen.getByRole('tab', { name: 'Details' }).getAttribute('aria-selected'),
   ).toBe('true');
-  fireEvent.click(screen.getByRole('tab', { name: 'Setup' }));
-  const setup = within(screen.getByRole('tabpanel', { name: 'Setup' }));
-  expect(await setup.findByText('Personal Max')).toBeTruthy();
-  expect(setup.getByText('Linear')).toBeTruthy();
-  expect(setup.getByText('Station · release')).toBeTruthy();
-  expect(setup.getByText('Same for every Claude Code chat.')).toBeTruthy();
-  expect(setup.queryByRole('region', { name: 'Session goal' })).toBeNull();
-  fireEvent.click(setup.getByRole('button', { name: 'Change model' }));
-  expect(onOpenModel).toHaveBeenCalledOnce();
+  expect(screen.getByText('Release prep', { selector: 'strong' })).toBeTruthy();
   for (const tab of [/^Changes/, 'Files', 'Terminal']) {
     fireEvent.click(screen.getByRole('tab', { name: tab }));
     const panel = within(screen.getByRole('tabpanel', { name: tab }));
     expect(panel.getByText('This chat has no project folder')).toBeTruthy();
   }
-  fireEvent.click(primary.getByRole('tab', { name: 'Details' }));
-  fireEvent.click(screen.getByRole('tab', { name: 'Delegated' }));
-  expect(
-    await within(
-      screen.getByRole('tabpanel', { name: 'Delegated' }),
-    ).findByText('Reviewer'),
-  ).toBeTruthy();
 });
 
-test('section visibility and order survive closing and reopening the inspector', () => {
-  const first = mount();
-  fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Lineage' }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Checks' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Move Checks up' }));
-  first.unmount();
-  mount();
-  expect(
-    screen
-      .getAllByRole('region')
-      .map((region) => region.getAttribute('aria-label')),
-  ).toEqual(['Now running', 'Checks', 'Usage']);
-});
-
-test('the empty Delegated tab explains which work will appear', async () => {
-  mount('empty');
-  fireEvent.click(screen.getByRole('tab', { name: 'Delegated' }));
-  const panel = within(screen.getByRole('tabpanel', { name: 'Delegated' }));
-  expect(await panel.findByText('Nothing here yet')).toBeTruthy();
-  expect(
-    panel.getByText('Work this chat delegates to other agents appears here.'),
-  ).toBeTruthy();
+test('without Chat workspace the inspector keeps its own Usage tab and no counts', () => {
+  mount(false);
+  expect(tabNames()).toEqual([
+    'Details',
+    'Usage',
+    'Changes',
+    'Files',
+    'Terminal',
+  ]);
+  expect(screen.getByText('This chat', { selector: 'strong' })).toBeTruthy();
 });
 
 test('a transcript link opens the selected turn patch in the Changes tab', async () => {
@@ -508,56 +184,8 @@ test('a transcript link opens the selected turn patch in the Changes tab', async
   }
 });
 
-test('Details omits the weekly row for five-hour and Opus-only limits', () => {
-  account.windows = [
-    account.windows[0],
-    {
-      id: 'seven_day_opus',
-      label: 'Weekly · Opus',
-      durationSeconds: 604800,
-      usedPercent: 20,
-    },
-  ];
-  mount();
-  const usage = within(screen.getByRole('region', { name: 'Usage' }));
-  expect(usage.getByText('Tokens with children')).toBeTruthy();
-  expect(usage.queryByText('Weekly limit')).toBeNull();
-});
-
-test('Setup shows the engine-reported Codex goal and token budget', () => {
-  mount();
-  fireEvent.click(screen.getByRole('tab', { name: 'Setup' }));
-  const setup = within(screen.getByRole('tabpanel', { name: 'Setup' }));
-  expect(setup.getByText('Same for every Codex chat.')).toBeTruthy();
-  expect(setup.getByText('Budget reached')).toBeTruthy();
-  expect(setup.getByText('Ship the release')).toBeTruthy();
-  expect(setup.getByText('The engine enforces the budget.')).toBeTruthy();
-  const budget = setup.getByRole('meter', { name: 'Token budget' });
-  expect(budget.getAttribute('value')).toBe('64000');
-  expect(budget.getAttribute('max')).toBe('200000');
-  expect(setup.queryByRole('button', { name: 'Resume goal' })).toBeNull();
-});
-
-test.each([
-  ['the diff is unavailable', undefined],
-  [
-    'the diff contains only a rename',
-    [
-      'diff --git a/old.ts b/new.ts',
-      'similarity index 100%',
-      'rename from old.ts',
-      'rename to new.ts',
-    ].join('\n'),
-  ],
-] as const)('Details omits line totals when %s', (_reason, diff) => {
-  checkoutDiff = diff;
-  mount('conv', 'codex', true, ['new.ts']);
-  const running = within(screen.getByRole('region', { name: 'Now running' }));
-  expect(running.getByRole('button', { name: '1 changed file' })).toBeTruthy();
-});
-
 test('the Changes tab has no count when the checkout is clean', () => {
-  mount('conv', 'codex', true, []);
+  mount(true, 'details', true, []);
   const tabs = within(screen.getByRole('tablist', { name: 'Chat inspector' }));
   expect(tabs.getByRole('tab', { name: /^Changes$/ })).toBeTruthy();
 });
