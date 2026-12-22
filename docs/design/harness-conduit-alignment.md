@@ -183,7 +183,8 @@ Each adapter translates the result to its wire:
 | Muse | `allow_once` per stage | Station-held | `abort` | `abort` | yes (`feedback`) | [muse-serve-session.ts:3322-3390](../../src-server/providers/adapters/muse-serve-session.ts) |
 
 Every channel blocks the engine until Station answers. Only Claude's
-`PreToolUse` evaluator (5 s, then deny) and Muse (a 30-minute deadline,
+`PreToolUse` evaluator (5 s, then deny), its held-rule check (3 s for the
+engine to take the rules, then ask) and Muse (a 30-minute deadline,
 because the host never expires an approval) set timers. The others wait
 until a person answers, the turn is interrupted or the session stops. Then
 they answer `cancel` or its equivalent.

@@ -21,6 +21,7 @@ import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
 import type { ConfigLoader } from '../../domain/config-loader.js';
 import type { BedrockModelCatalog } from '../../providers/llm/bedrock-models.js';
 import { resolveBedrockRegion } from '../../providers/llm/bedrock-region.js';
+import { destructiveRefusalRecorder } from '../../security/destructive-refusal-record.js';
 import type { AgentPolicyService } from '../../services/agents/agent-policy-service.js';
 import { extractToolFilePath } from '../../services/agents/agent-policy-service.js';
 import type { ApprovalGuardianService } from '../../services/approvals/approval-guardian.js';
@@ -255,6 +256,9 @@ export function createAgentHooks(deps: AgentHooksDeps): IAgentHooks & {
     // git-hook locations are denied by path, as a best-effort early check.
     // This does not contain git hook execution (#4860).
     untrustedContentRead: (invocation) => untrustedContent.hasRead(invocation),
+    recordDestructiveRefusal: destructiveRefusalRecorder(() =>
+      deps.configLoader.getProjectHomeDir(),
+    ),
     logger: deps.logger,
   });
 

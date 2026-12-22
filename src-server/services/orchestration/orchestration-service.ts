@@ -273,6 +273,7 @@ import {
   SendTurnRefusedError,
   SessionStartRefusedError,
 } from '../../providers/adapter-shape.js';
+import { CLAUDE_WORKSPACE_RULES_MARK } from '../../providers/adapters/claude-workspace-rules.js';
 import type { Prerequisite } from '../../providers/provider-contracts.js';
 import { ProviderRefusalError } from '../../providers/provider-failure.js';
 import type { IProviderAdapterRegistry } from '../../providers/provider-interfaces.js';
@@ -14437,6 +14438,22 @@ export class OrchestrationService {
           // its `tool.started`), so the digest then covers their references.
           // The one definition (approvalContentBinding) is also what the
           // binding route serves to clients.
+          // #6861: a yes lets a repository's file allow tools from now on, in
+          // every session of that project. Like the question above, only an
+          // answer a person typed into one of Station's apps gives it: an
+          // agent with a shell can drive the CLI as the operator.
+          if (
+            contentRequest?.provider === 'claude' &&
+            contentRequest.payload?.[CLAUDE_WORKSPACE_RULES_MARK] === true &&
+            (command.decision === 'accept' ||
+              command.decision === 'acceptForSession') &&
+            (context?.personAnswer !== true ||
+              context.personTypedAnswer !== true)
+          )
+            throw new RequestEventGuardError(
+              'request_verification_unavailable',
+              'Only a person can approve a project’s Claude allow rules. Open this request in a Station app to answer it.',
+            );
           const contentStore = this.options.eventStore;
           const binding =
             contentRequest && contentStore

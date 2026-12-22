@@ -1890,6 +1890,44 @@ describe('AcpAdapter', () => {
       });
     });
 
+    test('#256: a home wipe the agent asks about is declined under full access', async () => {
+      const { adapter, processes } = createAdapter({
+        resolvePreToolPolicy: async () => sharedPolicy(['*']),
+      });
+      await adapter.startSession({
+        provider: 'acp',
+        threadId: 'acp-wipe',
+        cwd: '/tmp/project',
+        metadata: { connectionId: 'kiro' },
+        // Full access outside a sandbox is the operator's (`host`) start.
+        confinement: 'host',
+        modelOptions: { approvalMode: 'never' },
+        agent: { slug: 'engine-lab' },
+      });
+      const ask = (command: string) =>
+        processes[0]!.client.requestPermission({
+          sessionId: 'acp-session',
+          toolCall: {
+            toolCallId: command,
+            title: 'bash',
+            kind: 'execute',
+            name: 'bash',
+            rawInput: { command },
+          },
+          options: [
+            { optionId: 'allow-once', name: 'Allow', kind: 'allow_once' },
+            { optionId: 'reject-once', name: 'Reject', kind: 'reject_once' },
+          ],
+        } as never);
+      await expect(ask('sudo rm -rf ~')).resolves.toMatchObject({
+        outcome: { optionId: 'reject-once' },
+      });
+      await expect(ask('rm -rf ./build')).resolves.toMatchObject({
+        outcome: { optionId: 'allow-once' },
+      });
+      await adapter.stopAll();
+    });
+
     test('maps shared staged-policy allow/deny/defer without opening a second approval path', async () => {
       const evaluator = vi
         .fn()

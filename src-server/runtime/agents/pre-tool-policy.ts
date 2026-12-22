@@ -6,6 +6,10 @@ import {
 } from '@kontourai/station-shared/mcp-tool-selection';
 import { toolRequestChangesAuthority } from '@kontourai/station-shared/tool-request-preview';
 import { readMemoryPitfall } from '../../knowledge-store/memory-pitfall.js';
+import {
+  type DestructiveCommandVerdict,
+  destructiveCommandVerdict,
+} from '../../security/destructive-commands.js';
 import { managedCeilingRefuses } from '../../security/managed-approval-ceiling.js';
 import type { AgentPolicyService } from '../../services/agents/agent-policy-service.js';
 import type { ApprovalGuardianService } from '../../services/approvals/approval-guardian.js';
@@ -48,7 +52,8 @@ type ToolDenialReason =
   | 'project_tool_policy'
   | 'untrusted_content_denied'
   | 'untrusted_persistence_protection'
-  | 'pull_request_watch_refusal';
+  | 'pull_request_watch_refusal'
+  | 'destructive_command';
 
 /**
  * `defer` means "Station's policy is not deciding this call; the engine's own
@@ -85,7 +90,15 @@ export type PreToolPolicyDecision =
       /** A change is still being applied: the text says to retry. */
       generationSettling?: true;
     }
-  | { behavior: 'ask'; required?: true; guardianReason?: string }
+  | {
+      behavior: 'ask';
+      required?: true;
+      guardianReason?: string;
+      /** Station's own words for why this call asks. */
+      reason?: string;
+      /** The answer is for this call alone: no session grant covers it. */
+      singleCall?: true;
+    }
   | { behavior: 'defer' };
 
 /**
@@ -111,6 +124,8 @@ export type StagedPreToolPolicyEvaluator = (
      * an untrusted-content ask is not raised. Refusals still apply.
      */
     fullAccess?: boolean;
+    /** The folder a shell command starts in, where the engine reports one. */
+    cwd?: string;
     /**
      * An operator-signed Autopilot grant is active for this session or its
      * ancestor conversation tree. Hard security denies still run first;
@@ -196,6 +211,15 @@ interface StagedPreToolPolicyDeps {
    * Evaluated live after all hard security denies.
    */
   autopilotActive?: (invocation: InvocationContext) => boolean;
+  /**
+   * #256: keeps a refused destructive command where the operator can read it
+   * (the security audit log). The refusal stands whether or not it is kept.
+   */
+  recordDestructiveRefusal?: (refusal: {
+    verdict: DestructiveCommandVerdict;
+    tool: ToolCallContext;
+    invocation: InvocationContext;
+  }) => void;
   logger: {
     warn(message: string, meta?: Record<string, unknown>): void;
     info(message: string, meta?: Record<string, unknown>): void;
@@ -323,6 +347,19 @@ function unattendedGrantDenialPredicate(
   }
 }
 
+/** Station refuses this in every approval mode; no answer allows it. */
+export function destructiveRefusalPredicate(
+  verdict: DestructiveCommandVerdict,
+): string {
+  return `was refused: it ${verdict.why}. Station refuses this in every approval mode. Name the exact folder to delete instead.`;
+}
+
+export function destructiveAskReason(
+  verdict: DestructiveCommandVerdict,
+): string {
+  return `This command ${verdict.why}.`;
+}
+
 /** Station's own half of a config-protection denial, always present. */
 const CONFIG_PROTECTION_PREDICATE =
   'was blocked by the config-protection policy.';
@@ -393,6 +430,27 @@ function nobodyPresent(
   return (
     invocation.delegation?.denyApprovals === true ||
     !options.hasInteractiveApproval
+  );
+}
+
+/**
+ * Whether a question about this call reaches a person. An external engine
+ * says nothing about it, so Station's record of who sent the turn decides; a
+ * delegated Session's requests reach its parent's person.
+ */
+function personIsPresent(
+  deps: StagedPreToolPolicyDeps,
+  invocation: InvocationContext,
+  options: Parameters<StagedPreToolPolicyEvaluator>[2],
+): boolean {
+  if (invocation.unattendedPrincipal) return false;
+  if (invocation.delegation) return !invocation.delegation.denyApprovals;
+  if (options.interaction === 'managed')
+    return options.hasInteractiveApproval === true;
+  return (
+    !deps.approvalGuardian ||
+    deps.approvalGuardian.readConversation(invocation.conversationId)
+      .currentTurnInteractive
   );
 }
 
@@ -558,6 +616,36 @@ export function createStagedPreToolPolicyEvaluator(
       delegationToolName: tool.toolName,
       configProtectionToolName: tool.toolName,
     };
+    // #256: first, so no mode, grant, guardian or Autopilot is asked about a
+    // command that wipes the filesystem root or the home folder.
+    const destructive = destructiveCommandVerdict(tool.toolArgs, {
+      ...(options.cwd ? { cwd: options.cwd } : {}),
+    });
+    if (destructive?.action === 'refuse') {
+      deps.logger.warn('Destructive command refused', {
+        toolName: tool.toolName,
+        agentSlug: invocation.agentSlug,
+        conversationId: invocation.conversationId,
+        rule: destructive.ruleId,
+      });
+      try {
+        deps.recordDestructiveRefusal?.({
+          verdict: destructive,
+          tool,
+          invocation,
+        });
+      } catch (error) {
+        deps.logger.warn('Destructive command refusal was not recorded', {
+          error: errorMessage(error),
+        });
+      }
+      return deny(
+        'destructive_command',
+        tool.toolName,
+        destructiveRefusalPredicate(destructive),
+      );
+    }
+
     const generation = deps.isCurrentRuntimeGeneration?.() ?? true;
     if (generation !== true) {
       deps.logger.warn('Stale agent generation blocked tool execution', {
@@ -714,6 +802,28 @@ export function createStagedPreToolPolicyEvaluator(
       );
     if (watchVerdict?.decision === 'ask')
       return requiredAsk(undefined, watchVerdict.predicate);
+
+    // #256: an irreversible cloud delete is a question for a person, unless
+    // the person chose not to be asked or nobody is there to answer.
+    if (
+      destructive?.action === 'ask' &&
+      !options.fullAccess &&
+      !(
+        !managedCeilingRefuses('never') &&
+        (options.autopilotActive === true ||
+          deps.autopilotActive?.(invocation) === true)
+      ) &&
+      personIsPresent(deps, invocation, options)
+    ) {
+      const decision = await requiredAsk();
+      return decision.behavior === 'ask'
+        ? {
+            ...decision,
+            reason: destructiveAskReason(destructive),
+            singleCall: true,
+          }
+        : decision;
+    }
 
     const persistence =
       deps.untrustedContentRead &&

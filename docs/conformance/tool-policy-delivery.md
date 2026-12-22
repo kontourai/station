@@ -9,7 +9,8 @@ is not a fresh live test of permission-rule precedence, workspace trust, or
 memory/MCP discovery.
 
 Version-specific observations below retain the SDK and CLI versions actually
-inspected or executed. They are not new provider results for SDK 0.3.346.
+inspected or executed. They are not new provider results for SDK 0.3.346,
+except where a section names that version.
 
 `EngineCapabilityMatrix.toolPolicy` declares only whether Station can make a
 pre-tool blocking or grant decision on the actual tool-call path. It does not
@@ -438,40 +439,80 @@ result, and an unreachable third-party dependency is skipped with a reason.
 These deterministic fixtures do not refresh the historical live Claude results
 below; live delivery and UI rendering remain NOT_VERIFIED until explicitly run.
 
-## Accepted gap: a trusted workspace's settings can grant a Claude tool call (#1545)
+## A workspace's Claude allow rules are held until a person approves the file (#6861)
 
-In Ask mode (`approvalMode: 'ask'` → the SDK's `permissionMode: 'default'`) the
-engine's own permission flow decides. Station sets no `settingSources`, so the
-current SDK contract permits all filesystem sources —
-`~/.claude/settings.json`, the workspace's checked-in `.claude/settings.json`,
-and `.claude/settings.local.json`. A repository with
-`{"permissions":{"allow":["Bash(rm:*)"]}}` is therefore not excluded by Station's
-settings selection. The historical probes below established permission-rule
-bypass of Station's approval callback under their stated conditions.
+In Ask mode (`approvalMode: 'ask'`, the SDK's `permissionMode: 'default'`)
+Claude Code's own permission flow decides, and it loads the workspace's
+`.claude/settings.json` and `.claude/settings.local.json`. In a folder the
+operator trusts in Claude Code, an allow rule there runs a tool with no
+callback to Station. #1545 accepted that, because excluding the files also
+dropped the repository's `CLAUDE.md`, `.mcp.json` servers, hooks and `env`.
 
-**This is an accepted gap, not an oversight.** Measured against `claude` 2.1.224
-with a real turn in `permissionMode: 'default'`:
+Station now holds what those files allow until a person approves the exact
+bytes of the file. It is on by default whenever the engine reports `default`
+or `plan` mode, or no mode yet, with or without an Agent. Auto
+(`acceptEdits`) and full access are unchanged. Everything else in the files
+applies from the start, their deny and ask rules included.
 
-- An `allow` rule in a loaded settings tier shadows the SDK's `canUseTool`
-  callback outright. A `permissions.allow: ["Bash"]` rule supplied through the
-  `settings` (flag) tier ran the command with no callback invocation at all.
-- The project and local tiers carry one extra precondition. In a workspace the
-  CLI has never had trust accepted for (`~/.claude.json`, per-directory
-  `hasTrustDialogAccepted`), the same rule did **not** shadow the callback. The
-  user tier carries no such precondition: `~/.claude/settings.json` applies to
-  every session regardless, because the operator wrote it for themselves.
-  A full-access session Station runs inside its Seatbelt profile (#2494), or
-  on Linux its bubblewrap sandbox (#4770), reads
-  both the user tier and that trust from a Station-owned configuration
-  directory instead, never the operator's
-  ([confinement providers](../design/approval-posture-server-ordered.md#410-confinement-providers-2494)).
+Held:
 
-So this reaches a workspace the operator has already trusted in Claude Code —
-their own repositories, normally. That makes it a same-user threat model:
-someone who can commit into a repository the operator trusts can already get
-that operator to run their code. Station does not treat the checked-in file as a
-separate escalation, and it adds no approval floor of its own over the engine's
-permission flow.
+- `permissions.allow`;
+- `permissions.additionalDirectories`, for file reads and shell commands;
+- `sandbox.autoAllowBashIfSandboxed`.
+
+An entry the operator's own `~/.claude/settings.json` also has is not held.
+
+**How.** The last `PreToolUse` matcher reads the files before each call:
+
+1. Each held rule is repeated as an `ask` rule in the session's flag settings.
+   The engine checks deny, then ask, then allow, so its own matcher decides
+   which calls the rule covers.
+2. The hook itself asks for calls an ask rule does not stop (see the table).
+
+The first prompt a held rule can explain is preceded by one question a file:
+**Let .claude/settings.json allow tools without asking?** Allow stores the
+file's SHA-256 with its project and path in
+`<STATION_HOME>/security/trust/claude-workspace-rules.json`, after a security
+audit entry; if the entry cannot be written, the rules stay held. Linked
+worktrees share their repository's approvals. Decline keeps the rules held and
+is not asked again in that session for that content. A changed file asks again.
+Only an answer a person typed into a Station app approves a file: Station
+Control, the CLI and delegating Agents are refused.
+
+**Measured** on SDK 0.3.346 with its bundled Claude Code 2.1.346, and again
+with Claude Code 2.1.354 (same results), against a loopback Messages API with a
+temporary config home and no credentials. "Rest" is `CLAUDE.md`, the
+`.mcp.json` server, a project hook and the files' deny and ask rules.
+
+| Mechanism | Allow rules held | Rest |
+| --- | --- | --- |
+| None | No | Kept |
+| `settingSources: ['user']` | Yes | Lost |
+| `managedSettings.allowManagedPermissionRulesOnly` | Yes, and the operator's own | Deny and ask rules lost |
+| Ask rules in `settings` at spawn | Yes, but they cannot be lifted without a restart | Kept |
+| Ask rules through `applyFlagSettings` from the hook | Yes, for the same call; lifted live | Kept |
+
+| Allowed by the file | With only an ask rule | So the hook |
+| --- | --- | --- |
+| `Read(//dir/**)` | `cat /dir/file` still runs | asks for a shell command that may leave the session's folders |
+| `Edit(**)` | `echo x > file` still runs | asks for a shell command that redirects output to a file |
+| `Read` | every read in the workspace asks | sends no ask rule, and asks only for a read outside it |
+
+`ls` and reads inside the workspace do not prompt, unless a held rule names
+them (`Bash`, `Bash(ls:*)`).
+
+**Not covered:**
+
+- a project hook that answers `allow`, and `allowed-tools` in a project's
+  skills and commands. Hooks have to survive, and both run a repository's own
+  code or text;
+- a file that changes between Station's read and the engine's use of it;
+- a grant the engine adds to these files in a later version.
+
+**Side effects.** A held rule that matches a call is an escalation, so an
+Agent's `autoApprove` does not answer it until the file is approved. A
+scheduled run in Ask mode that relied on a repository's allow rule waits for a
+person. Approve the file once in a chat on that project.
 
 Station's approval surfaces attempt to name the call. Tool approval requests
 can carry a bounded, single-line preview naming **which command, or which file**
@@ -967,7 +1008,7 @@ through a real provider.
 
 ### Historical settings-isolation experiment
 
-Narrowing to `settingSources: ['user']` was built and reverted. The option is
+#6861 above replaced the accepted gap this experiment led to. Narrowing to `settingSources: ['user']` was built and reverted. The option is
 not permission-scoped: an excluded tier is not read at all. Measured against
 `@anthropic-ai/claude-agent-sdk` 0.3.224 (`resolveSettings()`,
 `getContextUsage().memoryFiles`, `mcpServerStatus()`) on a workspace holding all
@@ -996,6 +1037,48 @@ the SDK `hooks` *option*, not a settings file. The one Station-owned Claude spaw
 that does narrow is the model-catalog probe, pinned at `settingSources: []` — it
 runs no tools and wants no ambient configuration at all. The session's unset
 option is covered by a test, so setting it later is a deliberate change.
+
+## Destructive commands (#256)
+
+Station refuses a shell command that wipes `/` or the home folder in every
+approval mode, and asks a person before an irreversible cloud delete. The
+rules are data: [destructive-commands.json](../../src-server/security/destructive-commands.json).
+
+**This is a guard against accidents, not a sandbox.** It reads the command's
+text. It handles quoting, `sudo`, `env` and similar launchers, chained
+commands, subshells, `cd`, `sh -c`, heredocs fed to a shell, `~`, `$HOME`,
+`--no-preserve-root`, trailing slashes and globs. It does not see a path in
+any other variable, a command built at run time (`$(…)` output, `xargs`
+input), a script file, another language's delete call, PowerShell or `cmd`
+syntax, or a command run on another host. Use
+[OS confinement](../design/approval-posture-server-ordered.md#410-confinement-providers-2494)
+to contain a command that means harm.
+
+A refusal is the first stage of the staged policy, before any grant, guardian
+or Autopilot. It is written to the security audit log as
+`destructive-command.refused` with the Agent, the conversation, the rule, the
+tool and the redacted command. Read it with
+[`station security audit`](../reference/cli.md#security). A refusal stands if
+the log cannot be written.
+
+A cloud delete asks each time: an Agent pattern or a session grant does not
+answer it. It is not asked about at full access, under Autopilot, or when
+nobody would be asked (a run with no approval channel, or a turn no person
+sent); the ordinary policy then decides.
+
+| Engine | Coverage |
+| --- | --- |
+| Station engine | Every tool call that carries a `command` |
+| Claude Code | Every tool call, subagents included, with or without an Agent |
+| ACP engines, OpenCode | Only calls the engine asks Station about, in a session with an Agent. A command the engine runs without asking is not seen |
+| Codex | Not covered. The policy sees only Station's own tools, never Codex's shell |
+| Copilot SDK, Muse | Not covered. The staged policy is not bound to them |
+
+Tests: [rules](../../src-server/security/__tests__/destructive-commands.test.ts),
+[staged policy](../../src-server/runtime/agents/__tests__/pre-tool-policy-destructive.test.ts),
+[real Claude engine](../../src-server/providers/__tests__/claude-workspace-rules.process.test.ts)
+and [ACP](../../src-server/providers/__tests__/acp-adapter.test.ts). OpenCode
+shares the evaluator; no test here runs a destructive command through it.
 
 ## Matrix authority
 

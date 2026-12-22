@@ -10273,8 +10273,10 @@ describe('ClaudeAdapter', () => {
           },
         },
         // #4828: every session marks the conversation on a native web read;
-        // with no Agent there is no PreToolUse policy.
+        // with no Agent the only PreToolUse matcher is the one that holds the
+        // workspace's allow rules and refuses destructive commands.
         hooks: {
+          PreToolUse: [{ timeout: 7, hooks: [expect.any(Function)] }],
           Stop: [{ hooks: [expect.any(Function)] }],
           PostToolUse: [{ hooks: [expect.any(Function)] }],
           PostToolUseFailure: [{ hooks: [expect.any(Function)] }],

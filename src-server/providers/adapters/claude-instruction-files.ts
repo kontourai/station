@@ -119,6 +119,14 @@ function choiceIn(settings: unknown): string | undefined {
  * followed, as the engine follows them.
  */
 function readBounded(path: string, max: number): string | undefined {
+  return readBoundedBytes(path, max)?.toString('utf8');
+}
+
+/** {@link readBounded} as the file's exact bytes. */
+export function readBoundedBytes(
+  path: string,
+  max: number,
+): Buffer | undefined {
   let fd: number;
   try {
     // O_NONBLOCK is absent on Windows, which has no FIFOs in the filesystem.
@@ -137,7 +145,7 @@ function readBounded(path: string, max: number): string | undefined {
       length += read;
     }
     if (length > max) throw new Error(`larger than ${max} bytes`);
-    return buffer.subarray(0, length).toString('utf8');
+    return buffer.subarray(0, length);
   } finally {
     closeSync(fd);
   }

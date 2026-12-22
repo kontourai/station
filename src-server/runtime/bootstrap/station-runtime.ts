@@ -530,6 +530,7 @@ import {
 } from '../../routes/chat/chat-title-generation.js';
 import type { AccountSharingRuntimeState } from '../../routes/system/account-sharing-routes.js';
 import { getCachedUser } from '../../routes/system/auth.js';
+import { destructiveRefusalRecorder } from '../../security/destructive-refusal-record.js';
 import { SecurityAuditLog } from '../../security/security-audit-log.js';
 import { runAsStationServer } from '../../security/station-server-scope.js';
 import type { BrowserService } from '../../services/browser/browser-service.js';
@@ -1027,6 +1028,7 @@ export class StationRuntime {
     );
   };
   private claudeAdapter = new ClaudeAdapter({
+    stationHome: () => this.configLoader.getProjectHomeDir(),
     isCoordinatorSession: (threadId) =>
       this.isClaudeCoordinatorSession(threadId),
     resolveCoordinatorStationControl: async (threadId) =>
@@ -2014,6 +2016,9 @@ export class StationRuntime {
       ...externalUntrustedContentStages({
         loadIntegration: (id) => this.configLoader.loadIntegration(id),
       }),
+      recordDestructiveRefusal: destructiveRefusalRecorder(() =>
+        this.configLoader.getProjectHomeDir(),
+      ),
       logger: this.logger,
     });
   }

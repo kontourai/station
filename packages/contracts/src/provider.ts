@@ -669,9 +669,9 @@ export function modelLaunchTelemetryAttributes(
  *   allow. NOT "asks every time": each engine keeps its own allow list and
  *   read-only classifier underneath this mode, so some calls run without a
  *   Station approval request. For Claude that list includes the operator's
- *   `~/.claude/settings.json` AND a trusted workspace's checked-in
- *   `.claude/settings.json` — an accepted gap with a same-user threat model
- *   (#1545, and the `settingSources` comment in claude-adapter.ts).
+ *   `~/.claude/settings.json`. Allow rules in a workspace's own
+ *   `.claude/settings.json` and `settings.local.json` are held until a person
+ *   approves that exact file (#6861, claude-workspace-rules.ts).
  * - `auto` — run some actions automatically; the exact boundary is
  *   provider-specific (see each adapter's mapping — e.g. Codex asks at its
  *   own discretion within a workspace-scoped sandbox, Claude auto-accepts

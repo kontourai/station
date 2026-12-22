@@ -1330,6 +1330,14 @@ one-call accept, never a wider grant. A prefix containing `*` or `"` is
 not offered. The inbox offers it as the
 `acceptForSessionRule` action.
 
+A Claude request whose payload carries `claudeWorkspaceRules: true` asks
+whether a project's settings file may allow tools without asking
+([held allow rules](../conformance/tool-policy-delivery.md#a-workspaces-claude-allow-rules-are-held-until-a-person-approves-the-file-6861)).
+Only an answer a person typed into a Station app can accept it; any other
+`accept` is refused with `request_verification_unavailable` and the request
+stays open. It offers no session grant, and any caller that may answer the
+Session can decline it.
+
 `sessionGrantScope: 'all'` ("Allow everything for this session") widens an
 `acceptForSession` answer to every later request in that Session that a
 grant may answer. It is for a Session that cannot run at full access, such
