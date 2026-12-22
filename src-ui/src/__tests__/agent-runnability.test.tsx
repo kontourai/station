@@ -221,7 +221,6 @@ describe('agentRunnability', () => {
         reason: NOT_SET_UP.unavailableReason,
       });
   });
-  });
 
   test('the enable signal is passed through, never inferred from prose', () => {
     expect(agentRunnability(NOT_SET_UP)).toMatchObject({
