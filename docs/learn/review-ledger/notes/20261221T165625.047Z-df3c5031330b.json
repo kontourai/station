@@ -1,0 +1,7 @@
+{
+  "revision": "e5aca72f01c43b5f6321633284a8fe4c8efbd016",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"ChatMessageList changed only its renderReasoning callback; no setting was added or retired (show reasoning was already retired), so the settings claims stand.","inputs":["docs/user/settings.md","src-ui/src/components/chat/ChatMessageList.tsx"]}
+  ]
+}

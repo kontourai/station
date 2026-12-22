@@ -375,9 +375,7 @@ test.describe
       await operator.goto(
         `${live.ui}/tasks/${encodeURIComponent(sharedTask.id)}`,
       );
-      await operator
-        .getByRole('tab', { name: 'Conversation', exact: true })
-        .click();
+      await operator.getByRole('tab', { name: 'Chat', exact: true }).click();
       await operator
         .getByRole('textbox', { name: 'Message the Task' })
         .fill(messageMarker);
@@ -1246,9 +1244,7 @@ test.describe
             exact: true,
           }),
         ).toBeFocused();
-        await operator
-          .getByRole('tab', { name: 'Conversation', exact: true })
-          .click();
+        await operator.getByRole('tab', { name: 'Chat', exact: true }).click();
         await expect(
           operator.getByText('Friday at 10 works for support.', {
             exact: true,
@@ -1429,9 +1425,7 @@ test.describe
         await expect(replyBox).toHaveValue('I can cover the new time.');
         await capture('viewer-updated-brief.png', viewer);
         await replyBox.fill('');
-        await operator
-          .getByRole('tab', { name: 'Conversation', exact: true })
-          .click();
+        await operator.getByRole('tab', { name: 'Chat', exact: true }).click();
 
         const guestRead = (path: string) =>
           guest.evaluate(async (requestPath) => {
@@ -1540,7 +1534,7 @@ test.describe
           .getByRole('button', { name: 'Revoke sharing', exact: true })
           .click();
         await expect(
-          operator.getByText('Task sharing revoked.', { exact: true }),
+          sharing.getByText('Not shared with Project viewers', { exact: true }),
         ).toBeVisible();
         const expectAccessLost = async (page: Page) => {
           await expect(

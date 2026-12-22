@@ -389,8 +389,11 @@ PostgreSQL/TCP/fsync, native or full query/UI qualification. The saved-view/Insi
 
 ### Save and open personal Insights views
 
-Open **Personal views** in the existing Insights surface (also embedded in
-Profile). Choose enrolled sources, UTC dates/period, grouping and a reported or
+In **Usage & insights**, open **Diagnostics** and choose **Personal views**.
+With the account preview off, open **Diagnostics** in **Profile**.
+If you edit a personal view and switch tabs or close Diagnostics, choose
+**Cancel** to keep editing or **Discard** to leave without saving.
+Choose enrolled sources, UTC dates/period, grouping and a reported or
 estimated usage measure. Provider/model/account filters use receipt attribution;
 project and engine filters remain unsupported. Apply changes before reading the
 new results. Save creates an owned definition; Update uses its current revision.
@@ -1221,13 +1224,15 @@ for capture provenance, current-authority checks and measurement limits.
 
 ### Usage with children
 
-The conversation statistics dialog shows **Usage with children**: one total
-for the conversation and everything that ran under it, and a breakdown (own
-turns, then each subagent and delegated task, nested) with tokens, cost, tool
-uses and duration. Each child says in words whether the total counts it. The
-read is the [conversation usage tree](../reference/session-api.md#conversation-usage-tree-get-conversationsconversationidusage-tree),
-and the per-engine rules live in
-[the tree fold](../../packages/shared/src/thread-usage-tree.ts):
+**Usage with children** shows input and output tokens alongside cost.
+**Partial** means some usage is missing. The reason stays visible when
+**Breakdown** is closed. Expand it to see this chat, its subagents and
+delegated tasks, with each task’s figures and whether they count toward
+the total. A measured zero stays visible. If the only cost is an estimate
+and you turn off **Show estimated costs**, the total says **Estimates hidden**.
+
+Station reads the [conversation usage tree](../reference/session-api.md#conversation-usage-tree-get-conversationsconversationidusage-tree)
+and applies [these counting rules](../../packages/shared/src/thread-usage-tree.ts).
 
 | Child | Tokens | Cost | Evidence |
 | --- | --- | --- | --- |
@@ -1238,14 +1243,11 @@ and the per-engine rules live in
 | Muse workflow subagent | Added | Not counted | In the recorded `muse serve` captures the session's cumulative figures exclude the child's usage |
 | Any other engine | Not counted | Not counted | Undeclared; never guessed |
 
-"Not counted" makes the total partial, and the dialog lists why. A subagent's
-own figure is still shown in the breakdown. The token total is input + output
-only, unlike the dialog's own "Total", which adds cache where that is backed;
-the breakdown says whether its input figures exclude cached input, says so when
-that isn't established for an engine, and says the sum mixes measures only when
-two engines are declared to count cached input differently. Costs in different
-currencies, and estimates under different price snapshots, are listed side by
-side and not added together. The tree covers sessions on this Station only.
+A child’s own figures remain visible even when excluded. The token total
+sums input and output. The breakdown says when cached input is excluded,
+when its treatment is unknown and when engines count it differently.
+Station lists currencies and estimates from different price snapshots
+separately. The tree covers sessions on this Station only.
 
 Delegated tasks are found through an indexed projection of parent mentions
 in `session.started` and later `session.configured` events: delegation context,

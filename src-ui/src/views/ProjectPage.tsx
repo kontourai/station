@@ -1,4 +1,6 @@
 import type { MemberProjectView } from '@kontourai/station-contracts/project';
+import { WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-coding-panels';
+import { parseWorkspacePaneInstance } from '@kontourai/station-contracts/workspace-pane';
 import type { WorkspacePaneAvailabilityAction } from '@kontourai/station-contracts/workspace-pane-availability';
 import {
   useKnowledgeDocsQuery,
@@ -18,10 +20,16 @@ import {
   type ProjectConfig,
   useScopedProjectPageViewQuery,
 } from '../contexts/ProjectsContext';
+import { useRegionModelOptional } from '../contexts/RegionModelContext';
+import {
+  describeOpenInRegionRefusal,
+  openInRegion,
+} from '../contexts/useOpenInRegion';
 import { useForegroundProject } from '../hooks/projectForeground';
 import { useGitStatus } from '../hooks/useGitStatus';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
+import { deviceSettingsStore } from '../lib/device-settings-store';
 import { settledHeight, useSettledHeightRef } from '../lib/settled-height';
 import { errorText } from '../utils/errorText';
 import { describeStationFailure } from '../utils/stationFailure';
@@ -121,7 +129,8 @@ function ProjectOperatorPage({
     ReturnType<typeof useScopedProjectPageViewQuery>['requestScope']
   >;
 }) {
-  const { setLayout, navigate } = useNavigation();
+  const { navigate } = useNavigation();
+  const regionModel = useRegionModelOptional();
   useForegroundProject(project.id);
   const { destination, room, openRoom, openThread, leaveRoom } =
     useProjectDestination(slug);
@@ -179,17 +188,20 @@ function ProjectOperatorPage({
   const paneCatalog = useResolvedWorkspacePaneCatalog(slug);
 
   const [showAddPane, setShowAddPane] = useState(false);
-  const [layoutOpenBlocked, setLayoutOpenBlocked] = useState(false);
+  const [paneNotice, setPaneNotice] = useState<string>();
+  function closePicker() {
+    setShowAddPane(false);
+    setPaneNotice(undefined);
+  }
   function openPane(entry: WorkspacePaneAvailabilityCatalogEntry) {
-    if (!entry.instance) return;
+    if (!entry.instance || !requestScope.isCurrent()) return;
     const requiresLayout = workspacePaneRequiresLayoutIdentity(
       entry.descriptor,
     );
     if (requiresLayout && layoutOpenNotice) {
-      setLayoutOpenBlocked(true);
+      setPaneNotice('layouts');
       return;
     }
-    setShowAddPane(false);
     // Every renderer in today's closed `requiresLayout` set reads Coding
     // layout configuration, so Coding is the intentional host capability.
     // Making this generic requires a versioned descriptor field naming its
@@ -204,26 +216,58 @@ function ProjectOperatorPage({
       entry.instance,
       hostingLayout?.slug,
     );
-    if (!directRoute) {
-      // Layout-bound panes cannot manufacture workspace identity. Start the
-      // existing layout creation flow instead of advertising a route that is
-      // guaranteed to reject the user on its next screen.
-      setLayoutOpenBlocked(true);
+    if (directRoute) {
+      // The URL already selects its layout. Going via setLayout first puts
+      // the retired Coding route between the picker and the pane in history.
+      closePicker();
+      navigate(directRoute);
       return;
     }
-    if (hostingLayout && requiresLayout) {
-      setLayout(slug, hostingLayout.slug);
+    // Only the built-in Files pane can also browse this Project directly.
+    // Keep layout-bound URLs strict and never create or reveal a layout here.
+    if (
+      entry.descriptor.id !== WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID
+    ) {
+      setPaneNotice('This pane needs an existing Coding layout.');
+      return;
     }
-    navigate(directRoute);
+    if (!project.workingDirectory?.trim()) {
+      setPaneNotice(
+        'Choose a folder in Project settings, then try Files again.',
+      );
+      return;
+    }
+    const instance = parseWorkspacePaneInstance(entry.instance);
+    const dockProject = deviceSettingsStore.get('chatDockProjectSlug');
+    if (
+      !regionModel ||
+      project.slug !== slug ||
+      (dockProject && dockProject !== slug) ||
+      instance?.boundContext?.projectId !== project.id ||
+      instance.boundContext.layoutId ||
+      instance.descriptorId !== entry.descriptor.id
+    ) {
+      setPaneNotice('Reopen this Project and try Files again.');
+      return;
+    }
+    const outcome = openInRegion(regionModel, instance);
+    if (!outcome.ok) {
+      setPaneNotice(describeOpenInRegionRefusal(outcome.reason));
+      return;
+    }
+    closePicker();
   }
 
   function canExecutePaneAction(
-    _entry: WorkspacePaneAvailabilityCatalogEntry,
+    entry: WorkspacePaneAvailabilityCatalogEntry,
     action: WorkspacePaneAvailabilityAction,
   ) {
     return (
       action.code === 'retry-availability-check' ||
-      action.code === 'enable-distribution'
+      action.code === 'enable-distribution' ||
+      (action.code === 'select-workspace' &&
+        entry.descriptor.id ===
+          WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID)
     );
   }
 
@@ -231,6 +275,13 @@ function ProjectOperatorPage({
     _entry: WorkspacePaneAvailabilityCatalogEntry,
     action: WorkspacePaneAvailabilityAction,
   ): string {
+    if (!requestScope.isCurrent() || project.slug !== slug)
+      return 'Reopen this Project to continue.';
+    if (action.code === 'select-workspace') {
+      closePicker();
+      navigate(`/projects/${encodeURIComponent(slug)}/settings`);
+      return 'Choose a working directory for this Project.';
+    }
     if (action.code === 'retry-availability-check') {
       void paneCatalog.refetch();
       return 'Checking the current pane availability.';
@@ -386,6 +437,11 @@ function ProjectOperatorPage({
                     />
                   ) : (
                     <ProjectKnowledgeSection
+                      key={JSON.stringify([
+                        requestScope.apiBase,
+                        requestScope.authorityKey,
+                        project.id,
+                      ])}
                       slug={slug}
                       projectId={project.id}
                       projectWorkingDirectory={project.workingDirectory}
@@ -404,7 +460,7 @@ function ProjectOperatorPage({
           {extensionAccess.dialog}
           <ProjectWorkspacePaneModal
             show={showAddPane}
-            notice={layoutOpenBlocked ? layoutOpenNotice : undefined}
+            notice={paneNotice === 'layouts' ? layoutOpenNotice : paneNotice}
             entries={paneCatalog.entries}
             loading={paneCatalog.isLoading}
             error={paneCatalog.isError}
@@ -423,7 +479,7 @@ function ProjectOperatorPage({
             onAction={handlePaneAction}
             canExecuteAction={canExecutePaneAction}
             onReviewExtensions={extensionAccess.review}
-            onClose={() => setShowAddPane(false)}
+            onClose={closePicker}
           />
         </div>
       </div>

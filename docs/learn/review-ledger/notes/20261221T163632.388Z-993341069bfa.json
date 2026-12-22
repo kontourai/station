@@ -1,0 +1,9 @@
+{
+  "revision": "53cedbaef17ced421be7fee999b9f1fac90f2cec",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Compared the Agents pane placement and Getting started child work guidance with the shared provider selector. The badge still includes running subagents bound by this Station and those reported by this Session. Each child key is considered once. Station partitions, placement, history limits, child controls and Stop authority stay unchanged.","inputs":["src-ui/src/contexts/background-tasks-store.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the Agents pane placement and Getting started child work guidance with the shared provider selector. The badge still includes running subagents bound by this Station and those reported by this Session. Each child key is considered once. Station partitions, placement, history limits, child controls and Stop authority stay unchanged.","inputs":["src-ui/src/contexts/background-tasks-store.ts"]}
+  ]
+}

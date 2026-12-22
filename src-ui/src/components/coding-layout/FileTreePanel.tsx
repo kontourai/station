@@ -5,6 +5,7 @@ import {
   useDeleteCodingFileMutation,
   useRenameCodingFileMutation,
 } from '@kontourai/station-sdk';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import { previewProjectWorkspaceFile } from '@kontourai/station-sdk/workspace-file-preview';
 import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
@@ -35,6 +36,17 @@ import { Empty, ErrorState, SkeletonList } from '../state';
 import { filterTree } from './fileTreeFilter';
 
 const EMPTY_TREE: FileEntry[] = [];
+
+function fileMutationMessage(error: Error | null) {
+  if (!error) return null;
+  if (
+    error instanceof StationHttpError &&
+    error.status === 409 &&
+    error.code === 'file-exists'
+  )
+    return 'That name is already in use. Choose another name.';
+  return describeStationFailure(error).body;
+}
 
 /** Parent directory of a workspace-relative path ('' for a top-level entry). */
 function parentDir(path: string): string {
@@ -232,11 +244,7 @@ export function FileTreePanel({
   const loadError = queryError ? describeStationFailure(queryError).body : null;
   const opError =
     actionError ??
-    ([createMut.error, renameMut.error, deleteMut.error].find(Boolean)
-      ? describeStationFailure(
-          createMut.error ?? renameMut.error ?? deleteMut.error,
-        ).body
-      : null);
+    fileMutationMessage(createMut.error ?? renameMut.error ?? deleteMut.error);
 
   const openMenu = useCallback(
     (entry: FileEntry | null, at: ContextMenuPoint, origin: HTMLElement) =>
@@ -377,8 +385,16 @@ export function FileTreePanel({
     return entry.type === 'directory' ? entry.path : parentDir(entry.path);
   };
 
+  const clearWriteErrors = () => {
+    setActionError(null);
+    for (const mutation of [createMut, renameMut, deleteMut]) {
+      if (mutation.error) mutation.reset();
+    }
+  };
+
   const confirmPrompt = (name: string) => {
     if (!prompt) return;
+    clearWriteErrors();
     const { mode, entry } = prompt;
     if (mode === 'rename' && entry) {
       const base = parentDir(entry.path);
@@ -452,7 +468,11 @@ export function FileTreePanel({
         </div>
       )}
 
-      {opError && <div className="file-tree-panel__error">{opError}</div>}
+      {opError && (
+        <div role="status" className="file-tree-panel__error">
+          {opError}
+        </div>
+      )}
 
       <section
         className="file-tree-panel__scroll"
@@ -599,6 +619,7 @@ export function FileTreePanel({
         confirmLabel="Delete"
         variant="danger"
         onConfirm={() => {
+          clearWriteErrors();
           if (deleteTarget) deleteMut.mutate({ target: deleteTarget.path });
           setDeleteTarget(null);
         }}
