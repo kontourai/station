@@ -197,7 +197,7 @@ export function HomeStartComposer({
   lede,
   projectSlug,
   projectPrompt,
-  projectFocus,
+  projectInputRef,
   onShapeTask,
   renderProjectLayout,
 }: {
@@ -215,7 +215,7 @@ export function HomeStartComposer({
   /** A Project page fixes its context without rebinding Home or the dock. */
   projectSlug?: string;
   projectPrompt?: string;
-  projectFocus?: number;
+  projectInputRef?: React.RefObject<HTMLTextAreaElement | null>;
   onShapeTask?: (prompt: string) => void;
   renderProjectLayout?: (
     composer: React.ReactNode,
@@ -382,14 +382,8 @@ export function HomeStartComposer({
     draftStore.snapshot,
   );
   const [heldAnnouncement, setHeldAnnouncement] = useState('');
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  useEffect(() => {
-    if (projectFocus === undefined) return;
-    const frame = requestAnimationFrame(() =>
-      textareaRef.current?.focus({ preventScroll: true }),
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [projectFocus]);
+  const homeInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const textareaRef = projectInputRef ?? homeInputRef;
   /** What happened to a draft sent to the dock, in a sentence. */
   const [notice, setNotice] = useState<{
     text: string;

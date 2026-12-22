@@ -1,0 +1,27 @@
+{
+  "revision": "8f1721154f4d6f369b1aa125e22c49ecad280dbc",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked CodingFileBrowserPane and transientPaneForOpener. A docked tree reads its own Project selection after remount. Direct routes keep their layout and the stack still owns its preview.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Corrected the distinction between remounting the docked tree on Up and keeping a direct tree mounted. The selected file comes from a transient relation on the verified Station.","inputs":["docs/design/placement.md"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The restored row is local selection only. It neither creates a delegation attempt nor replays a session.","inputs":["docs/guides/delegation-attempt-claims.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The tree reads a relation scoped to the verified Station. Its path is not copied between Stations or included in handoff receipts.","inputs":["docs/guides/home-transfer-controller.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"The remount regression runs with the existing renderer tests. Runner selection, proof scope and host slots stay unchanged.","inputs":["docs/guides/private-runner-partition.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"The row assertion checks a component receiving a related path. The separate live check must still exercise Up, consistent with the guide’s caller evidence requirements.","inputs":["docs/guides/product-law-authoring.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Selection restoration uses the current UI relation context. No ownership moves across UI, SDK or contracts.","inputs":["docs/guides/repository-layout.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the registry diff against the Work Board registration and frame. Only the Files renderer reads the relation and this grants no pin or Board access.","inputs":["docs/guides/work-board-security.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"The existing Project file is highlighted without packaging or unpacking a workspace or running Git.","inputs":["docs/guides/workspace-packages.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed UX-05 remount and INT-04 return requirements against the renderer regression. Project, thread and retained layout exclusions stay distinct.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Documented Up to Files when the preview takes the place of the tree, and Hide when it opens alongside the tree. Checked the controls in both rendered layouts.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

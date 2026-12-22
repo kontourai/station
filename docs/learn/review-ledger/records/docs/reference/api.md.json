@@ -876,6 +876,8 @@
 
     "src-server/services/knowledge/source-graph.ts",
 
+    "src-server/routes/knowledge/__tests__/knowledge-document-import.routes.test.ts",
+
     "src-server/services/projects/project-lifecycle-service.ts",
 
     "src-server/services/projects/__tests__/project-lifecycle-service.test.ts",

@@ -110,9 +110,13 @@ test('renders excerpts and decisions, navigates stops, and sends rewrite through
   ).toBeTruthy();
   expect(screen.getByText('Judge compatibility.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  expect(
+  expect(document.activeElement).toBe(
     screen.getByRole('heading', { name: 'Mechanical files' }),
-  ).toBeTruthy();
+  );
+  expect(
+    screen.getByRole('button', { name: 'Next' }).hasAttribute('disabled'),
+  ).toBe(true);
+  expect(screen.queryByText(/continue in the review tab/i)).toBeNull();
   expect(screen.getByText('lock.json')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Rewrite guide' }));
   await waitFor(() => expect(remote.write).toHaveBeenCalledTimes(1));

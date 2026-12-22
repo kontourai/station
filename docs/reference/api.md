@@ -685,7 +685,10 @@ If a chat is still running at the deadline, Delete returns 409 and leaves the
 Project and schedules on hold. Retry once the chat stops. Station reads the
 Project's jobs before removing the exact revision it put on hold. A Resume,
 edit or replacement while chats stop or jobs are read returns 409 without
-deleting jobs or Library uploads. After removal, Station cleans up each listed job by its recorded ID.
+deleting jobs or Library uploads. After removal, Station attempts to clear
+the retired Library folder, remove each listed job by its recorded ID and
+end the Project's terminals. A Library cleanup failure does not skip the
+other steps. A folder that changed identity is left untouched.
 Deletion still succeeds if cleanup fails. Station logs the failure and
 holds any remaining jobs because their Project is missing.
 Shared members cannot preview or delete a Project. The request guard
@@ -1277,12 +1280,15 @@ existing indexes; it does not create missing imported records.
 publication is retried only with explicit `retryUncertain: true`. Previously
 confirmed records that disappear stay unavailable. Import and receipt recovery
 require current operator authority, including after asynchronous file locks.
+If the saved registration has been disconnected or replaced, observing the
+receipt or resuming the import with that registration returns 409.
 
 `GET /api/knowledge/roots/:rootId/document-imports/:requestId/originals/:index`
 downloads exact original bytes as a text attachment, with no-store and nosniff
 headers. It requires root read access and rechecks current registration/access
-before releasing the response. Original storage is retained after disconnect;
-the route refuses a replaced registration. None of these routes expose a host
+before releasing the response. Disconnect retains the original bytes. Their
+saved link returns 404, even after the same directory is registered again
+under the same root ID. None of these routes expose a host
 path or raw credential in errors. See [document import](../guides/knowledge.md#import-documents-from-your-computer).
 
 ## Experimental Project S3 sources

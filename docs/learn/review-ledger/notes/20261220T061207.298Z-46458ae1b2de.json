@@ -1,0 +1,9 @@
+{
+  "revision": "60b584d97d8c546b7b31687a5cc05ce06017c1b9",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Checked the saved import ID against the selected pointer and the cross-tab switch test. The full ID appears outside the truncated native picker, including when the source is gone. Set aside still removes only local recovery state.","inputs":["docs/guides/knowledge.md","src-ui/src/views/project-settings/ProjectDocumentImport.tsx","src-ui/src/views/project-settings/__tests__/ProjectDocumentImport.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the full recovery ID in ProjectDocumentImport. It comes from the selected browser pointer and adds no storage, requests or authority. Project source ownership remains unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/views/project-settings/ProjectDocumentImport.tsx"]}
+  ]
+}

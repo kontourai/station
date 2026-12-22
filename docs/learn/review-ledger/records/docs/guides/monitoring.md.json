@@ -202,7 +202,13 @@
 
     "src-ui/src/components/usage-stats/UsageViews.tsx",
 
-    "src-ui/src/components/usage-stats/OutsideEngineUsage.tsx"
+    "src-ui/src/components/usage-stats/OutsideEngineUsage.tsx",
+
+    "src-ui/src/pages/UsageExplorer.tsx",
+
+    "src-ui/src/components/monitoring/PersonalInsights.tsx",
+
+    "src-ui/src/components/monitoring/InsightsDashboard.tsx"
   ],
 
   "checks": [
