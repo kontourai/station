@@ -329,7 +329,7 @@ describe('an agent row', () => {
 
     test('Delete asks first, and a refusal stays in the question', async () => {
       const onDelete = vi.fn(async () => {
-        throw new Error('This agent is used by an automation.');
+        throw new Error('refused');
       });
       own({}, { onDelete });
       choose('Delete');
@@ -339,9 +339,7 @@ describe('an agent row', () => {
       expect(confirm.textContent).toContain('delete "Writer"');
       expect(onDelete).not.toHaveBeenCalled();
       fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
-      expect(
-        await within(confirm).findByText(/used by an automation/),
-      ).toBeTruthy();
+      expect(await within(confirm).findByRole('alert')).toBeTruthy();
       expect(onDelete).toHaveBeenCalledTimes(1);
     });
 

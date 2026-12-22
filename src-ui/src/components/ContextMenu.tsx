@@ -7,7 +7,6 @@ import {
 import { FOCUSABLE_SELECTOR } from '../utils/focusable';
 import { dangerLast } from './ActionOverflowMenu';
 import { AnchoredMenu } from './AnchoredMenu';
-import type { AnchoredMenuAction } from './AnchoredMenuActions';
 import './header/HeaderMenu.css';
 // The separator and danger-row rules are the overflow menu's; same family.
 import './ActionOverflowMenu.css';
@@ -164,23 +163,4 @@ export function useItemContextMenu({
       />
     ),
   };
-}
-
-/** The items of a row's `⋯` (`AnchoredMenuActions`), as rows of this menu. */
-export function contextMenuActions(
-  items: readonly AnchoredMenuAction[],
-  trigger: () => HTMLButtonElement | null | undefined,
-): ContextMenuAction[] {
-  return items.map((item, index) => ({
-    key: item.id,
-    label: item.label,
-    heading: item.group === items[index - 1]?.group ? undefined : item.group,
-    hint: item.hint,
-    disabled: item.disabled,
-    tone: item.danger ? 'danger' : undefined,
-    onSelect: () => {
-      const button = trigger();
-      if (button) item.onSelect(button);
-    },
-  }));
 }

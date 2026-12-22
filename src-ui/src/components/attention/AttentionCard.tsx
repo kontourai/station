@@ -71,7 +71,8 @@ import {
 import { sessionFailedIdentity } from '../../utils/sessionFailureFacts';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { StationToolLibraryProvider } from '../../views/agent-editor/ToolLibraryContext';
-import { contextMenuActions, useItemContextMenu } from '../ContextMenu';
+import { contextMenuActions } from '../AnchoredMenuActions';
+import { useItemContextMenu } from '../ContextMenu';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { Dialog } from '../Dialog';
 import { FlowGateDiagnostics } from '../flow/FlowGateDiagnostics';

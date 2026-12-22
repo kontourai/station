@@ -42,12 +42,12 @@ import { type WorkStatus, workStatusText } from '../../views/home/work-status';
 import {
   type AnchoredMenuAction,
   AnchoredMenuActions,
+  contextMenuActions,
 } from '../AnchoredMenuActions';
 import { Button } from '../Button';
 import {
   ContextMenu,
   type ContextMenuAction,
-  contextMenuActions,
   contextMenuAnchor,
 } from '../ContextMenu';
 import { LAST_MESSAGE_UNCONFIRMED_LABEL } from '../chat/deliveryLabels';
