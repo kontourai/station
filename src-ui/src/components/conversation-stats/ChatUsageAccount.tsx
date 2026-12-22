@@ -138,7 +138,7 @@ function SubscriptionUsage({
   const now = useCoarseNow(undefined, { enabled: usage.status === 'reported' });
   return (
     <section className="conversation-usage" aria-label="Account limits">
-      <h4>Account limits</h4>
+      <h4>{binding.name}</h4>
       {usage.status === 'restricted' ? (
         <p>{ACCOUNT_ADMIN_ONLY}</p>
       ) : usage.status === 'error' ? (

@@ -5961,10 +5961,24 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // the card's details, as the inspector's Details did.
   const blockDetails = (
     cardProps: SessionContextCardProps,
-  ): SessionContextCardProps => ({
-    ...cardProps,
-    details: { ...cardProps.details, ...previewDetails, runningWork },
-  });
+  ): SessionContextCardProps => {
+    const action = cardProps.workspace?.action;
+    return {
+      ...cardProps,
+      // Open in Coding leaves the chat; the dock's sheet closes first.
+      workspace: cardProps.workspace && {
+        ...cardProps.workspace,
+        action: action && {
+          ...action,
+          onSelect: () => {
+            setIsSessionContextSheetOpen(false);
+            action.onSelect();
+          },
+        },
+      },
+      details: { ...cardProps.details, ...previewDetails, runningWork },
+    };
+  };
   const detailsBlocks = (
     cardProps: SessionContextCardProps | null | undefined,
   ) =>

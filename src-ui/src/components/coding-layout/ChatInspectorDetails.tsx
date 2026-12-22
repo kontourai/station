@@ -322,6 +322,15 @@ function Running({
               </dt>
               <dd className="chat-inspector__folder">
                 <span>{project || checkout?.projectSlug}</span>
+                {details.workspace?.action && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={details.workspace.action.onSelect}
+                  >
+                    {details.workspace.action.label}
+                  </Button>
+                )}
                 {checkout && (
                   <ChatInspectorOpenIn
                     key={JSON.stringify([
