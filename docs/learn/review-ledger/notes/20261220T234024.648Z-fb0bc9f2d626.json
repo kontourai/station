@@ -1,0 +1,25 @@
+{
+  "revision": "a9d23024ee0409b30721f72a79d9deac82db8586",
+
+  "notes": [
+    {"path":"docs/reference/config.md","note":"Reviewed the operator grant screen, schema, matching rule and revoke route. Each target list is required in the form because an empty list cannot match a delegation. Retained the storage and API defaults. The documentation now points to Permissions and safety and explains the list inputs.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Autopilot row against the operator settings entry and chat posture control. Updated the destination to Permissions and safety. The workspace sandbox and policy limits continue to apply.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the architecture, engine consolidation and Settings references against the delegation grant owner. These edits describe the existing match rule and the Settings form. The runtime schema, engine handling and configuration store remain unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Checked the architecture, engine consolidation and Settings references against the delegation grant owner. These edits describe the existing match rule and the Settings form. The runtime schema, engine handling and configuration store remain unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the architecture, engine consolidation and Settings references against the delegation grant owner. These edits describe the existing match rule and the Settings form. The runtime schema, engine handling and configuration store remain unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reviewed the navigation correction against the linked preview catalog, campaign, Settings navigation, trust, desktop lifecycle, supervisor, shared task and efficiency references. This changes the Autopilot settings destination only. It leaves preview status, lifecycle, authority and chat delivery unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the navigation correction against the linked preview catalog, campaign, Settings navigation, trust, desktop lifecycle, supervisor, shared task and efficiency references. This changes the Autopilot settings destination only. It leaves preview status, lifecycle, authority and chat delivery unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the navigation correction against the linked preview catalog, campaign, Settings navigation, trust, desktop lifecycle, supervisor, shared task and efficiency references. This changes the Autopilot settings destination only. It leaves preview status, lifecycle, authority and chat delivery unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the confirmation and cancellation case against the composer design. A bounded all-chat approval requires confirmation, the remaining limits are described to assistive technology and cancellation sends no grant. The composer contract stays unchanged.","inputs":["src-ui/src/views/settings/__tests__/AutopilotGrantSettings.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed cross-Station isolation and high-risk child posture alongside validation, duplicate submission and revoke cases. Grant queries and mutations still use the current host authority. No new remote operations or transport capabilities are introduced.","inputs":["src-ui/src/views/settings/__tests__/DelegationGrantSettings.test.tsx"]}
+  ]
+}

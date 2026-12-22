@@ -1,0 +1,7 @@
+{
+  "revision": "114e50e7bf0b44d8676d85adf08265059e6f89ad",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Reviewed source pinning and the uncommitted Project exception. The fixture fixes line endings locally and lets Git write its filter configuration on Windows. Exact base content, the normal Git control and rejection of repository-defined filters stay covered. No change to the Session or Task contract.","inputs":["docs/design/isolated-agent-runs.md","src-server/services/projects/__tests__/worktree-provisioning-service.test.ts"]}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "revision": "0e4bc658c41383a7be88fc1012c7a81b7b5e9a07",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Checked that Fleet starts with its graph open and can collapse and reopen it. A past device connection, an address check and task permission have separate meanings.","inputs":["docs/guides/machine-relationships.md","src-ui/src/views/station/FleetMap.tsx","src-ui/src/views/station/__tests__/StationFleet.test.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the initial expanded state, check timestamp and peer software version against the same peer observation used by the card. Device routes show the last successful connection separately.","inputs":["src-ui/src/views/station/FleetMap.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the initial expanded state, check timestamp and peer software version against the same peer observation used by the card. Device routes show the last successful connection separately.","inputs":["src-ui/src/views/station/FleetMap.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the default open, collapse and reopen assertions. Changing the selected route removes the previous peer version and shows the device’s own last connection time.","inputs":["src-ui/src/views/station/__tests__/StationFleet.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the default open, collapse and reopen assertions. Changing the selected route removes the previous peer version and shows the device’s own last connection time.","inputs":["src-ui/src/views/station/__tests__/StationFleet.test.tsx"]}
+  ]
+}
