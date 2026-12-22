@@ -1023,7 +1023,31 @@ const saveRetry = () =>
     { name: 'Retry' },
   );
 
+const originalMatchMedia = Object.getOwnPropertyDescriptor(
+  window,
+  'matchMedia',
+);
+
+/** A device that matches every media query, for highlight scrolling. */
+function stubMatchMedia() {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }),
+  });
+}
+
 describe('settings catalog completeness', () => {
+  afterEach(() => {
+    if (originalMatchMedia)
+      Object.defineProperty(window, 'matchMedia', originalMatchMedia);
+    else Reflect.deleteProperty(window, 'matchMedia');
+  });
+
   beforeEach(() => {
     storagePreviewEnabled = false;
     projectSharingPreviewEnabled = false;
@@ -2674,10 +2698,7 @@ describe('settings catalog completeness', () => {
   });
 
   test('a row deep link focuses once and strips only highlight', async () => {
-    Object.defineProperty(window, 'matchMedia', {
-      configurable: true,
-      value: () => ({ matches: true }),
-    });
+    stubMatchMedia();
     Element.prototype.scrollIntoView = vi.fn();
     window.history.replaceState(
       {},
@@ -2794,10 +2815,7 @@ describe('settings catalog completeness', () => {
 
   test('the desktop-only update row deep-links and pulses when desktop', async () => {
     isDesktop = true;
-    Object.defineProperty(window, 'matchMedia', {
-      configurable: true,
-      value: () => ({ matches: true }),
-    });
+    stubMatchMedia();
     Element.prototype.scrollIntoView = vi.fn();
     window.history.replaceState(
       {},
@@ -2824,10 +2842,7 @@ describe('settings catalog completeness', () => {
 
   test('the tray update destinations land on their catalog highlights through the real navigation store', async () => {
     isDesktop = true;
-    Object.defineProperty(window, 'matchMedia', {
-      configurable: true,
-      value: () => ({ matches: true }),
-    });
+    stubMatchMedia();
     Element.prototype.scrollIntoView = vi.fn();
     const { trayNavigationTarget } = await import('../lib/trayNavigation');
     const { navigationStore } = await import('../contexts/navigation-store');

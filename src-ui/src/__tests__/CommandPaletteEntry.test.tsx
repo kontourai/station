@@ -25,7 +25,15 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 import {
   ChatWorkspacePreviewContext,
   DEFAULT_CHAT_WORKSPACE_PREVIEW,
@@ -224,6 +232,15 @@ const groupRows = (label: string) => {
       option.querySelector('.command-palette__option-label')?.textContent ?? '',
   );
 };
+
+// The palette and its search load on first open; warm both so the first
+// test's focus checks do not wait on a cold module import.
+beforeAll(async () => {
+  await Promise.all([
+    import('../components/CommandPalette'),
+    import('../components/search/WorkspaceSearchPalette'),
+  ]);
+});
 
 beforeEach(() => {
   isMobileMock = false;

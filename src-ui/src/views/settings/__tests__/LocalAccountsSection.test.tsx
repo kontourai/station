@@ -8,6 +8,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
@@ -228,14 +229,20 @@ test('a refused connection explains account-management access without exposing r
   );
   vi.stubGlobal('fetch', requests);
   mount();
-  await screen.findByText(/This device can’t manage accounts/);
-  expect(screen.getByRole('status').textContent).toContain(
+  // Project sharing, above the accounts, reports its own refusal.
+  const refusal = await screen.findByText(/This device can’t manage accounts/);
+  expect(refusal.getAttribute('role')).toBe('status');
+  expect(refusal.textContent).toContain(
     'Open Settings on the computer running Station',
   );
   expect(screen.queryByText('insufficient_scope')).toBeNull();
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Disable sign-in' })).toBeNull();
-  expect(requests).toHaveBeenCalledTimes(1);
+  expect(
+    requests.mock.calls.filter(([url]) =>
+      String(url).endsWith('/api/operator/accounts'),
+    ),
+  ).toHaveLength(1);
 });
 
 test('an operator can reveal setup from Accounts without enabling sign-in or sharing a Project', async () => {
@@ -338,7 +345,11 @@ test('the operator sees the sign-in choices advertised to members and can retry 
   });
   vi.stubGlobal('fetch', requests);
   mount();
-  const retry = await screen.findByRole('button', { name: 'Retry' });
+  // Project sharing, above, has a Retry of its own for its failed read.
+  const methodsFailure = (
+    await screen.findByText("Couldn't load sign-in methods")
+  ).closest('.error-state') as HTMLElement;
+  const retry = within(methodsFailure).getByRole('button', { name: 'Retry' });
   expect(screen.getByRole('button', { name: 'Disable sign-in' })).toBeTruthy();
   ready = true;
   fireEvent.click(retry);

@@ -5,6 +5,7 @@ import { chromium, type Page } from '@playwright/test';
 import { render } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { NavigationProvider } from '../contexts/NavigationContext';
 import NotificationDeliverySettings from '../views/settings/NotificationDeliverySettings';
 import { NotificationSoundSettings } from '../views/settings/NotificationSoundSettings';
 
@@ -44,7 +45,8 @@ async function checkSettingsFields(page: Page, width: number) {
       }),
     );
   expect(fields.filter((field) => field.checkbox)).toHaveLength(3);
-  expect(fields.filter((field) => !field.checkbox)).toHaveLength(16);
+  // Includes Show alerts, now offered on every Station.
+  expect(fields.filter((field) => !field.checkbox)).toHaveLength(17);
   if (width >= 600) return;
   for (const field of fields) {
     expect
@@ -57,24 +59,26 @@ async function checkSettingsFields(page: Page, width: number) {
 
 test('notification choices fit and Settings editors stay readable with full phone targets', async () => {
   const { container } = render(
-    <main className="settings" style={{ padding: 24 }}>
-      <section className="settings__section">
-        <div className="settings__field">
-          <input
-            className="editor-input"
-            type="text"
-            aria-label="Default model"
-          />
-          <textarea aria-label="Instructions" />
-          <input type="range" aria-label="Chat font size" />
-          <select className="editor-select" aria-label="Approval mode">
-            <option>Ask</option>
-          </select>
-        </div>
-        <NotificationDeliverySettings />
-        <NotificationSoundSettings />
-      </section>
-    </main>,
+    <NavigationProvider>
+      <main className="settings" style={{ padding: 24 }}>
+        <section className="settings__section">
+          <div className="settings__field">
+            <input
+              className="editor-input"
+              type="text"
+              aria-label="Default model"
+            />
+            <textarea aria-label="Instructions" />
+            <input type="range" aria-label="Chat font size" />
+            <select className="editor-select" aria-label="Approval mode">
+              <option>Ask</option>
+            </select>
+          </div>
+          <NotificationDeliverySettings />
+          <NotificationSoundSettings />
+        </section>
+      </main>
+    </NavigationProvider>,
   );
   const browser = await chromium.launch();
   try {
