@@ -368,7 +368,7 @@ function currentAnswerStandingIdentity(
   ]);
 }
 
-export function InventoryAction(props: {
+function InventoryAction(props: {
   action: SessionInventoryAction;
   item: SessionInventoryViewItem;
   scope: SessionInventoryScope;

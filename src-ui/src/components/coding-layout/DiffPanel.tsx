@@ -251,6 +251,17 @@ const DIFF_FILE_KIND_LABEL: Record<Exclude<DiffFileKind, 'lines'>, string> = {
 };
 
 /** Sum of `diffFileChangeCounts` across every file in the diff. */
+function diffTotalChangeCounts(files: FileDiffMetadata[]): DiffChangeCounts {
+  let additions = 0;
+  let deletions = 0;
+  for (const fileDiff of files) {
+    const counts = diffFileChangeCounts(fileDiff);
+    additions += counts.additions;
+    deletions += counts.deletions;
+  }
+  return { additions, deletions };
+}
+
 /**
  * A file whose total changed lines (additions + deletions) exceed this is
  * collapsed by default (archive#3104) — keeps a many-file agent turn
