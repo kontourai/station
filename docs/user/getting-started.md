@@ -1314,13 +1314,17 @@ the column divider to resize it. On phones, **Back to chats** opens the grouped
 list with the saved status filter.
 
 In **Chats**, look for the monitor icon and Station name to see where remote
-work runs. A lock by the Station name marks a read-only task record.
-A checkmark means the task finished. **Task output** shows the replies returned
-to the sending Station. With **Paired Station chats** enabled and permission
-to read the conversation, **Task conversation** shows the transcript and
-**Details**. To reply, open the original chat with a sign-in that can continue
-it. The task keeps its original outcome. If a task needs a decision, its
-approval or question has separate permissions.
+work runs. **Task** marks delegated work. Open it to see the result.
+
+- **Task output** shows the replies returned to the sending Station.
+- With **Paired Station chats** on, you can open the receiving Station’s
+  conversation if you have access. Reply in the same chat. A lock means
+  this connection can only read the conversation. To see the original task
+  status and session ID, open **Details** or **This chat** and look under
+  **Task**.
+
+The task keeps its original outcome. Approvals and questions have separate
+permissions.
 
 With **Station Fleet** enabled, open **Monitoring → Usage → Delegated runs**.
 Choose **Runs on** to filter by Station or **Group by** to compare Stations,
@@ -1751,9 +1755,18 @@ device to put it in that chat's composer. Saving leaves the current message in
 place; restoring replaces the destination composer's content without sending it.
 Drafts are stored in this browser or app on this device, not synced to other
 devices. Station keeps the 20 newest saved drafts, with up to five images per
-draft, and lists any dropped or unreadable images. The trash icon clears the
-current message. Hold or focus
-either icon to read its label. Choose **Chat settings → Return in chat** to change
+draft, and lists any dropped or unreadable images. If you see **Draft not saved**,
+the message and attachments stay in the composer and your saved prompts stay
+unchanged. Check storage on this device and choose **Save current prompt** again
+before closing the chat. The trash icon clears the current message. Hold or
+focus either icon to read its label.
+
+If you use several tabs, finish saving in one before editing in another.
+Editing or clearing a message keeps drafts already saved in other chats.
+Reopen **Saved drafts** to see prompts saved in another tab. Station can’t
+merge edits made at the same time.
+
+Choose **Chat settings → Return in chat** to change
 Return behavior on this device. Touch devices default to a new line; desktop
 Return sends. Shift+Return adds a line and Ctrl/Cmd+Return sends.
 
@@ -1948,7 +1961,8 @@ checklists. Remote images stay unloaded. Open the issue number to see the origin
   It can ask a question, check for duplicates, suggest a first slice or
   recommend dropping the idea. Supply the details if it cannot read the link.
 - **Customize how the agent helps** lets you change those instructions,
-  remove them or add your own. You can reuse short, text-only saved prompts.
+  remove them or add your own. You can reuse text-only saved prompts
+  up to 1,200 characters long.
   **Save for this Project** keeps your choices for this account on this device.
   To undo them, choose **Restore defaults** and save again.
 - Review the goal, checklist and first step. If the proposal omits the
