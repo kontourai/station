@@ -239,6 +239,30 @@ test('favorites and recent can browse across agents and expose hidden rows on de
   expect(screen.getAllByText('Install Kiro first.').length).toBeGreaterThan(0);
 });
 
+test('an engine that only needs enabling is described plainly in the picker', () => {
+  mount({
+    entries: [
+      {
+        slug: 'codex',
+        name: 'codex',
+        engineDisplayName: 'Codex',
+        engineDefault: true,
+        models: [],
+        available: false,
+        unavailableReason: "Agent 'codex' has no authored Agent definition.",
+        unavailableFix: { kind: 'engine-disabled' },
+        enable: { engineConnectionId: 'codex' },
+      } as AgentModelEntry,
+    ],
+  });
+  expect(
+    screen.getAllByText(
+      "Codex isn't turned on for chats yet. Enable it to start chatting.",
+    ).length,
+  ).toBeGreaterThan(0);
+  expect(screen.queryByText(/authored Agent definition/)).toBeNull();
+});
+
 test('approval entry gives focus to the footer control', () => {
   mount({ initialFocus: 'approvals' });
   expect(document.activeElement).toBe(

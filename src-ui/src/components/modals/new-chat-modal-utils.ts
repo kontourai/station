@@ -44,7 +44,11 @@ import type {
   SelectableModel,
 } from '../../utils/modelCapabilities';
 import { isEngineProvenanceAgent } from '../agent-provenance';
-import { AGENT_NOT_SET_UP_LABEL, agentRunnability } from '../agent-runnability';
+import {
+  AGENT_NOT_SET_UP_LABEL,
+  agentRunnability,
+  agentUnavailableReason,
+} from '../agent-runnability';
 import { selectProjectScopedChatAgents } from '../agent-selection-policy';
 import { displayableProjectIcon } from '../icons/ProjectIcon';
 import { resolveNewChatAgentEnable } from './new-chat-agent-enable';
@@ -201,14 +205,19 @@ type NewChatAgentUnavailability =
 export function resolveNewChatAgentUnavailability(
   agent: Pick<
     AgentData,
-    'available' | 'enable' | 'unavailableReason' | 'unavailableFix'
+    | 'available'
+    | 'enable'
+    | 'unavailableReason'
+    | 'unavailableFix'
+    | 'engineDisplayName'
+    | 'name'
   >,
 ): NewChatAgentUnavailability | undefined {
   if (agent.available !== false) return undefined;
   const description =
     agent.unavailableFix?.code === MODEL_PROVIDER_AMBIGUOUS_CODE
       ? MODEL_PROVIDER_AMBIGUOUS_SENTENCE
-      : (agent.unavailableReason ?? NEW_CHAT_AGENT_UNAVAILABLE_FALLBACK);
+      : (agentUnavailableReason(agent) ?? NEW_CHAT_AGENT_UNAVAILABLE_FALLBACK);
   return resolveNewChatAgentEnable(agent)
     ? {
         kind: 'state',

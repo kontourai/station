@@ -210,12 +210,17 @@ describe('agentRunnability', () => {
         "Claude Code isn't turned on for chats yet. Enable it to start chatting.",
       enable: NOT_SET_UP.enable,
     });
-    // Without the signal there is no Enable button, so the server's own
-    // sentence stands.
-    expect(agentRunnability({ ...NOT_SET_UP, enable: undefined })).toEqual({
-      runnable: false,
-      reason: NOT_SET_UP.unavailableReason,
-    });
+    // Enable is not offered without the signal, or while something else has to
+    // be fixed first. The server's own sentence stands.
+    for (const other of [
+      { ...NOT_SET_UP, enable: undefined },
+      { ...NOT_SET_UP, unavailableFix: { kind: 'connection-broken' as const } },
+    ])
+      expect(agentRunnability(other)).toMatchObject({
+        runnable: false,
+        reason: NOT_SET_UP.unavailableReason,
+      });
+  });
   });
 
   test('the enable signal is passed through, never inferred from prose', () => {

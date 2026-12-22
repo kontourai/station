@@ -716,8 +716,9 @@ describe('NewChatModal select dispatch invariant (#3013)', () => {
     });
     expect(materializeMock).not.toHaveBeenCalled();
     expect(onSelect).not.toHaveBeenCalled();
+    // No Enable here, so nothing says to use it.
     expect(screen.getByRole('alert').textContent).toMatch(
-      "Codex isn't turned on for chats yet. Enable it to start chatting.",
+      /no authored Agent definition/i,
     );
   });
 
