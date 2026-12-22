@@ -67,7 +67,7 @@ import {
 } from '../../services/automation/github-poll.js';
 import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
-import { settingDisabledRefusal } from '../../services/feature-previews/retired-preview-settings.js';
+import { settingDisabledRefusal } from '../../services/feature-previews/retired-preview-choices.js';
 import type { Logger } from '../../utils/logger.js';
 import { mayReviewAutomation } from './automation-operator-proof.js';
 
@@ -422,11 +422,7 @@ export function createAutomationRoutes(
     true;
   const previewDisabled = (c: Context) =>
     c.json(
-      settingDisabledRefusal(
-        'githubAutomationObservations',
-        'GitHub automation observations',
-        'github-automation-observations',
-      ),
+      settingDisabledRefusal('githubAutomationObservations', 'GitHub automation observations', { section: 'Agent runs', view: 'agent-runs', highlight: 'github-automation-observations' }),
       404,
     );
   const body = async (request: Request): Promise<unknown> => {

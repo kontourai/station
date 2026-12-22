@@ -1761,7 +1761,7 @@ describe('Config Routes (real ConfigLoader + filesystem)', () => {
       expect(changed.status).toBe(404);
       expect(await json(changed)).toMatchObject({
         code: 'setting_disabled',
-        settingKey: 'dynamicRoutePublications',
+        setting: 'dynamicRoutePublications',
       });
       // Clearing it is still the operator's alone.
       operator = false;

@@ -540,7 +540,7 @@ describe('configureRuntimeRoutes: delegated result delivery wiring (#3158)', () 
       404,
       expect.objectContaining({
         code: 'setting_disabled',
-        settingKey: 'peerDelegationRecovery',
+        setting: 'peerDelegationRecovery',
       }),
     ]);
     appConfig.peerDelegationRecovery = true;

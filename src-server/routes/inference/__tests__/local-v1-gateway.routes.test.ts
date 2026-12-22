@@ -222,7 +222,7 @@ test('ordinary HTTP admission enforces credentials, inference scope, direct loop
     expect(response.status).toBe(404);
     expect(await response.json()).toMatchObject({
       code: 'setting_disabled',
-      settingKey: 'localV1Gateway',
+      setting: 'localV1Gateway',
     });
   }
   expect(forwarded).toEqual([]);

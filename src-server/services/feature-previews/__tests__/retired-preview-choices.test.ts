@@ -1,5 +1,12 @@
+/**
+ * The one startup lift for retired Feature Previews, over real saved choices
+ * (written by an older build's own registry binding) and a real app config
+ * store in one Station home. Every setting in the table is checked for a new
+ * home, a saved "on", a saved "off" and Reset Station settings.
+ */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { AppConfig } from '@kontourai/station-contracts/config';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
@@ -8,8 +15,16 @@ import {
   featurePreviewStatePath,
 } from '../feature-preview-registry.js';
 import {
-  liftChatServerLogApprovalChoice,
-  liftPinnedLocalHostChoice,
+  booleanSettingSwitch,
+  keepRetiredPreviewSetting,
+  liftRetiredPreviewChoices,
+  observeSavedSettings,
+  RETIRED_PREVIEW_SETTINGS,
+  SettingDisabledError,
+  settingDisabledRefusal,
+  settleRetiredFailoverChoice,
+  settleRetiredLanListenerChoice,
+  settleRetiredPreviewChoice,
 } from '../retired-preview-choices.js';
 
 vi.mock(
@@ -47,135 +62,399 @@ afterEach(() => {
   for (const loader of loaders.splice(0)) loader.dispose();
 });
 
-/** A home whose older build saved this choice through its own preview. */
-async function homeWithSavedPreview(enabled: boolean | undefined) {
-  const home = makeTempDir('station-retired-preview-');
-  if (enabled !== undefined) {
-    const olderBuild = new FeaturePreviewRegistry(home, logger);
-    olderBuild.bind({
-      id: 'chat-server-log-approval',
-      label: 'Server log approvals in chat',
-      description:
-        'Let the Station owner approve redacted agent log reads from its chat.',
-    });
-    await olderBuild.setEnabled('chat-server-log-approval', enabled);
+/** A home where an older build saved these choices through its own previews. */
+async function home(saved: Record<string, boolean> = {}) {
+  const dir = makeTempDir('station-retired-preview-');
+  const olderBuild = new FeaturePreviewRegistry(dir, logger);
+  for (const [id, enabled] of Object.entries(saved)) {
+    olderBuild.bind({ id, label: id, description: `The ${id} preview.` });
+    await olderBuild.setEnabled(id, enabled);
   }
-  const configLoader = new ConfigLoader({ projectHomeDir: home });
+  const configLoader = new ConfigLoader({ projectHomeDir: dir });
   loaders.push(configLoader);
-  return { home, configLoader };
+  return { dir, configLoader };
 }
 
-const storedSetting = (home: string) => {
-  const path = join(home, 'config', 'app.json');
+const stored = (dir: string) => {
+  const path = join(dir, 'config', 'app.json');
   return existsSync(path)
-    ? JSON.parse(readFileSync(path, 'utf-8')).chatServerLogApproval
-    : undefined;
+    ? (JSON.parse(readFileSync(path, 'utf-8')) as Record<string, unknown>)
+    : {};
 };
-const savedPreview = (home: string) =>
-  JSON.parse(readFileSync(featurePreviewStatePath(home), 'utf-8'))[
-    'chat-server-log-approval'
-  ];
-
-test('a saved "on" turns the setting on once, and clearing the setting later does not bring it back', async () => {
-  const { home, configLoader } = await homeWithSavedPreview(true);
-
-  expect(await liftChatServerLogApprovalChoice(home, configLoader)).toBe(
-    'lifted',
-  );
-  expect(storedSetting(home)).toBe(true);
-  // The older build still reads its own choice from the same home.
-  expect(savedPreview(home)).toEqual({
-    enabled: true,
-    migratedTo: 'chatServerLogApproval',
+const savedChoice = (dir: string, id: string) =>
+  existsSync(featurePreviewStatePath(dir))
+    ? JSON.parse(readFileSync(featurePreviewStatePath(dir), 'utf-8'))[id]
+    : undefined;
+const lift = (dir: string, configLoader: ConfigLoader) =>
+  liftRetiredPreviewChoices(dir, configLoader, (previewId, error) => {
+    throw new Error(`${previewId} was not lifted: ${String(error)}`);
   });
+/** Settings sends `null` for each key it clears (Reset Station settings). */
+const reset = (configLoader: ConfigLoader, key: string) =>
+  configLoader.updateAppConfig({
+    [key]: null,
+  } as unknown as Partial<AppConfig>);
 
-  // Reset Station settings clears the key; the next start keeps it off.
-  await configLoader.updateAppConfig({ chatServerLogApproval: undefined });
-  expect(storedSetting(home)).toBeUndefined();
-  expect(await liftChatServerLogApprovalChoice(home, configLoader)).toBe(
-    'already-lifted',
-  );
-  expect(storedSetting(home)).toBeUndefined();
-});
+const defaultOff = RETIRED_PREVIEW_SETTINGS.filter(
+  ({ carries }) => carries !== false,
+);
 
-test('a saved "off" leaves the setting at its default', async () => {
-  const { home, configLoader } = await homeWithSavedPreview(false);
+describe.each(defaultOff)(
+  'the retired $previewId preview and its $settingKey setting',
+  ({ previewId, settingKey }) => {
+    const on = (configLoader: ConfigLoader) =>
+      booleanSettingSwitch(configLoader, settingKey).enabled();
 
-  expect(await liftChatServerLogApprovalChoice(home, configLoader)).toBe(
-    'unset',
-  );
-  expect(storedSetting(home)).toBeUndefined();
-  expect(savedPreview(home)).toEqual({
-    enabled: false,
-    migratedTo: 'chatServerLogApproval',
-  });
-});
+    test('is off on a new home, and startup writes nothing', async () => {
+      const { dir, configLoader } = await home();
+      expect((await lift(dir, configLoader))[previewId]).toBe('unset');
+      expect(stored(dir)).toEqual({});
+      expect(savedChoice(dir, previewId)).toBeUndefined();
+      expect(on(configLoader)).toBe(false);
+    });
 
-test('no saved choice leaves the setting at its default and writes nothing', async () => {
-  const { home, configLoader } = await homeWithSavedPreview(undefined);
-
-  expect(await liftChatServerLogApprovalChoice(home, configLoader)).toBe(
-    'unset',
-  );
-  expect(storedSetting(home)).toBeUndefined();
-  expect(existsSync(featurePreviewStatePath(home))).toBe(false);
-});
-
-test('a setting the operator already saved is kept when the marker write was interrupted', async () => {
-  const { home, configLoader } = await homeWithSavedPreview(true);
-  await configLoader.updateAppConfig({ chatServerLogApproval: false });
-
-  expect(await liftChatServerLogApprovalChoice(home, configLoader)).toBe(
-    'lifted',
-  );
-  expect(storedSetting(home)).toBe(false);
-});
-
-describe('the retired pinned-local-host preview', () => {
-  async function homeWithPinnedChoice(enabled: boolean | undefined) {
-    const home = makeTempDir('station-retired-pinned-');
-    if (enabled !== undefined) {
-      const olderBuild = new FeaturePreviewRegistry(home, logger);
-      olderBuild.bind({
-        id: 'pinned-local-host',
-        label: 'Private connection for the Station app',
-        description: 'The binding a Station before the setting offered.',
+    test('a saved "on" turns it on once and marks the choice', async () => {
+      const { dir, configLoader } = await home({ [previewId]: true });
+      expect((await lift(dir, configLoader))[previewId]).toBe('lifted');
+      expect(stored(dir)[settingKey]).toBe(true);
+      expect(on(configLoader)).toBe(true);
+      // An older build reading the same home still finds its own choice.
+      expect(savedChoice(dir, previewId)).toEqual({
+        enabled: true,
+        migratedTo: settingKey,
       });
-      await olderBuild.setEnabled('pinned-local-host', enabled);
-    }
-    const configLoader = new ConfigLoader({ projectHomeDir: home });
-    loaders.push(configLoader);
-    return { home, configLoader };
-  }
-  const storedPinned = (home: string) => {
-    const path = join(home, 'config', 'app.json');
-    return existsSync(path)
-      ? JSON.parse(readFileSync(path, 'utf-8')).pinnedLocalHost
-      : undefined;
-  };
+      expect((await lift(dir, configLoader))[previewId]).toBe('already-lifted');
+    });
 
-  test('a saved "on" turns pinnedLocalHost on once and marks the entry', async () => {
-    const { home, configLoader } = await homeWithPinnedChoice(true);
-    expect(await liftPinnedLocalHostChoice(home, configLoader)).toBe('lifted');
-    expect(storedPinned(home)).toBe(true);
-    expect(
-      JSON.parse(readFileSync(featurePreviewStatePath(home), 'utf-8'))[
-        'pinned-local-host'
-      ],
-    ).toEqual({ enabled: true, migratedTo: 'pinnedLocalHost' });
-    await configLoader.updateAppConfig({ pinnedLocalHost: undefined });
-    expect(await liftPinnedLocalHostChoice(home, configLoader)).toBe(
-      'already-lifted',
-    );
-    expect(storedPinned(home)).toBeUndefined();
+    test('a saved "off" leaves it off', async () => {
+      const { dir, configLoader } = await home({ [previewId]: false });
+      expect((await lift(dir, configLoader))[previewId]).toBe('unset');
+      expect(stored(dir)[settingKey]).toBeUndefined();
+      expect(on(configLoader)).toBe(false);
+      expect(savedChoice(dir, previewId)?.migratedTo).toBe(settingKey);
+    });
+
+    test('Reset Station settings after the lift does not bring the old "on" back', async () => {
+      const { dir, configLoader } = await home({ [previewId]: true });
+      await lift(dir, configLoader);
+      await reset(configLoader, settingKey);
+      await lift(dir, configLoader);
+      expect(Object.hasOwn(stored(dir), settingKey)).toBe(false);
+      expect(on(configLoader)).toBe(false);
+    });
+  },
+);
+
+describe('Private memory keeps a saved "off" out of new chats', () => {
+  const brief = (configLoader: ConfigLoader) =>
+    booleanSettingSwitch(configLoader, 'privateMemoryBrief').enabled();
+
+  test('a new home, or a saved "on", sends the brief and writes nothing', async () => {
+    for (const saved of [{}, { 'private-memory': true }]) {
+      const { dir, configLoader } = await home(saved);
+      await lift(dir, configLoader);
+      expect(stored(dir)).toEqual({});
+      expect(brief(configLoader)).toBe(true);
+    }
   });
 
-  test.each([false, undefined])(
-    'a saved choice of %s leaves pinnedLocalHost at its default (off)',
-    async (enabled) => {
-      const { home, configLoader } = await homeWithPinnedChoice(enabled);
-      expect(await liftPinnedLocalHostChoice(home, configLoader)).toBe('unset');
-      expect(storedPinned(home)).toBeUndefined();
-    },
+  test('a saved "off" turns the brief off once; the owner can turn it on, and Reset sends it again', async () => {
+    const { dir, configLoader } = await home({ 'private-memory': false });
+    expect((await lift(dir, configLoader))['private-memory']).toBe('lifted');
+    expect(stored(dir).privateMemoryBrief).toBe(false);
+    expect(brief(configLoader)).toBe(false);
+    await configLoader.updateAppConfig({ privateMemoryBrief: true });
+    await lift(dir, configLoader);
+    expect(brief(configLoader)).toBe(true);
+    await reset(configLoader, 'privateMemoryBrief');
+    await lift(dir, configLoader);
+    expect(brief(configLoader)).toBe(true);
+  });
+});
+
+describe('one lift over the whole table', () => {
+  test('a saved "off" for an absorbed preview holds the setting off, and marks both', async () => {
+    const { dir, configLoader } = await home({
+      'coordinator-session': true,
+      'project-supervision': false,
+      'pull-request-agent-feedback': true,
+      'pull-request-head-review': false,
+    });
+    const outcomes = await lift(dir, configLoader);
+    expect(outcomes['coordinator-session']).toBe('held');
+    expect(outcomes['pull-request-agent-feedback']).toBe('held');
+    expect(stored(dir)).toEqual({});
+    expect(savedChoice(dir, 'project-supervision')).toEqual({
+      enabled: false,
+      migratedTo: 'coordinatorChat',
+    });
+    // The operator turns it on in Settings; a later start leaves that alone.
+    await configLoader.updateAppConfig({ coordinatorChat: true });
+    await lift(dir, configLoader);
+    expect(stored(dir).coordinatorChat).toBe(true);
+  });
+
+  test('an absorbed preview saved "on" alone did nothing, so it lifts nothing', async () => {
+    const { dir, configLoader } = await home({
+      'github-automation-new-items': true,
+      'automation-steps': true,
+    });
+    await lift(dir, configLoader);
+    expect(stored(dir)).toEqual({});
+  });
+
+  test("an operator's own value is never replaced", async () => {
+    const { dir, configLoader } = await home({
+      'project-schedules': true,
+      'private-memory': false,
+    });
+    await configLoader.updateAppConfig({
+      projectSchedules: false,
+      privateMemoryBrief: true,
+    });
+    await lift(dir, configLoader);
+    expect(stored(dir).projectSchedules).toBe(false);
+    expect(stored(dir).privateMemoryBrief).toBe(true);
+  });
+
+  test('one entry that fails is reported, and the rest still run', async () => {
+    const { dir, configLoader } = await home({
+      'chat-server-log-approval': true,
+      'task-tracker-follow-ups': true,
+    });
+    const failures: string[] = [];
+    let writes = 0;
+    const flaky = {
+      mutateAppConfig: (
+        mutate: (current: Readonly<AppConfig>) => Partial<AppConfig>,
+      ) => {
+        writes += 1;
+        if (writes === 1) return Promise.reject(new Error('disk full'));
+        return configLoader.mutateAppConfig(mutate);
+      },
+    };
+    const step = vi.fn(async () => {});
+    await liftRetiredPreviewChoices(
+      dir,
+      flaky,
+      (previewId) => failures.push(previewId),
+      [{ previewId: 'chat-host-images', run: step }],
+    );
+    expect(failures).toEqual(['chat-server-log-approval']);
+    expect(stored(dir).taskTrackerFollowUps).toBe(true);
+    expect(step).toHaveBeenCalledOnce();
+    // Unmarked, the failed entry is carried at the next start.
+    expect(savedChoice(dir, 'chat-server-log-approval')).toEqual({
+      enabled: true,
+    });
+    await lift(dir, configLoader);
+    expect(stored(dir).chatServerLogApproval).toBe(true);
+  });
+
+  test('a failing graduation step is reported without stopping the next', async () => {
+    const { dir, configLoader } = await home();
+    const failures: string[] = [];
+    const next = vi.fn(async () => {});
+    await liftRetiredPreviewChoices(
+      dir,
+      configLoader,
+      (previewId) => failures.push(previewId),
+      [
+        {
+          previewId: 'chat-host-images',
+          run: () => Promise.reject(new Error('unreadable')),
+        },
+        { previewId: 'provider-failover', run: next },
+      ],
+    );
+    expect(failures).toEqual(['chat-host-images']);
+    expect(next).toHaveBeenCalledOnce();
+  });
+});
+
+test.each([
+  ['on', true],
+  ['off', false],
+  ['never saved', undefined],
+] as const)(
+  'a graduation (%s) is settled once and marked, so a later start never decides again',
+  async (_state, enabled) => {
+    const { dir } = await home(
+      enabled === undefined ? {} : { 'installation-analytics': enabled },
+    );
+    const apply = vi.fn(async () => {});
+    expect(
+      await settleRetiredPreviewChoice(
+        dir,
+        'installation-analytics',
+        'graduated',
+        apply,
+      ),
+    ).toBe('settled');
+    expect(apply).toHaveBeenCalledExactlyOnceWith(enabled);
+    expect(savedChoice(dir, 'installation-analytics')).toEqual({
+      enabled: enabled ?? false,
+      migratedTo: 'graduated',
+    });
+    expect(
+      await settleRetiredPreviewChoice(
+        dir,
+        'installation-analytics',
+        'graduated',
+        apply,
+      ),
+    ).toBe('already-settled');
+    expect(apply).toHaveBeenCalledOnce();
+  },
+);
+
+test('a failed graduation leaves the choice unmarked so the next start repeats it', async () => {
+  const { dir } = await home({ 'installation-analytics': false });
+  await expect(
+    settleRetiredPreviewChoice(
+      dir,
+      'installation-analytics',
+      'graduated',
+      async () => {
+        throw new Error('withdrawal failed');
+      },
+    ),
+  ).rejects.toThrow('withdrawal failed');
+  expect(savedChoice(dir, 'installation-analytics')).toEqual({
+    enabled: false,
+  });
+});
+
+test.each([
+  ['on', true, true],
+  ['off', false, false],
+  ['never saved', undefined, false],
+] as const)(
+  'Wi-Fi connections: a saved preview choice (%s) decides once whether a saved listener setting stays on',
+  async (_state, enabled, staysOn) => {
+    const { dir, configLoader } = await home(
+      enabled === undefined ? {} : { 'lan-listener': enabled },
+    );
+    await configLoader.updateAppConfig({ lanListenerEnabled: true });
+    expect(await settleRetiredLanListenerChoice(dir, configLoader)).toBe(
+      'settled',
+    );
+    expect(stored(dir).lanListenerEnabled).toBe(staysOn);
+    await configLoader.updateAppConfig({ lanListenerEnabled: true });
+    expect(await settleRetiredLanListenerChoice(dir, configLoader)).toBe(
+      'already-settled',
+    );
+    expect(stored(dir).lanListenerEnabled).toBe(true);
+  },
+);
+
+test.each([
+  ['on', true, true],
+  ['off', false, false],
+  ['never saved', undefined, false],
+] as const)(
+  'Provider failover: a saved preview choice (%s) decides once whether saved fallbacks are kept',
+  async (_state, enabled, kept) => {
+    const { dir, configLoader } = await home(
+      enabled === undefined ? {} : { 'provider-failover': enabled },
+    );
+    const fallbacks = { primary: ['alternate'] };
+    await configLoader.updateAppConfig({ modelConnectionFallbacks: fallbacks });
+    const current = () =>
+      configLoader.readAppConfigSync().modelConnectionFallbacks;
+    expect(await settleRetiredFailoverChoice(dir, configLoader)).toBe(
+      'settled',
+    );
+    expect(current()).toEqual(kept ? fallbacks : {});
+    await configLoader.updateAppConfig({ modelConnectionFallbacks: fallbacks });
+    expect(await settleRetiredFailoverChoice(dir, configLoader)).toBe(
+      'already-settled',
+    );
+    expect(current()).toEqual(fallbacks);
+  },
+);
+
+describe('BooleanSettingSwitch', () => {
+  test('one switch per setting follows each save, and its generation fences an off-and-on change', async () => {
+    const { configLoader } = await home();
+    const repairs = booleanSettingSwitch(configLoader, 'isolatedGitHubRepairs');
+    expect(booleanSettingSwitch(configLoader, 'isolatedGitHubRepairs')).toBe(
+      repairs,
+    );
+    expect(
+      repairs.select({ enabled: () => 'run', disabled: () => 'held' }),
+    ).toBe('held');
+    await configLoader.updateAppConfig({ isolatedGitHubRepairs: true });
+    expect(
+      repairs.select({ enabled: () => 'run', disabled: () => 'held' }),
+    ).toBe('run');
+    const admitted = repairs.generation();
+    // Turned off and on through Settings with no read in between.
+    observeSavedSettings(configLoader, { isolatedGitHubRepairs: false });
+    observeSavedSettings(configLoader, { isolatedGitHubRepairs: true });
+    expect(repairs.enabled()).toBe(true);
+    expect(repairs.generation()).not.toBe(admitted);
+  });
+
+  test('a config that cannot be read selects off, even for a default-on setting', () => {
+    const unreadable = {
+      readAppConfigSync: () => {
+        throw new Error('unreadable');
+      },
+    };
+    expect(
+      booleanSettingSwitch(unreadable, 'githubAutomationTasks').enabled(),
+    ).toBe(false);
+    expect(
+      booleanSettingSwitch(unreadable, 'privateMemoryBrief').enabled(),
+    ).toBe(false);
+  });
+});
+
+test('a catalog entry follows its setting and offers no switch', async () => {
+  const { dir, configLoader } = await home();
+  const registry = new FeaturePreviewRegistry(dir, logger);
+  keepRetiredPreviewSetting(
+    registry,
+    { id: 'local-v1-gateway', label: 'Local API gateway', settingsPlace: 'X' },
+    () => booleanSettingSwitch(configLoader, 'localV1Gateway').enabled(),
   );
+  expect(registry.graduated()).toEqual([
+    expect.objectContaining({
+      id: 'local-v1-gateway',
+      enabled: false,
+      graduated: true,
+    }),
+  ]);
+  await configLoader.updateAppConfig({ localV1Gateway: true });
+  expect(registry.graduated()[0]?.enabled).toBe(true);
+  await expect(registry.setEnabled('local-v1-gateway', false)).rejects.toThrow(
+    'not currently offered',
+  );
+});
+
+test('a refusal names the setting, where it lives and, with a highlight, a link to it', () => {
+  expect(
+    settingDisabledRefusal('projectSchedules', 'Project schedules', {
+      section: 'Agent runs',
+      view: 'agent-runs',
+      highlight: 'project-schedules',
+    }),
+  ).toEqual({
+    success: false,
+    error: 'Turn on Project schedules in Settings → Agent runs.',
+    code: 'setting_disabled',
+    setting: 'projectSchedules',
+    settingsPath: '/settings?view=agent-runs&highlight=project-schedules',
+  });
+  expect(
+    new SettingDisabledError('memberPasskeys', 'Member passkeys', {
+      section: 'Advanced → Host options',
+    }).refusal,
+  ).toEqual({
+    success: false,
+    error: 'Turn on Member passkeys in Settings → Advanced → Host options.',
+    code: 'setting_disabled',
+    setting: 'memberPasskeys',
+  });
 });

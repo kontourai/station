@@ -290,7 +290,7 @@ describe('member passkeys over the production account routes', () => {
       status: 404,
       success: false,
       code: 'setting_disabled',
-      settingKey: 'memberPasskeys',
+      setting: 'memberPasskeys',
     };
     const browser = new Browser(ORIGIN);
     for (const [path, body] of [

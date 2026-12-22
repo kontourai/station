@@ -141,7 +141,7 @@ import {
 } from '../../services/connections/engine-proxy-routing.js';
 import { parseTrustedConsentOrigin } from '../../services/consent/consent-origin.js';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
-import { RetiredPreviewSettingDisabledError } from '../../services/feature-previews/retired-preview-choices.js';
+import { SettingDisabledError } from '../../services/feature-previews/retired-preview-choices.js';
 import {
   appConfigUpdateSchema,
   errorMessage,
@@ -203,6 +203,9 @@ const STATION_SAFETY_KEYS = [
   // Background GitHub reads with the host's gh login that can wake agents.
   'pullRequestAgentFeedback',
   'taskTrackerFollowUps',
+  // Whether new chats send a brief of the owner's Private memory to the
+  // model provider.
+  'privateMemoryBrief',
 ] satisfies readonly (keyof AppConfig)[];
 
 /**
@@ -1505,11 +1508,7 @@ export function createConfigRoutes(
             accepted.trustedConsentOrigin !== current.trustedConsentOrigin
           ) {
             if (routePublicationsEnabled?.() !== true)
-              throw new RetiredPreviewSettingDisabledError(
-                'dynamicRoutePublications',
-                'Dynamic HTTPS routes',
-                'Advanced → Host options',
-              );
+              throw new SettingDisabledError('dynamicRoutePublications', 'Dynamic HTTPS routes', { section: 'Advanced → Host options' });
             if (typeof accepted.trustedConsentOrigin !== 'string')
               throw new Error(
                 'Approval origin must be an HTTPS DNS origin or empty for automatic discovery.',
@@ -1956,7 +1955,7 @@ export function createConfigRoutes(
         );
       if (
         error instanceof FeaturePreviewDisabledError ||
-        error instanceof RetiredPreviewSettingDisabledError
+        error instanceof SettingDisabledError
       )
         return c.json(error.refusal, 404);
       // An engine pointed at a proxy that cannot carry it, or that does not

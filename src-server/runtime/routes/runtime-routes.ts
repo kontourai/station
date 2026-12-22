@@ -969,12 +969,10 @@ import { requireFeaturePreview } from '../../services/feature-previews/feature-p
 import type { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   booleanSettingSwitch,
-  observeSavedSettings,
-} from '../../services/feature-previews/retired-preview-settings.js';
-import {
   keepRetiredPreviewSetting,
-  retiredPreviewSetting,
-  retiredPreviewSettingRefusal,
+  observeSavedSettings,
+  settingDisabledRefusal,
+  settleRetiredPreviewChoice,
 } from '../../services/feature-previews/retired-preview-choices.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { createFeedbackRatingTarget } from '../../services/feedback/feedback-target.js';
@@ -5081,10 +5079,11 @@ export function configureRuntimeRoutes(
     : createStorageReport(context.configLoader.getProjectHomeDir());
   if (storageReport && context.timers)
     scheduleStorageSamples(
-      retiredPreviewSetting(
-        () => context.configLoader.readAppConfigSync(),
-        'storageSizeSamples',
-      ),
+      () =>
+        booleanSettingSwitch(
+          context.configLoader,
+          'storageSizeSamples',
+        ).enabled(),
       storageReport,
       context.timers,
     );
@@ -8564,9 +8563,13 @@ export function configureRuntimeRoutes(
     undefined,
     context.logger,
   );
+  // Held until startup settles the retired Orbit preview's saved choice
+  // (below, once the scheduler is composed); a failure keeps them held.
+  let orbitRoutinesHeld = true;
   const standingAgents = new StandingAgentsService({
     homeDir: context.configLoader.getProjectHomeDir(),
     scheduler: () => threadInbox && projectScheduler,
+    routinesHeld: () => orbitRoutinesHeld,
     receipt: (chat, key) =>
       context.orchestrationEventStore
         ? readOrbitReceipt(
@@ -9175,10 +9178,11 @@ export function configureRuntimeRoutes(
   // The `peerDelegationRecovery` setting (was the `peer-delegation-recovery`
   // preview), read at each tracked request and Task read. Personal only.
   const peerDelegationRecoveryEnabled = isPersonalHost
-    ? retiredPreviewSetting(
-        () => context.configLoader.readAppConfigSync(),
-        'peerDelegationRecovery',
-      )
+    ? () =>
+        booleanSettingSwitch(
+          context.configLoader,
+          'peerDelegationRecovery',
+        ).enabled()
     : undefined;
   if (peerDelegationRecoveryEnabled)
     keepRetiredPreviewSetting(
@@ -9244,10 +9248,10 @@ export function configureRuntimeRoutes(
       c.header('Cache-Control', 'private, no-store');
       if (!peerDelegationRecoveryEnabled())
         return c.json(
-          retiredPreviewSettingRefusal(
+          settingDisabledRefusal(
             'peerDelegationRecovery',
             'Remote delegation recovery',
-            'Agent runs',
+            { section: 'Agent runs' },
           ),
           404,
         );
@@ -15156,6 +15160,15 @@ export function configureRuntimeRoutes(
   });
   memoryBriefProvider = createMemoryBriefProvider({
     ...memoryAccessDeps,
+    // The brief goes to the chat's model provider, so it also needs the
+    // default-on `privateMemoryBrief` setting, which a home that had the
+    // retired preview saved off starts with off. Reads and review do not.
+    enabled: () =>
+      memoryEnabled() &&
+      booleanSettingSwitch(
+        context.configLoader,
+        'privateMemoryBrief',
+      ).enabled(),
     review: memoryReview,
     sessionProject: memorySessionProject,
     sessionAllowsRead: (owner, id) =>
@@ -16552,6 +16565,26 @@ export function configureRuntimeRoutes(
   });
   roomMentionNotifications = notificationService;
   projectScheduler = schedulerService;
+  // Orbit graduated on 2026-12-21: a home that had its preview saved off
+  // pauses each enabled routine once, before any routine may run.
+  void settleRetiredPreviewChoice(
+    context.configLoader.getProjectHomeDir(),
+    STANDING_AGENT_PREVIEW,
+    'graduated',
+    async (saved) => {
+      if (saved === false)
+        await standingAgents.pauseRoutinesForRetiredPreview();
+    },
+  ).then(
+    () => {
+      orbitRoutinesHeld = false;
+    },
+    (error: unknown) =>
+      context.logger.warn(
+        'Orbit routines stay held: the retired preview choice could not be settled.',
+        { error },
+      ),
+  );
   automationActions = runtimeAutomationActions;
   readAutomationTask = (task) =>
     readAutomationTaskProjection(automationLedger.getExisting(), task);

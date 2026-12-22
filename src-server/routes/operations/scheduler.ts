@@ -17,7 +17,7 @@ import {
 } from '@kontourai/station-contracts/tenancy';
 import { type Context, Hono } from 'hono';
 import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
-import { settingDisabledRefusal } from '../../services/feature-previews/retired-preview-settings.js';
+import { settingDisabledRefusal } from '../../services/feature-previews/retired-preview-choices.js';
 import {
   SchedulerJobConflictError,
   SchedulerJobNotFoundError,
@@ -759,11 +759,7 @@ export function createSchedulerRoutes(
           approval?.revert();
           return c.json(
             {
-              ...settingDisabledRefusal(
-                'projectSchedules',
-                'Project schedules',
-                'project-schedules',
-              ),
+              ...settingDisabledRefusal('projectSchedules', 'Project schedules', { section: 'Agent runs', view: 'agent-runs', highlight: 'project-schedules' }),
               persisted: false,
             },
             404,

@@ -259,6 +259,15 @@ export interface AppConfig {
   /** `storage-report`: Station keeps one local database size sample per day for the storage report's growth figures. */
   storageSizeSamples?: boolean;
   /**
+   * New chats on a personal Station start with a brief of the Private memory
+   * the owner confirmed, which goes to the chat's model provider. **Default
+   * on**; only the operator in person may change it. Off, no new chat gets
+   * the brief, and the memories stay in Your knowledge. A home that had the
+   * `private-memory` Feature Preview saved off starts with this off, so
+   * graduating never sends a brief the owner had kept back.
+   */
+  privateMemoryBrief?: boolean;
+  /**
    * Gives each new chat a person starts on a personal Station a small set
    * of Station tools on any Agent and engine: find, read, fork and settle
    * chats, and delegate work to another Agent. Each acts with that person's

@@ -748,6 +748,8 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'host-runtime',
     keywords: ['passkey', 'webauthn', 'sign in', 'accounts', 'members'],
     configKeys: ['memberPasskeys'],
+  },
+  {
     id: 'storage-size-samples',
     title: 'Daily database size samples',
     section: 'host-runtime',
@@ -1121,6 +1123,8 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'agent-runs',
     keywords: ['fleet', 'probe', 'peer model', 'contributed model'],
     configKeys: ['fleetConsumerProbes'],
+  },
+  {
     id: 'plugin-tool-gateway',
     title: 'Plugin tools for external engines',
     section: 'agent-runs',
@@ -1437,6 +1441,13 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'knowledge',
     keywords: ['chat history', 'search', 'root:conversations'],
     configKeys: ['knowledgeStores'],
+  },
+  {
+    id: 'private-memory-brief',
+    title: 'Start new chats with Private memory',
+    section: 'knowledge',
+    keywords: ['private memory', 'brief', 'memory', 'model provider'],
+    configKeys: ['privateMemoryBrief'],
   },
   // ── About ── appended last so earlier rows keep their order.
   {

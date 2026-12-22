@@ -96,7 +96,14 @@ type Ports = {
   ): string | null | undefined;
   chatHasFullAccess(conversationId: string): boolean;
   start(agent: StandingAgentRecord, person: Person): Promise<void>;
+  /**
+   * True until startup has settled the retired Orbit preview's saved choice
+   * (`pauseRoutinesForRetiredPreview`): no routine runs before then.
+   */
+  routinesHeld?(): boolean;
 };
+
+const ROUTINES_HELD = 'Orbit routines wait for Station to finish starting.';
 
 export function standingAgentHomeProject(
   sessions: Pick<
@@ -934,6 +941,7 @@ export class StandingAgentsService {
   ): string | undefined {
     const id = standingAgentIdForRoutine(job.name);
     if (!id) return undefined;
+    if (this.ports.routinesHeld?.()) return ROUTINES_HELD;
     let agent: StoredAgent | undefined;
     try {
       agent = this.store.read()[id];
@@ -955,6 +963,23 @@ export class StandingAgentsService {
       return BINDING_UNAVAILABLE;
     if (this.ports.chatHasFullAccess(agent.home.conversationId))
       return HOME_FULL_ACCESS;
+  }
+
+  /**
+   * Orbit graduated on 2026-12-21. Its preview being off kept every routine
+   * from running, so a home whose saved choice was off pauses each enabled
+   * routine once, as new routines start paused: graduating never starts
+   * routine turns the owner had held back. Returns how many it paused.
+   */
+  async pauseRoutinesForRetiredPreview(): Promise<number> {
+    const scheduler = this.scheduler();
+    let paused = 0;
+    for (const job of await scheduler.listBuiltinJobs()) {
+      if (!job.enabled || !standingAgentIdForRoutine(job.name)) continue;
+      await scheduler.disableJob(job.name, job);
+      paused += 1;
+    }
+    return paused;
   }
 
   routinePrompt(jobName: string, prompt: string): string {

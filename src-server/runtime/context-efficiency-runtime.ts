@@ -22,7 +22,10 @@ import {
 import type { AgentSchedulePerson } from '../routes/orchestration/agent-schedule.js';
 import { errorMessage } from '../routes/schemas/schemas.js';
 import { MODEL_INVENTORY_STALE_MAX_AGE_MS } from '../services/connections/connection-service.js';
-import { settingDisabledRefusal } from '../services/feature-previews/retired-preview-settings.js';
+import {
+  settingDisabledRefusal,
+  settleRetiredPreviewChoice,
+} from '../services/feature-previews/retired-preview-choices.js';
 import { isDeploymentAccountPrincipalId } from '../services/identity/deployment-authentication-service.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../services/identity/principal-resolver.js';
 import {
@@ -148,13 +151,6 @@ export function canUseTaskSource(
 }
 const hash = (value: unknown) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
-const disabled = (previewId: string) => ({
-  success: false as const,
-  error: 'Enable this capability in Settings → Advanced → Feature previews.',
-  code: 'feature_preview_disabled',
-  previewId,
-  settingsPath: '/settings?view=feature-previews&highlight=feature-previews',
-});
 
 export function composeContextEfficiencyRuntime(
   context: ConfigureRuntimeRoutesContext,
@@ -1087,11 +1083,11 @@ export function composeContextEfficiencyRuntime(
   const supervisionRoute = async (c: Context, write: boolean) => {
     if (!supervisionEnabled())
       return c.json(
-        settingDisabledRefusal(
-          'coordinatorChat',
-          'Coordinator chat',
-          'coordinator-chat',
-        ),
+        settingDisabledRefusal('coordinatorChat', 'Coordinator chat', {
+          section: 'Agent runs',
+          view: 'agent-runs',
+          highlight: 'coordinator-chat',
+        }),
         404,
       );
     const person = options.person(c),
@@ -1171,6 +1167,44 @@ export function composeContextEfficiencyRuntime(
   };
   context.app.get(supervisionPath, (c) => supervisionRoute(c, false));
   context.app.put(supervisionPath, (c) => supervisionRoute(c, true));
+  // Context compaction graduated on 2026-12-21. Its preview being off kept
+  // every saved auto-compaction policy from running, so a home without a
+  // saved "on" turns each one off once before any runs: graduating never
+  // starts summaries, which spend model credits, that the preview held
+  // back. Until that settles (a failure retries at the next pass) no
+  // automatic compaction is requested.
+  let autoCompactionSettled = false;
+  const settleAutoCompaction = async () => {
+    if (autoCompactionSettled) return true;
+    try {
+      await settleRetiredPreviewChoice(
+        context.configLoader.getProjectHomeDir(),
+        'context-compaction',
+        'graduated',
+        async (saved) => {
+          if (saved === true) return;
+          const store = events.contextCompactionStore();
+          for (const policy of store.policies())
+            if (policy.autoEnabled)
+              store.updatePolicy(
+                {
+                  ...policy,
+                  autoEnabled: false,
+                  revision: policy.revision + 1,
+                },
+                policy.revision,
+              );
+        },
+      );
+      autoCompactionSettled = true;
+    } catch (error) {
+      context.logger.warn(
+        'Automatic compaction waits: the retired preview choice could not be settled.',
+        { error },
+      );
+    }
+    return autoCompactionSettled;
+  };
   const reconcile = async () => {
     if (closed || driving) return;
     driving = true;
@@ -1178,8 +1212,9 @@ export function composeContextEfficiencyRuntime(
       await options.questionWake()?.reconcile();
       if (supervisionEnabled()) await supervision.reconcile();
       await compactions.reconcile();
+      const autoReady = await settleAutoCompaction();
       for (const saved of events.contextCompactionStore().policies()) {
-        if (!saved.autoEnabled) continue;
+        if (!autoReady || !saved.autoEnabled) continue;
         const observed = await observe(saved.conversationId, saved.actorId);
         if (!observed?.atRest || !observed.usage) continue;
         if (

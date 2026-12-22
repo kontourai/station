@@ -55,7 +55,7 @@ import type {
 import {
   booleanSettingSwitch,
   settingDisabledRefusal,
-} from '../feature-previews/retired-preview-settings.js';
+} from '../feature-previews/retired-preview-choices.js';
 import {
   type GitHubWorkflowRunListing,
   listGitHubWorkflowRuns,
@@ -238,11 +238,7 @@ export function githubNewItemsEnabled(
   );
 }
 
-export const GITHUB_NEW_ITEMS_REFUSAL = settingDisabledRefusal(
-  'githubAutomationObservations',
-  'GitHub automation observations',
-  'github-automation-observations',
-);
+export const GITHUB_NEW_ITEMS_REFUSAL = settingDisabledRefusal('githubAutomationObservations', 'GitHub automation observations', { section: 'Agent runs', view: 'agent-runs', highlight: 'github-automation-observations' });
 
 export class GitHubNewItemsDisabled extends Error {
   constructor() {

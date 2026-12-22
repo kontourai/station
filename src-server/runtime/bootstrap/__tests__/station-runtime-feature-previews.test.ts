@@ -10,8 +10,7 @@ import {
   FeaturePreviewRegistry,
   featurePreviewStatePath,
 } from '../../../services/feature-previews/feature-preview-registry.js';
-import { liftPinnedLocalHostChoice } from '../../../services/feature-previews/retired-preview-choices.js';
-import { liftStationDefaultToolsChoice } from '../../../services/feature-previews/retired-preview-choices.js';
+import { liftRetiredPreviewChoices } from '../../../services/feature-previews/retired-preview-choices.js';
 import {
   engineSessionTmpDir,
   installSessionTmpDirPolicy,
@@ -37,6 +36,10 @@ vi.mock(
 );
 
 const makeTempDir = trackTempDirs();
+/** The startup lift as the runtime runs it; a failure fails the test. */
+const failOnLift = (previewId: string, error: unknown) => {
+  throw new Error(`${previewId} was not lifted: ${String(error)}`);
+};
 const logger = {
   trace: vi.fn(),
   debug: vi.fn(),
@@ -84,7 +87,7 @@ describe('Fleet consumer probes as a setting', () => {
   test('is off by default, and turning it on and off follows at the next routing decision', async () => {
     const home = makeTempDir('station-fleet-probes-default-');
     const { runtime, configLoader } = upgradedRuntime(home);
-    await runtime.liftRetiredPreviewSettings(home);
+    await liftRetiredPreviewChoices(home, runtime.configLoader, failOnLift);
     expect(runtime.fleetProbes()).toBeUndefined();
     await configLoader.updateAppConfig({ fleetConsumerProbes: true });
     // This invokes StationRuntime.fleetProbes itself: the observed service is
@@ -101,7 +104,11 @@ describe('Fleet consumer probes as a setting', () => {
     const first = upgradedRuntime(home);
     // Before the lift runs, the setting decides and is still off.
     expect(first.runtime.fleetProbes()).toBeUndefined();
-    await first.runtime.liftRetiredPreviewSettings(home);
+    await liftRetiredPreviewChoices(
+      home,
+      first.runtime.configLoader,
+      failOnLift,
+    );
     expect((await first.configLoader.loadAppConfig()).fleetConsumerProbes).toBe(
       true,
     );
@@ -122,7 +129,11 @@ describe('Fleet consumer probes as a setting', () => {
     });
     first.configLoader.dispose();
     const restarted = upgradedRuntime(home);
-    await restarted.runtime.liftRetiredPreviewSettings(home);
+    await liftRetiredPreviewChoices(
+      home,
+      restarted.runtime.configLoader,
+      failOnLift,
+    );
     expect(restarted.runtime.fleetProbes()).toBeUndefined();
     restarted.configLoader.dispose();
   });
@@ -131,7 +142,7 @@ describe('Fleet consumer probes as a setting', () => {
     const home = makeTempDir('station-fleet-probes-saved-off-');
     await olderStationSaved(home, false);
     const { runtime, configLoader } = upgradedRuntime(home);
-    await runtime.liftRetiredPreviewSettings(home);
+    await liftRetiredPreviewChoices(home, runtime.configLoader, failOnLift);
     expect(
       (await configLoader.loadAppConfig()).fleetConsumerProbes,
     ).toBeUndefined();
@@ -333,7 +344,7 @@ describe('Private connection for the Station app as a setting', () => {
     const registry = new FeaturePreviewRegistry(home, logger);
     const configLoader = new ConfigLoader({ projectHomeDir: home });
     loaders.push(configLoader);
-    await liftPinnedLocalHostChoice(home, configLoader);
+    await liftRetiredPreviewChoices(home, configLoader, failOnLift);
     const runtime = runtimeFor(registry);
     runtime.configLoader = configLoader;
     runtime.composePinnedLocalHost();
@@ -404,7 +415,7 @@ describe('Station tools in chats after it became a setting', () => {
     const runtime = runtimeFor(registry);
     runtime.configLoader = configLoader;
     runtime.composeStationDefaultToolsSetting();
-    await liftStationDefaultToolsChoice(home, configLoader);
+    await liftRetiredPreviewChoices(home, configLoader, failOnLift);
     const enabled = runtime.stationDefaultToolsEnabled as () => boolean;
     const catalogEntry = async () => {
       const response = await createFeaturePreviewRoutes(

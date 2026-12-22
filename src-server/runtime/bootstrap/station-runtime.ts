@@ -254,17 +254,13 @@ import {
   type FeaturePreviewSelector,
 } from '../../services/feature-previews/feature-preview-registry.js';
 import {
+  booleanSettingSwitch,
   keepRetiredPreviewSetting,
-  liftChatServerLogApprovalChoice,
-  liftRetiredPreviewChoice,
   liftRetiredPreviewChoices,
-  RETIRED_PREVIEW_SETTINGS,
-  retiredPreviewSetting,
   settleRetiredFailoverChoice,
   settleRetiredLanListenerChoice,
   settleRetiredPreviewChoice,
 } from '../../services/feature-previews/retired-preview-choices.js';
-import { booleanSettingSwitch } from '../../services/feature-previews/retired-preview-settings.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { OperatorPasskeyEnrollmentService } from '../../services/identity/operator-passkey-enrollment.js';
 import { LazyOperatorPasskeyRegistry } from '../../services/identity/operator-passkey-registry.js';
@@ -1492,10 +1488,7 @@ export class StationRuntime {
   /** The `pluginToolGateway` setting (was a Feature Preview), read now. */
   private readonly pluginGatewayEnabled = () =>
     this.servesPluginToolGateway &&
-    retiredPreviewSetting(
-      () => this.configLoader.readAppConfigSync(),
-      'pluginToolGateway',
-    )();
+    booleanSettingSwitch(this.configLoader, 'pluginToolGateway').enabled();
   /**
    * Advances whenever a read finds the setting changed, so a gateway
    * resolved before a change is retired even if the setting is back on.
@@ -1596,39 +1589,30 @@ export class StationRuntime {
   private chatHostImages!: ChatHostImagesSetting;
   /** #4303: the `memberPasskeys` setting, read on every passkey request. */
   private readonly memberPasskeysEnabled = () =>
-    retiredPreviewSetting(
-      () => this.configLoader.readAppConfigSync(),
-      'memberPasskeys',
-    )();
+    booleanSettingSwitch(this.configLoader, 'memberPasskeys').enabled();
   /** #6048: the Wi-Fi listener may open here; false in a hosted runtime. */
   private personalLanListeners = false;
   /** #6048: Connect a device's reachability fix; false in a hosted runtime. */
   private hostReachability = false;
   /** Never set on a hosted runtime, which offers no bound channel. */
   private servesCodexBoundTools = false;
-  private codexBoundToolsSeen = { value: false, epoch: 0 };
   /** The `codexBoundTools` setting (was a Feature Preview), read now. */
   private codexBoundToolsEnabled(): boolean {
     return (
       this.servesCodexBoundTools &&
-      retiredPreviewSetting(
-        () => this.configLoader.readAppConfigSync(),
-        'codexBoundTools',
-      )()
+      booleanSettingSwitch(this.configLoader, 'codexBoundTools').enabled()
     );
   }
   /**
-   * Advances whenever a read finds the setting changed, so a binding made
-   * before a change is retired even if the setting is back on.
+   * The setting's switch generation: it advances with every change Station
+   * observes, at a read or a Settings save, so a binding made before a change
+   * is retired even if the setting is back on.
    */
   private codexBoundToolsEpoch(): number {
-    const value = this.codexBoundToolsEnabled();
-    if (value !== this.codexBoundToolsSeen.value)
-      this.codexBoundToolsSeen = {
-        value,
-        epoch: this.codexBoundToolsSeen.epoch + 1,
-      };
-    return this.codexBoundToolsSeen.epoch;
+    return booleanSettingSwitch(
+      this.configLoader,
+      'codexBoundTools',
+    ).generation();
   }
   private coordinatorChatSetting?: FeaturePreviewSelector;
   /**
@@ -2363,10 +2347,8 @@ export class StationRuntime {
             this.pluginGatewayEnabled,
           );
         }
-        this.localV1GatewayEnabled = retiredPreviewSetting(
-          () => this.configLoader.readAppConfigSync(),
-          'localV1Gateway',
-        );
+        this.localV1GatewayEnabled = () =>
+          booleanSettingSwitch(this.configLoader, 'localV1Gateway').enabled();
         keepRetiredPreviewSetting(
           this.featurePreviews,
           {
@@ -2389,10 +2371,11 @@ export class StationRuntime {
         };
         // The `dynamicRoutePublications` setting (was the
         // `dynamic-route-publications` preview), read at every resolution.
-        const dynamicRoutes = retiredPreviewSetting(
-          () => this.configLoader.readAppConfigSync(),
-          'dynamicRoutePublications',
-        );
+        const dynamicRoutes = () =>
+          booleanSettingSwitch(
+            this.configLoader,
+            'dynamicRoutePublications',
+          ).enabled();
         keepRetiredPreviewSetting(
           this.featurePreviews,
           {
@@ -4507,35 +4490,13 @@ export class StationRuntime {
   }
 
   /**
-   * Previews retired into default-off settings on 2026-12-21: a saved "on"
-   * turns its setting on once, at startup. A failure leaves the setting off
-   * until a later start carries it.
-   */
-  private async liftRetiredPreviewSettings(projectHomeDir: string) {
-    for (const [previewId, settingKey] of RETIRED_PREVIEW_SETTINGS)
-      await liftRetiredPreviewChoice(
-        projectHomeDir,
-        this.configLoader,
-        previewId,
-        settingKey,
-      ).catch((error: unknown) => {
-        this.logger.warn(
-          'Could not carry a retired preview choice into its setting.',
-          { error, previewId, settingKey },
-        );
-      });
-  }
-
-  /**
    * The `durableStationAgent` setting (was the `durable-station-agent`
    * preview), read at every turn start and recovery. Its catalog entry
    * follows the setting for clients that read it.
    */
   private durableStationAgentEnabled(): () => boolean {
-    const enabled = retiredPreviewSetting(
-      () => this.configLoader.readAppConfigSync(),
-      'durableStationAgent',
-    );
+    const enabled = () =>
+      booleanSettingSwitch(this.configLoader, 'durableStationAgent').enabled();
     keepRetiredPreviewSetting(
       this.featurePreviews,
       {
@@ -5128,18 +5089,6 @@ export class StationRuntime {
         },
       );
     }
-    // Chat images from the host graduated while on by default: carry a saved
-    // off choice into the setting before anything reads it for Settings. A
-    // failed write keeps the choice anyway (the setting reads the saved
-    // choice while its key is absent) and is tried again next start.
-    try {
-      await this.chatHostImages.migrateSavedPreviewChoice();
-    } catch (error) {
-      this.logger?.warn?.(
-        'Chat images from the host: the saved choice was not written to Settings',
-        { error },
-      );
-    }
     if (nativeProofEnabled && !this.nativeDeviceProofPilot) {
       this.nativeDeviceProofPilot = createNativeDeviceProofRuntime({
         flag: nativeProofFlag,
@@ -5486,21 +5435,9 @@ export class StationRuntime {
               '../../domain/migration.js'
             );
             await runStartupMigrations(projectHomeDir);
-            // The Server log approvals in chat preview became the
-            // `chatServerLogApproval` setting. An unreadable preview file
-            // leaves the setting off.
-            await liftChatServerLogApprovalChoice(
-              projectHomeDir,
-              this.configLoader,
-            ).catch((error: unknown) => {
-              this.logger.warn(
-                'Could not carry the server log approval preview choice into its setting.',
-                { error },
-              );
-            });
-            // Previews retired on 2026-12-21 became default-off
-            // settings; a saved on choice carries into each. An unreadable
-            // preview file leaves them off.
+            // Retired previews that became settings, and graduations that
+            // must keep a saved "off": one lift, once per home. An
+            // unreadable preview file leaves every setting at its default.
             await liftRetiredPreviewChoices(
               projectHomeDir,
               this.configLoader,
@@ -5509,20 +5446,32 @@ export class StationRuntime {
                   'Could not carry a retired preview choice into its setting.',
                   { previewId, error },
                 ),
+              [
+                // Chat images from the host graduated while on by default:
+                // a saved off choice is written into its setting before
+                // Settings reads it, and the setting reads the saved choice
+                // until then.
+                {
+                  previewId: CHAT_HOST_IMAGES_PREVIEW_ID,
+                  run: () => this.chatHostImages.migrateSavedPreviewChoice(),
+                },
+                // Provider failover graduated on 2026-12-21. Its preview
+                // being off kept saved fallbacks unused, so they are cleared
+                // once.
+                ...(this.servesProviderFailover
+                  ? [
+                      {
+                        previewId: 'provider-failover',
+                        run: () =>
+                          settleRetiredFailoverChoice(
+                            projectHomeDir,
+                            this.configLoader,
+                          ),
+                      },
+                    ]
+                  : []),
+              ],
             );
-            await this.liftRetiredPreviewSettings(projectHomeDir);
-            // Provider failover graduated on 2026-12-21. Its preview being
-            // off kept saved fallbacks unused, so they are cleared once.
-            if (this.servesProviderFailover)
-              await settleRetiredFailoverChoice(
-                projectHomeDir,
-                this.configLoader,
-              ).catch((error: unknown) => {
-                this.logger.warn(
-                  'Could not settle the provider failover preview choice.',
-                  { error },
-                );
-              });
           },
           startHealthChecks: () => this.startHealthChecks(),
           // archive#208: assign appConfig/framework/modelCatalog as soon as they're
@@ -6984,10 +6933,10 @@ export class StationRuntime {
   }
 
   private fleetConsumerProbesEnabled(): boolean {
-    return retiredPreviewSetting(
-      () => this.configLoader.readAppConfigSync(),
+    return booleanSettingSwitch(
+      this.configLoader,
       'fleetConsumerProbes',
-    )();
+    ).enabled();
   }
 
   /** The catalog entry clients read for the retired preview. */

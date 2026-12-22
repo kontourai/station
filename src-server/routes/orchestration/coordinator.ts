@@ -31,7 +31,7 @@ import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { requestMayBeAnAgent } from '../../security/coding-authority.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
-import { settingDisabledRefusal } from '../../services/feature-previews/retired-preview-settings.js';
+import { settingDisabledRefusal } from '../../services/feature-previews/retired-preview-choices.js';
 import type {
   CoordinatorDesignationRecord,
   CoordinatorStore,
@@ -95,11 +95,7 @@ export function createCoordinatorRoutes(deps: CoordinatorRoutesDeps): Hono {
     true;
   const disabled = (c: Context) =>
     c.json(
-      settingDisabledRefusal(
-        'coordinatorChat',
-        'Coordinator chat',
-        'coordinator-chat',
-      ),
+      settingDisabledRefusal('coordinatorChat', 'Coordinator chat', { section: 'Agent runs', view: 'agent-runs', highlight: 'coordinator-chat' }),
       404,
       NO_STORE,
     );

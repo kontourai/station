@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { type Context, Hono } from 'hono';
 import { classifyOperatorCredentialPosition } from '../../security/host-operator-credential.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
-import { retiredPreviewSettingRefusal } from '../../services/feature-previews/retired-preview-choices.js';
+import { settingDisabledRefusal } from '../../services/feature-previews/retired-preview-choices.js';
 import {
   GatewayError,
   type LocalV1Gateway,
@@ -63,7 +63,7 @@ export function createLocalV1GatewayRoutes(
     }
     if (!enabled())
       return c.json(
-        retiredPreviewSettingRefusal(
+        settingDisabledRefusal(
           'localV1Gateway',
           'Local API gateway',
           'Advanced → Host options',

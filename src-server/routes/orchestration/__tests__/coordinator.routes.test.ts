@@ -11,7 +11,7 @@ import {
   stationControlRequestAuthority,
 } from '../../../security/station-control-request-authority.js';
 import type { FeaturePreviewSelector } from '../../../services/feature-previews/feature-preview-registry.js';
-import { booleanSettingSwitch } from '../../../services/feature-previews/retired-preview-settings.js';
+import { booleanSettingSwitch } from '../../../services/feature-previews/retired-preview-choices.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import {
   STATION_CONTROL_ORIGIN_AGENT_TOOL,

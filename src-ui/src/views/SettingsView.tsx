@@ -2142,6 +2142,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             >
               <StationConfigSection
                 section="knowledge"
+                settingKeys={servedStationSettingKeys(
+                  'knowledge',
+                  previews.data,
+                )}
                 embedded
                 config={config}
                 provenance={provenance}

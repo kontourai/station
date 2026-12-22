@@ -141,7 +141,7 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
   // The Station default this device's chat-font-size slider falls back to.
   chat: ['defaultChatFontSize', 'titleModel'],
   // Embedded in the Your knowledge card, after the personal store row.
-  knowledge: ['knowledgeStores'],
+  knowledge: ['knowledgeStores', 'privateMemoryBrief'],
 } as const satisfies Partial<Record<SettingsSectionId, readonly string[]>>;
 
 export type StationSettingsSectionId =
@@ -165,6 +165,7 @@ export const RETIRED_PREVIEW_SETTINGS = {
   storageSizeSamples: 'storage-report',
   pullRequestAgentFeedback: 'pull-request-agent-feedback',
   taskTrackerFollowUps: 'task-tracker-follow-ups',
+  privateMemoryBrief: 'private-memory',
 } as const satisfies Partial<Record<keyof AppConfig, string>>;
 
 /** A section's keys, without a retired-preview setting this host does not serve. */

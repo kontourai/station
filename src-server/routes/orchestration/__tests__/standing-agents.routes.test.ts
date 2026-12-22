@@ -11,6 +11,8 @@ import type {
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
+import { settleRetiredPreviewChoice } from '../../../services/feature-previews/retired-preview-choices.js';
 import { NotificationService } from '../../../services/notifications/notification-service.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { readOrbitReceipt } from '../../../services/orchestration/orbit-receipt.js';
@@ -72,7 +74,10 @@ afterEach(async () => {
   for (const scheduler of schedulers.splice(0)) await scheduler.stop();
 });
 
-function fixture(conversationId = 'owned-chat') {
+function fixture(
+  conversationId = 'owned-chat',
+  { routinesHeld }: { routinesHeld?: () => boolean } = {},
+) {
   const homeDir = makeTempDir('standing-agent-routes-');
   const logger = createLogger({ name: 'standing-agent-test' });
   const start = vi.fn(async () => {});
@@ -133,6 +138,7 @@ function fixture(conversationId = 'owned-chat') {
       peerStatus,
       webhookSources: () => authorizer.routineSources(),
       start,
+      routinesHeld,
     });
   let service = makeService();
   function app() {
@@ -238,6 +244,7 @@ function fixture(conversationId = 'owned-chat') {
     chatHasFullAccess,
     homeDir,
     home,
+    service: () => service,
     placementRefusal: (
       ...args: Parameters<StandingAgentsService['placementRefusal']>
     ) => service.placementRefusal(...args),
@@ -657,6 +664,63 @@ test('creates paused routines and runs them in their existing home chat under th
   expect((await f.request('GET', `/${agent.id}`)).status).toBe(404);
   expect(await scheduler.listJobs()).toEqual([]);
   expect(submit).toHaveBeenCalledOnce();
+});
+
+test('Orbit graduation: routines wait for startup, and a saved "off" pauses each enabled routine once', async () => {
+  const hold = { on: false };
+  const f = fixture('owned-chat', { routinesHeld: () => hold.on });
+  const submit = vi.fn<ScheduledConversationRunsPorts['submit']>(() => {
+    throw new Error('A held routine must not be submitted.');
+  });
+  const { scheduler } = f.schedulerWith(submit, () => undefined);
+  const agent = await f.createAgent({ ...draft, conversationId: 'owned-chat' });
+  const path = `/${agent.id}/routines`;
+  expect((await f.request('POST', path, routineDraft)).status).toBe(201);
+  const routine = await f.firstRoutine(path);
+  expect((await f.request('POST', `${path}/${routine.id}/enable`)).status).toBe(
+    200,
+  );
+  // The home that had the Orbit preview turned off, saved by an older build.
+  const olderBuild = new FeaturePreviewRegistry(
+    f.homeDir,
+    createLogger({ name: 'standing-agent-test', level: 'error' }),
+  );
+  olderBuild.bind({
+    id: 'standing-agents',
+    label: 'Orbit',
+    description: 'Orbit',
+  });
+  await olderBuild.setEnabled('standing-agents', false);
+
+  // Until startup settles that choice, no routine runs.
+  hold.on = true;
+  await expect(scheduler.runJob(routine.id)).rejects.toThrow(
+    'Orbit routines wait for Station to finish starting.',
+  );
+  expect(submit).not.toHaveBeenCalled();
+  // As the runtime composes it once the scheduler exists.
+  const settle = () =>
+    settleRetiredPreviewChoice(
+      f.homeDir,
+      'standing-agents',
+      'graduated',
+      async (saved) => {
+        if (saved === false) await f.service().pauseRoutinesForRetiredPreview();
+      },
+    );
+  expect(await settle()).toBe('settled');
+  hold.on = false;
+  expect(await (await f.request('GET', path)).json()).toMatchObject({
+    data: [{ id: routine.id, enabled: false }],
+  });
+  // Turned on again after the upgrade, it stays on at the next start.
+  expect((await f.request('POST', `${path}/${routine.id}/enable`)).status).toBe(
+    200,
+  );
+  expect(await settle()).toBe('already-settled');
+  expect(await (await f.request('GET', path)).json()).toMatchObject({
+    data: [{ id: routine.id, enabled: true }],
+  });
 });
 
 test.each([

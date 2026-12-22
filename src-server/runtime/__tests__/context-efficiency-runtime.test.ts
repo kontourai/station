@@ -9,7 +9,7 @@ import { GateTestAdapter } from '../../__test-utils__/orchestration-gate-test-ha
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
-import { booleanSettingSwitch } from '../../services/feature-previews/retired-preview-settings.js';
+import { booleanSettingSwitch } from '../../services/feature-previews/retired-preview-choices.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
@@ -587,3 +587,81 @@ test('project supervision follows the coordinatorChat setting, and its route nam
     error: 'Task not found',
   });
 });
+
+test.each([
+  ['off', false, false],
+  ['never saved', undefined, false],
+  ['on', true, true],
+] as const)(
+  'Context compaction graduation: a saved preview choice (%s) decides once whether saved auto-compaction keeps running',
+  async (_state, enabled, keepsAuto) => {
+    const home = temp('context-runtime-compaction-'),
+      store = new EventStore(join(home, 'events.sqlite'));
+    cleanups.push(() => {
+      store.close();
+    });
+    const logger = createLogger({ name: 'context-runtime-compaction-test' });
+    if (enabled !== undefined) {
+      // The choice an older build saved through its own preview.
+      const olderBuild = new FeaturePreviewRegistry(home, logger);
+      olderBuild.bind({
+        id: 'context-compaction',
+        label: 'Context compaction',
+        description: 'An older build.',
+      });
+      await olderBuild.setEnabled('context-compaction', enabled);
+    }
+    const policies = store.contextCompactionStore();
+    expect(
+      policies.updatePolicy(
+        {
+          conversationId: 'chat-a',
+          actorId: 'human:local:owner',
+          revision: 1,
+          threshold: 80,
+          autoEnabled: true,
+          updatedForSessionId: 'session-a',
+        },
+        0,
+      ),
+    ).toBe(true);
+    const context = {
+      app: new Hono(),
+      orchestrationEventStore: store,
+      orchestrationService: new Proxy({}, { get: () => () => undefined }),
+      eventBus: new EventBus(),
+      featurePreviews: new FeaturePreviewRegistry(home, logger),
+      configLoader: { getProjectHomeDir: () => home },
+      getLiveAppConfig: () => ({}),
+      logger,
+      taskGraphService: { readTaskView: () => null },
+    } as unknown as ConfigureRuntimeRoutesContext;
+    const runtime = composeContextEfficiencyRuntime(context, {
+      hosted: false,
+      inbox: {} as never,
+      person: () => undefined as never,
+      authority: () =>
+        sessionReadAuthorityFromRequest(
+          'human:local:owner',
+          undefined,
+          undefined,
+        ),
+      currentRequest: () => true,
+      questionWake: () => undefined,
+      taskRequestMayRead: () => true,
+      taskBrief: async () => ({ kind: 'unbound' }),
+      sessionTaskAccess: async () => ({ kind: 'no-task' }),
+    })!;
+    cleanups.push(() => runtime.close());
+    await runtime.reconcile();
+    expect(policies.policy('chat-a')?.autoEnabled).toBe(keepsAuto);
+    // Turned on again after the upgrade, it stays on at the next pass.
+    const current = policies.policy('chat-a')!;
+    policies.updatePolicy(
+      { ...current, autoEnabled: true, revision: current.revision + 1 },
+      current.revision,
+    );
+    await runtime.reconcile();
+    expect(policies.policy('chat-a')?.autoEnabled).toBe(true);
+  },
+);

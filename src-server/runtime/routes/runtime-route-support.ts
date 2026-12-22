@@ -40,7 +40,7 @@ import { IsolatedRepairController } from '../../services/automation/repair-contr
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import { createStationRoutesResolver } from '../../services/connections/station-routes.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
-import { booleanSettingSwitch } from '../../services/feature-previews/retired-preview-settings.js';
+import { booleanSettingSwitch } from '../../services/feature-previews/retired-preview-choices.js';
 import type { FlowRunService } from '../../services/flow/flow-run-service.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import { createEnvironmentRuntimeResourcePostureProbe } from '../../services/infra/resource-posture.js';

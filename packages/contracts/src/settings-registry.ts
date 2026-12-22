@@ -676,6 +676,9 @@ export const APP_SETTINGS_REGISTRY = [
     // station-runtime.ts). Replaced the `pinned-local-host` Feature Preview.
     description:
       'Adds an encrypted listener that accepts connections from this computer only, for the Station app and CLI. Off by default. Uses one more local port. Once turned on, turning it off blocks new sign-ins through station open.',
+    defaultValue: false,
+  }),
+  defineSetting({
     key: 'pluginToolGateway',
     scope: 'station',
     descriptor: { kind: 'boolean' },
@@ -686,6 +689,18 @@ export const APP_SETTINGS_REGISTRY = [
     description:
       'Let an installed Agent use its plugin’s tools approved for unattended use from Codex, OpenCode, Claude and compatible ACP engines. Off by default: tools can run plugin code or contact outside services. A change applies to new Sessions; turning it off blocks further calls.',
     defaultValue: false,
+  }),
+  defineSetting({
+    key: 'privateMemoryBrief',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Start new chats with Private memory',
+    help: 'New chats get a brief of the memories you confirmed, which goes to the model provider.',
+    // Read at each new chat's first turn (runtime-routes.ts
+    // `memoryBriefProvider`).
+    description:
+      'Give each new chat a brief of the Private memory you confirmed. The brief goes to the chat’s model provider. Off, no new chat gets it and your memories stay in Your knowledge.',
+    defaultValue: true,
   }),
   defineSetting({
     key: 'storageSizeSamples',

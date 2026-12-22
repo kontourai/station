@@ -8,6 +8,7 @@ import {
 } from '@kontourai/station-contracts/plugin';
 import { lt, valid } from 'semver';
 import { z } from 'zod';
+import { settleRetiredPreviewChoice } from '../feature-previews/retired-preview-choices.js';
 import type { PackageMcpAdmissionJournal } from './package-mcp-admission.js';
 import type { PluginInstallTransactionDeps } from './plugin-install-transaction.js';
 import { readContainedPluginManifestSyncWithFormat } from './plugin-manifest-bounded-read.js';
@@ -86,8 +87,51 @@ const noSource = 'Check the publisher’s release list and try again.';
 export class PluginRollouts {
   private preferences: UpdatePreferences;
   private running = false;
+  /** Whether the retired preview's saved choice is settled (see below). */
+  private retiredPreview: Promise<boolean>;
   constructor(private host: Host) {
     this.preferences = new UpdatePreferences(host.projectHomeDir);
+    this.retiredPreview = this.settleRetiredPreview();
+  }
+  /**
+   * Plugin updates graduated on 2026-12-21. Its preview being off kept every
+   * followed app from being checked and updated, so a home whose saved
+   * choice was off pins each followed app once, before any check or change:
+   * graduating never starts scheduled installs the owner had held back. A
+   * failure is logged and retried before the next check.
+   */
+  private async settleRetiredPreview(): Promise<boolean> {
+    try {
+      await settleRetiredPreviewChoice(
+        this.host.projectHomeDir,
+        'plugin-updates',
+        'graduated',
+        async (saved) => {
+          if (saved !== false) return;
+          const { revision, entries } = this.preferences.read();
+          if (
+            Object.values(entries).every((row) => row.policy.mode === 'pinned')
+          )
+            return;
+          await this.preferences.change(revision, (state) => {
+            for (const row of Object.values(state.entries))
+              row.policy = { ...row.policy, mode: 'pinned' };
+          });
+        },
+      );
+      return true;
+    } catch (error) {
+      this.host.logger.warn(
+        'Plugin updates wait: the retired preview choice could not be settled.',
+        { error },
+      );
+      return false;
+    }
+  }
+  private async retiredPreviewSettled(): Promise<boolean> {
+    if (await this.retiredPreview) return true;
+    this.retiredPreview = this.settleRetiredPreview();
+    return this.retiredPreview;
   }
   private capture(name: string) {
     return captureSelection(this.host.projectHomeDir, this.host.journal, name);
@@ -114,6 +158,10 @@ export class PluginRollouts {
       );
     };
     if (command.action === 'read') return view();
+    if (!(await this.retiredPreviewSettled()))
+      throw new ReleaseRefusal(
+        'Update settings are unavailable. Try again shortly.',
+      );
     if (this.running)
       throw new ReleaseRefusal(
         'Another update is in progress. Try again shortly.',
@@ -457,7 +505,7 @@ export class PluginRollouts {
     });
   }
   async tick() {
-    if (this.running) return;
+    if (this.running || !(await this.retiredPreviewSettled())) return;
     for (const name of Object.keys(this.preferences.read().entries)) {
       const { revision, entries } = this.preferences.read();
       const row = entries[name];

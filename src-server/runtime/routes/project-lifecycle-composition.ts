@@ -14,7 +14,7 @@ import type { FeaturePreviewRegistry } from '../../services/feature-previews/fea
 import {
   type BooleanSettingSwitch,
   booleanSettingSwitch,
-} from '../../services/feature-previews/retired-preview-settings.js';
+} from '../../services/feature-previews/retired-preview-choices.js';
 import type { EventStore } from '../../services/orchestration/event-store.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import { ProjectLifecycleService } from '../../services/projects/project-lifecycle-service.js';

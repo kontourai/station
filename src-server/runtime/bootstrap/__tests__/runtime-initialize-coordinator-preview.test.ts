@@ -11,7 +11,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import type { ProviderSessionStartInput } from '../../../providers/adapter-shape.js';
-import { booleanSettingSwitch } from '../../../services/feature-previews/retired-preview-settings.js';
+import { booleanSettingSwitch } from '../../../services/feature-previews/retired-preview-choices.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 
 const captured = vi.hoisted(() => ({

@@ -23,7 +23,7 @@ import {
   raceWithSignal,
 } from '../../utils/bounded-async.js';
 import { openPrivateSqlite } from '../../utils/private-sqlite.js';
-import { retiredPreviewSettingRefusal } from '../feature-previews/retired-preview-choices.js';
+import { settingDisabledRefusal } from '../feature-previews/retired-preview-choices.js';
 import { localAccountSignOutOrigin } from './account-signout-origins.js';
 import { LocalAccountAdministration } from './local-account-administration.js';
 import {
@@ -767,11 +767,7 @@ export async function createLocalAccountProvider(
     ): Promise<Response> {
       if (!features.memberPasskeys?.())
         return Response.json(
-          retiredPreviewSettingRefusal(
-            'memberPasskeys',
-            'Member passkeys',
-            'Advanced → Host options',
-          ),
+          settingDisabledRefusal('memberPasskeys', 'Member passkeys', { section: 'Advanced → Host options' }),
           { status: 404 },
         );
       return passkeys.handle(path, request, {
