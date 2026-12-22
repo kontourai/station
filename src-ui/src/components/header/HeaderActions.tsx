@@ -64,19 +64,13 @@ import { HelpMenuSurface } from './HelpMenuSurface';
  * still keeping the chunk out of the entry graph, which is where the saving
  * actually comes from.
  */
-const loadStationSwitcher = () =>
-  import('./StationSwitcherMenu').then((module) => ({
-    default: module.StationSwitcherMenu,
-  }));
+const loadStationSwitcher = () => import('./StationSwitcherMenu');
 
 const loadNotificationHistory = () =>
-  import('../notifications/NotificationHistory').then((m) => ({
-    default: m.NotificationHistory,
-  }));
+  import('../notifications/NotificationHistory');
 
 const loadAccountAvatar = () => import('./AccountIdentity');
-const loadOverflowMenu = () =>
-  import('./OverflowMenu').then((m) => ({ default: m.OverflowMenu }));
+const loadOverflowMenu = () => import('./OverflowMenu');
 
 // Home's composer shares these dependencies with Help.
 const helpLaunch = {
@@ -638,19 +632,19 @@ export function HeaderActions({
           type="button"
           className="app-toolbar__icon-btn app-toolbar__overflow-btn"
           onClick={onToggleOverflow}
-          aria-label={preview ? undefined : 'More actions'}
+          aria-label={preview ? 'Account and settings' : 'More actions'}
+          // The loaded avatar owns this id and names the button with its
+          // initials. Until then the missing id leaves `aria-label` in force.
+          aria-labelledby="account-label"
           aria-expanded={showOverflow}
         >
           {preview ? (
-            <>
-              <span className="sr-only">Account and settings</span>
-              <LazyBoundary
-                load={loadAccountAvatar}
-                pending="⋯"
-                unavailable={() => '⋯'}
-                componentProps={{}}
-              />
-            </>
+            <LazyBoundary
+              load={loadAccountAvatar}
+              pending="⋯"
+              unavailable={() => '⋯'}
+              componentProps={{}}
+            />
           ) : (
             '⋯'
           )}

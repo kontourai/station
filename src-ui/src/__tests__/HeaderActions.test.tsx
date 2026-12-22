@@ -101,7 +101,7 @@ vi.mock('../platform/useBundledServerStatus', () => ({
 }));
 
 vi.mock('../components/notifications/NotificationHistory', () => ({
-  NotificationHistory: () => null,
+  default: () => null,
 }));
 
 vi.mock('../components/header/HelpMenuController', () => ({
@@ -109,7 +109,7 @@ vi.mock('../components/header/HelpMenuController', () => ({
 }));
 
 vi.mock('../components/header/OverflowMenu', () => ({
-  OverflowMenu: () => null,
+  default: () => null,
 }));
 
 import { HeaderActions } from '../components/header/HeaderActions';

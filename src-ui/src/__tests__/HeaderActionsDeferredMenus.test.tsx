@@ -55,7 +55,18 @@ vi.mock('../contexts/NavigationContext', () => ({
   useNavigationActions: () => ({ navigate: stubs.navigate }),
 }));
 
+vi.mock('../contexts/AuthContext', () => ({
+  useAuth: () => ({
+    provider: 'test',
+    user: { alias: 'alex', name: 'Alex Jordan' },
+  }),
+}));
+vi.mock('../hooks/useAccountPreview', () => ({
+  useAccountPreview: () => stubs.accountPreview(),
+}));
+
 const stubs = vi.hoisted(() => ({
+  accountPreview: vi.fn(() => false),
   notificationHistory: vi.fn(),
   telemetryTrack: vi.fn(),
   navigate: vi.fn(),
@@ -65,7 +76,7 @@ const stubs = vi.hoisted(() => ({
 }));
 
 vi.mock('../components/notifications/NotificationHistory', () => ({
-  NotificationHistory: (props: { isOpen: boolean }) => {
+  default: (props: { isOpen: boolean }) => {
     stubs.notificationHistory(props);
     return props.isOpen ? (
       <div data-testid="deferred-notification-history" />
@@ -89,7 +100,7 @@ vi.mock('../hooks/useActiveChatSessions', async () => {
 });
 
 vi.mock('../components/header/OverflowMenu', () => ({
-  OverflowMenu: (props: { isOpen: boolean }) => {
+  default: (props: { isOpen: boolean }) => {
     stubs.overflowMenu(props);
     return props.isOpen ? <div data-testid="deferred-overflow-menu" /> : null;
   },
@@ -143,6 +154,7 @@ const surfaces = [
 describe('HeaderActions deferred dropdowns', () => {
   beforeEach(() => {
     for (const surface of surfaces) surface.stub.mockReset();
+    stubs.accountPreview.mockReset().mockReturnValue(false);
     stubs.launchChat.mockReset().mockResolvedValue('new-chat');
     stubs.releaseLaunchOwner.mockClear();
     stubs.navigate.mockClear();
@@ -177,6 +189,58 @@ describe('HeaderActions deferred dropdowns', () => {
       expect(surface.stub).not.toHaveBeenCalled();
     });
   }
+
+  test('names the overflow button More actions without the account preview', () => {
+    render(header());
+    expect(
+      screen.getByRole('button', { name: 'More actions' }).textContent,
+    ).toBe('⋯');
+  });
+
+  test('names the account button while its initials load, after they fail and once they arrive', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    stubs.accountPreview.mockReturnValue(true);
+    let rejectImport!: (error: Error) => void;
+    vi.doMock(
+      '../components/header/AccountIdentity',
+      () =>
+        new Promise<never>((_resolve, reject) => {
+          rejectImport = reject;
+        }),
+    );
+
+    try {
+      const view = render(header());
+      const account = screen.getByRole('button', {
+        name: 'Account and settings',
+      });
+      expect(account.textContent).toBe('⋯');
+
+      await waitFor(() => expect(rejectImport).toBeTypeOf('function'));
+      await act(async () => {
+        rejectImport(new Error('Account chunk unavailable'));
+        await vi.dynamicImportSettled();
+      });
+      await waitFor(() => expect(consoleError).toHaveBeenCalled());
+      expect(
+        screen.getByRole('button', { name: 'Account and settings' })
+          .textContent,
+      ).toBe('⋯');
+      view.unmount();
+
+      vi.doUnmock('../components/header/AccountIdentity');
+      render(header());
+      const loaded = await screen.findByRole('button', {
+        name: 'Account and settings AJ',
+      });
+      expect(loaded.contains(screen.getByText('AJ'))).toBe(true);
+    } finally {
+      vi.doUnmock('../components/header/AccountIdentity');
+      consoleError.mockRestore();
+    }
+  });
 
   test('loads the Help prompts and launches once with the Project and Station Assistant', async () => {
     render(header({ showHelp: true }, { type: 'project', slug: 'alpha' }));
