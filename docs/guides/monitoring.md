@@ -930,13 +930,11 @@ Developer → Monitoring → Activity provides five views over existing Station 
 | Context | Latest statistics for a selected session with an assigned Agent and conversation identity. Engine observations and Station estimates are labeled separately. Missing conversations or unreported measurement sources do not produce a percentage. Occupancy is not token consumption. |
 | Routing | Recent consuming and serving inference receipts, using each reader's own bounds. |
 
-Enable the **Usage views** Feature Preview in Settings to switch between
-daily, model, provider and project views for this Station. The separate
-**Usage by agent** preview adds the Agent grouping. Use **New view** to save
-your period, measure, grouping, engine split, project filter and chart or
-table choice as a tab on this device. Each person has separate tabs for each
-Station, and re-pairing preserves them. While **Usage by agent** is off, saved
-Agent tabs stay stored but hidden, and an open Agent tab returns to **By day**.
+Monitoring → Usage switches between daily, model, provider, project and Agent
+views for this Station. Use **New view** to save your period, measure,
+grouping, engine split, project filter and chart or table choice as a tab on
+this device. Each person has separate tabs for each Station, and re-pairing
+preserves them.
 
 With **Station Fleet** enabled, open **Delegated runs** in Profile, the
 Account preview’s Usage page or Monitoring → Usage. Choose **Group by** to
@@ -962,9 +960,9 @@ the selected period.
 Use **Show estimates** in Monitoring → Usage or **Show estimated costs** in
 Settings → This device → Chat to hide estimated amounts on this device. Engine
 account activity, Profile insights, and Project Usage share this setting. Estimated amounts are marked **est.**
-Reported amounts keep their original currency or unit. When the header
-allowance preview is on, open the Station capsule to see the same provider
-allowance readings as Usage account meters.
+Reported amounts keep their original currency or unit. Open the Station
+capsule in the header to see the same provider allowance readings as Usage
+account meters.
 
 Developer → System → Performance polls host CPU and memory diagnostics every
 five seconds while mounted. The CPU probe keeps its shared cache and sampling
@@ -1194,7 +1192,7 @@ The Muse serve fixture replay also exercises per-answer usage visibility.
 
 #### Usage by agent
 
-With the **Usage by agent** Feature Preview enabled, request
+Request
 `GET /api/analytics/usage-rollup?days=7&groupBy=agent` to group this Station's
 receipts by the Agent recorded at turn start. When an imported observation has
 no turn start, Station uses the assignment recorded by the time of observation.

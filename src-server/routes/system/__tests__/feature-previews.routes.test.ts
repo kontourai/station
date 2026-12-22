@@ -289,7 +289,12 @@ describe('feature preview routes', () => {
       catalog.data
         .filter((p) => p.graduated)
         .map(({ id, enabled }) => [id, enabled]),
-    ).toEqual([['permissions-preview', true]]);
+    ).toEqual([
+      ['permissions-preview', true],
+      ['usage-views', true],
+      ['usage-by-agent', true],
+      ['usage-status-capsule', true],
+    ]);
     expect(
       catalog.data
         .filter((p: { transitional?: boolean }) => p.transitional)

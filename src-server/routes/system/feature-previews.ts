@@ -86,6 +86,24 @@ const RETIRED_PREVIEWS = [
     description:
       'Now part of Settings → Permissions and safety. This switch can no longer be changed.',
   },
+  {
+    id: 'usage-views',
+    label: 'Usage views',
+    description:
+      'Now part of Monitoring → Usage. This switch can no longer be changed.',
+  },
+  {
+    id: 'usage-by-agent',
+    label: 'Usage by agent',
+    description:
+      'Now part of Monitoring → Usage. This switch can no longer be changed.',
+  },
+  {
+    id: 'usage-status-capsule',
+    label: 'Usage status in the header',
+    description:
+      'Now part of the header. This switch can no longer be changed.',
+  },
 ].map((entry) => ({ ...entry, enabled: true, graduated: true as const }));
 
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */
