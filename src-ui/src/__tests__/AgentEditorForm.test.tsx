@@ -183,6 +183,7 @@ describe('AgentEditorForm', () => {
               form: createForm({
                 project,
                 execution: {
+                  agentConnectionId: '',
                   modelConnectionId: 'local',
                   runtimeOptions: {},
                   sharedTurns: {
