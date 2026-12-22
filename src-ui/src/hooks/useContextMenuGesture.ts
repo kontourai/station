@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { wantsNativeContextMenu } from '../lib/native-context-menu';
+import {
+  isTextEntry,
+  wantsNativeContextMenu,
+} from '../lib/native-context-menu';
 
 /** The hold that opens an item's menu on touch; `useLongPress`'s number. */
 const HOLD_MS = 500;
@@ -29,6 +32,14 @@ export interface ContextMenuGestureHandlers {
   onPointerUp: (event: React.PointerEvent<HTMLElement>) => void;
   onPointerCancel: (event: React.PointerEvent<HTMLElement>) => void;
   onClickCapture: (event: React.MouseEvent<HTMLElement>) => void;
+  onDragStartCapture: (event: React.DragEvent<HTMLElement>) => void;
+}
+
+/** Refuses the text selection a platform long-press starts in the item. */
+function refuseSelection(event: Event) {
+  const node = event.target;
+  const target = node instanceof Element ? node : node?.parentElement;
+  if (target && !isTextEntry(target)) event.preventDefault();
 }
 
 /**
@@ -92,6 +103,8 @@ export function useContextMenuGesture({
   /** A finger is down on the item (for `touchHold: false`). */
   const touchDown = useRef(false);
   const suppressUntil = useRef(0);
+  /** Lets text on the item be selected again once the finger lifts. */
+  const allowSelection = useRef<(() => void) | null>(null);
 
   const cancel = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current);
@@ -99,14 +112,26 @@ export function useContextMenuGesture({
     origin.current = null;
   }, []);
 
-  useEffect(() => cancel, [cancel]);
+  const freeSelection = useCallback(() => {
+    allowSelection.current?.();
+    allowSelection.current = null;
+  }, []);
+
+  useEffect(
+    () => () => {
+      cancel();
+      freeSelection();
+    },
+    [cancel, freeSelection],
+  );
 
   const end = useCallback(() => {
     cancel();
+    freeSelection();
     if (holding.current) suppressUntil.current = Date.now() + SUPPRESS_CLICK_MS;
     holding.current = false;
     touchDown.current = false;
-  }, [cancel]);
+  }, [cancel, freeSelection]);
 
   return {
     onContextMenu: (event) => {
@@ -154,12 +179,20 @@ export function useContextMenuGesture({
       suppressUntil.current = 0;
       if (!inItem(event)) return;
       holding.current = false;
+      freeSelection();
       touchDown.current = event.pointerType === 'touch';
       if (!enabled || !touchHold) return;
       if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
       if (event.button !== 0) return;
       cancel();
       const item = event.currentTarget;
+      if (touchDown.current) {
+        // The hold opens the menu, and a platform long-press that comes after
+        // it would select the text under the finger as well.
+        item.addEventListener('selectstart', refuseSelection);
+        allowSelection.current = () =>
+          item.removeEventListener('selectstart', refuseSelection);
+      }
       const point = { x: event.clientX, y: event.clientY };
       origin.current = point;
       timer.current = setTimeout(() => {
@@ -184,6 +217,15 @@ export function useContextMenuGesture({
     // A hold that turns into a scroll ends here, not in a menu.
     onPointerCancel: (event) => {
       if (inItem(event)) end();
+    },
+    // Android starts a draggable item's drag from the same long-press, just
+    // before the hold completes, and cancels the touch. The finger's hold is
+    // the menu's; a mouse on the same device still drags. Captured, so the
+    // item's own drag never begins.
+    onDragStartCapture: (event) => {
+      if (!touchHold || !touchDown.current || !inItem(event)) return;
+      event.preventDefault();
+      event.stopPropagation();
     },
     // Not limited to the item's DOM: the click a hold ends in is hit-tested
     // where the finger lifts, which can be the menu or sheet the hold just
