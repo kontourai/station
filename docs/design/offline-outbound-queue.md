@@ -281,8 +281,11 @@ writes with an atomic revision,
 and clears it on authority changes and sign-out. The local reader is outside the
 live access gate; it does not hydrate a QueryClient, verify a person, expose live
 approvals, or reuse saved text as current online data. Other tabs hear committed
-changes through BroadcastChannel. IndexedDB failure is reported by the setting
-and reader; a failed best-effort history capture cannot fail the live read.
+changes through BroadcastChannel. The reader hides old text while refreshing
+after a change or expiry. Only the latest read can replace it. Settings and
+the reader withhold copies when IndexedDB fails. Retry reads local storage
+again without reconnecting or clearing the shelf. A failed best-effort history
+capture cannot fail the live read.
 
 Separately, and never persisted, the page keeps recently read transcript windows
 in memory ([transcriptWindowCache](../../src-ui/src/hooks/orchestration/transcriptWindowCache.ts)):
@@ -323,8 +326,10 @@ hashed, and the fallback's policy, come from
 [ui-document-policy](../../packages/shared/src/ui-document-policy.ts): the
 listener applies the same pattern and policy, with its per-request script nonce,
 and the [build](../../scripts/vite-offline-shell.ts) injects both into the
-worker. The required install set is the entry, `main` and voice chunk graphs,
-each with its own stylesheets. Once the browser confirms a session, it asks
+worker. The required install set is the entry, `main`, voice and
+[saved-copy reader](../../src-ui/src/components/OfflineSavedCopies.tsx) chunk
+graphs, each with its own stylesheets. The worker caches the reader during
+installation so the first offline visit works without loading its code on Home. Once the browser confirms a session, it asks
 the worker to fetch missing Chat dock, transcript and composer chunks in
 batches of four. This best-effort download skips Save-Data connections.
 Other lazy chunks are cached when first opened online. New build workers

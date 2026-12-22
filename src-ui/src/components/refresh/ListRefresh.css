@@ -74,14 +74,7 @@
 }
 
 .list-refresh__pull-content {
-  transition: transform var(--motion-base) var(--ease-out);
-}
-
-[data-list-refresh-pull] {
-  --list-refresh-offset: calc(
-    (var(--k-space-6) + var(--k-space-2)) *
-    var(--list-refresh-stretch)
-  );
+  transition: transform var(--motion-slow) var(--ease-out);
 }
 
 [data-list-refresh-pull] > .list-refresh__pull {
@@ -97,7 +90,7 @@
 .list-refresh__ring-badge {
   position: absolute;
   inset-inline: 0;
-  inset-block-start: calc(-1 * (var(--k-space-6) + var(--k-space-1)));
+  inset-block-start: 0;
   display: grid;
   place-items: center;
   inline-size: var(--k-space-6);
@@ -107,8 +100,9 @@
   border-radius: var(--k-radius-pill, 999px);
   background: var(--k-panel-raised);
   color: var(--k-focus);
-  transform: translateY(var(--list-refresh-offset, 0px));
-  transition: transform var(--motion-base) var(--ease-out);
+  transform: translateY(calc(var(--list-refresh-offset, 0px) / 2 - 50%))
+    scale(var(--list-refresh-pull, 0));
+  transition: transform var(--motion-slow) var(--ease-out);
 }
 
 [data-list-refresh-pull] > .list-refresh__pull .list-refresh__ring-badge {
