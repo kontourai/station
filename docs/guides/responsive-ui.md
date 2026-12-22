@@ -786,8 +786,9 @@ browser's own menu. The behavior is covered in jsdom by the
 `*.contextMenu.test.tsx` suites, `NativeContextMenuGuard.test.tsx`, and the hold
 cases in `FileTreePanel.test.tsx`, `InboxRow.test.tsx` and
 `InboxRow.touchHold.test.tsx`, and was rendered in
-Chromium. It has not been verified in WKWebView or WebView2, or on an iOS or
-Android device.
+Chromium. A Chats row's hold was also checked in Chrome on an Android emulator
+and Safari on an iOS simulator. Nothing here has been verified in WKWebView or
+WebView2, or on a physical phone.
 
 ### Chat list swipe actions
 
