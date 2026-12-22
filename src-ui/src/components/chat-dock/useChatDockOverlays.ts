@@ -179,13 +179,8 @@ export function useChatDockOverlays({
     },
     [onReaderIntent],
   );
-  const [newChatTaskShaping, setNewChatTaskShaping] = useState(false);
-  const [newChatInitialPrompt, setNewChatInitialPrompt] = useState<
-    string | undefined
-  >();
-  const [newChatInitialFiles, setNewChatInitialFiles] = useState<
-    File[] | undefined
-  >();
+  // The request the open draft was opened with; undefined while none is open.
+  const [newChatRequest, setNewChatRequest] = useState<NewChatIntent>();
   const newChatOnClosed = useRef<
     ((outcome: NewChatClosedOutcome, draft?: string) => void) | undefined
   >(undefined);
@@ -254,29 +249,15 @@ export function useChatDockOverlays({
         keptNewChatText.current.delete(scope);
     };
   }, []);
-  // Whether the open request is a plain one, which takes the kept text.
-  const [newChatRestoresKept, setNewChatRestoresKept] = useState(false);
-  const [newChatStartWithDefault, setNewChatStartWithDefault] = useState(false);
-  const [newChatSelection, setNewChatSelection] =
-    useState<NewChatIntent['selection']>();
-  const [newChatHandoff, setNewChatHandoff] =
-    useState<NewChatIntent['handoff']>();
-  const [newChatSelectionInvalid, setNewChatSelectionInvalid] = useState(false);
-  const [newChatBinding, setNewChatBinding] =
-    useState<NewChatIntent['binding']>();
-  const [newChatBindingInvalid, setNewChatBindingInvalid] = useState(false);
   // The open request's verdict callback, held for the close: the dock closes
   // its draft as started only after it accepted the start, so that close is
   // where a bound start is reported accepted, before the close callback runs.
   const newChatBoundStartRef = useRef<NewChatIntent['onBoundStart']>(undefined);
-  const [newChatBoundStart, setNewChatBoundStart] =
-    useState<NewChatIntent['onBoundStart']>();
   const takeNewChatBoundStart = useCallback(() => {
     const taken = newChatBoundStartRef.current;
     newChatBoundStartRef.current = undefined;
     return taken;
   }, []);
-  const [newChatStartRefusal, setNewChatStartRefusal] = useState<string>();
   const [newChatRequestEpoch, setNewChatRequestEpoch] = useState(0);
   const setShowNewChatModal = useCallback(
     (
@@ -321,20 +302,7 @@ export function useChatDockOverlays({
           (options?.initialFiles?.length ?? 0) > 0 ||
           Boolean(restoredText?.trim()));
       newChatOnClosed.current = open ? options?.onClosed : undefined;
-      setNewChatTaskShaping(open && options?.taskShaping === true);
-      setNewChatInitialPrompt(open ? options?.initialPrompt : undefined);
-      setNewChatRestoresKept(open && !newChatIntentCarriesPayload(options));
-      setNewChatInitialFiles(open ? options?.initialFiles : undefined);
-      setNewChatStartWithDefault(open && options?.startWithDefault === true);
-      setNewChatSelection(open ? options?.selection : undefined);
-      setNewChatHandoff(open ? options?.handoff : undefined);
-      setNewChatSelectionInvalid(open && options?.selectionInvalid === true);
-      setNewChatBinding(open ? options?.binding : undefined);
-      setNewChatBoundStart(
-        open && options?.onBoundStart ? () => options.onBoundStart : undefined,
-      );
-      setNewChatBindingInvalid(open && options?.bindingInvalid === true);
-      setNewChatStartRefusal(open ? options?.startRefusal : undefined);
+      setNewChatRequest(open ? (options ?? {}) : undefined);
       if (open) {
         onReaderIntent();
         setMobileInboxOpen(false);
@@ -431,21 +399,14 @@ export function useChatDockOverlays({
     setImportedSessionId,
     onOpenInboxSession,
     newChatRequestEpoch,
-    newChatStartWithDefault,
-    newChatTaskShaping,
-    newChatInitialPrompt,
-    newChatRestoresKept,
+    newChatRequest,
+    /** A plain request takes the text kept for its scope. */
+    newChatRestoresKept:
+      newChatRequest !== undefined &&
+      !newChatIntentCarriesPayload(newChatRequest),
     keptNewChatTextFor,
     reserveNewChatText,
-    newChatInitialFiles,
-    newChatSelection,
-    newChatHandoff,
-    newChatSelectionInvalid,
-    newChatBinding,
-    newChatBindingInvalid,
-    newChatBoundStart,
     takeNewChatBoundStart,
-    newChatStartRefusal,
     reportNewChatDraft,
     newChatDraftHasContent,
     setShowNewChatModal,

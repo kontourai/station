@@ -1524,21 +1524,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     setImportedSessionId,
     onOpenInboxSession,
     newChatRequestEpoch,
-    newChatStartWithDefault,
-    newChatTaskShaping,
-    newChatInitialPrompt,
+    newChatRequest,
     newChatRestoresKept,
     keptNewChatTextFor,
     reserveNewChatText,
-    newChatInitialFiles,
-    newChatSelection,
-    newChatHandoff,
-    newChatSelectionInvalid,
-    newChatBinding,
-    newChatBindingInvalid,
-    newChatBoundStart,
     takeNewChatBoundStart,
-    newChatStartRefusal,
     reportNewChatDraft,
     newChatDraftHasContent,
     setShowNewChatModal,
@@ -2131,7 +2121,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     if (newChatRequestEpoch > 0) revealNewChatDraft();
   }, [newChatRequestEpoch]);
   // What the dock's title slot calls an open draft, as the draft names itself.
-  const newChatDraftTitle = newChatTaskShaping ? 'New Task' : 'New chat';
+  const newChatDraftTitle = newChatRequest?.taskShaping
+    ? 'New Task'
+    : 'New chat';
   // Closes the draft without touching the dock's size: leaving it for a chat
   // (a tab, the inbox, a toast's Open, `?chat=`, Back/Forward to a chat) is
   // going to that chat, which must stay on screen.
@@ -7543,21 +7535,24 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                       : projects,
                                   activeProjectSlug: newChatDefaultProjectSlug,
                                   newChatProjectOverride,
-                                  startWithDefault: newChatStartWithDefault,
-                                  taskShaping: newChatTaskShaping,
+                                  startWithDefault:
+                                    newChatRequest?.startWithDefault,
+                                  taskShaping: newChatRequest?.taskShaping,
                                   initialPrompt:
-                                    newChatInitialPrompt ??
+                                    newChatRequest?.initialPrompt ??
                                     (newChatRestoresKept
                                       ? keptNewChatTextFor(newChatScope)
                                       : undefined),
-                                  initialFiles: newChatInitialFiles,
-                                  startSelection: newChatSelection,
-                                  handoff: newChatHandoff,
-                                  selectionInvalid: newChatSelectionInvalid,
-                                  startBinding: newChatBinding,
-                                  startBindingInvalid: newChatBindingInvalid,
-                                  onBoundStart: newChatBoundStart,
-                                  startRefusal: newChatStartRefusal,
+                                  initialFiles: newChatRequest?.initialFiles,
+                                  startSelection: newChatRequest?.selection,
+                                  handoff: newChatRequest?.handoff,
+                                  selectionInvalid:
+                                    newChatRequest?.selectionInvalid,
+                                  startBinding: newChatRequest?.binding,
+                                  startBindingInvalid:
+                                    newChatRequest?.bindingInvalid,
+                                  onBoundStart: newChatRequest?.onBoundStart,
+                                  startRefusal: newChatRequest?.startRefusal,
                                   onDraftChange: reportNewChatDraft,
                                   projectBindable:
                                     !hasImmutableProjectScope && !forkSource,
@@ -7580,17 +7575,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     // A start held for a sign-in: the first send carries the
                                     // account (and namespace) that was signed in to, and the
                                     // runtime refuses it if its own selection differs.
-                                    const boundVerdict = newChatBinding
+                                    const boundVerdict = newChatRequest?.binding
                                       ? takeNewChatBoundStart()
                                       : undefined;
-                                    if (sessionId && newChatBinding)
+                                    if (sessionId && newChatRequest?.binding)
                                       updateChat(sessionId, {
                                         expectedCredential: {
                                           profileRef: null,
-                                          ...(newChatBinding.namespace
+                                          ...(newChatRequest.binding.namespace
                                             ? {
                                                 namespace:
-                                                  newChatBinding.namespace,
+                                                  newChatRequest.binding
+                                                    .namespace,
                                               }
                                             : {}),
                                         },
@@ -7615,48 +7611,32 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     const files = initialFiles?.length
                                       ? initialFiles
                                       : undefined;
-                                    if (
-                                      sessionId &&
-                                      ((newChatStartWithDefault &&
-                                        newChatInitialPrompt?.trim()) ||
-                                        (sendInitialMessage &&
-                                          initialMessage?.trim()))
-                                    ) {
+                                    const sendsFirst =
+                                      (newChatRequest?.startWithDefault &&
+                                        newChatRequest.initialPrompt?.trim()) ||
+                                      (sendInitialMessage &&
+                                        initialMessage?.trim());
+                                    // With nothing to send yet (context or a visual skill) the
+                                    // files still land in the new chat's composer, beside its draft.
+                                    if (sessionId && (sendsFirst || files))
                                       setPendingGoalSend({
                                         sessionId,
-                                        prompt: (sendInitialMessage
-                                          ? initialMessage
-                                          : newChatInitialPrompt)!,
                                         authority: requestAuthority,
                                         ambientContext,
                                         files,
-                                        ...(boundVerdict
-                                          ? { onBoundSend: boundVerdict }
+                                        ...(sendsFirst
+                                          ? {
+                                              prompt: (sendInitialMessage
+                                                ? initialMessage
+                                                : newChatRequest?.initialPrompt)!,
+                                              onBoundSend: boundVerdict,
+                                            }
                                           : {}),
                                       });
-                                    } else if (sessionId && files) {
-                                      // Nothing to send yet (context or a visual skill): the files
-                                      // still land in the new chat's composer, beside its draft.
-                                      setPendingGoalSend({
-                                        sessionId,
-                                        authority: requestAuthority,
-                                        ambientContext,
-                                        files,
-                                      });
-                                    }
                                     // No first send was scheduled for a bound start: it
                                     // cannot be admitted, so it records nothing.
-                                    if (
-                                      boundVerdict &&
-                                      !(
-                                        sessionId &&
-                                        ((newChatStartWithDefault &&
-                                          newChatInitialPrompt?.trim()) ||
-                                          (sendInitialMessage &&
-                                            initialMessage?.trim()))
-                                      )
-                                    )
-                                      boundVerdict('refused');
+                                    if (!sessionId || !sendsFirst)
+                                      boundVerdict?.('refused');
                                     if (!sessionId)
                                       throw new Error(
                                         'The chat could not be opened. Check the selected Agent and try again.',
