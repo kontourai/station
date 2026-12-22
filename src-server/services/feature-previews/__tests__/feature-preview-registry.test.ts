@@ -82,7 +82,6 @@ describe('FeaturePreviewRegistry', () => {
     expect(registry.list()).toEqual([
       expect.objectContaining({ id: 'task-review', enabled: false }),
       expect.objectContaining({ id: 'several-model-start', enabled: false }),
-      expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
       expect.objectContaining({ id: 'citations', enabled: false }),
       expect.objectContaining({ id: 'draft-references', enabled: false }),
       expect.objectContaining({
@@ -128,7 +127,6 @@ describe('FeaturePreviewRegistry', () => {
     expect(registry.list()).toEqual([
       expect.objectContaining({ id: 'task-review', enabled: false }),
       expect.objectContaining({ id: 'several-model-start', enabled: false }),
-      expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
       expect.objectContaining({ id: 'citations', enabled: false }),
       expect.objectContaining({ id: 'draft-references', enabled: false }),
       expect.objectContaining({
@@ -277,7 +275,6 @@ describe('FeaturePreviewRegistry', () => {
     expect(registry.list()).toEqual([
       expect.objectContaining({ id: 'task-review', enabled: false }),
       expect.objectContaining({ id: 'several-model-start', enabled: false }),
-      expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
       expect.objectContaining({ id: 'citations', enabled: false }),
       expect.objectContaining({ id: 'draft-references', enabled: false }),
       expect.objectContaining({

@@ -1658,9 +1658,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // (never carried on them).
   const sideChatsEnabled = previewFlags.has(SIDE_CHATS_PREVIEW);
   const severalModelsEnabled = previewFlags.has('several-model-start');
-  const startAnotherEnabled = previewFlags.has('send-and-start-another');
   const severalModelsEnabledRef = useRef(severalModelsEnabled);
-  const startAnotherEnabledRef = useRef(startAnotherEnabled);
   const severalStartLifetime = useRef<AbortController | null>(null);
   useLayoutEffect(() => {
     if (!requestAuthority) return;
@@ -1673,8 +1671,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   }, [requestAuthority]);
   useLayoutEffect(() => {
     severalModelsEnabledRef.current = severalModelsEnabled;
-    startAnotherEnabledRef.current = startAnotherEnabled;
-  }, [severalModelsEnabled, startAnotherEnabled]);
+  }, [severalModelsEnabled]);
   const workFactSources = useMemo(
     () => ({ tasks: durableTasks.data ?? [], inventoryById }),
     [durableTasks.data, inventoryById],
@@ -6380,9 +6377,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       Boolean(
         requestAuthority?.isCurrent() &&
           (starts.length === 1 || severalModelsEnabledRef.current) &&
-          (!another ||
-            reports.firstFinished ||
-            startAnotherEnabledRef.current) &&
           prepared?.connection?.isCurrent() !== false,
       );
     return runSeveralModelStart(starts, {
@@ -7662,10 +7656,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     severalModelsEnabled && requestAuthority
                                       ? startSeveralModels
                                       : undefined,
-                                  onStartAnother:
-                                    startAnotherEnabled && requestAuthority
-                                      ? startSeveralModels
-                                      : undefined,
+                                  onStartAnother: requestAuthority
+                                    ? startSeveralModels
+                                    : undefined,
                                   onConversationStarted: (agent, start) => {
                                     const sessionId =
                                       openChatForAgentInScopedPane(

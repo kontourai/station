@@ -301,9 +301,6 @@ export function reportDraftStart({
   return {
     ...sequence,
     onFirstResult: another ? firstResult : undefined,
-    get firstFinished() {
-      return firstFinished;
-    },
     setPrompt: (prompt: string | undefined) => {
       sentPrompt = prompt;
     },

@@ -370,7 +370,7 @@ permissions pick. The same model can be chosen twice with different effort
 options. The list and header name each compared chat's model while its tab is
 open. Comparison membership stays in browser memory.
 
-The **Send and start another** preview adds a second action to the dock's
+**Send and start another** adds a second action to the dock's
 start composer. It uses the same first send. Once Station accepts that send,
 the draft clears and keeps the Project, Agent, models and effort. The desktop
 composer regains focus. On a phone, the keyboard waits for a tap. Files and

@@ -119,6 +119,12 @@ const GRADUATED_UI_PREVIEWS: readonly Omit<
     description:
       'Now part of Station on desktop. This switch can no longer be changed.',
   },
+  {
+    id: 'send-and-start-another',
+    label: 'Send and start another',
+    description:
+      'Now part of the chat dock. This switch can no longer be changed.',
+  },
 ];
 
 /**
@@ -157,12 +163,6 @@ export class FeaturePreviewRegistry {
       label: 'Start on several models',
       description:
         'Start one request on up to four model and effort choices in a worktree Project.',
-    });
-    this.rememberConsumer({
-      id: 'send-and-start-another',
-      label: 'Send and start another',
-      description:
-        'Send from the chat dock and keep a fresh draft open with the same setup.',
     });
     this.rememberConsumer({
       id: 'citations',

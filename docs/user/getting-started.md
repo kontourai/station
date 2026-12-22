@@ -715,8 +715,8 @@ For models that offer thinking effort, choose the effort before adding the
 model. You can choose the same model again with a different effort. The
 chat list and header show the model for each compared chat while its tab is open.
 
-Enable [**Send and start another**](settings.md#feature-previews) to keep
-the start composer open after a send. On a phone, find the action under
+Choose **Send and start another** to keep the start composer open after a
+send. On a phone, find the action under
 **⋯**. Press **Command+Shift+Enter** on macOS or **Ctrl+Shift+Enter** elsewhere.
 The next draft keeps the Project, Agent, models, and effort choices. Files,
 context, and a Full access pick start fresh. Auto resets if any selected engine

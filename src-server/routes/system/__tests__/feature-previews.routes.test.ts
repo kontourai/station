@@ -259,7 +259,7 @@ describe('feature preview routes', () => {
   test('older clients still find previews retired on 2026-12-21 on, and cannot change them', async () => {
     const registry = registryWithConsumer();
     const app = createFeaturePreviewRoutes(registry, logger);
-    const retired = ['navigation-history'];
+    const retired = ['navigation-history', 'send-and-start-another'];
     const read = async () => {
       const response = await app.request('/');
       expect(response.status).toBe(200);
@@ -317,9 +317,9 @@ describe('feature preview routes', () => {
     });
     // Everything the registry lists, then only the graduated previews kept
     // for clients from before they did.
-    expect(
-      catalog.data.filter((p) => !p.transitional && !p.graduated),
-    ).toEqual(expectedCatalog);
+    expect(catalog.data.filter((p) => !p.transitional && !p.graduated)).toEqual(
+      expectedCatalog,
+    );
     expect(
       catalog.data
         .filter((p: { transitional?: boolean }) => p.transitional)
