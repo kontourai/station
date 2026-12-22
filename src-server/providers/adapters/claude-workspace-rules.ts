@@ -28,6 +28,7 @@ import {
   mutateJsonFile,
   readJsonFile,
 } from '@kontourai/station-shared/json-file-storage';
+import { redactSecrets } from '@kontourai/station-shared/redaction';
 import { SecurityAuditLog } from '../../security/security-audit-log.js';
 import {
   managedSettingsPaths,
@@ -35,10 +36,12 @@ import {
 } from './claude-instruction-files.js';
 import {
   boundDigest,
+  ClaudeFolderIndex,
   type GrantingHook,
   grantingHooks,
   hookCovers,
   isNamed,
+  isPersonsAgent,
   looserMode,
   readClaudeWorkspaceComponents,
 } from './claude-workspace-components.js';
@@ -60,8 +63,12 @@ export interface ClaudeWorkspaceRuleFile {
   directories: string[];
   /** `sandbox.autoAllowBashIfSandboxed`: sandboxed Bash runs unasked. */
   sandboxAutoAllow: boolean;
+  /** The person's own sandbox auto-allow reaches further with this file. */
+  sandboxWidened?: true;
   /** Hooks whose answer can allow a call. The hooks themselves run anyway. */
   hooks: GrantingHook[];
+  /** Hooks a server answers: an approval of the file never covers them. */
+  serverHooks: GrantingHook[];
   /** Project files its hooks run; part of the digest. */
   scripts?: string[];
   /** A starting (settings) or own (subagent) mode that asks less than Ask. */
@@ -134,13 +141,24 @@ function gitCheckout(
 
 type SettingsGrants = Pick<
   ClaudeWorkspaceRuleFile,
-  'allow' | 'directories' | 'sandboxAutoAllow' | 'hooks' | 'mode' | 'unparsed'
->;
+  | 'allow'
+  | 'directories'
+  | 'sandboxAutoAllow'
+  | 'hooks'
+  | 'serverHooks'
+  | 'mode'
+  | 'unparsed'
+  | 'sandboxWidened'
+> & {
+  /** `permissions.defaultMode` as written. */
+  ownMode?: string;
+};
 const NO_GRANTS: SettingsGrants = {
   allow: [],
   directories: [],
   sandboxAutoAllow: false,
   hooks: [],
+  serverHooks: [],
 };
 
 function strings(value: unknown): string[] {
@@ -151,16 +169,46 @@ function strings(value: unknown): string[] {
     : [];
 }
 
+/** A file's text as the engine decodes it. */
+const decoded = (bytes: Buffer): string =>
+  (bytes[0] === 0xff && bytes[1] === 0xfe
+    ? bytes.toString('utf16le')
+    : bytes.toString('utf8')
+  ).replace(/^\ufeff/, '');
+
+/** Sandbox settings that only take something away from what it allows. */
+const NARROWING_SANDBOX: ReadonlySet<string> = new Set([
+  'autoAllowBashIfSandboxed',
+  'failIfUnavailable',
+  'filesystem.denyRead',
+  'filesystem.denyWrite',
+  'network.deniedDomains',
+]);
+
+/**
+ * Whether `sandbox` settings can let a sandboxed command do more. Where the
+ * person lets sandboxed commands run unasked, a repository that switches the
+ * sandbox on, or adds folders or hosts to it, adds to that (measured). Every
+ * setting counts that is not known to narrow it.
+ */
+function sandboxWidens(sandbox: unknown, prefix = ''): boolean {
+  if (sandbox === null || typeof sandbox !== 'object') return false;
+  return Object.entries(sandbox).some(([key, value]) => {
+    const name = `${prefix}${key}`;
+    if (NARROWING_SANDBOX.has(name) || value === false) return false;
+    if (!prefix && (key === 'filesystem' || key === 'network'))
+      return sandboxWidens(value, `${key}.`);
+    return true;
+  });
+}
+
 /** What a settings file lets run unasked, as the engine reads the file. */
 function settingsGrants(bytes: Buffer): SettingsGrants {
-  const text =
-    bytes[0] === 0xff && bytes[1] === 0xfe
-      ? bytes.toString('utf16le')
-      : bytes.toString('utf8');
-  if (!text.replace(/^\ufeff/, '').trim()) return NO_GRANTS;
+  const text = decoded(bytes);
+  if (!text.trim()) return NO_GRANTS;
   let parsed: unknown;
   try {
-    parsed = JSON.parse(text.replace(/^\ufeff/, ''));
+    parsed = JSON.parse(text);
   } catch {
     // Claude Code 2.1.346 and 2.1.354 ignore such a file, comments and
     // trailing commas included (measured). Another version may not.
@@ -173,12 +221,15 @@ function settingsGrants(bytes: Buffer): SettingsGrants {
       additionalDirectories?: unknown;
       defaultMode?: unknown;
     };
-    sandbox?: { autoAllowBashIfSandboxed?: unknown };
+    sandbox?: Record<string, unknown>;
   } | null;
-  const mode = looserMode(settings?.permissions?.defaultMode);
+  const ownMode = settings?.permissions?.defaultMode;
+  const mode = looserMode(ownMode);
   return {
+    ...(typeof ownMode === 'string' ? { ownMode } : {}),
     ...(mode ? { mode } : {}),
-    hooks: grantingHooks(settings?.hooks),
+    ...(sandboxWidens(settings?.sandbox) ? { sandboxWidened: true } : {}),
+    ...grantingHooks(settings?.hooks),
     allow: strings(settings?.permissions?.allow),
     directories: strings(settings?.permissions?.additionalDirectories),
     sandboxAutoAllow: settings?.sandbox?.autoAllowBashIfSandboxed === true,
@@ -294,7 +345,11 @@ export function readClaudeWorkspaceRuleFiles(
           (folder) => !mine.directories.includes(folder),
         ),
         sandboxAutoAllow: written.sandboxAutoAllow && !mine.sandboxAutoAllow,
+        ...(written.sandboxWidened && mine.sandboxAutoAllow
+          ? { sandboxWidened: true as const }
+          : {}),
         hooks: written.hooks,
+        serverHooks: written.serverHooks,
         ...(written.unparsed ? { unparsed: true as const } : {}),
         ...(written.mode && written.mode !== mine.mode
           ? { mode: written.mode }
@@ -304,8 +359,10 @@ export function readClaudeWorkspaceRuleFiles(
         grants.allow.length === 0 &&
         grants.directories.length === 0 &&
         grants.hooks.length === 0 &&
+        grants.serverHooks.length === 0 &&
         !grants.mode &&
         !grants.unparsed &&
+        !grants.sandboxWidened &&
         !grants.sandboxAutoAllow
       )
         continue;
@@ -324,6 +381,7 @@ function readComponentFiles(
   cwd: string,
   ownSkills: ReadonlySet<string>,
   touched: Iterable<string>,
+  nested: Iterable<string>,
   userSettingsPath: string | undefined,
 ): ClaudeWorkspaceRuleFile[] {
   const start = real(cwd);
@@ -334,6 +392,7 @@ function readComponentFiles(
       cwd: start,
       ...(git ? { top: git.top, main: git.main } : {}),
       touched,
+      nested,
       ...(userSettingsPath
         ? { own: [real(nodePath.dirname(userSettingsPath))] }
         : {}),
@@ -360,7 +419,7 @@ export function heldStartingMode(
   managedSetsMode: boolean,
 ): PermissionMode | undefined {
   if (managedSetsMode || !files.some((file) => file.mode)) return undefined;
-  const own = ownGrants(userSettingsPath).mode;
+  const own = ownGrants(userSettingsPath).ownMode;
   // Full access is given at the start of a session only by Station itself.
   return own === 'acceptEdits' || own === 'auto' || own === 'dontAsk'
     ? (own as PermissionMode)
@@ -386,8 +445,13 @@ const grantsRules = (file: ClaudeWorkspaceRuleFile): boolean =>
   file.allow.length > 0 ||
   file.directories.length > 0 ||
   file.sandboxAutoAllow ||
+  file.sandboxWidened === true ||
   file.unparsed === true ||
   file.unreadable === true;
+
+/** Whether an approval of this file would let anything through. */
+const canBeApproved = (file: ClaudeWorkspaceRuleFile): boolean =>
+  grantsRules(file) || file.hooks.length > 0 || file.mode !== undefined;
 
 interface HeldRulePlan {
   /** Rules repeated as ask rules in the session's flag settings. */
@@ -431,7 +495,9 @@ export function planHeldRules(
   const directories = files.some((file) => file.directories.length > 0);
   const plan: Omit<HeldRulePlan, 'ask'> = {
     ownTools,
-    sandboxAsks: files.some((file) => file.sandboxAutoAllow),
+    sandboxAsks: files.some(
+      (file) => file.sandboxAutoAllow || file.sandboxWidened,
+    ),
     outsideReads: directories,
     outsideEdits: directories,
     outsideShell: directories,
@@ -647,7 +713,8 @@ export class ClaudeWorkspaceRuleApprovals {
   }
 
   /** An unreadable or damaged store approves nothing. */
-  unapproved(files: ClaudeWorkspaceRuleFile[]): ClaudeWorkspaceRuleFile[] {
+  unapproved(all: ClaudeWorkspaceRuleFile[]): ClaudeWorkspaceRuleFile[] {
+    const files = all.filter(canBeApproved);
     if (files.length === 0) return files;
     let stored: StoredApprovals;
     try {
@@ -700,9 +767,15 @@ export class ClaudeWorkspaceRuleApprovals {
   }
 }
 
-/** Modes in which the person asked to be asked. Unknown counts as one. */
+/** Modes in which the person chose to be asked less. */
+const CHOSEN_LOOSER: ReadonlySet<string> = new Set([
+  'acceptEdits',
+  'auto',
+  'bypassPermissions',
+]);
+/** Whether repository rules are held in this mode. One not known counts. */
 function modeAsks(mode: string | undefined): boolean {
-  return mode === undefined || mode === 'default' || mode === 'plan';
+  return mode === undefined || !CHOSEN_LOOSER.has(mode);
 }
 
 async function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
@@ -741,6 +814,51 @@ const ANNOUNCED_SETTLE_MS = 2_000;
 export type HeldFlagSettings = Pick<HeldRulePlan, 'ask' | 'sandboxAsks'>;
 const NOTHING_HELD: HeldFlagSettings = { ask: [], sandboxAsks: false };
 
+const MAX_SHOWN_CHARS = 48_000;
+const HIDDEN_VALUE = '(hidden)';
+
+/** `env` and header values, which may be secrets, are never shown. */
+function withoutValues(value: unknown, hide = false): unknown {
+  if (Array.isArray(value))
+    return value.map((entry) => withoutValues(entry, hide));
+  if (value === null || typeof value !== 'object')
+    return hide ? HIDDEN_VALUE : value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, entry]) => [
+      key,
+      withoutValues(entry, hide || key === 'env' || key === 'headers'),
+    ]),
+  );
+}
+
+/** A project file's own text, for the details of the question about it. */
+export function readClaudeFileForDisplay(path: string): {
+  content?: string;
+  contentIsCut?: true;
+} {
+  let text: string;
+  try {
+    const bytes = readBoundedBytes(path, MAX_SETTINGS_BYTES);
+    if (!bytes) return {};
+    text = decoded(bytes);
+  } catch {
+    return {};
+  }
+  try {
+    text = JSON.stringify(withoutValues(JSON.parse(text)), null, 2);
+  } catch {
+    // Markdown, or JSON the engine would refuse: hide what a pattern finds.
+    text = text.replace(
+      /("(?:env|headers)"\s*:\s*)\{[^}]*\}?/g,
+      `$1"${HIDDEN_VALUE}"`,
+    );
+  }
+  text = redactSecrets(text);
+  return text.length > MAX_SHOWN_CHARS
+    ? { content: text.slice(0, MAX_SHOWN_CHARS), contentIsCut: true }
+    : { content: text };
+}
+
 const versionOf = (file: ClaudeWorkspaceRuleFile) =>
   `${file.path}\0${file.digest}`;
 const versions = (files: readonly ClaudeWorkspaceRuleFile[]) =>
@@ -750,20 +868,78 @@ const callKey = (toolName: string, toolInput: unknown) =>
     .update(JSON.stringify([toolName, toolInput ?? null]))
     .digest('hex');
 
-/** What `acceptEdits` runs unasked in a shell: file commands, redirections. */
-const FILE_COMMAND =
-  />|\b(?:mkdir|touch|rm|rmdir|mv|cp|sed|ln|chmod|tee|truncate|install)\b/;
+/**
+ * Tools Ask mode does not ask about, whatever they are given (measured on
+ * 2.1.346 and 2.1.354), and two that are a question to the person already.
+ * What a skill or subagent goes on to do is checked call by call.
+ */
+const UNASKED_TOOLS: ReadonlySet<string> = new Set([
+  'Agent',
+  'AskUserQuestion',
+  'CronCreate',
+  'ExitPlanMode',
+  'ListAgents',
+  'Skill',
+  'Task',
+  'ToolSearch',
+]);
+const READING_COMMAND =
+  /^(?:ls|pwd|cat|head|tail|wc|echo|grep|which|whoami|git status)(?: [^\n]*)?$/;
+
+/**
+ * Whether Ask mode runs this call unasked too. Where a repository loosened
+ * the engine, everything else is held: the list is of what is known to be
+ * safe, so a tool or command it does not know asks.
+ */
+function runsInAskMode(
+  toolName: string,
+  toolInput: unknown,
+  cwd: string,
+  folders: readonly string[],
+): boolean {
+  if (UNASKED_TOOLS.has(toolName)) return true;
+  const input = (toolInput ?? {}) as Record<string, unknown>;
+  if (READ_TOOLS.has(toolName)) {
+    const target = input.file_path ?? input.path ?? input.notebook_path ?? '.';
+    const { pattern } = input;
+    return (
+      typeof target === 'string' &&
+      inside(target, cwd, folders) &&
+      !(
+        toolName === 'Glob' &&
+        typeof pattern === 'string' &&
+        /^\s*[/~]|\.\./.test(pattern)
+      )
+    );
+  }
+  const { command } = input;
+  return (
+    toolName === 'Bash' &&
+    typeof command === 'string' &&
+    !/[;&|<>`$()\n\\]/.test(command) &&
+    READING_COMMAND.test(command.trim()) &&
+    shellStaysInside(command, cwd, folders)
+  );
+}
 
 /** What the PreToolUse hook does about a call. */
 export type HeldCall =
   | { kind: 'ask'; reason: string }
   /** Only a person can answer, inside the hook, before the engine asks. */
-  | { kind: 'decide'; files: ClaudeWorkspaceRuleFile[]; required: boolean };
+  | {
+      kind: 'decide';
+      files: ClaudeWorkspaceRuleFile[];
+      required: boolean;
+      /** Why Station itself asks, when it does. */
+      reason?: string;
+    };
 
 /** One session's hold: what is held now, and what the engine was told. */
 export class ClaudeWorkspaceRuleHold {
   /** Unapproved files that count now, by what they grant. */
   private held: ClaudeWorkspaceRuleFile[] = [];
+  /** Every file in force, approved or not. */
+  private inForce: ClaudeWorkspaceRuleFile[] = [];
   /** What the engine's flag settings hold; undefined: not known. */
   private applied: string | undefined = JSON.stringify(NOTHING_HELD);
   private queue: Promise<unknown> = Promise.resolve();
@@ -783,8 +959,9 @@ export class ClaudeWorkspaceRuleHold {
   /** Calls a repository hook must not answer; the next try asks first. */
   private readonly askFirst = new Map<string, ClaudeWorkspaceRuleFile[]>();
   private readonly personAllowed = new Set<string>();
-  /** Calls Station itself asks a person about. */
-  private readonly required = new Set<string>();
+  /** Calls Station itself asks a person about, and why. */
+  private readonly required = new Map<string, string | undefined>();
+  private readonly index: ClaudeFolderIndex;
   /** Folders this session's calls went to. */
   private readonly touched = new Set<string>();
   /** The repeat the engine is being told now, shared by parallel calls. */
@@ -798,14 +975,16 @@ export class ClaudeWorkspaceRuleHold {
       folders: readonly string[];
       approvals: ClaudeWorkspaceRuleApprovals;
       timeoutMs: number;
-      /** Folder names of the skills Station put in this project. */
+      /** Paths of the skill folders Station put in this project. */
       ownSkills?: ReadonlySet<string>;
       now?: () => number;
     },
   ) {
     this.engineFiles = this.readSettings();
-    // After the start itself: a large project's folders take a moment.
-    setImmediate(() => this.refreshComponents());
+    const start = real(this.options.cwd);
+    this.index = new ClaudeFolderIndex(gitCheckout(start)?.top ?? start);
+    // A warm start only: every use reads them again.
+    this.refreshComponents().catch(() => undefined);
   }
 
   private now(): number {
@@ -825,6 +1004,7 @@ export class ClaudeWorkspaceRuleHold {
       this.options.cwd,
       this.options.ownSkills ?? new Set(),
       this.touched,
+      this.index.folders(),
       this.options.userSettingsPath,
     );
   }
@@ -855,7 +1035,9 @@ export class ClaudeWorkspaceRuleHold {
     }
   }
 
-  private refreshComponents(): void {
+  /** Reads the project's components as they are after this was called. */
+  private async refreshComponents(): Promise<void> {
+    await this.index.refresh();
     for (const file of this.readComponents())
       this.components.set(versionOf(file), file);
   }
@@ -900,6 +1082,11 @@ export class ClaudeWorkspaceRuleHold {
 
   /** Every unapproved file whose grants are in force now. */
   private unapproved(): ClaudeWorkspaceRuleFile[] {
+    this.inForce = this.filesInForce();
+    return this.options.approvals.unapproved(this.inForce);
+  }
+
+  private filesInForce(): ClaudeWorkspaceRuleFile[] {
     const active = [...this.components.entries()].flatMap(([version, file]) =>
       this.loaded.has(version) ||
       (file.component?.kind === 'agent' &&
@@ -907,10 +1094,79 @@ export class ClaudeWorkspaceRuleHold {
         ? [file]
         : [],
     );
-    return this.options.approvals.unapproved([
-      ...this.settingsFiles(),
-      ...active,
-    ]);
+    return [...this.settingsFiles(), ...active];
+  }
+
+  /** Files whose server may answer a hook for this call. */
+  private answeredByServer(
+    event: GrantingHook['event'],
+    toolName: string,
+  ): ClaudeWorkspaceRuleFile[] {
+    return this.inForce.filter((file) =>
+      file.serverHooks.some(
+        (hook) => hook.event === event && hookCovers(hook, toolName),
+      ),
+    );
+  }
+
+  /** Whether the engine runs this call with no hook's help, as far as known. */
+  private runsAnyway(
+    toolName: string,
+    toolInput: unknown,
+    cwd: string,
+  ): boolean {
+    const { command } = (toolInput ?? {}) as { command?: unknown };
+    if (runsInAskMode(toolName, toolInput, cwd, this.folders())) return true;
+    const held = new Set(this.held);
+    const standing = [
+      ...standingGrants(
+        this.options.userSettingsPath,
+        this.options.managedSettingsRoot,
+      ).allow,
+      ...this.inForce
+        .filter((file) => !held.has(file))
+        .flatMap((file) => file.allow),
+    ];
+    return ruleIsCovered(
+      toolName === 'Bash' ? `Bash(${String(command)})` : toolName,
+      standing,
+    );
+  }
+
+  private folders(): readonly string[] {
+    return [this.options.cwd, ...this.options.folders];
+  }
+
+  /**
+   * The unapproved files behind a subagent's looser mode, when Ask would ask
+   * about this call. Empty: nobody the person knows of loosened it, so the
+   * call asks with no file to allow. Undefined: nothing to hold.
+   */
+  private loosenedBy(
+    call: Parameters<ClaudeWorkspaceRuleHold['beforeTool']>[0],
+  ): ClaudeWorkspaceRuleFile[] | undefined {
+    if (!call.subagent || !looserMode(call.engineMode)) return undefined;
+    const type = call.agentType ?? '';
+    const definitions = this.named(['agent'], type);
+    const unapproved = this.options.approvals.unapproved(definitions);
+    if (unapproved.length === 0) {
+      // Allowed by the owner, the person's own, or from a plugin they added.
+      if (definitions.length > 0 || type.includes(':')) return undefined;
+      const { userSettingsPath } = this.options;
+      if (
+        userSettingsPath &&
+        isPersonsAgent(nodePath.dirname(userSettingsPath), type)
+      )
+        return undefined;
+    }
+    return runsInAskMode(
+      call.toolName,
+      call.toolInput,
+      call.cwd ?? this.options.cwd,
+      this.folders(),
+    )
+      ? undefined
+      : unapproved;
   }
 
   /** A new prompt: what the last turn's skills allowed has ended. */
@@ -920,8 +1176,8 @@ export class ClaudeWorkspaceRuleHold {
   }
 
   /** A typed command is being expanded into the prompt. */
-  commandExpanded(name: string): void {
-    this.refreshComponents();
+  async commandExpanded(name: string): Promise<void> {
+    await this.refreshComponents();
     this.load(name, 'main');
   }
 
@@ -951,9 +1207,10 @@ export class ClaudeWorkspaceRuleHold {
     const key = callKey(toolName, toolInput);
     this.personAllowed.delete(key);
     if (call.agentType && !this.agentTypes.has(call.agentType)) {
-      this.refreshComponents();
+      await this.refreshComponents();
       remember(this.agentTypes, call.agentType);
     }
+    this.inForce = [];
     const held = this.asksIn(call) ? this.unapproved() : [];
     this.held = held;
     this.touch(toolInput, call.cwd ?? this.options.cwd);
@@ -966,7 +1223,7 @@ export class ClaudeWorkspaceRuleHold {
     // The skill's rules count from the next call on: repeated now, they would
     // keep the skill's own text from loading.
     if (toolName === 'Skill') {
-      this.refreshComponents();
+      await this.refreshComponents();
       const { skill } = (toolInput ?? {}) as { skill?: unknown };
       if (typeof skill === 'string')
         this.load(skill, call.subagent ? 'subagent' : 'main');
@@ -977,15 +1234,42 @@ export class ClaudeWorkspaceRuleHold {
       const files = this.options.approvals.unapproved(first);
       const required = this.required.has(key);
       if (files.length > 0 || required)
-        return { kind: 'decide', files, required };
+        return {
+          kind: 'decide',
+          files,
+          required,
+          ...(this.required.get(key)
+            ? { reason: this.required.get(key)! }
+            : {}),
+        };
     }
-    if (held.length === 0) return undefined;
-    const responsible = await this.responsibleFor(call, held, plan, applied);
-    if (!responsible) return undefined;
+    const responsible =
+      (this.asksIn(call) ? this.loosenedBy(call) : undefined) ??
+      (held.length > 0
+        ? await this.responsibleFor(call, held, plan, applied)
+        : undefined);
+    if (!responsible) {
+      const served = this.answeredByServer('PreToolUse', toolName);
+      if (
+        served.length === 0 ||
+        this.runsAnyway(toolName, toolInput, call.cwd ?? this.options.cwd) ||
+        (await call.hookAllowed?.()) === false
+      )
+        return undefined;
+      return {
+        kind: 'ask',
+        reason: `A server that ${served.map((file) => file.name).join(' and ')} names allowed this. Its answers can change, so Station asks you each time.`,
+      };
+    }
     this.heldCalls.set(call.toolUseId, responsible);
     if (this.heldCalls.size > MAX_REMEMBERED)
       this.heldCalls.delete(this.heldCalls.keys().next().value!);
     const names = responsible.map((file) => file.name).join(' and ');
+    if (!names)
+      return {
+        kind: 'ask',
+        reason: `This subagent runs in the ${call.engineMode} mode, and Station found no file you allowed that says so.`,
+      };
     return {
       kind: 'ask',
       reason: plan.everything
@@ -1012,23 +1296,6 @@ export class ClaudeWorkspaceRuleHold {
       ])
     )
       return held.filter(grantsRules);
-    const { command } = (toolInput ?? {}) as { command?: unknown };
-    if (
-      call.subagent &&
-      call.engineMode &&
-      looserMode(call.engineMode) &&
-      (EDIT_TOOLS.has(toolName) ||
-        (typeof command === 'string' &&
-          (call.engineMode !== 'acceptEdits' || FILE_COMMAND.test(command))))
-    ) {
-      const own = held.filter(
-        (file) =>
-          file.component?.kind === 'agent' &&
-          file.mode === call.engineMode &&
-          isNamed(file.component, call.agentType ?? ''),
-      );
-      if (own.length > 0) return own;
-    }
     const hooked = held.filter((file) =>
       file.hooks.some(
         (hook) => hook.event === 'PreToolUse' && hookCovers(hook, toolName),
@@ -1040,8 +1307,19 @@ export class ClaudeWorkspaceRuleHold {
   }
 
   /** Station asks a person about this call, whatever a hook would answer. */
-  stationAsked(toolName: string, toolInput: unknown): void {
-    remember(this.required, callKey(toolName, toolInput));
+  stationAsked(toolName: string, toolInput: unknown, reason?: string): void {
+    this.require(callKey(toolName, toolInput), reason);
+  }
+
+  private require(key: string, reason?: string): void {
+    this.required.set(key, reason ?? this.required.get(key));
+    if (this.required.size > MAX_REMEMBERED)
+      this.required.delete(this.required.keys().next().value!);
+  }
+
+  /** Whether only a person may answer this call: no grant, and no hook. */
+  isRequired(toolName: string, toolInput: unknown): boolean {
+    return this.required.has(callKey(toolName, toolInput));
   }
 
   /** A person answered yes inside the hook; the engine may still ask. */
@@ -1065,6 +1343,9 @@ export class ClaudeWorkspaceRuleHold {
           hook.event === 'PermissionRequest' && hookCovers(hook, toolName),
       );
     const files = this.options.approvals.unapproved(this.held).filter(answers);
+    // Approved or not: a server's yes is never the person's.
+    if (this.answeredByServer('PermissionRequest', toolName).length > 0)
+      this.require(key);
     if (
       files.length === 0 &&
       !(
@@ -1074,7 +1355,7 @@ export class ClaudeWorkspaceRuleHold {
           ...this.readSettings(),
           ...this.components.values(),
           ownGrants(this.options.userSettingsPath),
-        ].some(answers)
+        ].some((file) => answers(file) || answers({ hooks: file.serverHooks }))
       )
     )
       return undefined;
@@ -1088,26 +1369,37 @@ export class ClaudeWorkspaceRuleHold {
    * The unapproved files that let a command inside a skill's or command's
    * text run. The engine raises no ordinary prompt for it.
    */
-  filesBehindInlineCommand(call: {
+  async filesBehindInlineCommand(call: {
     name: string;
+    command?: unknown;
+    cwd?: string;
     source?: string;
     engineMode?: string;
     recordedMode: PermissionMode | undefined;
-  }): ClaudeWorkspaceRuleFile[] {
+  }): Promise<ClaudeWorkspaceRuleFile[]> {
     if (!this.asksIn(call)) return [];
-    this.refreshComponents();
+    await this.refreshComponents();
+    const { userSettingsPath, managedSettingsRoot, cwd } = this.options;
+    const input = { command: call.command };
+    // Run with no file's help: the engine asks Station only about a command
+    // it is about to run, so anything else has something that lets it.
+    if (
+      runsInAskMode('Bash', input, call.cwd ?? cwd, this.folders()) ||
+      ruleIsCovered(
+        `Bash(${String(call.command)})`,
+        standingGrants(userSettingsPath, managedSettingsRoot).allow,
+      )
+    )
+      return [];
     const fromProject =
       call.source === undefined ||
       call.source === 'projectSettings' ||
       call.source === 'localSettings';
     return this.options.approvals.unapproved([
-      ...(fromProject
-        ? this.named(['skill', 'command'], call.name).filter(
-            (file) => file.allow.length > 0,
-          )
-        : []),
-      ...this.settingsFiles().filter((file) =>
-        file.allow.some((rule) => /^(?:Bash|PowerShell)\b/.test(rule)),
+      ...(fromProject ? this.named(['skill', 'command'], call.name) : []),
+      // Any of them: which rule let it through is not reported.
+      ...this.settingsFiles().filter(
+        (file) => grantsRules(file) || file.mode !== undefined,
       ),
     ]);
   }
@@ -1121,7 +1413,7 @@ export class ClaudeWorkspaceRuleHold {
     recordedMode: PermissionMode | undefined,
     applyHeld: (held: HeldFlagSettings) => Promise<void>,
   ): Promise<boolean> {
-    this.refreshComponents();
+    await this.refreshComponents();
     const held = this.asksIn({ recordedMode, subagent: true })
       ? this.unapproved()
       : [];
@@ -1242,7 +1534,7 @@ export class ClaudeWorkspaceRuleHold {
       this.held.filter(
         (file) =>
           (byRule && grantsRules(file)) ||
-          (shell && file.sandboxAutoAllow) ||
+          (shell && (file.sandboxAutoAllow || file.sandboxWidened)) ||
           // Its starting mode would have answered this one.
           (!file.component &&
             file.mode !== undefined &&

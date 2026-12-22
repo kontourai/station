@@ -458,7 +458,9 @@ Held:
 
 - `permissions.allow`;
 - `permissions.additionalDirectories`, for file reads and shell commands;
-- `sandbox.autoAllowBashIfSandboxed`.
+- `sandbox.autoAllowBashIfSandboxed`, and any `sandbox` setting that is not
+  known to narrow it where the operator's own settings let sandboxed commands
+  run unasked.
 
 An entry the operator's own `~/.claude/settings.json` or a managed settings
 file on this machine also allows is not held. Station recognises the same rule,
@@ -495,8 +497,10 @@ The first prompt a held rule can explain is preceded by one question a file:
 stores the file's SHA-256 with its project and path in
 `<STATION_HOME>/security/trust/claude-workspace-rules.json`, after a security
 audit entry; if the entry cannot be written, the rules stay held. The question
-lists everything the file allows, what the operator's own settings also allow
-included, because the approval covers the whole file. Linked
+says in words what the file allows, with each exact rule beside it, and which of
+those rules the operator's own settings already have: the approval covers the
+whole file. **File details** holds the path, the contents without environment
+and header values, and the digest. Linked
 worktrees share their repository's approvals. **Keep asking** leaves the rules
 held and is not asked again in that session for that content. A changed file
 asks again.
@@ -537,13 +541,28 @@ commands and subagents still load.
 
 | Source | Without the hold | What Station does |
 | --- | --- | --- |
-| A `PreToolUse` hook that answers `allow` | The call ran | Asks when a project hook did allow the call. Station's `ask`, from its hook or as a live rule, beat the project's `allow` |
+| A `PreToolUse` hook that answers `allow`, or rewrites the call | The call ran | Asks when a project hook did either. Station's `ask`, from its hook or as a live rule, beat the project's `allow` |
 | A `PermissionRequest` hook that answers `allow` | The call ran before a person could answer | Refuses the first try at once, asks the person, and lets the retry through. The immediate refusal won 60 of 60 runs; an answer that waits for a person lost |
 | `allowed-tools` in a skill or command | Matching calls ran for the rest of the turn | Repeats the rules as ask rules once it loads |
-| `` !`command` `` in a skill's or command's text | The command ran while the text loaded | Asks about the file first, and does not run the command while the file is held |
+| `` !`command` `` in a skill's or command's text | The command ran while the text loaded, under any rule that covers it, `Edit(**)` for a redirection included | Asks about every unapproved file that could let it run, and does not run it while one is held. A command Ask runs unasked, such as `ls`, is left alone |
 | Hooks in a skill's or subagent's frontmatter | As a settings hook | As a settings hook |
-| `permissionMode` in a subagent | `acceptEdits` ran edits and file commands | Asks for those calls |
+| `permissionMode` in a subagent | `acceptEdits` ran edits and file commands; `auto` ran everything, a read outside the project included | Asks for every call except what Ask is known to run unasked. `dontAsk` refuses more than Ask, so it is not held |
 | `permissions.defaultMode`, when no approval mode was chosen | The session started in that mode | Starts in the operator's own mode, or in Ask |
+
+**Hooks a server answers.** An `http` or `mcp_tool` hook runs nothing on this
+machine: a server answers it, and can answer differently tomorrow with no byte
+of the file changed. An approval of the file therefore never covers one. When
+such a hook allows a call that Ask would ask about, Station asks the person,
+every time. The question lists these servers.
+
+**What is held by default.** Where a project file loosens the engine, Station
+holds every call but these, which Ask was measured to run unasked: file reads
+inside the project; `Skill`, `Agent`, `ToolSearch`, `ListAgents` and
+`CronCreate`; and one of `ls`, `pwd`, `cat`, `head`, `tail`, `wc`, `echo`,
+`grep`, `which`, `whoami` or `git status` with nothing chained, redirected or
+outside the project. Another harmless call asks. A subagent mode Station cannot
+trace to a file or to the operator's own settings asks too. Projects with none
+of the sources above see no extra prompt.
 
 An approval of a file with hooks also covers the project scripts its hooks
 name: changing one asks again. The approval prompt says that files those
@@ -555,11 +574,20 @@ only when that hook returns, so Station applies the new hold first. If it
 cannot, it blocks the change and the engine keeps the old settings. Rules the
 engine may still have stay held for up to 10 seconds after they leave the file.
 
+A command line shows other users of the machine what is on it, so Station gives
+Claude Code its settings on stdin (`settingsDelivery: 'initialize'`), which
+2.1.327 and later read. An older or unknown version, or a managed policy that
+passes its own `--settings`, still gets the few settings Station sets as an
+argument.
+
 **Limits:**
 
 - a script that a hook's script loads can change without a new question;
 - a project hook that allows a call Ask mode would not prompt for, such as
   `ls`, makes that call prompt until the file is allowed;
+- an allowed hook can rewrite a call, and at full access nothing checks the
+  rewritten one;
+- a project's `Elicitation` hook can answer a tool server's form;
 - a hook that has not reported within 10 minutes counts as an `allow`, so the
   call asks;
 - the repository's hooks and `.mcp.json` servers themselves still run in a

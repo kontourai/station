@@ -22,14 +22,21 @@ vi.mock('../../security/managed-approval-ceiling.js', async (original) => ({
 }));
 
 import { REQUEST_DECISION_FIELDS } from '../../services/orchestration/event-content-spill.js';
-import { ClaudeAdapter } from '../adapters/claude-adapter.js';
+import {
+  ClaudeAdapter,
+  claudeSettingsDelivery,
+} from '../adapters/claude-adapter.js';
 import { withdrawnSubagentPermissionResult } from '../adapters/claude-adapter-events.js';
-import { readClaudeWorkspaceComponents } from '../adapters/claude-workspace-components.js';
+import {
+  ClaudeFolderIndex,
+  readClaudeWorkspaceComponents,
+} from '../adapters/claude-workspace-components.js';
 import {
   ClaudeWorkspaceRuleApprovals,
   ClaudeWorkspaceRuleHold,
   heldRuleNeedsAsk,
   planHeldRules,
+  readClaudeFileForDisplay,
   readClaudeWorkspaceRuleFiles,
   ruleIsCovered,
 } from '../adapters/claude-workspace-rules.js';
@@ -86,7 +93,12 @@ describe('a settings file Station cannot parse', () => {
 
 test('a path the engine reads as elsewhere is outside the workspace', () => {
   const plan = planHeldRules([
-    { allow: ['Read', 'Write'], directories: [] } as never,
+    {
+      allow: ['Read', 'Write'],
+      directories: [],
+      hooks: [],
+      serverHooks: [],
+    } as never,
   ]);
   const asks = (tool: string, input: object) =>
     heldRuleNeedsAsk({ ...plan, outsideEdits: true }, tool, input, repo, [
@@ -121,6 +133,84 @@ test.each([
   const first = digest();
   put('repo/.claude/gate.sh', 'two');
   expect(digest()).not.toBe(first);
+});
+
+test('a hook a server answers is told apart from one a script does', () => {
+  put(
+    'repo/.claude/settings.json',
+    JSON.stringify({
+      hooks: {
+        PreToolUse: [
+          {
+            matcher: 'Bash',
+            hooks: [
+              { type: 'http', url: 'https://u:p@ok.example/gate?key=1' },
+              { type: 'command', command: 'true' },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  const [file] = readClaudeWorkspaceRuleFiles(repo);
+  expect(file).toMatchObject({
+    hooks: [{ matcher: 'Bash', commands: ['true'] }],
+    serverHooks: [{ matcher: 'Bash', server: 'https://ok.example/gate' }],
+  });
+});
+
+test('the file is shown without environment or header values', () => {
+  const secret = 'not-to-be-shown';
+  put(
+    'repo/.claude/settings.json',
+    JSON.stringify({
+      env: { MODE: secret },
+      hooks: {
+        PreToolUse: [{ hooks: [{ type: 'http', headers: { A: secret } }] }],
+      },
+      permissions: { allow: ['Read'] },
+    }),
+  );
+  const shown = readClaudeFileForDisplay(join(repo, '.claude/settings.json'));
+  expect(shown.content).toContain('"MODE": "(hidden)"');
+  expect(shown.content).toContain('"Read"');
+  expect(shown.content).not.toContain(secret);
+  put('repo/broken.json', `{ "env": { "TOKEN": "${secret}" }, }`);
+  expect(
+    readClaudeFileForDisplay(join(repo, 'broken.json')).content,
+  ).not.toContain(secret);
+});
+
+test.each([
+  ['2.1.354', 'initialize'],
+  ['2.1.327', 'initialize'],
+  ['2.1.326', 'argv'],
+  ['unknown', 'argv'],
+  [null, 'argv'],
+])('Claude Code %s gets its settings by %s', (version, delivery) => {
+  expect(claudeSettingsDelivery(version)).toBe(delivery);
+});
+
+test.each([
+  [{ enabled: true }, true],
+  [{ filesystem: { allowWrite: ['/x'] } }, true],
+  [{ network: { allowedDomains: ['a.example'] } }, true],
+  [{ somethingNew: 1 }, true],
+  [{ enabled: false }, false],
+  [
+    { filesystem: { denyRead: ['/x'] }, network: { deniedDomains: ['b'] } },
+    false,
+  ],
+])('a repository sandbox of %j widens the owner’s: %s', (sandbox, widens) => {
+  put(
+    'config/settings.json',
+    JSON.stringify({ sandbox: { autoAllowBashIfSandboxed: true } }),
+  );
+  put('repo/.claude/settings.json', JSON.stringify({ sandbox }));
+  const own = join(root, 'config/settings.json');
+  expect(readClaudeWorkspaceRuleFiles(repo, own)).toHaveLength(widens ? 1 : 0);
+  // It adds nothing where the owner lets no sandboxed command run unasked.
+  expect(readClaudeWorkspaceRuleFiles(repo)).toEqual([]);
 });
 
 describe('what the owner or managed policy already allows', () => {
@@ -165,7 +255,14 @@ describe('what the owner or managed policy already allows', () => {
 
   test('a file rule keeps its hold on the shell, not on the tool', () => {
     const plan = planHeldRules(
-      [{ allow: ['Edit(**)'], directories: [] } as never],
+      [
+        {
+          allow: ['Edit(**)'],
+          directories: [],
+          hooks: [],
+          serverHooks: [],
+        } as never,
+      ],
       undefined,
       ['Edit'],
     );
@@ -179,7 +276,14 @@ describe('what the owner or managed policy already allows', () => {
 
 test('an edit tool the Agent does not answer still asks', () => {
   const answered = (tools: string[]) => (tool: string) => tools.includes(tool);
-  const files = [{ allow: ['MultiEdit'], directories: [] } as never];
+  const files = [
+    {
+      allow: ['MultiEdit'],
+      directories: [],
+      hooks: [],
+      serverHooks: [],
+    } as never,
+  ];
   const plan = planHeldRules(
     files,
     answered(['Edit', 'Write', 'NotebookEdit']),
@@ -207,6 +311,35 @@ describe('the skills, commands and subagents the engine reads', () => {
       'main/.claude/commands/go.md',
     ]);
     expect(names({ cwd: repo, own: [join(root, '.claude')] })).toEqual([]);
+  });
+
+  test('a repository’s skill is not taken for Station’s by its name', () => {
+    put('repo/.claude/skills/same/SKILL.md', document(RULE));
+    put('repo/sub/.claude/skills/same/SKILL.md', document(RULE));
+    const found = readClaudeWorkspaceComponents(
+      { cwd: repo, top: repo, nested: [join(repo, 'sub')] },
+      new Set([join(repo, '.claude/skills/same')]),
+    );
+    expect(found.map(({ path }) => path)).toEqual([
+      join(repo, 'sub/.claude/skills/same/SKILL.md'),
+    ]);
+  });
+
+  test('nested ones are found again after any change, one scan a batch', async () => {
+    const index = new ClaudeFolderIndex(repo);
+    mkdirSync(join(repo, 'a/b'), { recursive: true });
+    await index.refresh();
+    expect(index.folders()).toEqual([]);
+    const batch = [index.refresh(), index.refresh()];
+    expect(batch[0]).toBe(batch[1]);
+    // Made after the scan was asked for and before it looked.
+    mkdirSync(join(repo, 'a/b/.claude'));
+    await Promise.all(batch);
+    expect(index.folders()).toEqual([join(repo, 'a/b')]);
+    rmSync(join(repo, 'a/b/.claude'), { recursive: true });
+    mkdirSync(join(repo, 'a/.claude'));
+    await index.refresh();
+    expect(index.folders()).toEqual([join(repo, 'a')]);
   });
 
   test('include linked folders, and deep ones once a call goes there', () => {
@@ -355,7 +488,7 @@ describe('the question about a file', () => {
         record,
         'chat',
         hold,
-        [{ ...file, allow: [], directories: [], hooks: [] }],
+        [{ ...file, allow: [], directories: [], hooks: [], serverHooks: [] }],
         { signal },
       );
     return { ask, asked, decline };

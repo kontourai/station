@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir, platform } from 'node:os';
 import nodePath from 'node:path';
@@ -125,6 +125,7 @@ import { managedCeilingRefuses } from '../../security/managed-approval-ceiling.j
 import {
   assertEngineAllowedByManagedPolicy,
   managedEngineEnvironmentLocked,
+  managedEngineLaunch,
   managedEngineLaunchRefusal,
   managedEnginePrerequisites,
 } from '../../security/managed-engine-limits.js';
@@ -343,6 +344,7 @@ import {
   type HeldCall,
   type HeldFlagSettings,
   heldStartingMode,
+  readClaudeFileForDisplay,
   readClaudeWorkspaceRuleFiles,
 } from './claude-workspace-rules.js';
 import { applyEngineProxyAuthPrerequisite } from './engine-proxy-auth-prerequisite.js';
@@ -686,6 +688,38 @@ function claudeThinkingDisplayArgs(
   );
   // NaN (a version this cannot read) is not ">= 0", so it gets no flag.
   return order >= 0 ? { 'thinking-display': 'summarized' } : undefined;
+}
+
+/** The first Claude Code that reads inline settings from its stdin. */
+const CLAUDE_STDIN_SETTINGS_MIN_VERSION = '2.1.327';
+
+/**
+ * How inline settings reach Claude Code. On its command line any user of the
+ * machine can read them; an older or unknown version reads them nowhere else
+ * and would not start. A managed policy that passes its own `--settings`
+ * cannot be combined with stdin either.
+ */
+export function claudeSettingsDelivery(
+  launchVersion: string | null | undefined,
+): 'argv' | 'initialize' {
+  if (
+    !launchVersion ||
+    !(
+      compareClaudeCodeVersions(
+        launchVersion,
+        CLAUDE_STDIN_SETTINGS_MIN_VERSION,
+      ) >= 0
+    )
+  )
+    return 'argv';
+  const pinned = managedEngineLaunch(
+    'claude',
+    { command: 'claude', args: [], env: {} },
+    'station',
+  ).args;
+  return pinned.some((arg) => /^--settings(?:=|$)/.test(arg))
+    ? 'argv'
+    : 'initialize';
 }
 
 /** The version of the Claude Code a resolution launches, when known. */
@@ -1852,7 +1886,11 @@ async function evaluateClaudePreToolPolicy(
   /** The call's question is answered for this call alone. */
   onSingleCallAsk: (toolUseId: string) => void,
   /** Station requires a person's answer: no hook gives it instead. */
-  onRequiredAsk: (toolName: string, toolInput: unknown) => void,
+  onRequiredAsk: (
+    toolName: string,
+    toolInput: unknown,
+    reason?: string,
+  ) => void,
 ) {
   let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -1890,7 +1928,7 @@ async function evaluateClaudePreToolPolicy(
       onPolicyAllow(input.tool_use_id, input.tool_name, input.tool_input);
     }
     if (decision.behavior === 'ask' && decision.required)
-      onRequiredAsk(input.tool_name, input.tool_input);
+      onRequiredAsk(input.tool_name, input.tool_input, decision.reason);
     if (decision.behavior === 'ask' && decision.singleCall)
       onSingleCallAsk(input.tool_use_id);
     if (decision.behavior === 'ask' && decision.guardianReason) {
@@ -1946,6 +1984,15 @@ function claudeStationInstructionsAppended(
       input.agent.stationInstructions &&
       servers?.['station-control'] !== undefined,
   );
+}
+
+/** `path` with its links resolved, where it exists. */
+function realpathOr(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return nodePath.resolve(path);
+  }
 }
 
 const isWithdrawn = (answer: PermissionResult): boolean =>
@@ -2946,9 +2993,13 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       return undefined;
     const answer = await this.askOnce(record, input.threadId, call, {
       title: `Allow ${toolName}`,
+      ...(held.reason ? { description: held.reason } : {}),
       toolName,
       toolInput,
-      payload: { toolCallId: call.toolUseID },
+      payload: {
+        toolCallId: call.toolUseID,
+        ...(held.reason ? { decisionReason: held.reason } : {}),
+      },
     });
     if (answer.behavior === 'allow') hold.allowedByPerson(toolName, toolInput);
     return answer;
@@ -3061,6 +3112,8 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     ];
     const toolInput = {
       file: file.path,
+      name: file.name,
+      project: file.project,
       ...(file.unparsed ? { couldNotBeRead: true } : {}),
       ...(all.allow.length > 0 ? { allow: all.allow } : {}),
       ...(all.directories.length > 0
@@ -3068,15 +3121,30 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         : {}),
       ...(own.length > 0 ? { yourSettingsAlsoAllow: own } : {}),
       ...(all.sandboxAutoAllow ? { autoAllowBashIfSandboxed: true } : {}),
+      ...(file.sandboxWidened ? { widensYourSandbox: true } : {}),
       ...(file.hooks.length > 0
         ? {
-            hooksThatCanAllow: file.hooks.map(
-              ({ event, matcher }) => `${event}: ${matcher || 'every tool'}`,
-            ),
+            hooksThatCanAllow: file.hooks.map(({ event, matcher }) => ({
+              event,
+              tool: matcher,
+            })),
             ...(file.scripts?.length ? { hookScripts: file.scripts } : {}),
           }
         : {}),
+      ...(file.serverHooks.length > 0
+        ? {
+            // Listed for information: these are asked about every time.
+            hooksAnsweredByServers: file.serverHooks.map(
+              ({ event, matcher, server }) => ({
+                event,
+                tool: matcher,
+                server,
+              }),
+            ),
+          }
+        : {}),
       ...(all.mode ? { permissionMode: all.mode } : {}),
+      ...readClaudeFileForDisplay(file.path),
       sha256: file.digest,
     };
     const description = claudeRequestDisplayText(
@@ -3085,6 +3153,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         ...all.allow,
         ...all.directories.map((folder) => `reading files in ${folder}`),
         ...(all.sandboxAutoAllow ? ['every sandboxed shell command'] : []),
+        ...(file.sandboxWidened ? ['more inside your own sandbox'] : []),
         ...(file.hooks.length > 0 ? ['whatever its hooks answer'] : []),
         ...(all.mode ? [`the ${all.mode} permission mode`] : []),
       ].join(
@@ -3092,6 +3161,10 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       )}. Allow accepts this exact version of the file for this project; a changed file asks again. ${
         file.hooks.length > 0
           ? 'That version includes the project scripts its hooks name, and not what those scripts load. '
+          : ''
+      }${
+        file.serverHooks.length > 0
+          ? 'A server also answers some of its hooks. That is never covered: Station asks you each time it says yes. '
           : ''
       }Only this Station's owner can allow it. Keep asking leaves each call to be answered on its own.`,
     );
@@ -3283,7 +3356,8 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         sessionTmpDir,
         artifactsEnv,
         claudeLaunchVersion,
-        skillsReport?.delivered,
+        // An overlay is a folder of Station's own, outside the project.
+        skillsOverlayDir ? [] : skillsReport?.delivered,
       );
       configuredClaudeEndpoint = hasConfiguredClaudeEndpoint(
         options.env,
@@ -5539,7 +5613,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     artifactsEnv: ClaudeArtifactsSpawnEnv = claudeArtifactsSpawnEnv(false),
     /** The launched Claude Code's version, which decides `extraArgs`. */
     claudeLaunchVersion?: string | null,
-    /** Skills Station put in the session's skills folder, by folder name. */
+    /** Skills Station put in the session folder's own skills folder. */
     ownSkills: readonly string[] = [],
   ): Options {
     const modelOptions = claudeAppliedModelOptions(input.modelOptions);
@@ -5567,7 +5641,11 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       folders: skillsOverlayDir ? [skillsOverlayDir] : [],
       approvals: this.workspaceRuleApprovals(),
       timeoutMs: WORKSPACE_RULE_SYNC_TIMEOUT_MS,
-      ownSkills: new Set(ownSkills),
+      ownSkills: new Set(
+        ownSkills.map((name) =>
+          nodePath.join(realpathOr(sessionCwd), '.claude', 'skills', name),
+        ),
+      ),
     });
     const applyHeld = async ({ ask, sandboxAsks }: HeldFlagSettings) => {
       const record = this.sessions.get(input.threadId);
@@ -5587,8 +5665,10 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       if (toolName === 'AskUserQuestion') return undefined;
       const record = this.sessions.get(input.threadId);
       const answer = workspaceRules.onPrompt(toolName, toolInput);
-      // A standing yes that covers every prompt for the tool needs no retry.
+      // A standing yes that covers every prompt for the tool needs no retry,
+      // but it covers no call Station asks a person about every time.
       return answer === 'deny' &&
+        !workspaceRules.isRequired(toolName, toolInput) &&
         !toolRequestNeedsPerson(toolName) &&
         (record?.allGranted || record?.approvedToolEscalations.has(toolName))
         ? undefined
@@ -6429,6 +6509,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
             hooks: [
               async (hookInput, _toolUseId, { signal }) => {
                 if (hookInput.hook_event_name !== 'PreToolUse') return {};
+                const calledAt = Date.now();
                 const record = this.sessions.get(input.threadId);
                 const subagent = hookInput.agent_id !== undefined;
                 const { tool_name: toolName, tool_input: toolInput } =
@@ -6444,7 +6525,11 @@ export class ClaudeAdapter implements ProviderAdapterShape {
                   );
                   if (guarded?.behavior === 'ask') {
                     rememberSingleCallAsk(hookInput.tool_use_id);
-                    workspaceRules.stationAsked(toolName, toolInput);
+                    workspaceRules.stationAsked(
+                      toolName,
+                      toolInput,
+                      guarded.reason,
+                    );
                   }
                   if (guarded?.behavior === 'deny')
                     return preToolPolicyHookOutput(guarded);
@@ -6481,6 +6566,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
                       engineProcess.hookReports.allowed(
                         toolName,
                         FOREIGN_HOOK_WAIT_MS,
+                        { toolUseId: hookInput.tool_use_id, since: calledAt },
                       ),
                   });
                 } catch (error) {
@@ -6562,7 +6648,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
                   hookInput.hook_event_name === 'UserPromptExpansion' &&
                   hookInput.command_name
                 )
-                  workspaceRules.commandExpanded(hookInput.command_name);
+                  await workspaceRules.commandExpanded(hookInput.command_name);
                 return { continue: true };
               },
             ],
@@ -6587,12 +6673,41 @@ export class ClaudeAdapter implements ProviderAdapterShape {
                 const guarded = this.guardDestructiveCommand(
                   input,
                   hookInput,
-                  true,
+                  hookInput.permission_mode === 'bypassPermissions' ||
+                    record?.currentPermissionMode === 'bypassPermissions',
                 );
                 if (guarded?.behavior === 'deny')
                   return refuse(guarded.denial.reason);
-                const files = workspaceRules.filesBehindInlineCommand({
+                // #256: allowed file or not, a person answers this one.
+                if (guarded?.behavior === 'ask') {
+                  const answer =
+                    record &&
+                    (await this.askOnce(
+                      record,
+                      input.threadId,
+                      { signal },
+                      {
+                        title: `Allow Bash in /${hookInput.command_name}`,
+                        ...(guarded.reason
+                          ? { description: guarded.reason }
+                          : {}),
+                        toolName: hookInput.tool_name,
+                        toolInput: hookInput.tool_input as Record<
+                          string,
+                          unknown
+                        >,
+                        payload: { decisionReason: guarded.reason },
+                      },
+                    ));
+                  return answer?.behavior === 'allow'
+                    ? {}
+                    : refuse('This command was not run: nobody allowed it.');
+                }
+                const files = await workspaceRules.filesBehindInlineCommand({
                   name: hookInput.command_name,
+                  command: (hookInput.tool_input as { command?: unknown })
+                    ?.command,
+                  cwd: hookInput.cwd,
                   ...(hookInput.command_source
                     ? { source: hookInput.command_source }
                     : {}),
@@ -6690,6 +6805,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
             : undefined,
       extraArgs: claudeThinkingDisplayArgs(claudeLaunchVersion),
       effort: modelOptions.effort,
+      settingsDelivery: claudeSettingsDelivery(claudeLaunchVersion),
       settings:
         modelOptions.fastMode !== undefined ||
         modelOptions.autoMode !== undefined ||

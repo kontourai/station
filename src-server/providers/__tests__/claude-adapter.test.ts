@@ -10281,6 +10281,8 @@ describe('ClaudeAdapter', () => {
         options: Record<string, unknown>;
       };
       expect(queryArgs.options).toEqual({
+        // This launch's version is not known; see claudeSettingsDelivery.
+        settingsDelivery: 'argv',
         cwd: undefined,
         // The artifacts setting is off by default, which disallows the tool.
         disallowedTools: ['Artifact'],

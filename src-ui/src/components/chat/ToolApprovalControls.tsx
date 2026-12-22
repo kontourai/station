@@ -1,4 +1,5 @@
 import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
+import { runtimeEventContentForDisplay } from '@kontourai/station-contracts/runtime-event-content';
 import { publishedApprovalDecisionBody } from '@kontourai/station-shared/input-request';
 import { CLAUDE_WORKSPACE_RULES_TOOL } from '@kontourai/station-shared/tool-request-preview';
 import {
@@ -23,8 +24,10 @@ import {
   useAutomationChatHeld,
   useOptionalConversationConnection,
 } from '../conversation/ConversationConnectionContext';
+import { Dialog } from '../Dialog';
 import { ErrorState, SkeletonBlock } from '../state';
 import { useApprovalSheet } from './ApprovalSheetContext';
+import ClaudeFileQuestion, { type ClaudeFileArgs } from './ClaudeFileQuestion';
 import {
   DecisionActionRow,
   DecisionButtons,
@@ -100,35 +103,6 @@ function ApprovalContentStatus({ gate }: { gate?: ApprovalContentGate }) {
       description="It cannot be allowed until it has loaded. You can still deny it."
       action={<Button onClick={gate.retry}>Retry</Button>}
     />
-  );
-}
-
-/**
- * #6861: what a yes to a project's Claude settings file means, and who can
- * give it. The server offers "Allow this file" to the Station's owner only.
- */
-function WorkspaceRulesNotice({
-  toolCall,
-  allowedDecisions,
-}: {
-  toolCall: ToolCallData;
-  allowedDecisions: AllowedApprovalDecision[] | undefined;
-}) {
-  if (toolCall.toolName !== CLAUDE_WORKSPACE_RULES_TOOL) return null;
-  const owner = allowedDecisions?.some(
-    (choice) => choice.decision === 'accept',
-  );
-  return (
-    <p className="tool-call__approval-loading">
-      {owner
-        ? `Allowing this file lets it skip approvals in every chat in this project, until the file changes.${
-            (toolCall.args as { hooksThatCanAllow?: unknown } | undefined)
-              ?.hooksThatCanAllow
-              ? ' Its hooks can allow tools. The scripts they name are checked for changes, but not files those scripts load.'
-              : ''
-          }`
-        : 'Only this Station’s owner can allow this file. Choose Keep asking to answer each call yourself.'}
-    </p>
   );
 }
 
@@ -400,18 +374,22 @@ export default function ToolApprovalControls({
   const check = approvalSheet ? () => approvalSheet.check(request) : undefined;
   // #5869: a held chat's approval says so where it is answered.
   const automationChatHeld = useAutomationChatHeld();
-  const rulesNotice = (
-    <WorkspaceRulesNotice
-      toolCall={toolCall}
-      allowedDecisions={props.allowedDecisions}
-    />
-  );
-  const marker = (
-    <>
-      <AutomationChatMarker held={automationChatHeld} />
-      {rulesNotice}
-    </>
-  );
+  const marker = <AutomationChatMarker held={automationChatHeld} />;
+  // #6861: too much to judge inside a transcript row, so desktop opens it in
+  // a dialog of its own, as a phone does in the sheet.
+  const inDialog = toolCall.toolName === CLAUDE_WORKSPACE_RULES_TOOL;
+  const fileArgs = inDialog
+    ? ((props.contentGate?.args ??
+        runtimeEventContentForDisplay(toolCall.args ?? toolCall.input) ??
+        {}) as ClaudeFileArgs)
+    : undefined;
+  if (fileArgs)
+    details = (
+      <ClaudeFileQuestion
+        args={fileArgs}
+        allowedDecisions={props.allowedDecisions}
+      />
+    );
   if (!props.allowedDecisions && props.contentGate?.status === 'not-needed')
     return request.threadId ? (
       <a href={`/?chat=${encodeURIComponent(request.threadId)}&dock=open`}>
@@ -429,12 +407,13 @@ export default function ToolApprovalControls({
         openGrouped={() => false}
         grouped
         // The sheet shows the automation marker once, above its rows.
-        marker={rulesNotice}
+        marker={inDialog ? details : null}
       />
     );
   const review = approvalSheet?.review;
   if (
     review &&
+    !inDialog &&
     request.requestEventId &&
     !review.requiresIndividualApproval(toolCall)
   ) {
@@ -466,7 +445,7 @@ export default function ToolApprovalControls({
   return (
     <>
       {marker}
-      {isMobile ? (
+      {isMobile || inDialog ? (
         <ToolApprovalSheet
           {...props}
           reference={reference}
@@ -474,6 +453,9 @@ export default function ToolApprovalControls({
           summary={summary}
           details={details}
           marker={marker}
+          dialogTitle={inDialog ? 'Let this file skip approvals?' : undefined}
+          reviewName={fileArgs?.name ?? 'file'}
+          mobile={isMobile}
           openGrouped={() => approvalSheet?.show(request) ?? false}
         />
       ) : (
@@ -494,6 +476,9 @@ function ToolApprovalSheet({
   openGrouped,
   grouped = false,
   marker,
+  dialogTitle,
+  reviewName,
+  mobile = true,
 }: ToolApprovalControlProps & {
   summary: ReactNode;
   details: ReactNode;
@@ -501,6 +486,11 @@ function ToolApprovalSheet({
   grouped?: boolean;
   /** #5869: shown inside the sheet too, where a phone answers it. */
   marker?: ReactNode;
+  /** A request with a question of its own, named by this title. */
+  dialogTitle?: string;
+  /** What its Review button names. */
+  reviewName?: string;
+  mobile?: boolean;
 }) {
   const {
     phase,
@@ -543,6 +533,14 @@ function ToolApprovalSheet({
         {status}
       </>
     );
+  const body = (
+    <>
+      {marker}
+      {details ?? <p className="request-sheet__status">{summary}</p>}
+      <ApprovalContentStatus gate={contentGate} />
+      {status}
+    </>
+  );
   return (
     <>
       <RequestSheetTrigger
@@ -551,22 +549,32 @@ function ToolApprovalSheet({
           if (!openGrouped()) sheet.show();
         }}
         compact
+        label={dialogTitle && `Review ${reviewName}`}
       />
       {!sheet.open && status}
-      {sheet.open && (
-        <RequestSheet
-          title={attentionWord('approval')}
-          subtitle={summary}
-          onDismiss={sheet.dismiss}
-          returnFocusTarget={sheet.triggerRef.current}
-          actions={actions}
-        >
-          {marker}
-          {details ?? <p className="request-sheet__status">{summary}</p>}
-          <ApprovalContentStatus gate={contentGate} />
-          {status}
-        </RequestSheet>
-      )}
+      {sheet.open &&
+        (mobile ? (
+          <RequestSheet
+            title={dialogTitle ?? attentionWord('approval')}
+            subtitle={dialogTitle ? undefined : summary}
+            onDismiss={sheet.dismiss}
+            returnFocusTarget={sheet.triggerRef.current}
+            actions={actions}
+          >
+            {body}
+          </RequestSheet>
+        ) : (
+          <Dialog
+            open
+            title={dialogTitle}
+            onClose={sheet.dismiss}
+            closeLabel="Close and answer later"
+            returnFocusTarget={sheet.triggerRef.current}
+            footer={actions}
+          >
+            {body}
+          </Dialog>
+        ))}
     </>
   );
 }

@@ -55,6 +55,7 @@ import { claudeSourceResumeCursor } from './claude-resume-cursor.js';
 import {
   type ClaudeSdkTurnContext,
   type ClaudeSdkTurnLedger,
+  claudeEmptyResultAnswers,
   claudeReplyWasStopped,
   claudeTurnTerminalMetadata,
   clearClaudeSdkTurns,
@@ -1049,7 +1050,10 @@ export function mapClaudeSdkMessage({
       // size (the model inventory resolves that upstream). Per-turn in a
       // streaming-input session, so the LATEST one is current occupancy —
       // which is why the fold keeps the latest rather than summing.
-      ...claudeContextOccupancyField(message.usage),
+      // A result that ran no model turn says nothing about the context.
+      ...(message.num_turns === 0
+        ? {}
+        : claudeContextOccupancyField(message.usage)),
       // archive#1299 item 4: Claude reports what the query cost, so carry
       // it verbatim rather than recomputing it from tokens against a local
       // price table. NOTE the scope mismatch on this one message — the
@@ -1146,7 +1150,9 @@ export function mapClaudeSdkMessage({
     // Claude emits a successful `result` for resume/init handshakes. It has
     // normal result fields (including usage), but `num_turns: 0` proves the
     // runtime did not execute Station's queued prompt, so it closes nothing.
-    if (message.num_turns === 0) {
+    const answeredByEngine =
+      message.num_turns === 0 && claudeEmptyResultAnswers(target, message);
+    if (message.num_turns === 0 && !answeredByEngine) {
       // Whatever turn the engine was beginning did not happen.
       observeClaudeEmptyResult(turnContext);
       logInfo?.('Dropped Claude handshake result before lifecycle mapping', {
@@ -1216,6 +1222,18 @@ export function mapClaudeSdkMessage({
           error: CLAUDE_DEFERRED_TOOL_ERROR,
         });
       }
+      // Text the engine wrote itself is on no stream frame.
+      if (answeredByEngine && 'result' in message && message.result.trim())
+        publish({
+          eventId: crypto.randomUUID(),
+          provider,
+          threadId: record.session.threadId,
+          createdAt,
+          turnId,
+          itemId: `${message.uuid}:text`,
+          method: 'content.text-delta',
+          delta: message.result,
+        });
       settleClaudeResultTarget(turnContext, target);
       const nativeIdentityKey =
         !deferredTurn && record.nativeOwnershipBindingKey && message.session_id
@@ -1318,7 +1336,9 @@ export function mapClaudeSdkMessage({
     if (
       message.parent_tool_use_id === null &&
       typeof message.message?.model === 'string' &&
-      message.message.model.trim()
+      message.message.model.trim() &&
+      // Written by the engine, not a model.
+      message.message.model !== '<synthetic>'
     ) {
       record.lastReportedModel = message.message.model.trim();
     }

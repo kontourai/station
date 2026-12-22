@@ -1416,7 +1416,7 @@ loads each `AGENTS.md` wherever it would load a `CLAUDE.md`, at the root and in 
 in the same way. It does not load an `AGENTS.md` twice when a `CLAUDE.md` imports it
 (`@AGENTS.md`) or links to it. Station reads no instruction file itself.
 
-Station sets the option only for the session, as a `--settings` value, and never writes your
+Station sets the option only for the session it starts, and never writes your
 settings. It leaves the option out when any settings file it can read already sets
 `instructionFiles`, or its older name `projectInstructions`, under
 `pluginConfigs["agents-md@builtin"].options`. It reads `settings.json` in the session's Claude

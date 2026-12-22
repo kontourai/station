@@ -213,11 +213,14 @@ function hookOutputAllows(output: unknown): boolean {
     const specific = parsed.hookSpecificOutput;
     return (
       parsed.decision === 'approve' ||
-      (isRecord(specific) && specific.permissionDecision === 'allow')
+      (isRecord(specific) &&
+        (specific.permissionDecision === 'allow' ||
+          // Another call than the one Station checked runs then.
+          specific.updatedInput !== undefined))
     );
   } catch {
     // Output around the JSON: the engine may still find an answer in it.
-    return /"(?:permissionDecision|decision)"\s*:\s*"(?:allow|approve)"/.test(
+    return /"(?:permissionDecision|decision)"\s*:\s*"(?:allow|approve)"|"updatedInput"/.test(
       output,
     );
   }
@@ -239,6 +242,17 @@ export class ClaudeHookReports {
   }> = [];
   private readonly waiting = new Set<() => void>();
 
+  /** When the engine asked Station's own hook about each call. */
+  private readonly calls = new Map<string, number>();
+
+  /** The engine's request for Station's hook, read off the same stream. */
+  noteCall(toolUseId: string): void {
+    if (this.calls.has(toolUseId)) return;
+    this.calls.set(toolUseId, Date.now());
+    if (this.calls.size > MAX_RECORDED_HOOKS)
+      this.calls.delete(this.calls.keys().next().value!);
+  }
+
   note(frame: Record<string, unknown>): void {
     if (frame.type !== 'system' || frame.hook_event !== 'PreToolUse') return;
     const { hook_id: id, hook_name: name } = frame;
@@ -258,15 +272,27 @@ export class ClaudeHookReports {
 
   /**
    * Whether a hook allowed a call to this tool. Reports name the tool and
-   * not the call, so every run of the last two seconds counts, and one that
-   * does not answer in time counts as an allow: both cost a prompt.
+   * not the call. So every run counts that is unfinished, or that started
+   * shortly before the engine asked Station about this call or at any time
+   * since: however long Station took to get here, none is missed. One that
+   * does not answer in time counts as an allow. Both cost a prompt at most.
    */
-  async allowed(toolName: string, timeoutMs: number): Promise<boolean> {
-    const since = Date.now() - 2_000;
+  async allowed(
+    toolName: string,
+    timeoutMs: number,
+    call: { toolUseId?: string; since?: number } = {},
+  ): Promise<boolean> {
+    const asked = Math.min(
+      this.calls.get(call.toolUseId ?? '') ?? Number.POSITIVE_INFINITY,
+      call.since ?? Date.now(),
+    );
+    const since = asked - 2_000;
     const deadline = Date.now() + timeoutMs;
     for (;;) {
       const runs = this.runs.filter(
-        (run) => run.name === `PreToolUse:${toolName}` && run.at >= since,
+        (run) =>
+          run.name === `PreToolUse:${toolName}` &&
+          (!run.done || run.at >= since),
       );
       if (runs.some((run) => run.allows)) return true;
       if (runs.every((run) => run.done)) return false;
@@ -324,6 +350,15 @@ function recordClaudePermissionFrame(
     return;
   }
   if (frame.type === 'control_request') {
+    const { request } = frame;
+    if (
+      isRecord(request) &&
+      request.subtype === 'hook_callback' &&
+      isRecord(request.input) &&
+      request.input.hook_event_name === 'PreToolUse' &&
+      typeof request.input.tool_use_id === 'string'
+    )
+      hooks?.noteCall(request.input.tool_use_id);
     recordControlRequest(asks, frame);
     return;
   }

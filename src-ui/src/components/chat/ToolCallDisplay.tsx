@@ -14,6 +14,7 @@ import {
   revealHiddenCharacters,
 } from '@kontourai/station-shared/display-reveal';
 import {
+  CLAUDE_WORKSPACE_RULES_TOOL,
   type ToolRequestRuleGrant,
   type ToolRequestServerGrant,
   type ToolRequestSessionGrant,
@@ -388,7 +389,10 @@ function ToolCallRow({
         : Boolean(args);
   // The disclosure's whole contract: it only exists when it has something to
   // show. A chevron over an empty panel is a promise nothing derives.
-  const hasDetail = Boolean(hasArgs) || result !== undefined || Boolean(error);
+  // #6861: the approval controls ask about a project's Claude file in words.
+  const hasDetail =
+    toolName !== CLAUDE_WORKSPACE_RULES_TOOL &&
+    (Boolean(hasArgs) || result !== undefined || Boolean(error));
   const allowDetails = showDetails || (awaitingApproval && Boolean(onApprove));
 
   // #3382: every pending call that has something to show opens its details,
@@ -966,7 +970,7 @@ function ToolCallDisplayComponent(
  * shown as its own muted «U+XXXX» token instead of being applied. The DOM
  * text is then the value in logical order.
  */
-function RevealedText({ text }: { text: string }) {
+export function RevealedText({ text }: { text: string }) {
   const segments = useMemo(() => revealHiddenCharacters(text), [text]);
   return (
     <>

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import {
   ClaudeHookReports,
   ClaudePermissionAsks,
@@ -396,6 +396,34 @@ describe('#6861: what hooks Station did not install answered', () => {
       const waiting = reports.allowed('Bash', 1_000);
       reports.note(answered('slow', output));
       expect(await waiting, output).toBe(allows);
+    }
+  });
+
+  test('an earlier start is counted from when the call was made', async () => {
+    vi.useFakeTimers();
+    try {
+      const reports = new ClaudeHookReports();
+      reports.note(started('gate'));
+      reports.noteCall('call');
+      reports.note(answered('gate', allow));
+      vi.advanceTimersByTime(60_000);
+      expect(await reports.allowed('Bash', 1, { toolUseId: 'call' })).toBe(
+        true,
+      );
+      // An older call's finished hook says nothing about a new one.
+      reports.noteCall('later');
+      expect(await reports.allowed('Bash', 1, { toolUseId: 'later' })).toBe(
+        false,
+      );
+      // One still running does, whenever it started.
+      reports.note(started('running'));
+      vi.advanceTimersByTime(60_000);
+      reports.noteCall('last');
+      const waiting = reports.allowed('Bash', 1, { toolUseId: 'last' });
+      vi.advanceTimersByTime(1);
+      expect(await waiting).toBe(true);
+    } finally {
+      vi.useRealTimers();
     }
   });
 

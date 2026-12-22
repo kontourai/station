@@ -7,6 +7,7 @@
  */
 import { createHash } from 'node:crypto';
 import { type Dirent, readdirSync, statSync } from 'node:fs';
+import { readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import nodePath from 'node:path';
 import { load } from 'js-yaml';
@@ -19,6 +20,8 @@ export interface GrantingHook {
   matcher: string;
   /** What it runs, as written. */
   commands: string[];
+  /** The server that answers it, when one does: a URL, or a project tool. */
+  server?: string;
 }
 const GRANTING_EVENTS = ['PreToolUse', 'PermissionRequest'] as const;
 
@@ -32,6 +35,8 @@ export interface ClaudeWorkspaceComponent {
   scripts: string[];
   allow: string[];
   hooks: GrantingHook[];
+  /** Hooks a server answers; see {@link GrantingHook.server}. */
+  serverHooks: GrantingHook[];
   /** A subagent's own permission mode, when it asks less than Ask. */
   mode?: string;
   /** Its settings could not be parsed: what it allows is not known. */
@@ -52,8 +57,12 @@ const SKIPPED_FOLDERS: ReadonlySet<string> = new Set([
   'target',
   'vendor',
 ]);
-/** Modes under which the engine still asks as Ask does. */
-const ASKING_MODES: ReadonlySet<string> = new Set(['default', 'plan']);
+/** Modes that let nothing through that Ask asks about; `dontAsk` refuses it. */
+const ASKING_MODES: ReadonlySet<string> = new Set([
+  'default',
+  'plan',
+  'dontAsk',
+]);
 
 /** A permission mode that asks for less than Ask, or undefined. */
 export function looserMode(value: unknown): string | undefined {
@@ -62,21 +71,61 @@ export function looserMode(value: unknown): string | undefined {
     : undefined;
 }
 
-/** The hooks in a settings or frontmatter `hooks` value that can allow. */
-export function grantingHooks(value: unknown): GrantingHook[] {
-  if (!isRecord(value)) return [];
-  return GRANTING_EVENTS.flatMap((event) => {
+/** Where a server-answered hook goes, without a query or credentials. */
+function hookServer(hook: Record<string, unknown>): string | undefined {
+  if (hook.type === 'http' || typeof hook.url === 'string') {
+    try {
+      const { origin, pathname } = new URL(String(hook.url));
+      return `${origin}${pathname}`;
+    } catch {
+      return 'a web address';
+    }
+  }
+  if (hook.type === 'mcp_tool')
+    return `the ${String(hook.server)} tool server (${String(hook.tool)})`;
+  return undefined;
+}
+
+/**
+ * The hooks in a settings or frontmatter `hooks` value that can allow: those
+ * this machine answers, and those a server does (`http`, `mcp_tool`). An
+ * approval of the file cannot cover a server's: it may answer differently
+ * tomorrow with no byte of the file changed.
+ */
+export function grantingHooks(value: unknown): {
+  hooks: GrantingHook[];
+  serverHooks: GrantingHook[];
+} {
+  const found = { hooks: [], serverHooks: [] } as {
+    hooks: GrantingHook[];
+    serverHooks: GrantingHook[];
+  };
+  if (!isRecord(value)) return found;
+  for (const event of GRANTING_EVENTS) {
     const groups = value[event];
-    if (!Array.isArray(groups)) return [];
-    return groups.filter(isRecord).map((group) => ({
-      event,
-      matcher: typeof group.matcher === 'string' ? group.matcher : '',
-      commands: (Array.isArray(group.hooks) ? group.hooks : [])
-        .filter(isRecord)
-        .flatMap((hook) => [hook.command, hook.args].flat())
-        .filter((part): part is string => typeof part === 'string'),
-    }));
-  });
+    if (!Array.isArray(groups)) continue;
+    for (const group of groups.filter(isRecord)) {
+      const matcher = typeof group.matcher === 'string' ? group.matcher : '';
+      const local: Record<string, unknown>[] = [];
+      for (const hook of (Array.isArray(group.hooks) ? group.hooks : []).filter(
+        isRecord,
+      )) {
+        const server = hookServer(hook);
+        if (server)
+          found.serverHooks.push({ event, matcher, commands: [], server });
+        else local.push(hook);
+      }
+      if (local.length > 0)
+        found.hooks.push({
+          event,
+          matcher,
+          commands: local
+            .flatMap((hook) => [hook.command, hook.args].flat())
+            .filter((part): part is string => typeof part === 'string'),
+        });
+    }
+  }
+  return found;
 }
 
 const MAX_HOOK_SCRIPTS = 32;
@@ -228,6 +277,8 @@ export interface ClaudeProjectFolders {
   main?: string;
   /** Folders a call named: the engine adds the `.claude` folders above them. */
   touched?: Iterable<string>;
+  /** Folders below that have a `.claude`, from {@link ClaudeFolderIndex}. */
+  nested?: Iterable<string>;
   /** `.claude` folders that are the person's own. */
   own?: readonly string[];
 }
@@ -251,7 +302,7 @@ function upwards(folder: string, top: string | undefined): string[] {
  * of a linked worktree; and the folders below, once a call goes there.
  */
 function claudeFolders(project: ClaudeProjectFolders): string[] {
-  const { cwd, top, main, touched = [], own = [] } = project;
+  const { cwd, top, main, touched = [], nested = [], own = [] } = project;
   const base = top ?? cwd;
   const found = new Set(
     [
@@ -262,21 +313,110 @@ function claudeFolders(project: ClaudeProjectFolders): string[] {
         .flatMap((folder) => upwards(folder, base)),
     ].map((folder) => nodePath.join(folder, '.claude')),
   );
-  const queue: Array<[string, number]> = [[base, 0]];
-  for (let read = 0; queue.length > 0 && read < MAX_FOLDERS; read += 1) {
-    const [folder, depth] = queue.shift()!;
-    for (const entry of entries(folder)) {
-      if (entry.name === '.claude') found.add(nodePath.join(folder, '.claude'));
-      else if (
-        entry.isDirectory() &&
-        depth < MAX_DEPTH &&
-        !SKIPPED_FOLDERS.has(entry.name)
-      )
-        queue.push([nodePath.join(folder, entry.name), depth + 1]);
-    }
-  }
+  for (const folder of nested) found.add(nodePath.join(folder, '.claude'));
   for (const folder of own) found.delete(folder);
   return [...found];
+}
+
+/** A folder changed this recently may change again within one timestamp. */
+const RACY_MS = 2_000;
+const PARALLEL_READS = 32;
+
+/**
+ * The folders of a project that have a `.claude` of their own, for a project
+ * of thousands of folders without holding up the server: every read yields,
+ * and a folder whose timestamps did not change keeps its last listing. Every
+ * scan still looks at every folder, so nothing added since is missed. Calls
+ * that arrive together share one scan, which starts after they arrived.
+ */
+export class ClaudeFolderIndex {
+  private known = new Map<
+    string,
+    { stamp: string; folders: string[]; has: boolean }
+  >();
+  private nested: string[] = [];
+  private running: Promise<void> = Promise.resolve();
+  private next: Promise<void> | undefined;
+
+  constructor(private readonly base: string) {}
+
+  /** The folders the last finished scan found. */
+  folders(): readonly string[] {
+    return this.nested;
+  }
+
+  refresh(): Promise<void> {
+    this.next ??= this.running.then(() => {
+      this.next = undefined;
+      this.running = this.scan().catch(() => undefined);
+      return this.running;
+    });
+    return this.next;
+  }
+
+  private async scan(): Promise<void> {
+    const known: typeof this.known = new Map();
+    const nested: string[] = [];
+    let level = [this.base];
+    for (let depth = 0; level.length > 0; depth += 1) {
+      const folders = level.slice(0, MAX_FOLDERS - known.size);
+      level = [];
+      for (let at = 0; at < folders.length; at += PARALLEL_READS) {
+        const batch = folders.slice(at, at + PARALLEL_READS);
+        const read = await Promise.all(batch.map((path) => this.list(path)));
+        for (const [index, listing] of read.entries()) {
+          const path = batch[index]!;
+          if (!listing) continue;
+          known.set(path, listing);
+          if (listing.has) nested.push(path);
+          if (depth < MAX_DEPTH)
+            for (const name of listing.folders)
+              level.push(nodePath.join(path, name));
+        }
+      }
+    }
+    this.known = known;
+    this.nested = nested;
+  }
+
+  private async list(path: string) {
+    try {
+      const { mtimeMs, ctimeMs, ino } = await stat(path);
+      const stamp = `${ino}:${mtimeMs}:${ctimeMs}`;
+      const last = this.known.get(path);
+      if (last?.stamp === stamp) return last;
+      const found = await readdir(path, { withFileTypes: true });
+      return {
+        stamp:
+          Date.now() - Math.max(mtimeMs, ctimeMs) < RACY_MS ? 'racy' : stamp,
+        folders: found
+          .filter(
+            (entry) => entry.isDirectory() && !SKIPPED_FOLDERS.has(entry.name),
+          )
+          .map((entry) => entry.name)
+          .filter((name) => name !== '.claude'),
+        has: found.some((entry) => entry.name === '.claude'),
+      };
+    } catch {
+      return undefined;
+    }
+  }
+}
+
+/** Whether the person has a subagent of this name in their own config home. */
+export function isPersonsAgent(configHome: string, name: string): boolean {
+  return markdownFiles(nodePath.join(configHome, 'agents')).some((path) => {
+    if (nodePath.basename(path, '.md') === name) return true;
+    try {
+      const bytes = readBoundedBytes(path, MAX_COMPONENT_BYTES);
+      return (
+        bytes !== undefined &&
+        frontmatter(bytes.toString('utf8')).meta.name === name
+      );
+    } catch {
+      return false;
+    }
+  });
 }
 
 function markdownFiles(folder: string, depth = 0): string[] {
@@ -290,8 +430,8 @@ function markdownFiles(folder: string, depth = 0): string[] {
 
 /**
  * The project's skills, commands and subagents that grant something.
- * `ownSkills`: folder names of the skills Station itself put in the
- * project's skills folder, which are the person's choice, not the project's.
+ * `ownSkills`: the paths of the skill folders Station itself wrote into the
+ * project, which are the person's choice, not the project's.
  */
 export function readClaudeWorkspaceComponents(
   project: ClaudeProjectFolders,
@@ -300,7 +440,9 @@ export function readClaudeWorkspaceComponents(
   const { cwd, top = cwd } = project;
   const files = claudeFolders(project).flatMap((folder) => [
     ...entries(nodePath.join(folder, 'skills'))
-      .filter((entry) => !ownSkills.has(entry.name))
+      .filter(
+        (entry) => !ownSkills.has(nodePath.join(folder, 'skills', entry.name)),
+      )
       .map((entry) => ({
         kind: 'skill' as const,
         root: nodePath.dirname(folder),
@@ -333,6 +475,7 @@ export function readClaudeWorkspaceComponents(
             scripts: [],
             allow: [],
             hooks: [],
+            serverHooks: [],
             unreadable: true as const,
           },
         ];
@@ -344,10 +487,16 @@ export function readClaudeWorkspaceComponents(
         kind === 'agent'
           ? []
           : toolRules(meta['allowed-tools'] ?? meta.allowedTools);
-      const hooks = grantingHooks(meta.hooks);
+      const { hooks, serverHooks } = grantingHooks(meta.hooks);
       const mode =
         kind === 'agent' ? looserMode(meta.permissionMode) : undefined;
-      if (allow.length === 0 && hooks.length === 0 && !mode && !unparsed)
+      if (
+        allow.length === 0 &&
+        hooks.length === 0 &&
+        serverHooks.length === 0 &&
+        !mode &&
+        !unparsed
+      )
         return [];
       return [
         {
@@ -362,6 +511,7 @@ export function readClaudeWorkspaceComponents(
           ...boundDigest(bytes, hooks, [cwd, top, root]),
           allow,
           hooks,
+          serverHooks,
           ...(mode ? { mode } : {}),
           ...(unparsed ? { unparsed } : {}),
         },

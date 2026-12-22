@@ -762,6 +762,23 @@ export function settleClaudeResultTarget(
 }
 
 /**
+ * Whether a result that ran no model turn (`num_turns: 0`) still answers its
+ * turn. Claude Code answers some prompts itself: `/usage`, `/context`,
+ * `/clear`, or a command whose inline shell command it refuses. Such a result
+ * names the user message it answers; a CLI that names none still carries the
+ * answer's text. A resume or init handshake does neither.
+ */
+export function claudeEmptyResultAnswers(
+  target: ClaudeResultTarget,
+  message: unknown,
+): target is Extract<ClaudeResultTarget, { kind: 'turn' }> {
+  if (target.kind !== 'turn' || target.turn.kind !== 'dispatched') return false;
+  if (claudeMessageUserUuids(message).includes(target.turn.turnId)) return true;
+  const { result } = message as { result?: unknown };
+  return typeof result === 'string' && result.trim() !== '';
+}
+
+/**
  * A result that closes nothing (`num_turns: 0`, a handshake): the turn the
  * engine was beginning did not happen.
  */
