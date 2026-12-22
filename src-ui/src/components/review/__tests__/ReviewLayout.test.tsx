@@ -732,6 +732,42 @@ describe('the review layout kind', () => {
     );
   });
 
+  /** The form scrolls, so an error is only useful at the field that caused it. */
+  test('a refused review request names and focuses the field to fix', () => {
+    renderLayout();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Run independent review' }),
+    );
+    const dialog = within(screen.getByRole('dialog'));
+    const refused = (label: string, message: string) => {
+      fireEvent.click(dialog.getByRole('button', { name: 'Run review' }));
+      const field = dialog.getByLabelText(label);
+      expect(document.activeElement).toBe(field);
+      expect(field.getAttribute('aria-invalid')).toBe('true');
+      const error = document.getElementById(
+        field.getAttribute('aria-describedby') ?? '',
+      );
+      expect(error?.textContent).toContain(message);
+      return field;
+    };
+
+    const reviewers = refused(
+      'Reviewer Agent slugs',
+      'Add at least one reviewer Agent.',
+    );
+    fireEvent.change(reviewers, { target: { value: 'sol, sol' } });
+    refused('Reviewer Agent slugs', 'Use a distinct Agent for each reviewer.');
+    fireEvent.change(reviewers, { target: { value: 'sol' } });
+    fireEvent.change(dialog.getByLabelText('Mode'), {
+      target: { value: 'delta' },
+    });
+    const prior = refused('Prior review ID', 'Add the prior review ID.');
+    fireEvent.change(prior, { target: { value: 'c'.repeat(64) } });
+    refused('Finding IDs', 'Add the finding IDs to check again.');
+
+    expect(runReview).not.toHaveBeenCalled();
+  });
+
   /**
    * A failed fetch defaults its list to `[]`. Without the error gate this
    * surface would announce "Nothing to review" for a Project that has pending

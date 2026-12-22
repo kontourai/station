@@ -317,7 +317,7 @@ function ProjectReview({ projectSlug, projectName }: ReviewLayoutProps) {
   )
     bulkBlocked = 'The pending changes are different now. Cancel to review.';
   const bulkMessage =
-    `Apply this decision to ${changeCount(intendedIds.length)} pending in ${projectSlug}?` +
+    `Apply this decision to ${changeCount(intendedIds.length)} pending in ${projectName ?? projectSlug}?` +
     (bulkIntent?.hidden
       ? ` This includes ${bulkIntent.hidden} hidden by your search.`
       : '');

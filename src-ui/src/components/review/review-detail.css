@@ -1,6 +1,7 @@
 /* Deciding and starting a review are separate actions. */
 .review-layout .split-pane__add {
   display: grid;
+  grid-template-columns: minmax(0, 24rem);
   gap: var(--k-space-2);
 }
 
@@ -33,8 +34,13 @@
   border-bottom: 1px solid var(--border-primary);
 }
 
+.review-queue-detail__header > :first-child {
+  min-width: 0;
+}
+
 .review-queue-detail__header h3 {
   margin: 0;
+  overflow-wrap: anywhere;
   color: var(--text-primary);
   font-size: var(--st-lead);
 }
@@ -56,6 +62,7 @@
 
 .review-queue-detail__actions {
   display: flex;
+  flex-shrink: 0;
   gap: 0.5rem;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -157,10 +164,6 @@
     gap: 0.85rem;
   }
 
-  .review-queue-detail__header h3 {
-    overflow-wrap: anywhere;
-  }
-
   /* Stack action buttons full-width with comfortable tap targets */
   .review-queue-detail__actions {
     width: 100%;
@@ -169,6 +172,10 @@
   .review-queue-detail__actions > * {
     flex: 1 1 auto;
     min-height: 44px;
+  }
+
+  .review-layout .split-pane__add {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* Bulk approve/reject controls stay tap-friendly */
@@ -215,16 +222,7 @@
   gap: 0.8rem 1rem;
 }
 
-.review-request-fields label {
-  display: grid;
-  gap: 0.35rem;
-  color: var(--text-secondary);
-  font-size: var(--st-body);
-}
-
-.review-request-fields input,
-.review-request-fields select,
-.review-request-fields textarea {
+.review-request-fields :is(.control, .select, textarea) {
   width: 100%;
   min-width: 0;
 }
@@ -235,15 +233,9 @@
 }
 
 .review-request-fields > .station-dialog__message:not(:first-child),
-.review-request-fields [role="alert"] {
+.review-request-fields__error {
   grid-column: 1 / -1;
   margin: 0;
-}
-
-.review-request-fields [role="alert"] {
-  color: var(--k-text-muted);
-  font-size: var(--st-prose);
-  line-height: 1.6;
 }
 
 @media (max-width: 640px) {
