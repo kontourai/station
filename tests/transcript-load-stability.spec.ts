@@ -561,23 +561,39 @@ for (const { device, width, narrowWidth, repeats, scrolls } of [
       if (scrolls) {
         expect(after.scrollHeight).toBeGreaterThan(after.clientHeight);
         expect(after.overflowY).toBe('auto');
-        const draftTop = () => draft.evaluate((textarea) => textarea.scrollTop);
+        // Page Up scrolls the box on some platforms and moves the caret on
+        // others, where the box follows only once the caret leaves view. What
+        // matters is that the draft's first line can be brought into view.
+        const position = () =>
+          draft.evaluate((textarea: HTMLTextAreaElement) => ({
+            caret: textarea.selectionStart,
+            scrollTop: textarea.scrollTop,
+          }));
         await draft.evaluate((textarea) => {
           textarea.scrollTop = textarea.scrollHeight;
         });
-        const end = await draftTop();
-        await draft.press('PageUp');
-        await expect.poll(draftTop).toBeLessThan(end);
-        // Fonts wrap the draft onto a different number of lines on each
-        // platform, so the top can be more than one page away.
-        const pages = Math.ceil(after.scrollHeight / after.clientHeight);
-        for (let press = 0; press < pages && (await draftTop()) > 0; press += 1)
-          await draft.press('PageUp');
-        await expect.poll(draftTop).toBe(0);
-        await draft.press('PageDown');
-        await expect
-          .poll(() => draft.evaluate((textarea) => textarea.scrollTop))
-          .toBeGreaterThan(0);
+        const limit = Math.ceil(after.scrollHeight / after.clientHeight) + 2;
+        const pageUntil = async (
+          key: 'PageUp' | 'PageDown',
+          done: (scrollTop: number) => boolean,
+        ) => {
+          const seen = [await position()];
+          while (seen.length <= limit && !done(seen.at(-1)!.scrollTop)) {
+            await draft.press(key);
+            await waitForStableTranscript(page, 3);
+            seen.push(await position());
+          }
+          return seen;
+        };
+        const up = await pageUntil('PageUp', (top) => top === 0);
+        const down = await pageUntil('PageDown', (top) => top > 0);
+        await testInfo.attach('draft-paging', {
+          body: JSON.stringify({ up, down }),
+          contentType: 'application/json',
+        });
+        expect(up[0]!.scrollTop, 'the draft overflows').toBeGreaterThan(0);
+        expect(up.at(-1)!.scrollTop, JSON.stringify(up)).toBe(0);
+        expect(down.at(-1)!.scrollTop, JSON.stringify(down)).toBeGreaterThan(0);
       } else {
         expect(after.scrollHeight).toBeLessThanOrEqual(after.clientHeight + 1);
       }
