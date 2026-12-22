@@ -9462,7 +9462,9 @@ export function configureRuntimeRoutes(
   const checkScripts = isHostedTenantExecutionRequired()
     ? undefined
     : composeCheckScripts({
-        ...context,
+        featurePreviews: context.featurePreviews,
+        projectService: context.projectService,
+        configLoader: context.configLoader,
         conversationFolder: (id) =>
           context.orchestrationEventStore?.readSessionByThread(
             context.orchestrationService.currentConversationSessionId(id),
