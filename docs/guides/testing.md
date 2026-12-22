@@ -1849,7 +1849,7 @@ negative Rust classification. Unknown inputs run the floor. The stable job
 still reports the
 `Windows PR portable floor` check. Its workflow is read from the protected base
 through `pull_request_target`, checks out the exact candidate repository and
-SHA, and executes on an ephemeral GitHub-hosted Windows runner with read-only
+SHA, and executes on an ephemeral hosted Windows runner with read-only
 permissions and no persisted credentials. Forks run the same proof; they are
 not silently converted into a skipped required check. Once a pull request enters
 the queue, `merge_group` runs the same floor against GitHub's temporary commit,
@@ -3400,8 +3400,10 @@ was checked on one such macOS profile. Other developer, Windows and macOS
 profiles are unverified without those prerequisites. There is no automatic
 installer, profile-wide bootstrap change, silent skip or portability claim.
 
-Linux CI, Android, publish, and secret-scan jobs run on GitHub-hosted
-images. A private native Windows host remains for the hardware-reference
+Ordinary CI runs on Blacksmith's runners, with
+[one setting to return to GitHub's](private-runner-partition.md#blacksmith-and-the-switch-back-to-github).
+npm publishing, attestation and the secret scan stay on GitHub-hosted images. A
+private native Windows host remains for the hardware-reference
 performance lane, the Windows Vitest
 diagnostic, container-smoke Playwright, and recovering a leaked
 physical-host capacity lease. If a Linux job is reintroduced on that host, `ci:fast` alone

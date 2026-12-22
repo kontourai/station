@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { StationMarkGlyph } from '../../components/icons/StationMarkGlyph';
-import { destinationIcon } from '../../components/project-sidebar/nav-items';
+import { destinationIcon } from '../../components/project-sidebar/destination-icons';
 
 export function glyph(children: ReactNode): ReactNode {
   return (

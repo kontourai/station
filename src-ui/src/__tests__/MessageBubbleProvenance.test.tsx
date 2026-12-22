@@ -13,7 +13,7 @@
 
 import { AUTOMATION_CHAT_HELD_REASON } from '@kontourai/station-contracts/automation';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ChatMessage } from '../types';
@@ -98,7 +98,11 @@ const envelope = {
 
 function renderRow(
   msg: ChatMessage,
-  props: { accountableHuman?: string | null; isThinking?: boolean } = {},
+  props: {
+    accountableHuman?: string | null;
+    isThinking?: boolean;
+    showReasoning?: boolean;
+  } = {},
 ) {
   const { isThinking, ...messageBubbleProps } = props;
   return render(
@@ -515,9 +519,10 @@ describe('MessageBubble turn provenance (station#1410, #2211)', () => {
     expect(screen.getByText('Here is the answer.')).toBeTruthy();
   });
 
-  // #2211: settled reasoning leaves the bubble. The record stays reachable
-  // through the same overflow menu, as a dialog.
-  describe('settled reasoning (#2211)', () => {
+  // A settled step stays where it streamed, as one closed headlined line, so
+  // the answer does not move when the turn settles. The overflow menu still
+  // opens the full record as a dialog (#2211).
+  describe('settled reasoning', () => {
     const reasoningRow = {
       role: 'assistant' as const,
       content: 'The answer, briefly.',
@@ -531,11 +536,14 @@ describe('MessageBubble turn provenance (station#1410, #2211)', () => {
       ],
     };
 
-    it('renders no inline reasoning section on a settled row, and offers it in the overflow', async () => {
-      renderRow(reasoningRow);
+    it('keeps the step inline as one closed line, and offers the record in the overflow', async () => {
+      renderRow(reasoningRow, { showReasoning: true });
 
-      expect(screen.queryByText(/Reasoning ·/)).toBeNull();
-      expect(screen.queryByText('Two words of thought.')).toBeNull();
+      const step = screen.getByRole('button', {
+        name: 'Reasoning: Two words of thought. · 4 words',
+      });
+      expect(step.getAttribute('aria-expanded')).toBe('false');
+      expect(document.querySelector('.reasoning-section__body')).toBeNull();
 
       fireEvent.click(
         await screen.findByRole('button', { name: 'More answer actions' }),
@@ -555,8 +563,9 @@ describe('MessageBubble turn provenance (station#1410, #2211)', () => {
         screen.getByRole('menuitem', { name: 'Reasoning (4 words)' }),
       );
 
-      expect(await screen.findByText('Two words of thought.')).toBeTruthy();
-      expect(screen.getByText('Reasoning')).toBeTruthy();
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByText('Two words of thought.')).toBeTruthy();
+      expect(within(dialog).getByText('Reasoning')).toBeTruthy();
     });
   });
 

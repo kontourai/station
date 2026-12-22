@@ -45,7 +45,7 @@ jobs:
     # and the exact-SHA source gate both succeeded; the staged
     # artifacts are read back from this run by name below.
     if: ${{ github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && inputs.build == 'true' }}
-    runs-on: ubuntu-22.04
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 30
     permissions: { contents: read }
     steps:
@@ -126,7 +126,7 @@ jobs:
     name: Create promotion fence
     needs: [admit-cohort]
     if: ${{ github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && needs.admit-cohort.result == 'success' }}
-    runs-on: ubuntu-22.04
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 15
     permissions: { contents: write }
     steps:
@@ -183,7 +183,7 @@ jobs:
     # neither waits on, nor is withheld by, the other's provider outcome.
     needs: [admit-cohort, create-promotion-fence]
     if: ${{ github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && needs.admit-cohort.result == 'success' && needs.create-promotion-fence.result == 'success' }}
-    runs-on: ubuntu-22.04
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 90
     environment: native-release
     permissions: { contents: read, actions: read, id-token: write }
@@ -297,7 +297,7 @@ jobs:
     name: Publish the complete desktop release
     needs: [admit-cohort, create-promotion-fence]
     if: ${{ github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && needs.admit-cohort.result == 'success' && needs.create-promotion-fence.result == 'success' }}
-    runs-on: macos-15
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'macos-15' || 'blacksmith-6vcpu-macos-15' }}
     timeout-minutes: 60
     environment: native-release
     permissions: { contents: write, actions: read }
@@ -561,7 +561,7 @@ jobs:
     # skips this job, so a human cancel gets no second attempt.
     needs: [protected-finalize]
     if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && needs.protected-finalize.result == 'cancelled' }}
-    runs-on: ubuntu-22.04
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 10
     permissions: { contents: read, actions: read }
     outputs:
@@ -704,7 +704,7 @@ jobs:
     # never got a runner. Exactly one of the two may have succeeded.
     needs: [protected-finalize, protected-finalize-retry, deliver-ios]
     if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && ((needs.protected-finalize.result == 'success' && needs.protected-finalize-retry.result == 'skipped') || (needs.protected-finalize.result == 'cancelled' && needs.protected-finalize-retry.result == 'success')) }}
-    runs-on: ubuntu-22.04
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 30
     permissions: { contents: write, attestations: read, actions: read }
     outputs:
@@ -896,7 +896,7 @@ jobs:
     # this ref.
     needs: [create-promotion-fence, promote-android, promote-macos, deliver-ios, protected-finalize, protected-finalize-retry, record-native-completion]
     if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && needs.create-promotion-fence.result != 'skipped' }}
-    runs-on: ubuntu-22.04
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 15
     permissions: { contents: write, actions: read }
     steps:
@@ -954,7 +954,7 @@ jobs:
     # the receipt's fence block is the disclosure of a fence left standing.
     needs: [create-promotion-fence, promote-android, promote-macos, deliver-ios, protected-finalize, protected-finalize-retry, record-native-completion, clear-promotion-fence]
     if: ${{ always() && github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && inputs.build == 'true' && (needs.promote-android.result != 'success' || needs.promote-macos.result != 'success' || (needs.protected-finalize.result != 'success' && needs.protected-finalize-retry.result != 'success') || needs.record-native-completion.result != 'success' || needs.clear-promotion-fence.result != 'success') }}
-    runs-on: ubuntu-22.04
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 15
     permissions: { contents: read }
     steps:

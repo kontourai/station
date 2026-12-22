@@ -399,6 +399,12 @@ group described above; integration uses source-specific groups and release
 qualification has its own group. The class input is validated before fanout.
 These groups do not reserve slots across other repositories.
 
+The bounds above were sized for GitHub's shared pool of twenty runners and have
+not been remeasured since most jobs moved to
+[Blacksmith's runners](private-runner-partition.md#blacksmith-and-the-switch-back-to-github),
+which set no job limit. They still apply to jobs that stay on GitHub, and to all
+of them after a switch back.
+
 The current operating choice is the existing Free shared pool. Coordinate
 repository budgets before increasing concurrency: Station, Flow Agents and
 other organization workflows compete for the same total and macOS limits.

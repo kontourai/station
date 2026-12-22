@@ -54,10 +54,10 @@ jobs:
     needs: [qualification]
     if: ${{ !cancelled() && needs.qualification.result == 'failure' }}
     continue-on-error: true
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-24.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           fetch-depth: 2
           persist-credentials: false

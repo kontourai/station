@@ -33,7 +33,7 @@ concurrency:
 
 jobs:
   resolve:
-    runs-on: ubuntu-22.04
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 10
     outputs:
       reuse_run: ${{ steps.evidence.outputs.reuse_run }}
@@ -43,7 +43,7 @@ jobs:
     steps:
       # The failed-source lookup walks up to 30 first-parent commits that
       # change only the deploy ledger; every other caller needs one commit.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ inputs.source_sha }}
           fetch-depth: ${{ inputs.skip_failed_source && 32 || 1 }}
@@ -77,10 +77,10 @@ jobs:
     name: Static and app builds
     needs: resolve
     if: needs.resolve.outputs.reuse_run == '' && needs.resolve.outputs.failed_run == ''
-    runs-on: ubuntu-22.04
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -153,7 +153,7 @@ jobs:
     name: Ordinary corpus ${{ matrix.slice }}
     needs: resolve
     if: needs.resolve.outputs.reuse_run == '' && needs.resolve.outputs.failed_run == ''
-    runs-on: ubuntu-22.04
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -169,7 +169,7 @@ jobs:
           - slice: 7-8 of 8
             phases: --phase=test-full-ordinary-7-of-8 --phase=test-full-ordinary-8-of-8
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -299,7 +299,7 @@ jobs:
     needs: resolve
     if: needs.resolve.outputs.reuse_run == '' && needs.resolve.outputs.failed_run == ''
     # Managed workload proofs require scope OOM policy (systemd >= 253).
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-24.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 120
     # Three slices, not two: with two, slice 1's phase ended at 1782-1801 s
     # against its 1800 s deadline in the retained 2026-11 failure logs
@@ -317,7 +317,7 @@ jobs:
           - slice: 3 of 3
             phases: --phase=test-full-process-heavy --process-heavy-shard=3/3
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -463,10 +463,10 @@ jobs:
     name: Exclusive corpora
     needs: [resolve, static]
     if: always() && !cancelled() && needs.resolve.result == 'success' && needs.resolve.outputs.reuse_run == '' && needs.resolve.outputs.failed_run == ''
-    runs-on: ubuntu-22.04
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -595,10 +595,10 @@ jobs:
     name: Mobile Playwright (Android viewport)
     needs: [resolve, exclusive]
     if: always() && !cancelled() && needs.resolve.result == 'success' && needs.resolve.outputs.reuse_run == '' && needs.resolve.outputs.failed_run == ''
-    runs-on: ubuntu-22.04
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           persist-credentials: false
           ref: ${{ inputs.source_sha }}
@@ -674,10 +674,10 @@ jobs:
     name: Full source qualification
     if: always() && !cancelled()
     needs: [resolve, static, ordinary, process-heavy, exclusive, android-viewport]
-    runs-on: ubuntu-22.04
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false

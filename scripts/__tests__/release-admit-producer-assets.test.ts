@@ -278,12 +278,10 @@ const KNOWN_NON_RELEASE_UPLOADS: Record<string, string> = {
     'failure-only diagnostic IPA',
   [`station-${expression('inputs.channel')}-ios-testflight-${expression('inputs.bundle_version')}`]:
     'TestFlight upload receipts; the IPA is admitted from the staged artifact',
-  ...Object.fromEntries(
-    ['native-advisory', 'release-advisory'].map((scan) => [
-      `${scan}-${['inputs.audit_id', 'inputs.source_sha', 'github.run_id', 'github.run_attempt'].map(expression).join('-')}`,
-      'dependency scan receipt; retained as gate evidence, never published',
-    ]),
-  ),
+  [`native-advisory-${expression('inputs.audit_id')}-${expression('inputs.source_sha')}-${expression('github.run_id')}-${expression('github.run_attempt')}`]:
+    'native advisory scan receipt; evidence for admission, not a release asset',
+  [`release-advisory-${expression('inputs.audit_id')}-${expression('inputs.source_sha')}-${expression('github.run_id')}-${expression('github.run_attempt')}`]:
+    'npm advisory scan receipt; evidence for admission, not a release asset',
 };
 
 function jobUploads(jobLabel: string, job: Job | undefined): Upload[] {
