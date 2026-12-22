@@ -85,6 +85,20 @@ describe('createClaudeEngineProcess', () => {
     expect(kill.mock.calls).toEqual([['SIGTERM']]);
   });
 
+  test('#6858 a caller with less time left gives a shorter grace', async () => {
+    vi.useFakeTimers();
+    const { engine, child } = start();
+    const kill = vi.fn((signal?: NodeJS.Signals | number) => {
+      if (signal === 'SIGKILL') child.exit(null, 'SIGKILL');
+      return true;
+    });
+    child.kill = kill;
+    const retirement = engine.terminate(200);
+    await vi.advanceTimersByTimeAsync(400);
+    await retirement;
+    expect(kill.mock.calls).toEqual([['SIGTERM'], ['SIGKILL']]);
+  });
+
   test('#6858 a Claude that ignores the request is killed inside the 5 s Station is allowed to stop', async () => {
     vi.useFakeTimers();
     const { engine, child } = start();

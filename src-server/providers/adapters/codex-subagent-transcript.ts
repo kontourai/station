@@ -513,8 +513,18 @@ export async function readCodexSubagentTranscriptPage(
   if (cached) {
     // Re-checked as the search checks it: every directory below the home
     // still a real directory.
-    if (await isRealDirectoryChain(codexHomeOf(ref), dirname(cached)))
-      handle = await openTranscriptFile(cached);
+    if (await isRealDirectoryChain(codexHomeOf(ref), dirname(cached))) {
+      // Codex writes the plain file again when it resumes the thread.
+      if (compressed) {
+        const plain = plainCodexRolloutName(cached);
+        handle = await openTranscriptFile(plain);
+        if (handle) {
+          compressed = false;
+          resolvedPaths.remember(key, plain);
+        }
+      }
+      handle ??= await openTranscriptFile(cached);
+    }
     if (!handle) resolvedPaths.forget(key);
   }
   if (!handle) {

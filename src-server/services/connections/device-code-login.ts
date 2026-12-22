@@ -594,6 +594,8 @@ export class DeviceCodeLoginManager {
           engine,
           baseEnv,
           homeEnv ?? enrolmentHomeEnv(engine, profileDir),
+          process.platform,
+          homeEnv === undefined,
         ),
       });
     } catch {

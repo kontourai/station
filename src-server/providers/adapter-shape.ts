@@ -809,6 +809,12 @@ export interface ProviderAdapterShape {
    */
   earlyParkRefusal?(threadId: string): string | undefined;
   stopAll(): Promise<void>;
+  /**
+   * #6858: Station is shutting down and will stop sessions in more than one
+   * step, all within the few seconds its launcher allows. Every engine stop
+   * from here on shares one grace, counted from this call.
+   */
+  beginShutdown?(): void;
   /** Implementations must settle pending reads when the signal is aborted. */
   streamEvents(
     options?: AsyncEventStreamOptions<CanonicalRuntimeEvent>,

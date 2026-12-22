@@ -40,7 +40,7 @@ import {
 import {
   deriveConfigHomeAffinity,
   readCompressedWindow,
-  readLeadingLine,
+  readStoredLeadingLine,
   readWindow,
   resolveConfigHomeAffinity,
 } from './transcript-file-io.js';
@@ -232,7 +232,6 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
   ): Promise<AttachedSessionDiscoveryResult> {
     const { homes, homeLimitSeen } = await this.resolveHomes();
     if (homes.length === 0) return { outcome: 'missing_root', sessions: [] };
-    this.handles.clear();
 
     // Each home keeps its own newest `maxCandidates`, so a busy profile home
     // cannot evict the default home's sessions. Homes are taken in order
@@ -276,10 +275,11 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
     // one would hide the other's turns, and a winner that changed between
     // polls would mint a new thread for the same conversation.
     const sessions: AttachedSessionDescriptor[] = [];
+    const registrations: SourceRegistration[] = [];
     const sorted = candidates.sort(compareCandidates);
     for (const candidate of page ? sorted.slice(offset, archiveEnd) : sorted) {
       const home = homes[candidate.home]!;
-      const result = this.discoverFile(
+      const result = await this.discoverFile(
         home.root,
         home.identity,
         candidate.path,
@@ -289,15 +289,16 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
         outcome = mergeOutcome(outcome, result.outcome);
         continue;
       }
-      this.handles.set(
-        result.registration.descriptor.sourceHandle,
-        result.registration,
-      );
+      registrations.push(result.registration);
       sessions.push({
         ...result.registration.descriptor,
         modifiedAtMs: candidate.modifiedAt,
       });
     }
+    // Replaced at once: a read during this scan still finds its session.
+    this.handles.clear();
+    for (const registration of registrations)
+      this.handles.set(registration.descriptor.sourceHandle, registration);
     return {
       outcome,
       sessions,
@@ -477,7 +478,7 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
         cursor: previousCursor,
       };
     }
-    const refreshed = this.discoverFile(
+    const refreshed = await this.discoverFile(
       root!,
       filesystemIdentity(root!),
       canonical,
@@ -714,17 +715,17 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
     }
   }
 
-  private discoverFile(
+  private async discoverFile(
     root: string,
     sourceIdentity: string,
     file: string,
     affinity: ProviderSessionSourceAffinity,
-  ): {
+  ): Promise<{
     outcome: AttachedSessionSourceOutcome;
     registration?: SourceRegistration;
-  } {
+  }> {
     try {
-      const first = readLeadingLine(file, this.maxLineBytes);
+      const first = await readStoredLeadingLine(file, this.maxLineBytes);
       if (first === null) return { outcome: 'line_limit' };
       if (!first) return { outcome: 'malformed_record' };
       const record = JSON.parse(first);

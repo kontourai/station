@@ -366,6 +366,24 @@ describe('the status subprocess never inherits Station’s own secrets', () => {
     },
   );
 
+  test('#6857 a saved Claude account is checked without the inherited login token; the default account keeps it', async () => {
+    const seen: Array<string | undefined> = [];
+    const deps = {
+      env: { PATH: '/usr/bin', CLAUDE_CODE_OAUTH_TOKEN: 'ambient' },
+      execFile: (async (
+        _command: string,
+        _args: string[],
+        options: { env: NodeJS.ProcessEnv },
+      ) => {
+        seen.push(options.env.CLAUDE_CODE_OAUTH_TOKEN);
+        return { stdout: '{"loggedIn":false}', stderr: '' };
+      }) as never,
+    };
+    await verifyEnrolment('claude', '/profile', deps);
+    await verifyEnrolment('claude', '/default', deps, {});
+    expect(seen).toEqual([undefined, 'ambient']);
+  });
+
   test('on Windows every case-variant of a secret goes too, and the overlay replaces the base’s case-variant', () => {
     const env = enrolmentChildEnv(
       'claude',

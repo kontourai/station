@@ -5827,6 +5827,9 @@ export class OrchestrationService {
   async shutdown(): Promise<void> {
     // Revoke reattachment now; existing consumers still observe the room-parking exits below.
     this.eventConsumptionStopped = true;
+    // Room parking and the adapter stops below run one after the other.
+    for (const adapter of this.options.adapterRegistry.list())
+      adapter.beginShutdown?.();
     this.revokeServerLogReads();
     this.adapterRegistryUnsubscribe?.();
     this.adapterRegistryUnsubscribe = undefined;

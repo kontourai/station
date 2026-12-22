@@ -10,11 +10,7 @@ import {
 } from 'node:fs';
 import { type FileHandle, open } from 'node:fs/promises';
 import { pipeline } from 'node:stream';
-import {
-  createZstdDecompress,
-  constants as zlib,
-  zstdDecompressSync,
-} from 'node:zlib';
+import { createZstdDecompress } from 'node:zlib';
 import type { ProviderSessionSourceAffinity } from '@kontourai/station-contracts/provider';
 
 export interface TranscriptConfigHomeIdentity {
@@ -74,56 +70,62 @@ export function resolveConfigHomeAffinity(
     : null;
 }
 
-/** Compressed bytes read first, then at most, for a leading line. */
-const COMPRESSED_HEAD_BYTES = 64 * 1024;
-/** A zstd block holds at most 128 KiB, so a line can wait on one more. */
-const ZSTD_BLOCK_BYTES = 128 * 1024;
-/** Decoded bytes a leading-line read may produce before it is refused. */
-const DECODED_HEAD_MAX_BYTES = 16 * 1024 * 1024;
-
 /**
- * {@link readLeadingLine} for a zstd-compressed transcript: decodes a bounded
- * prefix, so a large file costs the same as a small one.
+ * {@link readLeadingLine} for a transcript stored plain or zstd-compressed.
+ * A compressed one is decoded only as far as its first newline.
  */
-function readCompressedLeadingLine(
+export async function readStoredLeadingLine(
   path: string,
   maxLineBytes: number,
-): string | null | undefined {
-  return withTranscriptFile(path, (descriptor) => {
-    const size = fstatSync(descriptor).size;
-    const most = maxLineBytes + 2 * ZSTD_BLOCK_BYTES;
-    for (const budget of [COMPRESSED_HEAD_BYTES, most]) {
-      const prefix = Buffer.alloc(Math.min(size, budget));
-      let filled = 0;
-      while (filled < prefix.length) {
-        const count = readSync(
-          descriptor,
-          prefix,
-          filled,
-          prefix.length - filled,
-          filled,
-        );
-        if (count === 0) break;
-        filled += count;
-      }
-      const whole = filled >= size;
-      const decoded = zstdDecompressSync(prefix.subarray(0, filled), {
-        // A cut prefix is expected; a cut whole file is a damaged one.
-        finishFlush: whole ? zlib.ZSTD_e_end : zlib.ZSTD_e_flush,
-        maxOutputLength: DECODED_HEAD_MAX_BYTES,
-      });
-      const newline = decoded.indexOf(0x0a);
-      const end = newline < 0 ? decoded.length : newline;
-      if (end > maxLineBytes) return null;
-      if (newline >= 0 || whole)
-        return decoded.subarray(0, end).toString('utf8').trim() || undefined;
+): Promise<string | null | undefined> {
+  if (!path.endsWith('.zst')) return readLeadingLine(path, maxLineBytes);
+  const handle = await openCompressedTranscript(path);
+  try {
+    const parts: Buffer[] = [];
+    let length = 0;
+    for await (const chunk of decodedZstdChunks(handle)) {
+      const newline = chunk.indexOf(0x0a);
+      const part = newline < 0 ? chunk : chunk.subarray(0, newline);
+      parts.push(part);
+      length += part.length;
+      if (length > maxLineBytes) return null;
+      if (newline >= 0) break;
     }
-    return null;
-  });
+    return Buffer.concat(parts, length).toString('utf8').trim() || undefined;
+  } finally {
+    await handle.close();
+  }
 }
 
-/** Decoded bytes one compressed transcript may hold before it is refused. */
-const DECODED_TRANSCRIPT_MAX_BYTES = 2 * 1024 * 1024 * 1024;
+/** Opens a regular file without following a link, as `withTranscriptFile`. */
+async function openCompressedTranscript(path: string): Promise<FileHandle> {
+  const before = lstatSync(path);
+  if (!before.isFile() || before.isSymbolicLink())
+    throw new Error('Transcript source is not a regular file.');
+  const handle = await open(
+    path,
+    constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
+  );
+  try {
+    const opened = await handle.stat();
+    if (
+      opened.isFile() &&
+      opened.dev === before.dev &&
+      opened.ino === before.ino
+    )
+      return handle;
+    throw new Error('Transcript source changed during secure open.');
+  } catch (error) {
+    await handle.close();
+    throw error;
+  }
+}
+
+/**
+ * Bytes one compressed transcript may hold, stored or decoded, before it is
+ * refused: a small file can decode to an unbounded amount.
+ */
+const COMPRESSED_TRANSCRIPT_MAX_BYTES = 1024 * 1024 * 1024;
 const DECODED_SIZES_MAX = 1024;
 /** Decoded size per file revision, so a fully read one is not decoded again. */
 const decodedSizes = new Map<string, number>();
@@ -140,21 +142,9 @@ export async function readCompressedWindow(
   offset: number,
   length: number,
 ): Promise<{ content: Buffer; size: number }> {
-  const before = lstatSync(path);
-  if (!before.isFile() || before.isSymbolicLink())
-    throw new Error('Transcript source is not a regular file.');
-  const handle = await open(
-    path,
-    constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
-  );
+  const handle = await openCompressedTranscript(path);
   try {
     const opened = await handle.stat();
-    if (
-      !opened.isFile() ||
-      opened.dev !== before.dev ||
-      opened.ino !== before.ino
-    )
-      throw new Error('Transcript source changed during secure open.');
     const revision = JSON.stringify([
       opened.dev,
       opened.ino,
@@ -171,8 +161,6 @@ export async function readCompressedWindow(
       const to = Math.min(offset + length - position, chunk.length);
       if (to > from) parts.push(chunk.subarray(from, to));
       position += chunk.length;
-      if (position > DECODED_TRANSCRIPT_MAX_BYTES)
-        throw new Error('Compressed transcript is too large to read.');
       if (known !== undefined && position >= offset + length) break;
     }
     const size = known ?? position;
@@ -189,16 +177,29 @@ export async function readCompressedWindow(
   }
 }
 
-/** An open zstd file's decoded bytes. The caller still closes the handle. */
+/**
+ * An open zstd file's decoded bytes. Throws for a damaged file, including one
+ * with bytes after its last whole frame (Node ignores those by default), and
+ * for one past `maxBytes`. The caller still closes the handle.
+ */
 export async function* decodedZstdChunks(
   handle: FileHandle,
+  maxBytes = COMPRESSED_TRANSCRIPT_MAX_BYTES,
 ): AsyncGenerator<Buffer> {
+  if ((await handle.stat()).size > maxBytes)
+    throw new Error('Compressed transcript is too large to read.');
   const source = handle.createReadStream({ autoClose: false, start: 0 });
-  const decoder = createZstdDecompress();
+  const decoder = createZstdDecompress({ rejectGarbageAfterEnd: true });
+  let decoded = 0;
   // Either side's failure destroys the other and reaches the loop below.
   pipeline(source, decoder, () => undefined);
   try {
-    for await (const chunk of decoder) yield chunk as Buffer;
+    for await (const chunk of decoder) {
+      decoded += (chunk as Buffer).length;
+      if (decoded > maxBytes)
+        throw new Error('Compressed transcript is too large to read.');
+      yield chunk as Buffer;
+    }
   } finally {
     source.destroy();
     decoder.destroy();
@@ -210,8 +211,6 @@ export function readLeadingLine(
   path: string,
   maxLineBytes: number,
 ): string | null | undefined {
-  if (path.endsWith('.zst'))
-    return readCompressedLeadingLine(path, maxLineBytes);
   return withTranscriptFile(path, (descriptor) => {
     const chunks: Buffer[] = [];
     let offset = 0;

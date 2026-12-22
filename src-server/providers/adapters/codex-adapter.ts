@@ -148,7 +148,7 @@ import {
   isSessionSourceAffinity,
   snapshotSessionSourceAffinity,
 } from '../sessions/session-source-affinity.js';
-import { readLeadingLine } from '../sessions/transcript-file-io.js';
+import { readStoredLeadingLine } from '../sessions/transcript-file-io.js';
 import { acpStationControlAuthIsBounded } from './acp-launch-tool-servers.js';
 import { toPassthroughToolDef } from './agent-tool-server-mapping.js';
 import {
@@ -752,10 +752,14 @@ function timestampMillis(value: unknown): number | undefined {
   return undefined;
 }
 
-function readCodexAdoptionRolloutHeader(
+async function readCodexAdoptionRolloutHeader(
   sourceHome: string,
   candidatePath: string,
-): { id: string; forkedFromId: string; threadSource: string } | null {
+): Promise<{
+  id: string;
+  forkedFromId: string;
+  threadSource: string;
+} | null> {
   try {
     if (!isAbsolute(candidatePath) || !isCodexRolloutName(candidatePath)) {
       return null;
@@ -779,7 +783,7 @@ function readCodexAdoptionRolloutHeader(
     ) {
       return null;
     }
-    const first = readLeadingLine(
+    const first = await readStoredLeadingLine(
       canonicalCandidate,
       CODEX_ADOPTION_ROLLOUT_HEADER_BYTES,
     );
@@ -2211,7 +2215,10 @@ export class CodexAdapter implements ProviderAdapterShape {
         await new Promise<void>((resolve) => setImmediate(resolve));
       }
       boundedRemainingTime(deadline);
-      const thread = readCodexAdoptionRolloutHeader(sourceHome, candidate.path);
+      const thread = await readCodexAdoptionRolloutHeader(
+        sourceHome,
+        candidate.path,
+      );
       if (
         thread?.id === candidate.id &&
         thread.threadSource === marker &&

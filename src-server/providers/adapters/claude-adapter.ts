@@ -199,6 +199,7 @@ import {
   type ClaudeAuthStatusProbe,
   detectClaudeAuthState,
   parseClaudeAuthStatus,
+  withoutAmbientClaudeLogin,
 } from '../auth/claude-auth.js';
 import type { CliCommandResult } from '../auth/cli-auth.js';
 import {
@@ -259,6 +260,7 @@ import {
   type ClaudeEngineProcess,
   claudeExitDetailWithStderr,
   createClaudeEngineProcess,
+  TERMINATE_GRACE_MS,
 } from './claude-code-spawn.js';
 import { claudeInstructionFilesSettings } from './claude-instruction-files.js';
 import {
@@ -1195,25 +1197,6 @@ function claudeSpawnConfigHome(
 }
 
 /**
- * #6857: the ambient environment for a launch on a saved account. Claude
- * prefers `CLAUDE_CODE_OAUTH_TOKEN` over the login in its config home, so an
- * inherited one would run on, and bill, another account. Only the ambient
- * value is dropped: one set on the connection is layered on afterwards.
- * Windows variable names ignore case.
- */
-function withoutAmbientClaudeLogin(
-  env: Record<string, string | undefined>,
-): Record<string, string | undefined> {
-  return Object.fromEntries(
-    Object.entries(env).filter(
-      ([key]) =>
-        (process.platform === 'win32' ? key.toUpperCase() : key) !==
-        'CLAUDE_CODE_OAUTH_TOKEN',
-    ),
-  );
-}
-
-/**
  * station#2072: the connection env's config-home key applies only to
  * spawns whose config root is Station's to choose (fresh sessions,
  * discovery). Adoption and source-affinity resume deliberately pin the
@@ -1986,6 +1969,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
 
   private readonly events = new AsyncEventQueue();
   private readonly sessions = new Map<string, ClaudeSessionRecord>();
+  private shutdownGraceEndsAt?: number;
   private readonly restrictedStartingProcesses = new Map<
     string,
     ClaudeEngineProcess
@@ -4243,7 +4227,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     if (!record) {
       const pending = this.restrictedStartingProcesses.get(threadId);
       if (pending) {
-        await pending.terminate();
+        await pending.terminate(this.stopGraceMs());
         this.restrictedStartingProcesses.delete(threadId);
       }
       return;
@@ -4259,7 +4243,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     } finally {
       if (record.stationDocs) await record.stationDocs.close();
     }
-    await record.engineProcess?.terminate();
+    await record.engineProcess?.terminate(this.stopGraceMs());
     record.confinementCleanup?.();
     this.options.nativeSessionOwnership?.retired(threadId);
     if (this.sessions.get(threadId) === record) this.sessions.delete(threadId);
@@ -4484,6 +4468,17 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     if ((record.housekeepingTasks?.size ?? 0) > 0)
       return 'a housekeeping task is running';
     return undefined;
+  }
+
+  beginShutdown(): void {
+    this.shutdownGraceEndsAt ??= Date.now() + TERMINATE_GRACE_MS;
+  }
+
+  /** What is left of the shutdown's shared grace; the usual one otherwise. */
+  private stopGraceMs(): number | undefined {
+    return this.shutdownGraceEndsAt === undefined
+      ? undefined
+      : Math.max(0, this.shutdownGraceEndsAt - Date.now());
   }
 
   async stopAll(): Promise<void> {
