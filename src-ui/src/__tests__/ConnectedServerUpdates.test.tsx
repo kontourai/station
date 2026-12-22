@@ -911,7 +911,7 @@ describe('ConnectedServerUpdates', () => {
       });
       await waitConnected();
       expect(
-        await screen.findByRole('combobox', { name: /Local server updates/ }),
+        await screen.findByRole('switch', { name: /Local server updates/ }),
       ).toBeTruthy();
       expect(invoke).toHaveBeenCalledWith('managed_host_update', {
         action: 'status',

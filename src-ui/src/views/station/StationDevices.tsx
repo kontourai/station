@@ -46,6 +46,7 @@ import { ConfirmWithPasskey } from './ConfirmWithPasskey';
 import { DeviceName } from './DeviceName';
 import { DeviceAdminError, useDeviceAdmin } from './device-admin';
 import { NearbyDiscovery } from './NearbyDiscovery';
+import { OldSignInRetirement } from './OldSignInRetirement';
 import { PendingAccessRequests } from './PendingAccessRequests';
 import { useDevicesWithAccess } from './useStationData';
 import { useThisDeviceId } from './useThisDevice';
@@ -856,6 +857,7 @@ function DeviceInventory({
       {nearbyDiscoveryOffered ? (
         <NearbyDiscovery stationName={stationName} />
       ) : null}
+      <OldSignInRetirement />
       <ConfirmModal
         isOpen={confirmRemove !== null}
         title={

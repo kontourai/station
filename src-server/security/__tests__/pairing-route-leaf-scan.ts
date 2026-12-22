@@ -55,8 +55,9 @@
  * Scoped honestly, same spirit as `scanMountedRouteBases()`'s own disclosed
  * limits: beyond the two calling conventions above (`context.app.route(...)`
  * / `context.app.<method>(...)`, and a local `const app = new Hono()`
- * handed to a `register*Routes`/`configure*Routes` sibling), nothing else is
- * walked. In particular `configureDevicePairingHostRoutes(context.app, ...)`
+ * handed to a `register*Routes`/`configure*Routes` sibling), and the named
+ * top-level registrars of point 6 below, nothing else is walked. In
+ * particular `configureDevicePairingHostRoutes(context.app, ...)`
  * (registering every `/api/pairing/**` leaf) is NOT walked — audited by
  * hand instead (archive#1131): every route family reached
  * that way already carries its own hand-authored, all-methods
@@ -66,6 +67,20 @@
  * never through the generic family split this guard exists to backstop.
  * See `docs/security/remote-access-threat-model.md` and this module's
  * sibling `pairing-route-scopes.ts` for that distinction.
+ *
+ * 6. Named top-level registrars (#6019): `FOLLOWED_TOP_LEVEL_REGISTRARS`
+ *    lists the `configure*Routes(context.app, ...)` helpers this scan does
+ *    walk, by name. `configureLocalHostAuthorityRoutes` is one: it registers
+ *    `POST /api/auth/device-proof/nonce` under the `/api/auth` family, which
+ *    has no hand-authored all-methods rule, so its leaves need the same
+ *    declaration check as any other. Only an executable call (found with
+ *    TypeScript's parser) whose first argument is exactly `context.app`
+ *    counts, and the helper is walked with its own first parameter as the
+ *    app variable. Every other top-level helper stays excluded as described
+ *    above. A path constant imported from `@kontourai/station-shared/<subpath>`
+ *    resolves through that package's own `exports` map; a subpath the map
+ *    does not point at a `.ts` source leaves the constant unresolved, which
+ *    fails closed like any other unparsed path.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -106,6 +121,29 @@ function readSource(path: string): string {
   return readFileSync(path, 'utf8');
 }
 
+const STATION_SHARED_SPECIFIER = '@kontourai/station-shared/';
+let stationSharedExports: Readonly<Record<string, unknown>> | undefined;
+
+/**
+ * Resolves `@kontourai/station-shared/<subpath>` to its source file through
+ * the package's own `exports` map, so the scan reads the file the runtime
+ * imports. Undefined unless the subpath maps directly to a `.ts` file.
+ */
+function resolveStationSharedSubpath(specifier: string): string | undefined {
+  const packageRoot = join(process.cwd(), 'packages/shared');
+  if (!stationSharedExports) {
+    const manifest = JSON.parse(
+      readSource(join(packageRoot, 'package.json')),
+    ) as { exports?: Record<string, unknown> };
+    stationSharedExports = manifest.exports ?? {};
+  }
+  const subpath = specifier.slice(STATION_SHARED_SPECIFIER.length);
+  const target = stationSharedExports[`./${subpath}`];
+  return typeof target === 'string' && target.endsWith('.ts')
+    ? join(packageRoot, target)
+    : undefined;
+}
+
 /** Local name -> resolved absolute .ts file, from a source file's own relative imports. */
 function buildImportMap(
   sourceFile: string,
@@ -138,7 +176,9 @@ function buildImportMap(
             'packages/contracts/src',
             `${rawPath.slice('@kontourai/station-contracts/'.length)}.ts`,
           )
-        : undefined;
+        : rawPath.startsWith(STATION_SHARED_SPECIFIER)
+          ? resolveStationSharedSubpath(rawPath)
+          : undefined;
     if (!resolved) continue;
     addNamed(m[1], resolved);
     addNamed(m[3], resolved);
@@ -155,11 +195,21 @@ function buildLocalAliasMap(source: string): Map<string, string> {
   return map;
 }
 
-/** Extracts a named function declaration's body using TypeScript AST locations. */
-function extractFunctionBody(
+/**
+ * Finds the first `function functionName` declaration that has a body, using
+ * TypeScript AST locations. Bodyless overload signatures are skipped, so an
+ * overloaded function resolves to its implementation.
+ */
+function findFunctionImplementation(
   source: string,
   functionName: string,
-): string | undefined {
+):
+  | {
+      readonly sourceFile: ts.SourceFile;
+      readonly declaration: ts.FunctionDeclaration;
+      readonly body: ts.Block;
+    }
+  | undefined {
   const sourceFile = ts.createSourceFile(
     'pairing-route-function.ts',
     source,
@@ -167,21 +217,52 @@ function extractFunctionBody(
     true,
     ts.ScriptKind.TS,
   );
-  let body: ts.Block | undefined;
+  let found:
+    | { readonly declaration: ts.FunctionDeclaration; readonly body: ts.Block }
+    | undefined;
   const visit = (node: ts.Node): void => {
     if (
-      !body &&
+      !found &&
       ts.isFunctionDeclaration(node) &&
       node.name?.text === functionName &&
       node.body
     ) {
-      body = node.body;
+      found = { declaration: node, body: node.body };
       return;
     }
     ts.forEachChild(node, visit);
   };
   visit(sourceFile);
-  return body ? source.slice(body.getStart(sourceFile), body.end) : undefined;
+  return found ? { sourceFile, ...found } : undefined;
+}
+
+/** Extracts a named function declaration's body using TypeScript AST locations. */
+function extractFunctionBody(
+  source: string,
+  functionName: string,
+): string | undefined {
+  const found = findFunctionImplementation(source, functionName);
+  return found
+    ? source.slice(found.body.getStart(found.sourceFile), found.body.end)
+    : undefined;
+}
+
+/**
+ * A registrar's implementation body and the name of its first parameter (the
+ * app it registers on), or undefined when it has no implementation or that
+ * parameter is not a plain name.
+ */
+function extractRegistrar(
+  source: string,
+  functionName: string,
+): { readonly body: string; readonly appVar: string } | undefined {
+  const found = findFunctionImplementation(source, functionName);
+  const appParam = found?.declaration.parameters[0]?.name;
+  if (!found || !appParam || !ts.isIdentifier(appParam)) return undefined;
+  return {
+    body: source.slice(found.body.getStart(found.sourceFile), found.body.end),
+    appVar: appParam.text,
+  };
 }
 
 /** Hono's own base+leaf join: `''`/`'/'` leaf means "the base itself". */
@@ -220,6 +301,14 @@ function isLocalHonoBinding(source: string, varName: string): boolean {
 }
 
 const REGISTRATION_HELPER_NAME_RE = /^(register|configure)[A-Za-z0-9_]*Routes$/;
+
+/**
+ * Top-level helpers handed `context.app` that this scan walks (docblock
+ * point 6). Every other such helper stays a disclosed exclusion.
+ */
+const FOLLOWED_TOP_LEVEL_REGISTRARS: ReadonlySet<string> = new Set([
+  'configureLocalHostAuthorityRoutes',
+]);
 
 /**
  * Textually unrolls `for (const X of ['a', 'b'] as const) { ... }` blocks
@@ -339,6 +428,8 @@ function parseLeafRoutes(
   readonly leafCallCount: number;
   readonly parsedLeafCallCount: number;
   readonly leaves: ParsedLeafRoute[];
+  /** Followed top-level registrar calls; only collected for `context.app`. */
+  readonly followedRegistrarCalls: string[];
 } {
   const sourceFile = ts.createSourceFile(
     'pairing-route-leaf-body.ts',
@@ -349,10 +440,21 @@ function parseLeafRoutes(
   );
   const supportedMethods = new Set([...HTTP_METHODS, 'all']);
   const leaves: ParsedLeafRoute[] = [];
+  const followedRegistrarCalls: string[] = [];
+  const collectRegistrars = appVar === 'context.app';
   let leafCallCount = 0;
   let parsedLeafCallCount = 0;
 
   const visit = (node: ts.Node): void => {
+    if (
+      collectRegistrars &&
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      FOLLOWED_TOP_LEVEL_REGISTRARS.has(node.expression.text) &&
+      node.arguments[0]?.getText(sourceFile) === appVar
+    ) {
+      followedRegistrarCalls.push(node.expression.text);
+    }
     if (
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
@@ -390,7 +492,7 @@ function parseLeafRoutes(
   };
   visit(sourceFile);
 
-  return { leafCallCount, parsedLeafCallCount, leaves };
+  return { leafCallCount, parsedLeafCallCount, leaves, followedRegistrarCalls };
 }
 
 /**
@@ -470,12 +572,8 @@ function scanBody(
   body = unrollSimpleForLoops(body);
   const escapedAppVar = escapeRegExp(appVar);
   const importMap = buildImportMap(sourceFile, fileSource);
-  const { leafCallCount, parsedLeafCallCount, leaves } = parseLeafRoutes(
-    body,
-    appVar,
-    fileSource,
-    importMap,
-  );
+  const { leafCallCount, parsedLeafCallCount, leaves, followedRegistrarCalls } =
+    parseLeafRoutes(body, appVar, fileSource, importMap);
   if (parsedLeafCallCount < leafCallCount) {
     throw new Error(
       `pairing-route-leaf-scan: parsed ${parsedLeafCallCount} of ${leafCallCount} ` +
@@ -534,6 +632,34 @@ function scanBody(
     );
   }
 
+  // Named top-level registrars handed `context.app` (docblock point 6),
+  // walked at this same base with the registrar's own app parameter.
+  for (const ident of followedRegistrarCalls) {
+    const targetFile = importMap.get(ident) ?? sourceFile;
+    const key = `${targetFile}::${ident}::${base}`;
+    if (state.visited.has(key)) continue;
+    state.visited.add(key);
+    const targetSource =
+      targetFile === sourceFile ? fileSource : readSource(targetFile);
+    const registrar = extractRegistrar(targetSource, ident);
+    if (!registrar) {
+      throw new Error(
+        `pairing-route-leaf-scan: "${ident}(${appVar}, ...)" in ${sourceFile} is a followed ` +
+          `top-level registrar, but ${targetFile} declares no implementation of "${ident}" ` +
+          'with a named first parameter. Its leaves would be outside the pairing-scope guard.',
+      );
+    }
+    scanBody(
+      registrar.body,
+      targetFile,
+      targetSource,
+      registrar.appVar,
+      base,
+      state,
+      depth + 1,
+    );
+  }
+
   // Composition-helper pattern (archive#1131): only
   // fires for a bare (dot-free) appVar that this exact file genuinely binds
   // via `const <appVar> = new Hono(...)` — see the module docblock's point 5
@@ -587,8 +713,9 @@ function scanBody(
  * Walks `configureRuntimeRoutes` (or `entryFunction`, for a fixture) in
  * `runtimeRoutesPath` and returns every authenticated HTTP leaf reachable
  * through the `context.app.route(...)` / `context.app.<method>(...)`
- * calling convention. See this module's docblock for exactly what is and
- * is not followed.
+ * calling convention, plus the named top-level registrars in
+ * `FOLLOWED_TOP_LEVEL_REGISTRARS`. See this module's docblock for exactly
+ * what is and is not followed.
  */
 export function scanRegisteredLeafRoutes(
   runtimeRoutesPath: string,

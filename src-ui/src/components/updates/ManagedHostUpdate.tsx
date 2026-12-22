@@ -13,6 +13,7 @@ import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { StatusSummary } from '../StatusSummary';
 import { ErrorState, SkeletonBlock } from '../state';
+import { Toggle } from '../Toggle';
 import { UpdateAll } from './UpdateAll';
 
 const badges: Record<
@@ -36,7 +37,7 @@ const badges: Record<
   failed: { label: 'Check failed', tone: 'negative' },
 };
 
-function hint(view: ManagedUpdateView) {
+function hint(view: ManagedUpdateView, choice: 'idle' | 'ask') {
   if (!view.supported)
     return 'This server can’t confirm a safe restart. Update it manually.';
   if (view.continuing)
@@ -59,7 +60,9 @@ function hint(view: ManagedUpdateView) {
       return 'Station will reconnect after the server restarts.';
   }
   if (view.policy === 'disabled')
-    return 'Download signed server updates while the app is open. You choose when to restart.';
+    return choice === 'ask'
+      ? 'Turn on to download signed server updates. Station waits for you to restart.'
+      : 'Turn on to download signed server updates and restart when turns finish.';
   return view.policy === 'ask'
     ? 'Station downloads updates and waits for you to restart.'
     : 'Station downloads updates and restarts after running turns finish.';
@@ -112,7 +115,10 @@ export function ManagedHostUpdate({
   isCurrent: () => boolean;
 }) {
   const { view, failed, retry } = useManagedUpdate();
+  const switchId = useId();
   const policyId = useId();
+  // While off, the choice is local: turning on sends it as the first policy.
+  const [choice, setChoice] = useState<'idle' | 'ask'>('idle');
   const [pending, setPending] = useState(false);
   const [requested, setRequested] = useState<number | null>(null);
   // Only the surface that requested this review opens the dialog. A later
@@ -170,6 +176,7 @@ export function ManagedHostUpdate({
     view.state === 'review-requested' || view.state === 'reviewing';
   const busy =
     reviewing || ['checking', 'downloading', 'restarting'].includes(view.state);
+  const locked = pending || reviewing || view.state === 'restarting';
   const canReview =
     view.canReview === true && (ready || waiting) && !!view.version;
   const combinedApp =
@@ -241,40 +248,37 @@ export function ManagedHostUpdate({
           />
         )}
       <Field
-        htmlFor={policyId}
+        htmlFor={switchId}
         label="Local server updates (preview)"
         hint={
           combinedApp && view.state === 'app-first'
             ? 'This server needs a newer Station app.'
-            : hint(view)
+            : hint(view, choice)
         }
       >
+        <Toggle
+          id={switchId}
+          checked={!disabled}
+          disabled={locked || (!view.supported && disabled)}
+          onChange={(on) =>
+            void request(!on ? 'disable' : choice === 'ask' ? 'ask' : 'enable')
+          }
+        />
+      </Field>
+      {/* Restart when idle is preselected; Ask me can be the first choice. */}
+      <Field htmlFor={policyId} label="When an update is ready">
         <Select
           id={policyId}
-          value={view.policy}
-          disabled={
-            pending ||
-            reviewing ||
-            view.state === 'restarting' ||
-            (!view.supported && disabled)
-          }
-          onChange={(event) =>
-            void request(
-              event.target.value === 'idle'
-                ? 'enable'
-                : event.target.value === 'ask'
-                  ? 'ask'
-                  : 'disable',
-            )
-          }
+          value={disabled ? choice : view.policy}
+          disabled={locked || !view.supported}
+          onChange={(event) => {
+            const next = event.target.value === 'ask' ? 'ask' : 'idle';
+            if (disabled) setChoice(next);
+            else void request(next === 'ask' ? 'ask' : 'enable');
+          }}
         >
-          <option value="disabled">Off</option>
-          <option value="idle" disabled={!view.supported}>
-            Restart when idle
-          </option>
-          <option value="ask" disabled={!view.supported}>
-            Ask me
-          </option>
+          <option value="idle">Restart when idle</option>
+          <option value="ask">Ask me</option>
         </Select>
       </Field>
       {combinedApp && (

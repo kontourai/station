@@ -46,6 +46,22 @@ export interface BundledLocalProfileBootstrapResult {
 const REPLACEMENT_WRITE_FAILURE =
   'Station recovered access but could not save the replacement credential. Unlock your keychain or credential store, then relaunch Station.';
 
+/**
+ * #6019: the credential reached the keychain but the saved Station could not
+ * be marked configured, so the shell removed it again. The next launch
+ * enrolls afresh.
+ */
+const REPLACEMENT_PUBLISH_FAILURE =
+  'Station could not finish saving access to the local Station. Relaunch Station to try again.';
+
+/**
+ * #6019: this computer's Station took the local-host cutover, so it accepts
+ * the app only over its private connection, and that connection is off. No
+ * other route is tried; the person turns it back on.
+ */
+const PRIVATE_CONNECTION_OFF =
+  'This Station accepts the app only over its private connection, which is off. Run “station open” for recovery steps, then restart Station.';
+
 function defaultWait(milliseconds: number) {
   return new Promise<void>((resolve) =>
     window.setTimeout(resolve, milliseconds),
@@ -118,14 +134,18 @@ export async function bootstrapBundledLocalProfile(
         invoke,
         profileName: pendingName,
       });
+      const refusal = provision.provisioned
+        ? undefined
+        : readNativeCommandError(provision.error).code;
       if (provision.provisioned) await repository.refresh();
-      else if (
-        readNativeCommandError(provision.error).code ===
-        'credential_replacement_write_failed'
-      ) {
+      else if (refusal === 'credential_replacement_write_failed') {
         return {
           recoveryError: REPLACEMENT_WRITE_FAILURE,
         };
+      } else if (refusal === 'credential_replacement_publish_failed') {
+        return { recoveryError: REPLACEMENT_PUBLISH_FAILURE };
+      } else if (refusal === 'local_profile_private_connection_off') {
+        return { recoveryError: PRIVATE_CONNECTION_OFF };
       }
     }
     await repository.authorizeActiveConnection(selected);

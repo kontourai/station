@@ -1,0 +1,13 @@
+{
+  "revision": "e6b88f6b76503fdecdc003e3a07f7fbdf06bd87e",
+
+  "notes": [
+    {"path":"docs/guides/computer-access.md","note":"Compared the merged runtime registration and the operator and agent routes. Computer access still checks the current operator for window approval and resolves the calling session separately for agent requests. Host proof and sign-in retirement do not grant window access. Source review only, with no live driver exercise.","inputs":["docs/guides/computer-access.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Advanced page, SystemSection desktop guard, ConnectedServerUpdates and LocalStationLifetime against the native lifetime gate. The preview shows app-only status on this build. The mode choice requires trust qualification. Also checked the default idle policy and selecting Ask me before enabling updates. No signed service or login validation.","inputs":["docs/user/settings.md","src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the Advanced navigation paths and the update policy sent by ManagedHostUpdate against managed_update.rs. The switch starts off. Enabling sends the selected policy and requests confirmation. A developer host selection still requires native approval and a restart. This review does not establish release readiness.","inputs":["docs/guides/desktop-build.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Compared the settings and update entry points with host_lifecycle.rs and the desktop lifecycle decision. The per-device switches are separate, the app-only setup remains available, and background mode remains unavailable pending trust qualification. No change to the Station-wide preview inventory.","inputs":["docs/guides/feature-previews.md"]}
+  ]
+}

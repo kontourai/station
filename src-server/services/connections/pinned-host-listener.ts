@@ -16,7 +16,7 @@
  * the listener.
  */
 
-import { constants as cryptoConstants } from 'node:crypto';
+import { constants as cryptoConstants, randomUUID } from 'node:crypto';
 import { mkdirSync, rmSync } from 'node:fs';
 import type { Server as HttpServer } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
@@ -33,6 +33,12 @@ import {
   readOwnerOnlyFileSync,
   writeOwnerOnlyFileSync,
 } from '@kontourai/station-shared/owner-only-file';
+import {
+  ensureWindowsDirectoriesTrusted,
+  hardenWindowsPathsTrusted,
+  runWindowsTrustCommand,
+} from '@kontourai/station-shared/windows-path-trust';
+import { HostDeviceProofNonces } from '../../security/host-device-proof.js';
 import { HostEnrollmentRequests } from '../../security/host-enrollment-requests.js';
 import {
   HOST_LISTENER_CERTIFICATE_LIFETIME_MS,
@@ -150,12 +156,21 @@ function carriesRefusedHeader(has: (name: string) => boolean): boolean {
 /** The voice socket path the pinned listener serves (#6019). */
 const PINNED_VOICE_SOCKET_PATH = '/api/voice/socket';
 
+/** A replacement approved for an identity this home no longer has. */
+export class PinnedHostIdentityChangedError extends Error {
+  constructor() {
+    super('The Station identity changed before the replacement ran.');
+    this.name = 'PinnedHostIdentityChangedError';
+  }
+}
+
 export class PinnedHostListener {
   private previewSelected: () => boolean = () => false;
   private voiceUpgrade?: TerminalUpgradeListener;
   private app?: PinnedHostApp;
   private identity?: HostIdentity;
   private requests?: HostEnrollmentRequests;
+  private nonces?: HostDeviceProofNonces;
   private server?: HttpServer;
   private unmount?: () => void;
   private notAfter = 0;
@@ -226,6 +241,16 @@ export class PinnedHostListener {
     return this.previewEnabled() ? this.requests : undefined;
   }
 
+  /**
+   * The device-proof nonces this opening of the listener issued. A restart,
+   * a new identity or the preview going off discards them all.
+   */
+  deviceProofNonces(): HostDeviceProofNonces | undefined {
+    return this.previewEnabled() && this.server?.listening
+      ? this.nonces
+      : undefined;
+  }
+
   /** Starts following the preview for the API server provider's app. */
   attach(app: PinnedHostApp): Promise<void> {
     this.app = app;
@@ -244,6 +269,54 @@ export class PinnedHostListener {
     this.timer = undefined;
     this.app = undefined;
     return this.reconcile();
+  }
+
+  /**
+   * #6019: replaces this home's identity (`host-identity-rotation.ts`) in
+   * the queue every reconcile runs in, so nothing reads the key midway and
+   * two replacements never overlap.
+   *
+   * It is approved for one identity: in the queue, before anything changes,
+   * the preview must be on and both the identity this listener serves and
+   * the key on disk (`onDiskPin`) must still be `expectedPin`. Otherwise it
+   * throws {@link PinnedHostIdentityChangedError} having done nothing.
+   *
+   * Then the listener closes and its connections end at once; the pending
+   * challenges, device-proof nonces, leaf key and identity it held are
+   * discarded; `replace` runs; and the listener opens again under whatever
+   * identity the home now holds, even when `replace` threw.
+   */
+  replaceIdentity<T>(
+    expectedPin: string,
+    onDiskPin: () => string | undefined,
+    replace: () => T,
+  ): Promise<T> {
+    const run = this.queue.then(async () => {
+      if (
+        !this.app ||
+        !this.previewEnabled() ||
+        this.identity?.pin !== expectedPin ||
+        onDiskPin() !== expectedPin
+      ) {
+        throw new PinnedHostIdentityChangedError();
+      }
+      this.close();
+      // No grace: a request on an open connection is served under the pin
+      // its connection was opened with.
+      for (const socket of this.sockets) socket.destroy();
+      this.identity = undefined;
+      this.requests = undefined;
+      try {
+        return replace();
+      } finally {
+        await this.reconcileNow();
+      }
+    });
+    this.queue = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
   }
 
   /** Applies the current preview choice now. Resolves when it has settled. */
@@ -333,6 +406,8 @@ export class PinnedHostListener {
     identity: HostIdentity,
   ): Promise<void> {
     const pin = identity.pin;
+    // Names this opening: what it issues is not honored by the next one.
+    const generation = randomUUID();
     const server = createAdaptorServer({
       fetch: (request: Request, env: unknown) => {
         if (!this.previewEnabled()) {
@@ -345,14 +420,18 @@ export class PinnedHostListener {
         }
         // The scope ends with the connection that carried the request, so
         // nothing created while handling it stays pinned afterwards.
-        const pinned = openPinnedHostScope(pin);
-        markPinnedHostRequest(request, pin);
+        const pinned = openPinnedHostScope(pin, generation);
+        markPinnedHostRequest(request, pin, generation);
         const outgoing = (
           env as { outgoing?: { once(event: 'close', end: () => void): void } }
         ).outgoing;
         if (!outgoing) {
           // No response object to follow: pinned for the handler alone.
-          return runInPinnedHostScope(pin, () => app.fetch(request, env));
+          return runInPinnedHostScope(
+            pin,
+            () => app.fetch(request, env),
+            generation,
+          );
         }
         outgoing.once('close', pinned.end);
         return pinned.run(() => app.fetch(request, env));
@@ -379,6 +458,7 @@ export class PinnedHostListener {
       await app.listen(server, { port: 0, host: LISTEN_ADDRESS });
     }
     this.server = server;
+    this.nonces = new HostDeviceProofNonces({ now: () => this.now() });
     if (app.mount) {
       // Terminal upgrades pass the same checks as requests before they
       // reach the gateway, and run in the same scope.
@@ -395,7 +475,7 @@ export class PinnedHostListener {
           socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');
           return;
         }
-        const pinned = openPinnedHostScope(pin);
+        const pinned = openPinnedHostScope(pin, generation);
         socket.once('close', pinned.end);
         const path = new URL(request.url ?? '/', 'https://127.0.0.1').pathname;
         const voice = this.voiceUpgrade;
@@ -426,6 +506,8 @@ export class PinnedHostListener {
     this.unmount?.();
     this.unmount = undefined;
     this.requests?.clear();
+    this.nonces?.clear();
+    this.nonces = undefined;
     if (!server) return;
     this.unpublish();
     if (!server.listening) return;
@@ -464,8 +546,21 @@ export class PinnedHostListener {
       tlsPort,
       ownerPid: process.pid,
     };
-    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-    writeOwnerOnlyFileSync(path, Buffer.from(JSON.stringify(record), 'utf8'));
+    // The clients read this file only from a directory no other user can
+    // write and as a file private to this user: owner and mode on POSIX, a
+    // protected current-user access list on Windows. On Windows the
+    // directory is protected before the file exists, and the empty temporary
+    // file before anything is written to it, as the identity key is (#2805).
+    // Both trust steps do nothing elsewhere.
+    const directory = dirname(path);
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    ensureWindowsDirectoriesTrusted(runWindowsTrustCommand, [directory]);
+    writeOwnerOnlyFileSync(path, Buffer.from(JSON.stringify(record), 'utf8'), {
+      protect: (temporaryPath) =>
+        hardenWindowsPathsTrusted(runWindowsTrustCommand, [
+          { kind: 'file', path: temporaryPath },
+        ]),
+    });
   }
 
   private unpublish(): void {

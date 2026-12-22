@@ -41,7 +41,11 @@ import {
   verifyReleaseManifest,
 } from '../../packages/shared/src/release-manifest.mjs';
 import { execFileSyncBounded } from '../lib/bounded-capture.mjs';
-import { rollingManifestUrl } from '../lib/public-release-locations.mjs';
+import {
+  manifestPointer,
+  releaseBaseUrl,
+  rollingManifestUrl,
+} from '../lib/public-release-locations.mjs';
 
 type Channel = 'stable' | 'nightly';
 type Download = typeof downloadCapped;
@@ -53,6 +57,9 @@ type Installer = Target & {
   root: string;
   download?: Download;
   allowDownload: boolean;
+  /** A developer's explicit host version (#6025). It names its own root,
+   * never replaces a channel's active host and never updates. */
+  version?: string;
 };
 
 export class CompatibilityError extends Error {
@@ -70,6 +77,8 @@ function verifyHost(host: unknown, options: Installer) {
   });
   if (payload.schemaVersion !== 2)
     throw new Error('Expected a signed version 2 host manifest.');
+  if (options.version !== undefined && payload.version !== options.version)
+    throw new Error('The signed host is not the selected version.');
   const artifact = selectArtifact(payload, options.platform, options.arch);
   return { payload, artifact };
 }
@@ -152,8 +161,12 @@ async function fetchPair(options: Installer, tmp: string): Promise<Pair> {
     regular(file, MANIFEST_MAX_BYTES);
     return JSON.parse(readFileSync(file, 'utf8')) as unknown;
   };
+  // A pinned version reads its versioned release, which carries the same
+  // signed manifest asset as the rolling pointer (ADR 0020 D3).
   const host = await fetchManifest(
-    rollingManifestUrl(options.channel),
+    options.version === undefined
+      ? rollingManifestUrl(options.channel)
+      : `${releaseBaseUrl()}v${options.version}/${manifestPointer(options.channel).manifestAsset}`,
     'host.json',
   );
   const { artifact } = verifyHost(host, options);
@@ -383,6 +396,8 @@ export async function prepareHostUpdate(
   request: UpdateRequest,
 ): Promise<HostUpdate> {
   requireSettled(options.root);
+  if (options.version !== undefined)
+    throw new Error('A pinned developer host does not update.');
   if (!options.allowDownload)
     throw new Error('Update policy forbids downloads.');
   const active = await inspectInstalled(options, join(options.root, 'active'));

@@ -1,0 +1,7 @@
+{
+  "revision": "3b08e9221a0649741106ba47ce1f522bdd9f66bc",
+
+  "notes": [
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the MCP App scope assertions and the runtime pairing rules. Catalog discovery and passive resource reads still require read access. Integration detail, embedded execution and protected App actions still require operate access. The new scan follows the local host authority routes only.","inputs":["src-server/security/__tests__/pairing-route-scopes.test.ts"]}
+  ]
+}

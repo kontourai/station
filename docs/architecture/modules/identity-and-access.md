@@ -75,7 +75,10 @@ already hold a host shell get the same standing (owner-device standing,
 other paired Devices do not inherit it. A preapproved
 invitation records its access decision privately at creation and permits one
 redemption before expiry or cancellation. The native consent broker still
-requires its distinct `local-grant` mint proof.
+requires the desktop approval authority: a `local-grant` credential, or,
+behind the `pinned-local-host` preview, a `desktop-host` credential on a
+request with a device proof. A `desktop-host` bearer alone does not hold it
+([device proofs](../../reference/api.md#device-proofs-and-local-host-administration-preview)).
 
 Explicit device administration is independent of operator identity.
 `EnvironmentSecurityService.authorizeCredential` admits `access:devices` only

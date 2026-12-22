@@ -29,19 +29,35 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 
 interface PinnedHostScope {
   readonly pin: string;
+  /**
+   * Which opening of the listener accepted the request. A new value each
+   * time the listener binds, so a restart under the same key is told apart.
+   */
+  readonly listener: string | undefined;
   live: boolean;
 }
 
-const scope = new AsyncLocalStorage<PinnedHostScope | undefined>();
-const pinnedRequests = new WeakMap<Request, string>();
+interface PinnedRequestMark {
+  readonly pin: string;
+  readonly listener: string | undefined;
+}
 
-/** A scope for one request or upgrade that arrived under identity `pin`. */
-export function openPinnedHostScope(pin: string): {
+const scope = new AsyncLocalStorage<PinnedHostScope | undefined>();
+const pinnedRequests = new WeakMap<Request, PinnedRequestMark>();
+
+/**
+ * A scope for one request or upgrade that arrived under identity `pin`, on
+ * the opening of the listener named `listener`.
+ */
+export function openPinnedHostScope(
+  pin: string,
+  listener?: string,
+): {
   run<T>(run: () => T): T;
   /** Ends the scope: nothing that inherited it is pinned any longer. */
   end(): void;
 } {
-  const state: PinnedHostScope = { pin, live: true };
+  const state: PinnedHostScope = { pin, listener, live: true };
   return {
     run: (run) => scope.run(state, run),
     end: () => {
@@ -54,8 +70,12 @@ export function openPinnedHostScope(pin: string): {
  * Runs `run` as a request that arrived under identity `pin`. The scope ends
  * when `run` has returned or, if it returns a promise, settled.
  */
-export function runInPinnedHostScope<T>(pin: string, run: () => T): T {
-  const pinned = openPinnedHostScope(pin);
+export function runInPinnedHostScope<T>(
+  pin: string,
+  run: () => T,
+  listener?: string,
+): T {
+  const pinned = openPinnedHostScope(pin, listener);
   let result: T;
   try {
     result = pinned.run(run);
@@ -76,8 +96,21 @@ export function runOutsidePinnedHostScope<T>(run: () => T): T {
 }
 
 /** Records that the pinned listener accepted `request` under `pin`. */
-export function markPinnedHostRequest(request: Request, pin: string): void {
-  pinnedRequests.set(request, pin);
+export function markPinnedHostRequest(
+  request: Request,
+  pin: string,
+  listener?: string,
+): void {
+  pinnedRequests.set(request, { pin, listener });
+}
+
+/**
+ * Carries the pinned listener's record of a request to the request that
+ * replaces it (the authentication boundary rewraps a buffered body).
+ */
+export function transferPinnedHostRequest(from: Request, to: Request): void {
+  const mark = pinnedRequests.get(from);
+  if (mark) pinnedRequests.set(to, mark);
 }
 
 /**
@@ -86,18 +119,28 @@ export function markPinnedHostRequest(request: Request, pin: string): void {
  * after the handler that received it has moved on.
  */
 export function runAsRequest<T>(request: Request, run: () => T): T {
-  const pin = pinnedRequests.get(request);
+  const mark = pinnedRequests.get(request);
   // Pinned for the check alone: like a request's own scope, it ends when
   // `run` has returned or settled, so nothing created inside stays pinned.
-  return pin === undefined
+  return mark === undefined
     ? scope.run(undefined, run)
-    : runInPinnedHostScope(pin, run);
+    : runInPinnedHostScope(mark.pin, run, mark.listener);
 }
 
 /** The identity pin of the pinned request being handled, if any. */
 export function pinnedHostScopePin(): string | undefined {
   const current = scope.getStore();
   return current?.live ? current.pin : undefined;
+}
+
+/**
+ * Which opening of the pinned listener accepted the request being handled,
+ * or undefined off that listener. Something issued on one opening (a
+ * terminal ticket) is redeemed only on the same one.
+ */
+export function pinnedHostScopeListener(): string | undefined {
+  const current = scope.getStore();
+  return current?.live ? current.listener : undefined;
 }
 
 /** The mint kinds host enrollment issues. */

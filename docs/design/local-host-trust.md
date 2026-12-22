@@ -79,10 +79,15 @@ restore the listener on the same home without a plain HTTP fallback.
 | Node client (CLI, tests) | [`pinned-host-client.ts`](../../packages/shared/src/pinned-host-client.ts), [`owner-only-file.ts`](../../packages/shared/src/owner-only-file.ts) | the listener suite: impostor TLS key, plain listener, redirect, closed port |
 | CLI requests, self-authorization and `station open` | [`pinned-local-host.ts`](../../packages/cli/src/commands/pinned-local-host.ts), [`local-self-auth.ts`](../../packages/cli/src/commands/local-self-auth.ts), [`profile-credentials.ts`](../../packages/cli/src/commands/profile-credentials.ts), [`local-browser.ts`](../../packages/cli/src/commands/local-browser.ts), the `browser` purpose in [`host-enrollment-routes.ts`](../../src-server/runtime/routes/host-enrollment-routes.ts) and [`ui-bootstrap-capabilities.ts`](../../src-server/security/ui-bootstrap-capabilities.ts) | [`pinned-host-cli.test.ts`](../../src-server/runtime/__tests__/pinned-host-cli.test.ts): the CLI against the production host, including a moved port, an impostor key and a plain listener that record every byte |
 | Desktop client | [`pinned_host.rs`](../../src-desktop/src/pinned_host.rs) | its own tests, which start the production host and check the same refusals from `rustls` |
+| Desktop browser links and companion | `open_browser` in [`local_access_watch.rs`](../../src-desktop/src/local_access_watch.rs), `mint_api_docs_capability` in [`tray.rs`](../../src-desktop/src/tray.rs), the first write in [`desktop_companion.rs`](../../src-desktop/src/desktop_companion.rs) | tests in each that start the production host, redeem both links, refuse with the preview off and count zero requests to a plain mint holding the per-boot secret |
 | Offer and connect (L10), request broker | [`pinned_local_service.rs`](../../src-desktop/src/pinned_local_service.rs), the broker in [`lib.rs`](../../src-desktop/src/lib.rs), the host binding in [`native_device_custody.rs`](../../src-desktop/src/native_device_custody.rs) | the same harness: the broker's own agent and request rebase reach the moved listener and send nothing to another key or a plain listener; a missing, unbound or other-bearer record and a replaced home key are refused |
 | Sockets and uploads | [`pinned_socket.rs`](../../src-desktop/src/pinned_socket.rs), [`pinnedSocket.ts`](../../src-ui/src/platform/native/pinnedSocket.ts), [`pinnedUpload.ts`](../../src-ui/src/platform/native/pinnedUpload.ts), the voice upgrade in [`voice.ts`](../../src-server/routes/operations/voice.ts) | the harness above for the bridge against the production ticket route, terminal gateway, voice upgrade and upload leaf; [`pinnedSocket.test.ts`](../../src-ui/src/platform/native/__tests__/pinnedSocket.test.ts), [`pinnedUpload.test.ts`](../../src-ui/src/platform/native/__tests__/pinnedUpload.test.ts) and [`NovaVoiceSessionAdapter.pinned.test.ts`](../../src-ui/src/providers/voice/__tests__/NovaVoiceSessionAdapter.pinned.test.ts) for the webview side |
 | Connection probe for a pinned Station | [`publicHandshakeTransport.ts`](../../src-ui/src/platform/native/publicHandshakeTransport.ts), the health route in [`ApiBaseContext.tsx`](../../src-ui/src/contexts/ApiBaseContext.tsx) | [`serverHealth.test.ts`](../../src-ui/src/__tests__/serverHealth.test.ts), [`publicHandshakeTransport.test.ts`](../../src-ui/src/platform/native/__tests__/publicHandshakeTransport.test.ts), and the manual shell lane below |
 | The whole desktop path in a running app | [`native-local-service.e2e.ts`](../../tests/tauri-shell/native-local-service.e2e.ts) | the real shell, the production server in an isolated home and the mock credential store; see its limits below |
+| Device proof for privileged requests | [`host-device-proof.ts`](../../packages/shared/src/host-device-proof.ts) (wire format), [`host-device-proof.ts`](../../src-server/security/host-device-proof.ts) (nonces and check), the authentication boundary in [`runtime-http.ts`](../../src-server/runtime/bootstrap/runtime-http.ts), the nonce route in [`local-host-authority-routes.ts`](../../src-server/runtime/routes/local-host-authority-routes.ts) | [`pinned-host-device-proof.test.ts`](../../src-server/runtime/__tests__/pinned-host-device-proof.test.ts): over real sockets, no proof, another key, another device's nonce, another path or body, a replayed nonce, a proof on the plain listener and a listener restart |
+| Terminal tickets bound to the issuing listener | [`terminal-tickets.ts`](../../src-server/services/terminal/terminal-tickets.ts), the listener's opening id in [`pinned-host-scope.ts`](../../src-server/security/pinned-host-scope.ts) | [`pinned-host-terminal-tickets.test.ts`](../../src-server/runtime/__tests__/pinned-host-terminal-tickets.test.ts): HTTP mint and WebSocket upgrade across the plain and pinned listeners in both directions, and across a restart under the same key |
+| Cutover from `local-grant.secret` | [`local-host-cutover.ts`](../../src-server/security/local-host-cutover.ts), `retireLegacyAccess` in [`device-pairing-service.ts`](../../src-server/services/ssh/device-pairing-service.ts), the cutover route in [`local-host-authority-routes.ts`](../../src-server/runtime/routes/local-host-authority-routes.ts) | the device proof suite above: who may take it, what it retires, what it keeps, a restart with the preview off and a registry restored from before it, and an unreadable record |
+| Credential rotation and self-revocation (server) | `rotateHostEnrolledCredential` and `revokeOwnHostEnrolledDevice` in [`device-pairing-service.ts`](../../src-server/services/ssh/device-pairing-service.ts), the overlap in [`host-enrolled-devices.ts`](../../src-server/services/ssh/host-enrolled-devices.ts), the rotation route in [`local-host-authority-routes.ts`](../../src-server/runtime/routes/local-host-authority-routes.ts), the self branch of `DELETE /api/pairing/devices/:deviceId` in [`runtime-routes.ts`](../../src-server/runtime/routes/runtime-routes.ts) | [`pinned-host-credential-rotation.test.ts`](../../src-server/runtime/__tests__/pinned-host-credential-rotation.test.ts) over real sockets: the overlap, a retry and crash recovery, refusals without a proof, for another value, for the CLI and for a malformed body, and revoking only its own record; the overlap's expiry and a restart in [`host-enrolled-devices.test.ts`](../../src-server/services/ssh/__tests__/host-enrolled-devices.test.ts) with a controlled clock |
 | Fail-closed service identity | `identityVerified` in [`instance-registry-bridge.ts`](../../src-server/tools/instance-registry-bridge.ts) | [`instance-registry-bridge.test.ts`](../../src-server/tools/__tests__/instance-registry-bridge.test.ts) |
 | First-run and Add Station choice | [`DesktopSetup.tsx`](../../src-ui/src/components/first-run/DesktopSetup.tsx), [`localServiceOffer.ts`](../../src-ui/src/platform/native/localServiceOffer.ts) | [`OnboardingGate.test.tsx`](../../src-ui/src/__tests__/OnboardingGate.test.tsx) drives both entry points through the one dialog |
 
@@ -136,8 +141,29 @@ with these differences. Each keeps the property the proposal asked for.
   minute and three pending apply to proven requests, so a local caller that
   cannot write to the home cannot use them up and lock the owner out. The
   HTTP server's own receive limits bound the transport.
-- **Idle expiry is implemented as proposed**, at 90 days, pending the
-  owner's answer.
+- **Idle expiry** is 90 days for a host-enrolled record, as proposed. The
+  owner kept it (2026-12-20).
+- **Privileged requests need a device proof.** A `desktop-host` bearer
+  alone is a local operator that may not decide for the person. A request
+  carrying `station-device-proof: v1.<nonce>.<signature>` gains the
+  desktop's authority to approve, deny, manage device access and take the
+  cutover. The signature is P-256 ECDSA by the enrolled device key over the
+  domain `station-host-device-proof/v1`, the pin, the device id, the method,
+  the path and query, the nonce and the SHA-256 of the body, each
+  length-prefixed. The nonce comes from `POST /api/auth/device-proof/nonce`
+  on the pinned listener, issued only to that device, good once for 60
+  seconds, eight outstanding per device, and discarded when the listener
+  restarts. The check runs once, at the authentication boundary, before the
+  credential is admitted. A proof that does not hold refuses the request,
+  and its nonce is spent either way. Credential-level checks no longer
+  count `desktop-host` as desktop authority. Pending pairing requests are
+  reviewed through `GET /api/pairing/requests` and
+  `DELETE /api/pairing/requests/:id` with a proof, in place of
+  `pairing/local-access`.
+- **A terminal ticket opens a socket only on the listener opening that
+  issued it.** A ticket from the pinned listener is refused on the plain
+  listener and after a restart under the same key, and a ticket from a
+  plain listener is refused on the pinned one.
 
 The desktop side of L10 works as follows.
 
@@ -223,6 +249,60 @@ The desktop side of L10 works as follows.
   and a new link replaces an unspent one whichever exchange minted it. The
   launcher's own browser open takes the same path, and on a refusal it opens
   the browser without a link.
+- **The app's browser links** for such a home take the same exchange, from
+  Rust (`request_browser_sign_in` in
+  [`pinned_host.rs`](../../src-desktop/src/pinned_host.rs)), with a fresh
+  client id and key that are kept nowhere. The `open-browser` handoff asks
+  for the `browser` purpose. The tray's API docs item asks for `api-docs`,
+  which mints into the separate API docs slot so neither link spends the
+  other (#1259). A refusal is shown or logged with its state and nothing is
+  asked over plain HTTP; the API docs launcher then opens without a link
+  and says sign-in did not complete. A home without an identity keeps the
+  per-boot secret's mint.
+- **The tray's access review** for such a home lists and denies over the
+  pinned listener: `GET /api/pairing/requests` and
+  `DELETE /api/pairing/requests/:id`, each with a fresh device-proof nonce
+  and a signature by the enrolled key (`signed_pinned_request` in
+  [`local_access_watch.rs`](../../src-desktop/src/local_access_watch.rs)).
+  The credential comes from `for_local_station`, and its binding must name
+  exactly the watched home. The tray's own **Deny** button is the person's
+  confirmation; approving stays in Station › Devices with access.
+- **Decisions from the app's pages**
+  ([`pinned_decisions.rs`](../../src-desktop/src/pinned_decisions.rs)). The
+  request broker hands a pinned Station's `/api/pairing` devices, requests,
+  allowed-addresses, endpoint-suggestions and cutover routes to this module
+  and signs nothing else. Reads (`GET`, no query, no body) are signed
+  without asking. Decisions are a closed set: approve with the six-digit
+  number, deny, remove, rename, change access, and the cutover. Their bodies
+  are rebuilt from validated fields, scopes from the closed vocabulary.
+  Any other shape of those routes is refused and never sent. A decision is
+  taken only for the main window's bundled renderer, one at a time, with the
+  credential the saved profile's custody record binds to this device, pin
+  and home. A native dialog names the request or device as the host reports
+  it over the pinned connection, with reordering and invisible characters
+  removed; a rename the dialog could not show as sent is refused. Nothing
+  is signed if the person cancels, if the page stopped waiting, or if the
+  saved profile was removed or switched during the dialog (checked again as
+  the broker checks before sending). A write whose answer is lost is
+  reported as uncertain, not refused, and the page reads the state again. A
+  Station from before device proofs (its nonce route answers 404 without
+  the preview gate's refusal) or without the cutover route is reported as
+  needing an update and is not retried another way. The cutover reads its
+  state first and accepts only the host's exact contract,
+  `{ cutOver: false, cutoverAt: null }` to retire. `{ cutOver: true,
+  cutoverAt: null }` is a record the host cannot read, which refuses every
+  browser sign-in. The same request repairs it, after a dialog worded as a
+  repair: the old sign-in stays retired and browsers may sign in again.
+  The state is read again after either dialog and the request is sent only
+  if it would still do what the person was asked. A missing or malformed
+  field, a time while not cut over or a time no calendar holds is refused. The cutover's
+  dialog says it cannot be undone and that older apps and CLIs must be
+  updated and connected again, browser tabs must sign in again and waiting
+  requests are denied. Station › Devices with access offers **Retire the
+  old local sign-in** only for a pinned connection.
+- **The desktop companion's first registration** in such a home is admitted
+  by the identity: a private, parseable identity certificate and a runtime
+  directory private to this user. It does not read the per-boot secret.
 
 An independent review of this slice found the CLI and self-provision paths
 above before it shipped; tests for both fail when their refusal is removed.
@@ -240,13 +320,96 @@ neither client can require TLS 1.3 by itself (the listener offers nothing
 else). Where a file system has no hard links, creating the identity key is
 a check followed by a rename.
 
-Not built yet: credential rotation, host key rotation, the device-proof
-requirement for privileged requests on the listener, binding terminal
-tickets to the listener that issued them, the app-only
-sidecar and background setup, and the retirement of `local-grant.secret`.
-Reconnect after revocation is not yet offered in the app. A revoked
-credential gets the plain refusal, and no reader or request enrolls again
-on its own. Evidence item S6 has
+Replacing the host identity key is built for the operator on this
+computer: `station environment identity [show|rotate]` previews and replaces
+it through the
+[identity routes](../../src-server/runtime/routes/host-identity-rotation-routes.ts)
+and the [replacement](../../src-server/security/host-identity-rotation.ts).
+Only the operator credential is accepted, and never on the pinned listener
+itself; Station Control has no counterpart (`person-only` in
+`scripts/cli-mcp-parity.json`). A replacement is approved for the pin its
+preview showed, and that pin is checked again, in memory and on disk,
+inside the listener's queue before anything changes, so of two
+replacements approved for one identity only one runs. It closes the pinned
+listener and ends its connections at once, replaces the key in one rename,
+derives the certificate, removes enrollment request files, revokes every
+host-enrolled record bound to another pin and reopens the listener under the
+new key. When the key cannot be written, the key, records and request files
+stay, though the listener has restarted. Evidence:
+`pinned-host-identity-rotation.test.ts` drives the routes and the CLI
+against the real listener and pairing store in temporary homes, including a
+concurrent pair, a key changed on disk behind the listener and a failed key
+write. Not verified: the Station app's Reconnect after a replacement in a
+packaged app, the replaced key's access list on a Windows runner, and a
+crash between the key's rename and its certificate (the next read writes the
+certificate for the new key). `station environment reset` still resets the
+environment id and operator credential separately.
+
+Background setup's controls are built but never offered:
+`TRUST_QUALIFIED` in
+[`host_lifecycle.rs`](../../src-desktop/src/host_lifecycle.rs) stays false
+until the owner qualifies this design after its signed-build evidence, and no
+signed background build has been qualified. The host refuses the app's renaming, access
+changes and removal of other devices, because a `desktop-host` credential
+holds no device-access standing; the app asks before rename only when the
+host says the device may be renamed, and the person manages devices with
+their passkey as before. Changing allowed addresses, People and other
+`/api/pairing` routes outside the closed set carry no proof from the app, so
+the host refuses them for a pinned Station. Nothing here widens a grant.
+
+What the decisions and cutover above are checked by: Rust tests that drive
+the production pairing and cutover routes through the test harness (approve,
+wrong number, deny, cancel, a page that stopped waiting, another key, a plain
+target, removal refused, cutover), unit tests of the closed shapes, caller
+check, dialog text and lease, and UI tests of the Devices row. None of this
+ran in the packaged app: the native dialogs, the broker's channel path end
+to end and a signed build on any operating system are unverified.
+
+**The app-only sidecar** ([`pinned_sidecar.rs`](../../src-desktop/src/pinned_sidecar.rs)).
+The app keeps the readiness line of the current child generation only, and
+trusts its pin and port only when the home's identity certificate has that
+pin, the home publishes that port and a handshake pinned to that key
+succeeds on the port the child reported. With such a line, the sidecar's
+startup proof is that handshake, and the Station must name the environment
+the channel's own saved local Station records; nothing else is sent.
+Without one, a home that took the cutover cannot be proven, so startup
+refuses and names the recovery (turn the private connection back on with
+`station open`); any other home keeps the local-grant proof. On a home that
+took the cutover, the channel's own saved local Station enrolls once over
+the sidecar's pinned listener, under that same saved Station, so the
+sidecar never gets a second entry. The app's boot reaches this on every
+launch, and the first refused request after a cutover taken while the app
+runs reaches it once. The saved Station keeps its name, its plain endpoint,
+its local service and its place as the default; other saved Stations are
+untouched. Its client id changes once, with the credential kind: the host
+binds a host-enrolled id to the key it first enrolled with, and the app
+derives that id from the install and the key, so every later enrollment of
+this install with this home, such as a reconnect, keeps it. The native
+authority then follows the new credential, so the broker, the feed, the
+tray count, plugin bundles, sockets and uploads all reach the pinned
+listener through the credential's binding, while the saved Station's
+endpoint stays the plain origin. A host-enrolled credential it already holds
+is kept; after a revocation, **Reconnect** is the person's choice. With the
+preview off on such a home, provisioning refuses and the app shows the same
+recovery once at launch. Neither path falls back to the secret.
+
+**Reconnect** ([`pinned_reconnect.rs`](../../src-desktop/src/pinned_reconnect.rs)).
+When a host-enrolled Station's credential is refused, its credential banner
+offers **Reconnect** in place of **Request access**, as does the host
+pairing panel. The command is refused outside the main window, and the
+renderer names only the saved Station. Under the bound key it proceeds only
+after the Station, over that key, refuses the credential and still names
+the saved environment; a working credential is left alone. A changed key or
+a missing binding needs a native confirmation that names the saved Station,
+the home, the new key and whether the environment changed; cancelling it
+changes nothing. If saving fails after the Station issued the new
+credential, the app revokes that device with its own credential and a
+device proof, then clears the saved Station to `unconfigured`, which retires
+any keychain entry it wrote. If the Station cannot be told, the person is
+told to remove the newest "Station app" entry in Devices. No reader or
+request enrolls again on its own.
+
+Evidence item S6 has
 one real-app run, described next; S3, S4 and S7 are open, and S5 and S6 are
 otherwise covered at the broker and command boundaries, not in a packaged
 app.
@@ -294,7 +457,7 @@ file Station hands an agent (4); and a registry entry is a hint, never trust
 | Per-boot local grant | [`local-grant-file.ts`](../../src-server/security/local-grant-file.ts), routes in [`runtime-routes.ts`](../../src-server/runtime/routes/runtime-routes.ts) (`configureDevicePairingPublicRoutes`) | Writes 32 random bytes to `<home>/runtime/local-grant.secret` (0700/0600; a protected DACL on Windows, applied by an external trust command). Any direct-loopback caller presenting it can mint a durable paired-device bearer (`pairing/local-grant`, 5 per minute), mint a single-use browser sign-in token (`pairing/mint-ui-bootstrap`), test a bearer (`local-grant-eligibility`) prove startup (`local-grant-startup-proof`) or list and decide pending pairings (`pairing/local-access`). The route comment says it "deliberately adds nothing against a same-user malicious process". |
 | `station open` | [`local-browser.ts`](../../packages/cli/src/commands/local-browser.ts) | Picks the one live registry entry, reads the secret with a plain `readFileSync`, POSTs it to `http://127.0.0.1:<port>`. |
 | Desktop self-provisioning | `station_local_self_provision` and `read_local_grant_secret` in [`lib.rs`](../../src-desktop/src/lib.rs) | Reads the secret with owner, mode and symlink checks (`service_state::read_owner_only_file`), checks local bookkeeping (supervisor status, port, instance id), then POSTs to `pairing/local-grant` and stores the bearer in the keychain. |
-| Sidecar startup proof | `prove_bundled_startup_identity` in `lib.rs` | Sends the local-grant secret, instance id and boot id to `local-grant-startup-proof` and accepts `{"ready":true}`. |
+| Sidecar startup proof | `prove_bundled_startup_identity` in `lib.rs` | Sends the local-grant secret, instance id and boot id to `local-grant-startup-proof` and accepts `{"ready":true}`. Behind the preview, a sidecar whose readiness line names a pinned listener is proven by the pinned handshake instead (see [What is built](#what-is-built)). |
 | Station proof (CLI) | `verifyLocalOfferHost` in [`environment.ts`](../../packages/cli/src/commands/environment.ts) | The CLI challenges the listener with a nonce. The listener answers with an HMAC keyed by the operator credential in `<home>/security/environment.json`. This is attempt 4's sound construction, keyed by a file instead of the environment. |
 | Spawn scrubbing | [Shared credential filter](../../packages/shared/src/child-workload.ts), [server environment](../../src-server/utils/child-process-environment.ts), [stdio transport](../../packages/shared/src/mcp-connection.ts) | These paths remove Station boot credentials, retired caller and tenant authority, and collector keys by name. The server helper also removes supervisor settings. The filter preserves credentials under other names. S3 still requires verification at every launch site. |
 | Keychain | `keyring-core` with the Apple, Windows and Secret Service stores; names in [`native_secure_entry.rs`](../../src-desktop/src/native_secure_entry.rs) | Bearers live under service `io.kontourai.station`, account `profile:station-bearer:<reference>`, shared by every channel. Custody metadata and proof keys use channel-scoped accounts. There is no plaintext fallback. |
@@ -705,8 +868,8 @@ sent, delete it at shutdown, and rate-limit every route.
 | Scope | `DEFAULT_GRANT_PAIRING_SCOPE`, as `local-grant` gives today. The app is the person's own operator UI. |
 | Where accepted | Only a direct-loopback socket on the TLS listener. Refused on the plain listener, the UI proxy, Tailscale Serve and the relay. |
 | Binding | Persist the home pin, device key and client id per record. Require proof of the existing key for replacement or explicit revocation. App identifier and channel are labels only. |
-| Expiry | No absolute expiry, like other device bearers. Proposed: a `desktop-host` record unused for 90 days expires (owner question). |
-| Rotation | Proposed new route `POST /api/pairing/devices/self/rotate`, authenticated by the current credential over TLS. The app writes the new value as pending in the keychain, the host accepts the old value until the first use of the new one or for 5 minutes, then the app commits. The app rotates every 30 days under the same pin. A changed pin requires explicit re-enrollment. Rotation is not a mint, so it needs no person. |
+| Expiry | No absolute expiry, like other device bearers. A host-enrolled record unused for 90 days expires (owner decision, 2026-12-20). |
+| Rotation | Built behind the `pinned-local-host` preview: `POST /api/pairing/devices/self/rotate` on the pinned listener, authenticated by the current credential and a device proof. The [desktop](../../src-desktop/src/host_credential_rotation.rs) generates the new value and stores it as pending in the keychain before sending it. The host accepts the old value until the first use of the new one or for 5 minutes. The app then commits under the saved-Station lock, after confirming that the Station, credential and device are unchanged. A crash resends the same pending value, and the host treats the resend as a no-op. A record left by an earlier enrollment is discarded, never resent. The app rotates every 30 days under the same pin. A changed pin requires explicit re-enrollment. Rotation is not a mint, so it needs no person. |
 | Revocation | From the Devices list (`DELETE /api/pairing/devices/:id`), or **Forget this Station** in the app, which revokes its own record over TLS and then deletes the keychain entries. |
 
 ### Lifecycle events
@@ -719,10 +882,12 @@ sent, delete it at shutdown, and rate-limit every route.
   Devices with its last-used date until revoked or until idle expiry.
 - **Switch to app-only and back (L3).** Same home, same identity key, same
   record. Nothing is re-minted. Only the supervisor changes.
-- **Compromise or reset.** Rotate the host key through a local operator
-  action with CLI and Station Control parity. Invalidate old-pin records and
-  pending enrollments, close connections, discard leaf keys and restart the
-  listener. A restore without the key creates a new identity. A backup that
+- **Compromise or reset.** The operator replaces the host key with
+  `station environment identity rotate` (built; agents have no counterpart).
+  It revokes old-pin records, discards pending enrollments, ends
+  connections, discards the leaf key and restarts the listener, and runs
+  only for the identity its preview showed. A restore without the key
+  creates a new identity. A backup that
   included it must be treated as a possible compromise. When the pin changes,
   the app refuses and says the Station's
   identity changed. **Reconnect** re-reads the pin from the home only after
@@ -871,8 +1036,33 @@ derived sessions and pending approvals, and disable the five exchanges.
 Reject legacy records on every request even if cleanup fails or a backup
 restores one. Purge obsolete keychain references on next use. Require fresh
 enrollment or ordinary pairing. Never relabel or silently upgrade a bearer.
-An older client needs an update. Any compatibility window ends before this
-cutover. Unrelated remote pairings keep their existing scopes.
+An older client needs an update. Unrelated remote pairings keep their
+existing scopes.
+
+**Owner decision, 2026-12-20.** There is no compatibility window: an older
+client must update at the preview's cutover. Cutover is never the default
+and does not turn on background connections. As built, it is one explicit
+step, `POST /api/pairing/local-host/cutover`. Only the operator credential
+or the Station app with a device proof may take it, and only while the
+pinned listener is serving. It writes `security/local-host-cutover.json`
+before anything else changes. From then on:
+
+- no secret is written and the five exchanges refuse;
+- every `local-grant` credential is refused on every request, including
+  one a restored registry brings back;
+- every browser session minted at or before the cutover is refused, since
+  nothing tells which exchange minted it, and unspent sign-in links are
+  cleared;
+- requests pending at the cutover are denied.
+
+Turning the preview off does not undo it, and taking it again changes
+nothing. A record that cannot be read counts as a cutover after every
+session until the cutover is taken again. Live streams and sockets lose a
+retired principal on their next recheck, whether or not the revocation
+reached the registry. Restoring the whole `security` directory from before
+the cutover restores the state before it; the record is not kept anywhere
+else. Ordinary pairings, the operator credential and host-enrolled
+credentials are unaffected.
 
 The station proof for `environment offer` stays as it is; it is not a mint.
 
@@ -946,7 +1136,9 @@ S5 and S8 still require production clients.
 
 1. **Findings 1 and 2.** Prioritise the fixes tracked in the private
    security advisories.
-2. **Idle expiry** of 90 days for `desktop-host` records.
+2. **Idle expiry.** Decided 2026-12-20: keep 90 days for `desktop-host`
+   records.
 3. **Certificate dependency.** Resolved: none is needed, because the host
    encodes its own certificates.
-4. **Compatibility release** length for the old `local-grant` routes.
+4. **Compatibility release.** Decided 2026-12-20: none. An older client
+   updates at cutover; see [Migration](#migration-local-grantsecret-station-open-and-the-sidecar).

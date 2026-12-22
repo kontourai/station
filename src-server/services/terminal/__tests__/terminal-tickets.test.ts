@@ -1,5 +1,6 @@
 import { TERMINAL_TICKET_PATTERN } from '@kontourai/station-contracts/terminal-transport';
 import { expect, test } from 'vitest';
+import { runInPinnedHostScope } from '../../../security/pinned-host-scope.js';
 import { TerminalTickets } from '../terminal-tickets.js';
 
 test('a ticket is redeemed once, for the principal that minted it', () => {
@@ -47,4 +48,29 @@ test('malformed and unknown tickets redeem nothing', () => {
   expect(tickets.redeem('')).toBeUndefined();
   expect(tickets.redeem('x'.repeat(43))).toBeUndefined();
   expect(tickets.redeem('not a ticket, with spaces')).toBeUndefined();
+});
+
+test('a ticket is redeemed only on the opening of the listener that minted it (#6019)', () => {
+  // The store's own rule. That production listeners and the ticket route
+  // supply this scope is shown over HTTP and WebSocket in
+  // pinned-host-enrollment.test.ts.
+  const tickets = new TerminalTickets<string>();
+  const PIN = 'A'.repeat(43);
+  const on = <T>(listener: string, run: () => T) =>
+    runInPinnedHostScope(PIN, run, listener);
+
+  const pinned = on('first', () => tickets.mint('p', 'device:p')!);
+  expect(tickets.redeem(pinned.ticket)).toBeUndefined();
+  const restarted = on('first', () => tickets.mint('p', 'device:p')!);
+  expect(on('second', () => tickets.redeem(restarted.ticket))).toBeUndefined();
+  const same = on('first', () => tickets.mint('p', 'device:p')!);
+  expect(on('first', () => tickets.redeem(same.ticket))).toEqual({
+    principal: 'p',
+    identity: 'device:p',
+  });
+
+  const plain = tickets.mint('q', 'device:q')!;
+  expect(on('first', () => tickets.redeem(plain.ticket))).toBeUndefined();
+  // Consumed by that refusal.
+  expect(tickets.redeem(plain.ticket)).toBeUndefined();
 });

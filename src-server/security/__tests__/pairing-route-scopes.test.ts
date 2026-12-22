@@ -1172,6 +1172,27 @@ describe('pairing-route-scopes: leaf-level coverage (station#1131)', () => {
     expect(stale).toEqual([]);
   });
 
+  test('#6019: walks configureLocalHostAuthorityRoutes(context.app, ...) and resolves its shared nonce path', () => {
+    // The helper is handed `context.app` at the top level, and its nonce path
+    // is a constant imported from `@kontourai/station-shared/host-device-proof`.
+    // Without both, the scan sees none of these leaves and AC2's stale check
+    // flags the nonce's allowlist entry.
+    const localHostLeaves = scanRegisteredLeafRoutes(RUNTIME_ROUTES_PATH)
+      .filter((leaf) =>
+        /[\\/]runtime[\\/]routes[\\/]local-host-authority-routes\.ts$/.test(
+          leaf.file,
+        ),
+      )
+      .map((leaf) => `${leaf.method} ${leaf.path}`)
+      .sort();
+    expect(localHostLeaves).toEqual([
+      'GET /api/pairing/local-host/cutover',
+      'POST /api/auth/device-proof/nonce',
+      'POST /api/pairing/devices/self/rotate',
+      'POST /api/pairing/local-host/cutover',
+    ]);
+  });
+
   test('declares every metadata-only Session inventory leaf at its protected read scope', () => {
     const inventoryLeaves = scanRegisteredLeafRoutes(RUNTIME_ROUTES_PATH)
       .filter((leaf) => leaf.path.includes('/inventory'))

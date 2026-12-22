@@ -207,8 +207,11 @@ version unchanged.
 
 **Local server updates (preview)** is separate from setup and starts off.
 While connected to the verified local server, open **Updates** or go to
-**Settings → Advanced → System**. Choose **Restart when idle** or **Ask me**
-and confirm in the native dialog. The
+**Settings → Advanced → System**. The default is **Restart when idle**
+(L7). To approve each restart yourself, choose **Ask me** under **When an
+update is ready** before turning on the switch. The app then sends only
+that policy and never requests an idle restart. Confirm the selected
+policy in the native dialog when you turn on the switch. The
 [desktop supervisor](../../src-desktop/src/managed_update.rs)
 stores this choice per installation. It checks at startup when the server
 confirms the private restart protocol, on enable and on **Check now**.
@@ -217,8 +220,8 @@ Both policies download a compatible release in the background.
 **Ask me** waits for you to choose a restart. The automatic option requests
 an idle restart after staging. For an idle restart the old server waits for turns to
 finish, closes admission and acknowledges shutdown on its private pipe.
-Until shutdown begins you can cancel the request. Choosing **Off** cancels
-a pending reservation and prevents further checks and restarts. A download
+Until shutdown begins you can cancel the request. Turning the switch off
+cancels a pending reservation and prevents further checks and restarts. A download
 already in progress can finish on disk. If the server cannot confirm the
 protocol, update it manually. The app never signals an older host to force
 an idle restart.
@@ -266,6 +269,62 @@ check. An unconfirmed trial restores the previous host and its home backup.
 A recorded commit finishes accepting the new version and keeps the previous
 host files. If the home differs, the backup is missing or the restore fails,
 startup stops. Preserve the backup and restore record for repair.
+
+### Developer host selection
+
+[Decision L8](../decisions/desktop-host-lifecycle.md#l8-developer-controls-stay-out-of-the-normal-ui)
+lets a developer pick the host separately from the app. With **Developer
+tools** on, Settings → Advanced → Developer tools shows a **Developer host**
+section with diagnostics and controls. With Developer tools off, the section, its
+diagnostics and its request to the shell are absent. The
+[native module](../../src-desktop/src/developer_host.rs) keeps its own gate:
+nothing applies until you choose **Turn on developer host controls** and
+confirm the native dialog. Each later change also needs native confirmation
+and takes effect after a restart.
+
+- **Host channel** runs the verified Stable or Nightly host in its own
+  `managed-host/<channel>` root. It updates on that channel. A download
+  follows the installed update policy for the host's channel, not the app's.
+- **Host version** installs one signed version from its versioned release.
+  The [installer](../../scripts/desktop-host/installer.ts) uses the same
+  manifest pair, signature and compatibility checks as first run, and also
+  requires the signed version to match. The pinned host lives in
+  `managed-host/pinned-<channel>-<version>`, is downloaded only when you choose
+  it, and never updates. Startup rechecks it offline.
+- **Use a local checkout…** opens a native folder picker. The checkout needs
+  the kept stage from
+  `npm run build:portable-server -- --ref <tag> --allow-unverified-source --keep-stage`.
+  The host is unverified code. Station runs it only because you chose it.
+  While it runs, the tray and an app banner label it **Local checkout
+  (unverified)**, even with Developer tools off. The banner is a label
+  only. The stage must belong to you and be writable by no one else. On
+  Windows its folders and files must belong to you, SYSTEM or
+  Administrators, grant no write access to anyone else, and contain no
+  reparse points.
+
+The renderer sends a channel and a version string, never a path, URL or
+executable. A selection that cannot start is never replaced by another host.
+Station asks whether to reset to the verified host, or it stops. All roots
+share one Station home. Changes are refused while any root has a pending or
+interrupted update trial, while background mode is chosen, or while a
+lifetime hand-over is pending. Background mode is not offered while a
+pinned, local or other-channel host is selected or running. At startup, another root's interrupted trial is
+recovered before the selected host runs. If that recovery fails, startup
+stops. An older host still meets the home schema guard in its own registry
+bridge. When it refuses, Station names the ADR 0020 choices: restore a backup,
+start fresh in a new home, or reset the selection. Nothing bypasses the
+guard.
+
+Diagnostics show the running host version, its channel and the app's, the
+source (verified channel pointer, pinned version or local checkout), the
+supervisor, the host's signed launcher-protocol range beside the app's
+launcher protocol, and the host's minimum client protocol beside the
+protocol the app speaks. A local checkout reports no signed ranges. The tray
+shows a disabled label whenever a developer selection is running. The
+normal path adds nothing.
+
+These controls are not a CLI or Station Control action, so
+`scripts/cli-mcp-parity.json` is unchanged.
 
 This build is for development only. Before changing release packaging,
 verify clean installation, offline restart, refusal of incompatible hosts,
@@ -703,8 +762,9 @@ The capability is a per-launch 256-bit secret checked in constant time, not
 bound to label, path or port; those checks are separate. The UI loads
 script/stylesheet URLs with the supervised port and capability query. For a
 Station reached through the pinned local listener (a host-enrolled
-credential, enrolled origin `https://127.0.0.1:<port>`), the query also
-carries `transport=pinned`; see the [plugin delivery boundary](plugins.md#bundle-origins-and-csp)
+credential at its enrolled origin `https://127.0.0.1:<port>`, or at the
+unchanged `http://127.0.0.1:<port>` of this desktop's own local Station
+after the local-host cutover), the query also carries `transport=pinned`; see the [plugin delivery boundary](plugins.md#bundle-origins-and-csp)
 for how Rust binds each request to its transport and owner. These
 loads do not navigate or store the URL in settings or routes. The URL can remain
 in element `src`/`href`, `data-station-plugin` markers and resource timing
@@ -716,7 +776,8 @@ still inspect the capability. No IPC command returns it. See the
 [plugin delivery boundary](plugins.md) for the pinned Tauri source,
 frame assumptions and remaining platform qualification. Rust
 requires the current local owner and active native profile to agree (for a
-pinned request, the host-enrolled active profile, its enrolled origin and a
+pinned request, the host-enrolled active profile, its enrolled origin or
+the owned local Station's plain origin with the requested port, and a
 keychain binding that names this runtime's home, fetched over TLS pinned to
 that binding's key), reads the
 credential from native custody, disables redirects, caps decoded content at

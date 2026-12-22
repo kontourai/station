@@ -576,6 +576,10 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
           listDevices: () => [],
           listKnownPrincipals: () => [],
           environmentId: () => 'environment-local',
+          // A home that has not cut over (#6019): legacy access stands and
+          // the cutover never fires during these tests.
+          legacyAccessRetired: () => false,
+          onLegacyAccessRetired: () => () => {},
         },
       }),
     });

@@ -729,6 +729,10 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'packages/cli/src/__tests__/service.test.ts',
   // Real listener children prove service startup fencing and refusal cleanup.
   'packages/cli/src/__tests__/service-run.test.ts',
+  // #6021: the app-owned macOS backend's install claims against a live
+  // sidecar held by a real child process, and drives commands/service.ts
+  // (spawnSync seam, as service.test.ts). No OS service is registered.
+  'packages/cli/src/__tests__/service-smappservice.test.ts',
   // Opt-in Dockerfile command qualification owns real supervisor/server/UI children.
   'scripts/__tests__/service-container-command.test.ts',
   // station#2689: builds a real git checkout fixture (git init/commit/rev-parse)

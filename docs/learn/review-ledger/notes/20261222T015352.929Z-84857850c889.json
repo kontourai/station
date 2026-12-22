@@ -1,0 +1,7 @@
+{
+  "revision": "cc220d3c3102747f3a7936575368d9571a68eafb",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"I checked the L9 heading and credential requirement against the desktop lifetime decision. The Settings guide now points to GitHub because that decision is outside the public documentation site. Public documentation hygiene and the shipped topic check passed. No change to the preview, update policy or cutover behavior.","inputs":["docs/user/settings.md"]}
+  ]
+}

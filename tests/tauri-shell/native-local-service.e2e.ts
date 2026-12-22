@@ -32,11 +32,13 @@ const root = resolve(import.meta.dirname, '../..');
 let service: ChildProcess | undefined;
 let servicePort = 0;
 let serviceHome = '';
+let fixtureRoot = '';
 
 const fixture = await startTauriShellFixture({
   seedRemoteProfile: false,
   beforeLaunch: async ({ stationRoot, stationHome, instance, serverPort }) => {
     serviceHome = stationHome;
+    fixtureRoot = stationRoot;
     // The app starts no sidecar for a home a service owns, so the service
     // takes the port block the fixture reserved for the app's own server.
     servicePort = serverPort;
@@ -134,6 +136,79 @@ function devicesInHome(): unknown[] {
   return Array.isArray(devices) ? devices : Object.values(devices);
 }
 
+/**
+ * What the lane records when the connection does not settle, so a failure
+ * names the half that failed. Nothing here reads or writes a credential:
+ * the saved Station is described by its non-secret fields, the handshake is
+ * public, and the device record is counted.
+ */
+async function connectionDiagnostics(): Promise<string> {
+  const lines: string[] = [];
+  let profile:
+    | {
+        name?: string;
+        endpoint?: string;
+        configurationState?: string;
+        environmentId?: string;
+        credentialRef?: { id?: string };
+      }
+    | undefined;
+  try {
+    const saved = JSON.parse(
+      readFileSync(join(fixtureRoot, 'config', 'profiles.json'), 'utf8'),
+    ) as { profiles?: (typeof profile)[] };
+    profile = saved.profiles?.find((candidate) =>
+      candidate?.credentialRef?.id?.startsWith('host-enrolled:'),
+    );
+    lines.push(
+      profile
+        ? `saved station: ${profile.name} ${profile.configurationState} endpoint=${profile.endpoint} environment=${profile.environmentId ? 'recorded' : 'missing'} credential=host-enrolled`
+        : 'saved station: no host-enrolled entry',
+    );
+  } catch (error) {
+    lines.push(`saved station: unreadable (${String(error)})`);
+  }
+  try {
+    const published = JSON.parse(
+      readFileSync(join(serviceHome, 'runtime', 'host-tls.json'), 'utf8'),
+    ) as { tlsPort?: number };
+    const enrolledPort = profile?.endpoint
+      ? new URL(profile.endpoint).port
+      : 'none';
+    lines.push(
+      `pinned listener: published port ${published.tlsPort}, enrolled port ${enrolledPort}`,
+    );
+  } catch (error) {
+    lines.push(`pinned listener: unpublished (${String(error)})`);
+  }
+  lines.push(`host-enrolled devices: ${devicesInHome().length}`);
+  if (profile?.endpoint) {
+    // The connection probe's first half, through the same native bridge.
+    const handshake = await invoke('station_native_public_handshake', {
+      url: `${profile.endpoint}/.well-known/station/v1`,
+    });
+    if (!handshake.ok) {
+      lines.push(`public handshake: refused ${handshake.reason}`);
+    } else {
+      const response = handshake.value as { status?: number; body?: string };
+      let environment = 'unparsed';
+      try {
+        const body = JSON.parse(response.body ?? '') as {
+          environmentId?: unknown;
+        };
+        environment =
+          body.environmentId === profile.environmentId ? 'matches' : 'differs';
+      } catch {
+        // Recorded as unparsed.
+      }
+      lines.push(
+        `public handshake: HTTP ${response.status}, environment ${environment}`,
+      );
+    }
+  }
+  return lines.join('\n');
+}
+
 let failure: unknown;
 try {
   // The named fixture seam above, applied once the page exists and before
@@ -226,6 +301,10 @@ try {
   // its own probe settles the connection, and Home shows what it read from
   // the Station (the first-run panel the Station's boot answer selects).
   let lastState = '';
+  // Every distinct state the connection control showed, with when, so a
+  // failure says whether it ever connected and then dropped.
+  const states: string[] = [];
+  const started = Date.now();
   try {
     await driver.waitUntil(
       async () => {
@@ -240,6 +319,10 @@ try {
               : 'no connection control';
           }),
         );
+        if (states.at(-1)?.endsWith(lastState) !== true)
+          states.push(
+            `+${Math.round((Date.now() - started) / 1000)}s ${lastState}`,
+          );
         return (
           lastState.includes('app-toolbar__conn--connected') &&
           lastState.endsWith('home=true')
@@ -248,9 +331,12 @@ try {
       { timeout: 90_000, timeoutMsg: 'The connection never settled.' },
     );
   } finally {
+    const diagnostics = await connectionDiagnostics().catch(
+      (error: unknown) => `diagnostics failed: ${String(error)}`,
+    );
     writeFileSync(
       join(root, '.kontourai', 'tauri-shell-e2e', 'local-service-page.txt'),
-      `screen was ${screenState}\n${lastState}\n---\n${String(
+      `screen was ${screenState}\n${lastState}\n---\nstates:\n${states.join('\n')}\n---\n${diagnostics}\n---\n${String(
         await driver.execute(() => document.body.innerText.slice(0, 4000)),
       )}`,
     );

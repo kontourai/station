@@ -515,6 +515,27 @@ locked screen also runs no animation frames, so do not read its screenshots
 as visual evidence unless the screen was unlocked. Terminals, voice and
 uploads are not driven through the running app by this lane.
 
+### The app's own sidecar after the local-host cutover
+
+To watch the app start and keep its own sidecar on a home that took the
+local-host cutover ([design](../design/local-host-trust.md)), run:
+
+```sh
+npm run test:tauri-shell -- --build --lane=native-sidecar-cutover
+```
+
+The lane writes the `pinned-local-host` preview and the server's cutover
+record into an isolated home before the shell starts, so the home has no
+per-boot secret and refuses the local-grant exchanges. It checks that the
+app reaches Home, that the channel's own saved local Station now holds a
+host-enrolled credential under the same name with no second entry, that the
+home records one host-enrolled device and no secret, and that after a
+sidecar restart the saved Station keeps its credential and client id and
+nothing new is enrolled. It writes `sidecar-cutover-first-boot.png`,
+`sidecar-cutover-after-restart.png` and the matching page text under
+`.kontourai/tauri-shell-e2e/`. The same mock credential store and hidden
+window limits as the lane above apply.
+
 ### Relay-management source integration
 
 The Connections [operator panel](../../src-ui/src/views/connections-hub/RelayOperatorPanel.tsx)

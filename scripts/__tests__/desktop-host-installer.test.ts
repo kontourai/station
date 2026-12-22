@@ -267,6 +267,68 @@ describe('desktop managed host', () => {
   });
 });
 
+describe('developer host version (#6025)', () => {
+  // The rolling pointer must never answer a pinned request. Any versioned
+  // release serves this fixture's signed manifest, so a request for another
+  // version meets a real signed release of the wrong version.
+  function pinned(release: string) {
+    const fx = fixture(process.platform, {}, files, release);
+    const rolling = fx.options.download!;
+    fx.options.download = async (url, path, limits) => {
+      expect(url).not.toMatch(/portable-nightly\//);
+      if (
+        /\/releases\/download\/v[^/]+\/station-portable-nightly-manifest\.json$/.test(
+          url,
+        )
+      ) {
+        fx.calls.push(url);
+        return writeFileSync(path, JSON.stringify(fx.pair.host));
+      }
+      return rolling(url, path, limits);
+    };
+    return fx;
+  }
+  const manifest = (release: string) =>
+    `https://github.com/kontourai/station/releases/download/v${release}/station-portable-nightly-manifest.json`;
+
+  test('installs the selected version from its versioned release and rechecks it offline', async () => {
+    const { options, calls } = pinned(version);
+    const selected = { ...options, version };
+    expect(await acquireHost(selected)).toBe(version);
+    expect(calls[0]).toBe(manifest(version));
+    expect(calls).toHaveLength(3);
+    expect(await acquireHost({ ...selected, allowDownload: false })).toBe(
+      version,
+    );
+    expect(calls).toHaveLength(3);
+  });
+
+  test('refuses a signed release that is not the selected version', async () => {
+    const { options, root, calls } = pinned(version);
+    await expect(
+      acquireHost({ ...options, version: '0.7.0-nightly.11' }),
+    ).rejects.toThrow('not the selected version');
+    // Refused on the signed manifest, before the companion or archive.
+    expect(calls).toEqual([manifest('0.7.0-nightly.11')]);
+    expect(existsSync(join(root, 'active'))).toBe(false);
+  });
+
+  test('an installed pin refuses another version offline and never offers an update', async () => {
+    const { options } = pinned(version);
+    expect(await acquireHost({ ...options, version })).toBe(version);
+    await expect(
+      acquireHost({
+        ...options,
+        allowDownload: false,
+        version: '0.7.0-nightly.13',
+      }),
+    ).rejects.toThrow('not the selected version');
+    await expect(
+      prepareHostUpdate({ ...options, version }, { action: 'check' }),
+    ).rejects.toThrow('does not update');
+  });
+});
+
 describe('desktop host updates', () => {
   const next = '0.7.0-nightly.13';
   async function installed(platform = 'win32') {

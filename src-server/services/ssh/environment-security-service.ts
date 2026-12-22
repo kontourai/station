@@ -699,6 +699,8 @@ export class EnvironmentSecurityService {
       activity?: {
         lastSeenFrom?: Exclude<PairedDevice['lastSeenFrom'], null>;
       };
+      /** #6019: the request carried a device proof that held. */
+      deviceProven?: true;
     },
   ): boolean {
     if (this.verifyOperatorCredential(candidate)) return true;
@@ -748,9 +750,17 @@ export class EnvironmentSecurityService {
       // time. They are the desktop operator's authority for this family,
       // unlike ordinary paired devices (even those carrying access:manage).
       // The HTTP scope gate still checks the current grant for each route.
-      if (this.#devicePairingService?.isLocalGrantMintedCredential(candidate)) {
+      // #6019: the enrolled Station app holds that authority only on a
+      // request its device key signed.
+      const pairing = this.#devicePairingService;
+      if (
+        pairing &&
+        (pairing.isLocalGrantMintedCredential(candidate) ||
+          (request.deviceProven === true &&
+            pairing.credentialMintKind(candidate) === 'desktop-host'))
+      ) {
         return request.activity
-          ? this.#devicePairingService.recordCredentialActivity(
+          ? pairing.recordCredentialActivity(
               candidate,
               request.activity.lastSeenFrom,
             )

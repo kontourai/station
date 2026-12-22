@@ -4,6 +4,7 @@ import { DEFAULT_UPDATE_DOWNLOAD_POLICY } from '@kontourai/station-contracts/sys
 import { useSystemStatusForApiBaseQuery } from '@kontourai/station-sdk';
 import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
+import { LocalStationLifetime } from '../../components/host-lifecycle/LocalStationLifetime';
 import { SettingsGlyph } from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { ChangelogPreference } from '../../components/updates/ChangelogPreference';
@@ -89,6 +90,7 @@ export function SystemSection({
           tabIndex={-1}
         >
           <DesktopUpdateCheck title="Desktop app updates" />
+          <LocalStationLifetime variant="settings" />
         </div>
       )}
 

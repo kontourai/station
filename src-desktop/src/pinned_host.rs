@@ -680,6 +680,61 @@ pub(crate) fn enroll(
     input: &EnrollmentInput<'_>,
     sign: &dyn Fn(&[u8]) -> Option<Vec<u8>>,
 ) -> Result<Enrolled, PinnedHostFailure> {
+    let (host, environment_id, completed) = run_enrollment(
+        home,
+        &EnrollmentRequest {
+            client_id: input.client_id,
+            device_name: input.device_name,
+            purpose: input.purpose.label(),
+            device_public_key: input.device_public_key,
+            expected_pin: input.expected_pin,
+        },
+        sign,
+    )?;
+    let text = |pointer: &str| {
+        completed
+            .body
+            .pointer(pointer)
+            .and_then(|value| value.as_str())
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
+    };
+    let (Some(device_id), Some(device_name), Some(credential)) = (
+        text("/device/id"),
+        text("/device/name"),
+        text("/credential"),
+    ) else {
+        return Err(PinnedHostFailure::EnrollmentRefused);
+    };
+    let device_kind = text("/device/kind").unwrap_or_else(|| "device".to_owned());
+    Ok(Enrolled {
+        environment_id,
+        device_id,
+        device_name,
+        device_kind,
+        credential: zeroize::Zeroizing::new(credential),
+        pin: host.pin,
+    })
+}
+
+/// One enrollment exchange, whatever it asks for.
+struct EnrollmentRequest<'a> {
+    client_id: &'a str,
+    device_name: &'a str,
+    /// The purpose label both proofs cover.
+    purpose: &'a str,
+    device_public_key: &'a [u8],
+    expected_pin: Option<&'a str>,
+}
+
+/// Writes a single-use request into the home, proves its nonce twice over
+/// the pinned connection and returns the host's answer to the completion,
+/// which names the Station the request was made to.
+fn run_enrollment(
+    home: &Path,
+    input: &EnrollmentRequest<'_>,
+    sign: &dyn Fn(&[u8]) -> Option<Vec<u8>>,
+) -> Result<(PinnedHost, String, Exchange), PinnedHostFailure> {
     let host = resolve(home, input.expected_pin)?;
     let environment_id = identify(&host)?;
 
@@ -704,7 +759,7 @@ pub(crate) fn enroll(
         id: &id,
         client_id: input.client_id,
         environment_id: &environment_id,
-        purpose: input.purpose.label(),
+        purpose: input.purpose,
         device_key: &device_key,
         device_name: input.device_name,
         pin: &host.pin,
@@ -717,7 +772,7 @@ pub(crate) fn enroll(
             "id": id,
             "clientId": input.client_id,
             "environmentId": environment_id,
-            "purpose": input.purpose.label(),
+            "purpose": input.purpose,
             "deviceKey": device_key,
             "deviceName": input.device_name,
             "mac": mac(nonce.as_ref(), &request_message(&transcript)),
@@ -756,34 +811,154 @@ pub(crate) fn enroll(
     if completed.status != 200 {
         return Err(refusal(&completed));
     }
-    let text = |pointer: &str| {
-        completed
-            .body
-            .pointer(pointer)
-            .and_then(|value| value.as_str())
-            .filter(|value| !value.is_empty())
-            .map(str::to_owned)
-    };
-    let (Some(issued_environment), Some(device_id), Some(device_name), Some(credential)) = (
-        text("/environmentId"),
-        text("/device/id"),
-        text("/device/name"),
-        text("/credential"),
-    ) else {
-        return Err(PinnedHostFailure::EnrollmentRefused);
-    };
-    if issued_environment != environment_id {
+    if completed
+        .body
+        .get("environmentId")
+        .and_then(|value| value.as_str())
+        != Some(environment_id.as_str())
+    {
         return Err(PinnedHostFailure::EnrollmentRefused);
     }
-    let device_kind = text("/device/kind").unwrap_or_else(|| "device".to_owned());
-    Ok(Enrolled {
-        environment_id,
-        device_id,
-        device_name,
-        device_kind,
-        credential: zeroize::Zeroizing::new(credential),
-        pin: host.pin,
-    })
+    Ok((host, environment_id, completed))
+}
+
+/// Where a `desktop-host` credential asks the pinned listener for a
+/// single-use device-proof nonce (POST, empty body).
+pub(crate) const DEVICE_PROOF_NONCE_PATH: &str = "/api/auth/device-proof/nonce";
+/// The request header carrying a device proof.
+pub(crate) const DEVICE_PROOF_HEADER: &str = "station-device-proof";
+const DEVICE_PROOF_DOMAIN: &str = "station-host-device-proof/v1";
+/// The largest request body a device proof may cover.
+pub(crate) const DEVICE_PROOF_MAX_BODY_BYTES: usize = 64 * 1024;
+
+/// What a device proof covers. The byte format matches
+/// `packages/shared/src/host-device-proof.ts`; the two are checked against
+/// the same known answers.
+pub(crate) struct DeviceProofRequest<'a> {
+    /// The identity pin the credential was issued under.
+    pub(crate) pin: &'a str,
+    /// The device id enrollment returned.
+    pub(crate) device_id: &'a str,
+    /// Upper case, as sent.
+    pub(crate) method: &'a str,
+    /// Path and query exactly as sent.
+    pub(crate) target: &'a str,
+    pub(crate) nonce: &'a str,
+    /// The exact body bytes; empty when there is none.
+    pub(crate) body: &'a [u8],
+}
+
+/// The bytes the enrolled device key signs for one privileged request.
+pub(crate) fn device_proof_message(request: &DeviceProofRequest<'_>) -> Vec<u8> {
+    let body_digest = hex(digest::digest(&digest::SHA256, request.body).as_ref());
+    let mut out = Vec::new();
+    for field in [
+        DEVICE_PROOF_DOMAIN,
+        request.pin,
+        request.device_id,
+        request.method,
+        request.target,
+        request.nonce,
+        &body_digest,
+    ] {
+        length_prefixed(&mut out, field);
+    }
+    out
+}
+
+/// The header value for a nonce and the device key's 64-byte `r || s`
+/// signature, or `None` for anything else.
+pub(crate) fn device_proof_header(nonce: &str, signature: &[u8]) -> Option<String> {
+    let nonce_ok = nonce.len() == 43
+        && nonce
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_');
+    (nonce_ok && signature.len() == 64)
+        .then(|| format!("v1.{nonce}.{}", URL_SAFE_NO_PAD.encode(signature)))
+}
+
+/// Which single-use browser sign-in link to ask for. Each has its own slot
+/// on the host, so a link for one never spends an unopened link for the
+/// other (#1259).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum BrowserLink {
+    /// The Station UI, as `station open` gets it.
+    Launcher,
+    /// The API docs launcher page.
+    ApiDocs,
+}
+
+impl BrowserLink {
+    /// The enrollment purpose; it matches `HostEnrollmentPurpose` in
+    /// `packages/shared/src/host-enrollment.ts`.
+    fn purpose(self) -> &'static str {
+        match self {
+            Self::Launcher => "browser",
+            Self::ApiDocs => "api-docs",
+        }
+    }
+}
+
+/// Whether the home has a host identity, so that every request to it,
+/// including a browser link, goes over the pinned listener. Anything at the
+/// identity path counts: a link or an unreadable entry is refused when it is
+/// read, not taken for a home that predates the listener.
+pub(crate) fn has_identity(home: &Path) -> bool {
+    match std::fs::symlink_metadata(identity_certificate_path(home)) {
+        Ok(_) => true,
+        Err(error) => !matches!(
+            error.kind(),
+            std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+        ),
+    }
+}
+
+/// Asks the Station serving `home` for a single-use browser sign-in link,
+/// with the same proof of access to the home as enrollment. The host issues
+/// no credential for it: the browser redeems the token for a session of its
+/// own on the ordinary sign-in route. A refusal is returned as it is and is
+/// never retried another way.
+pub(crate) fn request_browser_sign_in(
+    home: &Path,
+    link: BrowserLink,
+    device_name: &str,
+) -> Result<zeroize::Zeroizing<String>, PinnedHostFailure> {
+    use ring::signature::{EcdsaKeyPair, KeyPair, ECDSA_P256_SHA256_FIXED_SIGNING};
+    // Nothing is recorded for this request, so nothing needs to recognize it
+    // again: a fresh client id and key each time, kept nowhere.
+    let random = ring::rand::SystemRandom::new();
+    let pkcs8 = EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_FIXED_SIGNING, &random)
+        .map_err(|_| PinnedHostFailure::EnrollmentRefused)?;
+    let key = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_FIXED_SIGNING, pkcs8.as_ref(), &random)
+        .map_err(|_| PinnedHostFailure::EnrollmentRefused)?;
+    let client_id = uuid::Uuid::new_v4().to_string();
+    let (_, _, completed) = run_enrollment(
+        home,
+        &EnrollmentRequest {
+            client_id: &client_id,
+            device_name,
+            purpose: link.purpose(),
+            device_public_key: key.public_key().as_ref(),
+            expected_pin: None,
+        },
+        &|message| {
+            key.sign(&random, message)
+                .ok()
+                .map(|signature| signature.as_ref().to_vec())
+        },
+    )?;
+    let token = completed
+        .body
+        .get("token")
+        .and_then(|value| value.as_str())
+        .filter(|token| {
+            token.len() == 43
+                && token
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+        })
+        .ok_or(PinnedHostFailure::EnrollmentRefused)?;
+    Ok(zeroize::Zeroizing::new(token.to_owned()))
 }
 
 #[cfg(test)]
@@ -849,6 +1024,46 @@ CMzGqbxYvNv7
             mac(&nonce, &complete),
             "A8NKs5RNuspopjzt8LHCDo9EmoLY1kyfa5ggQlrSf58"
         );
+    }
+
+    /// The same inputs and answers as `hostDeviceProofMessage` in
+    /// `packages/shared/src/host-device-proof.ts`.
+    #[test]
+    fn device_proof_known_answers() {
+        let pin = "p".repeat(43);
+        let nonce = "n".repeat(43);
+        let with_body = device_proof_message(&DeviceProofRequest {
+            pin: &pin,
+            device_id: "0f8fad5b-d9cb-469f-a165-70867728950e",
+            method: "DELETE",
+            target: "/api/pairing/requests/req%201?x=1",
+            nonce: &nonce,
+            body: "{\"a\":\"é\"}".as_bytes(),
+        });
+        assert_eq!(with_body.len(), 281);
+        assert_eq!(
+            hex(digest::digest(&digest::SHA256, &with_body).as_ref()),
+            "a4475162eca2f6c36035e9470f2035ad7a7785dd356d3f20b4265218af97ea66"
+        );
+        let empty = device_proof_message(&DeviceProofRequest {
+            pin: &pin,
+            device_id: "d",
+            method: "GET",
+            target: "/api/pairing/requests",
+            nonce: &nonce,
+            body: &[],
+        });
+        assert_eq!(empty.len(), 231);
+        assert_eq!(
+            hex(digest::digest(&digest::SHA256, &empty).as_ref()),
+            "f7970b3775cb07554a4cd4de7266fd2a56a02fbc2f8a1f089ce3f1d03ffc0fdd"
+        );
+        assert_eq!(
+            device_proof_header(&nonce, &[0u8; 64]).unwrap(),
+            format!("v1.{nonce}.{}", "A".repeat(86))
+        );
+        assert!(device_proof_header(&nonce, &[0u8; 63]).is_none());
+        assert!(device_proof_header("short", &[0u8; 64]).is_none());
     }
 
     #[test]
@@ -1060,11 +1275,11 @@ CMzGqbxYvNv7
             )
         }
 
-        fn public(&self) -> Vec<u8> {
+        pub(crate) fn public(&self) -> Vec<u8> {
             self.0.public_key().as_ref().to_vec()
         }
 
-        fn sign(&self, message: &[u8]) -> Option<Vec<u8>> {
+        pub(crate) fn sign(&self, message: &[u8]) -> Option<Vec<u8>> {
             self.0
                 .sign(&ring::rand::SystemRandom::new(), message)
                 .ok()
@@ -1144,7 +1359,9 @@ CMzGqbxYvNv7
         assert_eq!(status, 200);
         assert_eq!(body["mintKind"], "desktop-host");
         assert_eq!(body["locality"], "home-possession");
-        assert_eq!(body["mayApprove"], true);
+        // Without a device proof the bearer may not decide for the person;
+        // with one it may (`local_access_watch`'s signed review tests).
+        assert_eq!(body["mayApprove"], false);
 
         // The same bearer, replayed to the genuine Station's plain listener.
         let plain = ureq::Agent::new_with_config(
@@ -1191,6 +1408,113 @@ CMzGqbxYvNv7
         assert_eq!(
             enroll_app(home.path(), &client_id, &key).err(),
             Some(PinnedHostFailure::Unreachable)
+        );
+    }
+
+    /// A browser on the Station's own origin redeeming a sign-in link on the
+    /// ordinary sign-in route of the plain listener.
+    pub(crate) fn redeem_browser_link(station: &Station, token: &str) -> u16 {
+        ureq::Agent::new_with_config(
+            ureq::Agent::config_builder()
+                .http_status_as_error(false)
+                .build(),
+        )
+        .post(format!(
+            "{}/.well-known/station/v1/pairing/ui-bootstrap",
+            station.plain
+        ))
+        .header("content-type", "application/json")
+        .header("origin", &station.plain)
+        .header("sec-fetch-site", "same-origin")
+        .send(serde_json::json!({ "token": token }).to_string())
+        .unwrap()
+        .status()
+        .as_u16()
+    }
+
+    #[test]
+    fn browser_links_come_from_the_real_host_in_separate_single_use_slots_and_issue_no_credential()
+    {
+        let home = station_home();
+        assert!(!has_identity(home.path()), "a home that predates the key");
+        let mut station = Station::start(home.path());
+        assert!(has_identity(home.path()));
+
+        let launcher =
+            request_browser_sign_in(home.path(), BrowserLink::Launcher, "Station app").unwrap();
+        let api_docs =
+            request_browser_sign_in(home.path(), BrowserLink::ApiDocs, "Station app").unwrap();
+        assert_ne!(launcher.as_str(), api_docs.as_str());
+        // Minting recorded no device and issued no credential.
+        let devices = station.command("devices");
+        assert_eq!(devices["devices"].as_array().unwrap().len(), 0);
+        assert_eq!(devices["issued"].as_array().unwrap().len(), 0);
+        // Minting the API docs link left the launcher's unspent (#1259), and
+        // each is redeemed once on the ordinary sign-in route.
+        for token in [&launcher, &api_docs] {
+            assert_eq!(redeem_browser_link(&station, token), 200);
+            assert_eq!(redeem_browser_link(&station, token), 403);
+        }
+        // A fresh link for a slot replaces only that slot's unspent link.
+        let stale =
+            request_browser_sign_in(home.path(), BrowserLink::ApiDocs, "Station app").unwrap();
+        let launcher =
+            request_browser_sign_in(home.path(), BrowserLink::Launcher, "Station app").unwrap();
+        let fresh =
+            request_browser_sign_in(home.path(), BrowserLink::ApiDocs, "Station app").unwrap();
+        assert_eq!(redeem_browser_link(&station, &stale), 403);
+        assert_eq!(redeem_browser_link(&station, &fresh), 200);
+        assert_eq!(redeem_browser_link(&station, &launcher), 200);
+
+        // Redemption gave the browser sessions of its own; no host
+        // credential was issued for any link, and no request file is left.
+        let devices = station.command("devices");
+        assert_eq!(devices["issued"].as_array().unwrap().len(), 0);
+        assert_eq!(
+            std::fs::read_dir(requests_directory(home.path()))
+                .unwrap()
+                .count(),
+            0
+        );
+
+        // With the preview off the link is refused, as the state it is.
+        station.command("preview-off");
+        assert_eq!(
+            request_browser_sign_in(home.path(), BrowserLink::ApiDocs, "Station app").err(),
+            Some(PinnedHostFailure::Unreachable)
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_browser_link_is_never_asked_of_another_stations_key_on_the_published_port() {
+        let home = station_home();
+        let station = Station::start(home.path());
+        let published = std::fs::read_to_string(endpoint_path(home.path())).unwrap();
+        station.stop();
+
+        let other_home = station_home();
+        let mut impostor = Station::start(other_home.path());
+        let impostor_port = resolve(other_home.path(), None).unwrap().tls_port;
+        // The home now names the impostor's port, as a stale hint would.
+        let mut endpoint: serde_json::Value = serde_json::from_str(&published).unwrap();
+        endpoint["tlsPort"] = impostor_port.into();
+        write_private(&endpoint_path(home.path()), &endpoint.to_string());
+
+        for link in [BrowserLink::Launcher, BrowserLink::ApiDocs] {
+            assert_eq!(
+                request_browser_sign_in(home.path(), link, "Station app").err(),
+                Some(PinnedHostFailure::IdentityMismatch)
+            );
+        }
+        let devices = impostor.command("devices");
+        assert_eq!(devices["issued"].as_array().unwrap().len(), 0);
+        // The handshake failed before any request file was written.
+        assert_eq!(
+            std::fs::read_dir(requests_directory(home.path()))
+                .unwrap()
+                .count(),
+            0
         );
     }
 

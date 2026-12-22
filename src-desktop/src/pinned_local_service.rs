@@ -385,7 +385,7 @@ pub(crate) fn client_id_for(installation_id: &str, device_public_key: &[u8]) -> 
 }
 
 #[cfg(not(mobile))]
-fn local_home(app: &tauri::AppHandle) -> Result<LocalHome, NotOffered> {
+pub(crate) fn local_home(app: &tauri::AppHandle) -> Result<LocalHome, NotOffered> {
     use tauri::Manager;
     if cfg!(feature = "remote-client") {
         return Err(NotOffered::NoService);
@@ -471,37 +471,123 @@ fn connect_blocking(
     authority: crate::NativeProfileAuthority,
     pending: crate::NativePendingPairingCredentials,
 ) -> Result<String, NativeCommandError> {
-    use tauri::Manager;
     let local = local_home(&app).map_err(command_error)?;
     let (host, environment_id) = assess_local(&local).map_err(command_error)?;
-    let custody = NativeDeviceCustodyOwner::for_app(&app).map_err(NativeCommandError::from)?;
-    let store = crate::parse_station_profile_store(&crate::read_station_profile_contents(&app)?)?;
-    if let Some(profile) = enrolled_profile_for(
-        &store,
-        &host.pin,
+    connect_with(
+        &app,
+        &authority,
+        &pending,
         &local.home,
-        host_binding_reader(&custody),
-    ) {
+        &host,
+        &environment_id,
+    )
+}
+
+/// Connects to the Station serving `home`, whose key `host` names and whose
+/// handshake over a connection pinned to it named `environment_id`. Selects
+/// the saved Station already enrolled with it, or enrolls once and saves
+/// one. Only a person's action reaches this.
+#[cfg(not(mobile))]
+pub(crate) fn connect_with(
+    app: &tauri::AppHandle,
+    authority: &crate::NativeProfileAuthority,
+    pending: &crate::NativePendingPairingCredentials,
+    home: &Path,
+    host: &PinnedHost,
+    environment_id: &str,
+) -> Result<String, NativeCommandError> {
+    let custody = NativeDeviceCustodyOwner::for_app(app).map_err(NativeCommandError::from)?;
+    let store = crate::parse_station_profile_store(&crate::read_station_profile_contents(app)?)?;
+    if let Some(profile) =
+        enrolled_profile_for(&store, &host.pin, home, host_binding_reader(&custody))
+    {
         let name = profile.name.clone();
-        crate::station_profile_authorize_active_internal(&app, &authority, &name)?;
+        crate::station_profile_authorize_active_internal(app, authority, &name)?;
         return Ok(name);
     }
 
-    let identifier = app.config().identifier.clone();
-    let channel = crate::native_app_channel(&identifier, cfg!(debug_assertions));
-    let config_dir = app
-        .path()
-        .app_config_dir()
-        .map_err(|_| "Station could not find its configuration directory".to_string())?;
-    let installation_id = crate::desktop_installation::read_or_create(&config_dir)?;
-    let key_owner = EnrollmentKeyOwner::new(&identifier, channel, &installation_id, &local.home)
-        .map_err(NativeCommandError::from)?;
-    let vault = enrollment_key_vault();
+    let enrollment = enroll_with(app, home, host, environment_id)?;
+    let reference = NativeCredentialReference {
+        kind: "station-bearer".to_string(),
+        id: format!("{REFERENCE_PREFIX}{}", uuid::Uuid::new_v4()),
+    };
+    let handle = stage_pending(pending, &enrollment, &reference)?;
+    let name = unused_profile_name(&store);
+    let profile = enrolled_profile(
+        &name,
+        &enrollment.origin,
+        &reference,
+        &enrollment.enrolled.environment_id,
+        &enrollment.client_instance_id,
+        crate::now_millis_f64()?,
+    );
+    publish_enrolled_profile(
+        authority,
+        pending,
+        &store,
+        profile,
+        &handle,
+        &EnrollmentStore {
+            read: &|| {
+                crate::parse_station_profile_store(&crate::read_station_profile_contents(app)?)
+            },
+            write: &|contents, expected, pairing| {
+                crate::station_profile_store_write_internal(
+                    app, authority, pending, contents, expected, pairing,
+                )
+            },
+            commit: &|handle| {
+                crate::credential_vault_commit_pairing_internal(app, authority, pending, handle)
+            },
+        },
+    )?;
+    crate::station_profile_authorize_active_internal(app, authority, &name)?;
+    Ok(name)
+}
+
+/// What one enrollment issued, with what saving it needs.
+#[cfg(not(mobile))]
+pub(crate) struct HostEnrollment {
+    pub(crate) enrolled: pinned_host::Enrolled,
+    pub(crate) client_instance_id: String,
+    pub(crate) home: PathBuf,
+    /// The origin at enrollment names this Station to the renderer. The
+    /// broker sends to wherever the home publishes the key now.
+    pub(crate) origin: String,
+}
+
+impl HostEnrollment {
+    /// Names an existing saved Station by the origin its entry already has:
+    /// the owned local Station's plain `http://127.0.0.1:<port>`, or the
+    /// origin a reconnected Station first enrolled under. The saved-Station
+    /// writer matches the pending pairing against the entry's endpoint, and
+    /// the broker sends every request to the key's current origin anyway,
+    /// so the listener's present port would only make the two disagree.
+    ///
+    /// `origin` is the saved entry's exact endpoint origin, checked before
+    /// enrolling so that nothing can fail between enrolling and saving here.
+    pub(crate) fn for_saved_origin(mut self, origin: String) -> Self {
+        self.origin = origin;
+        self
+    }
+}
+
+/// Enrolls with this install's key for `home`, under `host`'s pin. The same
+/// key keeps the same client id, so enrolling again replaces the host's
+/// earlier record for this install instead of adding one.
+#[cfg(not(mobile))]
+pub(crate) fn enroll_with(
+    app: &tauri::AppHandle,
+    home: &Path,
+    host: &PinnedHost,
+    environment_id: &str,
+) -> Result<HostEnrollment, NativeCommandError> {
+    let (vault, key_owner, installation_id) = enrollment_key(app, home)?;
     let device_public_key = enrollment_public_point(&vault, &key_owner)?;
     let client_instance_id = client_id_for(&installation_id, &device_public_key);
     let device_name = enrollment_device_name(&crate::local_device_name());
     let enrolled = pinned_host::enroll(
-        &local.home,
+        home,
         &pinned_host::EnrollmentInput {
             client_id: &client_instance_id,
             device_name: &device_name,
@@ -513,84 +599,88 @@ fn connect_blocking(
     )
     .map_err(|failure| command_error(NotOffered::Host(failure)))?;
     if enrolled.environment_id != environment_id
+        || enrolled.pin != host.pin
         || !matches!(enrolled.device_kind.as_str(), "device" | "delegation")
     {
         return Err(command_error(NotOffered::Host(
             PinnedHostFailure::EnrollmentRefused,
         )));
     }
+    Ok(HostEnrollment {
+        enrolled,
+        client_instance_id,
+        home: home.to_path_buf(),
+        origin: host.origin(),
+    })
+}
 
-    let reference = NativeCredentialReference {
-        kind: "station-bearer".to_string(),
-        id: format!("{REFERENCE_PREFIX}{}", uuid::Uuid::new_v4()),
-    };
-    // The origin at enrollment names this Station to the renderer. The
-    // broker sends to wherever the home publishes the key now.
-    let origin = host.origin();
+/// This install's enrollment key for `home`, and the install id it belongs
+/// to. The key signs enrollment and the device proofs of later requests.
+#[cfg(not(mobile))]
+pub(crate) fn enrollment_key(
+    app: &tauri::AppHandle,
+    home: &Path,
+) -> Result<
+    (
+        ProofKeyVaultCore<KeyringSecretBackend>,
+        EnrollmentKeyOwner,
+        String,
+    ),
+    NativeCommandError,
+> {
+    use tauri::Manager;
+    let identifier = app.config().identifier.clone();
+    let channel = crate::native_app_channel(&identifier, cfg!(debug_assertions));
+    let config_dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|_| "Station could not find its configuration directory".to_string())?;
+    let installation_id = crate::desktop_installation::read_or_create(&config_dir)?;
+    let key_owner = EnrollmentKeyOwner::new(&identifier, channel, &installation_id, home)
+        .map_err(NativeCommandError::from)?;
+    Ok((enrollment_key_vault(), key_owner, installation_id))
+}
+
+/// Holds an enrolled credential as a pending pairing under `reference`,
+/// with its host binding, until the saved-Station commit takes it.
+#[cfg(not(mobile))]
+pub(crate) fn stage_pending(
+    pending: &crate::NativePendingPairingCredentials,
+    enrollment: &HostEnrollment,
+    reference: &NativeCredentialReference,
+) -> Result<String, NativeCommandError> {
     let handle = uuid::Uuid::new_v4().to_string();
-    {
-        let mut pending_map = pending
-            .0
-            .lock()
-            .map_err(|_| "native pairing credential state unavailable".to_string())?;
-        let now = std::time::SystemTime::now();
-        pending_map.retain(|_, entry| entry.expires_at > now);
-        if pending_map.len() >= 128 {
-            return Err("native pairing credential capacity reached"
-                .to_string()
-                .into());
-        }
-        pending_map.insert(
-            handle.clone(),
-            crate::PendingPairingCredential {
-                credential: enrolled.credential.to_string(),
-                reference: reference.clone(),
-                exact_origin: origin.clone(),
-                environment_id: enrolled.environment_id.clone(),
-                client_instance_id: client_instance_id.clone(),
-                device_id: enrolled.device_id.clone(),
-                device_kind: enrolled.device_kind.clone(),
-                host_binding: Some(HostBinding {
-                    pin: enrolled.pin.clone(),
-                    home: local.home.clone(),
-                }),
-                expires_at: now + std::time::Duration::from_secs(120),
-                phase: crate::NativePairingPhase::AwaitingRequiresAuth,
-            },
-        );
+    let mut pending_map = pending
+        .0
+        .lock()
+        .map_err(|_| "native pairing credential state unavailable".to_string())?;
+    let now = std::time::SystemTime::now();
+    pending_map.retain(|_, entry| entry.expires_at > now);
+    if pending_map.len() >= 128 {
+        return Err("native pairing credential capacity reached"
+            .to_string()
+            .into());
     }
-
-    let name = unused_profile_name(&store);
-    let profile = enrolled_profile(
-        &name,
-        &origin,
-        &reference,
-        &enrolled.environment_id,
-        &client_instance_id,
-        crate::now_millis_f64()?,
-    );
-    publish_enrolled_profile(
-        &authority,
-        &pending,
-        &store,
-        profile,
-        &handle,
-        &EnrollmentStore {
-            read: &|| {
-                crate::parse_station_profile_store(&crate::read_station_profile_contents(&app)?)
-            },
-            write: &|contents, expected, pairing| {
-                crate::station_profile_store_write_internal(
-                    &app, &authority, &pending, contents, expected, pairing,
-                )
-            },
-            commit: &|handle| {
-                crate::credential_vault_commit_pairing_internal(&app, &authority, &pending, handle)
-            },
+    let enrolled = &enrollment.enrolled;
+    pending_map.insert(
+        handle.clone(),
+        crate::PendingPairingCredential {
+            credential: enrolled.credential.to_string(),
+            reference: reference.clone(),
+            exact_origin: enrollment.origin.clone(),
+            environment_id: enrolled.environment_id.clone(),
+            client_instance_id: enrollment.client_instance_id.clone(),
+            device_id: enrolled.device_id.clone(),
+            device_kind: enrolled.device_kind.clone(),
+            host_binding: Some(HostBinding {
+                pin: enrolled.pin.clone(),
+                home: enrollment.home.clone(),
+            }),
+            expires_at: now + std::time::Duration::from_secs(120),
+            phase: crate::NativePairingPhase::AwaitingRequiresAuth,
         },
-    )?;
-    crate::station_profile_authorize_active_internal(&app, &authority, &name)?;
-    Ok(name)
+    );
+    Ok(handle)
 }
 
 /// The saved-Station operations a connect uses, so a test can run them

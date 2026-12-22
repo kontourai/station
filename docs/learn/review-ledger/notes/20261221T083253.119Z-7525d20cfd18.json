@@ -1,0 +1,17 @@
+{
+  "revision": "6dd57af9b6206c87fd98af08315acc98f700ec75",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Confirmed the Windows desktop compile also runs when its embedded CLI registration source changes. The complete Git range, fail-closed classification, dependency and CodeQL decisions remain the same. The classifier and its tree inventory passed 199 tests.","inputs":["scripts/classify-ci-change.mjs"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"Confirmed the Windows desktop compile also runs when its embedded CLI registration source changes. The complete Git range, fail-closed classification, dependency and CodeQL decisions remain the same. The classifier and its tree inventory passed 199 tests.","inputs":["scripts/classify-ci-change.mjs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed desktop startup readiness, the recovery flow and its module map entry. The failed save message now names the local Station. It still directs the operator to relaunch, with the same admission, retry and recovery behavior.","inputs":["src-ui/src/platform/native/bundledLocalProfileBootstrap.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Reviewed desktop startup readiness, the recovery flow and its module map entry. The failed save message now names the local Station. It still directs the operator to relaunch, with the same admission, retry and recovery behavior.","inputs":["src-ui/src/platform/native/bundledLocalProfileBootstrap.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Reviewed desktop startup readiness, the recovery flow and its module map entry. The failed save message now names the local Station. It still directs the operator to relaunch, with the same admission, retry and recovery behavior.","inputs":["src-ui/src/platform/native/bundledLocalProfileBootstrap.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"The failed-save test still checks the relaunch instruction after the same storage refusal. The wording now identifies the local Station and leaves the native recovery steps intact.","inputs":["src-ui/src/platform/native/__tests__/bundledLocalProfileBootstrap.test.ts"]}
+  ]
+}

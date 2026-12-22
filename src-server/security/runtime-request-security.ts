@@ -17,6 +17,7 @@ import type { DeploymentAuthenticationService } from '../services/identity/deplo
 import { isOperatorSessionRead } from '../services/identity/operator-sessions.js';
 import type { Logger } from '../utils/logger.js';
 import type { ClientProtocolPolicy } from './client-protocol-admission.js';
+import { isHostDeviceProven } from './host-device-proof.js';
 import {
   type HostEnrolledMintKind,
   runAsRequest,
@@ -431,8 +432,21 @@ export interface RuntimeHttpSecurityOptions {
       path: string;
       tenant?: TenantRequestContext;
       activity?: RuntimeCredentialActivityContext;
+      /**
+       * #6019: the request carried a device proof that held for this
+       * credential ({@link RuntimeHttpSecurityOptions.verifyHostDeviceProof}).
+       */
+      deviceProven?: true;
     },
   ) => boolean | Promise<boolean>;
+  /**
+   * #6019: whether a device proof holds for a host-enrolled credential on
+   * this request. Absent, every proof is refused.
+   */
+  verifyHostDeviceProof?: (
+    credential: string,
+    proof: import('./host-device-proof.js').HostDeviceProofInput,
+  ) => boolean;
   /**
    * Whether `credential` is a live Station credential, independent of route
    * admission. Production `verifyCredential` is admission
@@ -851,8 +865,17 @@ export function bindRuntimeLocalOperator(
   // their credentials exist in, or are reachable from, JS contexts where
   // same-origin plugin code runs, so they must not be able to APPROVE.
   // #6019: `desktop-host` proves the same thing over the pinned listener, to
-  // a client no browser context can reach. `cli-host` never approves.
-  if (local && principal && isDesktopOperatorMintKind(principal.mintKind)) {
+  // a client no browser context can reach, on a request carrying a device
+  // proof. `cli-host` never approves.
+  if (
+    local &&
+    principal &&
+    isDesktopOperatorMintKind(principal.mintKind) &&
+    // #6019: the enrolled Station app decides only on a request its device
+    // key signed; the bearer alone is a local operator that may not.
+    (principal.mintKind !== 'desktop-host' ||
+      isHostDeviceProven(request, principal.credential))
+  ) {
     boundDesktopApprovals.set(request, {
       credential: principal.credential,
       mintKind: principal.mintKind,
@@ -1508,7 +1531,7 @@ export interface CurrentRuntimeRequestPrincipalSecurity {
   verifyOperatorCredential?(credential: string): boolean;
   authorizeCredential(
     credential: string,
-    request: { method: string; path: string },
+    request: { method: string; path: string; deviceProven?: true },
   ): boolean;
   resolveGrantedScope(credential: string): string | undefined;
   /** Live owner standing; absent means none (fail closed). */
@@ -1564,7 +1587,15 @@ function principalMayAccessHttpRoute(
     );
   const { path } = route;
   const method = route.method;
-  if (!security.authorizeCredential(principal.credential, { method, path })) {
+  // #6019: a request whose device proof held keeps that standing on recheck.
+  const deviceProven = isHostDeviceProven(request, principal.credential);
+  if (
+    !security.authorizeCredential(principal.credential, {
+      method,
+      path,
+      ...(deviceProven ? { deviceProven: true as const } : {}),
+    })
+  ) {
     return false;
   }
   // Match ingress exactly: an unmapped capability or a no-longer-granted

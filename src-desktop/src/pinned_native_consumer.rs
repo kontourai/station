@@ -189,39 +189,46 @@ pub(crate) fn for_origin(
     })
 }
 
+/// Whether a reader of the Station this app runs may use the active
+/// Station's credential. An ordinary credential must be the one authorized
+/// for the local server's own origin, as before. A host-enrolled one counts
+/// as this app's Station only when its binding names the desktop runtime's
+/// home, whether its saved Station names the local plain origin (the
+/// channel's own local Station after the cutover) or the origin it enrolled
+/// under; its reads go to the pinned listener either way.
+pub(crate) fn local_station_admits(
+    active_is_local_origin: bool,
+    binding: Option<&HostBinding>,
+    is_local: impl FnOnce(&HostBinding) -> bool,
+) -> Result<(), ConsumerRefusal> {
+    match binding {
+        None if active_is_local_origin => Ok(()),
+        None => Err(ConsumerRefusal::NotAuthorized),
+        Some(binding) if is_local(binding) => Ok(()),
+        Some(_) => Err(ConsumerRefusal::NotLocal),
+    }
+}
+
 /// The credential for a reader of the Station this app runs, whose plain
-/// origin is `local_origin`. An ordinary credential must be authorized for
-/// that origin, as before. A host-enrolled active Station is this app's
-/// Station only when its binding names the desktop runtime's home; its
-/// reads then go to the pinned listener, never to `local_origin`.
+/// origin is `local_origin` (see [`local_station_admits`]).
 pub(crate) fn for_local_station(
     app: &tauri::AppHandle,
     local_origin: &str,
 ) -> Result<ConsumerCredential, ConsumerRefusal> {
     use tauri::Manager;
     let active = crate::native_active_station_origin(app).ok_or(ConsumerRefusal::NotAuthorized)?;
-    if active == local_origin {
-        let consumer = for_origin(app, local_origin)?;
-        // A host-enrolled credential is never authorized for a plain origin;
-        // refuse rather than trust that.
-        return if consumer.binding.is_some() {
-            Err(ConsumerRefusal::NotAuthorized)
-        } else {
-            Ok(consumer)
-        };
-    }
     let consumer = for_origin(app, &active)?;
-    let binding = consumer
-        .binding
-        .as_ref()
-        .ok_or(ConsumerRefusal::NotAuthorized)?;
-    let state = app
-        .try_state::<crate::DesktopServerState>()
-        .ok_or(ConsumerRefusal::NotLocal)?;
-    let launch = &state.supervisor.context.launch;
-    if !binding_is_local(binding, &launch.station_home, &launch.station_root) {
-        return Err(ConsumerRefusal::NotLocal);
-    }
+    local_station_admits(
+        active == local_origin,
+        consumer.binding.as_ref(),
+        |binding| {
+            app.try_state::<crate::DesktopServerState>()
+                .is_some_and(|state| {
+                    let launch = &state.supervisor.context.launch;
+                    binding_is_local(binding, &launch.station_home, &launch.station_root)
+                })
+        },
+    )?;
     Ok(consumer)
 }
 
@@ -566,5 +573,35 @@ pub(crate) mod tests {
         std::fs::create_dir_all(&station_root).unwrap();
         assert!(binding_is_local(&binding(&home), &home, &station_root));
         assert!(!binding_is_local(&binding(&other), &home, &station_root));
+    }
+
+    #[test]
+    fn the_local_station_is_the_local_origin_or_a_binding_to_this_home() {
+        let binding = HostBinding {
+            pin: "p".repeat(43),
+            home: std::path::PathBuf::from("/home"),
+        };
+        // An ordinary credential, only for the local origin itself.
+        assert_eq!(local_station_admits(true, None, |_| unreachable!()), Ok(()));
+        assert_eq!(
+            local_station_admits(false, None, |_| unreachable!()),
+            Err(ConsumerRefusal::NotAuthorized)
+        );
+        // A host-enrolled credential at the local plain origin: the owned
+        // local Station after the cutover. Its binding must name this home.
+        assert_eq!(local_station_admits(true, Some(&binding), |_| true), Ok(()));
+        assert_eq!(
+            local_station_admits(true, Some(&binding), |_| false),
+            Err(ConsumerRefusal::NotLocal)
+        );
+        // At its enrolled origin, the same rule.
+        assert_eq!(
+            local_station_admits(false, Some(&binding), |_| true),
+            Ok(())
+        );
+        assert_eq!(
+            local_station_admits(false, Some(&binding), |_| false),
+            Err(ConsumerRefusal::NotLocal)
+        );
     }
 }

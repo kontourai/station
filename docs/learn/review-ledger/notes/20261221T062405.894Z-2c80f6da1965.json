@@ -1,0 +1,11 @@
+{
+  "revision": "68a304df6a8a1db06a99f5458c52150b70ad97ad",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the resource rules in the testing guide and scripts instructions. The service ownership test starts a real child and now uses the existing process-heavy group. Worker counts, fixture cleanup requirements and checks remain unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the resource rules in the testing guide and scripts instructions. The service ownership test starts a real child and now uses the existing process-heavy group. Worker counts, fixture cleanup requirements and checks remain unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"Checked the resource rules in the testing guide and scripts instructions. The service ownership test starts a real child and now uses the existing process-heavy group. Worker counts, fixture cleanup requirements and checks remain unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

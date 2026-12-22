@@ -345,10 +345,21 @@ fn build_tray_menu<R: Runtime>(
         true,
         None::<&str>,
     )?;
-    let menu = MenuBuilder::new(app)
-        .item(&status)
-        .separator()
-        .item(&open_ui);
+    let menu = MenuBuilder::new(app).item(&status);
+    // A developer-selected host is always labelled, an unverified local
+    // checkout most of all (#6025). The normal path adds nothing.
+    #[cfg(feature = "managed-host")]
+    let menu = match crate::developer_host::tray_label(app) {
+        Some(label) => menu.item(&MenuItem::with_id(
+            app,
+            "tray-developer-host",
+            label,
+            false,
+            None::<&str>,
+        )?),
+        None => menu,
+    };
+    let menu = menu.separator().item(&open_ui);
     let menu = if client_only {
         #[cfg(feature = "managed-host")]
         let menu = menu.item(&MenuItem::with_id(
@@ -410,6 +421,10 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
         build_text,
         crate::desktop_client_only(app),
     )?);
+    // L6 (#6022): the local Station's status line and Stop Station, only for
+    // a verified local host with the background preview on.
+    #[cfg(feature = "managed-host")]
+    crate::host_lifecycle::app::attach_tray_rows(app, &menu.root)?;
     let icon = tray_icon(icon_bytes)?;
     let builder = TrayIconBuilder::with_id("station-service-tray");
     #[cfg(target_os = "linux")]
@@ -455,11 +470,13 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
                 kick(app);
             }
             "tray-service-action" => request_server_control(app),
+            #[cfg(feature = "managed-host")]
+            crate::host_lifecycle::app::TRAY_STOP_ID => crate::host_lifecycle::app::tray_stop(app),
             "tray-quit" => {
                 // The durable per-user service intentionally outlives Desktop.
                 // A desktop-owned sidecar does not: its teardown is idempotent
                 // and deliberately has no service-control path.
-                let _ = crate::desktop_companion::request_quit_or_dialog(app);
+                let _ = crate::desktop_companion::request_quit_with_notice(app);
             }
             _ => {}
         })
@@ -1944,6 +1961,23 @@ fn read_bounded(reader: impl Read, max: usize) -> Result<String, String> {
 }
 
 fn mint_api_docs_capability(api_origin: &str, base_dir: &Path) -> Result<String, String> {
+    // #6019: a home with a host identity mints only over its pinned
+    // listener, into the API docs slot of its own. A refusal there is final;
+    // the launcher page then says that sign-in did not complete.
+    if crate::pinned_host::has_identity(base_dir) {
+        return crate::pinned_host::request_browser_sign_in(
+            base_dir,
+            crate::pinned_host::BrowserLink::ApiDocs,
+            "Station app",
+        )
+        .map(|token| token.as_str().to_owned())
+        .map_err(|failure| {
+            format!(
+                "Station's private connection refused the API docs capability ({})",
+                failure.code()
+            )
+        });
+    }
     let secret_path = base_dir.join("runtime").join("local-grant.secret");
     let secret = crate::service_state::read_owner_only_file(&secret_path, "local grant secret")
         .map_err(|error| format!("read Station local grant secret: {error}"))?
@@ -2282,6 +2316,9 @@ fn update_once(app: &AppHandle) -> ServiceHealth {
             });
     crate::local_access_watch::refresh(app.clone(), access_target);
     let health = context.snapshot.health;
+    // On this poll thread: the server's running-turn count for L6's rows.
+    #[cfg(feature = "managed-host")]
+    crate::host_lifecycle::app::refresh_tray_rows(app, matches!(health, ServiceHealth::Running));
     let snapshot = context.snapshot.clone();
     let main_window_available = app.get_webview_window("main").is_some();
     let main_window_ready = crate::main_window_activation_available(app);
@@ -3736,6 +3773,61 @@ mod tests {
         );
         assert!(station_api_docs_url("https://example.com").is_err());
         assert!(station_api_docs_url("http://127.0.0.1:3141/other").is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn api_docs_capability_for_an_identified_home_comes_only_from_its_pinned_listener() {
+        use crate::local_access_watch::browser_tests::{write_secret, PlainMint};
+        use crate::pinned_host::tests::{redeem_browser_link, station_home, Station};
+        let home = station_home();
+        let mut station = Station::start(home.path());
+        // The per-boot secret is present and a plain mint answers, so a
+        // fallback would succeed and be counted.
+        write_secret(home.path());
+        let mint = PlainMint::start();
+        let plain_origin = mint.origin.clone();
+
+        let launcher = crate::pinned_host::request_browser_sign_in(
+            home.path(),
+            crate::pinned_host::BrowserLink::Launcher,
+            "Station app",
+        )
+        .unwrap();
+        let capability = mint_api_docs_capability(&plain_origin, home.path()).unwrap();
+        let launch = station_api_docs_url(&station.plain).unwrap();
+        assert!(api_docs_launch_url_with_capability(&launch, &capability).is_ok());
+        // The API docs capability has its own slot: the launcher link minted
+        // before it is still unspent (#1259).
+        assert_eq!(redeem_browser_link(&station, &launcher), 200);
+        assert_eq!(redeem_browser_link(&station, &capability), 200);
+        assert_eq!(
+            station.command("devices")["issued"]
+                .as_array()
+                .unwrap()
+                .len(),
+            0
+        );
+
+        // A pinned refusal is final; nothing is asked over plain HTTP.
+        station.command("preview-off");
+        let refused = mint_api_docs_capability(&plain_origin, home.path()).unwrap_err();
+        assert!(refused.contains("(unreachable)"), "{refused}");
+        assert_eq!(mint.served(), 0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn api_docs_capability_for_a_home_without_a_host_identity_keeps_the_per_boot_secret_mint() {
+        use crate::local_access_watch::browser_tests::{write_secret, PlainMint};
+        let home = crate::pinned_host::tests::station_home();
+        write_secret(home.path());
+        let mint = PlainMint::start();
+        assert_eq!(
+            mint_api_docs_capability(&mint.origin, home.path()).unwrap(),
+            "t".repeat(43)
+        );
+        assert_eq!(mint.served(), 1);
     }
 
     #[test]

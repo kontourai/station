@@ -137,6 +137,33 @@ describe('native authenticated transport', () => {
     }
   });
 
+  test.each([
+    'pinned_decision_unsupported',
+    'pinned_decision_declined',
+    'pinned_decision_abandoned',
+    'pinned_decision_uncertain',
+  ])(
+    'hands the broker’s %s refusal of a pinned decision to the caller once, unchanged',
+    async (code) => {
+      bridge.invoke.mockImplementation(async (command: string) => {
+        if (command === 'station_native_http_request')
+          queueMicrotask(() => emit({ type: 'error', code }));
+      });
+      await expect(
+        nativeAuthenticatedTransport(
+          'https://127.0.0.1:41000/api/pairing/local-host/cutover',
+          { method: 'POST' },
+        ),
+      ).rejects.toMatchObject({ code });
+      // A decision is never replayed: a second request would ask again.
+      expect(
+        bridge.invoke.mock.calls.filter(
+          ([command]) => command === 'station_native_http_request',
+        ),
+      ).toHaveLength(1);
+    },
+  );
+
   test('stops pre-HTTP DNS retries at three attempts', async () => {
     vi.useFakeTimers();
     bridge.invoke.mockImplementation(async (command: string) => {

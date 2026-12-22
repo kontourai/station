@@ -473,6 +473,10 @@
       "missing": 4286,
       "want": "List_ssh_hosts"
     },
+    "environment identity": {
+      "exempt": "person-only",
+      "reason": "Replacing the host identity key ends every Station app connection on this computer; only the operator here may, with the home's operator credential agents never hold."
+    },
     "environment list": {
       "tools": ["list_delegation_environments"]
     },

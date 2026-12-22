@@ -203,6 +203,10 @@ describe('Task-room requestAuthority principal (station#4075 stage 3 slice 1)', 
         listDevices: () => [],
         listKnownPrincipals: () => [],
         environmentId: () => 'environment-local',
+        // A home that has not cut over (#6019): legacy access stands and
+        // the cutover never fires during these tests.
+        legacyAccessRetired: () => false,
+        onLegacyAccessRetired: () => () => {},
       },
     });
     const context = deepStub({

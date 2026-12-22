@@ -6,6 +6,10 @@ import {
 } from '../contexts/banner-store';
 import { requestTroubleshoot } from '../lib/troubleshootEvents';
 import type { BundledServerStatus } from '../platform/native';
+import {
+  UNVERIFIED_HOST_LABEL,
+  unverifiedHostRunning,
+} from '../platform/native/developerHost';
 
 /** Post-boot desktop local-owner state: informative and actionable, never a gate. */
 export function BundledServiceBanner({
@@ -17,6 +21,30 @@ export function BundledServiceBanner({
   onRestart: () => void;
   onOpenConnections: () => void;
 }) {
+  // #6025: an unverified local-checkout host is always labelled while it
+  // runs, including with Developer tools hidden. A label only: its controls
+  // and diagnostics stay behind Developer tools.
+  useEffect(() => {
+    let current = true;
+    let shown = false;
+    void unverifiedHostRunning().then((running) => {
+      if (!current || !running) return;
+      shown = true;
+      bannerStore.present({
+        id: BANNER_IDS.unverifiedHost,
+        priority: BANNER_PRIORITY.info,
+        tone: 'warning',
+        badge: UNVERIFIED_HOST_LABEL,
+        message:
+          'This Station runs a host from a local checkout. It is not signed or verified.',
+        ariaLive: 'off',
+      });
+    });
+    return () => {
+      current = false;
+      if (shown) bannerStore.dismiss(BANNER_IDS.unverifiedHost);
+    };
+  }, []);
   useEffect(() => {
     const phase = status?.phase;
     if (!phase || phase === 'running') {

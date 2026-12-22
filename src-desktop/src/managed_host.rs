@@ -216,7 +216,7 @@ fn extract(tmp: &Path, bytes: &[u8], pin: &Distribution) -> Result<PathBuf> {
 // Node resolves the module URL through symlinked ancestors but keeps the
 // original script path in argv. Give the registry bridge one physical path
 // for both, including on macOS where /var aliases /private/var.
-fn verified_host_path(root: &Path) -> Result<PathBuf> {
+pub(super) fn verified_host_path(root: &Path) -> Result<PathBuf> {
     let active = root.join("active");
     let dir = active.join("station");
     for path in [&active, &dir] {
@@ -247,7 +247,7 @@ fn entry_exists(root: &Path, name: &str) -> Result<bool> {
 }
 
 impl InstalledHost {
-    fn open(root: &Path, channel: &str) -> Result<Self> {
+    pub(super) fn open(root: &Path, channel: &str) -> Result<Self> {
         if !root.is_absolute() || !matches!(channel, "stable" | "nightly") {
             return Err(STORAGE);
         }
@@ -358,8 +358,34 @@ impl InstalledHost {
     }
 }
 
-fn acquire(root: &Path, channel: &str, online: bool) -> Result<PathBuf> {
+pub(super) fn acquire(root: &Path, channel: &str, online: bool) -> Result<PathBuf> {
     InstalledHost::open(root, channel)?.verify(online)
+}
+
+/// The background Station launcher's offline verification (#6021): the same
+/// embedded installer and `offline` check as an app launch, without network.
+/// The open app may hold the install lock for its lifetime, so this does not
+/// take it; instead it refuses while an update trial is pending, before and
+/// after verifying.
+pub(super) fn verify_for_launcher(root: &Path, channel: &str) -> Result<PathBuf> {
+    if !root.is_absolute() || !matches!(channel, "stable" | "nightly") {
+        return Err(STORAGE);
+    }
+    validate_station_profile_store_root(root).map_err(|_| STORAGE)?;
+    if entry_exists(root, "trial.json")? {
+        return Err(RECOVERY);
+    }
+    let unlocked = File::open(root.join("install.lock")).map_err(|_| STORAGE)?;
+    let host = InstalledHost {
+        root: root.to_owned(),
+        channel: channel.to_owned(),
+        _lock: unlocked,
+    };
+    let verified = host.verify(false)?;
+    if entry_exists(root, "trial.json")? {
+        return Err(RECOVERY);
+    }
+    Ok(verified)
 }
 
 #[cfg(test)]
@@ -573,14 +599,40 @@ pub(super) fn start(
         refuse(&app, STORAGE);
         return;
     };
-    let root = dunce::simplified(&data).join("managed-host").join(channel);
+    let base = dunce::simplified(&data).join("managed-host");
+    let app_channel = channel;
+    // Developer host selection (#6025) applies only behind its native gate.
+    // An explicit selection never falls back to the channel host.
+    use super::developer_host::{self as developer, Plan};
+    let (channel, online, explicit) = match developer::read(&base)
+        .map(|s| developer::plan(s.as_ref()))
+    {
+        Err(reason) => return refuse(&app, reason),
+        Ok(Plan::Default) => (channel, online, None),
+        Ok(Plan::Channel(host)) => (host, developer::host_downloads_allowed(online, host), None),
+        Ok(Plan::Explicit(selection)) => (channel, online, Some(selection)),
+    };
+    let root = base.join(channel);
     let installed = match entry_exists(&root, "active")
         .and_then(|active| Ok(active || entry_exists(&root, "trial.json")?))
     {
         Ok(found) => found,
         Err(_) => return refuse(&app, STORAGE),
     };
-    if !installed {
+    let pending = match developer::pending_trials(
+        &base,
+        developer::launch_root(&base, channel, explicit.as_ref()).as_deref(),
+    ) {
+        Ok(pending) => !pending.is_empty(),
+        Err(reason) => return refuse(&app, reason),
+    };
+    if !installed && explicit.is_none() && !pending {
+        app.manage(developer::Active::new(base.clone(), app_channel).without_host(channel));
+        // #6022: the same lifetime contract before first setup; with no
+        // verified host every switch refuses.
+        app.manage(super::host_lifecycle::app::LifecycleState::new(
+            &app, &root, channel, &home, None,
+        ));
         // Keep the shared profile store available without claiming a home,
         // creating a service, contacting a release feed or requesting consent.
         app.manage(Setup {
@@ -599,25 +651,112 @@ pub(super) fn start(
     let pending = gate.clone().try_lock_owned().expect("fresh startup gate");
     app.manage(StartupGate(gate));
     tauri::async_runtime::spawn_blocking(move || {
-        // An existing installation is never permission to download code.
-        let result = InstalledHost::open(&root, channel).and_then(|host| {
-            let path = host.resume(&home)?;
-            Ok((host, path))
-        });
+        // Every root shares this home. Another root's interrupted trial is
+        // finished or restored before any host, including this one, runs.
+        let launch_root = developer::launch_root(&base, channel, explicit.as_ref());
+        let launch = match developer::recover_pending(&base, launch_root.as_deref(), &home) {
+            Err(reason) => Err(reason),
+            Ok(()) if !installed && explicit.is_none() => Ok(Launch::Client),
+            Ok(()) => match explicit {
+                Some(selection) => match developer::prepare(&base, app_channel, &selection) {
+                    Ok(prepared) => Ok(Launch::Developer(prepared)),
+                    // The developer chooses a reset. Station never substitutes.
+                    Err(reason) => match developer::offer_reset(&app, &base, reason) {
+                        None => return,
+                        Some(reason) => Err(reason),
+                    },
+                },
+                // An existing installation is never permission to download code.
+                None => InstalledHost::open(&root, channel).and_then(|host| {
+                    let path = host.resume(&home)?;
+                    // #6022: settle an interrupted lifetime switch before any
+                    // owner starts, so exactly one claims the home.
+                    // A developer channel selection runs another channel's
+                    // host: it never gets this app's background service.
+                    if channel == app_channel {
+                        let lifecycle = super::host_lifecycle::app::LifecycleState::new(
+                            &app,
+                            &host.root,
+                            channel,
+                            &home,
+                            Some(&path),
+                        );
+                        super::host_lifecycle::app::recover_at_startup(&lifecycle)?;
+                        // A background Station the person stopped starts
+                        // again here, before the sidecar could claim its home.
+                        super::host_lifecycle::app::resume_at_startup(&lifecycle);
+                    }
+                    Ok(Launch::Managed(host, path))
+                }),
+            },
+        };
         let main = app.clone();
         if app
             .run_on_main_thread(move || {
                 let _pending = pending;
-                match result {
-                    Err(reason) => refuse(&main, reason),
-                    Ok((host, path)) => {
-                        main.manage(super::managed_update::Updates::new(&host.root, online));
-                        main.manage(host);
-                        if let Err(error) = finish(&main, path) {
-                            log::error!("Local Station startup failed: {error}");
+                let path = match launch {
+                    Err(reason) => return refuse(&main, reason),
+                    // Another root's trial is settled and no host is installed
+                    // here: continue as the client-only session would have.
+                    Ok(Launch::Client) => {
+                        main.manage(
+                            developer::Active::new(base, app_channel).without_host(channel),
+                        );
+                        // #6022: the same lifetime contract before first
+                        // setup; with no verified host every switch refuses.
+                        main.manage(super::host_lifecycle::app::LifecycleState::new(
+                            &main, &root, channel, &home, None,
+                        ));
+                        main.manage(Setup {
+                            root,
+                            channel,
+                            online,
+                            operation: std::sync::Mutex::new(false),
+                        });
+                        if let Err(error) = finish(&main, PathBuf::new()) {
+                            log::error!("Station client startup failed: {error}");
                             refuse(&main, "Check the desktop logs and reopen Station.");
                         }
+                        return;
                     }
+                    Ok(Launch::Managed(host, path)) => {
+                        let app_root = base.join(app_channel);
+                        main.manage(developer::Active::new(base, app_channel).verified(&host.root));
+                        main.manage(super::managed_update::Updates::new(&host.root, online));
+                        main.manage(if channel == app_channel {
+                            super::host_lifecycle::app::LifecycleState::new(
+                                &main,
+                                &host.root,
+                                channel,
+                                &home,
+                                Some(&path),
+                            )
+                        } else {
+                            super::host_lifecycle::app::LifecycleState::developer(
+                                &main,
+                                &app_root,
+                                app_channel,
+                                &home,
+                            )
+                        });
+                        main.manage(host);
+                        path
+                    }
+                    // A pinned or local host has no update supervisor and is
+                    // not an `InstalledHost`, so nothing can stage over it.
+                    Ok(Launch::Developer((path, active))) => {
+                        main.manage(active);
+                        // #6022: background mode runs only the managed host;
+                        // this session reports why and refuses every switch.
+                        main.manage(super::host_lifecycle::app::LifecycleState::developer(
+                            &main, &root, channel, &home,
+                        ));
+                        path
+                    }
+                };
+                if let Err(error) = finish(&main, path) {
+                    log::error!("Local Station startup failed: {error}");
+                    refuse(&main, "Check the desktop logs and reopen Station.");
                 }
             })
             .is_err()
@@ -625,6 +764,12 @@ pub(super) fn start(
             app.exit(1);
         }
     });
+}
+
+enum Launch {
+    Client,
+    Managed(InstalledHost, PathBuf),
+    Developer((PathBuf, super::developer_host::Active)),
 }
 
 // Exists only for the client session that started without a local host.

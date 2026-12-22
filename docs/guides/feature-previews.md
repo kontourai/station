@@ -69,10 +69,11 @@ Background connections require a separate security review under #6019.
 **Local server updates (preview)** is a separate desktop preference in the
 app-only build. The desktop maintainers own [#6023](https://github.com/kontourai/station/issues/6023)
 and will review it by 2027-03-14. On a verified app-managed Station, open
-**Updates** or go to **Settings → Advanced → System**.
-Choose **Restart when idle** or **Ask me** to
-enable signed downloads. **Off** is the default and stops new checks,
-downloads and restart requests. Setup and normal offline startup still work.
+**Updates** or go to **Settings → Advanced → System**. The switch is off by
+default, which stops new checks, downloads and restart requests. Turning it
+on enables signed downloads and restarts when running turns finish
+(**Restart when idle**). **Ask me** is the alternative and can be chosen
+before turning it on. Setup and normal offline startup still work.
 Downloads use bandwidth and storage. A trial needs room for a home backup
 and temporarily disconnects clients. **Restart Station now** pauses new
 turns during review and interrupts running turns only after confirmation.
@@ -85,6 +86,18 @@ has no signed app update channel.
 Before promotion, verify busy and idle turns, cancellation, policy refusal, offline rollback and app-first holds on
 signed builds across supported desktop platforms. See the
 [managed host guide](desktop-build.md#app-only-host-download-preview).
+
+**Background Station preview on this device** is a desktop-shell preference
+stored per channel beside the managed host, owned with
+[#6022](https://github.com/kontourai/station/issues/6022). It is off on every
+channel by default. Turning it on in **Settings → Advanced → System** shows
+why Station runs only while the app is open. **Updates** shows the same
+status for the active managed host. This build keeps `TRUST_QUALIFIED`
+false pending the trust review (#6019), so the app cannot offer background
+mode even on supported platforms. First-run local setup stays app-only.
+On builds that offer background mode, switch back to app-only mode before
+turning the preview off. Before promotion, verify
+both switch directions, interrupted hand-overs and the tray on signed builds.
 
 **Desktop input activity (preview)** is owned by the desktop maintainers.
 Review by 2027-03-17. It starts off. A supporting app such as Meeting Notes

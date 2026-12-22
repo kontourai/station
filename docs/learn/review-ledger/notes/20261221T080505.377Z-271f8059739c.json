@@ -1,0 +1,7 @@
+{
+  "revision": "a326662bb1a83883348de6dc22640b61ecdfb4fd",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"The cutover handler invalidates the local secret and all pending UI links before attempting removal. Verified the 410 update remedy, retry on startup and refusal after removal fails against the route and focused device-proof tests. The earlier file-absence claim was too strong.","inputs":["docs/reference/cli.md"]}
+  ]
+}

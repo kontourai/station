@@ -1,3 +1,4 @@
+import { rmSync } from 'node:fs';
 import { hostname, networkInterfaces } from 'node:os';
 import { isDeepStrictEqual } from 'node:util';
 import { STATION_ORCHESTRATION_SERVER_ID } from '@kontourai/station-contracts/agent';
@@ -834,6 +835,7 @@ import {
 } from '../../security/allowed-addresses.js';
 import { BoundedAttemptBudget } from '../../security/bounded-attempt-budget.js';
 import { bindFullAccessRefusalIdentity } from '../../security/full-access-refusal.js';
+import { hostDeviceProofVerifier } from '../../security/host-device-proof.js';
 import { webhookAutomationsAllowedByManagedPolicy } from '../../security/managed-capability-limits.js';
 import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
 import { NativeDeviceRequestAuthority } from '../../security/native-device-request-authority.js';
@@ -853,6 +855,7 @@ import {
   getRuntimeAuthenticatedRequestPrincipal,
   getRuntimeNativeDeviceProofPrincipal,
   isBoundRuntimeOwner,
+  isCurrentDesktopOperator,
   isDesktopOperatorMintKind,
   isLoopbackAuthority,
   isRuntimeRequestPrincipalCurrent,
@@ -1418,6 +1421,8 @@ import {
 } from './conversation-start-ports.js';
 import { createFullAccessRefusalIdentity } from './full-access-refusal-identity.js';
 import { configureHostEnrollmentRoutes } from './host-enrollment-routes.js';
+import { configureHostIdentityRotationRoutes } from './host-identity-rotation-routes.js';
+import { configureLocalHostAuthorityRoutes } from './local-host-authority-routes.js';
 import { composeOpenFactoryRunService } from './open-factory-run-composition.js';
 import {
   configurePairingEndpointCheckRoute,
@@ -2445,6 +2450,16 @@ export function configureRuntimeRoutes(
       context.environmentSecurityService.credentialMintKind(credential),
     resolveCredentialOwnerStanding: (credential: string) =>
       context.environmentSecurityService.credentialHasOwnerStanding(credential),
+    // #6019: a privileged request from the Station app carries a proof by
+    // its enrolled device key over a nonce this listener issued.
+    verifyHostDeviceProof: hostDeviceProofVerifier({
+      binding: (credential) =>
+        context.environmentSecurityService.devicePairing.hostEnrollmentFor(
+          credential,
+        ),
+      nonces: () =>
+        pinnedHostListenerFor(context.configLoader).deviceProofNonces(),
+    }),
     classifyPairedDeviceActivity: classifyRuntimePairedDeviceActivity,
     originPolicy,
     audit: (record: RuntimeSecurityAuditRecord) =>
@@ -3820,6 +3835,7 @@ export function configureRuntimeRoutes(
       },
       uiBootstrapToken: process.env.STATION_UI_BOOTSTRAP_TOKEN,
       uiBootstrapCapabilities,
+      warn: (message, detail) => context.logger.warn(message, detail),
       audit: pairingApprovalAudit,
       authFailureAudit: pairingAuthFailureAudit,
       authFailureSourceId: (source) =>
@@ -3852,6 +3868,28 @@ export function configureRuntimeRoutes(
           : 'Host enrollment refused',
         { ...record },
       ),
+  });
+  configureLocalHostAuthorityRoutes(context.app, {
+    pairing: context.environmentSecurityService.devicePairing,
+    listener: () => pinnedHostListenerFor(context.configLoader),
+    verifyOperatorCredential: (credential) =>
+      context.environmentSecurityService.verifyOperatorCredential(credential),
+    audit: (record) =>
+      context.logger.warn('Retired the per-boot secret for this home', {
+        ...record,
+      }),
+  });
+  // #6019 Lifecycle events: the operator replaces this home's identity key.
+  configureHostIdentityRotationRoutes(context.app, {
+    homeDir: context.configLoader.getProjectHomeDir(),
+    pairing: context.environmentSecurityService.devicePairing,
+    listener: () => pinnedHostListenerFor(context.configLoader),
+    verifyOperatorCredential: (credential) =>
+      context.environmentSecurityService.verifyOperatorCredential(credential),
+    audit: (record) =>
+      context.logger.warn('Replaced the Station identity key for this home', {
+        ...record,
+      }),
   });
   // station#1423. ONE service instance for both families: the operator mints
   // and revokes through the authenticated `/api/shares` mount below, and the
@@ -18357,6 +18395,8 @@ export function configureDevicePairingPublicRoutes(
      * (no secret to compare against — never a silent "no auth required").
      */
     localGrant?: { secretPath: string };
+    /** A line for the host log; never given secret material. */
+    warn?: (message: string, detail?: Record<string, unknown>) => void;
     /** Exact process identity exposed only after owner-secret + loopback proof. */
     startupIdentity?: () => { instanceId: string; bootId: string } | undefined;
     /** Per-boot, launcher-issued capability for one browser UI session. */
@@ -18394,9 +18434,26 @@ export function configureDevicePairingPublicRoutes(
       'Pairing authentication audit requires a keyed source pseudonymizer',
     );
   }
-  const localGrantSecret = options.localGrant
-    ? writeLocalGrantSecretFile(options.localGrant.secretPath)
-    : undefined;
+  // #6019: after this home's cutover no secret is written, an earlier one is
+  // removed, and the exchanges below refuse. The cutover can also happen
+  // while running, which retires the secret and every unspent sign-in link.
+  const secretPath = options.localGrant?.secretPath;
+  const removeRetiredSecret = (path: string) => {
+    try {
+      rmSync(path, { force: true });
+    } catch (error) {
+      // Nothing accepts it any longer; the next start tries again.
+      options.warn?.('Could not remove the retired per-boot secret file', {
+        reason: error instanceof Error ? error.message : 'unknown failure',
+      });
+    }
+  };
+  if (secretPath && pairing.legacyAccessRetired())
+    removeRetiredSecret(secretPath);
+  let localGrantSecret =
+    secretPath && !pairing.legacyAccessRetired()
+      ? writeLocalGrantSecretFile(secretPath)
+      : undefined;
   // One slot PER PURPOSE (#1259). "Refreshing replaces the previous unspent
   // capability" is the intended rule and stays intact -- but it only makes
   // sense between mints for the SAME purpose. With a single shared slot,
@@ -18408,8 +18465,29 @@ export function configureDevicePairingPublicRoutes(
   // inventing purposes.
   const uiBootstrapTokens =
     options.uiBootstrapCapabilities ?? new UiBootstrapCapabilities();
-  if (options.uiBootstrapToken)
+  if (options.uiBootstrapToken && !pairing.legacyAccessRetired())
     uiBootstrapTokens.set('launcher', options.uiBootstrapToken);
+  pairing.onLegacyAccessRetired(() => {
+    // Authority first, in memory, where nothing can fail; the file after.
+    localGrantSecret = undefined;
+    for (const purpose of UI_BOOTSTRAP_PURPOSES)
+      uiBootstrapTokens.delete(purpose);
+    if (secretPath) removeRetiredSecret(secretPath);
+  });
+  // An older client that still presents the per-boot secret after the
+  // cutover is told why, and what to do, rather than refused like a wrong
+  // secret.
+  const retiredRefusal = (c: Context) =>
+    pairing.legacyAccessRetired()
+      ? c.json(
+          {
+            error: 'local_access_retired',
+            remedy:
+              'This Station now accepts connections from this computer only from an updated Station app or CLI. Update, then connect again.',
+          },
+          410,
+        )
+      : undefined;
   const startupIdentity = options.startupIdentity?.();
   const failureLimiter =
     options.failureLimiter ?? new PairingFailureLimiter({ now: options.now });
@@ -18434,6 +18512,8 @@ export function configureDevicePairingPublicRoutes(
         : 0,
     });
   app.post(PUBLIC_DEVICE_PAIRING_LOCAL_GRANT_STARTUP_PROOF_PATH, async (c) => {
+    const retired = retiredRefusal(c);
+    if (retired) return retired;
     if (new URL(c.req.url).search) {
       return c.json({ error: 'invalid_request' }, 400);
     }
@@ -18492,6 +18572,8 @@ export function configureDevicePairingPublicRoutes(
   // desktop acts on by minting a fresh grant through the ordinary
   // owner-secret exchange route.
   app.post(PUBLIC_DEVICE_PAIRING_LOCAL_GRANT_ELIGIBILITY_PATH, async (c) => {
+    const retired = retiredRefusal(c);
+    if (retired) return retired;
     if (!localGrantSecret || !isDirectLoopbackCaller(c)) {
       return c.json({ error: 'local_grant_forbidden' }, 403);
     }
@@ -18518,6 +18600,8 @@ export function configureDevicePairingPublicRoutes(
     });
   });
   app.post(PUBLIC_DEVICE_PAIRING_LOCAL_ACCESS_PATH, async (c) => {
+    const retired = retiredRefusal(c);
+    if (retired) return retired;
     if (
       !localGrantSecret ||
       !isDirectLoopbackCaller(c) ||
@@ -18589,6 +18673,8 @@ export function configureDevicePairingPublicRoutes(
     }
   });
   app.post(PUBLIC_DEVICE_PAIRING_LOCAL_GRANT_PATH, async (c) => {
+    const retired = retiredRefusal(c);
+    if (retired) return retired;
     if (new URL(c.req.url).search) {
       return c.json({ error: 'invalid_request' }, 400);
     }
@@ -18692,6 +18778,8 @@ export function configureDevicePairingPublicRoutes(
     return c.body(renderApiDocsLaunchPage(), 200, API_DOCS_LAUNCH_HEADERS);
   });
   app.post(PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_MINT_PATH, async (c) => {
+    const retired = retiredRefusal(c);
+    if (retired) return retired;
     if (new URL(c.req.url).search) {
       return c.json({ error: 'invalid_request' }, 400);
     }
@@ -20748,7 +20836,8 @@ export function configureDevicePairingHostRoutes(
             isDesktopOperatorMintKind(actor.mintKind) &&
             pairing.credentialLocality(actor.credential) ===
               'home-possession' &&
-            pairing.isLocalGrantMintedCredential(actor.credential);
+            // #6019: the bound, proof-checked desktop authority.
+            isCurrentDesktopOperator(c.req.raw, pairing);
           if (isHostedTenantExecutionRequired()) {
             return c.json({ error: 'person_binding_unavailable' }, 409);
           }
@@ -20877,7 +20966,7 @@ export function configureDevicePairingHostRoutes(
             actor.locality === 'home-possession' &&
             pairing.credentialLocality(actor.credential) ===
               'home-possession' &&
-            (pairing.isLocalGrantMintedCredential(actor.credential) ||
+            (isCurrentDesktopOperator(c.req.raw, pairing) ||
               pairing.credentialMayManagePairing(actor.credential));
           // Owner-device standing: the owner's own device approves
           // device-use grants exactly as the host-issued browser does.
@@ -21021,7 +21110,7 @@ export function configureDevicePairingHostRoutes(
     try {
       localGrant =
         principal?.authority === 'device-credential' &&
-        pairing.isLocalGrantMintedCredential(principal.credential) &&
+        isCurrentDesktopOperator(c.req.raw, pairing) &&
         isRequestPrincipalCurrent(c.req.raw) === true;
     } catch {
       // An unanswerable principal check grants no inventory authority.
@@ -21114,6 +21203,28 @@ export function configureDevicePairingHostRoutes(
       const deviceId = c.req.param('deviceId');
       if (operatorSession(request))
         return deviceStepUp(c, { op: 'revoke', deviceId });
+      // #6019: the Station app may revoke its own record, named by the
+      // device id the server resolved for its credential, on a request its
+      // device key signed. Any other device still needs the authority below.
+      const self = getRuntimeAuthenticatedRequestPrincipal(request);
+      if (
+        self?.mintKind === 'desktop-host' &&
+        self.deviceId === deviceId &&
+        isCurrentDesktopOperator(request, pairing)
+      ) {
+        const revoked = pairing.revokeOwnHostEnrolledDevice(self.credential);
+        auditDeviceAccess(
+          request,
+          { kind: 'device-access', credential: self.credential },
+          'revoke',
+          revoked,
+        );
+        options.connectedClientPresence?.disconnectDevice(deviceId);
+        return c.json({
+          ...revoked,
+          ...(await revokeFullAccess(request, deviceId, 'device-revoked')),
+        });
+      }
       const approval = currentDeviceAccessApproval(c, request);
       if (!approval) return c.json({ error: 'authentication_required' }, 401);
       observeOperatorCredentialUse(c, 'DELETE /api/pairing/devices/:deviceId');
