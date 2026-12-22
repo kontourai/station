@@ -20,6 +20,7 @@ import {
 } from '@kontourai/station-shared/runtime-path-resolver';
 import { readServiceUpdateProgress } from '@kontourai/station-shared/service-launcher-protocol';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
+import { parseAllowedOriginFlag } from './cli-runtime-state.js';
 import {
   CWD,
   DEFAULT_INSTANCE_ID,
@@ -253,7 +254,7 @@ export interface ServiceInspection {
  * `--allowed-origin` flags at parse time and to manifest-sourced values at
  * install time, so a hand-edited manifest cannot inject into a unit either.
  */
-export { parseAllowedOriginFlag } from './cli-runtime-state.js';
+export { parseAllowedOriginFlag };
 
 export function defaultRun(
   command: string,

@@ -115,7 +115,7 @@ describe('station-vocabulary-gate', () => {
     let splits = 0;
     String.prototype.split = function (...args) {
       splits += 1;
-      return origSplit.apply(this, args);
+      return Reflect.apply(origSplit, this, args);
     };
     try {
       expect(scanVocabularyContent('docs/clean.md', clean)).toEqual([]);

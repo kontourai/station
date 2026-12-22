@@ -36,6 +36,12 @@ function captureCommands(screens) {
 }
 
 /**
+ * @param {{
+ *   changedPaths: readonly string[],
+ *   rootDir?: string,
+ *   moduleGraph?: ReturnType<typeof createUiModuleGraph>,
+ *   includeHelpers?: boolean,
+ * }} options
  * @returns {null | {
  *   paths: { path: string, scope: 'shell' | 'screens' | 'none', screens: string[] }[],
  *   screens: string[] | 'all',

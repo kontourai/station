@@ -187,3 +187,42 @@ describe('published entry error reporting', () => {
     },
   );
 });
+
+describe('deferred command modules', () => {
+  const allow = 'data:text/javascript,';
+
+  // The verb loads its module on demand, so a helper left unimported there
+  // fails only when the verb runs.
+  it('parses a spaced environment flag', () => {
+    const listed = run(
+      'scripts/station-cli.ts',
+      ['environment', 'access', 'list', '--api-base', 'http://127.0.0.1:9'],
+      allow,
+    );
+    expect(listed.stderr).toContain('http://127.0.0.1:9');
+    expect(listed.stderr).not.toMatch(/is not defined|is not a function/);
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    "puts the project's tools on PATH for commands the launcher starts",
+    () => {
+      const node = join(process.execPath, '..');
+      const result = spawnSyncBounded('./station', ['doctor', '--json'], {
+        encoding: 'utf8',
+        timeout: 60_000,
+        env: {
+          ...process.env,
+          PATH: `${node}:/usr/bin:/bin`,
+          HOME: scratch,
+          STATION_HOME: join(scratch, 'doctor'),
+        },
+      });
+      expect(result.error).toBeUndefined();
+      expect(result.stderr).not.toContain('tsx: command not found');
+      const { checks } = JSON.parse(result.stdout).report;
+      expect(
+        checks.find(({ label }: { label: string }) => label === 'tsx'),
+      ).toMatchObject({ status: 'pass' });
+    },
+  );
+});

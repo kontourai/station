@@ -651,7 +651,10 @@ describe('usage attribution to connections', () => {
   });
 
   test('receipt facts and cost segments seek configuration rows instead of walking each thread per usage row', () => {
-    startAttributedSession(store, 'long', { connectionId: 'bedrock-work' });
+    startAttributedSession(store, 'long', {
+      connectionId: 'bedrock-work',
+      modelConnectionId: 'bedrock-work',
+    });
     completeTurn(store, 'long', 'long-turn', 1);
     const db = (
       store as unknown as {

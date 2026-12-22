@@ -527,9 +527,11 @@ async function probeInstance(serverPort: number): Promise<boolean> {
  */
 async function mintBootstrapTokenForOpener(
   serverPort: number,
+  home: string | undefined,
+  deviceName: string,
 ): Promise<string | null> {
   const { mintLocalBrowserToken } = await import('./commands/local-browser.js');
-  return mintLocalBrowserToken(serverPort);
+  return mintLocalBrowserToken(serverPort, home, deviceName);
 }
 
 /**
@@ -573,10 +575,16 @@ async function runInlineStart(options: LazyStartOptions): Promise<void> {
   });
 }
 
+/** In turn, not together: service.js imports lifecycle.js itself. */
+async function loadServiceCommands() {
+  const { validateLifecyclePorts } = await import('./commands/lifecycle.js');
+  const { runServiceCommand } = await import('./commands/service.js');
+  return { validateLifecyclePorts, runServiceCommand };
+}
+
 async function runServiceInstall(options: LazyStartOptions): Promise<void> {
-  const [{ validateLifecyclePorts }, { runServiceCommand }] = await Promise.all(
-    [import('./commands/lifecycle.js'), import('./commands/service.js')],
-  );
+  const { validateLifecyclePorts, runServiceCommand } =
+    await loadServiceCommands();
   const argv = lifecycleArgvFrom({ ...options, tempHome: false });
   const lifecycleArgs = parseLifecycleArgs(argv);
   validateLifecyclePorts(lifecycleArgs.serverPort, lifecycleArgs.uiPort);
@@ -1125,11 +1133,8 @@ function buildProgram(
     if (args.includes('--temp-home')) {
       throw new Error('--temp-home cannot be used with service commands');
     }
-    const [{ validateLifecyclePorts }, { runServiceCommand }] =
-      await Promise.all([
-        import('./commands/lifecycle.js'),
-        import('./commands/service.js'),
-      ]);
+    const { validateLifecyclePorts, runServiceCommand } =
+      await loadServiceCommands();
     const lifecycleArgs = parseLifecycleArgs(args.slice(1));
     validateLifecyclePorts(lifecycleArgs.serverPort, lifecycleArgs.uiPort);
     // No action + a TTY: present the interactive menu. Otherwise (an action, or
@@ -1167,11 +1172,8 @@ function buildProgram(
     await runSetupCommand(args, {
       installLocalService: async (serviceArgs) => {
         assertCommandAvailable('service', ['install', ...serviceArgs]);
-        const [{ validateLifecyclePorts }, { runServiceCommand }] =
-          await Promise.all([
-            import('./commands/lifecycle.js'),
-            import('./commands/service.js'),
-          ]);
+        const { validateLifecyclePorts, runServiceCommand } =
+          await loadServiceCommands();
         const lifecycleArgs = parseLifecycleArgs(serviceArgs);
         validateLifecyclePorts(lifecycleArgs.serverPort, lifecycleArgs.uiPort);
         const receipt = await runServiceCommand(

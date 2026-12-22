@@ -103,7 +103,7 @@ export function reviewInputs(record) {
  * @param {Map<string, string>} documents
  * @param {Set<string>} tracked
  * @param {(path: string) => any} readSource
- * @param {{ requireFresh?: boolean | ((entry: { path: string, inputs: string[] }) => boolean), reportMissing?: boolean }} [options]
+ * @param {{ requireFresh?: boolean | ((entry: { path: string, inputs: string[] }) => boolean), reportMissing?: boolean, checkSource?: (path: string) => unknown }} [options]
  */
 export async function evaluateDocumentationReview(
   record,
@@ -261,7 +261,7 @@ export async function evaluateDocumentationReview(
  * @param {Map<string, string>} documents
  * @param {Set<string>} tracked
  * @param {(path: string) => any} readSource
- * @param {{ requireFresh?: boolean | ((entry: { path: string, inputs: string[] }) => boolean), reportMissing?: boolean }} [options]
+ * @param {{ requireFresh?: boolean | ((entry: { path: string, inputs: string[] }) => boolean), reportMissing?: boolean, checkSource?: (path: string) => unknown }} [options]
  * `reportMissing` reports an absent document or source as a changed input
  * instead of refusing the ledger, so the freshness policy decides it.
  */

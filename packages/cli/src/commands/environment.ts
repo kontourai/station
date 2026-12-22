@@ -52,6 +52,7 @@ import {
   ENVIRONMENT_ACCESS_ACTIONS,
   environmentAccessRoute,
 } from '../environment-access-actions.js';
+import { normalizeEnvironmentArgsForParsing } from './cli-runtime-state.js';
 import {
   type ApiBaseSource,
   configureApiCredential,
@@ -2759,7 +2760,7 @@ async function readSavedStationRecord(
   }
 }
 
-export { normalizeEnvironmentArgsForParsing } from './cli-runtime-state.js';
+export { normalizeEnvironmentArgsForParsing };
 
 function requireValueFlag(
   flags: Record<string, string | boolean>,

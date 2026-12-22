@@ -77,6 +77,8 @@ fi
 
 cd "$SCRIPT_DIR"
 if [ -f "$SCRIPT_DIR/node_modules/tsx/dist/esm/index.mjs" ]; then
+  # npx puts the project's tools on PATH; commands such as doctor spawn them.
+  export PATH="$SCRIPT_DIR/node_modules/.bin:$PATH"
   exec node --import ./node_modules/tsx/dist/esm/index.mjs "$SCRIPT_DIR/scripts/station-cli.ts" "$@"
 fi
 exec npx tsx "$SCRIPT_DIR/scripts/station-cli.ts" "$@"
