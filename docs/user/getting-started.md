@@ -898,8 +898,8 @@ refused at **Start** with the message kept, so you can choose another.
 Project settings keeps workspace details and chat defaults together. Use
 **Save** to apply workspace, identity, model, new-chat, execution, Agent, and
 tool changes. Layouts, Sources, People and access, and Project knowledge
-have their own actions, which apply immediately. With the
-[Shared Task agents preview](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#inspect-shared-task-models),
+have their own actions, which apply immediately. For
+[Shared Task agents](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#inspect-shared-task-models),
 **Create agent** saves a separate Project Agent immediately and leaves your
 default Agent unchanged. Background refreshes preserve unsaved edits.
 Clearing the working directory removes the configured folder. A Project
@@ -1338,9 +1338,9 @@ The picker opens over the current dock placement.
 Tasks in **Needs you** show the
 Project first and explain what needs your attention. Choose **View questions**
 to load the open questions, then **Reply** or **Review choices** to go to that
-question in **Plan**. With **Task review** on, choose **View reviews** to
-open a specific thread or the Task's **Review** tab. Otherwise, **Review**
-opens the Task overview. Opening a request leaves it in **Needs you** until
+question in **Plan**. Choose **View reviews** to open a specific thread or
+the Task's **Review** tab. On a Station without Task review, **Review** opens
+the Task overview. Opening a request leaves it in **Needs you** until
 the Task reports a change.
 
 For a team automation, only the assigned reviewer can answer its question.

@@ -80,7 +80,6 @@ describe('FeaturePreviewRegistry', () => {
     const registry = new FeaturePreviewRegistry(home(), logger);
 
     expect(registry.list()).toEqual([
-      expect.objectContaining({ id: 'task-review', enabled: false }),
       expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
       expect.objectContaining({ id: 'citations', enabled: false }),
       expect.objectContaining({ id: 'draft-references', enabled: false }),
@@ -122,7 +121,6 @@ describe('FeaturePreviewRegistry', () => {
     ]);
     const probe = bindProbe(registry);
     expect(registry.list()).toEqual([
-      expect.objectContaining({ id: 'task-review', enabled: false }),
       expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
       expect.objectContaining({ id: 'citations', enabled: false }),
       expect.objectContaining({ id: 'draft-references', enabled: false }),
@@ -248,12 +246,12 @@ describe('FeaturePreviewRegistry', () => {
     );
     // Changing another preview rewrites the store without discarding the
     // retired choice: removal hides the switch, it does not delete data.
-    await registry.setEnabled('task-review', true);
+    await registry.setEnabled('chat-workspace', true);
     expect(
       JSON.parse(readFileSync(featurePreviewStatePath(directory), 'utf8')),
     ).toEqual({
       'chat-apps': { enabled: true },
-      'task-review': { enabled: true },
+      'chat-workspace': { enabled: true },
     });
   });
 
@@ -267,7 +265,6 @@ describe('FeaturePreviewRegistry', () => {
     );
 
     expect(registry.list()).toEqual([
-      expect.objectContaining({ id: 'task-review', enabled: false }),
       expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
       expect.objectContaining({ id: 'citations', enabled: false }),
       expect.objectContaining({ id: 'draft-references', enabled: false }),

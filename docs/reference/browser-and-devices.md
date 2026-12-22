@@ -359,8 +359,7 @@ The person API requires Browser **view** standing for the session and paired
 may view in that Task's Project. Choose **Capture** beside **Screens** in
 **Task → Review** to open the picker. Entries show the URL host and a short
 page path; local files show their filename. A malformed URL is shown as an
-unavailable page. Enable the **Task review** feature preview in
-[Settings](../user/settings.md#feature-previews) first. Supply a stable operation ID for retries; when
+unavailable page. Supply a stable operation ID for retries; when
 omitted, each request creates a new capture.
 
 The picker, capture eligibility and bound Agent Task check resolve the Task's
@@ -369,7 +368,7 @@ stored Project slug or ID through the current Project registry with
 Project ID; the persisted Task review scope keeps the Task's stored identity.
 
 Captures appear as Screen items in `GET /review` and on the Task Overview
-Timeline while the Task review preview is enabled. The latest 12 appear first;
+Timeline. The latest 12 appear first;
 choose **Show more** for older Screens. Select a Timeline thumbnail to open its
 Screen in Review. Region anchors use normalized
 rectangles validated by the review contract. Image bytes live outside Project
@@ -404,7 +403,7 @@ image cached when recording began; that image may predate the clip.
 Cancelling the tool call, closing its Browser or stopping Station cancels an
 in-progress recording and removes its staged files. No clip is published.
 
-With **Task review** and **Walkthroughs** enabled, a person can open the clip
+With **Walkthroughs** enabled, a person can open the clip
 from **Review → Screens**. Video bytes are requested only when the player opens;
 Task-scoped reads repeat authorization. See [Task clips](../guides/walkthroughs.md#record-a-task-clip)
 for storage, bounds and verification limits.
@@ -1069,8 +1068,7 @@ released. Person capture rechecks device access and session identity before
 publication.
 
 Success returns `captureId`, `commit`, `digest` and the image. The immutable
-Screen is available in Review and in the Overview **Timeline** while the
-existing **Task review** feature preview (`task-review`) is enabled. A thumbnail
+Screen is available in Review and in the Overview **Timeline**. A thumbnail
 opens that Screen in Review. The Timeline shows its label, commit and gate
 standing from a referencing review reply: verified evidence uses the existing
 gate-evaluation verifier; missing or unverifiable evidence says **claimed**.
@@ -1267,7 +1265,7 @@ Project import list. Task Review authorization and the live Walkthroughs preview
 are checked on list, manifest, frame and video reads; another Task's clip is not
 found. There is no Task clip deletion route in this increment.
 
-Enable **Task review** as well to open **Task → Review → Screens**. Each clip
+Open **Task → Review → Screens** to see them. Each clip
 shows its label, commit and duration. **Show more clips** loads another page;
 opening a clip reads its video, and closing it releases the video and object URL.
 The Review tab does not add comments to clips. The

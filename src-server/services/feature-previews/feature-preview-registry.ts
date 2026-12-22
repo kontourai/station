@@ -127,12 +127,6 @@ export class FeaturePreviewRegistry {
     private readonly logger: Logger,
   ) {
     this.rememberConsumer({
-      id: 'task-review',
-      label: 'Task review',
-      description:
-        'Review Task plans, outputs and Screens with anchored comments and send them to the lead agent.',
-    });
-    this.rememberConsumer({
       id: 'send-and-start-another',
       label: 'Send and start another',
       description:

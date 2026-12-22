@@ -124,19 +124,6 @@ export function createTaskCodeReviewRoutes(deps: {
               },
               409,
             );
-          case 'feature_preview_disabled':
-            return c.json(
-              {
-                success: false,
-                error:
-                  'Enable Task review in Settings → Advanced → Feature previews.',
-                code: 'feature_preview_disabled',
-                previewId: 'task-review',
-                settingsPath:
-                  '/settings?view=feature-previews&highlight=feature-previews',
-              },
-              404,
-            );
           case 'forbidden':
             return c.json(
               {

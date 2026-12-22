@@ -128,7 +128,6 @@ async function fixture(
     level: 'error',
   });
   const featurePreviews = new FeaturePreviewRegistry(home, logger);
-  await featurePreviews.setEnabled('task-review', true);
   const checkout = join(root, 'checkout');
   mkdirSync(checkout);
   const git = async (...args: string[]) =>
@@ -1552,14 +1551,7 @@ test('two paired contributors publish and refine an approved agent answer throug
     expect(payload).toMatchObject({ success: true });
     return payload.data;
   };
-  const disabled = await f.request(alice, capabilities);
-  expect(disabled.status).toBe(404);
-  expect(await disabled.json()).toMatchObject({
-    code: 'feature_preview_disabled',
-    previewId: 'shared-task-agents',
-  });
   expect(transport).not.toHaveBeenCalled();
-  await f.featurePreviews.setEnabled('shared-task-agents', true);
   // No eligible model and no prior publication. No history to offer.
   expect((await f.request(alice, capabilities)).status).toBe(404);
   installed = true;
@@ -1716,14 +1708,6 @@ test('two paired contributors publish and refine an approved agent answer throug
     },
   });
   const review = reviewPath(first);
-  await f.featurePreviews.setEnabled('task-review', false);
-  const disabledComments = await f.request(bob, review, options(bob));
-  expect(disabledComments.status).toBe(404);
-  expect(await disabledComments.json()).toMatchObject({
-    code: 'feature_preview_disabled',
-    previewId: 'task-review',
-  });
-  await f.featurePreviews.setEnabled('task-review', true);
   expect(await read(bob, review, options(bob))).toEqual({
     reference: first,
     threads: [],

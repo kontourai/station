@@ -138,7 +138,12 @@ function localTags(provider?: ModelConnectionConfig): string[] {
   });
 }
 
-function previewOn(rows?: { id: string; enabled: boolean }[]) {
+/**
+ * Whether the Project's Station offers shared Task agents: it lists the
+ * graduated entry as on where it serves them (personal hosts), and an older
+ * Station lists its preview choice.
+ */
+function sharedAgentsServed(rows?: { id: string; enabled: boolean }[]) {
   return rows?.some(
     (row) => row.id === 'shared-task-agents' && row.enabled === true,
   );
@@ -154,7 +159,7 @@ export function SharedTaskAgentSetup({ project }: { project: SetupProject }) {
     },
     scope,
   );
-  if (!scope?.isCurrent() || !previews.isSuccess || !previewOn(previews.data))
+  if (!scope?.isCurrent() || !previews.isSuccess || !sharedAgentsServed(previews.data))
     return null;
   return (
     <OperatorSetup

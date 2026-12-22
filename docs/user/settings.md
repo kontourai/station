@@ -743,8 +743,6 @@ removed, or kept for a stated reason
 | `adaptive-skill-questions` | Adaptive skill questions | [Answer visual skill questions](getting-started.md#prepare-a-visual-skill) one at a time in Guided or Alongside chat. | Grouped questions add a review step before sending. |
 | `draft-references` | Draft references | [Add Task context and visual replies to drafts](html-replies.md#draft-references) and include notes in Browser annotations. | Saved selections enter Task memory. New worktrees use disk space. |
 | `shared-task-presence` | Shared Task presence | Let guests choose to show when they are here. Other members see a participant label while the Task is open. | Guests start hidden. Choose **Show me here** to share your label from a participating browser. If you can reply, **Show when I’m typing** is a separate choice, off each visit. Draft text stays private. **Hide me** ends this visit. |
-| `shared-task-agents` | Shared Task agents | Let eligible contributors ask an approved agent to answer in a shared Task. | [Set up an agent](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#inspect-shared-task-models) under Project settings → Agents. The host’s local Ollama model receives the Brief and selected answers. Contributors with participating browsers can read and refine answers. |
-| `task-review` | Task review | Adds Review, Timeline, committed-code review, and a verification evidence strip to eligible Tasks. | With Shared Task agents enabled, contributors can comment on a published answer. Use **Select feedback → Preview → Send feedback** to pass chosen comments to the original Agent. Sending feedback to a lead Agent or requesting code review may incur provider charges. Screen capture needs a committed workspace. |
 | `member-passkeys` | Member passkeys | Lets invited people with Station accounts create an account, sign in and recover with a passkey (see [member passkeys](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#member-passkeys-feature-preview)). | Passkeys work only at the configured sign-in address, selected in Settings or supplied by `STATION_AUTHENTICATION_ORIGIN`; changing its hostname orphans them. Turning it off keeps stored passkeys, but they cannot sign in. |
 | `connected-app-data` | Connected app data | Allows trusted apps to read a configured JSON resource using your personal MCP sign-in. | Off by default. Reads contact the integration and can display private data. Turning this off stops new reads without disconnecting your account. |
 | `pane-apps` | Plugin apps | Adds **Add to my apps** to an installed plugin's layout, and to its pane that needs no project, in **Apps › Library**, and **Where it goes** to the install review. The app becomes your own: a row under Apps in the sidebar that opens it. | Off by default. Adds one personal Board per layout or pane, only for you; adding it again opens the same one. Plugin visibility still applies. Turning it off hides the actions; apps you added stay. While it is on, removing a plugin also removes the apps you added from its panes and have not changed. |
@@ -910,15 +908,15 @@ Each device grant has its own hidden choices. Changing its granted scopes
 brings the warnings back. To bring one back sooner, use
 **Settings → Notifications → Hidden warnings → Show again**.
 
-**Task review** (`task-review`): turn this on in **Settings → Advanced →
-Feature previews**, then open a Task and choose **Review**, after Conversation.
+**Task review**: on a personal Station, open a Task and choose **Review**,
+after Conversation.
 Choose its plan, Brief, output or answer, select text and comment. Expand a
 thread for its history; use **Send** or **Send + Resolve** to ask the live lead
 agent to act, or **Copy for agent** to copy the discussion. Outdated means the
 quoted text can no longer be relocated; a changed revision alone is separate.
 
-With **Shared Task agents** also enabled, open a shared Task in a
-participating browser and choose **Ask agent**. Select a published answer
+With a [shared Task agent](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#inspect-shared-task-models)
+set up, open a shared Task in a participating browser and choose **Ask agent**. Select a published answer
 and expand **Answer details** to check the requester, model and revision.
 A Project admin can choose **Accept this answer** on the latest version.
 One answer can be accepted per conversation. Contributors can return through

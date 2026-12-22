@@ -41,7 +41,7 @@ _Avoid_: Session detail
 
 **Task experience**:
 A named inspection mode inside the Task workspace Details tab. Overview,
-Chat, Review (while the `task-review` preview is enabled) and Plan remain
+Chat, Review (where the host serves Task review) and Plan remain
 independent of that selection.
 Overview shows status, completion criteria, recent activity, linked Agent chats
 and subtasks. Chat hosts the shared Task room, Review holds anchored discussion,

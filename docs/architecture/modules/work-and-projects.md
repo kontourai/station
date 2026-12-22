@@ -445,7 +445,7 @@ describes configuration and limits.
 ## TaskReviewThreads
 
 The [Overview Timeline](../../../src-ui/src/views/task-workspace/TaskOverviewTimeline.tsx)
-is gated by the same `task-review` preview. It reads capture items from the
+is shown wherever Task review is served. It reads capture items from the
 Task-scoped Review projection backed by `task_review_captures`, orders them by
 capture time, and initially shows the most recent 12. Show more admits older
 entries. Nearby thumbnails use the authorized capture-content route, with at most
@@ -491,8 +491,8 @@ These tests do not establish real-device capture or installed-build provenance.
 
 The [Review tab](../../../src-ui/src/views/task-workspace/review/TaskReviewTab.tsx)
 is offered by [TaskWorkspaceView](../../../src-ui/src/views/TaskWorkspaceView.tsx)
-only while the `task-review` Station feature preview is enabled. A disabled
-preview leaves the ordinary Overview fallback. The tab uses SDK summary
+wherever the host lists the graduated `task-review` catalog entry (not on
+hosted Stations). Without it the ordinary Overview fallback remains. The tab uses SDK summary
 polling only while visible and Sent, selected-item queries for text, and
 thread-detail queries on expansion or copy-for-agent. Collapsed cards use the
 summary’s bounded opening, latest delivery and last event; anchors in that same
@@ -693,7 +693,7 @@ manifest, frame and digest-verified video read. These clips do not join the
 Project import list. The [Review clip list and player](../../../src-ui/src/views/task-workspace/review/TaskReviewClips.tsx)
 page metadata in fives and request a video only for an open player; unmount
 cancels the read, drops cached media and revokes its object URL. Review itself
-is behind `task-review`, and clip access also requires `walkthroughs`.
+is served on personal hosts, and clip access also requires `walkthroughs`.
 
 The [SDK hooks](../../../packages/sdk/src/query-domains/taskReview.ts) invalidate
 review reads after person mutations and support opt-in polling every three

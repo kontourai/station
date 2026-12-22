@@ -232,7 +232,6 @@ describe('Task review through configureRuntimeRoutes', () => {
           createLogger({ name: 'task-review-test' }),
         )
       : undefined;
-    await featurePreviews?.setEnabled('task-review', true);
     const context = deepStub({
       ...(featurePreviews ? { featurePreviews } : {}),
       eventBus: new EventBus(),

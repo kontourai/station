@@ -2531,8 +2531,8 @@ and does not grant native, portable, or financial authority.
 
 ## Shared Task agent requests
 
-The [Shared Task agents preview](../design/task-room-agent-requests.md#shared-work-negotiation)
-uses a personal host. Append each path below to `/api/tasks/:taskId/room`
+[Shared Task agents](../design/task-room-agent-requests.md#shared-work-negotiation)
+use a personal host. Append each path below to `/api/tasks/:taskId/room`
 and supply exactly one `share` query parameter with the current publication
 UUID. Each call needs a direct local account, its participating browser
 (`orchestration:operate`) and current Project execute access. The response
@@ -2548,7 +2548,7 @@ also return 404. A failed response cannot establish a command's outcome.
 | DELETE | `/agent-requests/shared/:operationId` | Send the matching `SharedWithdrawalCommand` as JSON. Only a waiting request can be withdrawn. |
 | GET | `/agent-results/shared` | Published answer references, Agent, model and requester IDs. |
 | GET | `/agent-results/:sessionId/:turnId` | Add `sequence`, `proposalDigest` and `contentDigest` from that reference to read the exact Markdown answer. |
-| GET | `/agent-decisions/shared` | With Task review enabled, return `canApprove` and the accepted references, approvers and timestamps for this share. |
+| GET | `/agent-decisions/shared` | Return `canApprove` and the accepted references, approvers and timestamps for this share. |
 | POST | `/agent-decisions/shared` | Send only `expectedActorId` and the exact published `reference`. Requires Project approve permission as well as execute. |
 
 A decision accepts one answer per shared conversation. The host verifies the
@@ -2578,7 +2578,7 @@ and [SDK retry rules](sdk.md#shared-task-agent-request-negotiation).
 
 ### Shared answer comments
 
-Enable **Task review** alongside **Shared Task agents**. The account,
+These routes are served with Shared Task agents. The account,
 browser and Project checks above apply even to reads. Start with the exact
 answer URL and append `/review` before the query string. Supply only
 `share`, `sequence`, `proposalDigest` and `contentDigest`, once each. Send
@@ -11494,8 +11494,8 @@ authorization, failure, privacy and preview lifecycle limits.
 
 ### Independent code review
 
-Personal hosts expose `GET /api/tasks/:taskId/review/code?taskCreatedAt=...&projectId=...`
-with the existing Task review preview enabled. It returns
+Personal hosts expose `GET /api/tasks/:taskId/review/code?taskCreatedAt=...&projectId=...`.
+It returns
 `station.task-code-review/v1`: the Project ID and creation time, Task checkout
 observation, configured distinct Codex reviewer choices, and the newest 20
 Task-associated review requests. A supplied `projectId` is compared with the

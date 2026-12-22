@@ -51,7 +51,7 @@ import list.
   `device_record_to_task`.
 
 Commit your Task workspace first. Clips need FFmpeg and last at most 30
-seconds. With **Task review** on, open them from **Task → Review → Screens**.
+seconds. Open them from **Task → Review → Screens**.
 See [Task clip details](../reference/browser-and-devices.md#record-a-task-clip).
 
 ## Limits and storage

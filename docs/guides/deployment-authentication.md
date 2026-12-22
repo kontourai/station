@@ -43,10 +43,10 @@ Personal Task-room access is a separate, bounded account-bound Device surface.
 Current membership and the exact Task share admit room reads, presence and,
 with `discuss`, messages. `edit` admits planning, but the account-bound gate
 does not admit document batch settlement or personal agent requests.
-The [Shared Task agents preview](../reference/api.md#shared-task-agent-requests)
-separately requires a direct local sign-in, permission to participate on that
-browser and current execute access on the published Task. With **Task review**
-enabled too, eligible Contributors can [review an answer and send selected
+[Shared Task agents](../reference/api.md#shared-task-agent-requests)
+separately require a direct local sign-in, permission to participate on that
+browser and current execute access on the published Task. Eligible
+Contributors can [review an answer and send selected
 comments](agent-configuration.md#comment-on-a-shared-answer) to its original
 Agent. Posting a note alone keeps it in the discussion. Accepting an answer
 also requires Project approve permission. A membership

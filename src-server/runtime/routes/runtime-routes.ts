@@ -5556,10 +5556,8 @@ export function configureRuntimeRoutes(
       toolLibrary.reviewAgentTools,
       {
         actor: toolLibrary.actor,
-        generation: () =>
-          sharedAgentHost?.enabled()
-            ? context.featurePreviews.generation('shared-task-agents')
-            : undefined,
+        // Shared Task agents graduated: one generation while offered.
+        generation: () => (sharedAgentHost?.enabled() ? 0 : undefined),
         providers: context.storageAdapter,
         generations: () =>
           context.orchestrationEventStore?.sharedComputeGenerations(),
@@ -8351,11 +8349,7 @@ export function configureRuntimeRoutes(
     );
     context.app.route(
       '/api/tasks',
-      sharedTaskHttp(() => sharedAgentHost, {
-        module: taskReviewModule,
-        enabled: () => reviewEnabled(),
-        generation: () => context.featurePreviews.generation('task-review'),
-      }),
+      sharedTaskHttp(() => sharedAgentHost, { module: taskReviewModule }),
     );
     keepAnswersInBrief = true;
     // Graduated 2026-12-21: older clients offer "Include this answer" only
@@ -9418,7 +9412,6 @@ export function configureRuntimeRoutes(
         pairing: context.environmentSecurityService.devicePairing,
       },
       personalHost: () => !isHostedTenantExecutionRequired(),
-      previews: context.featurePreviews,
       nudge: (id) => threadInbox.nudge(id),
       task: (id) => context.taskGraphService.readTaskView(id),
       async readBrief(request, taskId) {
@@ -9426,6 +9419,16 @@ export function configureRuntimeRoutes(
         if (!principal) return;
         return resolveTaskRoomContext(taskId, request, principal);
       },
+    });
+    // Graduated 2026-12-21: clients from before then offer shared Task agent
+    // setup only while this entry reads as on.
+    const sharedHost = sharedAgentHost;
+    context.featurePreviews.keepGraduated({
+      id: 'shared-task-agents',
+      label: 'Shared Task agents',
+      description:
+        'Now part of Project settings → Agents. This switch can no longer be changed.',
+      enabled: () => sharedHost.enabled(),
     });
   }
   // Automations that target a conversation run there as a framed Station
@@ -14819,21 +14822,14 @@ export function configureRuntimeRoutes(
     }),
   );
   if (!isHostedTenantExecutionRequired()) {
-    const taskReviewPreview = context.featurePreviews.bind({
+    // Task review graduated on 2026-12-21: served wherever this composes.
+    reviewEnabled = () => true;
+    context.featurePreviews.keepGraduated({
       id: 'task-review',
       label: 'Task review',
-      description:
-        'Review Task plans, outputs and Screens with anchored comments and send them to the lead agent.',
+      description: 'Now part of Tasks. This switch can no longer be changed.',
+      enabled: () => true,
     });
-    reviewEnabled = () =>
-      taskReviewPreview.select({ enabled: () => true, disabled: () => false });
-    const assertTaskCodeReviewEnabled = () => {
-      if (!reviewEnabled())
-        throw new TaskCodeReviewError(
-          'feature_preview_disabled',
-          'Enable Task review in Settings → Advanced → Feature previews.',
-        );
-    };
     const taskCodeReviews = new TaskCodeReviewModule({
       reviews: reviewEvidence,
       submissions: reviewStore,
@@ -14868,7 +14864,6 @@ export function configureRuntimeRoutes(
             c as Parameters<typeof resolveOrchestrationRequestPrincipal>[0],
           );
           if (isDeploymentAccountPrincipalId(principal.id)) return undefined;
-          assertTaskCodeReviewEnabled();
           const access = await room.personTaskReviewAccess({
             taskId,
             request: c.req.raw,
@@ -14890,7 +14885,6 @@ export function configureRuntimeRoutes(
           const owner = sessionOwnerForRequest(principal.id, c.req.raw);
           const directory = context.taskGraphService.taskWorkingDirectory(task);
           const assertCurrent = () => {
-            assertTaskCodeReviewEnabled();
             const currentProject = context.projectService.getProject(
               project.slug,
             );

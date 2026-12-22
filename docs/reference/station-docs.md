@@ -87,7 +87,7 @@ recheck through the live server routes at call time. The personal-host runtime
 shares one downloader and recognizer; hosted and published behavior remain unverified. See [Walkthrough imports](../guides/walkthroughs.md).
 
 The sensitive `browser_record_to_task` tool can also save a silent Browser clip
-to the bound lead Session's Task. With Walkthroughs and Task review previews on,
+to the bound lead Session's Task. With the Walkthroughs preview on,
 open it under Review's Screens. Cancelling the call, closing the Browser, or
 stopping Station cancels an in-progress recording and removes its staging.
 This path uses Task-scoped reads, separate from Project imports; see

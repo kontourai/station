@@ -1,5 +1,4 @@
 import { installedSharedOllamaModels } from '../../runtime/frameworks/shared-ollama.js';
-import type { FeaturePreviewRegistry } from '../feature-previews/feature-preview-registry.js';
 import type { EventStore } from '../orchestration/event-store.js';
 import type { ProjectTaskRoomRuntime } from '../orchestration/project-task-room-runtime.js';
 import type { ThreadInboxDeliveryPorts } from '../orchestration/thread-inbox.js';
@@ -20,7 +19,6 @@ interface Host
     | 'readBrief'
     | 'review'
   > {
-  previews: FeaturePreviewRegistry;
   room: ProjectTaskRoomRuntime;
   events: EventStore;
   task(id: string): { projectId: string; createdAt: string } | null;
@@ -29,31 +27,18 @@ interface Host
 }
 
 export function createSharedTaskHost(ports: Host) {
-  const { previews, room, events } = ports;
-  const preview = previews.bind({
-    id: 'shared-task-agents',
-    label: 'Shared Task agents',
-    description:
-      'Let contributors ask approved agents to answer in shared Tasks using local Ollama compute.',
-  });
+  const { room, events } = ports;
   const lifetime = new AbortController();
-  const enabled = () =>
-    !lifetime.signal.aborted &&
-    ports.personalHost() &&
-    preview.select({ enabled: () => true, disabled: () => false });
-  const generation = () => previews.generation('shared-task-agents');
+  // Shared Task agents graduated on 2026-12-21: offered on a personal host
+  // until stopped. Each agent still needs its own setup and approval.
+  const enabled = () => !lifetime.signal.aborted && ports.personalHost();
   const resultAuthority = sharedPublicationReader(events, room);
   const store = events.threadInboxStore();
   const generations = events.sharedComputeGenerations();
-  // Disabling then re-enabling cannot revive a held transfer or model call.
   // Reconciliation uses a fresh check of the *original* actor and compute.
   function scope() {
-    const epoch = generation();
-    const reviewEpoch = previews.generation('task-review');
-    const reviewCurrent = () =>
-      previews.generation('task-review') === reviewEpoch &&
-      ports.review?.current() === true;
-    const active = () => generation() === epoch && enabled();
+    const reviewCurrent = () => ports.review?.current() === true;
+    const active = enabled;
     const sources: Omit<Owners, 'bridge'> = {
       ...ports,
       review: ports.review && {
@@ -88,9 +73,6 @@ export function createSharedTaskHost(ports: Host) {
   const delivery: NonNullable<ThreadInboxDeliveryPorts['sharedTask']> = {
     drive: async (head) => (enabled() ? scope().inbox.drive(head) : 'held'),
   };
-  const unsubscribe = previews.subscribe((id, on) => {
-    if (id === 'shared-task-agents' && on) bridge();
-  });
   return {
     enabled,
     bridge,
@@ -106,7 +88,6 @@ export function createSharedTaskHost(ports: Host) {
     },
     stop() {
       lifetime.abort();
-      unsubscribe();
     },
   };
 }

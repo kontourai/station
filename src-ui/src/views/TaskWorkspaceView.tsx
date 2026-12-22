@@ -278,6 +278,8 @@ function isTaskNotFound(error: unknown): boolean {
 
 export function TaskWorkspaceView({ taskId }: { taskId: string }) {
   const previews = useSurfaceVisibilityFlags();
+  // Task review graduated; the host lists its entry only where it serves
+  // the review routes (not on hosted Stations).
   const reviewEnabled = previews.has('task-review');
   const { apiBase } = useApiBase();
   const requestScope = useHostRequestAuthorityScope();

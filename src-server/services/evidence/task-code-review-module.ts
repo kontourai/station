@@ -45,8 +45,7 @@ export class TaskCodeReviewError extends Error {
       | 'forbidden'
       | 'invalid-request'
       | 'project-changed'
-      | 'unavailable'
-      | 'feature_preview_disabled',
+      | 'unavailable',
     message: string,
   ) {
     super(message);

@@ -152,7 +152,7 @@ On a phone: As the previous screen.
 | Guided engine setup | Turn on by default | Needed for setup from chat. Graduated in slice 1.10b (#5410). |
 | Open and settled inbox | Turn on by default | On by default, with no toggle. |
 | Attention snooze | Turn on by default | On by default, with no toggle. |
-| Task review | Hide for the first release | Owned by Projects. Stays off and is not listed for users: it depends on a second preview, and its code-review panel has no tests. |
+| Task review | Graduated | Graduated 2026-12-21 by owner decision (@briananderson1222), with Shared Task agents. Personal Stations always offer Review on Tasks. |
 | Save to Project | Turn on by default | Owned by Projects. This design's view is graduate. |
 | Project Overview | Turn on by default | Owned by Projects. Both designs agree. |
 | Project Library | Turn on by default | Owned by Projects. Both designs agree. |
