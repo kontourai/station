@@ -44,7 +44,16 @@ interface PairingDecisionRequest {
 export function pairingDecisionAuthority(
   caller: PairingDecisionCaller,
   request: PairingDecisionRequest,
-): { approve: boolean; deny: boolean; numberEntry?: 'here' | 'passkey-page' } {
+): {
+  approve: boolean;
+  deny: boolean;
+  numberEntry?: 'here' | 'passkey-page';
+  /**
+   * May also let the connecting Station see how busy this machine is. That is
+   * the owner's to share, not every approver's.
+   */
+  mayShareLoad?: true;
+} {
   if (caller.internal)
     return { approve: true, deny: true, numberEntry: 'here' };
   const scope = parsePairingScope(request.scope) ?? [];
@@ -84,5 +93,14 @@ export function pairingDecisionAuthority(
     caller.ownerDevice ||
     caller.hostBrowser;
   const approve = !asksForExtras || mayKeepExtras;
-  return { approve, deny, ...(approve ? { numberEntry: 'here' } : {}) };
+  return {
+    approve,
+    deny,
+    ...(approve ? { numberEntry: 'here' } : {}),
+    ...(approve &&
+    request.kind === 'delegation' &&
+    (caller.operatorCredential || caller.localGrant)
+      ? { mayShareLoad: true }
+      : {}),
+  };
 }

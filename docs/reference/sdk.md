@@ -6399,6 +6399,10 @@ the `HostResourceSnapshot` contract from
 keep omitted memory/process values unknown. CPU and resource sample timestamps
 are independent. `useResourcePostureForApiBaseQuery` accepts `requestScope`
 in its options to isolate readings by authority on the same Station.
+`usePeerMachineLoadQuery(apiBase, peer, config)` reads a paired Station's
+`MachineLoad` through the open Station. It refreshes every 15 seconds while
+mounted and visible, and once a minute while the peer shares nothing. A 404
+reads as `unsupported`.
 The Fleet preview shows drive space only when the host includes `storage`
 for that caller. A missing reading conveys no capacity or placement decision.
 

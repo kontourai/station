@@ -40,6 +40,7 @@ import { LazyBoundary } from '../../components/LazyBoundary';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageCreateAction } from '../../components/PageCreateAction';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { Toggle } from '../../components/Toggle';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { BrowserSessionRemoved } from '../../contexts/BrowserSessionContext';
 import { navigationStore } from '../../contexts/navigation-store';
@@ -376,6 +377,7 @@ function DeviceEntry({
   onSave,
   onRename,
   onRemove,
+  onShareLoad,
 }: {
   device: PairedDevice;
   person: StationPerson | undefined;
@@ -397,6 +399,7 @@ function DeviceEntry({
   onSave: (scope: PairingScope[], expectedScope: string) => void;
   onRename: (name: string) => Promise<boolean>;
   onRemove: () => void;
+  onShareLoad: (shared: boolean) => void;
 }) {
   const activity = describeDeviceActivity(device, now);
   const lastUsed = activity.lastUsedLabel.replace(/^Last used /, '');
@@ -442,10 +445,25 @@ function DeviceEntry({
       onRename={onRename}
     />
   );
+  const shareLoad = device.sharesMachineLoad !== undefined && (
+    <Toggle
+      size="sm"
+      checked={device.sharesMachineLoad}
+      disabled={busy || device.viewerCanShareLoad !== true}
+      label={`Share machine load with ${device.name}`}
+      onChange={onShareLoad}
+    />
+  );
   const accessText = (
     <>
       {device.kind === 'delegation' && 'Incoming Station · '}
       {accessLabel(device, effective ?? device.scope)}
+      {!mobile && shareLoad && (
+        <div className="station-devices__share">
+          <span aria-hidden="true">Share machine load</span>
+          {shareLoad}
+        </div>
+      )}
       {!mayChange && (
         <div className="station-devices__note">
           Ask the operator to revoke this Station’s access.
@@ -541,6 +559,12 @@ function DeviceEntry({
             <dt>{editing ? 'Current access' : 'Access'}</dt>
             <dd>{accessText}</dd>
           </div>
+          {shareLoad && (
+            <div>
+              <dt aria-hidden="true">Share machine load</dt>
+              <dd>{shareLoad}</dd>
+            </div>
+          )}
         </dl>
         {capNote && !editing ? (
           <p className="station-devices__note">{capNote}</p>
@@ -667,7 +691,7 @@ function DeviceInventory({
   async function act(
     device: PairedDevice,
     work: () => Promise<Response>,
-    what: 'rename' | 'access' | 'remove',
+    what: 'rename' | 'access' | 'remove' | 'share',
     attemptedName = '',
   ): Promise<boolean> {
     setProblem(device.id, null);
@@ -747,6 +771,18 @@ function DeviceInventory({
         }),
       'rename',
       name,
+    );
+
+  const shareLoad = (device: PairedDevice, shared: boolean) =>
+    act(
+      device,
+      () =>
+        admin.request(`/api/pairing/devices/${device.id}/machine-load`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ shared }),
+        }),
+      'share',
     );
 
   const remove = (device: PairedDevice) =>
@@ -840,6 +876,7 @@ function DeviceInventory({
         onSave={(scope, expected) => void save(device, scope, expected)}
         onRename={(name) => rename(device, name)}
         onRemove={() => setConfirmRemove(device)}
+        onShareLoad={(shared) => void shareLoad(device, shared)}
       />
     ));
     body = cards ? (

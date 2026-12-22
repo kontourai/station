@@ -6,6 +6,9 @@
 .allowance-meter--low {
   accent-color: var(--k-caution);
 }
+.allowance-meter--critical {
+  accent-color: var(--k-negative);
+}
 
 /* The native meter paints its own bar; give it the page's track and the tone
    of the state, so it reads the same in both themes. */
@@ -30,4 +33,12 @@
 }
 .allowance-meter--low::-moz-meter-bar {
   background: var(--k-caution);
+}
+.allowance-meter--critical::-webkit-meter-optimum-value,
+.allowance-meter--critical::-webkit-meter-suboptimum-value,
+.allowance-meter--critical::-webkit-meter-even-less-good-value {
+  background: var(--k-negative);
+}
+.allowance-meter--critical::-moz-meter-bar {
+  background: var(--k-negative);
 }

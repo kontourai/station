@@ -151,7 +151,7 @@ export function isDeviceAccessManagementLeaf(request: {
     // Reading the allowed addresses only: changing them stays with the operator.
     (method === 'GET' && path === '/api/pairing/allowed-addresses') ||
     (method === 'POST' &&
-      /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}\/(?:scope|name)$/u.test(
+      /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}\/(?:scope|name|machine-load)$/u.test(
         path,
       )) ||
     (method === 'DELETE' &&
@@ -6171,6 +6171,9 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // data, no mutation — no more sensitive than the surrounding `/api/system`
     // reads it inherits the family tier from.
     { method: 'GET', path: '/api/system/resource-posture' },
+    // How this machine is coping, for a connected Station. The read tier
+    // admits it; the owner's own choice for that connection decides.
+    { method: 'GET', path: '/api/system/machine-load' },
     { method: 'GET', path: '/api/system/runtime' },
     { method: 'GET', path: '/api/system/skills' },
     { method: 'GET', path: '/api/system/status' },

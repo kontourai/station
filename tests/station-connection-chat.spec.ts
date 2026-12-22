@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { PEER_CHAT_UPLOAD_GRANT_HEADER } from '@kontourai/station-contracts/peer-chat';
 import type { DelegatedTaskHandle } from '@kontourai/station-sdk/client';
-import { expect } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 import { ensureChatDockOpen } from './helpers/agents-journey';
 import {
   captureConnectionState,
@@ -485,6 +485,65 @@ test('an authorized sender follows up on a completed peer task from Chats withou
   await expect(readOnly).toBeVisible();
   await expect(composer).toHaveCount(0);
   expect(streams).toHaveLength(2);
+});
+
+test('a paired Station shows how its machine is coping only while its owner shares it', async ({
+  page,
+  stations,
+}) => {
+  const { source, receiver, delegationDeviceId } = stations;
+  await stationJson(
+    source,
+    '/api/feature-previews/station-fleet-dashboard',
+    'PUT',
+    { enabled: true },
+  );
+  const share = (shared: boolean) =>
+    stationJson(
+      receiver,
+      `/api/pairing/devices/${encodeURIComponent(delegationDeviceId)}/machine-load`,
+      'POST',
+      { shared },
+    );
+  const openFleet = async () => {
+    const answered = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname ===
+        '/api/environments/peers/machine-load',
+    );
+    await page.goto(`${source.ui}/station/fleet`);
+    expect((await answered).ok()).toBe(true);
+    return page.getByRole('article', { name: 'Receiver', exact: true });
+  };
+  const loadOf = (card: Locator) =>
+    card.getByRole('region', { name: 'Machine load', exact: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // This connection was approved without the choice, as every older one was.
+  let card = await openFleet();
+  await expect(loadOf(card)).toHaveCount(0);
+  await card.getByRole('button', { name: 'Connection details' }).click();
+  await expect(card.getByText(/turn on Share machine load/)).toBeVisible();
+  // The open Station still shows its own.
+  const own = loadOf(
+    page
+      .getByRole('region', { name: 'Execution hosts' })
+      .getByRole('article')
+      .first(),
+  );
+  await expect(own.getByRole('meter')).toHaveCount(3);
+
+  await share(true);
+  card = await openFleet();
+  await expect(loadOf(card).getByRole('meter')).toHaveCount(3);
+  await expect(loadOf(card).getByText(/free of/)).toHaveCount(2);
+
+  await share(false);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  card = await openFleet();
+  await expect(card).toBeVisible();
+  // A reading already taken can be reused until the next refresh.
+  await expect(loadOf(card)).toHaveCount(0, { timeout: 25_000 });
 });
 
 test('a settled relay chat reads only through its tunnel and is not re-negotiated by health ticks', async ({

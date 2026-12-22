@@ -783,6 +783,41 @@ describe('Devices with access', () => {
       );
     });
 
+    it('turns machine load sharing on for one connected Station', async () => {
+      const studio = device({
+        name: 'Studio',
+        kind: 'delegation',
+        sharesMachineLoad: false,
+        viewerCanShareLoad: true,
+      });
+      state.devices = [studio, device({ id: 'd2', name: 'Phone' })];
+      state.fetch.mockResolvedValueOnce(ok());
+      const { refresh } = renderDevices();
+      // A phone has nothing to share it with.
+      const toggle = screen.getByRole('switch', {
+        name: 'Share machine load with Studio',
+      });
+      expect(screen.getAllByRole('switch')).toHaveLength(1);
+      expect(toggle.getAttribute('aria-checked')).toBe('false');
+      fireEvent.click(toggle);
+      await waitFor(() =>
+        expect(state.fetch).toHaveBeenCalledWith(
+          'https://studio.example.test:3141/api/pairing/devices/d1/machine-load',
+          expect.objectContaining({
+            method: 'POST',
+            body: JSON.stringify({ shared: true }),
+          }),
+        ),
+      );
+      state.devices = [{ ...studio, viewerCanShareLoad: false }];
+      refresh();
+      expect(
+        screen
+          .getByRole('switch', { name: 'Share machine load with Studio' })
+          .hasAttribute('disabled'),
+      ).toBe(true);
+    });
+
     it('drops the incoming grant confirmation when the receiver sign-in changes', async () => {
       state.devices = [
         device({ name: 'Studio', kind: 'delegation', viewerCanRevoke: true }),
