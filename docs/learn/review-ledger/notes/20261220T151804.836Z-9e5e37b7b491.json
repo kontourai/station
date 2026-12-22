@@ -1,0 +1,7 @@
+{
+  "revision": "8f948dbb1a0646a41b994a0bf863a0613d26c4a8",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Confirmed the final selector wrap changes whitespace alone. The phone toolbar still reserves its buttons and stacks the Project above the pane name. The responsive UI guide continues to describe the shared stylesheet and touch behavior.","inputs":["src-ui/src/components/control-surfaces.css"]}
+  ]
+}

@@ -121,7 +121,7 @@ vi.mock('../../../views/agent-editor/ToolLibraryContext', () => ({
 }));
 vi.mock('../../profile/MyAccessPanel', () => ({ MyAccessPanel: () => null }));
 
-import { OverflowMenu, WorkspaceControls } from '../OverflowMenu';
+import OverflowMenu, { WorkspaceControls } from '../OverflowMenu';
 
 const onClose = vi.fn();
 
