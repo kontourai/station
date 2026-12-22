@@ -1,4 +1,5 @@
 import { linkedPullRequestChecks } from '@kontourai/station-contracts/conversation-pull-request-links';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { reportsEngineTokens } from '@kontourai/station-contracts/runtime';
 import { useAccessManagement } from '../../hooks/useCanManageAccess';
 import { formatTokenCount } from '../../utils/formatTokenCount';
@@ -222,13 +223,15 @@ export function ChatDetailsUsageSummary() {
           isAccountWeek(window, window.durationSeconds),
         )
       : undefined;
-  if (subscription && week)
-    return (
-      <>
-        {subscription.name} · {Math.max(0, Math.round(100 - week.usedPercent))}%
-        of week left
-      </>
-    );
+  if (subscription && week) {
+    // The engine's short name keeps the line whole on a phone; Setup's
+    // line names the account itself.
+    const provider = usage?.source.provider;
+    const name =
+      (provider && engineDisplayLabel(provider)) || subscription.name;
+    const left = Math.max(0, Math.round(100 - week.usedPercent));
+    return <>{`${name} · ${left}% weekly left`}</>;
+  }
   const stats = usage?.meter.stats;
   const tokens =
     stats && !stats.notFound && reportsEngineTokens(stats)

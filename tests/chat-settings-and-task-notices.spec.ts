@@ -178,6 +178,9 @@ async function seedChat(page: Page, several = false) {
         success: true,
         data: (several ? [1, 2] : [1]).map((index) => ({
           threadId: `session-${index}`,
+          // A real Station always names the row's chat; without it the open
+          // chat is listed twice.
+          conversationId: `conv-${index}`,
           provider: 'codex',
           status: 'running',
           lifecycleState: 'running',
