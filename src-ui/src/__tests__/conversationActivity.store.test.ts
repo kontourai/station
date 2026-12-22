@@ -332,6 +332,42 @@ describe('#2309 deltas never mint liveness', () => {
     expect(chat.status).toBe('idle');
   });
 
+  test('#6860 text the engine took back leaves the live reply; its replacement follows what stands', async () => {
+    const client = await loadClient();
+    client.applyOrchestrationSnapshot(reloadSnapshot(openActivity(300)));
+    let id = 0;
+    const base = () => ({
+      eventId: `evt-retry-${id++}`,
+      provider: 'codex' as const,
+      threadId: CONVERSATION,
+      createdAt: '2026-09-22T18:56:10.000Z',
+      turnId: TURN,
+    });
+    const write = (itemId: string, delta: string) =>
+      client.handleOrchestrationEvent(API, {
+        ...base(),
+        method: 'content.text-delta',
+        itemId,
+        delta,
+      });
+    write('note', 'Looking.');
+    write('msg_1', '\n\nHALF ');
+    write('msg_1', 'WRITTEN');
+    client.handleOrchestrationEvent(API, {
+      ...base(),
+      method: 'content.text-discarded',
+      itemId: 'msg_1',
+      length: '\n\nHALF WRITTEN'.length,
+    });
+    expect(chatOf(client).streamingMessage?.content).toBe('Looking.');
+    write('msg_2', '\n\nDone.');
+    const { streamingMessage } = chatOf(client);
+    expect(streamingMessage?.content).toBe('Looking.\n\nDone.');
+    expect(
+      streamingMessage?.contentParts?.map((part) => part.content).join(''),
+    ).toBe('Looking.\n\nDone.');
+  });
+
   test('old server: a delta does not set status: sending, and an explicitly closed fold refuses the shell', async () => {
     const client = await loadClient();
     client.store.updateChat(CONVERSATION, {

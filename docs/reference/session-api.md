@@ -2332,7 +2332,10 @@ start and configured events. Naming and provenance grant no read or lifecycle au
 For ACP-connected and other streaming-capable providers, assistant text arrives as a
 sequence of `content.text-delta` events (`{ itemId, delta }` chunks that must be
 concatenated in event order to reconstruct the full message — a single delta chunk may
-split a word or a nonce in half). Reconstructing that by hand from raw events works but
+split a word or a nonce in half). A `content.text-discarded` event
+(`{ turnId, itemId, length }`) takes back the last `length` characters of the turn's text:
+the engine lost its connection part-way through a message and writes it again next.
+Reconstructing that by hand from raw events works but
 is unnecessary busywork: **`GET /api/orchestration/sessions/:threadId/messages`** already
 does it for you, via the same shared projection (`projectRuntimeEventsToMessages`,
 `packages/shared/src/runtime-event-projection.ts`) the native-SDK chat refresh path

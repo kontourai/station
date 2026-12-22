@@ -768,6 +768,22 @@ export interface ContentTextDeltaEvent extends CanonicalRuntimeEventBase {
 }
 
 /**
+ * #6860: the end of the turn's reply so far was abandoned: the engine lost its
+ * connection part-way through a message and is writing it again. The last
+ * `length` characters of the turn's assistant text are not part of the reply.
+ * Published just before the replacement, so a retry that never writes
+ * anything leaves the partial text standing. A reader that does not know this
+ * event shows both.
+ */
+export interface ContentTextDiscardedEvent extends CanonicalRuntimeEventBase {
+  method: 'content.text-discarded';
+  turnId: string;
+  /** The abandoned item, as its deltas named it. */
+  itemId: string;
+  length: number;
+}
+
+/**
  * Images the turn's reply named by host path, copied into the attachment
  * store once the turn settled (the Chat images from the host setting; see
  * `chat-host-images.ts`). Station writes this event itself after the turn's
@@ -1801,6 +1817,7 @@ export type CanonicalRuntimeEvent =
   | SessionStopSettledEvent
   | SessionApprovalModeSetEvent
   | ContentTextDeltaEvent
+  | ContentTextDiscardedEvent
   | ContentReasoningDeltaEvent
   | ContentHostImagesEvent
   | ToolStartedEvent

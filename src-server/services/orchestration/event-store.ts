@@ -2741,6 +2741,7 @@ export type CommandRefusalPhase = 'authorization' | 'execution';
  */
 const READABLE_CONTENT_METHODS = new Set([
   'content.text-delta',
+  'content.text-discarded',
   'tool.completed',
   'content.host-images',
   'turn.completed',

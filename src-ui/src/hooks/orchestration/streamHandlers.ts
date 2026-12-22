@@ -5,6 +5,7 @@ import type {
   InputRequestOutcome,
   InputRequestRecord,
 } from '@kontourai/station-contracts/input-request';
+import { withoutTrailingText } from '@kontourai/station-shared/runtime-event-projection';
 import { toolPurposeView } from '../../components/chat/tool-display-view';
 import type { StationStateScope } from '../../connections/station-state';
 import type { ChatContentPart } from '../../contexts/active-chats-state';
@@ -108,6 +109,30 @@ export function handleReasoningDeltaEvent(
   station?: StationStateScope,
 ) {
   handleContentDelta(event, 'reasoning', station);
+}
+
+/** #6860: the engine is rewriting the message it had half written. */
+export function handleTextDiscardedEvent(
+  event: Extract<OrchestrationEvent, { method: 'content.text-discarded' }>,
+  station?: StationStateScope,
+) {
+  const chatStore = activeChatsStore.forStation(station);
+  const message = chatStore.getChatForExecutionSession(
+    event.threadId,
+  )?.streamingMessage;
+  if (!message) return;
+  const content = message.content ?? '';
+  chatStore.updateChat(event.threadId, {
+    streamingMessage: {
+      role: 'assistant',
+      content: content.slice(0, Math.max(0, content.length - event.length)),
+      contentParts: withoutTrailingText(
+        message.contentParts ?? [],
+        event.length,
+        'content',
+      ),
+    },
+  });
 }
 
 function handleContentDelta(

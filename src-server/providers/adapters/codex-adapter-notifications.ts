@@ -267,7 +267,13 @@ export function handleCodexNotification(
         codexInterruptedTurnIsTerminal(record, turnId)
       )
         return;
+      if (record.openAgentMessage?.itemId !== itemId)
+        discardAbandonedCodexText(record, turnId, nowIso, publish);
       const priorOutput = record.turnOutput.get(turnId) ?? '';
+      if (record.openAgentMessage?.itemId !== itemId)
+        record.openAgentMessage = { turnId, itemId, start: priorOutput.length };
+      // The same item writing on was not abandoned after all.
+      else delete record.openAgentMessage.abandoned;
       record.turnOutputItemId ??= new Map();
       // A new agent message after text from an earlier one opens a new
       // paragraph. The break rides IN the delta, so the live fold, the
@@ -415,6 +421,7 @@ export function handleCodexNotification(
       return;
     }
     case 'item/started': {
+      observeCodexItemAfterRetry(record, notification.params, nowIso, publish);
       handleCodexItemStarted(record, notification.params, nowIso, publish);
       return;
     }
@@ -608,6 +615,8 @@ export function handleCodexNotification(
       if (errorTurnId && codexInterruptedTurnIsTerminal(record, errorTurnId))
         return;
       const willRetry = Boolean(notification.params.willRetry);
+      if (willRetry && record.openAgentMessage?.turnId === errorTurnId)
+        record.openAgentMessage.abandoned = true;
       // archive#3451 finding B2: when `willRetry` is falsy this event IS a
       // genuine terminal for the turn it names — every consumer downstream
       // (the lifecycle fold, the stall watchdog, the trackEngineTurn
@@ -758,6 +767,55 @@ function codexMcpServerStatus(
   };
 }
 
+/** #6860: takes back a half-written message that its retry is replacing. */
+function discardAbandonedCodexText(
+  record: CodexSessionRecord,
+  turnId: string,
+  nowIso: () => string,
+  publish: (event: CanonicalRuntimeEvent) => void,
+): void {
+  const open = record.openAgentMessage;
+  if (!open?.abandoned || open.turnId !== turnId) return;
+  record.openAgentMessage = undefined;
+  const output = record.turnOutput.get(turnId) ?? '';
+  const length = output.length - open.start;
+  if (length <= 0) return;
+  record.turnOutput.set(turnId, output.slice(0, open.start));
+  record.turnFinalMessageStart?.delete(turnId);
+  publish({
+    eventId: crypto.randomUUID(),
+    provider: 'codex',
+    threadId: record.externalThreadId,
+    createdAt: nowIso(),
+    method: 'content.text-discarded',
+    turnId,
+    itemId: open.itemId,
+    length,
+  });
+}
+
+/**
+ * #6860: what a retried turn starts next. A tool call is output of the new
+ * attempt, so the abandoned text goes before it. A message or reasoning item
+ * has written nothing yet; its first text decides. The person's own message
+ * ends the reply it interrupts, which then stands as it was.
+ */
+function observeCodexItemAfterRetry(
+  record: CodexSessionRecord,
+  params: unknown,
+  nowIso: () => string,
+  publish: (event: CanonicalRuntimeEvent) => void,
+): void {
+  if (!record.openAgentMessage || !isRecord(params) || !isRecord(params.item))
+    return;
+  const turnId = extractString(params.turnId);
+  const type = extractString(params.item.type);
+  if (!turnId || !type) return;
+  if (type === 'userMessage') record.openAgentMessage = undefined;
+  else if (type !== 'agentMessage' && type !== 'reasoning')
+    discardAbandonedCodexText(record, turnId, nowIso, publish);
+}
+
 function handleCodexItemStarted(
   record: CodexSessionRecord,
   params: unknown,
@@ -811,6 +869,9 @@ function handleCodexItemCompleted(
   const itemId = extractString(params.item.id);
   if (!turnId || !itemId) return;
   if (params.item.type === 'dynamicToolCall') onBoundCallEnd?.(turnId, itemId);
+  // A completed message is part of the reply, whatever happens next.
+  if (record.openAgentMessage?.itemId === itemId)
+    record.openAgentMessage = undefined;
   // #2458: a subagent item is child work, never a tool call.
   if (
     observeCodexSubagentItem(

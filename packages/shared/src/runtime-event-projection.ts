@@ -335,6 +335,31 @@ function completedTurnRecoveryFilter() {
 }
 
 /**
+ * #6860: `parts` without the last `length` characters of their text, for a
+ * `content.text-discarded`. Reasoning written since is kept and passed over;
+ * any other part ends the search, because the abandoned message is contiguous.
+ * `field` is where this caller's parts keep their text.
+ */
+export function withoutTrailingText<
+  Field extends string,
+  Part extends { type: string } & { [Key in Field]?: string },
+>(parts: readonly Part[], length: number, field: Field): Part[] {
+  const next = [...parts];
+  let left = length;
+  for (let index = next.length - 1; index >= 0 && left > 0; index -= 1) {
+    const part = next[index]!;
+    if (part.type === 'reasoning') continue;
+    if (part.type !== 'text') break;
+    const text: string = part[field] ?? '';
+    if (text.length > left)
+      next[index] = { ...part, [field]: text.slice(0, -left) };
+    else next.splice(index, 1);
+    left -= text.length;
+  }
+  return next;
+}
+
+/**
  * The part a streamed delta belongs to when another item's text or reasoning
  * was written in between: engines such as OpenCode stream several assistant
  * messages at once (one message's reply text beside the next step's
@@ -1371,6 +1396,14 @@ function createRuntimeMessageProjection(
         textBuf = standingUnresolved
           ? textBuf || (ev.delta ? 'x' : '')
           : textBuf + (ev.delta ?? '');
+        break;
+      }
+      case 'content.text-discarded': {
+        if (standingUnresolved) break;
+        const buffered = Math.min(textBuf.length, ev.length);
+        textBuf = textBuf.slice(0, textBuf.length - buffered);
+        if (!textBuf) textBufItemId = undefined;
+        parts = withoutTrailingText(parts, ev.length - buffered, 'text');
         break;
       }
       case 'content.reasoning-delta': {

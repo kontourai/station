@@ -217,6 +217,18 @@ export interface CodexSessionRecord extends CodexUsageLimitState {
   turnOutputItemId?: Map<string, string>;
   /** #6856: `turnId → index` where that last agent message starts. */
   turnFinalMessageStart?: Map<string, number>;
+  /**
+   * #6860: the agent message streaming now, and where it starts in its turn's
+   * output (its paragraph break included). `abandoned` once Codex says it
+   * lost the stream and will retry: Codex never completes that message, and
+   * the next attempt writes the reply again under another item id.
+   */
+  openAgentMessage?: {
+    turnId: string;
+    itemId: string;
+    start: number;
+    abandoned?: true;
+  };
   toolNames: Map<string, string>;
   /**
    * `itemId → { toolName, turnId }` for tool items whose `tool.started` has

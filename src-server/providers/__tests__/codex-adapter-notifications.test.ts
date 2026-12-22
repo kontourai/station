@@ -70,6 +70,141 @@ function buildRecord(
 }
 
 describe('codex-adapter-notifications', () => {
+  /**
+   * #6860. The frames, in the order codex-cli 0.179.0 sent them when a model
+   * server dropped the stream part-way through a message: the abandoned item
+   * is never completed and the retry writes under a new id.
+   */
+  describe('a reply Codex abandons and writes again', () => {
+    function replay() {
+      const events: any[] = [];
+      const record = buildRecord({ activeTurnId: 'turn-1' });
+      const notify = (method: string, params: Record<string, unknown>) =>
+        handleCodexNotification({
+          record,
+          notification: { method, params: { turnId: 'turn-1', ...params } },
+          nowIso: () => '2026-12-22T00:00:00.000Z',
+          publish: (event) => events.push(event),
+        });
+      const started = (id: string, type = 'agentMessage') =>
+        notify('item/started', { item: { type, id, text: '' } });
+      const write = (itemId: string, ...deltas: string[]) => {
+        started(itemId);
+        for (const delta of deltas)
+          notify('item/agentMessage/delta', { itemId, delta });
+      };
+      const completed = (id: string) =>
+        notify('item/completed', { item: { type: 'agentMessage', id } });
+      const lost = () =>
+        notify('error', {
+          willRetry: true,
+          error: { message: 'Reconnecting... 1/3' },
+        });
+      const finish = () => {
+        notify('turn/completed', {
+          turn: { id: 'turn-1', status: 'completed' },
+        });
+        const reply = projectRuntimeEventsToMessages([
+          {
+            eventId: 'start',
+            provider: 'codex',
+            threadId: 'thread-1',
+            createdAt: '2026-12-22T00:00:00.000Z',
+            method: 'turn.started',
+            turnId: 'turn-1',
+            prompt: 'hi',
+          },
+          ...events.filter((event) => event.method !== 'runtime.error'),
+        ] as any)
+          .filter((message) => message.role === 'assistant')
+          .flatMap((message) => message.parts)
+          .filter((part) => part.type === 'text')
+          .map((part) => part.text)
+          .join('');
+        return {
+          reply,
+          outputText: events.find((event) => event.method === 'turn.completed')
+            .outputText,
+          discards: events.filter(
+            (event) => event.method === 'content.text-discarded',
+          ),
+        };
+      };
+      return { started, write, completed, lost, finish };
+    }
+
+    test('shows and stores the reply once', () => {
+      const turn = replay();
+      turn.write('msg_1', 'HALF ', 'WRITTEN ');
+      turn.lost();
+      turn.write('msg_2', 'THE ', 'FULL ', 'REPLY');
+      turn.completed('msg_2');
+      const { reply, outputText, discards } = turn.finish();
+      expect(outputText).toBe('THE FULL REPLY');
+      expect(reply).toBe('THE FULL REPLY');
+      expect(discards).toMatchObject([
+        { turnId: 'turn-1', itemId: 'msg_1', length: 13 },
+      ]);
+    });
+
+    test('keeps what Codex had completed before the drop', () => {
+      const turn = replay();
+      turn.write('note', 'Looking around.');
+      turn.completed('note');
+      turn.write('msg_1', 'HALF');
+      turn.lost();
+      turn.write('msg_2', 'The answer.');
+      const { reply, outputText } = turn.finish();
+      expect(outputText).toBe('Looking around.\n\nThe answer.');
+      expect(reply).toBe(outputText);
+    });
+
+    test('drops only the latest attempt each time it is lost again', () => {
+      const turn = replay();
+      turn.write('msg_1', 'ONE');
+      turn.lost();
+      turn.write('msg_2', 'TWO');
+      turn.lost();
+      turn.write('msg_3', 'THREE');
+      const { reply, outputText, discards } = turn.finish();
+      expect(outputText).toBe('THREE');
+      expect(reply).toBe('THREE');
+      expect(discards).toHaveLength(2);
+    });
+
+    test('a retry that starts with a tool call drops the half-written text too', () => {
+      const turn = replay();
+      turn.write('msg_1', 'HALF');
+      turn.lost();
+      turn.started('tool-1', 'commandExecution');
+      turn.write('msg_2', 'Done.');
+      const { reply, outputText } = turn.finish();
+      expect(outputText).toBe('Done.');
+      expect(reply).toBe('Done.');
+    });
+
+    test('keeps the partial reply when the retry never writes', () => {
+      const turn = replay();
+      turn.write('msg_1', 'HALF');
+      turn.lost();
+      const { reply, outputText, discards } = turn.finish();
+      expect(outputText).toBe('HALF');
+      expect(reply).toBe('HALF');
+      expect(discards).toEqual([]);
+    });
+
+    test('a drop after a completed message takes nothing back', () => {
+      const turn = replay();
+      turn.write('note', 'Kept.');
+      turn.completed('note');
+      turn.lost();
+      turn.write('msg_2', 'More.');
+      const { reply, discards } = turn.finish();
+      expect(reply).toBe('Kept.\n\nMore.');
+      expect(discards).toEqual([]);
+    });
+  });
+
   test('#6856 marks where the last of several agent messages starts, and nothing for a single one', () => {
     const complete = (deltas: Array<[string, string]>) => {
       const events: any[] = [];

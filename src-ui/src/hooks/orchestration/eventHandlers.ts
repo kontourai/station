@@ -55,6 +55,7 @@ import {
   handleHostImagesEvent,
   handleReasoningDeltaEvent,
   handleTextDeltaEvent,
+  handleTextDiscardedEvent,
   handleToolCompletedEvent,
   handleToolProgressEvent,
   handleToolStartedEvent,
@@ -333,6 +334,9 @@ function dispatchProjectedOrchestrationEvent(
       return;
     case 'content.text-delta':
       handleTextDeltaEvent(event, station);
+      return;
+    case 'content.text-discarded':
+      handleTextDiscardedEvent(event, station);
       return;
     case 'content.reasoning-delta':
       handleReasoningDeltaEvent(event, station);
