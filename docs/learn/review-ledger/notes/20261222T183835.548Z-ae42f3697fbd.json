@@ -1,0 +1,7 @@
+{
+  "revision": "0e10b09bae22f0f5ce9acbd83387bed68cd5ece1",
+
+  "notes": [
+    {"path":"docs/plans/memory-and-sources.md","note":"Test updated to graduated behavior: memory routes answer MEMORY_UNAVAILABLE (plain 404) where private memory is not offered; the cold chat Retry check counts exactly one more read of the missing chat. No documented behavior changed.","inputs":["src-server/routes/knowledge/__tests__/memory-review.routes.test.ts"]}
+  ]
+}
