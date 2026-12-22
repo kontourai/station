@@ -619,13 +619,9 @@
   width: 100%;
   min-height: 44px;
 }
-/* The filter shares the rows' edge, and shows keyboard focus on its line. */
+/* The filter's text shares the rows' edge. */
 .start-menu__list .new-chat-modal__dropdown-search {
   padding-inline: var(--start-menu-inset);
-}
-.start-menu__list .new-chat-modal__dropdown-search:focus-visible {
-  border-bottom-color: var(--k-focus);
-  box-shadow: inset 0 -1px 0 var(--k-focus);
 }
 
 .start-composer__box--file-drag {
