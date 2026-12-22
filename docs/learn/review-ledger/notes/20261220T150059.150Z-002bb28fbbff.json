@@ -1,0 +1,13 @@
+{
+  "revision": "95f57743f3a58480c96932a0418facec9eaa5654",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed the Usage & insights device preview from the editor through the account display entry. Save and delete use the latest list for this Station and account. A name collision or a replaced selection refreshes the list and preserves the draft. The two-editor regression covers intervening saves, removal, replacement and reload. View names and layouts remain local to this device.","inputs":["docs/user/settings.md","src-ui/src/pages/UsageLayout.tsx","src-ui/src/lib/account-display.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The change only explains stale saves and deletes in the device's Usage & insights editor. Checked the citing lifecycle, host trust, supervisor, task sharing, agent efficiency, feature preview and campaign guidance. No change to service ownership, access, delivery, preview defaults, test scope or referenced headings.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The change only explains stale saves and deletes in the device's Usage & insights editor. Checked the citing lifecycle, host trust, supervisor, task sharing, agent efficiency, feature preview and campaign guidance. No change to service ownership, access, delivery, preview defaults, test scope or referenced headings.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The change only explains stale saves and deletes in the device's Usage & insights editor. Checked the citing lifecycle, host trust, supervisor, task sharing, agent efficiency, feature preview and campaign guidance. No change to service ownership, access, delivery, preview defaults, test scope or referenced headings.","inputs":["docs/user/settings.md"]}
+  ]
+}

@@ -1180,6 +1180,9 @@ On a phone, open the sidebar and select
 
 In **Usage & insights**, choose a UTC period, then open **Customize and save views**
 to reorder or hide widgets, compare the previous period, or save a named view.
+Choose a different name for each view. If another tab has saved that name or
+replaced a view you tried to delete, Station shows the current list and keeps
+your draft. Check the list before saving or deleting again.
 **Export JSON** downloads the selected daily metric for recorded dates only.
 The operator breakdown has its own all-time scope. Its row filter leaves the
 Station totals unchanged.
@@ -1430,7 +1433,8 @@ card. **Release notes** is the one place for changelogs: it opens the offered
 and installed versions and earlier releases, with **App** and **Server** tabs
 when both update separately. **Copy diagnostics** copies the exact versions,
 server address and install facts for a support request, and **Update
-settings** opens Settings → System.
+settings** takes you directly to the app or server update controls in **System**.
+To find them yourself, go to **Settings → Advanced → System**.
 The circle around the sidebar update icon fills as a download progresses.
 The source update check belongs to the selected Station. When you switch
 Stations or reconnect with different credentials, the earlier check cannot
@@ -1480,8 +1484,9 @@ In-app changelogs omit installation instructions; those remain on GitHub.
 Long lists show the first 50 changes. **See all changes** opens the full release.
 Server versions are remembered separately for each server. To turn that
 off, clear **Show changelog after updates** in the dialog, Updates, or
-**Settings → System**. Release history stays available. The first launch on a
-new device establishes the starting version without showing an upgrade dialog.
+**Settings → Advanced → System**. Release history stays available. The first
+launch on a new device establishes the starting version without showing an
+upgrade dialog.
 
 ## About
 

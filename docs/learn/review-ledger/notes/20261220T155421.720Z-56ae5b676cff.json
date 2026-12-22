@@ -1,0 +1,23 @@
+{
+  "revision": "8aeb2de635245dc59625b45bb49d08d6ec7b39e1",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Traced both Profile and Usage & insights into Personal views and the source setup form. Local selection and disclosure exits ask the existing dirty editors in the current dashboard. Cancel keeps the draft, Discard completes the requested exit. Review covers local controls, without changing source enrollment, person authorization, retention or export.","inputs":["docs/guides/monitoring.md","src-ui/src/pages/ProfilePage.tsx","src-ui/src/pages/UsageExplorer.tsx","src-ui/src/components/monitoring/PersonalInsights.tsx","src-ui/src/components/monitoring/InsightsDashboard.tsx"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked the calling surfaces for monitoring, shared task channels and integration guides. Only the local tab exit changes. Monitoring event downloads, usage queries, feedback calls, terminal tickets, SDK endpoints and effective permissions stay the same.","inputs":["src-ui/src/components/monitoring/InsightsDashboard.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the calling surfaces for monitoring, shared task channels and integration guides. Only the local tab exit changes. Monitoring event downloads, usage queries, feedback calls, terminal tickets, SDK endpoints and effective permissions stay the same.","inputs":["src-ui/src/components/monitoring/InsightsDashboard.tsx"]},
+
+    {"path":"docs/guides/monitoring.md","note":"The Profile disclosure changes only when a dirty editor is being closed. Reviewed its callers and the Dashboard, profile usage and shared provider extension points. No change to retained-scan coverage, authority or the shared provider links.","inputs":["src-ui/src/pages/ProfilePage.tsx"]},
+
+    {"path":"examples/shared-providers/README.md","note":"The Profile disclosure changes only when a dirty editor is being closed. Reviewed its callers and the Dashboard, profile usage and shared provider extension points. No change to retained-scan coverage, authority or the shared provider links.","inputs":["src-ui/src/pages/ProfilePage.tsx"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The Monitoring guide now identifies the preview and regular entry paths to Personal views and explains the existing discard choice. The abstraction review's guidance on retained scan integrity and API coverage remains accurate.","inputs":["docs/guides/monitoring.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reviewed the integrated Settings guide after Project settings and the project-library retirement landed. The separate Usage & insights edit and the guide's referenced navigation and preview sections remain accurate. Project configuration and source access claims do not depend on device saved-view conflict handling.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the integrated Settings guide after Project settings and the project-library retirement landed. The separate Usage & insights edit and the guide's referenced navigation and preview sections remain accurate. Project configuration and source access claims do not depend on device saved-view conflict handling.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the integrated Settings guide after Project settings and the project-library retirement landed. The separate Usage & insights edit and the guide's referenced navigation and preview sections remain accurate. Project configuration and source access claims do not depend on device saved-view conflict handling.","inputs":["docs/user/settings.md"]}
+  ]
+}
