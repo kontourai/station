@@ -148,6 +148,7 @@ function run(
       args,
       {
         encoding: 'utf8',
+        windowsHide: true,
         timeout: READ_TIMEOUT_MS,
         killSignal: 'SIGKILL',
         maxBuffer: 32 * 1024 * 1024,

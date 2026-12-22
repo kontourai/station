@@ -375,7 +375,10 @@ describe.skipIf(process.platform === 'win32')(
       'a process in a session of its own is ended, known by %s',
       async (_case, script) => {
         const cwd = makeTempDir('station-check-cwd-');
-        const bystander = spawn('/bin/sleep', ['60'], { detached: true });
+        const bystander = spawn('/bin/sleep', ['60'], {
+          detached: true,
+          windowsHide: true,
+        });
         try {
           const result = await runCheckScript({ script }, cwd);
           expect(result).toMatchObject({
