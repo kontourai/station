@@ -369,8 +369,11 @@ describe('drainQueuedMessageOnTurnCompleted (#613)', () => {
       queuedMessageMetadata: [{ id: 'queue-key-4', mode: 'queue' }],
     });
     drainQueuedMessageOnTurnCompleted('http://api.test', threadId);
-    await vi.advanceTimersByTimeAsync(200);
-    await vi.advanceTimersByTimeAsync(3_100);
+    await vi.advanceTimersByTimeAsync(100);
+    await vi.dynamicImportSettled();
+    expect(first).toBe(false);
+    expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(3_000);
     await vi.waitFor(() =>
       expect(activeChatsStore.getSnapshot()[threadId]?.queuedMessages).toEqual([
         'requeued late',
@@ -460,8 +463,11 @@ describe('drainQueuedMessageOnTurnCompleted (#613)', () => {
       queuedMessageMetadata: [{ id: 'queue-key-3', mode: 'queue' }],
     });
     drainQueuedMessageOnTurnCompleted('http://api.test', threadId);
-    await vi.advanceTimersByTimeAsync(200);
-    await vi.advanceTimersByTimeAsync(3_100);
+    await vi.advanceTimersByTimeAsync(100);
+    await vi.dynamicImportSettled();
+    expect(first).toBe(false);
+    expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(3_000);
     await vi.waitFor(() =>
       expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1),
     );
@@ -523,21 +529,22 @@ describe('drainQueuedMessageOnTurnCompleted (#613)', () => {
         queuedMessages: ['after rewind'],
       });
       drainQueuedMessageOnTurnCompleted('http://api.test', threadId);
-      // A rewind may hold the engine for its whole 30 s deadline.
-      for (let second = 0; second < 32; second += 1) {
+      // The retry timer starts after delivery loads and the engine refuses.
+      await vi.advanceTimersByTimeAsync(100);
+      await vi.dynamicImportSettled();
+      expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1);
+      for (let attempt = 1; attempt <= 35; attempt++) {
         await vi.advanceTimersByTimeAsync(1_000);
+        await vi.advanceTimersByTimeAsync(100);
         await vi.dynamicImportSettled();
-      }
-      // Past the old ten one-second tries, and still not given up.
-      expect(sendExecutionMessageMock.mock.calls.length).toBeGreaterThanOrEqual(
-        30,
-      );
-      expect(
-        activeChatsStore.getSnapshot()[threadId]?.queuedMessageFailure,
-      ).toBeUndefined();
-      for (let second = 0; second < 10; second += 1) {
-        await vi.advanceTimersByTimeAsync(1_000);
-        await vi.dynamicImportSettled();
+        expect(sendExecutionMessageMock).toHaveBeenCalledTimes(attempt + 1);
+        // A rewind can hold the engine for 30 seconds. Only the final
+        // refusal may ask the person to retry.
+        if (attempt < 35) {
+          expect(
+            activeChatsStore.getSnapshot()[threadId].queuedMessageFailure,
+          ).toBeUndefined();
+        }
       }
       expect(activeChatsStore.getSnapshot()[threadId]).toMatchObject({
         queuedMessages: ['after rewind'],
