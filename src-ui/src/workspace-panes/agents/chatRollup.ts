@@ -142,7 +142,10 @@ export function latestReplyText(
   threadId: string,
 ): string | undefined {
   const own = events.filter((event) => event.threadId === threadId);
-  const last = own.findLast((event) => event.method === 'content.text-delta');
+  const newestFirst = [...own].reverse();
+  const last = newestFirst.find(
+    (event) => event.method === 'content.text-delta',
+  );
   if (last?.method === 'content.text-delta') {
     const text = own
       .map((event) =>
@@ -154,7 +157,7 @@ export function latestReplyText(
       .trim();
     if (text) return text;
   }
-  const end = own.findLast((event) => event.method === 'turn.completed');
+  const end = newestFirst.find((event) => event.method === 'turn.completed');
   return end?.method === 'turn.completed'
     ? runtimeEventContentText(end.outputText)?.text.trim() || undefined
     : undefined;
