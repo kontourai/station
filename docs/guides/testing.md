@@ -2212,11 +2212,45 @@ select only the application source being qualified.
 
 `.github/workflows/gallery-pr-check.yml` runs the same capture and exact diff
 on admitted ready pull requests, in the same container (#2428, #3342).
-Four FIFO groups, assigned by PR number modulo four, limit PR captures
-to four runners. Another PR in that group waits. Newer events on the same
-PR still supersede obsolete work. An explicit rerun captures all screens.
-Nightly uses its own workflow. The PR job
-captures the pinned PR head merged into the base tip the event fired against
+One job could no longer finish the capture: on 2026-12-22 a full Gallery of 628
+screens took 51 to 58 minutes of a 60-minute job, and five of seven runs were
+cancelled without a verdict. The capture is therefore split into jobs:
+
+- **Plan the Gallery capture** selects the screens and splits them.
+- **Gallery capture shard N** photographs one part, in parallel with the others.
+- **Gallery product assertions and pixel report** is the only verdict. It
+  combines the shards into one gallery, then compares, judges and attributes it.
+
+[`scripts/gallery-shards.mjs`](../../scripts/gallery-shards.mjs), read from the
+base commit, owns the split. It depends only on the set of screens: one shard
+for up to 400 screens, so a targeted capture uses one, and another for each 400
+after that, so today's full Gallery uses two. On the file times of two hosted
+captures, each half is 25 to 26 minutes of screens. All `project-*` screens
+share a shard because the capture compares those photographs with each other and
+skips a pair it only half captured. No hosted sharded run had been timed when
+this was written.
+
+The verdict fails, and compares nothing, unless the plan and every shard
+succeeded, each planned shard delivered one receipt and manifest for the same
+composed tree, and the combined screens are the expected list with each exactly
+once. A screen that fails to render does not fail its shard; it is evidence the
+verdict judges. The run keeps one capture's meaning in two further ways: more
+than five second captures across all shards is a failure, and a shard that failed
+without a failing screen (a crash or a test-level assertion) is never excused by
+`main`, even when another shard's failing screen is.
+
+Four slots, assigned by PR number modulo four, limit how many PRs capture at
+once. Each shard number has its own FIFO group in a slot, so one PR holds up to
+two capture runners for a full Gallery and one for a targeted one, and all PRs
+together at most eight. Another PR in that slot waits, shard by shard. A shard
+holds only its own group and waits for nothing while it runs, so shards cannot
+block or cancel each other. Planning and the verdict hold one runner each,
+before and after the shards, and take no slot. Newer events on the same
+PR still supersede obsolete work. **Re-run all jobs** captures all screens.
+**Re-run failed jobs** repeats only a shard that failed to deliver; when only the
+verdict failed, it judges the same photographs again and says so.
+Nightly uses its own workflow. Each PR job
+uses the pinned PR head merged into the base tip the event fired against
 (`github.sha` under `pull_request_target`; the event's `base.sha` is the head's
 stale merge base, and `refs/pull/N/merge` moves after the event), so a PR that
 breaks a screen only in combination with `main` learns it before landing; a
@@ -2226,7 +2260,7 @@ reflects `main` as of the PR's last event only: in the week to 2026-11-14, 94 of
 capture (median 1.2 hours, p90 8.2 hours), and nothing re-captures them; a push
 or a merge of `main` does. Re-running a job does not: a re-run keeps the original
 event's `github.sha`, so it composes with `main` as it was then. When the
-composed capture fails, the job captures the failing screens again on the bare
+composed capture fails, the verdict job captures the failing screens again on the bare
 base, from a worktree of it, and judges both with the base's
 `scripts/gallery-main-attribution.mjs` and findings judge. The job passes with a
 warning naming that `main` commit only when the composed capture is complete
@@ -2292,7 +2326,11 @@ successful skipped check without a browser run. The `classify` job reads `script
 base commit and skips the capture only when every changed path is one the
 capture never reads (docs, agent instructions, other workflows, desktop Rust,
 test files). The scope is an exclusion list because the capture boots the
-whole product through `./station start`, not just `src-ui/`. Review changed images in the run's `gallery-pr-<run>-<attempt>` artifact.
+whole product through `./station start`, not just `src-ui/`. Review changed images in the run's `gallery-pr-<run>-<attempt>` artifact,
+which holds the combined gallery. With more than one shard its `index.html` links
+each shard's own index, and `capture.json` lists the shards it was built from.
+When the verdict refused the shards, that artifact is absent or incomplete: read the
+`gallery-shard-<attempt>-<shard>` artifacts, kept for seven days.
 Rendered screens retain bounded browser errors in `capture.json` beside their
 UI audit, so a valid PNG with a failing product assertion keeps its runtime
 diagnostics. These errors do not change the capture or findings verdict.
@@ -2658,7 +2696,8 @@ including one the outgoing page makes while the next navigation is pending,
 is not a new document. The capture's asset
 diagnostics (`gallery/diagnostics/asset-network-v3.json`) give every declared
 screen its own bucket; the capture refuses to start when the gallery outgrows
-`GALLERY_ASSET_MAX_SCOPES` instead of sharing one.
+`GALLERY_ASSET_MAX_SCOPES` instead of sharing one. In a PR run's combined
+gallery that file is `asset-network-v3.shard-<n>.json`, one per shard.
 
 Report only, never failing a screen: the visible controls are read immediately
 before the screenshot and again as soon as the audit ends. `controlsAfterPhoto`
@@ -4460,7 +4499,7 @@ hold an otherwise eligible PR. A demonstrated product defect still needs an
 explicit owner disposition. PR-head checks, synthesized merge-candidate checks,
 and exact-SHA promotion receipts establish different things.
 
-For asset-load failures, inspect `gallery/diagnostics/asset-network-v3.json` and a failed screen's `appError` in `capture.json`. Each screen has its own scoped request summary; summaries are independent of the capped, sampled detail, which remains nonexhaustive. A sampled failed request carries `requestedAt`, `failedAt` (wall clock), `resourceType` and `document` (`current` or `previous`). Inspect summary, dictionary, pending, metadata-error and incomplete fields separately. Emitted-file hashes establish file identity; recognized literal references are a projection, not a complete import graph. `capture.json` reports retention and the post-write identity/budget check (2 MiB JSON, 4 MiB diagnostic folder); `RETAINED` does not mean complete diagnostics or a successful capture. These checks require a single writer and stable directory. Compare the bounded start/end checkout receipts with the hosted checkout record; `workflowEventSha` identifies the workflow event. Disk-cache use and UI-process lifecycle remain unknown. Preserve the original capture failure and avoid inferring its cause from a later passing run.
+For asset-load failures, inspect `gallery/diagnostics/asset-network-v3.json` (`asset-network-v3.shard-<n>.json` in a PR run) and a failed screen's `appError` in `capture.json`. Each screen has its own scoped request summary; summaries are independent of the capped, sampled detail, which remains nonexhaustive. A sampled failed request carries `requestedAt`, `failedAt` (wall clock), `resourceType` and `document` (`current` or `previous`). Inspect summary, dictionary, pending, metadata-error and incomplete fields separately. Emitted-file hashes establish file identity; recognized literal references are a projection, not a complete import graph. `capture.json` reports retention and the post-write identity/budget check (2 MiB JSON, 4 MiB diagnostic folder); `RETAINED` does not mean complete diagnostics or a successful capture. These checks require a single writer and stable directory. Compare the bounded start/end checkout receipts with the hosted checkout record; `workflowEventSha` identifies the workflow event. Disk-cache use and UI-process lifecycle remain unknown. Preserve the original capture failure and avoid inferring its cause from a later passing run.
 
 Use `scripts/gallery-review-evidence.mjs` to link repeated visual review without
 reusing a verdict or skipping capture. Run it in the exact candidate checkout

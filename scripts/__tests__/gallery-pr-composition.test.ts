@@ -116,13 +116,18 @@ function runStep(
 describe.skipIf(process.platform === 'win32')(
   'PR Gallery capture selection',
   () => {
+    // The plan's outputs are the only route a selection takes to the shards,
+    // the comparison and the judge.
+    const plan = workflow.jobs['gallery-plan'].steps.find(
+      (step) => step.id === 'plan',
+    )?.run;
     it.each([
       ['console.log("home,schedule")', 'false', 'home,schedule'],
       ['console.log("home,schedule")', 'true', ''],
       ['process.exitCode = 1', 'false', ''],
       ['console.log("invalid selection")', 'false', ''],
     ])(
-      'propagates %s with full-checks=%s through capture, diff and assertions',
+      'propagates %s with full-checks=%s through the plan, diff and assertions',
       (selector, full, expected) => {
         const { dir } = runner();
         mkdirSync(join(dir, 'scripts'));
@@ -134,18 +139,44 @@ describe.skipIf(process.platform === 'win32')(
         writeFileSync(join(dir, 'npm'), '#!/bin/sh\nprintf "%s\\n" "$*"\n', {
           mode: 0o755,
         });
-        const capture = runStep(
-          stepRun((step) => step.id === 'capture', 'capture'),
+        copyFileSync(
+          resolve('scripts/gallery-shards.mjs'),
+          join(dir, 'scripts/gallery-shards.mjs'),
+        );
+        mkdirSync(join(dir, 'tests'));
+        writeFileSync(
+          join(dir, 'tests/gallery-screen-sources.json'),
+          JSON.stringify({ screens: { agents: [], home: [], schedule: [] } }),
+        );
+        const git = gitIn(dir);
+        git('init', '-q');
+        git('add', 'scripts', 'tests');
+        git('commit', '-qm', 'base');
+        const planned = runStep(
+          plan ?? 'exit 99',
           dir,
-          { FULL_GALLERY: full, BASE_SHA: 'a'.repeat(40) },
+          {
+            FULL_GALLERY: full,
+            BASE_SHA: git('rev-parse', 'HEAD'),
+            GITHUB_RUN_ATTEMPT: '3',
+          },
           dir,
         );
-        expect(capture.status, capture.out).toBe(0);
-        expect(capture.output.trim()).toBe(
-          expected ? `screens=${expected}` : '',
+        expect(planned.status, planned.out).toBe(0);
+        const outputs = Object.fromEntries(
+          planned.output
+            .trim()
+            .split('\n')
+            .map((line) => line.split(/=(.*)/s).slice(0, 2)),
         );
-        expect(capture.out).toContain('run test:e2e:screenshot');
-        const screens = capture.output.trim().replace(/^screens=/, '');
+        expect(Object.keys(outputs)).toEqual(['screens', 'shards', 'attempt']);
+        expect(outputs.attempt).toBe('3');
+        // One shard here, however the screens were chosen: no idle runner.
+        expect(JSON.parse(outputs.shards)).toEqual([
+          { shard: 1, screens: expected || 'agents,home,schedule' },
+        ]);
+        const screens = outputs.screens;
+        expect(screens).toBe(expected);
         for (const id of ['diff', 'assertions']) {
           const run = runStep(
             stepRun((step) => step.id === id, id),
@@ -155,9 +186,7 @@ describe.skipIf(process.platform === 'win32')(
           );
           expect(run.status, run.out).toBe(0);
           expect(run.out).toContain('--summary=');
-          for (const out of [run.out, capture.out]) {
-            expect(out.match(/--screens=(\S+)/)?.[1] ?? '').toBe(expected);
-          }
+          expect(run.out.match(/--screens=(\S+)/)?.[1] ?? '').toBe(expected);
         }
       },
     );
@@ -285,6 +314,8 @@ describe('PR Gallery verdict', () => {
   const verdict = (env: Record<string, string>) =>
     runStep(VERDICT, makeTempDir('gallery-verdict-'), {
       BASE_SHA: sha,
+      SHARDS: 'success',
+      MERGE: 'success',
       ...env,
     });
 
@@ -400,6 +431,21 @@ describe('PR Gallery verdict', () => {
       },
       1,
     ],
+    // Shards that did not all finish, or do not add up, are never a pass,
+    // whatever the later steps say.
+    ...['failure', 'cancelled', 'skipped', ''].flatMap((outcome) =>
+      ['SHARDS', 'MERGE'].map((part): [Record<string, string>, number] => [
+        {
+          COMPOSE: 'success',
+          CAPTURE: 'success',
+          DIFF: 'success',
+          ASSERTIONS: 'success',
+          ATTRIBUTION: 'main',
+          [part]: outcome,
+        },
+        1,
+      ]),
+    ),
     // No composition, no verdict: a bare-head capture never counts.
     [
       {

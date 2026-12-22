@@ -140,6 +140,24 @@ const LONE_FILE_SCRIPTS: Readonly<
       '  });',
     ].join('\n'),
   },
+  // The gallery PR workflow extracts the base commit's copy into
+  // $RUNNER_TEMP to split the capture and to combine its shards.
+  'scripts/gallery-shards.mjs': {
+    usedAt: '.github/workflows/gallery-pr-check.yml',
+    use: 'git show "$BASE_SHA:scripts/gallery-shards.mjs"',
+    importFree: true,
+    guard: [
+      'let isMain = false;',
+      'try {',
+      '  isMain =',
+      "    realpathSync(resolve(process.argv[1] ?? '')) ===",
+      '    realpathSync(fileURLToPath(import.meta.url));',
+      '} catch {',
+      "  // A missing entry path cannot be this module's executable invocation.",
+      '}',
+      'if (isMain) main(process.argv.slice(2));',
+    ].join('\n'),
+  },
   // Copied (never symlinked) onto PATH as `station-dev`.
   'scripts/station-dev.mjs': {
     usedAt: 'scripts/install-station-dev.mjs',

@@ -1765,7 +1765,9 @@ describe('CI verification workflow contracts', () => {
     expect(Object.keys(pr.jobs).sort()).toEqual([
       'allowlist-ceiling',
       'classify',
+      'gallery-capture',
       'gallery-diff',
+      'gallery-plan',
     ]);
     const classifierRuns = (eventName: string) =>
       evaluateJobIf(String(pr.jobs.classify.if ?? 'true'), {
@@ -1791,7 +1793,64 @@ describe('CI verification workflow contracts', () => {
     );
     expect(classifyRun).toContain('--scope gallery --mode candidate');
     const job = pr.jobs['gallery-diff'];
-    expect(job.needs).toBe('classify');
+    const planJob = pr.jobs['gallery-plan'];
+    const captureJob = pr.jobs['gallery-capture'];
+    expect(job.needs).toEqual(['classify', 'gallery-plan', 'gallery-capture']);
+    // The verdict keeps the name the split-up job had, and is the only one.
+    expect(job).toMatchObject({
+      name: 'Gallery product assertions and pixel report',
+    });
+    // Planning and capturing start only from success, so the guard in
+    // classify and an irrelevant change hold for them too. Every other
+    // outcome reaches the verdict, which runs whatever they did.
+    expect(planJob).toMatchObject({
+      needs: 'classify',
+      if: "needs.classify.outputs.relevant == 'true'",
+      outputs: {
+        screens: `\${{ steps.plan.outputs.screens }}`,
+        shards: `\${{ steps.plan.outputs.shards }}`,
+        attempt: `\${{ steps.plan.outputs.attempt }}`,
+      },
+    });
+    expect(captureJob.needs).toEqual(['classify', 'gallery-plan']);
+    expect(captureJob.if).toBeUndefined();
+    expect(captureJob).toMatchObject({
+      strategy: {
+        'fail-fast': false,
+        matrix: {
+          include: `\${{ fromJSON(needs.gallery-plan.outputs.shards) }}`,
+        },
+      },
+    });
+    const verdictRuns = (
+      needs: Record<string, unknown>,
+      options: { cancelled?: boolean } = {},
+    ) =>
+      evaluateJobIf(String(job.if), {
+        github: {
+          event_name: 'pull_request_target',
+          event: { pull_request: { draft: false, head: { ref: 'feature' } } },
+        },
+        needs,
+        ...options,
+      });
+    const relevant = { result: 'success', outputs: { relevant: 'true' } };
+    for (const result of ['success', 'failure', 'cancelled', 'skipped']) {
+      const parts = {
+        classify: relevant,
+        'gallery-plan': { result },
+        'gallery-capture': { result },
+      };
+      expect(verdictRuns(parts), result).toBe(true);
+      // A superseded run starts no verdict for its obsolete head.
+      expect(verdictRuns(parts, { cancelled: true }), result).toBe(false);
+    }
+    expect(verdictRuns({ classify: { result: 'failure' } })).toBe(true);
+    expect(
+      verdictRuns({
+        classify: { result: 'success', outputs: { relevant: 'false' } },
+      }),
+    ).toBe(false);
     expect(pr.jobs.classify).toMatchObject({
       outputs: { slot: `\${{ steps.slot.outputs.slot }}` },
     });
@@ -1800,9 +1859,14 @@ describe('CI verification workflow contracts', () => {
       `\${{ github.event.pull_request.number }}`,
     );
     expect(slot?.run).toContain('slot=$((PR_NUMBER % 4))');
-    expect(job).toMatchObject({
+    // One group per slot and shard number: shards of one run never share
+    // one, and each holds only its own, so no PR can block itself or deadlock
+    // another. Only the captures take a slot.
+    expect(planJob).not.toHaveProperty('concurrency');
+    expect(job).not.toHaveProperty('concurrency');
+    expect(captureJob).toMatchObject({
       concurrency: {
-        group: `gallery-capture-\${{ needs.classify.outputs.slot || '0' }}`,
+        group: `gallery-capture-\${{ needs.classify.outputs.slot || '0' }}-\${{ matrix.shard }}`,
         queue: 'max',
         'cancel-in-progress': false,
       },
@@ -1814,6 +1878,8 @@ describe('CI verification workflow contracts', () => {
     expect(classificationGuard.env).toEqual({
       CLASSIFICATION_RESULT: `\${{ needs.classify.result }}`,
       GALLERY_RELEVANT: `\${{ needs.classify.outputs.relevant }}`,
+      PLAN_RESULT: `\${{ needs.gallery-plan.result }}`,
+      CAPTURE_RESULT: `\${{ needs.gallery-capture.result }}`,
     });
     expect(classificationGuard.run).toContain(
       '"$CLASSIFICATION_RESULT" != success || "$GALLERY_RELEVANT" != true',
@@ -1825,15 +1891,12 @@ describe('CI verification workflow contracts', () => {
     // nightly on pixels nobody changed. Compare parsed values, so a digest
     // bump in one file alone fails here.
     const nightlyJob = nightly.jobs['screenshot-diff'];
-    for (const key of [
-      'runs-on',
-      'container',
-      'env',
-      'defaults',
-      'timeout-minutes',
-    ] as const) {
+    // The verdict job captures too, when it attributes a failure to main.
+    for (const key of ['runs-on', 'container', 'env', 'defaults'] as const) {
+      expect(captureJob[key], key).toEqual(nightlyJob[key]);
       expect(job[key], key).toEqual(nightlyJob[key]);
     }
+    expect(captureJob['timeout-minutes']).toBe(nightlyJob['timeout-minutes']);
     expect(String((job.container as { image?: unknown })?.image)).toMatch(
       /@sha256:[0-9a-f]{64}$/,
     );
@@ -1854,22 +1917,31 @@ describe('CI verification workflow contracts', () => {
       nightlyJob.steps.slice(0, nightlyCaptureIndex),
     );
     expect(nightlySetup.length).toBeGreaterThanOrEqual(4);
-    const captureIndex = job.steps.findIndex((step) => step.id === 'capture');
+    const captureIndex = captureJob.steps.findIndex(
+      (step) => step.id === 'capture',
+    );
+    const mergeIndex = job.steps.findIndex((step) => step.id === 'merge');
     // The composition is the one setup step the nightly lacks: main has
     // nothing to merge. It runs after safe.directory (git in the container)
     // and before the install, so dependencies come from the composed tree.
     const composeIndex = job.steps.findIndex((step) => step.id === 'compose');
-    expect(job.steps[composeIndex - 1]?.name).toBe(
-      'Trust the workspace checkout inside the container',
+    const captureSetup = captureJob.steps.slice(0, captureIndex);
+    const verdictSetup = job.steps.slice(1, mergeIndex - 1);
+    expect(verdictSetup).toEqual(captureSetup);
+    for (const setup of [captureSetup, verdictSetup]) {
+      const at = setup.findIndex((step) => step.id === 'compose');
+      expect(setup[at - 1]?.name).toBe(
+        'Trust the workspace checkout inside the container',
+      );
+      expect(setup[at + 1]?.name).toBe('Install dependencies');
+      expect(setupRuns(setup.filter((step) => step.id !== 'compose'))).toEqual(
+        nightlySetup,
+      );
+    }
+    // The plan selects screens from the same composed tree.
+    expect(planJob.steps.find((step) => step.id === 'compose')).toEqual(
+      job.steps[composeIndex],
     );
-    expect(job.steps[composeIndex + 1]?.name).toBe('Install dependencies');
-    expect(
-      setupRuns(
-        job.steps
-          .slice(1, captureIndex)
-          .filter((step) => step.id !== 'compose'),
-      ),
-    ).toEqual(nightlySetup);
     // #4898/#4931: the capture photographs the pinned head merged into the
     // base tip the event fired against. `github.sha` is that tip under
     // pull_request_target; the event's base.sha is the head's merge base
@@ -1885,29 +1957,64 @@ describe('CI verification workflow contracts', () => {
     );
     for (const moving of ['refs/pull', 'base.sha', 'origin/', 'FETCH_HEAD'])
       expect(compose.run, moving).not.toContain(moving);
-    const checkout = job.steps.find((step) =>
-      step.uses?.startsWith('actions/checkout@'),
-    );
-    expect(checkout?.with?.['persist-credentials']).toBe(false);
-    expect(checkout?.with?.['fetch-depth']).toBe(0);
+    for (const { steps } of [planJob, captureJob, job]) {
+      const checkout = steps.find((step) =>
+        step.uses?.startsWith('actions/checkout@'),
+      );
+      expect(checkout?.with?.['persist-credentials']).toBe(false);
+      expect(checkout?.with?.['fetch-depth']).toBe(0);
+    }
     const nightlyUses = nightlyJob.steps
       .slice(0, nightlyCaptureIndex)
       .map((step) => step.uses)
       .filter(Boolean);
+    expect(captureSetup.map((step) => step.uses).filter(Boolean)).toEqual(
+      nightlyUses,
+    );
+
+    // Each shard: capture, record the outcome, deliver. A failing screen is
+    // evidence, so the capture does not end the job; undelivered evidence
+    // does. The verdict reads the same artifacts by the plan's attempt.
+    const [capture, receipt, deliver] = captureJob.steps.slice(captureIndex);
+    expect(captureJob.steps).toHaveLength(captureIndex + 3);
+    expect(capture['continue-on-error']).toBe(true);
+    expect(capture.env).toEqual({ SCREENS: `\${{ matrix.screens }}` });
+    // It must end before the job does, or nothing is delivered.
     expect(
-      job.steps
-        .slice(0, captureIndex)
-        .map((step) => step.uses)
-        .filter(Boolean),
-    ).toEqual(nightlyUses);
+      Number((capture as { 'timeout-minutes'?: unknown })['timeout-minutes']),
+    ).toBeLessThanOrEqual(Number(captureJob['timeout-minutes']) - 10);
+    expect(receipt.env).toEqual({
+      CAPTURE: `\${{ steps.capture.outcome }}`,
+      SHARD: `\${{ matrix.shard }}`,
+    });
+    expect(deliver['continue-on-error']).toBeUndefined();
+    expect(deliver.with).toMatchObject({
+      name: `gallery-shard-\${{ needs.gallery-plan.outputs.attempt }}-\${{ matrix.shard }}`,
+      'if-no-files-found': 'error',
+      overwrite: true,
+    });
+    expect(job.steps[mergeIndex - 1]?.with).toEqual({
+      pattern: `gallery-shard-\${{ needs.gallery-plan.outputs.attempt }}-*`,
+      path: 'test-results/gallery-shards',
+    });
+    // Both halves of the split come from the base commit, not the candidate.
+    for (const step of [
+      planJob.steps.find((candidate) => candidate.id === 'plan'),
+      job.steps[mergeIndex],
+    ])
+      expect(step?.run).toContain(
+        'git show "$BASE_SHA:scripts/gallery-shards.mjs"',
+      );
 
     // Capture, then the exact diff, as separate steps so a failure names its
     // half; nothing up to the upload may swallow a failure.
     const diffIndex = job.steps.findIndex((step) => step.id === 'diff');
-    expect(job.steps[captureIndex]?.run).toContain(
-      'npm run test:e2e:screenshot -- --screens="$screens"',
+    expect(capture.run).toBe(
+      'npm run test:e2e:screenshot -- --screens="$SCREENS"',
     );
-    expect(job.steps[diffIndex]?.if).toBe("steps.capture.outcome == 'success'");
+    expect(job.steps[diffIndex]?.if).toBe(
+      "steps.merge.outputs.capture == 'success'",
+    );
     expect(job.steps[diffIndex]?.run).toBe(
       // biome-ignore lint/suspicious/noTemplateCurlyInString: literal bash expansion.
       'npm run screenshot:diff -- --report-only --summary="$GITHUB_STEP_SUMMARY" ${SCREENS:+--screens="$SCREENS"}',
@@ -1915,7 +2022,7 @@ describe('CI verification workflow contracts', () => {
     expect(nightlyJob.steps[nightlyCaptureIndex]?.run).toContain(
       'npm run screenshot:diff -- --report-only --summary="$GITHUB_STEP_SUMMARY"',
     );
-    expect(diffIndex).toBe(captureIndex + 1);
+    expect(diffIndex).toBe(mergeIndex + 1);
     // Product assertions are the blocking half: after the advisory pixel
     // report, still judged when that report fails, never after a capture
     // that did not complete.
@@ -1928,7 +2035,7 @@ describe('CI verification workflow contracts', () => {
       'node scripts/gallery-ui-findings.mjs check --summary="$GITHUB_STEP_SUMMARY" ${SCREENS:+--screens="$SCREENS"}',
     );
     expect(job.steps[assertionsIndex]?.if).toBe(
-      "always() && steps.capture.outcome == 'success'",
+      "always() && steps.merge.outputs.capture == 'success'",
     );
     // The allowlist may only shrink, judged by the BASE commit's judge.
     const ceiling = pr.jobs['allowlist-ceiling'];
@@ -1949,20 +2056,23 @@ describe('CI verification workflow contracts', () => {
       step.uses?.startsWith('actions/upload-artifact@'),
     );
     expect(uploadIndex).toBeGreaterThan(assertionsIndex);
-    // Only the capture and the assertions record an outcome instead of
-    // ending the job, so a failure can be attributed to main first. The last
+    // Only the assertions (and each shard's capture) record an outcome
+    // instead of ending the job, so a failure can be attributed to main
+    // first; the merge refuses incomplete evidence outright. The last
     // step is the verdict, and it reads exactly those outcomes.
     for (const step of job.steps.slice(0, uploadIndex)) {
       expect(step['continue-on-error'], step.name).toBe(
-        step.id === 'capture' || step.id === 'assertions' ? true : undefined,
+        step.id === 'assertions' ? true : undefined,
       );
     }
     const verdict = job.steps.at(-1);
     expect(verdict?.name).toBe('Gallery verdict');
     expect(verdict?.if).toBe('always()');
     expect(verdict?.env).toEqual({
+      SHARDS: `\${{ steps.admit.outcome }}`,
       COMPOSE: `\${{ steps.compose.outcome }}`,
-      CAPTURE: `\${{ steps.capture.outcome }}`,
+      MERGE: `\${{ steps.merge.outcome }}`,
+      CAPTURE: `\${{ steps.merge.outputs.capture }}`,
       DIFF: `\${{ steps.diff.outcome }}`,
       ASSERTIONS: `\${{ steps.assertions.outcome }}`,
       ATTRIBUTION: `\${{ steps.attribution.outputs.verdict }}`,
@@ -1971,13 +2081,13 @@ describe('CI verification workflow contracts', () => {
     const attribution = job.steps.find((step) => step.id === 'attribution');
     expect(job.steps.indexOf(attribution as Step)).toBe(assertionsIndex + 1);
     expect(attribution?.if).toBe(
-      "!cancelled() && steps.compose.outcome == 'success' && steps.diff.outcome != 'failure' && (steps.capture.outcome == 'failure' || steps.assertions.outcome == 'failure')",
+      "!cancelled() && steps.merge.outputs.attributable == 'true' && steps.diff.outcome != 'failure' && (steps.merge.outputs.capture == 'failure' || steps.assertions.outcome == 'failure')",
     );
     expect(attribution?.env).toEqual({
       BASE_SHA: `\${{ steps.compose.outputs.base }}`,
-      CAPTURE: `\${{ steps.capture.outcome }}`,
+      CAPTURE: `\${{ steps.merge.outputs.capture }}`,
       NODE_BIN: `\${{ steps.compose.outputs.node }}`,
-      SCREENS: `\${{ steps.capture.outputs.screens }}`,
+      SCREENS: `\${{ needs.gallery-plan.outputs.screens }}`,
     });
     expect(attribution?.run).toContain('export GIT_NO_REPLACE_OBJECTS=1');
     // gallery-pr-composition.test.ts proves the replace-ref, base-checkout
@@ -2020,7 +2130,7 @@ describe('CI verification workflow contracts', () => {
       (step) => step.name === 'Explain a capture that did not complete',
     );
     expect(captureFailed?.if).toBe(
-      "always() && steps.capture.outcome == 'failure' && steps.attribution.outputs.verdict != 'main'",
+      "always() && steps.merge.outputs.capture == 'failure' && steps.attribution.outputs.verdict != 'main'",
     );
     expect(captureFailed?.run).toContain('do NOT re-baseline');
   });

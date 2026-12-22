@@ -35,10 +35,55 @@ test('only adapts the reviewed Gallery capture queue for legacy actionlint', () 
   const doc = copy.document as {
     jobs: Record<string, { concurrency: { group: string } }>;
   };
-  doc.jobs['gallery-diff'].concurrency.group = 'one-group-per-pr';
+  doc.jobs['gallery-capture'].concurrency.group = 'one-group-per-pr';
   expect(() => legacyActionlintSources([copy])).toThrow(
-    /Unreviewed FIFO job gallery-diff/,
+    /Unreviewed FIFO job gallery-capture/,
   );
+});
+
+test('admits only the exact same-run shard download in the Gallery verdict', () => {
+  const entry = readWorkflowDocuments().find(
+    ({ file }) => file === '.github/workflows/gallery-pr-check.yml',
+  );
+  if (!entry) throw new Error('Missing Gallery workflow');
+  const findings = (
+    mutate: (step: Record<string, unknown>) => void,
+    jobId = 'gallery-diff',
+  ) => {
+    const copy = structuredClone(entry);
+    const { jobs } = copy.document as {
+      jobs: Record<string, { steps: Array<Record<string, unknown>> }>;
+    };
+    const download = jobs['gallery-diff'].steps.find(
+      (step) => step.name === 'Download the shard evidence',
+    );
+    if (!download) throw new Error('Missing the shard download');
+    const step = structuredClone(download);
+    mutate(step);
+    if (jobId === 'gallery-diff')
+      jobs[jobId].steps.splice(jobs[jobId].steps.indexOf(download), 1, step);
+    else jobs[jobId].steps.push(step);
+    return persistentRunnerPolicyFindings([copy]);
+  };
+  expect(findings(() => {})).toEqual([]);
+  const refused = [
+    expect.objectContaining({
+      message:
+        'base-controlled PR workflows must not add unreviewed custom actions or reusable execution',
+    }),
+  ];
+  // Another run's artifacts, another pin, another job.
+  expect(
+    findings((step) => {
+      step.with = { ...(step.with as object), 'run-id': '1' };
+    }),
+  ).toEqual(refused);
+  expect(
+    findings((step) => {
+      step.uses = 'actions/download-artifact@v8';
+    }),
+  ).toEqual(refused);
+  expect(findings(() => {}, 'gallery-capture')).toEqual(refused);
 });
 
 type ParsedWorkflowStep = {

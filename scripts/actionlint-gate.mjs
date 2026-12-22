@@ -47,6 +47,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { dump, load } from 'js-yaml';
 import { authorTelemetryWorkflowFindings } from './check-author-telemetry-workflows.mjs';
 import {
@@ -913,6 +914,26 @@ const MERGE_QUEUE_REGRESSION_WORKFLOW = '.github/workflows/ci.yml';
  * artifact holds what the candidate rendered and nothing the token can reach.
  */
 const GALLERY_PR_WORKFLOW = '.github/workflows/gallery-pr-check.yml';
+/**
+ * The capture is split into shards, so the verdict job reads the evidence the
+ * same run's shards uploaded. Pinned exactly: without `github-token` and
+ * `run-id` the action can only reach artifacts of its own run.
+ */
+const GALLERY_SHARD_DOWNLOAD = Object.freeze({
+  name: 'Download the shard evidence',
+  uses: DOWNLOAD_ARTIFACT_ACTION,
+  with: Object.freeze({
+    pattern: `gallery-shard-\${{ needs.gallery-plan.outputs.attempt }}-*`,
+    path: 'test-results/gallery-shards',
+  }),
+});
+function isExactGalleryShardDownload(file, jobId, step) {
+  return (
+    file === GALLERY_PR_WORKFLOW &&
+    jobId === 'gallery-diff' &&
+    isDeepStrictEqual(step, GALLERY_SHARD_DOWNLOAD)
+  );
+}
 /**
  * #2675: the portable server archive check uploads the archive it built and
  * smoked, so a reviewer can run the exact bytes. The one admitted upload is
@@ -3645,6 +3666,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
         ) &&
         !isExactWindowsPrEvidenceUpload(file, jobId, step) &&
         !isExactPortableServerArchiveUpload(file, jobId, step) &&
+        !isExactGalleryShardDownload(file, jobId, step) &&
         !isReviewedCacheRestore(file, jobId, step) &&
         !(
           file === SECURITY_ANALYSIS_WORKFLOW &&
@@ -3995,8 +4017,8 @@ export function legacyActionlintSources(workflows) {
           : file === '.github/workflows/landing-automation.yml' &&
               jobId === 'dequeue'
             ? 'landing-dequeue'
-            : file === GALLERY_PR_WORKFLOW && jobId === 'gallery-diff'
-              ? `gallery-capture-\${{ needs.classify.outputs.slot || '0' }}`
+            : file === GALLERY_PR_WORKFLOW && jobId === 'gallery-capture'
+              ? `gallery-capture-\${{ needs.classify.outputs.slot || '0' }}-\${{ matrix.shard }}`
               : undefined;
       if (group) {
         const concurrency = job?.concurrency;

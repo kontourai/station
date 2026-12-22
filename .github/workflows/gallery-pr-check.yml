@@ -9,7 +9,7 @@ name: "PR: Gallery"
 #
 # Same renderer as the nightly, deliberately: the comparator hashes a decoded
 # RGBA buffer with no threshold, so a baseline means something only against the
-# digest-pinned container that produced it. The capture job below repeats the
+# digest-pinned container that produced it. The capture shards below repeat the
 # nightly's container, options, env and setup steps, and
 # ci-workflow-contract.test.ts holds the two in lockstep. Read the nightly's
 # comments for why each of those steps exists; they are not repeated here.
@@ -24,6 +24,19 @@ name: "PR: Gallery"
 # rule that decides whether its own screens are photographed, and every
 # failure of it answers relevant=true.
 #
+# The capture is split because one job could no longer finish it: on
+# 2026-12-22 a full Gallery (628 screens) took 51 to 58 of the job's 60
+# minutes, so five of seven runs were cancelled with no verdict. Three stages:
+#   gallery-plan     selects the screens and splits them (one shard for a
+#                    targeted selection, two for today's full Gallery);
+#   gallery-capture  photographs one shard each, in parallel;
+#   gallery-diff     the only verdict. It refuses anything but every shard
+#                    delivered and every expected screen exactly once, then
+#                    compares, judges and attributes the combined gallery as
+#                    if one capture had made it.
+# scripts/gallery-shards.mjs owns the split and the combination, and is read
+# from the base commit like the classifier.
+#
 # After composition, use the UI import graph only for fully mapped UI
 # changes. Targeted failures stay red (the base judge requires a full run).
 # Nightly, full-checks and unclassified changes retain the complete capture.
@@ -33,13 +46,14 @@ name: "PR: Gallery"
 # red on main for ~10 hours (Nightly: Gallery run 43604570771). Its base tip
 # at that event already held #4931, so the composition would have failed on
 # the PR about 80 minutes before it entered the queue. The merge is done in
-# the job ("Merge the pull request into the current base"): the pinned head
+# each job ("Merge the pull request into the current base"): the pinned head
 # from the checkout, plus `github.sha`, which pull_request_target sets to the
 # base branch tip when the event fired. Not
 # `github.event.pull_request.base.sha`: that is the head's merge base (it was
 # afaedd08, two hours behind main, in #4898's run 43567270852). Not
 # `refs/pull/N/merge`: it moves after the event and GitHub recomputes it
-# asynchronously. A conflict fails the job and says to merge main.
+# asynchronously. A conflict fails the job and says to merge main. Every job of
+# a run composes the same two commits; the verdict checks the trees match.
 #
 # What composition still does not see: main moving after the PR's last
 # event. In the 7 days to 2026-11-14, 94 of 127 landed, captured PRs had
@@ -62,12 +76,12 @@ name: "PR: Gallery"
 # failing to download (the capture's app-error identity naming a failed chunk
 # request) stays red too, as `attribution: infrastructure` under its own error
 # title rather than as the PR's failure (#5028). Capture and assertions therefore record their outcome
-# (continue-on-error) and the last step, "Gallery verdict", is the one place
+# (continue-on-error) and gallery-diff's last step, "Gallery verdict", is the one place
 # the job's result is decided.
 #
 # The base's judge is authoritative for an honest PR. It is NOT a security
-# boundary: by the time it runs, the candidate's own code (its install and
-# capture) has run on this runner and could have shimmed `node` or `npm`
+# boundary: by the time it runs, the candidate's own code (its install, and
+# the captures whose evidence it reads) has run on this runner and could have shimmed `node` or `npm`
 # through GITHUB_PATH (the step runs PATH `npm` for the base install and
 # capture, and for `screenshot:diff`, which also runs from the candidate's
 # tree), set NODE_OPTIONS through GITHUB_ENV, left a process behind, or
@@ -228,84 +242,54 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
 
-  gallery-diff:
-    name: Gallery product assertions and pixel report
-    # Per-PR workflow supersession still cancels obsolete heads. Other PRs
-    # sharing a slot wait in order, including after a classifier failure.
-    concurrency:
-      group: gallery-capture-${{ needs.classify.outputs.slot || '0' }}
-      queue: max
-      cancel-in-progress: false
+  gallery-plan:
+    name: Plan the Gallery capture
     needs: classify
-    # The draft and release-PR guard is identical in build-ios.yml and
-    # windows-pr-verification.yml (scripts/__tests__/ci-workflow-contract.test.ts).
-    # pull_request_target only: see the header for why merge groups skip it.
-    # `!cancelled()`, not `always()`: a failed classifier still captures, but a
-    # cancelled (superseded) run does not start one.
-    if: "!cancelled() && github.event_name == 'pull_request_target' && (github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]') && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks')))) && (needs.classify.result != 'success' || needs.classify.outputs.relevant != 'false')"
+    # Only after a successful classification that says relevant: classify
+    # carries the draft, release-PR and arming guard, and "Gallery product
+    # assertions and pixel report" reports every other outcome.
+    if: needs.classify.outputs.relevant == 'true'
     runs-on: ubuntu-22.04
-    container:
-      image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
-      options: --ipc=host --init
-    timeout-minutes: 60
+    timeout-minutes: 15
     defaults:
       run:
         shell: bash
-    env:
-      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+    outputs:
+      # The targeted selection, or empty for the full Gallery.
+      screens: ${{ steps.plan.outputs.screens }}
+      # The capture matrix: [{ shard, screens }].
+      shards: ${{ steps.plan.outputs.shards }}
+      # Names the shard artifacts. "Re-run failed jobs" keeps this plan and
+      # its number, so a repeated shard replaces its own evidence and the
+      # verdict still finds the shards that were not repeated.
+      attempt: ${{ steps.plan.outputs.attempt }}
     steps:
-      - name: Require successful Gallery classification
-        env:
-          CLASSIFICATION_RESULT: ${{ needs.classify.result }}
-          GALLERY_RELEVANT: ${{ needs.classify.outputs.relevant }}
-        run: |
-          if [[ "$CLASSIFICATION_RESULT" != success || "$GALLERY_RELEVANT" != true ]]; then
-            echo "::error::Gallery classification did not establish a valid capture plan."
-            exit 1
-          fi
-
       # Full history, so the composition below can find the merge base.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
           repository: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.sha }}
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - &setup-node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
 
-      - name: Setup pinned pnpm
+      - &setup-pnpm
+        name: Setup pinned pnpm
         uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
-
-      - name: Install the native build toolchain node-pty needs
-        env:
-          BOOTSTRAP_SOURCE_REPOSITORY: ${{ github.repository }}
-          BOOTSTRAP_SOURCE_SHA: ${{ github.workflow_sha }}
-        run: |
-          set -euo pipefail
-          bootstrap="$RUNNER_TEMP/install-ci-ubuntu-packages.sh"
-          curl --fail --silent --show-error --connect-timeout 10 --max-time 20 --retry 2 --retry-max-time 40 \
-            "https://raw.githubusercontent.com/${BOOTSTRAP_SOURCE_REPOSITORY}/${BOOTSTRAP_SOURCE_SHA}/scripts/install-ci-ubuntu-packages.sh" \
-            --output "$bootstrap"
-          printf 'Ubuntu bootstrap workflow source: %s@%s\n' "$BOOTSTRAP_SOURCE_REPOSITORY" "$BOOTSTRAP_SOURCE_SHA"
-          sha256sum "$bootstrap"
-          bash "$bootstrap" build-essential python3
-
-      - name: Trust the workspace checkout inside the container
-        run: |
-          set -euo pipefail
-          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
-          git rev-parse --show-toplevel
 
       # The one setup step the nightly does not share (ci-workflow-contract
       # pins its place): see the header for why `github.sha` and not the
       # event's base.sha or refs/pull/N/merge. A fork's checkout need not
       # contain the base, so it is fetched by id from this repository, with
       # no credential. Hooks are off for the merge.
-      - id: compose
+      - &compose
+        id: compose
         name: Merge the pull request into the current base
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -356,15 +340,97 @@ jobs:
             exit 1
           fi
           echo "node=${node_bin}" >> "$GITHUB_OUTPUT"
-          printf 'Captured the pull request head %s merged into main at %s (composed %s).\n' \
+          printf 'Using the pull request head %s merged into main at %s (composed %s).\n' \
             "$HEAD_SHA" "$BASE_SHA" "$(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Install dependencies
+      - &install
+        name: Install dependencies
         run: |
           set -euo pipefail
           npm run dependencies:ci 2>&1 | tee "${RUNNER_TEMP}/dependencies-ci.log"
 
-      - name: Record the pinned renderer identity and refuse a degraded capture
+      # The selection reads the candidate's import graph, so it runs in the
+      # composed tree. The partition comes from the base commit.
+      - id: plan
+        name: Select the screens and split them into shards
+        env:
+          BASE_SHA: ${{ steps.compose.outputs.base }}
+          FULL_GALLERY: ${{ github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks') }}
+        run: |
+          set -euo pipefail
+          export GIT_NO_REPLACE_OBJECTS=1
+          screens=''
+          if [[ "$FULL_GALLERY" != true ]]; then
+            screens=$(node scripts/gallery-pr-selection.mjs "$BASE_SHA") || screens=''
+          fi
+          if [[ ! "$screens" =~ ^[a-z0-9-]+(,[a-z0-9-]+)*$ ]]; then
+            screens=''
+          fi
+          planner="$RUNNER_TEMP/gallery-shards.mjs"
+          git show "$BASE_SHA:scripts/gallery-shards.mjs" > "$planner"
+          node "$planner" plan --map=tests/gallery-screen-sources.json \
+            --screens="$screens" >> "$GITHUB_OUTPUT"
+          echo "attempt=${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+
+  gallery-capture:
+    name: Gallery capture shard ${{ matrix.shard }}
+    needs: [classify, gallery-plan]
+    # Per-PR workflow supersession still cancels obsolete heads. Other PRs
+    # sharing a slot wait in order. A shard holds one group, its own number's,
+    # and waits for nothing while holding it, so two PRs cannot block each
+    # other and two shards of one run never share a group.
+    concurrency:
+      group: gallery-capture-${{ needs.classify.outputs.slot || '0' }}-${{ matrix.shard }}
+      queue: max
+      cancel-in-progress: false
+    strategy:
+      # The verdict refuses a missing shard anyway; letting the others finish
+      # keeps their evidence and leaves "Re-run failed jobs" only one to repeat.
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.gallery-plan.outputs.shards) }}
+    runs-on: ubuntu-22.04
+    container: &renderer
+      image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
+      options: --ipc=host --init
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+    steps:
+      - *checkout
+      - *setup-node
+      - *setup-pnpm
+
+      - &toolchain
+        name: Install the native build toolchain node-pty needs
+        env:
+          BOOTSTRAP_SOURCE_REPOSITORY: ${{ github.repository }}
+          BOOTSTRAP_SOURCE_SHA: ${{ github.workflow_sha }}
+        run: |
+          set -euo pipefail
+          bootstrap="$RUNNER_TEMP/install-ci-ubuntu-packages.sh"
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 20 --retry 2 --retry-max-time 40 \
+            "https://raw.githubusercontent.com/${BOOTSTRAP_SOURCE_REPOSITORY}/${BOOTSTRAP_SOURCE_SHA}/scripts/install-ci-ubuntu-packages.sh" \
+            --output "$bootstrap"
+          printf 'Ubuntu bootstrap workflow source: %s@%s\n' "$BOOTSTRAP_SOURCE_REPOSITORY" "$BOOTSTRAP_SOURCE_SHA"
+          sha256sum "$bootstrap"
+          bash "$bootstrap" build-essential python3
+
+      - &trust-workspace
+        name: Trust the workspace checkout inside the container
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+          git rev-parse --show-toplevel
+
+      - *compose
+      - *install
+
+      - &renderer-identity
+        name: Record the pinned renderer identity and refuse a degraded capture
         run: |
           set -euo pipefail
           npx playwright --version
@@ -386,37 +452,127 @@ jobs:
           fi
           echo "no degraded capability reported"
 
-      # Capture and diff are separate steps so a failure names which half
-      # failed: a capture that did not complete is not a pixel change, and
-      # re-baselining over it would bake in a broken render. The capture and
-      # the assertions record their outcome instead of ending the job, so a
-      # failure can be attributed to main first; "Gallery verdict" below
-      # fails the job on every outcome the attribution does not excuse.
+      # A screen that fails is evidence for the verdict, not a failed shard, so
+      # the outcome is recorded instead of ending the job. The step's own
+      # limit leaves time to deliver what was captured when it runs out; the
+      # verdict refuses a shard whose manifest is then incomplete.
       - id: capture
         name: Capture screenshot bucket
         continue-on-error: true
+        timeout-minutes: 50
         env:
-          BASE_SHA: ${{ steps.compose.outputs.base }}
-          FULL_GALLERY: ${{ github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks') }}
+          SCREENS: ${{ matrix.screens }}
+        run: npm run test:e2e:screenshot -- --screens="$SCREENS"
+
+      - id: receipt
+        name: Record what this shard captured
+        env:
+          CAPTURE: ${{ steps.capture.outcome }}
+          SHARD: ${{ matrix.shard }}
         run: |
           set -euo pipefail
-          screens=''
-          if [[ "$FULL_GALLERY" != true ]]; then
-            screens=$(node scripts/gallery-pr-selection.mjs "$BASE_SHA") || screens=''
+          tree=$(git rev-parse 'HEAD^{tree}')
+          mkdir -p gallery
+          printf '{"shard":%d,"capture":"%s","tree":"%s"}\n' "$SHARD" "$CAPTURE" "$tree" | tee gallery/shard.json
+
+      # Not continue-on-error: evidence that was not stored is a shard that
+      # was not delivered.
+      - name: Upload this shard's evidence
+        if: always() && steps.receipt.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gallery-shard-${{ needs.gallery-plan.outputs.attempt }}-${{ matrix.shard }}
+          path: |
+            gallery/
+            test-results/e2e-screenshot-*/station.log
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  gallery-diff:
+    name: Gallery product assertions and pixel report
+    # The only verdict. It holds no capture slot: the shards have released
+    # theirs, and its one capture is the bounded attribution below.
+    needs: [classify, gallery-plan, gallery-capture]
+    if: "!cancelled() && github.event_name == 'pull_request_target' && (github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]') && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks')))) && (needs.classify.result != 'success' || needs.classify.outputs.relevant != 'false')"
+    runs-on: ubuntu-22.04
+    container: *renderer
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+    steps:
+      # First, before any setup: every part must have succeeded. The merge
+      # below then checks what the shards delivered.
+      - id: admit
+        name: Require the classification, the plan and every shard
+        env:
+          CLASSIFICATION_RESULT: ${{ needs.classify.result }}
+          GALLERY_RELEVANT: ${{ needs.classify.outputs.relevant }}
+          PLAN_RESULT: ${{ needs.gallery-plan.result }}
+          CAPTURE_RESULT: ${{ needs.gallery-capture.result }}
+        run: |
+          if [[ "$CLASSIFICATION_RESULT" != success || "$GALLERY_RELEVANT" != true ]]; then
+            echo "::error::Gallery classification did not establish a valid capture plan."
+            exit 1
           fi
-          if [[ "$screens" =~ ^[a-z0-9-]+(,[a-z0-9-]+)*$ ]]; then
-            printf 'screens=%s\n' "$screens" >> "$GITHUB_OUTPUT"
-            npm run test:e2e:screenshot -- --screens="$screens"
-          else
-            echo 'Capturing the full Gallery'
-            npm run test:e2e:screenshot
+          if [[ "$PLAN_RESULT" != success ]]; then
+            echo "::error title=Gallery plan::The capture was not planned (${PLAN_RESULT:-unknown}), so nothing was photographed."
+            exit 1
           fi
+          if [[ "$CAPTURE_RESULT" != success ]]; then
+            echo "::error title=Gallery shards::At least one capture shard did not deliver its evidence (${CAPTURE_RESULT:-unknown}), so there is no visual verdict. Read the Gallery capture shard jobs."
+            exit 1
+          fi
+
+      - *checkout
+      - *setup-node
+      - *setup-pnpm
+      - *toolchain
+      - *trust-workspace
+      - *compose
+      - *install
+      - *renderer-identity
+
+      # The attempt is the plan's, not this run's: see the plan's outputs.
+      - name: Download the shard evidence
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: gallery-shard-${{ needs.gallery-plan.outputs.attempt }}-*
+          path: test-results/gallery-shards
+
+      # From here on `gallery/` is what one capture of every planned screen
+      # would have left. The rule that says so is the base commit's; it fails
+      # this step unless each expected screen is there exactly once.
+      # `capture` is the outcome one capture would have had. `attributable`
+      # is false for a failure no single screen carries, which main cannot
+      # be asked to excuse.
+      - id: merge
+        name: Combine the shards into one gallery
+        env:
+          BASE_SHA: ${{ steps.compose.outputs.base }}
+          NODE_BIN: ${{ steps.compose.outputs.node }}
+          PLAN_ATTEMPT: ${{ needs.gallery-plan.outputs.attempt }}
+          SCREENS: ${{ needs.gallery-plan.outputs.screens }}
+        run: |
+          set -euo pipefail
+          export GIT_NO_REPLACE_OBJECTS=1
+          if [[ "$PLAN_ATTEMPT" != "$GITHUB_RUN_ATTEMPT" ]]; then
+            echo "::notice title=Gallery evidence was reused::This re-run judges shards planned in attempt ${PLAN_ATTEMPT}. Use Re-run all jobs to photograph every screen again."
+          fi
+          merger="$RUNNER_TEMP/gallery-shards.mjs"
+          git show "$BASE_SHA:scripts/gallery-shards.mjs" > "$merger"
+          "$NODE_BIN" "$merger" merge --map=tests/gallery-screen-sources.json \
+            --screens="$SCREENS" --shards=test-results/gallery-shards \
+            --tree="$(git rev-parse 'HEAD^{tree}')" --out=gallery --logs=test-results >> "$GITHUB_OUTPUT"
 
       - id: diff
         name: Report exact pixel differences
-        if: steps.capture.outcome == 'success'
+        if: steps.merge.outputs.capture == 'success'
         env:
-          SCREENS: ${{ steps.capture.outputs.screens }}
+          SCREENS: ${{ needs.gallery-plan.outputs.screens }}
         run: npm run screenshot:diff -- --report-only --summary="$GITHUB_STEP_SUMMARY" ${SCREENS:+--screens="$SCREENS"}
 
       # Blocking, unlike the pixel report: judged against the shrink-only
@@ -424,10 +580,10 @@ jobs:
       # both verdicts are visible.
       - id: assertions
         name: Judge gallery product assertions
-        if: always() && steps.capture.outcome == 'success'
+        if: always() && steps.merge.outputs.capture == 'success'
         continue-on-error: true
         env:
-          SCREENS: ${{ steps.capture.outputs.screens }}
+          SCREENS: ${{ needs.gallery-plan.outputs.screens }}
         run: node scripts/gallery-ui-findings.mjs check --summary="$GITHUB_STEP_SUMMARY" ${SCREENS:+--screens="$SCREENS"}
 
       # Only after a screen-level failure, and never after an integrity
@@ -440,13 +596,13 @@ jobs:
       # failing does too.
       - id: attribution
         name: Check whether main already fails the same screens
-        if: "!cancelled() && steps.compose.outcome == 'success' && steps.diff.outcome != 'failure' && (steps.capture.outcome == 'failure' || steps.assertions.outcome == 'failure')"
+        if: "!cancelled() && steps.merge.outputs.attributable == 'true' && steps.diff.outcome != 'failure' && (steps.merge.outputs.capture == 'failure' || steps.assertions.outcome == 'failure')"
         timeout-minutes: 15
         env:
           BASE_SHA: ${{ steps.compose.outputs.base }}
-          CAPTURE: ${{ steps.capture.outcome }}
+          CAPTURE: ${{ steps.merge.outputs.capture }}
           NODE_BIN: ${{ steps.compose.outputs.node }}
-          SCREENS: ${{ steps.capture.outputs.screens }}
+          SCREENS: ${{ needs.gallery-plan.outputs.screens }}
         run: |
           set -euo pipefail
           decide() {
@@ -537,9 +693,9 @@ jobs:
           printf '\nReview [%s](%s#artifacts) for captures and red-pixel diffs. Pixel changes do not require a baseline refresh.\n' "$ARTIFACT" "$RUN_URL" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Explain a capture that did not complete
-        if: always() && steps.capture.outcome == 'failure' && steps.attribution.outputs.verdict != 'main'
+        if: always() && steps.merge.outputs.capture == 'failure' && steps.attribution.outputs.verdict != 'main'
         run: |
-          echo "::error title=Gallery capture failed::The screenshot capture did not complete, so nothing was compared. This is not a pixel change: do NOT re-baseline from this run. Read the Capture screenshot bucket step and the attribution step, which says whether main fails the same screens."
+          echo "::error title=Gallery capture failed::The screenshot capture did not complete, so nothing was compared. This is not a pixel change: do NOT re-baseline from this run. Read the shards' Capture screenshot bucket steps and the attribution step, which says whether main fails the same screens."
 
       # The job's result. Green needs a composed capture that completed, a
       # valid comparison and passing assertions, or screen-level failures
@@ -547,15 +703,25 @@ jobs:
       - name: Gallery verdict
         if: always()
         env:
+          SHARDS: ${{ steps.admit.outcome }}
           COMPOSE: ${{ steps.compose.outcome }}
-          CAPTURE: ${{ steps.capture.outcome }}
+          MERGE: ${{ steps.merge.outcome }}
+          CAPTURE: ${{ steps.merge.outputs.capture }}
           DIFF: ${{ steps.diff.outcome }}
           ASSERTIONS: ${{ steps.assertions.outcome }}
           ATTRIBUTION: ${{ steps.attribution.outputs.verdict }}
           BASE_SHA: ${{ steps.compose.outputs.base }}
         run: |
+          if [[ "$SHARDS" != success ]]; then
+            echo "::error title=Gallery verdict::The capture did not finish, so there is no visual verdict. This is not a pixel change."
+            exit 1
+          fi
           if [[ "$COMPOSE" != success ]]; then
             echo "::error title=Gallery verdict::The pull request was not composed with main, so nothing it captured counts."
+            exit 1
+          fi
+          if [[ "$MERGE" != success ]]; then
+            echo "::error title=Gallery verdict::The shards do not add up to the expected screens, so there is no visual verdict. This is not a pixel change."
             exit 1
           fi
           case "$CAPTURE" in
