@@ -26,7 +26,6 @@ const PENDING_RAW_KBD = new Set(
   [
     'components/CommandPalette.tsx',
     'components/search/GlobalFind.tsx',
-    'components/chat-dock/ChatWorkspaceLists.tsx',
     'components/project-sidebar/QuietSidebar.tsx',
     'components/notifications/NotificationContainer.tsx',
   ].map((path) => path.split('/').join(sep)),

@@ -57,7 +57,7 @@ export function DayColumns({
     <div className="day-columns">
       <p className="day-columns__readout">{day.detail}</p>
       <div className="day-columns__frame">
-        <div className="day-columns__ticks" aria-hidden="true">
+        <div className="day-columns__value-axis" aria-hidden="true">
           <span>{formatTick(ceiling)}</span>
           <span>{formatTick(ceiling / 2)}</span>
           <span>0</span>
@@ -96,7 +96,7 @@ export function DayColumns({
             </span>
           ))}
         </div>
-        <div className="day-columns__axis" aria-hidden="true">
+        <div className="day-columns__day-axis" aria-hidden="true">
           <span>{days[0].label}</span>
           <span>{days[last].label}</span>
         </div>

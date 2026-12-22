@@ -488,14 +488,14 @@ describe('ProjectSidebar Home affordances reveal the Home surface (#928 C2a)', (
   test.each([
     {
       chatIn: 'bottom',
-      name: 'Chats, opens the chat list',
+      name: 'Chats, opens the list in the dock',
       showsList: true,
       focused: 'chat-dock-inbox',
     },
     // A side dock has no list, and stays where the person put it.
     {
       chatIn: 'right',
-      name: 'Chats, opens the chat dock',
+      name: 'Chats, opens the dock',
       showsList: false,
       focused: 'chat-dock__more-btn',
     },
@@ -540,7 +540,7 @@ describe('ProjectSidebar Home affordances reveal the Home surface (#928 C2a)', (
     setActiveChat.mockClear();
     renderSidebar(<ProjectSidebar />);
     const row = screen.getByRole('button', {
-      name: 'Chats, opens the chat list',
+      name: 'Chats, opens the list in the dock',
       hidden: true,
     });
     const showList = vi.fn();

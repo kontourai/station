@@ -125,8 +125,14 @@ describe('sidebar place order', () => {
   });
 
   test('without Chat workspace, Chats keeps its place and says it opens the list', () => {
-    expect(rows()).toEqual(['Chats, opens the chat list', 'Automations']);
-    expect(rows(true)).toEqual(['Chats, opens the chat list', 'Automations']);
+    expect(rows()).toEqual([
+      'Chats, opens the list in the dock',
+      'Automations',
+    ]);
+    expect(rows(true)).toEqual([
+      'Chats, opens the list in the dock',
+      'Automations',
+    ]);
   });
 
   test.each([
@@ -173,12 +179,12 @@ describe('sidebar place order', () => {
       return found;
     };
     expect(row(false, 1)).toEqual({
-      name: 'Chats, 1 needs you, opens the chat list',
+      name: 'Chats, 1 needs you, opens the list in the dock',
       count: '1',
       dot: false,
     });
     expect(row(true, 3)).toEqual({
-      name: 'Chats, 3 need you, opens the chat list',
+      name: 'Chats, 3 need you, opens the list in the dock',
       count: undefined,
       dot: true,
     });

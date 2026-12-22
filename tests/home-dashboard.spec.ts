@@ -615,7 +615,7 @@ test.describe('chats stay one step from the sidebar', () => {
           .getByRole('button', { name: /^(Home|Chats|Automations)\b/ }),
       ).toHaveText([/^Home/, /^Chats/, /^Automations/]);
       const row = nav.getByRole('button', {
-        name: /^Chats, .*opens the chat list$/,
+        name: /^Chats, .*opens the list in the dock$/,
       });
       await row.press('Enter');
       await expect(list).toBeFocused();
@@ -664,7 +664,9 @@ test.describe('chats stay one step from the sidebar', () => {
       route.fulfill(json({ session: attached, events: [] })),
     );
     const nav = page.getByRole('navigation', { name: 'Mobile navigation' });
-    const row = nav.getByRole('button', { name: /opens the chat list$/ });
+    const row = nav.getByRole('button', {
+      name: /opens the list in the dock$/,
+    });
     const list = page.getByRole('region', { name: 'Chats', exact: true });
     const openList = async () => {
       await page.getByRole('button', { name: 'Toggle menu' }).click();
@@ -691,11 +693,13 @@ test.describe('chats stay one step from the sidebar', () => {
   }) => {
     await openHome(page, { width: 1440 });
     const nav = page.getByRole('navigation', { name: 'Primary navigation' });
-    await nav.getByRole('button', { name: /opens the chat list$/ }).click();
+    await nav
+      .getByRole('button', { name: /opens the list in the dock$/ })
+      .click();
     await chooseChatRegionRow(page, 'Move to Right');
     const dock = chatDockShell(page);
     await expect(dock).toHaveClass(/chat-dock--right/);
-    await nav.getByRole('button', { name: /opens the chat dock$/ }).click();
+    await nav.getByRole('button', { name: /opens the dock$/ }).click();
     await expect(dock).toHaveClass(/chat-dock--right/);
     const more = dock.getByRole('button', { name: /^More dock actions/ });
     await expect(more).toBeFocused();

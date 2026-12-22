@@ -74,7 +74,9 @@ export function ProjectSidebarNav({
       label,
       needYou > 0 && `${needYou} need${needYou === 1 ? 's' : ''} you`,
       opensDock &&
-        (dockChats === 'list' ? 'opens the chat list' : 'opens the chat dock'),
+        (dockChats === 'list'
+          ? 'opens the list in the dock'
+          : 'opens the dock'),
     ]
       .filter(Boolean)
       .join(', ');
