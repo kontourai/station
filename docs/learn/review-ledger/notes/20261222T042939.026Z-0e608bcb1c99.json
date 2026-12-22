@@ -1,0 +1,7 @@
+{
+  "revision": "da72eb87f594c114a8d40bac6341c83adb76ef84",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked owner-only approval, the standing-answer table, what lifting clears and the command guard limits against the code, the tests and the engine measurements. Only the changed text and its neighbours were re-read, not the whole page.","inputs":["docs/conformance/tool-policy-delivery.md"]}
+  ]
+}

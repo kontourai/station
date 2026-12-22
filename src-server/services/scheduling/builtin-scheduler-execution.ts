@@ -14,6 +14,7 @@ import type {
   ScheduledTurnAdapter,
   ScheduledTurnOutcome,
 } from './builtin-scheduler.js';
+import type { CheckScriptResult } from './check-script.js';
 import type { ScheduledConversationRunner } from './scheduled-conversation-runs.js';
 import {
   type SchedulerAnnouncementClaim,
@@ -25,6 +26,14 @@ import {
   type SchedulerSettlementOutcome,
   type StoredSchedulerJob,
 } from './scheduler-ledger.js';
+
+/** An attempt whose check did not run, and that is no failure of the job. */
+export type CheckHeldAttempt = Readonly<{
+  /** Why, in words. */
+  heldFor: string;
+  /** Its other attempts would not run either. */
+  final?: true;
+}>;
 
 export interface SchedulerExecutionDeps {
   job: StoredSchedulerJob;
@@ -43,6 +52,13 @@ export interface SchedulerExecutionDeps {
   conversationRuns?: ScheduledConversationRunner;
   /** The job's last successful completion, the framed prompt's watermark. */
   lastSuccessAt?: string;
+  /**
+   * #6862: the job's check script, run once the attempt is authorized (so a
+   * crash during it is recorded, never repeated) and before any agent.
+   */
+  runCheck?: () => Promise<CheckScriptResult | CheckHeldAttempt>;
+  /** Asked again after the check, right before the agent: why not to start. */
+  heldBeforeAgent?: () => string | undefined;
   /** Record the conversation a dedicated target's first run started. */
   onConversationStarted?: (conversationId: string) => void;
   /** The run's turn is in the conversation's hands; release its permit. */
@@ -83,8 +99,13 @@ export interface SchedulerExecutionResult {
     | 'not-invoked'
     | 'retrying'
     | 'deferred'
+    /** Its check script may not run now; nothing was recorded. */
+    | 'held'
+    /** Recorded as skipped: check scripts became unavailable during it. */
     | 'refused';
   success: boolean;
+  /** The check script found nothing to do, so no agent ran. */
+  skipped?: 'nothing-to-do';
   outputPath?: string;
   error?: string;
   durationSecs: number;
@@ -139,12 +160,15 @@ function receiptFailureLabel(outcome: ReceiptFailureOutcome): string {
 export async function executeSchedulerJobAttempt({
   job,
   id,
+  manual,
   startedAt,
   receipt,
   refusal,
   turnAdapter,
   conversationRuns,
   lastSuccessAt,
+  runCheck,
+  heldBeforeAgent,
   onConversationStarted,
   onHandedOff,
   notificationService,
@@ -177,7 +201,55 @@ export async function executeSchedulerJobAttempt({
     };
   }
 
+  let check: CheckScriptResult['record'] | undefined;
   try {
+    const ran = refusal ? undefined : await runCheck?.();
+    const checkHeld = ran && 'heldFor' in ran ? ran : undefined;
+    const checked = ran && 'record' in ran ? ran : undefined;
+    check = checked?.record;
+    if (check?.outcome === 'nothing-to-do') {
+      const completedAt = new Date().toISOString();
+      const settlement = receipt.settle({
+        success: true,
+        state: 'completed',
+        completedAt,
+        durationSecs: check.durationSecs,
+        check,
+        skipped: 'nothing-to-do',
+        terminal: true,
+      });
+      if (settlement.kind !== 'applied')
+        return {
+          logId: id,
+          outcome: 'indeterminate',
+          success: false,
+          error: `Scheduler receipt settlement is ${receiptOutcomeWord(settlement)}`,
+          durationSecs: check.durationSecs,
+        };
+      observe(() =>
+        broadcast({
+          event: 'job.completed',
+          job: job.name,
+          provider: 'built-in',
+          id,
+          success: true,
+          skipped: 'nothing-to-do',
+          duration_secs: check?.durationSecs,
+        }),
+      );
+      observe(() => logger?.info('Scheduler check found nothing to do'));
+      return {
+        logId: id,
+        outcome: 'completed',
+        success: true,
+        skipped: 'nothing-to-do',
+        durationSecs: check.durationSecs,
+      };
+    }
+    // Terminal, whatever retries are left: a second check that finds nothing
+    // would record this occurrence as quiet and hide the failure.
+    if (checked?.error)
+      throw new SchedulerTurnFailedError(`${checked.error} No agent ran.`);
     // `default` is a legacy scheduler spelling; the runtime Adapter accepts
     // only the public Station identity and maps it to its private default key.
     const agent = job.agent && job.agent !== 'default' ? job.agent : 'station';
@@ -201,9 +273,12 @@ export async function executeSchedulerJobAttempt({
       timeoutResolve?.();
     }, timeoutMs);
     let turn: ScheduledTurnOutcome;
+    let held: string | undefined;
     try {
-      const invocation: Promise<ScheduledTurnOutcome> = refusal
-        ? Promise.resolve({ kind: 'definitely-not-invoked', error: refusal })
+      held = refusal ? undefined : (checkHeld?.heldFor ?? heldBeforeAgent?.());
+      const notStarted = refusal ?? held;
+      const invocation: Promise<ScheduledTurnOutcome> = notStarted
+        ? Promise.resolve({ kind: 'definitely-not-invoked', error: notStarted })
         : job.target
           ? invokeConversationTarget({
               job,
@@ -255,13 +330,23 @@ export async function executeSchedulerJobAttempt({
       // the part a reader of the run row cannot otherwise recover — this run
       // failed without the engine ever being asked, which is a different fact
       // from an engine that ran and errored.
-      const notInvokedError = `Engine never invoked: ${turn.error}`;
+      // Held is the setting's doing, not a failure, so it is said as it is.
+      const notInvokedError =
+        held === undefined ? `Engine never invoked: ${turn.error}` : held;
       const notInvoked: Parameters<
         SchedulerDispatchReceipt['recordNotInvoked']
       >[0] = {
         completedAt: new Date().toISOString(),
         error: notInvokedError,
         failureCode: turn.failureCode,
+        ...(check ? { check } : {}),
+        // Someone is waiting on a manual run, so it does not wait held.
+        ...(held === undefined
+          ? {}
+          : {
+              held: true as const,
+              ...(manual || checkHeld?.final ? { final: true as const } : {}),
+            }),
       };
       let recorded = receipt.recordNotInvoked(notInvoked);
       if (recorded.kind === 'unavailable') {
@@ -282,6 +367,29 @@ export async function executeSchedulerJobAttempt({
           durationSecs: 0,
           ...(recorded.kind === 'unavailable'
             ? { pendingNotInvoked: { receipt, input: notInvoked } }
+            : {}),
+        };
+      }
+      if (held !== undefined) {
+        const waits = recorded.kind === 'claimed';
+        observe(() =>
+          broadcast({
+            event: 'job.deferred',
+            job: job.name,
+            provider: 'built-in',
+            id,
+            disposition: waits ? 'waiting' : 'released',
+          }),
+        );
+        observe(() => logger?.info('Scheduler run held by check scripts'));
+        return {
+          logId: id,
+          outcome: waits ? 'retrying' : 'refused',
+          success: false,
+          error: held,
+          durationSecs: 0,
+          ...(recorded.kind === 'claimed'
+            ? { retryReceipt: recorded.receipt }
             : {}),
         };
       }
@@ -343,6 +451,7 @@ export async function executeSchedulerJobAttempt({
       completedAt,
       durationSecs,
       output: outFile,
+      ...(check ? { check } : {}),
       terminal: true,
     });
     if (settlement.kind !== 'applied') {
@@ -401,6 +510,7 @@ export async function executeSchedulerJobAttempt({
         error instanceof SchedulerTurnFailedError
           ? error.failureCode
           : undefined,
+      ...(check ? { check } : {}),
       terminal: true,
     });
     if (settlement.kind !== 'applied') {

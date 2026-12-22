@@ -1,0 +1,7 @@
+{
+  "revision": "70b465178574fd7b053ed9ff80985f41c5925c00",
+
+  "notes": [
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Read the two new sections (held workspace allow rules, destructive commands) against the code and the measurements, and corrected the pointers from the older #1545 text. Method: searched every page citing this source for workspace settings, allow rules, PreToolUse, the staged policy, audit log, full access and who may answer a request, and read the passages that matched; the rest of each page was not re-read.","inputs":["docs/conformance/tool-policy-delivery.md"]}
+  ]
+}

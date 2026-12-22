@@ -35,7 +35,10 @@ import {
   unanswerableRequestNotice,
   unknownAnswerabilityNotice,
 } from '@kontourai/station-contracts/orchestration';
-import { isUnevaluatedFlowGateObservation } from '@kontourai/station-contracts/runtime-events';
+import {
+  isUnevaluatedFlowGateObservation,
+  withoutDiscardedText,
+} from '@kontourai/station-contracts/runtime-events';
 import {
   APPROVAL_DECISION_BY_BINDING,
   OPERATE_KEYBINDINGS,
@@ -461,7 +464,9 @@ function renderTranscript(state: OperateState): string[] {
     lines.push('  (no events yet)');
     return lines;
   }
-  const rendered = coalesceTranscriptLines(session.events);
+  const rendered = coalesceTranscriptLines(
+    withoutDiscardedText(session.events),
+  );
   lines.push(
     ...rendered.slice(-TRANSCRIPT_MAX_LINES).map((line) => `  ${line}`),
   );
@@ -476,7 +481,7 @@ function renderTranscript(state: OperateState): string[] {
  * different panes).
  */
 function coalesceTranscriptLines(
-  events: Array<Record<string, unknown>>,
+  events: readonly Record<string, unknown>[],
 ): string[] {
   const lines: string[] = [];
   let pendingDeltaItemId: string | undefined;

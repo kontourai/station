@@ -2,7 +2,10 @@ import {
   MODEL_PROVIDER_AMBIGUOUS_ACTION,
   MODEL_PROVIDER_AMBIGUOUS_OWNER_GUIDANCE,
 } from '@kontourai/station-contracts/model-provider-ambiguous';
-import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
+import {
+  checkTimeLimitText,
+  type SchedulerJob,
+} from '@kontourai/station-contracts/scheduler';
 import { Button } from '../../components/Button';
 import { WarningGlyph } from '../../components/icons/Glyph';
 import { PageCallout } from '../../components/PageCallout';
@@ -18,6 +21,7 @@ import { runInstant } from '../../utils/runTime';
 import type { EngineCondition } from './automationEngine';
 import { automationAgentSlug } from './automationRow';
 import { automationLimits, pausedReasonLine } from './automationRuns';
+import type { AutomationWarning } from './automationWarnings';
 import { ScheduleReadBack } from './ScheduleReadBack';
 
 /** "Fri 20 Nov, 8:00 AM": a moment in the reader's zone. */
@@ -68,6 +72,62 @@ export function PausedNotice({
     >
       {pausedReasonLine(paused)}
     </PageCallout>
+  );
+}
+
+/** What would stop its next run, each with the step that fixes it. */
+export function WarningsNotice({
+  warnings,
+  onEdit,
+}: {
+  warnings: readonly AutomationWarning[];
+  /** Opens this automation's editor. */
+  onEdit: () => void;
+}) {
+  const { navigate } = useNavigation();
+  return (
+    <PageCallout
+      calloutId="automation-warnings"
+      className="automation-page__callout"
+      tone="warning"
+      ariaLabel="Before its next run"
+      title="Fix this before its next run"
+    >
+      <ul className="automation-page__warnings">
+        {warnings.map(({ key, words, step }) => (
+          <li key={key}>
+            <span>{words}.</span>
+            <Button
+              variant="secondary"
+              aria-label={`${step.label}: ${words}`}
+              onClick={() => ('edit' in step ? onEdit() : navigate(step.path))}
+            >
+              {step.label}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </PageCallout>
+  );
+}
+
+/** The instructions, after the check script that decides whether they run. */
+export function WhatItDoes({ job }: { job: SchedulerJob }) {
+  return (
+    <PageSection title="What it does" className="automation-page__card">
+      {job.check && (
+        <>
+          <p className="automation-page__muted">
+            Checks first, for up to {checkTimeLimitText(job.check.timeoutSecs)}.
+            The agent starts only if there is work.
+          </p>
+          <pre className="automation-page__prompt automation-page__check">
+            {job.check.script}
+          </pre>
+        </>
+      )}
+      <p className="automation-page__prompt">{job.prompt}</p>
+    </PageSection>
   );
 }
 

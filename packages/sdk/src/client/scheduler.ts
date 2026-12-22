@@ -21,12 +21,14 @@ export type {
 } from '@kontourai/station-contracts/external-monitor';
 
 import { envelopeError } from './api-error-message';
+import { hasCapability } from './capability';
 import {
   type ClientRequestOptions,
   getJson,
   mutateJson,
   StationHttpError,
 } from './http';
+import { readPublicStationCapabilities } from './publicStationCapabilities';
 import { rethrowDeadline } from './request-deadline';
 
 interface SchedulerEnvelope<T> {
@@ -365,6 +367,39 @@ export async function getJobLogs(
 }
 
 /**
+ * A create or update that names a check script was not sent, because the
+ * Station does not say it runs them. Nothing was stored.
+ */
+export class SchedulerCheckUnsupportedError extends Error {
+  readonly code = 'check_scripts_unsupported' as const;
+  readonly persisted = false as const;
+
+  constructor(answered: boolean) {
+    super(
+      answered
+        ? 'This Station cannot run check scripts, so nothing was saved. Update Station and try again.'
+        : 'Could not confirm that this Station runs check scripts, so nothing was saved. Try again.',
+    );
+    this.name = 'SchedulerCheckUnsupportedError';
+  }
+}
+
+/**
+ * An older Station drops `check` and still answers success, and would then
+ * start the agent on every run. So a body that names one, or removes one, is
+ * sent only to a Station that advertises `scheduledCheckScripts` now.
+ */
+async function assertCheckSupported(
+  apiBase: string,
+  body: Pick<UpdateJobOpts, 'check'>,
+): Promise<void> {
+  if (body.check === undefined) return;
+  const handshake = await readPublicStationCapabilities(apiBase);
+  if (!handshake || !hasCapability(handshake, 'scheduledCheckScripts'))
+    throw new SchedulerCheckUnsupportedError(handshake !== undefined);
+}
+
+/**
  * `POST /scheduler/jobs` — create a scheduled job. The answer's `name` is the
  * slug it was stored under (absent from an older host).
  */
@@ -373,6 +408,7 @@ export async function createJob(
   body: AddJobOpts,
   opts?: ClientRequestOptions,
 ): Promise<SchedulerCreateResponse> {
+  await assertCheckSupported(apiBase, body);
   if (body.enabled === false) {
     const providers = await listSchedulerProviders(apiBase, opts);
     const provider = providers.find(
@@ -400,6 +436,7 @@ export async function updateJob(
   opts?: ClientRequestOptions,
   jobId?: string,
 ): Promise<SchedulerMutationResponse> {
+  await assertCheckSupported(apiBase, body);
   const query = jobId === undefined ? '' : `?${new URLSearchParams({ jobId })}`;
   return unwrapSchedulerResponse<SchedulerMutationResponse>(
     await mutateJson(

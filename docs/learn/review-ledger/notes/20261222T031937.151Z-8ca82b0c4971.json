@@ -1,0 +1,41 @@
+{
+  "revision": "a3c93f5cfd2c5623812a6f581006f10235628b3b",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"This branch only added text to this page (check scripts, keep awake or tool server warnings); no existing statement a citing page relies on was removed or changed. Checked the added passages against the citing pages’ scheduler, settings and authority claims.","inputs":["docs/contexts/operations/CONTEXT.md"]},
+
+    {"path":"CONTEXT.md","note":"This branch only added text to this page (check scripts, keep awake or tool server warnings); no existing statement a citing page relies on was removed or changed. Checked the added passages against the citing pages’ scheduler, settings and authority claims.","inputs":["docs/contexts/operations/CONTEXT.md"]},
+
+    {"path":"docs/reference/session-api.md","note":"This branch only added text to this page (check scripts, keep awake or tool server warnings); no existing statement a citing page relies on was removed or changed. Checked the added passages against the citing pages’ scheduler, settings and authority claims.","inputs":["docs/guides/self-configuring-agent.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"This branch only added text to this page (check scripts, keep awake or tool server warnings); no existing statement a citing page relies on was removed or changed. Checked the added passages against the citing pages’ scheduler, settings and authority claims.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"This branch only added text to this page (check scripts, keep awake or tool server warnings); no existing statement a citing page relies on was removed or changed. Checked the added passages against the citing pages’ scheduler, settings and authority claims.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"This branch only added text to this page (check scripts, keep awake or tool server warnings); no existing statement a citing page relies on was removed or changed. Checked the added passages against the citing pages’ scheduler, settings and authority claims.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"This branch only added text to this page (check scripts, keep awake or tool server warnings); no existing statement a citing page relies on was removed or changed. Checked the added passages against the citing pages’ scheduler, settings and authority claims.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"This branch only added text to this page (check scripts, keep awake or tool server warnings); no existing statement a citing page relies on was removed or changed. Checked the added passages against the citing pages’ scheduler, settings and authority claims.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"This branch only added text to this page (check scripts, keep awake or tool server warnings); no existing statement a citing page relies on was removed or changed. Checked the added passages against the citing pages’ scheduler, settings and authority claims.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/glossary.md","note":"This branch only added text to this page (check scripts, keep awake or tool server warnings); no existing statement a citing page relies on was removed or changed. Checked the added passages against the citing pages’ scheduler, settings and authority claims.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"This branch only added text to this page (check scripts, keep awake or tool server warnings); no existing statement a citing page relies on was removed or changed. Checked the added passages against the citing pages’ scheduler, settings and authority claims.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"This branch only added text to this page (check scripts, keep awake or tool server warnings); no existing statement a citing page relies on was removed or changed. Checked the added passages against the citing pages’ scheduler, settings and authority claims.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"This branch only added text to this page (check scripts, keep awake or tool server warnings); no existing statement a citing page relies on was removed or changed. Checked the added passages against the citing pages’ scheduler, settings and authority claims.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"This branch only added text to this page (check scripts, keep awake or tool server warnings); no existing statement a citing page relies on was removed or changed. Checked the added passages against the citing pages’ scheduler, settings and authority claims.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/automations.md","note":"This branch only added text to this page (check scripts, keep awake or tool server warnings); no existing statement a citing page relies on was removed or changed. Checked the added passages against the citing pages’ scheduler, settings and authority claims.","inputs":["docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"This branch only added text to this page (check scripts, keep awake or tool server warnings); no existing statement a citing page relies on was removed or changed. Checked the added passages against the citing pages’ scheduler, settings and authority claims.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"This branch only added text to this page (check scripts, keep awake or tool server warnings); no existing statement a citing page relies on was removed or changed. Checked the added passages against the citing pages’ scheduler, settings and authority claims.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"This branch only added text to this page (check scripts, keep awake or tool server warnings); no existing statement a citing page relies on was removed or changed. Checked the added passages against the citing pages’ scheduler, settings and authority claims.","inputs":["docs/user/settings.md"]}
+  ]
+}

@@ -1016,8 +1016,9 @@ that could adopt it. See the
    ACP token is not proof of who presented it, so their results arrive
    unattributed, exactly like their own `send_to_session` messages. The
    delivered text is marked as a Station-delivered task result, not the
-   person's message. It quotes the child's recorded output, clipped at 8,000
-   characters. Reading a finished child with `get_task` first means the same
+   person's message. It quotes the child's recorded output, or only the
+   final message when Codex sent several. Past 8,000 characters it quotes the
+   end and says that the earlier part is in the task's Session. Reading a finished child with `get_task` first means the same
    result is not delivered again. For a local child, an `interrupt_task` from
    the delegating conversation that stops a turn, or holds a stop for one being started,
    cancels a result that has not been delivered yet; one that stops nothing,
@@ -1280,6 +1281,12 @@ for a fixed interval, or `at` for one future instant:
   "prompt": "Inspect the deployment and report only new failures."
 }
 ```
+
+An agent cannot give a job a [check script](../user/automations.md#check-before-running),
+or run, enable or update a job that has one: that is a command on the host
+outside the agent's approvals, so the route refuses it with
+`command-not-granted`. `disable_job` and `delete_job` still work. The tools
+have no field for a check.
 
 A proposed job targets the proposing conversation, where each scheduled run
 is a new framed turn using the stored prompt. A job without a conversation

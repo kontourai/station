@@ -127,6 +127,9 @@
 .schedule__field textarea {
   resize: vertical;
 }
+.schedule__field textarea.schedule__check-script {
+  font-family: var(--k-font-mono);
+}
 .schedule__field input[type="checkbox"] {
   min-height: 0;
 }

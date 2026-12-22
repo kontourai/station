@@ -1,0 +1,11 @@
+{
+  "revision": "934e7c87525c5432aabc695dce9b9db3ebcd996c",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Adds claude-workspace-rules.process.test.ts to the process-heavy group beside the other bundled-Claude test. Read the resource classification passages in both pages; the rule they state is unchanged. The rest of each page was not re-read.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Adds claude-workspace-rules.process.test.ts to the process-heavy group beside the other bundled-Claude test. Read the resource classification passages in both pages; the rule they state is unchanged. The rest of each page was not re-read.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"Adds claude-workspace-rules.process.test.ts to the process-heavy group beside the other bundled-Claude test. Read the resource classification passages in both pages; the rule they state is unchanged. The rest of each page was not re-read.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

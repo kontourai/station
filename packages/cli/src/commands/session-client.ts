@@ -16,6 +16,7 @@ import {
 } from '@kontourai/station-contracts/execution-target';
 import { readAllowedApprovalDecisions } from '@kontourai/station-contracts/input-request';
 import { isAcpFamilyEngine } from '@kontourai/station-contracts/provider';
+import { isDeferredRetriableTurnError } from '@kontourai/station-contracts/runtime-events';
 import {
   authenticatedFetch,
   continueExecutionMessage,
@@ -619,6 +620,7 @@ async function sendOrchestrationChat(
   let observationError: unknown;
   let finishReason: string | undefined;
   let accumulatedText = '';
+  let accumulatedItems: Array<{ itemId?: string; text: string }> = [];
   let lifecycleState: string | undefined;
   let lastObservedRequest: PendingRequestNotice | undefined;
   let observedEventId: string | undefined;
@@ -627,11 +629,25 @@ async function sendOrchestrationChat(
   const observation = consumeOrchestrationEvents({
     response,
     signal: abortController.signal,
-    onTextDelta: (delta) => {
+    onTextDelta: (delta, itemId) => {
       accumulatedText += delta;
+      const last = accumulatedItems.at(-1);
+      if (last && last.itemId === itemId) last.text += delta;
+      else accumulatedItems.push({ itemId, text: delta });
       if (!jsonMode) {
         process.stdout.write(delta);
       }
+    },
+    onTextDiscarded: (itemId) => {
+      accumulatedItems = accumulatedItems.filter(
+        (item) => item.itemId !== itemId,
+      );
+      accumulatedText = accumulatedItems.map((item) => item.text).join('');
+      // Printed text cannot be taken back; say which part to disregard.
+      if (!jsonMode)
+        process.stdout.write(
+          '\n[The connection dropped. Disregard the unfinished message above; it is being written again.]\n',
+        );
     },
     onFinish: (reason) => {
       finishReason = reason;
@@ -1099,6 +1115,7 @@ function consumeOrchestrationEvents({
   response,
   signal,
   onTextDelta,
+  onTextDiscarded,
   onFinish,
   onError,
   onRequestOpened,
@@ -1106,7 +1123,9 @@ function consumeOrchestrationEvents({
 }: {
   response: Response;
   signal: AbortSignal;
-  onTextDelta: (delta: string) => void;
+  onTextDelta: (delta: string, itemId?: string) => void;
+  /** #6860: the engine lost this message part-way and writes it again. */
+  onTextDiscarded: (itemId: string) => void;
   onFinish: (reason?: string) => void;
   onError: (message: string) => never;
   /**
@@ -1133,9 +1152,12 @@ function consumeOrchestrationEvents({
     if (typeof event.turnId === 'string' && event.turnId !== accepted.turnId)
       return;
     if (
-      ['content.text-delta', 'turn.completed', 'turn.aborted'].includes(
-        String(event.method),
-      ) &&
+      [
+        'content.text-delta',
+        'content.text-discarded',
+        'turn.completed',
+        'turn.aborted',
+      ].includes(String(event.method)) &&
       event.turnId !== accepted.turnId
     )
       return;
@@ -1147,9 +1169,30 @@ function consumeOrchestrationEvents({
       event.method === 'content.text-delta' &&
       typeof event.delta === 'string'
     ) {
-      onTextDelta(event.delta);
+      onTextDelta(
+        event.delta,
+        typeof event.itemId === 'string' ? event.itemId : undefined,
+      );
       return;
     }
+
+    if (
+      event.method === 'content.text-discarded' &&
+      typeof event.itemId === 'string'
+    ) {
+      onTextDiscarded(event.itemId);
+      return;
+    }
+
+    // Codex says it will retry: the turn is still running.
+    if (
+      isDeferredRetriableTurnError({
+        method: event.method as 'runtime.error',
+        provider: event.provider as string,
+        retriable: event.retriable === true,
+      })
+    )
+      return;
 
     if (event.method === 'runtime.error') {
       onError(
@@ -1217,6 +1260,7 @@ function consumeOrchestrationEvents({
         'method',
         'threadId',
         'turnId',
+        'itemId',
         'delta',
         'message',
         'reason',
@@ -1236,6 +1280,7 @@ function consumeOrchestrationEvents({
       if (
         ![
           'content.text-delta',
+          'content.text-discarded',
           'turn.completed',
           'turn.aborted',
           'runtime.error',
@@ -1245,6 +1290,7 @@ function consumeOrchestrationEvents({
         ].includes(String(event.method))
       )
         return;
+      if (raw.retriable === true) event.retriable = true;
       if (event.method === 'request.opened')
         event.allowedDecisions = readAllowedApprovalDecisions(
           raw.allowedDecisions,

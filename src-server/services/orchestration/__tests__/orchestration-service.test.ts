@@ -23837,6 +23837,25 @@ describe('OrchestrationService', () => {
     await rebooted.shutdown();
   });
 
+  test('#6858 shutdown starts every adapter’s shared stop grace before it stops anything', async () => {
+    const order: string[] = [];
+    const adapter = Object.assign(new FakeAdapter('claude'), {
+      beginShutdown: () => order.push('grace'),
+    });
+    adapter.stopAll.mockImplementation(async () => {
+      order.push('stop');
+    });
+    const service = new OrchestrationService({
+      adapterRegistry: createRegistry([adapter]),
+      eventBus,
+      eventStore,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    service.initialize();
+    await service.shutdown();
+    expect(order).toEqual(['grace', 'stop']);
+  });
+
   test('bounds shutdown when an adapter cleanup never settles', async () => {
     claude.stopAll.mockReturnValueOnce(new Promise(() => {}));
     const boundedService = new OrchestrationService({
@@ -29965,6 +29984,7 @@ describe('OrchestrationService', () => {
       'turn.aborted': 'fold',
       'runtime.error': 'fold',
       'content.text-delta': 'non-fold',
+      'content.text-discarded': 'non-fold',
       'content.reasoning-delta': 'non-fold',
       'content.host-images': 'non-fold',
       'tool.started': 'non-fold',

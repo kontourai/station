@@ -69,6 +69,10 @@ import {
 import { allowedAddressStoreFor } from '../../security/allowed-addresses.js';
 import { loadConfinedNetworkPlan } from '../../security/confinement/confinement-provider.js';
 import {
+  type DestructiveRequestGuard,
+  destructiveRequestGuard,
+} from '../../security/destructive-request-guard.js';
+import {
   createRuntimeNativeForkReadAdmissionDomain,
   type NativeForkReadAdmissionDomain,
 } from '../../security/native-fork-read-admission.js';
@@ -350,6 +354,8 @@ export interface InitializeRuntimeDeps {
   /** Shared bootstrap resolver for exact unattended-tool grants. */
   resolveUnattendedGrant?: AgentHooksDeps['resolveUnattendedGrant'];
   integrationSecretResolver?: IntegrationSecretResolver;
+  /** #256: also knows Autopilot and whether a person sent the turn. */
+  guardCommand?: DestructiveRequestGuard;
   resolveAcpPreToolPolicy?: (
     input: ProviderSessionStartInput,
   ) => Promise<StagedPreToolPolicyEvaluator | undefined>;
@@ -539,6 +545,9 @@ export async function initializeRuntime(
   const getAcpConnections = async () =>
     ((await configLoader.loadACPConfig()) as ACPConfig).connections;
   const acpAdapterOptions = {
+    guardCommand:
+      deps.guardCommand ??
+      destructiveRequestGuard(() => configLoader.getProjectHomeDir()),
     logger,
     resolveToolServer: (id) =>
       configLoader.loadIntegration(id).catch(() => null),

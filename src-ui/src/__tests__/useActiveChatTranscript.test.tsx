@@ -866,6 +866,111 @@ describe('useActiveChatTranscript', () => {
       activeChatsStore.removeChat(id);
     }
   });
+  describe('#6860 a superseded open turn whose start was never read', () => {
+    const id = 'thread-1';
+    const failed = [
+      event('e2', 'content.text-delta', { turnId: 'old', delta: 'Partial' }),
+      event('e3', 'runtime.error', { turnId: 'old', message: 'Failed' }),
+    ];
+    const cutOff = [
+      event('e2', 'content.text-delta', { turnId: 'old', delta: 'Partial' }),
+      event('e3', 'session.state-changed', {
+        from: 'running',
+        to: 'errored',
+        interruptedTurnBoundary: { boundaryId: 'boundary' },
+      }),
+    ];
+    const steered = [
+      event('e1', 'turn.started', { turnId: 'old', prompt: 'Q' }),
+      event('e2', 'content.text-delta', { turnId: 'old', delta: 'Partial' }),
+      event('e3', 'turn.started', {
+        turnId: 'old',
+        prompt: 'Steer',
+        inputKind: 'steer',
+      }),
+      event('e4', 'turn.completed', { turnId: 'old' }),
+    ];
+    const text = event('e6', 'content.text-delta', {
+      turnId: 'open',
+      itemId: 'msg',
+      delta: 'New reply',
+    });
+    const tool = event('e6', 'tool.started', {
+      turnId: 'open',
+      toolCallId: 'call',
+      toolName: 'Bash',
+    });
+    const progress = event('e6', 'tool.progress', {
+      turnId: 'open',
+      toolCallId: 'call',
+      message: 'Still going',
+    });
+
+    async function shownInRows(
+      events: unknown[],
+      patch: Record<string, unknown> = {},
+    ) {
+      fetchWindow.mockResolvedValue({
+        protocolVersion: 1,
+        watermark: 9,
+        hasMore: true,
+        events,
+      });
+      const session = {
+        ...baseSession,
+        id,
+        orchestrationTurnOpen: true,
+        openTurnShellSuperseded: true,
+        openTurnId: 'open',
+        ...patch,
+      } as unknown as ChatSession;
+      const view = renderHook(() =>
+        useActiveChatTranscript('http://superseded.test', session),
+      );
+      try {
+        await waitFor(() => expect(view.result.current.settled).toBe(true));
+        return {
+          shown: view.result.current.openTurnProjected,
+          rows: view.result.current.messages.map((row) => row.content),
+        };
+      } finally {
+        view.unmount();
+      }
+    }
+
+    test.each([
+      ['failed', failed],
+      ['was cut off by a restart', cutOff],
+      ['was steered and said nothing more', steered],
+    ])('an earlier turn that %s does not hide the live row', async (_, old) => {
+      for (const openTurnId of ['open', undefined]) {
+        const quiet = await shownInRows(old, { openTurnId });
+        expect(quiet.rows.join()).toContain('Partial');
+        expect(quiet.shown).toBe(false);
+        // Progress on a tool whose start was missed makes no row either.
+        expect(
+          (await shownInRows([...old, progress], { openTurnId })).shown,
+        ).toBe(false);
+      }
+    });
+
+    test.each([
+      ['text', text],
+      ['a tool call', tool],
+    ])('%s of the open turn is drawn once, by the rows', async (_, own) => {
+      for (const old of [[], failed, cutOff, steered])
+        expect((await shownInRows([...old, own])).shown).toBe(true);
+    });
+
+    test('text the engine took back leaves the turn to the live row', async () => {
+      const discarded = event('e7', 'content.text-discarded', {
+        turnId: 'open',
+        itemId: 'msg',
+      });
+      expect((await shownInRows([text, discarded])).shown).toBe(false);
+    });
+  });
+
   test('stitches a live delta after the window watermark into one projected open turn', async () => {
     const id = 'stitch-open-turn';
     const apiBase = 'http://station-stitch.test';

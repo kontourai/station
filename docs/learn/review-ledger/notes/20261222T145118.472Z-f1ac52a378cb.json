@@ -1,0 +1,7 @@
+{
+  "revision": "70d573f51bdd1e4b1529355262bd6f9a4ab59640",
+
+  "notes": [
+    {"path":"docs/design/harness-conduit-alignment.md","note":"tool-policy-delivery now says grants never answer a changed call the Agent must ask about, and each mode gets its own verdict. Searched this page for claims about grants and changed calls: none that these make wrong. The rest was not re-read.","inputs":["docs/design/harness-conduit-alignment.md","docs/conformance/tool-policy-delivery.md"]}
+  ]
+}

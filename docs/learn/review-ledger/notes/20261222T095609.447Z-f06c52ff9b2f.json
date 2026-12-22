@@ -1,0 +1,39 @@
+{
+  "revision": "d50b2534e7ec3586bdbc9a6cf7fe2259a91a96d2",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Rewrote the hook parts for one decision per call: what is asked, refused and left alone, why a hook report never names a call, and the limits. Checked against the code and the real-engine tests on Claude Code 2.1.346 and 2.1.354. Older sections were not re-read.","inputs":["docs/conformance/tool-policy-delivery.md","src-server/providers/__tests__/claude-adapter.test.ts","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Updated the before-tool row and the wait for project hooks (30 s, then ask or refuse), and searched the page for other hook decisions. Line numbers in the links were not rechecked, and the rest was not re-read.","inputs":["docs/design/harness-conduit-alignment.md","docs/conformance/tool-policy-delivery.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Updated the section on a project's Claude allow rules: a server's hook is asked about each time, and a call Station cannot show exactly can be refused. The rest was not re-read.","inputs":["docs/guides/agent-configuration.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched for claims about Claude's pre-tool hook, permission prompts, project hooks and allow rules after the change to one decision per call. Found none that it alters; the rest was not re-read.","inputs":["docs/architecture/module-map.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Searched for claims about Claude's pre-tool hook, permission prompts, project hooks and allow rules after the change to one decision per call. Found none that it alters; the rest was not re-read.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Searched for claims about Claude's pre-tool hook, permission prompts, project hooks and allow rules after the change to one decision per call. Found none that it alters; the rest was not re-read.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Searched for claims about Claude's pre-tool hook, permission prompts, project hooks and allow rules after the change to one decision per call. Found none that it alters; the rest was not re-read.","inputs":["docs/design/agent-interaction-capabilities.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Searched for claims about Claude's pre-tool hook, permission prompts, project hooks and allow rules after the change to one decision per call. Found none that it alters; the rest was not re-read.","inputs":["docs/design/connections-onboarding.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Searched for claims about Claude's pre-tool hook, permission prompts, project hooks and allow rules after the change to one decision per call. Found none that it alters; the rest was not re-read.","inputs":["docs/design/local-host-trust.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Searched for claims about Claude's pre-tool hook, permission prompts, project hooks and allow rules after the change to one decision per call. Found none that it alters; the rest was not re-read.","inputs":["docs/guides/connections.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Searched for claims about Claude's pre-tool hook, permission prompts, project hooks and allow rules after the change to one decision per call. Found none that it alters; the rest was not re-read.","inputs":["docs/guides/development.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Searched for claims about Claude's pre-tool hook, permission prompts, project hooks and allow rules after the change to one decision per call. Found none that it alters; the rest was not re-read.","inputs":["docs/guides/self-configuring-agent.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Searched for claims about Claude's pre-tool hook, permission prompts, project hooks and allow rules after the change to one decision per call. Found none that it alters; the rest was not re-read.","inputs":["docs/guides/starter-work.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Searched for claims about Claude's pre-tool hook, permission prompts, project hooks and allow rules after the change to one decision per call. Found none that it alters; the rest was not re-read.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Searched for claims about Claude's pre-tool hook, permission prompts, project hooks and allow rules after the change to one decision per call. Found none that it alters; the rest was not re-read.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/providers/__tests__/claude-adapter.test.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Searched for claims about Claude's pre-tool hook, permission prompts, project hooks and allow rules after the change to one decision per call. Found none that it alters; the rest was not re-read.","inputs":["docs/reference/session-api.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Searched for claims about Claude's pre-tool hook, permission prompts, project hooks and allow rules after the change to one decision per call. Found none that it alters; the rest was not re-read.","inputs":["examples/self-configuring-agent/README.md","src-server/providers/adapters/claude-adapter.ts"]}
+  ]
+}

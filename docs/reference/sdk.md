@@ -3233,6 +3233,26 @@ What deleting the Project removes, stops and keeps
 with a `projectId` as a Task in that Project. An older host would create a
 plain job, so offer Project schedules only on `true`.
 
+### `useScheduledCheckScriptsCapability()`
+
+`true` when the host advertises `scheduledCheckScripts`: it runs a job's
+`check` script before the agent. Offer the field only on `true`; an older host
+drops it and starts the agent on every run. `null` means the handshake could
+not be read.
+
+`createJob` and `updateJob` enforce this for every caller: a body with `check`
+(or `check: null`) is sent only to a host that advertises the flag now.
+Otherwise they throw `SchedulerCheckUnsupportedError` and store nothing.
+
+### `useIntegrationInventoryQuery(config?)`
+
+The tool servers with the listing's own gaps: `{servers, gaps?}`.
+`gaps.unreadable` names saved servers the host could not read, and
+`gaps.complete` is false when a plugin that may supply servers did not load.
+Say that a server is gone only when `gaps.complete` is true and it is in neither
+list. An older host sends no `gaps`. The key is under `['integrations']`, so
+changes made here refresh it; pass `refetchInterval` for changes made elsewhere.
+
 ### `useSchedulerJobDisplayNameCapability()`
 
 `true` when the host advertises `schedulerJobDisplayName`: it stores a job's

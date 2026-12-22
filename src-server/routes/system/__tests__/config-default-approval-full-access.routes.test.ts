@@ -260,6 +260,9 @@ test.each([
   { mcpUiHost: false },
   { registryTrust: { profiles: [] } },
   { chatServerLogApproval: true },
+  { keepComputerAwake: true },
+  { keepScreenAwake: true },
+  { checkScriptsEnabled: true },
   { promptSuggestions: true },
 ] satisfies Partial<AppConfig>[])(
   'only an Owner can change protected Station settings (%j)',

@@ -649,6 +649,12 @@ export interface TurnCompletedEvent extends CanonicalRuntimeEventBase {
   stopReason?: string;
   outputText?: SpillableText;
   /**
+   * #6856: where the turn's last assistant message starts in the full
+   * `outputText` (a string index), set when `outputText` joins several
+   * messages. A reader that wants only the conclusion slices from here.
+   */
+  finalMessageStart?: number;
+  /**
    * station#1182: additive, back-compat (absent on every event persisted
    * before this field existed). Carries `reportedModel` when an adapter can
    * confirm what the runtime actually ran for this turn (e.g. the Claude
@@ -775,6 +781,22 @@ export interface ContentTextDeltaEvent extends CanonicalRuntimeEventBase {
    */
   itemId: string;
   delta: string;
+}
+
+/**
+ * #6860: one assistant message of the turn was abandoned: the engine lost its
+ * connection part-way through it and writes the reply again. Every delta of
+ * `itemId` before this event is not part of the reply; one after it is, since
+ * an engine may reuse the id. Published just before the replacement, so a
+ * retry that never writes anything leaves the partial text standing. Read a
+ * turn's text through {@link withoutDiscardedText}. A reader that does not
+ * know this event shows both attempts.
+ */
+export interface ContentTextDiscardedEvent extends CanonicalRuntimeEventBase {
+  method: 'content.text-discarded';
+  turnId: string;
+  /** The abandoned item, as its deltas named it. */
+  itemId: string;
 }
 
 /**
@@ -1811,6 +1833,7 @@ export type CanonicalRuntimeEvent =
   | SessionStopSettledEvent
   | SessionApprovalModeSetEvent
   | ContentTextDeltaEvent
+  | ContentTextDiscardedEvent
   | ContentReasoningDeltaEvent
   | ContentHostImagesEvent
   | ToolStartedEvent
@@ -1851,3 +1874,31 @@ export type ProviderRuntimeEvent =
     >
   | Omit<ToolCompletedEvent, 'stationDelivery'>
   | ProviderRuntimeErrorEvent;
+
+/**
+ * `events`, in order, without the text deltas a later
+ * `content.text-discarded` took back, and without those markers. Matches by
+ * thread, turn and item, so a list that starts part-way through the abandoned
+ * message, or has other events inside it, loses nothing else.
+ */
+export function withoutDiscardedText<
+  T extends {
+    method?: unknown;
+    threadId?: unknown;
+    turnId?: unknown;
+    itemId?: unknown;
+  },
+>(events: readonly T[]): readonly T[] {
+  if (!events.some((event) => event.method === 'content.text-discarded'))
+    return events;
+  const discarded = new Set<string>();
+  const kept: T[] = [];
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index]!;
+    const item = JSON.stringify([event.threadId, event.turnId, event.itemId]);
+    if (event.method === 'content.text-discarded') discarded.add(item);
+    else if (event.method !== 'content.text-delta' || !discarded.has(item))
+      kept.push(event);
+  }
+  return kept.reverse();
+}

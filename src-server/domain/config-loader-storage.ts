@@ -1210,11 +1210,23 @@ export async function deleteIntegrationConfig(
   }
 }
 
+/**
+ * What a listing could not read, for a caller that has to tell a server that
+ * is gone from one Station cannot read. Filled in by the listing.
+ */
+export interface IntegrationListingGaps {
+  /** Servers with a saved definition that did not load. */
+  unreadable: string[];
+  /** False when another source of servers could not be read in full. */
+  complete: boolean;
+}
+
 export async function listIntegrationMetadata(
   projectHomeDir: string,
   logger: {
     error: (message: string, fields?: Record<string, unknown>) => void;
   },
+  gaps?: IntegrationListingGaps,
 ): Promise<ToolMetadata[]> {
   const integrationsDir = join(projectHomeDir, 'integrations');
   if (!existsSync(integrationsDir)) {
@@ -1294,6 +1306,7 @@ export async function listIntegrationMetadata(
           });
         continue;
       }
+      gaps?.unreadable.push(entry.name);
       logger.error('Failed to load tool', { tool: entry.name, error });
     }
   }

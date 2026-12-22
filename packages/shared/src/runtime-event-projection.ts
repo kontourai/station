@@ -19,6 +19,7 @@ import {
   type CanonicalRuntimeEvent,
   isDeferredRetriableTurnError,
   isProviderTriggeredTurn,
+  withoutDiscardedText,
 } from '@kontourai/station-contracts/runtime-events';
 import { stationControlRefusalView } from '@kontourai/station-contracts/station-control-refusal';
 import type { TurnProvenanceEnvelope } from '@kontourai/station-contracts/turn-provenance';
@@ -368,7 +369,9 @@ export function projectRuntimeEventsToMessages(
   events: CanonicalRuntimeEvent[],
   options: ProjectRuntimeEventsOptions = {},
 ): ConversationMessage[] {
-  const filtered = withoutCompletedTurnRecovery(events);
+  const filtered = withoutCompletedTurnRecovery([
+    ...withoutDiscardedText(events),
+  ]);
   const projection = createRuntimeMessageProjection(filtered, options);
   for (const event of filtered) projection.append(event);
   return projection.finish();

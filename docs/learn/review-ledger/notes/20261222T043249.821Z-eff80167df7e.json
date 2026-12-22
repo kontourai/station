@@ -1,0 +1,7 @@
+{
+  "revision": "d6ff411e63dda578e7ac849dc7d9a1f87cc2d640",
+
+  "notes": [
+    {"path":"docs/design/harness-conduit-alignment.md","note":"The conformance page gained the owner rule, the standing-answer table and the command guard limits. Read the sentences on this page that rely on it; none is affected. The rest was not re-read.","inputs":["docs/conformance/tool-policy-delivery.md"]}
+  ]
+}

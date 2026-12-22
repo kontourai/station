@@ -18,12 +18,14 @@ import { extractUIBlocks } from '../../utils/uiBlocks';
 import {
   appendStreamingText,
   createAssistantStreamingMessage,
+  recordTextItem,
   streamingTextTail,
   toolPartSettleableBy,
   upsertTextPart,
   upsertToolPart,
   upsertToolResultBlocks,
   upsertToolResultFiles,
+  withoutTextItem,
 } from './messageParts';
 import type { OrchestrationEvent } from './types';
 
@@ -110,6 +112,50 @@ export function handleReasoningDeltaEvent(
   handleContentDelta(event, 'reasoning', station);
 }
 
+/** #6860: the engine is rewriting the message it had half written. */
+export function handleTextDiscardedEvent(
+  event: Extract<OrchestrationEvent, { method: 'content.text-discarded' }>,
+  station?: StationStateScope,
+) {
+  const chatStore = activeChatsStore.forStation(station);
+  const chat = chatStore.getChatForExecutionSession(event.threadId);
+  const message = chat?.streamingMessage;
+  const contentParts =
+    message && withoutTextItem(message.contentParts ?? [], event);
+  if (!chat || !message || !contentParts) {
+    // None of it is in the live reply; the transcript may show some.
+    scheduleTurnlessRefetch(event.threadId, undefined, station);
+    return;
+  }
+  const streamingMessage = {
+    role: 'assistant' as const,
+    content: contentParts
+      .filter((part) => part.type === 'text')
+      .map((part) => part.content ?? '')
+      .join(''),
+    contentParts,
+  };
+  // A plan read from the reply goes with the text it was read from.
+  const plan = chat.planArtifact;
+  const read =
+    plan && derivePlanArtifactFromStreamingState({ streamingMessage: message });
+  const planTakenBack =
+    plan &&
+    read?.source === plan.source &&
+    read.rawText.startsWith(plan.rawText);
+  chatStore.updateChat(event.threadId, {
+    streamingMessage,
+    // Always named: the store would otherwise read a last plan out of the
+    // text that is going away.
+    planArtifact: planTakenBack
+      ? derivePlanArtifactFromStreamingState(
+          { streamingMessage },
+          event.createdAt,
+        )
+      : plan,
+  });
+}
+
 function handleContentDelta(
   event: Extract<
     OrchestrationEvent,
@@ -148,6 +194,17 @@ function handleContentDelta(
           event.itemId,
         ),
       };
+
+  if (event.method === 'content.text-delta')
+    // The tail alone while text is appended: reading every part here would
+    // copy a long reply once a delta.
+    recordTextItem(
+      split ? [split.tail] : streamingMessage.contentParts,
+      split
+        ? [streamingTextTail(nextStreamingMessage)!.tail]
+        : nextStreamingMessage.contentParts,
+      event,
+    );
 
   // #2309: no `status: 'sending'` here. A delta is content for a turn some
   // other signal already opened; it never mints liveness on its own.

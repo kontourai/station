@@ -19,6 +19,8 @@ type ClaudePermissionAsk = {
   classifierApprovable?: boolean;
   decisionReasonCode?: string;
   requiresUserInteraction?: true;
+  /** Which settings the rule came from, for reason type `rule` (#6861). */
+  ruleSource?: string;
 };
 
 /** Unread asks kept per engine process. */
@@ -45,7 +47,8 @@ function sameAsk(a: ClaudePermissionAsk, b: ClaudePermissionAsk): boolean {
     a.decisionReasonType === b.decisionReasonType &&
     a.classifierApprovable === b.classifierApprovable &&
     a.decisionReasonCode === b.decisionReasonCode &&
-    a.requiresUserInteraction === b.requiresUserInteraction
+    a.requiresUserInteraction === b.requiresUserInteraction &&
+    a.ruleSource === b.ruleSource
   );
 }
 
@@ -173,11 +176,13 @@ function permissionAskFromRequest(
 ): ClaudePermissionAsk | undefined {
   const decisionReasonType = optionalString(request.decision_reason_type);
   const decisionReasonCode = optionalString(request.decision_reason_code);
+  const ruleSource = optionalString(request.decision_reason_rule_source);
   const classifierApprovable = request.classifier_approvable;
   const requiresUserInteraction = request.requires_user_interaction;
   if (
     decisionReasonType === null ||
     decisionReasonCode === null ||
+    ruleSource === null ||
     (classifierApprovable !== undefined &&
       typeof classifierApprovable !== 'boolean') ||
     (requiresUserInteraction !== undefined &&
@@ -188,10 +193,159 @@ function permissionAskFromRequest(
     ...(decisionReasonType !== undefined ? { decisionReasonType } : {}),
     ...(classifierApprovable !== undefined ? { classifierApprovable } : {}),
     ...(decisionReasonCode !== undefined ? { decisionReasonCode } : {}),
+    ...(ruleSource !== undefined ? { ruleSource } : {}),
     ...(requiresUserInteraction === true
       ? { requiresUserInteraction: true as const }
       : {}),
   };
+}
+
+const HOOK_FRAME_MARKER = '"subtype":"hook_';
+/** Runs and changes kept for one tool; past it nothing is known for sure. */
+const MAX_RECORDED_HOOKS = 512;
+
+/** What one hook run said. */
+function hookAnswer(output: unknown): {
+  allows: boolean;
+  /** The input it put in the call's place; null when it cannot be read. */
+  change?: Record<string, unknown> | null;
+} {
+  if (typeof output !== 'string' || !output.trim()) return { allows: false };
+  try {
+    const parsed: unknown = JSON.parse(output);
+    if (!isRecord(parsed)) return { allows: false };
+    const specific = isRecord(parsed.hookSpecificOutput)
+      ? parsed.hookSpecificOutput
+      : {};
+    const { updatedInput: change } = specific;
+    return {
+      allows:
+        parsed.decision === 'approve' ||
+        specific.permissionDecision === 'allow',
+      ...(change === undefined
+        ? {}
+        : { change: isRecord(change) ? change : null }),
+    };
+  } catch {
+    // Output around the JSON: the engine may still find an answer in it.
+    return {
+      allows:
+        /"(?:permissionDecision|decision)"\s*:\s*"(?:allow|approve)"/.test(
+          output,
+        ),
+      ...(output.includes('"updatedInput"') ? { change: null } : {}),
+    };
+  }
+}
+
+/** What the hooks of a tool did to any of its calls so far. */
+export interface ClaudeHookEvidence {
+  /** One said yes to a call. */
+  allowed: boolean;
+  /** What calls were changed into. */
+  changes: ReadonlyArray<Record<string, unknown>>;
+  /** One made a change that cannot be read, or has not answered. */
+  unknown: boolean;
+}
+
+/**
+ * #6861: what the PreToolUse hooks Station did not install answered, from the
+ * engine's own hook reports (`includeHookEvents`; Station's hooks are SDK
+ * callbacks and report none).
+ *
+ * A report names the tool and not the call, so nothing here is ever said of
+ * one call. It is said of the tool, over the whole session: where no run
+ * changed anything, this call was not changed either. Where one did, Station
+ * does not know what this call became.
+ */
+export class ClaudeHookReports {
+  private readonly tools = new Map<
+    string,
+    {
+      running: Set<string>;
+      /** Those of `running` that were waited for in vain. */
+      late: Set<string>;
+      allowed: boolean;
+      changes: Map<string, Record<string, unknown>>;
+      unknown: boolean;
+    }
+  >();
+  private readonly waiting = new Set<() => void>();
+
+  private of(name: string) {
+    let tool = this.tools.get(name);
+    if (!tool) {
+      tool = {
+        running: new Set(),
+        late: new Set(),
+        allowed: false,
+        changes: new Map(),
+        unknown: false,
+      };
+      this.tools.set(name, tool);
+    }
+    return tool;
+  }
+
+  note(frame: Record<string, unknown>): void {
+    if (frame.type !== 'system' || frame.hook_event !== 'PreToolUse') return;
+    const { hook_id: id, hook_name: name } = frame;
+    if (typeof id !== 'string' || typeof name !== 'string') return;
+    const tool = this.of(name);
+    if (frame.subtype === 'hook_started') {
+      if (tool.running.size < MAX_RECORDED_HOOKS) tool.running.add(id);
+      else tool.unknown = true;
+    } else if (frame.subtype === 'hook_response') {
+      tool.running.delete(id);
+      tool.late.delete(id);
+      for (const output of [frame.output, frame.stdout]) {
+        const { allows, change } = hookAnswer(output);
+        tool.allowed ||= allows;
+        if (change === undefined) continue;
+        if (change === null || tool.changes.size >= MAX_RECORDED_HOOKS)
+          tool.unknown = true;
+        else tool.changes.set(JSON.stringify(change), change);
+      }
+      for (const wake of [...this.waiting]) wake();
+    }
+  }
+
+  /**
+   * The evidence for a call the engine is asking Station about now. The engine
+   * reports each hook of a call as started before it asks Station (measured),
+   * so once every run started by now has answered, this call's have.
+   */
+  async evidence(
+    toolName: string,
+    timeoutMs: number,
+    signal?: AbortSignal,
+  ): Promise<ClaudeHookEvidence> {
+    const tool = this.of(`PreToolUse:${toolName}`);
+    const mine = [...tool.running].filter((id) => !tool.late.has(id));
+    const open = () => mine.filter((id) => tool.running.has(id));
+    if (open().length > 0)
+      await new Promise<void>((resolve) => {
+        const finish = () => {
+          clearTimeout(timer);
+          this.waiting.delete(wake);
+          signal?.removeEventListener('abort', finish);
+          resolve();
+        };
+        const wake = () => {
+          if (open().length === 0) finish();
+        };
+        const timer = setTimeout(finish, timeoutMs);
+        this.waiting.add(wake);
+        signal?.addEventListener('abort', finish, { once: true });
+        if (signal?.aborted) finish();
+      });
+    for (const id of open()) tool.late.add(id);
+    return {
+      allowed: tool.allowed,
+      changes: [...tool.changes.values()],
+      unknown: tool.unknown || tool.late.size > 0,
+    };
+  }
 }
 
 /** Records one `{type:'control_request', request_id, request}` frame. */
@@ -216,9 +370,11 @@ function recordControlRequest(
 function recordClaudePermissionFrame(
   asks: ClaudePermissionAsks,
   line: Buffer,
+  hooks?: ClaudeHookReports,
 ): void {
   // Every frame of interest names the subtype; most stdout lines do not.
-  if (!line.includes(CAN_USE_TOOL_MARKER)) return;
+  const hookFrame = hooks !== undefined && line.includes(HOOK_FRAME_MARKER);
+  if (!hookFrame && !line.includes(CAN_USE_TOOL_MARKER)) return;
   let frame: unknown;
   try {
     frame = JSON.parse(line.toString('utf8'));
@@ -226,6 +382,10 @@ function recordClaudePermissionFrame(
     return;
   }
   if (!isRecord(frame)) return;
+  if (frame.type === 'system') {
+    hooks?.note(frame);
+    return;
+  }
   if (frame.type === 'control_request') {
     recordControlRequest(asks, frame);
     return;
@@ -254,6 +414,7 @@ export class ClaudePermissionFrameTap extends Transform {
   constructor(
     private readonly asks: ClaudePermissionAsks,
     private readonly maxLineBytes = MAX_PERMISSION_FRAME_BYTES,
+    private readonly hooks?: ClaudeHookReports,
   ) {
     super();
   }
@@ -280,7 +441,11 @@ export class ClaudePermissionFrameTap extends Transform {
     // A final line with no newline is still a line to the SDK's reader.
     if (!this.oversize && this.pendingBytes > 0) {
       try {
-        recordClaudePermissionFrame(this.asks, Buffer.concat(this.pending));
+        recordClaudePermissionFrame(
+          this.asks,
+          Buffer.concat(this.pending),
+          this.hooks,
+        );
       } catch {
         // As above.
       }
@@ -299,11 +464,15 @@ export class ClaudePermissionFrameTap extends Transform {
       if (this.pendingBytes === 0 && !this.oversize) {
         // The whole line is in this chunk: read it in place.
         if (rest.length <= this.maxLineBytes)
-          recordClaudePermissionFrame(this.asks, rest);
+          recordClaudePermissionFrame(this.asks, rest, this.hooks);
       } else {
         this.append(rest);
         if (!this.oversize)
-          recordClaudePermissionFrame(this.asks, Buffer.concat(this.pending));
+          recordClaudePermissionFrame(
+            this.asks,
+            Buffer.concat(this.pending),
+            this.hooks,
+          );
       }
       this.pending = [];
       this.pendingBytes = 0;

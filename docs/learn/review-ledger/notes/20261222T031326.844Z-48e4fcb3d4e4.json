@@ -1,0 +1,13 @@
+{
+  "revision": "70b465178574fd7b053ed9ff80985f41c5925c00",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"#256 passes the refused-command recorder to the staged policy; the approval, grant and after-call hooks are unchanged. Method: searched every page citing this source for workspace settings, allow rules, PreToolUse, the staged policy, audit log, full access and who may answer a request, and read the passages that matched; the rest of each page was not re-read.","inputs":["src-server/runtime/agents/agent-hooks.ts"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"#256 passes the refused-command recorder to the staged policy; the approval, grant and after-call hooks are unchanged. Method: searched every page citing this source for workspace settings, allow rules, PreToolUse, the staged policy, audit log, full access and who may answer a request, and read the passages that matched; the rest of each page was not re-read.","inputs":["src-server/runtime/agents/agent-hooks.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"#256 passes the refused-command recorder to the staged policy; the approval, grant and after-call hooks are unchanged. Method: searched every page citing this source for workspace settings, allow rules, PreToolUse, the staged policy, audit log, full access and who may answer a request, and read the passages that matched; the rest of each page was not re-read.","inputs":["src-server/runtime/agents/agent-hooks.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#256 passes the refused-command recorder to the staged policy; the approval, grant and after-call hooks are unchanged. Method: searched every page citing this source for workspace settings, allow rules, PreToolUse, the staged policy, audit log, full access and who may answer a request, and read the passages that matched; the rest of each page was not re-read.","inputs":["src-server/runtime/agents/agent-hooks.ts"]}
+  ]
+}

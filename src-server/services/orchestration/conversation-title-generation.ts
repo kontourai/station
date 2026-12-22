@@ -7,6 +7,7 @@ import {
 import { errorMessage } from '../../utils/error-message.js';
 import type { EventBus } from './event-bus.js';
 import type { EventStore } from './event-store.js';
+import { readTurnTextDeltas } from './turn-text-events.js';
 
 /** A first reply's text deltas read for the title prompt, at most. */
 const TURN_TEXT_EVENT_LIMIT = 2_000;
@@ -134,19 +135,13 @@ export class ConversationTitleGeneration {
   ): string {
     if (typeof event.outputText === 'string' && event.outputText.trim())
       return event.outputText;
-    const store = this.deps.eventStore;
-    let text = '';
-    for (const stored of store.resolveEventContent(
-      store.listTurnEventsByMethods(
-        event.threadId,
-        event.turnId,
-        ['content.text-delta'],
-        TURN_TEXT_EVENT_LIMIT,
-      ),
-    )) {
-      if (stored.payload.method === 'content.text-delta')
-        text += stored.payload.delta;
-    }
-    return text;
+    return readTurnTextDeltas(
+      this.deps.eventStore,
+      event.threadId,
+      event.turnId,
+      TURN_TEXT_EVENT_LIMIT,
+    )
+      .deltas.map(({ delta }) => delta)
+      .join('');
   }
 }

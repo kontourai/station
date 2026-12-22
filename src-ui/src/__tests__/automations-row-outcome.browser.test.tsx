@@ -12,23 +12,27 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
  * stylesheet in Chromium and measures: the chip, the status cell and the ⋯
  * never intersect, and the runs' words keep a line of their own.
  *
- * Only two modules are stood in for, so the chip can be put in each state
- * without a Station: the row's Run now operation, and the router.
+ * Only three modules are stood in for, so the chip can be put in each state
+ * without a Station: the row's Run now operation, its warnings, and the router.
  */
 const standIns: Plugin = {
   name: 'row-stand-ins',
   setup(build) {
-    build.onResolve({ filter: /\/(useRunNow|NavigationContext)$/ }, (args) =>
-      /ScheduleAutomationList/.test(args.importer)
-        ? { path: args.path.split('/').pop()!, namespace: 'row-stand-in' }
-        : undefined,
+    build.onResolve(
+      { filter: /\/(useRunNow|useAutomationWarnings|NavigationContext)$/ },
+      (args) =>
+        /ScheduleAutomationList/.test(args.importer)
+          ? { path: args.path.split('/').pop()!, namespace: 'row-stand-in' }
+          : undefined,
     );
     build.onLoad({ filter: /.*/, namespace: 'row-stand-in' }, (args) => ({
       loader: 'js',
       contents:
         args.path === 'useRunNow'
           ? 'export function useRunNow(job) { return window.__runNow(job); }'
-          : 'export function useNavigation() { return { navigate() {} }; }',
+          : args.path === 'useAutomationWarnings'
+            ? 'export function useAutomationWarnings() { return () => []; }'
+            : 'export function useNavigation() { return { navigate() {} }; }',
     }));
   },
 };

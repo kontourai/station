@@ -180,7 +180,7 @@ function validSourceDigests(values: unknown): values is string[] {
 }
 /** Settled rows and idle owners are forgotten after this long. */
 const DELEGATION_RESULT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
-/** The longest child output a delivery quotes; the rest stays in the child. */
+/** The longest child output a delivery quotes, from its end; the rest stays in the child. */
 const DELEGATION_RESULT_OUTPUT_MAX_CHARS = 8_000;
 /** The most streamed text chunks one turn's output read takes. */
 const DELEGATION_RESULT_OUTPUT_MAX_EVENTS = 2_000;
@@ -1721,6 +1721,11 @@ export interface DelegatedChildSettlement {
   readonly outcome: SessionSettledTurn['outcome'] | 'interrupted';
   readonly output: string;
   readonly outputIncomplete: boolean;
+  /**
+   * Which part of an incomplete `output` is missing. Absent from a Station
+   * that predates #6856, which sent the beginning and left out the end.
+   */
+  readonly outputOmits?: 'start';
 }
 
 export function readRemoteDelegatedSettlement(
@@ -1755,11 +1760,14 @@ export function readRemoteDelegatedSettlement(
       ? { turnId: settlement.turnId }
       : {}),
     outcome,
-    output: output.slice(0, DELEGATION_RESULT_OUTPUT_MAX_CHARS),
+    output: endOfOutput(output),
     outputIncomplete:
       output.length > DELEGATION_RESULT_OUTPUT_MAX_CHARS ||
       ('outputIncomplete' in settlement &&
         settlement.outputIncomplete === true),
+    ...('outputOmits' in settlement && settlement.outputOmits === 'start'
+      ? { outputOmits: 'start' as const }
+      : {}),
   };
 }
 
@@ -1826,13 +1834,17 @@ export interface DelegationResultDeliveryPorts {
     event: RequestOpenedEvent;
   }[];
   headSequence(threadId: string): number;
-  /** One turn's events of these methods, oldest first, at most `limit`. */
+  /**
+   * One turn's events of these methods in log order, at most `limit`: the
+   * turn's first ones, or its last ones when `keep` is `newest`.
+   */
   turnEvents(
     threadId: string,
     turnId: string,
     methods: readonly string[],
     limit: number,
     invocationId?: string,
+    keep?: 'oldest' | 'newest',
   ): readonly DelegationResultOutputEvent[];
   /** The conversation a Session belongs to (itself when it has none). */
   conversationOf(threadId: string): string;
@@ -2003,8 +2015,9 @@ function composeDelegationResultText(input: {
   readonly childSessionId: string;
   readonly outcome: DelegationResultOutcome;
   readonly output: string;
-  /** The output read stopped at its event bound. */
+  /** Part of the output is missing: its start, unless `omitsEnd`. */
   readonly outputIncomplete: boolean;
+  readonly omitsEnd?: boolean;
   readonly reason?: string;
 }): string {
   const who = `${input.agent ? `agent ${JSON.stringify(flat(input.agent))}, ` : ''}Session ${JSON.stringify(flat(input.childSessionId))}`;
@@ -2017,27 +2030,37 @@ function composeDelegationResultText(input: {
     return `${header} Read the task's Session for any partial work.]`;
   if (!output)
     return `${header} It recorded no text output; read the task for details.]`;
-  const clipped =
-    output.length > DELEGATION_RESULT_OUTPUT_MAX_CHARS
-      ? output.slice(0, DELEGATION_RESULT_OUTPUT_MAX_CHARS)
-      : output;
+  const clipped = endOfOutput(output);
   const lines = clipped
     .split(LINE_TERMINATORS)
     .map((line) => (line.length === 0 ? '>' : `> ${line}`));
-  const tail =
-    clipped.length < output.length
-      ? `\n[Station: output clipped to ${clipped.length} of ${output.length} characters; the rest is in the task's Session.]`
-      : input.outputIncomplete
-        ? `\n[Station: output clipped at ${DELEGATION_RESULT_OUTPUT_MAX_EVENTS} streamed chunks; the rest is in the task's Session.]`
-        : '';
-  return `${header} Its output follows, each line prefixed "> ".]\n${lines.join('\n')}${tail}`;
+  const follows =
+    clipped.length < output.length || input.outputIncomplete
+      ? input.omitsEnd
+        ? "Only the beginning of its output follows; the rest is in the task's Session."
+        : "The end of its output follows; the earlier part is in the task's Session."
+      : 'Its output follows.';
+  return `${header} ${follows} Each line is prefixed "> ".]\n${lines.join('\n')}`;
 }
 
 /**
- * The child's stored output for one turn: the engine's own final text
- * (`turn.completed.outputText`) when it recorded one, else the turn's streamed
- * assistant text in order, at most {@link DELEGATION_RESULT_OUTPUT_MAX_EVENTS}
- * chunks. Reasoning is never included.
+ * #6856: the end of an output too long to quote whole. A report concludes at
+ * its end, so that is the part a parent must not lose. Never starts on the
+ * low half of a surrogate pair.
+ */
+function endOfOutput(output: string): string {
+  if (output.length <= DELEGATION_RESULT_OUTPUT_MAX_CHARS) return output;
+  const end = output.slice(-DELEGATION_RESULT_OUTPUT_MAX_CHARS);
+  const first = end.charCodeAt(0);
+  return first >= 0xdc00 && first <= 0xdfff ? end.slice(1) : end;
+}
+
+/**
+ * The child's stored output for one turn: the last message of the engine's
+ * own final text (`turn.completed.outputText`) when it recorded one, else the
+ * turn's newest streamed assistant text in order, at most
+ * {@link DELEGATION_RESULT_OUTPUT_MAX_EVENTS} chunks. Reasoning is never
+ * included.
  */
 function storedTurnOutput(
   ports: Pick<DelegationResultDeliveryPorts, 'turnEvents'>,
@@ -2052,27 +2075,63 @@ function storedTurnOutput(
     1,
     invocationId,
   );
-  const outputText = (
-    completed[0]?.payload as { outputText?: unknown } | undefined
-  )?.outputText;
-  if (typeof outputText === 'string' && outputText.trim())
-    return { text: outputText, incomplete: false };
+  const terminal = completed[0]?.payload as
+    | { outputText?: unknown; finalMessageStart?: unknown }
+    | undefined;
+  const outputText = terminal?.outputText;
+  if (typeof outputText === 'string' && outputText.trim()) {
+    const start = terminal?.finalMessageStart;
+    const finalMessage =
+      typeof start === 'number' && Number.isInteger(start) && start > 0
+        ? outputText.slice(start)
+        : '';
+    return {
+      text: finalMessage.trim() ? finalMessage : outputText,
+      incomplete: false,
+    };
+  }
   const deltas = ports.turnEvents(
     threadId,
     turnId,
-    ['content.text-delta'],
+    ['content.text-delta', 'content.text-discarded'],
     DELEGATION_RESULT_OUTPUT_MAX_EVENTS + 1,
     invocationId,
+    'newest',
   );
+  const discarded = new Set<unknown>();
+  let kept = deltas
+    .slice(-DELEGATION_RESULT_OUTPUT_MAX_EVENTS)
+    // #6860: newest first, as `withoutDiscardedText`: these rows carry the
+    // method outside the payload and all belong to one turn.
+    .reduceRight<DelegationResultOutputEvent[]>((rows, row) => {
+      const itemId = (row.payload as { itemId?: unknown }).itemId;
+      if (row.method === 'content.text-discarded') discarded.add(itemId);
+      else if (!discarded.has(itemId)) rows.push(row);
+      return rows;
+    }, [])
+    .reverse();
+  let incomplete = deltas.length > DELEGATION_RESULT_OUTPUT_MAX_EVENTS;
+  // The terminal says its text joins several messages, though the text itself
+  // was too large to keep: quote the last message here too.
+  if (typeof terminal?.finalMessageStart === 'number') {
+    const itemOf = (event: DelegationResultOutputEvent) =>
+      (event.payload as { itemId?: unknown }).itemId;
+    const last = kept.at(-1);
+    let start = kept.length;
+    while (start > 0 && itemOf(kept[start - 1]!) === itemOf(last!)) start -= 1;
+    if (start > 0) {
+      kept = kept.slice(start);
+      incomplete = false;
+    }
+  }
   return {
-    text: deltas
-      .slice(0, DELEGATION_RESULT_OUTPUT_MAX_EVENTS)
+    text: kept
       .map((event) => {
         const delta = (event.payload as { delta?: unknown }).delta;
         return typeof delta === 'string' ? delta : '';
       })
       .join(''),
-    incomplete: deltas.length > DELEGATION_RESULT_OUTPUT_MAX_EVENTS,
+    incomplete,
   };
 }
 
@@ -2890,7 +2949,8 @@ export class DelegationResultDelivery {
     sessionId: string,
     settlement: DelegatedChildSettlement,
   ): void {
-    const { eventId, outcome, output, outputIncomplete } = settlement;
+    const { eventId, outcome, output, outputIncomplete, outputOmits } =
+      settlement;
     this.recordObservation(
       owner,
       sessionId,
@@ -2899,6 +2959,8 @@ export class DelegationResultDelivery {
       outcome,
       output,
       outputIncomplete,
+      undefined,
+      outputIncomplete && outputOmits !== 'start',
     );
   }
 
@@ -2929,6 +2991,7 @@ export class DelegationResultDelivery {
     output = '',
     outputIncomplete = false,
     reason?: string,
+    omitsEnd = false,
   ): void {
     const transitionKey =
       transition === 'settled'
@@ -2951,6 +3014,7 @@ export class DelegationResultDelivery {
           outcome,
           output,
           outputIncomplete,
+          omitsEnd,
           ...(reason ? { reason } : {}),
         }),
       });
@@ -3011,10 +3075,11 @@ export class DelegationResultDelivery {
       eventId: terminal.eventId,
       ...(turnId ? { turnId } : {}),
       outcome: settled.outcome,
-      output: output.text.slice(0, DELEGATION_RESULT_OUTPUT_MAX_CHARS),
-      outputIncomplete:
-        output.incomplete ||
-        output.text.length > DELEGATION_RESULT_OUTPUT_MAX_CHARS,
+      output: endOfOutput(output.text),
+      ...(output.incomplete ||
+      output.text.length > DELEGATION_RESULT_OUTPUT_MAX_CHARS
+        ? { outputIncomplete: true, outputOmits: 'start' as const }
+        : { outputIncomplete: false }),
     };
   }
 

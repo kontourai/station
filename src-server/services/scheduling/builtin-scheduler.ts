@@ -3,6 +3,8 @@ import { type Schedule, validateSchedule } from '@kontourai/ephemeris';
 import { isInboundWebhookTokenId } from '@kontourai/station-contracts/inbound-webhook';
 import {
   AUTOMATION_RUN_POLICY,
+  checkTimeLimitText,
+  isSchedulerJobCheck,
   SCHEDULER_EXECUTION_LIMITS,
   type SchedulerAutomationCreator,
   type SchedulerAutomationTarget,
@@ -34,9 +36,17 @@ import { createScheduleRunId } from '../orchestration/run-projection.js';
 import type { IntegrationSecretResolver } from '../secrets/secret-binding-administration.js';
 import {
   announceSchedulerJobFailure,
+  type CheckHeldAttempt,
   executeSchedulerJobAttempt,
   type SchedulerExecutionResult,
 } from './builtin-scheduler-execution.js';
+import {
+  CheckScriptHeldError,
+  type CheckScriptHold,
+  type CheckScriptResult,
+  checkNotStarted,
+  runCheckScript,
+} from './check-script.js';
 import {
   decideExternalMonitor,
   parseGitHubPullRequestTarget,
@@ -51,7 +61,9 @@ import {
   type MonitorTerminal,
   type MonitorTerminalAnnouncementOutbox,
   normalizeMonitorBudget,
+  RETRY_SUPERSEDED,
   RUN_REQUEST_KEY_RETENTION_MS,
+  retrySuperseded,
   SCHEDULER_STARTER_CHECK_EVERY_MS,
   SCHEDULER_STARTER_CHECK_JOB_NAME,
   SCHEDULER_STARTER_CHECK_PROMPT,
@@ -146,8 +158,10 @@ export class SchedulerJobNotFoundError extends Error {
 
 /** A monitor dispatches a Task through its declared Station authority only. */
 function assertMonitorAuthority(
-  input: Pick<AddJobOpts, 'monitor' | 'retryCount' | 'trustAllTools'>,
+  input: Pick<AddJobOpts, 'monitor' | 'retryCount' | 'trustAllTools' | 'check'>,
 ): void {
+  if (input.check)
+    throw new Error('External monitor cannot have a check script');
   if (!input.monitor?.projectId?.trim())
     throw new Error('External monitor requires a project');
   if (!input.monitor.agentId.trim())
@@ -332,6 +346,31 @@ export interface ScheduledProjectHold {
   projectRunsEnabled?(): boolean;
 }
 
+/** Why an attempt that became held did not start. */
+function heldWords(hold: CheckScriptHold): string {
+  return new CheckScriptHeldError(hold).message;
+}
+
+/** How often a held retry asks whether check scripts are on again. */
+const CHECK_HOLD_POLL_MS = 5_000;
+
+/** #6862: what a job's check script needs from the runtime. */
+export interface ScheduledCheckScripts {
+  /** Whether this Station's computer can run one at all. */
+  supported: boolean;
+  /** The `checkScriptsEnabled` setting, read before every use. */
+  enabled(): boolean;
+  /**
+   * The folder the job's agent works in. `reserveConversation` answers the
+   * id a dedicated chat will have when its first run has not started it.
+   * Throws, in words for the run row, when there is no such folder.
+   */
+  folderFor(
+    job: StoredSchedulerJob,
+    reserveConversation: () => string | undefined,
+  ): Promise<string>;
+}
+
 export interface BuiltinSchedulerOptions {
   logger?: Logger;
   ledger?: SchedulerLedger;
@@ -352,6 +391,11 @@ export interface BuiltinSchedulerOptions {
    */
   conversationRuns?: ScheduledConversationRunner;
   jobRefusal?(job: StoredSchedulerJob): string | undefined;
+  /**
+   * Runs jobs' check scripts. Absent, or the setting off: a job with a check
+   * script is held, never run without it.
+   */
+  checkScripts?: ScheduledCheckScripts;
   notificationService?: NotificationService | null;
   integrationSecretResolver?: IntegrationSecretResolver;
   onActionableMonitor?: (input: {
@@ -470,11 +514,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
   readonly id = 'built-in';
   readonly displayName = 'Built-in Scheduler';
   /** `request-key-replay`: a create or a manual run sent again under its request key is answered with the first. */
-  readonly capabilities: SchedulerCapability[] = [
-    'request-key-replay',
-    'create-paused',
-    'proposal-approval-replay',
-  ];
+  readonly capabilities: SchedulerCapability[];
   /** A manual run's key is answered with its run for this long. */
   readonly requestKeyReplayMs = RUN_REQUEST_KEY_RETENTION_MS;
 
@@ -517,6 +557,12 @@ export class BuiltinScheduler implements ISchedulerProvider {
   private automationPoll: Promise<void> | null = null;
 
   constructor(private readonly options: BuiltinSchedulerOptions) {
+    this.capabilities = [
+      'request-key-replay',
+      'create-paused',
+      'proposal-approval-replay',
+      ...(options.checkScripts?.supported ? (['check-scripts'] as const) : []),
+    ];
     this.notificationService = options.notificationService ?? null;
     this.ledger =
       options.ledger ??
@@ -990,6 +1036,8 @@ export class BuiltinScheduler implements ISchedulerProvider {
           onlyOneShot
             ? (job) => job.schedule?.kind !== 'at' || Boolean(held?.(job))
             : held,
+          // A retry another process left waits here too, still claimed.
+          (job) => this.checkScriptHold(job) !== undefined,
         ),
       );
     } catch (error) {
@@ -1153,8 +1201,10 @@ export class BuiltinScheduler implements ISchedulerProvider {
     | ((job: StoredSchedulerJob) => boolean)
     | undefined {
     const hold = this.options.projectHold;
-    const refused = this.options.jobRefusal;
-    if (!hold) return refused && ((job) => refused(job) !== undefined);
+    const refusal = this.options.jobRefusal;
+    const refused = (job: StoredSchedulerJob) =>
+      refusal?.(job) ?? this.checkScriptHold(job);
+    if (!hold) return (job) => refused(job) !== undefined;
     let ids: ReadonlySet<string>;
     let slugs: ReadonlySet<string>;
     let runsEnabled: boolean;
@@ -1165,12 +1215,12 @@ export class BuiltinScheduler implements ISchedulerProvider {
     } catch {
       // Unknown Project state holds Project work rather than running it.
       return (job) =>
-        refused?.(job) !== undefined ||
+        refused(job) !== undefined ||
         Boolean(job.projectId) ||
         (job.target?.kind === 'dedicated' && Boolean(job.target.workspace));
     }
     return (job) => {
-      if (refused?.(job) !== undefined) return true;
+      if (refused(job) !== undefined) return true;
       if (job.projectId)
         return (
           !runsEnabled ||
@@ -1183,6 +1233,155 @@ export class BuiltinScheduler implements ISchedulerProvider {
         slugs.has(job.target.workspace.projectSlug)
       );
     };
+  }
+
+  /** Why a job with a check script does not run now, if it does not. */
+  private checkScriptHold(
+    job: Readonly<StoredSchedulerJob>,
+  ): CheckScriptHold | undefined {
+    if (!job.check) return undefined;
+    const scripts = this.options.checkScripts;
+    if (scripts && !scripts.supported) return 'unsupported';
+    if (!scripts?.enabled()) return 'setting-off';
+    return job.checkNeedsReview ? 'needs-review' : undefined;
+  }
+
+  /** Why each of this process's retries is waiting, by its attempt's id. */
+  private readonly retryWaits = new Map<string, string>();
+
+  /** Why a claimed retry that has not started is waiting, if it is. */
+  private readonly retryWaitWords = (
+    job: StoredSchedulerJob,
+    claim: Readonly<{ runId: string; attempt: number }>,
+  ) => {
+    const hold = this.checkScriptHold(job);
+    if (hold) return heldWords(hold);
+    return this.retryWaits.get(`${claim.runId}-${claim.attempt}`);
+  };
+
+  /** Runs `wait` with the retry listed as waiting for `words`. */
+  private async listedAsWaiting<T>(
+    receipt: SchedulerDispatchReceipt,
+    words: string,
+    wait: () => Promise<T>,
+  ): Promise<T> {
+    const id = `${receipt.id}-${receipt.attempt}`;
+    this.retryWaits.set(id, words);
+    try {
+      return await wait();
+    } finally {
+      this.retryWaits.delete(id);
+    }
+  }
+
+  /** Wakes held retries to read their jobs again, after an edit or removal. */
+  private readonly heldRetryWakes = new Set<() => void>();
+
+  private wakeHeldRetries(): void {
+    for (const wake of [...this.heldRetryWakes]) wake();
+  }
+
+  /** Whether this retry's job, as stored now, no longer wants it. */
+  private superseded(receipt: SchedulerDispatchReceipt): boolean {
+    if (receipt.attempt === 1 || !receipt.job.check) return false;
+    const stored = this.ledger.storedJob(receipt.jobId);
+    // A job that cannot be read now is not known to have changed.
+    return (
+      stored.kind === 'available' &&
+      retrySuperseded(receipt.job, stored.value, receipt.manual)
+    );
+  }
+
+  /**
+   * Waits, holding no permit, while a claimed retry's check script may not
+   * run and its job, as stored now, still wants it. False when the scheduler stops first: the claim stays in the
+   * ledger, and the next process holds it the same way (`claimDue`).
+   */
+  private async waitWhileHeld(
+    receipt: SchedulerDispatchReceipt,
+  ): Promise<boolean> {
+    while (this.checkScriptHold(receipt.job) && !this.superseded(receipt)) {
+      let wake!: () => void;
+      const woken = new Promise<true>((resolve) => {
+        wake = () => resolve(true);
+      });
+      this.heldRetryWakes.add(wake);
+      const waited = await Promise.race([
+        woken,
+        waitForRetry(CHECK_HOLD_POLL_MS, this.stopController.signal),
+      ]).finally(() => this.heldRetryWakes.delete(wake));
+      if (!waited) return false;
+    }
+    return !this.stopping;
+  }
+
+  /**
+   * Throws when a job's stored check is not the one the caller was shown.
+   * The routes decide command authority on what they read, so a check added
+   * since must not start or change under that decision. Synchronous: call it
+   * right before the change, with nothing awaited between.
+   */
+  assertCheckSeen(target: string, seen: Pick<SchedulerJob, 'check'>): void {
+    const stored = this.requireRead(this.ledger.list()).find(
+      (job) => job.name === target,
+    );
+    if (stored && JSON.stringify(stored.check) !== JSON.stringify(seen.check))
+      throw new SchedulerJobConflictError(
+        target,
+        `Automation '${target}' changed since it was read. Try again.`,
+      );
+  }
+
+  /**
+   * The job's check for this attempt. A retry after the check found work
+   * keeps that answer: a script that records what it has seen would now find
+   * nothing, and the work would be lost.
+   */
+  private async checkFor(
+    receipt: SchedulerDispatchReceipt,
+  ): Promise<CheckScriptResult | CheckHeldAttempt> {
+    const { job } = receipt;
+    // First: a retry can have waited a long time, and one nobody wants any
+    // more ends even while check scripts are off.
+    if (this.superseded(receipt))
+      return { heldFor: RETRY_SUPERSEDED, final: true };
+    // So a retry never reuses an answer while check scripts are off.
+    const hold = this.checkScriptHold(job);
+    if (hold) return { heldFor: heldWords(hold) };
+    if (receipt.attempt > 1) {
+      const logs = this.ledger.logs(job.name, 50);
+      const earlier =
+        logs.kind === 'available'
+          ? logs.value.find(
+              (run) =>
+                run.id.startsWith(`${receipt.id}-`) &&
+                run.check?.outcome === 'work',
+            )
+          : undefined;
+      if (earlier?.check) return { record: earlier.check };
+    }
+    let cwd: string;
+    try {
+      cwd = await this.options.checkScripts!.folderFor(job, () => {
+        const reserved = receipt.reserveDedicatedConversation?.();
+        return reserved?.kind === 'available' ? reserved.value : undefined;
+      });
+    } catch (error) {
+      return checkNotStarted(error);
+    }
+    const result = await runCheckScript(job.check!, cwd, {
+      signal: this.stopController.signal,
+      held: () => this.checkScriptHold(job),
+    });
+    return 'held' in result ? { heldFor: heldWords(result.held) } : result;
+  }
+
+  /**
+   * Agent work this scheduler is doing now: running turns and check scripts,
+   * and runs being handed to a chat. Retry waits are not work.
+   */
+  activeRunCount(): number {
+    return this.activeInvocations.size + this.activeConversationHandoffs.size;
   }
 
   /** The adapter a Project job's run invokes in place of a bare turn. */
@@ -1214,7 +1413,11 @@ export class BuiltinScheduler implements ISchedulerProvider {
 
   private async executeJob(initialReceipt: SchedulerDispatchReceipt) {
     const result = await this.executeJobLifecycle(initialReceipt);
-    if (!result.success && result.outcome !== 'deferred')
+    if (
+      !result.success &&
+      result.outcome !== 'deferred' &&
+      result.outcome !== 'held'
+    )
       await this.reconcileFatigue();
     return result;
   }
@@ -1317,12 +1520,32 @@ export class BuiltinScheduler implements ISchedulerProvider {
         const attempt = receipt.attempt;
         const maxAttempts = receipt.maxAttempts;
         const id = `${receipt.id}-${attempt}`;
+        // One its job no longer wants goes on, to be recorded as skipped.
+        const superseded = this.superseded(receipt);
+        const hold = superseded ? undefined : this.checkScriptHold(job);
+        if (hold && attempt === 1) {
+          // Nothing has run: give the occurrence back, still due.
+          if (receipt.releaseDeferred().kind === 'applied')
+            return {
+              logId: id,
+              outcome: 'held' as const,
+              success: false,
+              error: heldWords(hold),
+              durationSecs: 0,
+            };
+        } else if (hold && !receipt.manual) {
+          if (!(await this.waitWhileHeld(receipt)))
+            return this.stoppedRetryResult({ durationSecs: 0 }, receipt);
+          continue;
+        }
+        // A manual retry has someone waiting, so it ends there, as held.
         // A targeted run's own work is one hand-off to a conversation; it
         // draws on its own pool and never on the invocation permits. It has
         // no retries, so the waiting-retry branch below is never its path.
         const targeted = job.target !== undefined;
         if (
           !receipt.manual &&
+          !superseded &&
           (targeted
             ? this.activeConversationHandoffs.size >=
               SCHEDULER_EXECUTION_LIMITS.maxConcurrentConversationHandoffs
@@ -1352,7 +1575,11 @@ export class BuiltinScheduler implements ISchedulerProvider {
                 disposition: 'waiting',
               }),
             );
-            releaseInvocation = await this.waitForInvocationCapacity(id);
+            releaseInvocation = await this.listedAsWaiting(
+              receipt,
+              'Other automations are running. It starts when one ends.',
+              () => this.waitForInvocationCapacity(id),
+            );
             const admitted = Boolean(releaseInvocation) && !this.stopping;
             this.recordConcurrencyDeferral(admitted ? 'admitted' : 'stopped');
             this.observe(() =>
@@ -1449,14 +1676,15 @@ export class BuiltinScheduler implements ISchedulerProvider {
           // Logging is observer-only and cannot prevent durable invocation.
         }
         this.observe(() => jobLogger?.info('Scheduler job started', {}));
-        this.observe(() =>
-          this.broadcast({
-            event: 'job.started',
-            job: job.name,
-            provider: this.id,
-            id,
-          }),
-        );
+        if (!superseded)
+          this.observe(() =>
+            this.broadcast({
+              event: 'job.started',
+              job: job.name,
+              provider: this.id,
+              id,
+            }),
+          );
         const refusal = this.options.jobRefusal?.(job);
         const monitorResult = refusal
           ? undefined
@@ -1472,6 +1700,15 @@ export class BuiltinScheduler implements ISchedulerProvider {
             startedAt: receipt.startedAt,
             receipt,
             refusal,
+            ...(job.check
+              ? {
+                  runCheck: () => this.checkFor(receipt),
+                  heldBeforeAgent: () => {
+                    const held = this.checkScriptHold(job);
+                    return held && heldWords(held);
+                  },
+                }
+              : {}),
             turnAdapter: job.projectId
               ? this.projectTurnAdapter(job.projectId, job.name)
               : this.options.turnAdapter,
@@ -1524,6 +1761,17 @@ export class BuiltinScheduler implements ISchedulerProvider {
           // `stale` is the one recovery that wrote nothing: no failed row
           // exists for this attempt, so there is nothing to announce.
           if (recovered.kind === 'stale') return result;
+          if (pending.input.held) {
+            if (recovered.kind === 'terminal')
+              return {
+                ...result,
+                outcome: 'refused',
+                error: pending.input.error,
+                pendingNotInvoked: undefined,
+              };
+            receipt = recovered.receipt;
+            continue;
+          }
           // `terminal` and `claimed` both mean the retained transition landed
           // and THIS attempt is now a durable failed run. The execution path
           // could not announce it — its own transition came back unavailable,
@@ -1553,14 +1801,14 @@ export class BuiltinScheduler implements ISchedulerProvider {
           // its next pre-invocation attempt.  It is just as retryable as the
           // ordinary `retryReceipt` path below, so do not let a transient
           // storage ambiguity bypass the job's configured backoff.
-          if (!(await this.waitForConfiguredRetry(job))) {
+          if (!(await this.waitForConfiguredRetry(recovered.receipt))) {
             return this.stoppedRetryResult(result, recovered.receipt);
           }
           receipt = recovered.receipt;
           continue;
         }
         if (!result.retryReceipt) return result;
-        if (!(await this.waitForConfiguredRetry(job))) {
+        if (!(await this.waitForConfiguredRetry(result.retryReceipt))) {
           return this.stoppedRetryResult(result, result.retryReceipt);
         }
         receipt = result.retryReceipt;
@@ -1961,12 +2209,16 @@ export class BuiltinScheduler implements ISchedulerProvider {
   }
 
   private async waitForConfiguredRetry(
-    job: Readonly<Pick<SchedulerJob, 'retryDelaySecs'>>,
+    receipt: SchedulerDispatchReceipt,
   ): Promise<boolean> {
-    const delayMs = Math.max(0, (job.retryDelaySecs ?? 0) * 1000);
+    const delaySecs = Math.max(0, receipt.job.retryDelaySecs ?? 0);
     if (
-      delayMs > 0 &&
-      !(await waitForRetry(delayMs, this.stopController.signal))
+      delaySecs > 0 &&
+      !(await this.listedAsWaiting(
+        receipt,
+        `The last try didn't start. It tries again after ${checkTimeLimitText(delaySecs)}.`,
+        () => waitForRetry(delaySecs * 1000, this.stopController.signal),
+      ))
     ) {
       return false;
     }
@@ -1974,7 +2226,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
   }
 
   private stoppedRetryResult(
-    result: SchedulerExecutionResult,
+    result: Pick<SchedulerExecutionResult, 'durationSecs'>,
     retryReceipt: SchedulerDispatchReceipt,
   ) {
     return {
@@ -2141,6 +2393,8 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (!opts.name?.trim() && !displayName)
       throw new Error('Job name is required');
     if (!opts.prompt?.trim()) throw new Error('Job prompt is required');
+    if (opts.check !== undefined && !isSchedulerJobCheck(opts.check))
+      throw new Error('That check script is not valid.');
     if (opts.cron !== undefined && opts.schedule !== undefined) {
       throw new Error('Use either cron or schedule, not both');
     }
@@ -2184,6 +2438,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
       // #2377 slice D: every job records who its runs act as.
       ...(opts.createdBy ? { createdBy: opts.createdBy } : {}),
       ...(projectId ? { projectId } : {}),
+      ...(opts.check ? { check: opts.check } : {}),
       monitor: opts.monitor
         ? {
             ...opts.monitor,
@@ -2213,6 +2468,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
       retryDelaySecs: opts.retryDelaySecs ?? 0,
       target,
       projectId,
+      check: opts.check,
       monitor: opts.monitor
         ? {
             ...opts.monitor,
@@ -2304,6 +2560,23 @@ export class BuiltinScheduler implements ISchedulerProvider {
     // A rename never touches `name`: the ledger skips it. `null` removes the
     // display name, and an undefined key is not stored.
     if (normalized.displayName === null) normalized.displayName = undefined;
+    if (normalized.check === null) normalized.check = undefined;
+    if (Object.hasOwn(normalized, 'check')) {
+      if (
+        normalized.check !== undefined &&
+        !isSchedulerJobCheck(normalized.check)
+      )
+        throw new Error('That check script is not valid.');
+      // Saved by someone allowed to run commands here, so it is reviewed.
+      normalized.checkNeedsReview = undefined;
+    }
+    if (normalized.check && normalized.monitor !== null) {
+      const job = this.requireRead(this.ledger.list()).find(
+        (candidate) => candidate.name === target,
+      );
+      if (job?.monitor)
+        throw new Error('External monitor cannot have a check script');
+    }
     const schedule = normalized.schedule as Schedule | undefined;
     if (schedule !== undefined) {
       const error = validateSchedule(schedule);
@@ -2423,6 +2696,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
       if (result.kind === 'not-found')
         throw new SchedulerJobNotFoundError(target);
       if (result.kind === 'busy') throw new Error(monitorBusyMessage(target));
+      this.wakeHeldRetries();
       return `Job '${target}' updated`;
     }
     const result = this.ledger.update(target, durableUpdate, expectedJobId);
@@ -2430,6 +2704,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (result.kind === 'not-found')
       throw new SchedulerJobNotFoundError(target);
     if (result.kind === 'busy') throw new Error(monitorBusyMessage(target));
+    this.wakeHeldRetries();
     if (schedule?.kind === 'at') this.scheduleWake(schedule.timeMs);
     else if (normalized.enabled === true) this.armOneShot(Date.now() - 1);
     return `Job '${target}' updated`;
@@ -2555,6 +2830,8 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (!job || !predicate(job)) return undefined;
     const refusal = this.options.jobRefusal?.(job);
     if (refusal) return refusal;
+    const hold = this.checkScriptHold(job);
+    if (hold) throw new CheckScriptHeldError(hold);
     return job.projectId &&
       this.options.projectHold?.projectRunsEnabled?.() === false
       ? `Job '${target}' is a Project schedule. Enable Project schedules in Settings → Advanced → Feature previews to run it.`
@@ -2671,6 +2948,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (result.kind === 'not-found')
       throw new SchedulerJobNotFoundError(target);
     if (result.kind === 'busy') throw new Error(monitorBusyMessage(target));
+    this.wakeHeldRetries();
   }
 
   async runJob(
@@ -2834,12 +3112,17 @@ export class BuiltinScheduler implements ISchedulerProvider {
     starter = false,
   ): Promise<SchedulerManualRunReceipt> {
     const result = await this.executeJob(receipt);
+    if (result.outcome === 'held')
+      throw new CheckScriptHeldError(
+        this.checkScriptHold(receipt.job) ?? 'setting-off',
+      );
     const runId = createScheduleRunId(this.id, receipt.job.name, result.logId);
     if (result.outcome === 'completed') {
       return {
         outcome: 'completed',
         message: `Job '${target}' completed`,
         runId,
+        ...(result.skipped ? { skipped: result.skipped } : {}),
       };
     }
     return {
@@ -2855,7 +3138,11 @@ export class BuiltinScheduler implements ISchedulerProvider {
               : result.outcome === 'failed' || result.outcome === 'not-invoked'
                 ? 'failed'
                 : 'indeterminate',
-      message: `Job '${target}' ${result.outcome}: ${result.error ?? 'scheduler receipt unavailable'}`,
+      // A refusal is said to the person as it is; the rest is for the log.
+      message:
+        result.outcome === 'refused' && result.error
+          ? result.error
+          : `Job '${target}' ${result.outcome}: ${result.error ?? 'scheduler receipt unavailable'}`,
       ...(result.outcome === 'deferred' ? {} : { runId }),
     };
   }
@@ -2899,6 +3186,13 @@ export class BuiltinScheduler implements ISchedulerProvider {
         outcome: 'completed',
         message: `Job '${run.job}' completed`,
         runId,
+        ...(run.skipped === 'nothing-to-do' ? { skipped: run.skipped } : {}),
+      };
+    if (run.skipped === 'held')
+      return {
+        outcome: 'refused',
+        message: run.error ?? 'The check script did not run.',
+        runId,
       };
     return {
       outcome: run.state === 'indeterminate' ? 'indeterminate' : 'failed',
@@ -2916,7 +3210,9 @@ export class BuiltinScheduler implements ISchedulerProvider {
 
   async getJobLogs(target: string, count = 20): Promise<SchedulerLogEntry[]> {
     const terminal = this.requireRead(this.ledger.logs(target, count));
-    const active = this.requireRead(this.ledger.runningLogs(target));
+    const active = this.requireRead(
+      this.ledger.runningLogs(target, this.retryWaitWords),
+    );
     return [...terminal, ...active]
       .sort((left, right) => left.startedAt.localeCompare(right.startedAt))
       .slice(-count);
@@ -2925,7 +3221,9 @@ export class BuiltinScheduler implements ISchedulerProvider {
   async listRunLogs(): Promise<SchedulerLogEntry[]> {
     return [
       ...this.requireRead(this.ledger.allLogs()),
-      ...this.requireRead(this.ledger.runningLogs()),
+      ...this.requireRead(
+        this.ledger.runningLogs(undefined, this.retryWaitWords),
+      ),
     ].sort((left, right) => left.startedAt.localeCompare(right.startedAt));
   }
 

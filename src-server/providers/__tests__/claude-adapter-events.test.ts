@@ -519,6 +519,47 @@ describe('claude-adapter-events', () => {
     );
   });
 
+  test.each([
+    ['names its message', { user_message_uuid: 'turn-real' }, ''],
+    ['only carries the text (an older CLI)', {}, 'Total cost: $0'],
+  ])(
+    'a turn the engine answered with no model turn ends when its result %s',
+    (_how, named, result) => {
+      const publish = vi.fn();
+      const record = makeRecord(undefined, { dispatched: ['turn-real'] });
+      mapClaudeSdkMessage({
+        provider: 'claude',
+        record,
+        publish,
+        message: {
+          type: 'result',
+          subtype: 'success',
+          is_error: false,
+          num_turns: 0,
+          result,
+          stop_reason: null,
+          usage: { input_tokens: 0, output_tokens: 0 },
+          uuid: 'answered',
+          session_id: record.session.threadId,
+          ...named,
+        } as any,
+      });
+      const events = publish.mock.calls.map(([event]) => event);
+      expect(events.map((event) => event.method)).toEqual([
+        'token-usage.updated',
+        ...(result ? ['content.text-delta'] : []),
+        'turn.completed',
+      ]);
+      // Nothing was put in front of a model: the context figure stands.
+      expect(events[0]).not.toHaveProperty('contextTokens');
+      expect(events.at(-1)).toMatchObject({
+        turnId: 'turn-real',
+        outputText: result,
+      });
+      expect(record.activeTurnId).toBeUndefined();
+    },
+  );
+
   test('clears dispatch provenance after a genuine completion so a later handshake cannot inherit a stale id', () => {
     const publish = vi.fn();
     const record = makeRecord(undefined, { dispatched: ['turn-a'] });

@@ -1,0 +1,7 @@
+{
+  "revision": "70b465178574fd7b053ed9ff80985f41c5925c00",
+
+  "notes": [
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Checked the new sentence on the held-rule check's 3 second timer against the Claude adapter constant and its ask-on-timeout path. The page's older line references were not renumbered or re-read.","inputs":["docs/design/harness-conduit-alignment.md"]}
+  ]
+}

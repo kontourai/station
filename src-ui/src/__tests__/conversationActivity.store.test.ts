@@ -332,6 +332,222 @@ describe('#2309 deltas never mint liveness', () => {
     expect(chat.status).toBe('idle');
   });
 
+  test('#6860 text the engine took back leaves the live reply; its replacement follows what stands', async () => {
+    const client = await loadClient();
+    client.applyOrchestrationSnapshot(reloadSnapshot(openActivity(300)));
+    let id = 0;
+    const base = () => ({
+      eventId: `evt-retry-${id++}`,
+      provider: 'codex' as const,
+      threadId: CONVERSATION,
+      createdAt: '2026-09-22T18:56:10.000Z',
+      turnId: TURN,
+    });
+    const write = (itemId: string, delta: string) =>
+      client.handleOrchestrationEvent(API, {
+        ...base(),
+        method: 'content.text-delta',
+        itemId,
+        delta,
+      });
+    write('note', 'Looking.');
+    write('msg_1', '\n\nHALF ');
+    write('msg_1', 'WRITTEN');
+    client.handleOrchestrationEvent(API, {
+      ...base(),
+      method: 'content.text-discarded',
+      itemId: 'msg_1',
+    });
+    expect(chatOf(client).streamingMessage?.content).toBe('Looking.');
+    write('msg_2', '\n\nDone.');
+    const { streamingMessage } = chatOf(client);
+    expect(streamingMessage?.content).toBe('Looking.\n\nDone.');
+    expect(
+      streamingMessage?.contentParts?.map((part) => part.content).join(''),
+    ).toBe('Looking.\n\nDone.');
+
+    // Text this client does not hold, or another turn's under the same id:
+    // the reply keeps everything, and the history is read again.
+    vi.useFakeTimers();
+    const revision = chatOf(client).orchestrationHistoryRevision ?? 0;
+    for (const discarded of [
+      { itemId: 'received-before-this-client-attached' },
+      { itemId: 'msg_2', turnId: 'an-earlier-turn' },
+    ])
+      client.handleOrchestrationEvent(API, {
+        ...base(),
+        method: 'content.text-discarded',
+        ...discarded,
+      });
+    expect(chatOf(client).streamingMessage).toEqual(streamingMessage);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(chatOf(client).orchestrationHistoryRevision).toBe(revision + 1);
+  });
+
+  test('#6860 a plan whose last line never ended goes with its text', async () => {
+    const client = await loadClient();
+    client.applyOrchestrationSnapshot(reloadSnapshot(openActivity(300)));
+    const base = {
+      provider: 'codex' as const,
+      threadId: CONVERSATION,
+      createdAt: '2026-09-22T18:56:10.000Z',
+      turnId: TURN,
+      itemId: 'msg_1',
+    };
+    client.handleOrchestrationEvent(API, {
+      ...base,
+      eventId: 'evt-open-plan',
+      method: 'content.text-delta',
+      delta: '1. Plan to remove the database',
+    });
+    client.handleOrchestrationEvent(API, {
+      ...base,
+      eventId: 'evt-open-plan-discarded',
+      method: 'content.text-discarded',
+    });
+    expect(chatOf(client).planArtifact ?? null).toBeNull();
+    expect(chatOf(client).streamingMessage?.content).toBe('');
+  });
+
+  test('#6860 text left after a removal belongs to its own message', async () => {
+    const client = await loadClient();
+    client.applyOrchestrationSnapshot(reloadSnapshot(openActivity(300)));
+    let id = 0;
+    const send = (event: Record<string, unknown>) =>
+      client.handleOrchestrationEvent(API, {
+        eventId: `evt-owner-${id++}`,
+        provider: 'codex',
+        threadId: CONVERSATION,
+        createdAt: '2026-09-22T18:56:10.000Z',
+        turnId: TURN,
+        ...event,
+      } as never);
+    const write = (itemId: string, delta: string) =>
+      send({ method: 'content.text-delta', itemId, delta });
+    write('msg_1', 'First');
+    write('msg_2', 'Second');
+    send({ method: 'content.text-discarded', itemId: 'msg_1' });
+    send({
+      method: 'content.reasoning-delta',
+      itemId: 'thinking',
+      delta: 'Think',
+    });
+    write('msg_1', 'Again');
+    expect(
+      chatOf(client).streamingMessage?.contentParts?.map((part) => [
+        part.type,
+        part.content,
+      ]),
+    ).toEqual([
+      ['text', 'Second'],
+      ['reasoning', 'Think'],
+      ['text', 'Again'],
+    ]);
+  });
+
+  test('#6860 many other chats streaming in between do not lose track of the text', async () => {
+    const client = await loadClient();
+    client.applyOrchestrationSnapshot(reloadSnapshot(openActivity(300)));
+    let id = 0;
+    const send = (event: Record<string, unknown>) =>
+      client.handleOrchestrationEvent(API, {
+        eventId: `evt-many-${id++}`,
+        provider: 'codex',
+        threadId: CONVERSATION,
+        createdAt: '2026-09-22T18:56:10.000Z',
+        turnId: TURN,
+        ...event,
+      } as never);
+    send({ method: 'content.text-delta', itemId: 'note', delta: 'Kept.' });
+    send({
+      method: 'tool.started',
+      toolCallId: 'tool',
+      itemId: 'tool',
+      toolName: 'Bash',
+      arguments: {},
+    });
+    send({ method: 'content.text-delta', itemId: 'msg_1', delta: 'HALF' });
+    for (let other = 0; other < 100; other += 1) {
+      client.store.initChat(`codex:other-${other}`, {
+        agentSlug: 'other',
+        agentName: 'Other',
+        title: 'Other',
+      });
+      send({
+        threadId: `codex:other-${other}`,
+        turnId: 'other',
+        method: 'content.text-delta',
+        itemId: 'other',
+        delta: 'other',
+      });
+    }
+    send({ method: 'content.text-discarded', itemId: 'msg_1' });
+    send({ method: 'content.text-delta', itemId: 'msg_2', delta: 'Done.' });
+    send({
+      method: 'turn.completed',
+      finishReason: 'stop',
+      outputText: 'Kept.Done.',
+    });
+    const answer = chatOf(client).messages?.at(-1);
+    expect(answer?.content).toContain('Kept.');
+    expect(answer?.content).toContain('Done.');
+    expect(answer?.content).not.toContain('HALF');
+    expect(answer?.contentParts?.map((part) => part.type)).toEqual([
+      'text',
+      'tool-invocation',
+      'text',
+    ]);
+  });
+
+  test('#6860 tool updates inside the abandoned text do not leave part of it behind', async () => {
+    const client = await loadClient();
+    client.applyOrchestrationSnapshot(reloadSnapshot(openActivity(300)));
+    let id = 0;
+    const send = (event: Record<string, unknown>) =>
+      client.handleOrchestrationEvent(API, {
+        eventId: `evt-tool-retry-${id++}`,
+        provider: 'codex',
+        threadId: CONVERSATION,
+        createdAt: '2026-09-22T18:56:10.000Z',
+        turnId: TURN,
+        ...event,
+      } as never);
+    const write = (itemId: string, delta: string) =>
+      send({ method: 'content.text-delta', itemId, delta });
+    write('note', 'Kept.');
+    send({
+      method: 'tool.started',
+      toolCallId: 'tool',
+      itemId: 'tool',
+      toolName: 'Bash',
+      arguments: {},
+    });
+    write('msg_1', '1. Old step\n');
+    send({
+      method: 'tool.progress',
+      toolCallId: 'tool',
+      itemId: 'tool',
+      message: 'running',
+    });
+    write('msg_1', '2. Other old step\n');
+    expect(chatOf(client).planArtifact?.steps).toHaveLength(2);
+    send({ method: 'content.text-discarded', itemId: 'msg_1' });
+    expect(chatOf(client).planArtifact ?? null).toBeNull();
+    // Lost a second time, after text that stays.
+    write('again', '1. Second try\n2. Also gone\n');
+    send({ method: 'content.text-discarded', itemId: 'again' });
+    expect(chatOf(client).streamingMessage?.content).toBe('Kept.');
+    expect(chatOf(client).planArtifact ?? null).toBeNull();
+    write('msg_2', 'New.');
+    const { streamingMessage } = chatOf(client);
+    expect(streamingMessage?.content).toBe('Kept.New.');
+    expect(streamingMessage?.contentParts?.map((part) => part.type)).toEqual([
+      'text',
+      'tool-invocation',
+      'text',
+    ]);
+  });
+
   test('old server: a delta does not set status: sending, and an explicitly closed fold refuses the shell', async () => {
     const client = await loadClient();
     client.store.updateChat(CONVERSATION, {

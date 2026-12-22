@@ -137,6 +137,9 @@ vi.mock('../contexts/ProjectsContext', () => ({
   }),
 }));
 
+vi.mock('../views/schedule/useAutomationWarnings', () => ({
+  useAutomationWarnings: () => () => [],
+}));
 vi.mock('../hooks/useScheduler', () => ({
   useSchedulerJobs: (weekStart?: string, zone?: string) => {
     if (weekStart === undefined)

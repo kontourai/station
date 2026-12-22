@@ -108,6 +108,8 @@ function runtimeEvent(value: unknown, elided = false): boolean {
     value.method === 'content.reasoning-delta'
   )
     return typeof value.delta === 'string';
+  if (value.method === 'content.text-discarded')
+    return text(value.turnId) && text(value.itemId);
   if (value.method.startsWith('tool.') && !text(value.toolCallId)) return false;
   if (value.method === 'tool.started' && !text(value.toolName)) return false;
   if (value.method === 'tool.progress' && typeof value.message !== 'string')

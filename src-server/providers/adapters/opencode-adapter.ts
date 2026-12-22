@@ -571,6 +571,7 @@ export class OpenCodeAdapter implements ProviderAdapterShape {
         { agentSlug, conversationId: input.threadId, delegation },
         {
           interaction: 'external',
+          ...((tool.cwd ?? input.cwd) ? { cwd: tool.cwd ?? input.cwd } : {}),
           identity: externalPreToolPolicyIdentity(tool.toolName),
           ...(fullAccess ? { fullAccess } : {}),
         },
@@ -1258,6 +1259,10 @@ export class OpenCodeAdapter implements ProviderAdapterShape {
           }),
         ),
       ...(preToolPolicy ? { preToolPolicy } : {}),
+      ...(this.options.acp?.guardCommand
+        ? { guardCommand: this.options.acp.guardCommand }
+        : {}),
+      ...(input.agent?.slug ? { agentSlug: input.agent.slug } : {}),
       // As the ACP adapter reads it (`record.delegation?.denyApprovals`).
       ...(delegation?.denyApprovals ? { denyApprovals: true } : {}),
       onMoved: (move) => onMoved(move),

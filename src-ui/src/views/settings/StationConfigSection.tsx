@@ -108,6 +108,9 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'usageLimitAutoResume',
     'claudeArtifactsEnabled',
     'chatHostImages',
+    'keepComputerAwake',
+    'keepScreenAwake',
+    'checkScriptsEnabled',
     'reviewGuidesEnabled',
     'reviewGuideModel',
     'reviewGuideInstructions',
@@ -269,10 +272,29 @@ export function StationConfigSection({
     const overrideValue = overridable
       ? projectOverride.values[overrideKey]
       : undefined;
+    // What this Station's computer says of a setting it may not support.
+    const support =
+      key === 'keepComputerAwake' || key === 'keepScreenAwake'
+        ? { works: config.keepAwakeSupported, on: 'It works on Macs only.' }
+        : key === 'checkScriptsEnabled'
+          ? {
+              works: config.checkScriptsSupported,
+              on: 'It doesn’t work on Windows.',
+            }
+          : undefined;
+    const unsupported = support !== undefined && support.works !== true;
     return renderSettingRow({
-      readOnly,
-      definition:
-        key === 'defaultMaxTurns' && config.runtime === 'strands'
+      // One left on by a home moved from another computer can be turned off.
+      readOnly: readOnly || (unsupported && config[key] !== true),
+      definition: unsupported
+        ? {
+            ...definition,
+            description:
+              support.works === false
+                ? `Not available on this Station’s computer. ${support.on}`
+                : 'Update this Station to use this setting.',
+          }
+        : key === 'defaultMaxTurns' && config.runtime === 'strands'
           ? {
               ...definition,
               description:

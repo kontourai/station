@@ -1,0 +1,29 @@
+{
+  "revision": "5f726879a6091b3bee5c903a734b252e9ca3fffb",
+
+  "notes": [
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Check scripts moved from a Feature Preview to the checkScriptsEnabled setting. Change here: part of that move, or text about it. Searched every citing page for check script, Feature Preview and operator-only setting claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Check scripts moved from a Feature Preview to the checkScriptsEnabled setting. Change here: part of that move, or text about it. Searched every citing page for check script, Feature Preview and operator-only setting claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Check scripts moved from a Feature Preview to the checkScriptsEnabled setting. Change here: part of that move, or text about it. Searched every citing page for check script, Feature Preview and operator-only setting claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Check scripts moved from a Feature Preview to the checkScriptsEnabled setting. Change here: part of that move, or text about it. Searched every citing page for check script, Feature Preview and operator-only setting claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Check scripts moved from a Feature Preview to the checkScriptsEnabled setting. Change here: part of that move, or text about it. Searched every citing page for check script, Feature Preview and operator-only setting claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Check scripts moved from a Feature Preview to the checkScriptsEnabled setting. Change here: part of that move, or text about it. Searched every citing page for check script, Feature Preview and operator-only setting claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Check scripts moved from a Feature Preview to the checkScriptsEnabled setting. Change here: part of that move, or text about it. Searched every citing page for check script, Feature Preview and operator-only setting claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Check scripts moved from a Feature Preview to the checkScriptsEnabled setting. Change here: part of that move, or text about it. Searched every citing page for check script, Feature Preview and operator-only setting claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Check scripts moved from a Feature Preview to the checkScriptsEnabled setting. Change here: part of that move, or text about it. Searched every citing page for check script, Feature Preview and operator-only setting claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Check scripts moved from a Feature Preview to the checkScriptsEnabled setting. Change here: part of that move, or text about it. Searched every citing page for check script, Feature Preview and operator-only setting claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Check scripts moved from a Feature Preview to the checkScriptsEnabled setting. Change here: part of that move, or text about it. Searched every citing page for check script, Feature Preview and operator-only setting claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Check scripts moved from a Feature Preview to the checkScriptsEnabled setting. Change here: part of that move, or text about it. Searched every citing page for check script, Feature Preview and operator-only setting claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/user/settings.md"]}
+  ]
+}

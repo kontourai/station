@@ -1,0 +1,85 @@
+{
+  "revision": "52f5e2871a06e25be1ffafddfef0b73ef4c62202",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the held-files section against new measurements on Claude Code 2.1.346 and 2.1.354 and the tests in this change. The rest was not re-read.","inputs":["docs/conformance/tool-policy-delivery.md","src-server/providers/__tests__/claude-adapter.test.ts","src-server/providers/adapters/claude-adapter-events.ts","src-server/providers/adapters/claude-adapter.ts","src-ui/src/components/chat/ApprovalSheetProvider.tsx","src-ui/src/components/chat/ToolCallDisplay.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the section on project Claude files against the question as shown on an isolated Station. The rest was not re-read.","inputs":["docs/guides/agent-configuration.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the sentence on how Station sets the instruction-files option: it is now sent over stdin where the version reads it. The rest was not re-read.","inputs":["docs/guides/connections.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"The wording on held project files or on session settings changed. Read the sentences on the citing pages that rely on it; none is affected. The rest was not re-read.","inputs":["docs/conformance/tool-policy-delivery.md"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"The wording on held project files or on session settings changed. Read the sentences on the citing pages that rely on it; none is affected. The rest was not re-read.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"The wording on held project files or on session settings changed. Read the sentences on the citing pages that rely on it; none is affected. The rest was not re-read.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The wording on held project files or on session settings changed. Read the sentences on the citing pages that rely on it; none is affected. The rest was not re-read.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Test changes only: new cases for this change. What the citing pages take from this file is unchanged.","inputs":["src-server/providers/__tests__/claude-adapter-events.test.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Test changes only: new cases for this change. What the citing pages take from this file is unchanged.","inputs":["src-server/providers/__tests__/claude-adapter-events.test.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Test changes only: new cases for this change. What the citing pages take from this file is unchanged.","inputs":["src-server/providers/__tests__/claude-adapter-events.test.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Test changes only: new cases for this change. What the citing pages take from this file is unchanged.","inputs":["src-server/providers/__tests__/claude-adapter-events.test.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Test changes only: new cases for this change. What the citing pages take from this file is unchanged.","inputs":["src-server/providers/__tests__/claude-adapter.test.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Test changes only: new cases for this change. What the citing pages take from this file is unchanged.","inputs":["src-server/providers/__tests__/claude-adapter.test.ts"]},
+
+    {"path":"docs/decisions/opencode-native-transport.md","note":"Test changes only: new cases for this change. What the citing pages take from this file is unchanged.","inputs":["src-server/providers/__tests__/opencode-adapter.replay.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A result that ran no model turn now ends the turn it names and carries the engine's own text; a resume handshake is still ignored. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"A result that ran no model turn now ends the turn it names and carries the engine's own text; a resume handshake is still ignored. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"A result that ran no model turn now ends the turn it names and carries the engine's own text; a resume handshake is still ignored. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"A result that ran no model turn now ends the turn it names and carries the engine's own text; a resume handshake is still ignored. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"A result that ran no model turn now ends the turn it names and carries the engine's own text; a resume handshake is still ignored. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"A result that ran no model turn now ends the turn it names and carries the engine's own text; a resume handshake is still ignored. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Claude settings now go over stdin on 2.1.327 and later, more project files are held, and the file question carries its contents. The connections page no longer names a --settings value. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Claude settings now go over stdin on 2.1.327 and later, more project files are held, and the file question carries its contents. The connections page no longer names a --settings value. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Claude settings now go over stdin on 2.1.327 and later, more project files are held, and the file question carries its contents. The connections page no longer names a --settings value. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Claude settings now go over stdin on 2.1.327 and later, more project files are held, and the file question carries its contents. The connections page no longer names a --settings value. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Claude settings now go over stdin on 2.1.327 and later, more project files are held, and the file question carries its contents. The connections page no longer names a --settings value. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Claude settings now go over stdin on 2.1.327 and later, more project files are held, and the file question carries its contents. The connections page no longer names a --settings value. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Claude settings now go over stdin on 2.1.327 and later, more project files are held, and the file question carries its contents. The connections page no longer names a --settings value. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Claude settings now go over stdin on 2.1.327 and later, more project files are held, and the file question carries its contents. The connections page no longer names a --settings value. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Claude settings now go over stdin on 2.1.327 and later, more project files are held, and the file question carries its contents. The connections page no longer names a --settings value. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Claude settings now go over stdin on 2.1.327 and later, more project files are held, and the file question carries its contents. The connections page no longer names a --settings value. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Claude settings now go over stdin on 2.1.327 and later, more project files are held, and the file question carries its contents. The connections page no longer names a --settings value. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Claude settings now go over stdin on 2.1.327 and later, more project files are held, and the file question carries its contents. The connections page no longer names a --settings value. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Claude settings now go over stdin on 2.1.327 and later, more project files are held, and the file question carries its contents. The connections page no longer names a --settings value. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Claude settings now go over stdin on 2.1.327 and later, more project files are held, and the file question carries its contents. The connections page no longer names a --settings value. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Claude settings now go over stdin on 2.1.327 and later, more project files are held, and the file question carries its contents. The connections page no longer names a --settings value. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"One helper was added that decides whether an empty result answers its turn; the ledger itself is unchanged. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-sdk-turns.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"A cloud delete now stays a one-call answer in every policy branch; other asks are unchanged. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/opencode-serve-session.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The Claude settings-file question no longer counts among the approvals reviewed together; it was already left out of Allow all. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-ui/src/components/chat/ApprovalSheetProvider.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The Claude settings-file row shows no raw arguments, because its approval control asks in words; every other row is unchanged. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"The Claude settings-file row shows no raw arguments, because its approval control asks in words; every other row is unchanged. Searched the citing pages for slash commands, empty results, settings delivery, command lines, approval sheets and allow rules, and read what matched; the rest was not re-read.","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]}
+  ]
+}

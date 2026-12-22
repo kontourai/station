@@ -11,7 +11,12 @@ export type SchedulerCapability =
    * answered with the first one, so a client may safely resend it after a
    * timeout. A Station without it ignores the key.
    */
-  | 'request-key-replay';
+  | 'request-key-replay'
+  /**
+   * This Station's computer can run a job's check script
+   * (`SchedulerJobCheck`). A Station on Windows does not list it.
+   */
+  | 'check-scripts';
 
 /**
  * The built-in scheduler's self-imposed automatic-execution ceiling. Published
@@ -352,10 +357,87 @@ export const SCHEDULER_RECENT_OUTCOMES_LIMIT = 12;
 /**
  * How one finished run ended, by occurrence (a run that retried is one):
  * `worked`, `failed`, `skipped` (a late occurrence recorded missed instead
- * of run, see `SchedulerLogEntry.skipped`), or `unknown` (Station cannot
- * tell whether the run reached the engine).
+ * of run, or a run whose check script was turned off under it, see
+ * `SchedulerLogEntry.skipped`), `nothing-to-do` (the job's check
+ * script ran and found nothing, so no agent started), or `unknown` (Station
+ * cannot tell whether the run reached the engine).
  */
-export type SchedulerRunOutcome = 'worked' | 'failed' | 'skipped' | 'unknown';
+export type SchedulerRunOutcome =
+  | 'worked'
+  | 'failed'
+  | 'skipped'
+  | 'nothing-to-do'
+  | 'unknown';
+
+/**
+ * A script Station runs on its own computer before a job starts an agent
+ * (#6862), so a quiet run uses no tokens. Its exit code decides, and only
+ * these two codes mean anything but failure:
+ *
+ * - `SCHEDULER_CHECK_EXIT.work` (0): there is work; the agent runs.
+ * - `SCHEDULER_CHECK_EXIT.nothingToDo` (42): nothing to do; no agent runs.
+ *   42, because common tools do not fail with it, so a tool's own error
+ *   that ends the script is not read as a quiet run.
+ *
+ * Every other exit code, a signal, a timeout, too much output and a script
+ * that cannot start are a failed run.
+ */
+export type SchedulerJobCheck = Readonly<{
+  script: string;
+  /** Seconds before the script is stopped; `SCHEDULER_CHECK_LIMITS` bounds it. */
+  timeoutSecs?: number;
+}>;
+
+export const SCHEDULER_CHECK_EXIT = { work: 0, nothingToDo: 42 } as const;
+
+export const SCHEDULER_CHECK_LIMITS = {
+  scriptMaxChars: 8_000,
+  defaultTimeoutSecs: 60,
+  maxTimeoutSecs: 600,
+  /** stdout and stderr together; a script that writes more is stopped. */
+  maxOutputBytes: 64 * 1024,
+} as const;
+
+/** Whether a stored or received value is a check script within its limits. */
+export function isSchedulerJobCheck(
+  value: unknown,
+): value is SchedulerJobCheck {
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    return false;
+  const { script, timeoutSecs, ...rest } = value as Record<string, unknown>;
+  return (
+    Object.keys(rest).length === 0 &&
+    typeof script === 'string' &&
+    script.trim().length > 0 &&
+    script.length <= SCHEDULER_CHECK_LIMITS.scriptMaxChars &&
+    !script.includes('\0') &&
+    (timeoutSecs === undefined ||
+      (Number.isInteger(timeoutSecs) &&
+        (timeoutSecs as number) >= 1 &&
+        (timeoutSecs as number) <= SCHEDULER_CHECK_LIMITS.maxTimeoutSecs))
+  );
+}
+
+/** "1 second", "60 seconds": a check's time limit in words. */
+export function checkTimeLimitText(timeoutSecs?: number): string {
+  const secs = timeoutSecs ?? SCHEDULER_CHECK_LIMITS.defaultTimeoutSecs;
+  return `${secs} second${secs === 1 ? '' : 's'}`;
+}
+
+/** What a job's check script decided for one run. */
+export type SchedulerCheckRecord = Readonly<{
+  outcome: 'work' | 'nothing-to-do' | 'failed';
+  /** Why it failed; present only on `failed`. */
+  reason?:
+    | 'exit'
+    | 'signal'
+    | 'timeout'
+    | 'output-limit'
+    | 'could-not-start'
+    | 'stopped';
+  exitCode?: number;
+  durationSecs: number;
+}>;
 
 export interface SchedulerJob {
   /** Internal slug: the identity routes, runs and stats are keyed by. */
@@ -432,6 +514,14 @@ export interface SchedulerJob {
   nextRun?: string;
   /** Forecast for the requested week, in UTC. Omitted on normal list reads. */
   weekOccurrences?: { times: string[]; truncated: boolean };
+  /** See {@link SchedulerJobCheck}. */
+  check?: SchedulerJobCheck;
+  /**
+   * The check came from an earlier Station's file, not from a person allowed
+   * to run commands here. The job is held until one saves its check again.
+   * Read-only.
+   */
+  checkNeedsReview?: true;
   /** Read-only server-issued identity for an exact unattended-tool grant. */
   unattendedPrincipal?: { kind: 'scheduled-job'; jobId: string };
   /** Optional deterministic external observation run before an agent turn. */
@@ -467,8 +557,25 @@ export interface SchedulerLogEntry {
    * `late`: a targeted occurrence Station recorded missed instead of running
    * it, because it was older than `AUTOMATION_RUN_POLICY.latenessCutoffMs`.
    * Not a failure: it neither notifies nor counts toward fatigue.
+   *
+   * `nothing-to-do`: the job's check script found nothing, so no agent ran.
+   * Not a failure either, and not a success of the agent: it leaves the
+   * last successful run as it was, and of the failures before it clears only
+   * those of the check script, which it proves works again.
+   *
+   * `held`: check scripts became unavailable after this attempt began, or its
+   * job was changed or paused before a held retry, so no agent started;
+   * `error` says why. Not a failure: it neither notifies
+   * nor counts toward fatigue. A retry the run still has waits.
    */
-  skipped?: 'late';
+  skipped?: 'late' | 'nothing-to-do' | 'held';
+  /**
+   * On a `running` receipt: why this retry is waiting and has not started, in
+   * words. It starts once the reason is gone.
+   */
+  waitingFor?: string;
+  /** What the job's check script decided, on a run that had one. */
+  check?: SchedulerCheckRecord;
 }
 
 export interface AddJobOpts {
@@ -504,6 +611,8 @@ export interface AddJobOpts {
   retryCount?: number;
   retryDelaySecs?: number;
   monitor?: import('./external-monitor').ExternalMonitorConfig;
+  /** See {@link SchedulerJobCheck}. Exclusive with `monitor`. */
+  check?: SchedulerJobCheck;
   [key: string]: unknown;
 }
 
@@ -532,6 +641,8 @@ export interface UpdateJobOpts {
   retryDelaySecs?: number;
   /** `null` explicitly removes an existing monitor; omission leaves it alone. */
   monitor?: import('./external-monitor').ExternalMonitorConfig | null;
+  /** `null` removes the check script; omission leaves it alone. */
+  check?: SchedulerJobCheck | null;
   [key: string]: unknown;
 }
 
@@ -541,7 +652,12 @@ export interface SchedulerProviderStats {
     total: number;
     successes: number;
     failures: number;
+    /** Over the runs that were meant to start an agent. */
     success_rate: number;
+    /** Checks that found nothing to do; in none of the counts above. */
+    nothing_to_do?: number;
+    /** Runs held because check scripts were turned off; in none of the above. */
+    held?: number;
   }[];
 }
 
@@ -620,6 +736,8 @@ export type SchedulerManualRunReceipt = Readonly<{
    * Absent when no run row was written, including a provider deferral.
    */
   runId?: string;
+  /** The check script found nothing to do, so a completed run had no agent. */
+  skipped?: 'nothing-to-do';
 }>;
 
 /**
@@ -650,6 +768,8 @@ export interface SchedulerEvent {
   provider?: string;
   id?: string;
   success?: boolean;
+  /** On `job.completed`: the check found nothing to do; no agent ran. */
+  skipped?: 'nothing-to-do';
   duration_secs?: number;
   artifact?: string | null;
   error?: string;

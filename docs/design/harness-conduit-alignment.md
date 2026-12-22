@@ -156,7 +156,7 @@ anything happens. That is not an influence the harness provides.
 | --- | --- | --- | --- | --- | --- | --- |
 | session-start | `query()` options; reads `system/init`; no `SessionStart` hook ([claude-adapter.ts:5135-5983](../../src-server/providers/adapters/claude-adapter.ts)) | client-initiated `thread/start`, `resume` or `fork`; refuses a start whose reported sandbox is wrong ([codex-adapter.ts:2707-2944](../../src-server/providers/adapters/codex-adapter.ts)) | client-initiated `session/new`, `load` or `resume` with `mcpServers` and `_meta` ([acp-process.ts:789-889](../../src-server/services/acp/acp-process.ts)) | `POST /api/session` with `permissions`; refuses projects with plugins or outranking saved approvals ([opencode-adapter.ts:697-735, 1200-1219](../../src-server/providers/adapters/opencode-adapter.ts)) | `createSession` with `permissionMode:'manual'`, refused unless applied ([copilot-sdk-adapter.ts:572-613](../../src-server/providers/adapters/copilot-sdk-adapter.ts)) | `session/start` with `approvalMode` ([muse-serve-session.ts:793-803](../../src-server/providers/adapters/muse-serve-session.ts)) |
 | before-model | `UserPromptSubmit` hook, `additionalContext` only ([claude-adapter.ts:5813-5824](../../src-server/providers/adapters/claude-adapter.ts)) | `turn/start` input and per-turn knobs ([codex-adapter.ts:3763-3789](../../src-server/providers/adapters/codex-adapter.ts)) | `session/prompt` content only ([acp-adapter.ts:3552-3559](../../src-server/providers/adapters/acp-adapter.ts)) | prompt `{text, files}` only | `send({prompt})` | prompt text only |
-| before-tool | `PreToolUse` (deny or forced ask, never a hook allow) and `canUseTool` ([claude-adapter.ts:1641-1711, 5420-5730](../../src-server/providers/adapters/claude-adapter.ts)) | `item/commandExecution`, `item/fileChange` and `item/permissions` `requestApproval`, `item/tool/requestUserInput`, `mcpServer/elicitation/request`, plus Station's own dynamic tools via `item/tool/call` | `session/request_permission` ([acp-adapter.ts:4977-5313](../../src-server/providers/adapters/acp-adapter.ts)) | SSE `permission.asked` ([opencode-serve-session.ts:1892-2685](../../src-server/providers/adapters/opencode-serve-session.ts)) | `onPermissionRequest` ([copilot-sdk-adapter.ts:1069-1107](../../src-server/providers/adapters/copilot-sdk-adapter.ts)) | `approval/requested` and `approval/request` ([muse-serve-session.ts:1903-1949](../../src-server/providers/adapters/muse-serve-session.ts)) |
+| before-tool | `PreToolUse` (deny or forced ask; allow only after a person's own yes, where a project's permission hook would answer the prompt) and `canUseTool`, which reads the decision the hook made ([claude-adapter.ts:1641-1711, 5420-5730](../../src-server/providers/adapters/claude-adapter.ts)) | `item/commandExecution`, `item/fileChange` and `item/permissions` `requestApproval`, `item/tool/requestUserInput`, `mcpServer/elicitation/request`, plus Station's own dynamic tools via `item/tool/call` | `session/request_permission` ([acp-adapter.ts:4977-5313](../../src-server/providers/adapters/acp-adapter.ts)) | SSE `permission.asked` ([opencode-serve-session.ts:1892-2685](../../src-server/providers/adapters/opencode-serve-session.ts)) | `onPermissionRequest` ([copilot-sdk-adapter.ts:1069-1107](../../src-server/providers/adapters/copilot-sdk-adapter.ts)) | `approval/requested` and `approval/request` ([muse-serve-session.ts:1903-1949](../../src-server/providers/adapters/muse-serve-session.ts)) |
 | after-tool | `PostToolUse` and `PostToolUseFailure`: observe, plus `additionalContext` notices ([claude-adapter.ts:5758-5810](../../src-server/providers/adapters/claude-adapter.ts)) | `item/completed` and output deltas, observe only ([codex-adapter-notifications.ts:407-447](../../src-server/providers/adapters/codex-adapter-notifications.ts)) | `tool_call_update`, observe only ([acp-adapter-events.ts:316-360](../../src-server/providers/adapters/acp-adapter-events.ts)) | `session.tool.*` events | `tool.execution_*` events | `item/*` notifications |
 | stop | `Stop` hook, always `continue:true` ([claude-adapter.ts:5735-5753](../../src-server/providers/adapters/claude-adapter.ts)) | `turn/completed`; client `turn/interrupt` | prompt response `stopReason`; client `session/cancel` ([acp-adapter.ts:6521-6544](../../src-server/providers/adapters/acp-adapter.ts)) | `session.execution.*`; `POST …/interrupt` | `session.idle`; `abort()` | `turn/*` |
 
@@ -183,7 +183,9 @@ Each adapter translates the result to its wire:
 | Muse | `allow_once` per stage | Station-held | `abort` | `abort` | yes (`feedback`) | [muse-serve-session.ts:3322-3390](../../src-server/providers/adapters/muse-serve-session.ts) |
 
 Every channel blocks the engine until Station answers. Only Claude's
-`PreToolUse` evaluator (5 s, then deny) and Muse (a 30-minute deadline,
+`PreToolUse` evaluator (5 s, then deny), its held-rule check (3 s for the
+engine to take the rules, then ask; 30 s for a project hook to report,
+then ask or refuse) and Muse (a 30-minute deadline,
 because the host never expires an approval) set timers. The others wait
 until a person answers, the turn is interrupted or the session stops. Then
 they answer `cancel` or its equivalent.
@@ -470,8 +472,9 @@ Reuse `claudeCodeCapabilities`, corrected so that:
 `observe` to no output and `modelContext` to `additionalContext`.
 `claudePermissionResult(outcome)` maps to `allow` (echoing the input) or
 `deny` with `message`. Station keeps the stdout frame tap, the guardian-digest
-check, the `updatedPermissions` filtering and the rule that a hook never
-returns `allow`: a hook allow would skip the engine's working-directory check
+check, the `updatedPermissions` filtering and the rule that a hook returns
+`allow` only for a person's own yes to that exact call: a hook allow skips the
+engine's working-directory check
 ([tool-policy delivery](../conformance/tool-policy-delivery.md)).
 
 **`@kontourai/conduit/copilot-sdk`: `copilotSdkCapabilities`,

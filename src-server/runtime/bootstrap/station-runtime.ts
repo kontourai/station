@@ -259,6 +259,7 @@ import { OperatorPasskeyEnrollmentService } from '../../services/identity/operat
 import { LazyOperatorPasskeyRegistry } from '../../services/identity/operator-passkey-registry.js';
 import { FleetCandidateService } from '../../services/inference/fleet-candidate-service.js';
 import { FleetProbeService } from '../../services/inference/fleet-probe-service.js';
+import { KeepAwake } from '../../services/infra/keep-awake.js';
 import { installSessionTmpDirPolicy } from '../../services/infra/session-tmpdir.js';
 import type { KnowledgeService } from '../../services/knowledge/knowledge-service.js';
 import type { NotificationService } from '../../services/notifications/notification-service.js';
@@ -530,6 +531,9 @@ import {
 } from '../../routes/chat/chat-title-generation.js';
 import type { AccountSharingRuntimeState } from '../../routes/system/account-sharing-routes.js';
 import { getCachedUser } from '../../routes/system/auth.js';
+import { destructiveRefusalRecorder } from '../../security/destructive-refusal-record.js';
+import { destructiveRequestGuard } from '../../security/destructive-request-guard.js';
+import { managedCeilingRefuses } from '../../security/managed-approval-ceiling.js';
 import { SecurityAuditLog } from '../../security/security-audit-log.js';
 import { runAsStationServer } from '../../security/station-server-scope.js';
 import type { BrowserService } from '../../services/browser/browser-service.js';
@@ -943,6 +947,8 @@ export class StationRuntime {
   private readonly sessionExitFinalizations = new Set<Promise<void>>();
   private readonly assignmentClaimUpdates = new Set<Promise<void>>();
   private schedulerService?: SchedulerService;
+  /** #6864: holds the computer awake while agents work, when chosen. */
+  private keepAwake?: KeepAwake;
   private kitLifecycleReady: Promise<void> = Promise.resolve();
   private notificationService?: NotificationService;
   private projectTaskRoomRuntime?: ProjectTaskRoomRuntime;
@@ -1028,7 +1034,21 @@ export class StationRuntime {
       config.agentConnections?.claude?.config,
     );
   };
+  private readonly turnIsInteractive = (threadId: string) =>
+    this.orchestrationEventStore.latestTurnDispatchOrigin(threadId) ===
+    'interactive';
+  private readonly guardCommand = destructiveRequestGuard(
+    () => this.configLoader.getProjectHomeDir(),
+    (threadId) =>
+      this.turnIsInteractive(threadId) &&
+      (managedCeilingRefuses('never') ||
+        this.orchestrationService?.isAutopilotActiveFor(threadId) !== true),
+  );
   private claudeAdapter = new ClaudeAdapter({
+    stationHome: () => this.configLoader.getProjectHomeDir(),
+    turnIsInteractive: this.turnIsInteractive,
+    autopilotActive: (threadId) =>
+      this.orchestrationService?.isAutopilotActiveFor(threadId) === true,
     promptSuggestionsEnabled: () => this.promptSuggestions?.enabled() ?? false,
     onPromptSuggestion: (threadId, turnId, text) =>
       this.promptSuggestions?.publish(threadId, turnId, text),
@@ -1157,6 +1177,7 @@ export class StationRuntime {
       selectCredentialFromSettings('codex', settings),
   };
   private codexAdapter = new CodexAdapter({
+    guardCommand: this.guardCommand,
     promptSuggestionsEnabled: () => this.promptSuggestions?.enabled() ?? false,
     toolFamiliesEnabled: () => this.codexToolFamiliesEnabled(),
     resolveBoundToolPolicy: (input) =>
@@ -1335,6 +1356,7 @@ export class StationRuntime {
       revokeStationControlMcpToken(threadId),
   };
   private museAdapter = new MuseAdapter({
+    guardCommand: this.guardCommand,
     ...this.stationDefaultToolsMcp,
     getConnectionLaunch: async () => ({
       binaryPath: (await this.configLoader.loadAppConfig()).agentConnections
@@ -1372,6 +1394,7 @@ export class StationRuntime {
   // every selection takes the disabled branch.
   private copilotSdkPreview: FeaturePreviewSelector | undefined;
   private copilotSdkAdapter = new CopilotSdkAdapter({
+    guardCommand: this.guardCommand,
     ...this.stationDefaultToolsMcp,
     getConnectionLaunch: async () => ({
       binaryPath: (await this.configLoader.loadAppConfig()).agentConnections?.[
@@ -2020,6 +2043,9 @@ export class StationRuntime {
       ...externalUntrustedContentStages({
         loadIntegration: (id) => this.configLoader.loadIntegration(id),
       }),
+      recordDestructiveRefusal: destructiveRefusalRecorder(() =>
+        this.configLoader.getProjectHomeDir(),
+      ),
       logger: this.logger,
     });
   }
@@ -5409,6 +5435,7 @@ export class StationRuntime {
           agentHooksMap: this.agentHooksMap,
           resolveUnattendedGrant: this.resolveUnattendedGrant,
           integrationSecretResolver: this.secretBindingAdministration,
+          guardCommand: this.guardCommand,
           resolveAcpPreToolPolicy: (input) =>
             this.resolveExternalPreToolPolicy(input, 'self-reported'),
           preToolPolicyReplaced: (threadId) =>
@@ -6532,6 +6559,15 @@ export class StationRuntime {
         this.describePluginAgentEngineChoice(),
     });
     this.schedulerService = schedulerService;
+    this.keepAwake?.stop();
+    this.keepAwake = new KeepAwake({
+      readAppConfig: () => this.configLoader.readAppConfigSync(),
+      working: () =>
+        this.orchestrationService.hasWorkInProgress() ||
+        schedulerService.activeRunCount() > 0,
+      logger: this.logger,
+    });
+    this.keepAwake.start();
     this.notificationService = notificationService;
     this.kitLifecycleReady = kitLifecycleReady;
     this.projectTaskRoomRuntime = projectTaskRoomRuntime;
@@ -7379,6 +7415,7 @@ export class StationRuntime {
 
   private async shutdownAfterConfigurationDrain(): Promise<void> {
     this.recordRuntimeLifecycle('stopping');
+    this.keepAwake?.stop();
     this.taskWorktreeRetryAdmissionClosed = true;
     const taskLifecycleDeadline = performance.now() + this.drainGraceMs();
     const [taskWorktreeRetries, configuration] = await Promise.allSettled([

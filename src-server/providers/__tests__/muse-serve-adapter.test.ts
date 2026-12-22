@@ -38,6 +38,7 @@ import { assembleTurnProvenanceEnvelopes } from '@kontourai/station-shared/turn-
 import { afterAll, afterEach, describe, expect, test, vi } from 'vitest';
 import { GateTestAdapter } from '../../__test-utils__/orchestration-gate-test-harness.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
+import { destructiveRequestGuard } from '../../security/destructive-request-guard.js';
 import {
   installSessionTmpDirPolicy,
   sessionTmpDirPath,
@@ -141,6 +142,7 @@ function harness(
     env?: NodeJS.ProcessEnv;
     getAppHomeEnv?: MuseAdapterOptions['getAppHomeEnv'];
     schemaCommandRunner?: MuseSchemaCommandRunner;
+    guardCommand?: MuseAdapterOptions['guardCommand'];
   } = {},
 ): Harness {
   const hosts: FakeMuseServeHost[] = [];
@@ -149,6 +151,7 @@ function harness(
   const hostTmpDirs: Array<string | undefined> = [];
   const hostEnvs: Array<Record<string, string> | undefined> = [];
   const adapter = new MuseAdapter({
+    ...(options.guardCommand ? { guardCommand: options.guardCommand } : {}),
     serve: {
       spawnHost: (posture, _cwd, tmpDir, envOverrides) => {
         hostTmpDirs.push(tmpDir);
@@ -737,6 +740,68 @@ describe('#2452 muse serve: a workflow subagent approval reaches Station', () =>
       approvalId: nextId,
       choiceId: 'allow_once',
     });
+  });
+});
+
+// #256. Strings only: the replayed host runs nothing.
+describe('destructive commands Muse asks about', () => {
+  test.each([
+    ['rm -rf ~', 1, 'abort'],
+    ['terraform destroy; rm -rf ~', 1, 'abort'],
+    ['terraform destroy', 2, undefined],
+    ['date', 1, 'allow_once'],
+  ])('after a session grant: %s', async (command, asked, choice) => {
+    const h = harness({
+      guardCommand: destructiveRequestGuard(() => '/nonexistent/station'),
+    });
+    await run(h, 'workflow-child-approve', {
+      approvalMode: 'ask',
+      decide: 'acceptForSession',
+    });
+    const requested = loadMuseServeCapture('workflow-child-approve').find(
+      (frame) => frame.msg.method === 'approval/requested',
+    )?.msg as { params: Record<string, unknown> };
+    const approvalId = '00000000-0000-7000-8000-0000000000ab';
+    const requirementId = { approvalId, sourceIndex: 0 };
+    const host = h.hosts[0]!;
+    const before = host.sent.length;
+    host.writeFrame({
+      jsonrpc: '2.0',
+      method: 'approval/requested',
+      params: {
+        ...requested.params,
+        approvalId,
+        currentRequirementId: requirementId,
+        subject: {
+          kind: 'shell',
+          command,
+          stages: [
+            {
+              requirementId,
+              argv: command.split(' '),
+              resolution: { kind: 'unresolved' },
+            },
+          ],
+        },
+      },
+    });
+    await settle();
+    expect(of(h.events, 'request.opened')).toHaveLength(asked);
+    const answered = host.sent
+      .slice(before)
+      .find((frame) => frame.method === 'approval/decide')?.params as
+      | { choiceId?: string; feedback?: string }
+      | undefined;
+    expect(answered?.choiceId).toBe(choice);
+    if (command === 'terraform destroy') {
+      const prompt = of(h.events, 'request.opened')[1] as unknown as {
+        requestId: string;
+        payload: Record<string, unknown>;
+      };
+      expect(prompt.payload).toMatchObject({ singleCallApproval: true });
+    }
+    if (choice === 'abort')
+      expect(answered?.feedback).toContain('Station refused');
   });
 });
 

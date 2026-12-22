@@ -59,6 +59,74 @@ export function appendStreamingText(
   return message;
 }
 
+type TextItem = { itemId: string; turnId?: string };
+
+/**
+ * #6860: which engine message each stretch of a live text part came from, in
+ * order. One part can join several. Kept beside the part, not on it: it is
+ * only needed while the reply streams, and tool updates carry the part over.
+ */
+const textItems = new WeakMap<
+  ChatContentPart,
+  Array<TextItem & { length: number }>
+>();
+
+/** Notes that `delta` made the one text part `after` has and `before` lacks. */
+export function recordTextItem(
+  before: readonly ChatContentPart[] | undefined,
+  after: readonly ChatContentPart[] | undefined,
+  delta: TextItem & { delta: string },
+): void {
+  const grown = after?.find((part) => !before?.includes(part));
+  if (!grown) return;
+  const previous = before?.find((part) => !after!.includes(part));
+  const items = [...((previous && textItems.get(previous)) ?? [])];
+  const known = items.reduce((sum, item) => sum + item.length, 0);
+  // Text no delta here wrote (none today) stays, as nobody's in particular.
+  const unknown = (grown.content?.length ?? 0) - delta.delta.length - known;
+  if (unknown > 0) items.push({ itemId: '', length: unknown });
+  const { itemId, turnId } = delta;
+  const last = items.at(-1);
+  // One entry per stretch, not per delta: this runs for every token.
+  if (last && last.itemId === itemId && last.turnId === turnId)
+    items[items.length - 1] = {
+      ...last,
+      length: last.length + delta.delta.length,
+    };
+  else items.push({ itemId, turnId, length: delta.delta.length });
+  textItems.set(grown, items);
+}
+
+/** `parts` without the text of one message; undefined when they hold none. */
+export function withoutTextItem(
+  parts: readonly ChatContentPart[],
+  { itemId, turnId }: TextItem,
+): ChatContentPart[] | undefined {
+  let found = false;
+  const next = parts.flatMap((part) => {
+    const items = part.type === 'text' ? textItems.get(part) : undefined;
+    if (!items) return [part];
+    let at = 0;
+    let content = '';
+    const kept: typeof items = [];
+    for (const item of items) {
+      const text = (part.content ?? '').slice(at, (at += item.length));
+      if (item.itemId === itemId && item.turnId === turnId) continue;
+      content += text;
+      kept.push(item);
+    }
+    if (kept.length === items.length) return [part];
+    found = true;
+    if (!content) return [];
+    const { itemId: _removed, ...rest } = part;
+    const first = kept.find((item) => item.itemId)?.itemId;
+    const trimmed = { ...rest, content, ...(first ? { itemId: first } : {}) };
+    textItems.set(trimmed, kept);
+    return [trimmed];
+  });
+  return found ? next : undefined;
+}
+
 /**
  * Appends `delta` to the TAIL part when the tail is already this type, and
  * starts a new segment otherwise.

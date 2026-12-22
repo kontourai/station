@@ -46,6 +46,7 @@ import {
   scheduleForJob,
   WEEKDAY_MORNING_CRON,
 } from '../components/scheduler/scheduleValue';
+import { duplicateAutomationPrefill } from '../views/schedule/automationRow';
 
 const addMutate = vi.fn();
 const editMutate = vi.fn();
@@ -62,15 +63,23 @@ const hostCapability = vi.hoisted(() => ({
   conversationTarget: false as boolean | null | undefined,
   /** `schedulerJobDisplayName`; `undefined` is unanswered. */
   displayName: true as boolean | null | undefined,
+  /** `scheduledCheckScripts`, and the Station setting. */
+  checkScripts: false as boolean | null | undefined,
+  checksOn: false,
 }));
-
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
+  useConfigQuery: () => ({
+    data: { checkScriptsEnabled: hostCapability.checksOn },
+  }),
   useScheduledConversationTargetCapability: () => ({
     data: hostCapability.conversationTarget,
   }),
   useSchedulerJobDisplayNameCapability: () => ({
     data: hostCapability.displayName,
+  }),
+  useScheduledCheckScriptsCapability: () => ({
+    data: hostCapability.checkScripts,
   }),
 }));
 
@@ -1943,6 +1952,104 @@ describe('Run in: external engines only where the host runs chat automations', (
     fireEvent.click(screen.getByRole('button', { name: 'Create automation' }));
     expect(addMutate.mock.calls[0]![0]).toMatchObject({
       target: { kind: 'conversation', conversationId: 'conversation-1' },
+    });
+  });
+});
+
+describe('check script', () => {
+  const field = () => screen.queryByLabelText('Check first (optional)');
+  const provider = (...capabilities: string[]) => [
+    { id: 'built-in', displayName: 'Built-in', capabilities },
+  ];
+  const runs = provider('check-scripts');
+  const saved = {
+    name: 'digest',
+    provider: 'built-in',
+    schedule: { kind: 'every' as const, everyMs: 3_600_000 },
+    prompt: 'Summarize',
+    agent: 'station',
+    enabled: true,
+    check: { script: 'exit 42' },
+  };
+  beforeEach(() => {
+    addMutate.mockReset();
+    editMutate.mockReset();
+    hostCapability.conversationTarget = false;
+    hostCapability.displayName = true;
+    hostCapability.checkScripts = true;
+    hostCapability.checksOn = true;
+    agentCatalog.agents = [
+      { slug: 'station', name: 'Station' } as EnrichedAgentProjection,
+    ];
+  });
+
+  test.each([
+    [false, true],
+    [null, true],
+    [true, false],
+  ])('capability %s with the setting %s offers none', (capability, setting) => {
+    hostCapability.checkScripts = capability;
+    hostCapability.checksOn = setting;
+    render(<JobFormModal providers={runs} onClose={vi.fn()} />);
+    expect(field()).toBeNull();
+  });
+
+  test('a new automation sends the script and its time limit', () => {
+    render(<JobFormModal providers={runs} onClose={vi.fn()} />);
+    expect(screen.queryByLabelText('Stop the check after')).toBeNull();
+    fireEvent.change(screen.getByLabelText('What should it do?'), {
+      target: { value: 'Summarize the repo' },
+    });
+    fireEvent.change(field()!, { target: { value: 'exit 42' } });
+    fireEvent.change(screen.getByLabelText('Stop the check after'), {
+      target: { value: '300' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create automation' }));
+    expect(addMutate.mock.calls[0]![0]).toMatchObject({
+      check: { script: 'exit 42', timeoutSecs: 300 },
+    });
+  });
+
+  test('an edit leaves an untouched script alone, and clearing it removes it even with check scripts off', () => {
+    hostCapability.checksOn = false;
+    render(<JobFormModal job={saved} providers={runs} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(editMutate.mock.calls[0]![0]).not.toHaveProperty('check');
+    fireEvent.change(field()!, { target: { value: ' ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(editMutate.mock.calls[1]![0]).toMatchObject({ check: null });
+  });
+
+  test('a duplicate keeps the script, so the copy does not run its agent every time', () => {
+    render(
+      <JobFormModal
+        prefill={duplicateAutomationPrefill(saved)}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(field()).toHaveProperty('value', 'exit 42');
+  });
+
+  test('a Station that cannot run one says so instead of offering it', () => {
+    render(<JobFormModal providers={provider()} onClose={vi.fn()} />);
+    expect(field()).toBeNull();
+    expect(
+      screen.getByText('Check scripts aren’t available on a Windows Station.'),
+    ).toBeTruthy();
+  });
+
+  test('saving an imported script unchanged is its review', () => {
+    render(
+      <JobFormModal
+        job={{ ...saved, checkNeedsReview: true }}
+        providers={runs}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/This script was imported/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(editMutate.mock.calls[0]![0]).toMatchObject({
+      check: { script: 'exit 42' },
     });
   });
 });

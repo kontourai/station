@@ -824,6 +824,33 @@ describe('CLI core commands over HTTP', () => {
               target.agent === 'station'
                 ? ['Echo: ', chatInputText]
                 : ['CODEX_RUNTIME_OK'];
+            // #6860: what Station publishes when Codex loses its stream.
+            const retried =
+              chatInputText === 'trigger codex retry'
+                ? [
+                    {
+                      method: 'content.text-delta',
+                      itemId: 'half',
+                      delta: 'HALF WRITTEN',
+                    },
+                    {
+                      method: 'runtime.error',
+                      retriable: true,
+                      message: 'Reconnecting... 1/3',
+                    },
+                    { method: 'content.text-discarded', itemId: 'half' },
+                  ]
+                : [];
+            for (const event of retried)
+              pendingChatEventsResponse.write(
+                `data: ${JSON.stringify({
+                  provider: 'codex',
+                  threadId: chatThreadId,
+                  createdAt: new Date().toISOString(),
+                  turnId: acceptedChatTurnId,
+                  ...event,
+                })}\n\n`,
+              );
             for (const delta of deltas) {
               pendingChatEventsResponse.write(
                 `data: ${JSON.stringify({
@@ -1143,6 +1170,19 @@ describe('CLI core commands over HTTP', () => {
       );
     },
   );
+
+  test('#6860 a reply Codex writes again is returned once, and the retry is not an error', async () => {
+    const { runCli } = await import('../cli.js');
+    const chat = ['chat', 'codex', 'trigger codex retry'];
+    await runCli([...chat, '--json', `--api-base=${apiBase}`]);
+    expect(
+      JSON.parse(String(_consoleLog.mock.calls.at(-1)?.[0])),
+    ).toMatchObject({ text: 'CODEX_RUNTIME_OK' });
+    await runCli([...chat, `--api-base=${apiBase}`]);
+    expect(stdoutWrite).toHaveBeenCalledWith(
+      expect.stringContaining('Disregard the unfinished message above'),
+    );
+  });
 
   test.each([undefined, 'runtime-thread'])(
     'two deliberate retries retain the exact caller key and conversation binding (%s)',

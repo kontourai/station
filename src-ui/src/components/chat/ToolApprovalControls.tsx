@@ -1,5 +1,7 @@
 import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
+import { runtimeEventContentForDisplay } from '@kontourai/station-contracts/runtime-event-content';
 import { publishedApprovalDecisionBody } from '@kontourai/station-shared/input-request';
+import { CLAUDE_WORKSPACE_RULES_TOOL } from '@kontourai/station-shared/tool-request-preview';
 import {
   type ReactNode,
   useEffect,
@@ -22,8 +24,10 @@ import {
   useAutomationChatHeld,
   useOptionalConversationConnection,
 } from '../conversation/ConversationConnectionContext';
+import { Dialog } from '../Dialog';
 import { ErrorState, SkeletonBlock } from '../state';
 import { useApprovalSheet } from './ApprovalSheetContext';
+import ClaudeFileQuestion, { type ClaudeFileArgs } from './ClaudeFileQuestion';
 import {
   DecisionActionRow,
   DecisionButtons,
@@ -371,6 +375,21 @@ export default function ToolApprovalControls({
   // #5869: a held chat's approval says so where it is answered.
   const automationChatHeld = useAutomationChatHeld();
   const marker = <AutomationChatMarker held={automationChatHeld} />;
+  // #6861: too much to judge inside a transcript row, so desktop opens it in
+  // a dialog of its own, as a phone does in the sheet.
+  const inDialog = toolCall.toolName === CLAUDE_WORKSPACE_RULES_TOOL;
+  const fileArgs = inDialog
+    ? ((props.contentGate?.args ??
+        runtimeEventContentForDisplay(toolCall.args ?? toolCall.input) ??
+        {}) as ClaudeFileArgs)
+    : undefined;
+  if (fileArgs)
+    details = (
+      <ClaudeFileQuestion
+        args={fileArgs}
+        allowedDecisions={props.allowedDecisions}
+      />
+    );
   if (!props.allowedDecisions && props.contentGate?.status === 'not-needed')
     return request.threadId ? (
       <a href={`/?chat=${encodeURIComponent(request.threadId)}&dock=open`}>
@@ -387,11 +406,14 @@ export default function ToolApprovalControls({
         details={null}
         openGrouped={() => false}
         grouped
+        // The sheet shows the automation marker once, above its rows.
+        marker={inDialog ? details : null}
       />
     );
   const review = approvalSheet?.review;
   if (
     review &&
+    !inDialog &&
     request.requestEventId &&
     !review.requiresIndividualApproval(toolCall)
   ) {
@@ -423,7 +445,7 @@ export default function ToolApprovalControls({
   return (
     <>
       {marker}
-      {isMobile ? (
+      {isMobile || inDialog ? (
         <ToolApprovalSheet
           {...props}
           reference={reference}
@@ -431,6 +453,9 @@ export default function ToolApprovalControls({
           summary={summary}
           details={details}
           marker={marker}
+          dialogTitle={inDialog ? 'Let this file skip approvals?' : undefined}
+          reviewName={fileArgs?.name ?? 'file'}
+          mobile={isMobile}
           openGrouped={() => approvalSheet?.show(request) ?? false}
         />
       ) : (
@@ -451,6 +476,9 @@ function ToolApprovalSheet({
   openGrouped,
   grouped = false,
   marker,
+  dialogTitle,
+  reviewName,
+  mobile = true,
 }: ToolApprovalControlProps & {
   summary: ReactNode;
   details: ReactNode;
@@ -458,6 +486,11 @@ function ToolApprovalSheet({
   grouped?: boolean;
   /** #5869: shown inside the sheet too, where a phone answers it. */
   marker?: ReactNode;
+  /** A request with a question of its own, named by this title. */
+  dialogTitle?: string;
+  /** What its Review button names. */
+  reviewName?: string;
+  mobile?: boolean;
 }) {
   const {
     phase,
@@ -494,11 +527,20 @@ function ToolApprovalSheet({
   if (grouped)
     return (
       <>
+        {marker}
         <ApprovalContentStatus gate={contentGate} />
         {actions}
         {status}
       </>
     );
+  const body = (
+    <>
+      {marker}
+      {details ?? <p className="request-sheet__status">{summary}</p>}
+      <ApprovalContentStatus gate={contentGate} />
+      {status}
+    </>
+  );
   return (
     <>
       <RequestSheetTrigger
@@ -507,22 +549,32 @@ function ToolApprovalSheet({
           if (!openGrouped()) sheet.show();
         }}
         compact
+        label={dialogTitle && `Review ${reviewName}`}
       />
       {!sheet.open && status}
-      {sheet.open && (
-        <RequestSheet
-          title={attentionWord('approval')}
-          subtitle={summary}
-          onDismiss={sheet.dismiss}
-          returnFocusTarget={sheet.triggerRef.current}
-          actions={actions}
-        >
-          {marker}
-          {details ?? <p className="request-sheet__status">{summary}</p>}
-          <ApprovalContentStatus gate={contentGate} />
-          {status}
-        </RequestSheet>
-      )}
+      {sheet.open &&
+        (mobile ? (
+          <RequestSheet
+            title={dialogTitle ?? attentionWord('approval')}
+            subtitle={dialogTitle ? undefined : summary}
+            onDismiss={sheet.dismiss}
+            returnFocusTarget={sheet.triggerRef.current}
+            actions={actions}
+          >
+            {body}
+          </RequestSheet>
+        ) : (
+          <Dialog
+            open
+            title={dialogTitle}
+            onClose={sheet.dismiss}
+            closeLabel="Close and answer later"
+            returnFocusTarget={sheet.triggerRef.current}
+            footer={actions}
+          >
+            {body}
+          </Dialog>
+        ))}
     </>
   );
 }

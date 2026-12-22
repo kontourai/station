@@ -1,0 +1,87 @@
+/* #6861: the question about a project's Claude file. It sits where a tool
+   call's raw arguments would, so it keeps that panel's scrolling. */
+.claude-file-question {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-4);
+  color: var(--k-text);
+  font-size: var(--k-text-md);
+  line-height: var(--k-leading-normal);
+}
+
+.claude-file-question :is(h3, p, dl, dd, ul) {
+  margin: 0;
+}
+
+.claude-file-question h3 {
+  font-size: var(--k-text-md);
+  font-weight: 600;
+}
+
+.claude-file-question section {
+  display: grid;
+  gap: var(--k-space-2);
+}
+
+.claude-file-question dl {
+  display: grid;
+  gap: var(--k-space-1);
+}
+
+.claude-file-question dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--k-space-2);
+}
+
+.claude-file-question dt,
+.claude-file-question p {
+  color: var(--k-text-muted);
+}
+
+.claude-file-question dd {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.claude-file-question ul {
+  display: grid;
+  gap: var(--k-space-2);
+  padding: 0;
+  list-style: none;
+}
+
+/* The words, then the exact rule: below them, or beside where there is room. */
+.claude-file-question li {
+  display: grid;
+  gap: 0 var(--k-space-4);
+  overflow-wrap: anywhere;
+}
+
+/* In its own dialog the dialog is the frame, and its body scrolls. */
+.station-dialog .claude-file-question {
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.station-dialog .claude-file-question li {
+  grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+  align-items: baseline;
+}
+
+.claude-file-question code {
+  min-width: 0;
+  color: var(--k-text-muted);
+  font-family: var(--k-font-mono);
+  font-size: var(--k-text-sm);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.claude-file-question details > :not(summary) {
+  margin-top: var(--k-space-2);
+}

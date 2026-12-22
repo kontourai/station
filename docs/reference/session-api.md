@@ -1332,6 +1332,15 @@ one-call accept, never a wider grant. A prefix containing `*` or `"` is
 not offered. The inbox offers it as the
 `acceptForSessionRule` action.
 
+A Claude request whose payload carries `claudeWorkspaceRules: true` asks
+whether a project's settings file, skill, command or subagent may allow tools
+without asking
+([held allow rules](../conformance/tool-policy-delivery.md#a-workspaces-claude-allow-rules-are-held-until-a-person-approves-the-file-6861)).
+Only the Station's owner can accept it, typing in a Station app. Any other
+`accept` is refused with `request_verification_unavailable` and the request
+stays open; readers who are not the owner see no accept choice. It offers no
+session grant, and any caller that may answer the Session can decline it.
+
 `sessionGrantScope: 'all'` ("Allow everything for this session") widens an
 `acceptForSession` answer to every later request in that Session that a
 grant may answer. It is for a Session that cannot run at full access, such
@@ -2341,7 +2350,12 @@ start and configured events. Naming and provenance grant no read or lifecycle au
 For ACP-connected and other streaming-capable providers, assistant text arrives as a
 sequence of `content.text-delta` events (`{ itemId, delta }` chunks that must be
 concatenated in event order to reconstruct the full message — a single delta chunk may
-split a word or a nonce in half). Reconstructing that by hand from raw events works but
+split a word or a nonce in half). A `content.text-discarded` event
+(`{ turnId, itemId }`) takes back every earlier delta of that item: the engine lost its
+connection part-way through the message and writes it again next. `withoutDiscardedText`
+from `@kontourai/station-contracts/runtime-events` applies it to a list of events. A client
+that does not know the event shows both attempts.
+Reconstructing that by hand from raw events works but
 is unnecessary busywork: **`GET /api/orchestration/sessions/:threadId/messages`** already
 does it for you, via the same shared projection (`projectRuntimeEventsToMessages`,
 `packages/shared/src/runtime-event-projection.ts`) the native-SDK chat refresh path
@@ -2580,7 +2594,8 @@ own profile. Codex writes each child thread to its own rollout file under the
 `CODEX_HOME` the session's app-server ran with,
 `sessions/YYYY/MM/DD/rollout-*-<thread id>.jsonl`; the reference names the
 thread id and that home, the server looks only in the day directories the
-id's own time names (then the most recent 31), and refuses a file whose first
+id's own time names (then the most recent 31), reads the `.jsonl.zst` file
+Codex leaves after compressing an idle session, and refuses a file whose first
 `session_meta` record names another thread. Symbolic links below either home
 are refused by checks made immediately before the file is opened; the checks
 are not atomic against a concurrent swap by a process running as the same

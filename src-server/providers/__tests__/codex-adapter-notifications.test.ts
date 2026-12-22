@@ -10,8 +10,14 @@ import {
   MAX_EVENT_STORE_INGRESS_BYTES,
 } from '../../services/orchestration/event-store.js';
 import { adapterTurnDuration } from '../../telemetry/metrics.js';
-import { handleCodexNotification } from '../adapters/codex-adapter-notifications.js';
-import type { CodexSessionRecord } from '../adapters/codex-adapter-types.js';
+import {
+  handleCodexNotification,
+  retireCodexTurnOutput,
+} from '../adapters/codex-adapter-notifications.js';
+import {
+  type CodexSessionRecord,
+  markCodexTurnTerminal,
+} from '../adapters/codex-adapter-types.js';
 
 class FakeWritable extends Writable {
   _write(
@@ -70,6 +76,350 @@ function buildRecord(
 }
 
 describe('codex-adapter-notifications', () => {
+  /**
+   * #6860. The frames, in the order codex-cli 0.179.0 sent them when a model
+   * server dropped the stream part-way through a message: the abandoned item
+   * is never completed and the retry writes under a new id.
+   */
+  describe('a reply Codex abandons and writes again', () => {
+    function replay() {
+      const events: any[] = [];
+      const record = buildRecord({ activeTurnId: 'turn-1' });
+      const notify = (method: string, params: Record<string, unknown>) =>
+        handleCodexNotification({
+          record,
+          notification: { method, params: { turnId: 'turn-1', ...params } },
+          nowIso: () => '2026-12-22T00:00:00.000Z',
+          publish: (event) => events.push(event),
+        });
+      const started = (id: string, type = 'agentMessage') =>
+        notify('item/started', { item: { type, id, text: '' } });
+      const write = (itemId: string, ...deltas: string[]) => {
+        started(itemId);
+        for (const delta of deltas)
+          notify('item/agentMessage/delta', { itemId, delta });
+      };
+      const writeOn = (itemId: string, delta: string) =>
+        notify('item/agentMessage/delta', { itemId, delta });
+      const completed = (id: string) =>
+        notify('item/completed', { item: { type: 'agentMessage', id } });
+      const lost = () =>
+        notify('error', {
+          willRetry: true,
+          error: { message: 'Reconnecting... 1/3' },
+        });
+      const finish = () => {
+        notify('turn/completed', {
+          turn: { id: 'turn-1', status: 'completed' },
+        });
+        const reply = projectRuntimeEventsToMessages([
+          {
+            eventId: 'start',
+            provider: 'codex',
+            threadId: 'thread-1',
+            createdAt: '2026-12-22T00:00:00.000Z',
+            method: 'turn.started',
+            turnId: 'turn-1',
+            prompt: 'hi',
+          },
+          ...events.filter((event) => event.method !== 'runtime.error'),
+        ] as any)
+          .filter((message) => message.role === 'assistant')
+          .flatMap((message) => message.parts)
+          .filter((part) => part.type === 'text')
+          .map((part) => part.text)
+          .join('');
+        return {
+          reply,
+          outputText: events.find((event) => event.method === 'turn.completed')
+            .outputText,
+          discards: events.filter(
+            (event) => event.method === 'content.text-discarded',
+          ),
+        };
+      };
+      /** A steer, as the adapter publishes it and Codex then echoes it. */
+      const steer = (prompt: string) => {
+        events.push({
+          eventId: `steer-${events.length}`,
+          provider: 'codex',
+          threadId: 'thread-1',
+          createdAt: '2026-12-22T00:00:00.000Z',
+          method: 'turn.started',
+          turnId: 'turn-1',
+          inputKind: 'steer',
+          prompt,
+        });
+        started('user', 'userMessage');
+      };
+      const completedWith = (id: string, text: string) =>
+        notify('item/completed', { item: { type: 'agentMessage', id, text } });
+      return {
+        started,
+        write,
+        writeOn,
+        completed,
+        completedWith,
+        lost,
+        steer,
+        finish,
+      };
+    }
+
+    test('shows and stores the reply once', () => {
+      const turn = replay();
+      turn.write('msg_1', 'HALF ', 'WRITTEN ');
+      turn.lost();
+      turn.write('msg_2', 'THE ', 'FULL ', 'REPLY');
+      turn.completed('msg_2');
+      const { reply, outputText, discards } = turn.finish();
+      expect(outputText).toBe('THE FULL REPLY');
+      expect(reply).toBe('THE FULL REPLY');
+      expect(discards).toMatchObject([{ turnId: 'turn-1', itemId: 'msg_1' }]);
+    });
+
+    test('keeps what Codex had completed before the drop', () => {
+      const turn = replay();
+      turn.write('note', 'Looking around.');
+      turn.completed('note');
+      turn.write('msg_1', 'HALF');
+      turn.lost();
+      turn.write('msg_2', 'The answer.');
+      const { reply, outputText } = turn.finish();
+      expect(outputText).toBe('Looking around.\n\nThe answer.');
+      expect(reply).toBe(outputText);
+    });
+
+    test('drops only the latest attempt each time it is lost again', () => {
+      const turn = replay();
+      turn.write('msg_1', 'ONE');
+      turn.lost();
+      turn.write('msg_2', 'TWO');
+      turn.lost();
+      turn.write('msg_3', 'THREE');
+      const { reply, outputText, discards } = turn.finish();
+      expect(outputText).toBe('THREE');
+      expect(reply).toBe('THREE');
+      expect(discards).toHaveLength(2);
+    });
+
+    test('a retry that starts with a tool call drops the half-written text too', () => {
+      const turn = replay();
+      turn.write('msg_1', 'HALF');
+      turn.lost();
+      turn.started('tool-1', 'commandExecution');
+      turn.write('msg_2', 'Done.');
+      const { reply, outputText } = turn.finish();
+      expect(outputText).toBe('Done.');
+      expect(reply).toBe('Done.');
+    });
+
+    test.each([undefined, 'contextCompaction', 'plan', 'commandExecution'])(
+      'keeps the partial reply when the retry never writes (starts %s)',
+      (type) => {
+        const turn = replay();
+        turn.write('msg_1', 'HALF');
+        turn.lost();
+        if (type) turn.started('other', type);
+        const { reply, outputText, discards } = turn.finish();
+        expect(outputText).toBe('HALF');
+        expect(reply).toBe('HALF');
+        expect(discards).toEqual([]);
+      },
+    );
+
+    test('a steer sent while Codex reconnects does not bring the abandoned text back', () => {
+      const turn = replay();
+      turn.write('msg_1', 'HALF WRITTEN');
+      turn.lost();
+      turn.steer('be brief');
+      turn.write('msg_2', 'Whole.');
+      const { reply, outputText, discards } = turn.finish();
+      expect(discards).toHaveLength(1);
+      expect(outputText).toBe('Whole.');
+      expect(reply).toBe('Whole.');
+    });
+
+    test('a retry that reuses the item id replaces the text; one that only writes on keeps it', () => {
+      const reused = replay();
+      reused.write('note', 'Kept.');
+      reused.completed('note');
+      reused.write('msg_1', 'HALF');
+      reused.lost();
+      reused.write('msg_1', 'Whole', ' reply.');
+      expect(reused.finish()).toMatchObject({
+        outputText: 'Kept.\n\nWhole reply.',
+        reply: 'Kept.\n\nWhole reply.',
+      });
+      const continued = replay();
+      continued.write('msg_1', 'HALF ');
+      continued.lost();
+      continued.writeOn('msg_1', 'and half.');
+      expect(continued.finish()).toMatchObject({
+        reply: 'HALF and half.',
+        discards: [],
+      });
+    });
+
+    test('a retry delivered whole, without deltas, replaces the text once', () => {
+      const turn = replay();
+      turn.write('msg_1', 'HALF');
+      turn.lost();
+      turn.started('msg_2');
+      turn.completedWith('msg_2', 'Whole reply.');
+      expect(turn.finish()).toMatchObject({
+        outputText: 'Whole reply.',
+        reply: 'Whole reply.',
+      });
+      const streamed = replay();
+      streamed.write('msg_1', 'HALF');
+      streamed.lost();
+      streamed.write('msg_2', 'Whole reply.');
+      streamed.completedWith('msg_2', 'Whole reply.');
+      expect(streamed.finish().reply).toBe('Whole reply.');
+    });
+
+    test('a retry that runs a tool first and then delivers its message whole keeps that message', () => {
+      const turn = replay();
+      turn.write('msg_1', 'HALF');
+      turn.lost();
+      turn.started('tool-1', 'commandExecution');
+      turn.started('msg_2');
+      turn.completedWith('msg_2', 'Whole reply.');
+      expect(turn.finish()).toMatchObject({
+        outputText: 'Whole reply.',
+        reply: 'Whole reply.',
+      });
+    });
+
+    test('a message completed under its first id gains the text that was lost', () => {
+      const turn = replay();
+      turn.write('note', 'Kept.');
+      turn.completed('note');
+      turn.write('msg_1', 'HALF');
+      turn.lost();
+      turn.completedWith('msg_1', 'HALF and rest');
+      expect(turn.finish()).toMatchObject({
+        outputText: 'Kept.\n\nHALF and rest',
+        reply: 'Kept.\n\nHALF and rest',
+        discards: [],
+      });
+    });
+
+    test.each([
+      ['another wording', 'Complete reply.'],
+      ['a missing middle', 'HALF and end'],
+    ])(
+      'a message completed under its first id with %s replaces the text',
+      (_name, whole) => {
+        const turn = replay();
+        turn.write('note', 'Kept.');
+        turn.completed('note');
+        turn.write('msg_1', 'HALF');
+        if (whole.startsWith('HALF')) turn.writeOn('msg_1', ' end');
+        turn.lost();
+        turn.started('tool-1', 'commandExecution');
+        turn.completedWith('msg_1', whole);
+        expect(turn.finish()).toMatchObject({
+          outputText: `Kept.\n\n${whole}`,
+          reply: `Kept.\n\n${whole}`,
+        });
+      },
+    );
+
+    test('a message completed after its turn was stopped writes nothing', () => {
+      const events: any[] = [];
+      const record = buildRecord({ activeTurnId: 'turn-1' });
+      const notify = (method: string, params: Record<string, unknown>) =>
+        handleCodexNotification({
+          record,
+          notification: { method, params: { turnId: 'turn-1', ...params } },
+          nowIso: () => '2026-12-22T00:00:00.000Z',
+          publish: (event) => events.push(event),
+        });
+      notify('item/agentMessage/delta', { itemId: 'msg_1', delta: 'HALF' });
+      notify('error', { willRetry: true, error: { message: 'lost' } });
+      markCodexTurnTerminal(record, 'turn-1');
+      retireCodexTurnOutput(record, 'turn-1');
+      record.activeTurnId = 'turn-2';
+      const before = events.length;
+      notify('item/completed', {
+        item: { type: 'agentMessage', id: 'msg_2', text: 'Late.' },
+      });
+      expect(events).toHaveLength(before);
+      expect(record.turnOutput.size).toBe(0);
+    });
+
+    test('a drop after a completed message takes nothing back', () => {
+      const turn = replay();
+      turn.write('note', 'Kept.');
+      turn.completed('note');
+      turn.lost();
+      turn.write('msg_2', 'More.');
+      const { reply, discards } = turn.finish();
+      expect(reply).toBe('Kept.\n\nMore.');
+      expect(discards).toEqual([]);
+    });
+  });
+
+  test('#6856 a turn keeps nothing once it ended, also when only an error ended it', () => {
+    const record = buildRecord({ activeTurnId: 'turn-1' });
+    const notify = (method: string, params: unknown) =>
+      handleCodexNotification({
+        record,
+        notification: { method, params },
+        nowIso: () => '2026-01-02T00:00:00.000Z',
+        publish: () => undefined,
+      });
+    const kept = () => [
+      record.turnOutput.size,
+      record.turnOutputItemId?.size,
+      record.turnFinalMessageStart?.size,
+    ];
+    const write = (turnId: string) => {
+      for (const itemId of ['note', 'answer'])
+        notify('item/agentMessage/delta', { turnId, itemId, delta: 'text' });
+    };
+    write('turn-1');
+    expect(kept()).toEqual([1, 1, 1]);
+    notify('error', { turnId: 'turn-1', error: { message: 'failed' } });
+    expect(kept()).toEqual([0, 0, 0]);
+    write('turn-2');
+    notify('turn/completed', { turn: { id: 'turn-2', status: 'completed' } });
+    expect(kept()).toEqual([0, 0, 0]);
+  });
+
+  test('#6856 marks where the last of several agent messages starts, and nothing for a single one', () => {
+    const complete = (deltas: Array<[string, string]>) => {
+      const events: any[] = [];
+      const record = buildRecord({ activeTurnId: 'turn-1' });
+      const notify = (method: string, params: unknown) =>
+        handleCodexNotification({
+          record,
+          notification: { method, params },
+          nowIso: () => '2026-01-02T00:00:00.000Z',
+          publish: (event) => events.push(event),
+        });
+      for (const [itemId, delta] of deltas)
+        notify('item/agentMessage/delta', { turnId: 'turn-1', itemId, delta });
+      notify('turn/completed', { turn: { id: 'turn-1', status: 'completed' } });
+      return events.find((event) => event.method === 'turn.completed');
+    };
+    const several = complete([
+      ['note', 'Looking '],
+      ['note', 'around.'],
+      ['answer', 'The fix '],
+      ['answer', 'works.'],
+    ]);
+    expect(several.outputText).toBe('Looking around.\n\nThe fix works.');
+    expect(several.outputText.slice(several.finalMessageStart)).toBe(
+      'The fix works.',
+    );
+    expect(complete([['answer', 'Done.']])).not.toHaveProperty(
+      'finalMessageStart',
+    );
+  });
+
   test.each([
     [
       'commandExecution',

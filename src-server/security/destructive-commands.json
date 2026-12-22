@@ -1,0 +1,602 @@
+{
+  "version": 1,
+  "wipe": {
+    "programs": {
+      "rm": {
+        "id": "wipe-rm",
+        "recursiveShort": ["r", "R"],
+        "recursiveLong": "--recursive"
+      },
+      "find": {
+        "id": "wipe-find",
+        "deleteActions": ["-delete"],
+        "execActions": ["-exec", "-execdir", "-ok", "-okdir"],
+        "neutralFlags": [
+          "-xdev",
+          "-mount",
+          "-depth",
+          "-d",
+          "-print",
+          "-print0",
+          "-true"
+        ],
+        "neutralOptions": ["-maxdepth", "-mindepth"],
+        "matchAllTests": {
+          "-name": ["*"],
+          "-iname": ["*"],
+          "-path": ["*"],
+          "-ipath": ["*"],
+          "-wholename": ["*"],
+          "-regex": [".*"]
+        },
+        "fileTypes": ["f", "d"]
+      }
+    },
+    "why": "deletes the whole filesystem root or home folder"
+  },
+  "cloud": {
+    "why": "deletes cloud resources that cannot be restored",
+    "clis": {
+      "aws": {
+        "valueOptions": [
+          "--region",
+          "--profile",
+          "--output",
+          "--endpoint-url",
+          "--query",
+          "--cli-read-timeout",
+          "--cli-connect-timeout",
+          "--color",
+          "--ca-bundle",
+          "--cli-binary-format"
+        ],
+        "harmlessWith": [
+          "--dry-run",
+          "--dryrun",
+          "--help",
+          "--generate-cli-skeleton"
+        ],
+        "helpWord": "help"
+      },
+      "az": {
+        "valueOptions": ["--subscription", "--output", "-o", "--query"],
+        "harmlessWith": ["--help", "-h"]
+      },
+      "gcloud": {
+        "valueOptions": [
+          "--project",
+          "--account",
+          "--configuration",
+          "--format",
+          "--verbosity",
+          "--impersonate-service-account",
+          "--billing-project",
+          "--flags-file"
+        ],
+        "skipWords": ["alpha", "beta", "preview"],
+        "harmlessWith": ["--help", "-h"]
+      },
+      "gsutil": {
+        "valueOptions": ["-o", "-u", "-h", "-i"],
+        "harmlessWith": ["--help"]
+      },
+      "bq": {
+        "valueOptions": [
+          "--project_id",
+          "--location",
+          "--dataset_id",
+          "--format"
+        ],
+        "harmlessWith": ["--help", "--dry_run"]
+      },
+      "terraform": {
+        "valueOptions": [],
+        "harmlessWith": ["-help", "--help", "-h"]
+      },
+      "tofu": {
+        "valueOptions": [],
+        "harmlessWith": ["-help", "--help", "-h"]
+      },
+      "pulumi": {
+        "valueOptions": [
+          "--cwd",
+          "-C",
+          "--stack",
+          "-s",
+          "--color",
+          "--config-file",
+          "--tracing",
+          "--profiling",
+          "--memprofilerate",
+          "-v",
+          "--verbose"
+        ],
+        "harmlessWith": ["--help", "-h"]
+      },
+      "terragrunt": {
+        "valueOptions": [
+          "--working-dir",
+          "--terragrunt-working-dir",
+          "--config",
+          "--terragrunt-config"
+        ],
+        "harmlessWith": ["-help", "--help", "-h"]
+      }
+    },
+    "rules": [
+      {
+        "id": "aws-s3-bucket",
+        "cli": "aws",
+        "command": ["s3"],
+        "verbs": ["rb"]
+      },
+      {
+        "id": "aws-s3-recursive",
+        "cli": "aws",
+        "command": ["s3"],
+        "verbs": ["rm"],
+        "onlyWith": ["--recursive"]
+      },
+      {
+        "id": "aws-s3api",
+        "cli": "aws",
+        "command": ["s3api"],
+        "verbs": ["delete-bucket", "delete-object", "delete-objects"]
+      },
+      {
+        "id": "aws-ec2",
+        "cli": "aws",
+        "command": ["ec2"],
+        "verbs": [
+          "terminate-instances",
+          "delete-volume",
+          "delete-snapshot",
+          "deregister-image",
+          "delete-vpc",
+          "delete-key-pair"
+        ]
+      },
+      {
+        "id": "aws-rds",
+        "cli": "aws",
+        "command": ["rds"],
+        "verbs": [
+          "delete-db-instance",
+          "delete-db-cluster",
+          "delete-db-snapshot",
+          "delete-db-cluster-snapshot",
+          "delete-global-cluster"
+        ]
+      },
+      {
+        "id": "aws-dynamodb",
+        "cli": "aws",
+        "command": ["dynamodb"],
+        "verbs": ["delete-table", "delete-backup"]
+      },
+      {
+        "id": "aws-cloudformation",
+        "cli": "aws",
+        "command": ["cloudformation"],
+        "verbs": ["delete-stack", "delete-stack-set"]
+      },
+      {
+        "id": "aws-kms",
+        "cli": "aws",
+        "command": ["kms"],
+        "verbs": ["schedule-key-deletion", "delete-imported-key-material"]
+      },
+      {
+        "id": "aws-secretsmanager",
+        "cli": "aws",
+        "command": ["secretsmanager"],
+        "verbs": ["delete-secret"]
+      },
+      {
+        "id": "aws-eks",
+        "cli": "aws",
+        "command": ["eks"],
+        "verbs": ["delete-cluster", "delete-nodegroup"]
+      },
+      {
+        "id": "aws-ecs",
+        "cli": "aws",
+        "command": ["ecs"],
+        "verbs": ["delete-cluster", "delete-service"]
+      },
+      {
+        "id": "aws-ecr",
+        "cli": "aws",
+        "command": ["ecr"],
+        "verbs": ["delete-repository", "batch-delete-image"]
+      },
+      {
+        "id": "aws-lambda",
+        "cli": "aws",
+        "command": ["lambda"],
+        "verbs": ["delete-function"]
+      },
+      {
+        "id": "aws-route53",
+        "cli": "aws",
+        "command": ["route53"],
+        "verbs": ["delete-hosted-zone"]
+      },
+      {
+        "id": "aws-iam",
+        "cli": "aws",
+        "command": ["iam"],
+        "verbs": ["delete-user", "delete-role", "delete-access-key"]
+      },
+      {
+        "id": "aws-logs",
+        "cli": "aws",
+        "command": ["logs"],
+        "verbs": ["delete-log-group", "delete-log-stream"]
+      },
+      {
+        "id": "aws-efs",
+        "cli": "aws",
+        "command": ["efs"],
+        "verbs": ["delete-file-system"]
+      },
+      {
+        "id": "aws-elasticache",
+        "cli": "aws",
+        "command": ["elasticache"],
+        "verbs": [
+          "delete-cache-cluster",
+          "delete-replication-group",
+          "delete-snapshot"
+        ]
+      },
+      {
+        "id": "aws-redshift",
+        "cli": "aws",
+        "command": ["redshift"],
+        "verbs": ["delete-cluster", "delete-cluster-snapshot"]
+      },
+      {
+        "id": "aws-opensearch",
+        "cli": "aws",
+        "command": ["opensearch"],
+        "verbs": ["delete-domain"]
+      },
+      {
+        "id": "aws-cognito",
+        "cli": "aws",
+        "command": ["cognito-idp"],
+        "verbs": ["delete-user-pool"]
+      },
+      {
+        "id": "aws-backup",
+        "cli": "aws",
+        "command": ["backup"],
+        "verbs": ["delete-recovery-point", "delete-backup-vault"]
+      },
+      {
+        "id": "aws-organizations",
+        "cli": "aws",
+        "command": ["organizations"],
+        "verbs": ["close-account", "delete-organization"]
+      },
+      {
+        "id": "az-group",
+        "cli": "az",
+        "command": ["group"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "az-vm",
+        "cli": "az",
+        "command": ["vm"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "az-disk",
+        "cli": "az",
+        "command": ["disk"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "az-snapshot",
+        "cli": "az",
+        "command": ["snapshot"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "az-storage-account",
+        "cli": "az",
+        "command": ["storage", "account"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "az-storage-container",
+        "cli": "az",
+        "command": ["storage", "container"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "az-storage-blob",
+        "cli": "az",
+        "command": ["storage", "blob"],
+        "verbs": ["delete", "delete-batch"]
+      },
+      {
+        "id": "az-sql-server",
+        "cli": "az",
+        "command": ["sql", "server"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "az-sql-db",
+        "cli": "az",
+        "command": ["sql", "db"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "az-postgres",
+        "cli": "az",
+        "command": ["postgres", "flexible-server"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "az-cosmosdb",
+        "cli": "az",
+        "command": ["cosmosdb"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "az-keyvault",
+        "cli": "az",
+        "command": ["keyvault"],
+        "verbs": ["delete", "purge"]
+      },
+      {
+        "id": "az-keyvault-secret",
+        "cli": "az",
+        "command": ["keyvault", "secret"],
+        "verbs": ["delete", "purge"]
+      },
+      {
+        "id": "az-keyvault-key",
+        "cli": "az",
+        "command": ["keyvault", "key"],
+        "verbs": ["delete", "purge"]
+      },
+      {
+        "id": "az-aks",
+        "cli": "az",
+        "command": ["aks"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "az-acr",
+        "cli": "az",
+        "command": ["acr"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "az-webapp",
+        "cli": "az",
+        "command": ["webapp"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "gcloud-projects",
+        "cli": "gcloud",
+        "command": ["projects"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "gcloud-compute-instances",
+        "cli": "gcloud",
+        "command": ["compute", "instances"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "gcloud-compute-disks",
+        "cli": "gcloud",
+        "command": ["compute", "disks"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "gcloud-compute-snapshots",
+        "cli": "gcloud",
+        "command": ["compute", "snapshots"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "gcloud-compute-images",
+        "cli": "gcloud",
+        "command": ["compute", "images"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "gcloud-sql-instances",
+        "cli": "gcloud",
+        "command": ["sql", "instances"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "gcloud-sql-databases",
+        "cli": "gcloud",
+        "command": ["sql", "databases"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "gcloud-sql-backups",
+        "cli": "gcloud",
+        "command": ["sql", "backups"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "gcloud-container-clusters",
+        "cli": "gcloud",
+        "command": ["container", "clusters"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "gcloud-storage",
+        "cli": "gcloud",
+        "command": ["storage"],
+        "verbs": ["rm"]
+      },
+      {
+        "id": "gcloud-storage-buckets",
+        "cli": "gcloud",
+        "command": ["storage", "buckets"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "gcloud-storage-objects",
+        "cli": "gcloud",
+        "command": ["storage", "objects"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "gcloud-spanner-instances",
+        "cli": "gcloud",
+        "command": ["spanner", "instances"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "gcloud-spanner-databases",
+        "cli": "gcloud",
+        "command": ["spanner", "databases"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "gcloud-firestore",
+        "cli": "gcloud",
+        "command": ["firestore", "databases"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "gcloud-bigtable",
+        "cli": "gcloud",
+        "command": ["bigtable", "instances"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "gcloud-kms",
+        "cli": "gcloud",
+        "command": ["kms", "keys", "versions"],
+        "verbs": ["destroy"]
+      },
+      {
+        "id": "gcloud-secrets",
+        "cli": "gcloud",
+        "command": ["secrets"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "gcloud-run",
+        "cli": "gcloud",
+        "command": ["run", "services"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "gcloud-functions",
+        "cli": "gcloud",
+        "command": ["functions"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "gcloud-dns",
+        "cli": "gcloud",
+        "command": ["dns", "managed-zones"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "gcloud-service-accounts",
+        "cli": "gcloud",
+        "command": ["iam", "service-accounts"],
+        "verbs": ["delete"]
+      },
+      {
+        "id": "gsutil",
+        "cli": "gsutil",
+        "command": [],
+        "verbs": ["rm", "rb"]
+      },
+      {
+        "id": "bq",
+        "cli": "bq",
+        "command": [],
+        "verbs": ["rm"]
+      },
+      {
+        "id": "terraform-destroy",
+        "cli": "terraform",
+        "command": [],
+        "verbs": ["destroy"]
+      },
+      {
+        "id": "terraform-apply-destroy",
+        "cli": "terraform",
+        "command": [],
+        "verbs": ["apply"],
+        "onlyWith": ["-destroy", "--destroy"]
+      },
+      {
+        "id": "tofu-destroy",
+        "cli": "tofu",
+        "command": [],
+        "verbs": ["destroy"]
+      },
+      {
+        "id": "tofu-apply-destroy",
+        "cli": "tofu",
+        "command": [],
+        "verbs": ["apply"],
+        "onlyWith": ["-destroy", "--destroy"]
+      },
+      {
+        "id": "pulumi-destroy",
+        "cli": "pulumi",
+        "command": [],
+        "verbs": ["destroy", "down"]
+      },
+      {
+        "id": "terragrunt-destroy",
+        "cli": "terragrunt",
+        "command": [],
+        "verbs": ["destroy"]
+      },
+      {
+        "id": "terragrunt-run-destroy",
+        "cli": "terragrunt",
+        "command": ["run"],
+        "verbs": ["destroy"]
+      },
+      {
+        "id": "terragrunt-run-all-destroy",
+        "cli": "terragrunt",
+        "command": ["run-all"],
+        "verbs": ["destroy"]
+      },
+      {
+        "id": "terragrunt-apply-destroy",
+        "cli": "terragrunt",
+        "command": [],
+        "verbs": ["apply"],
+        "onlyWith": ["-destroy", "--destroy"]
+      },
+      {
+        "id": "terragrunt-run-apply-destroy",
+        "cli": "terragrunt",
+        "command": ["run"],
+        "verbs": ["apply"],
+        "onlyWith": ["-destroy", "--destroy"]
+      },
+      {
+        "id": "terragrunt-run-all-apply-destroy",
+        "cli": "terragrunt",
+        "command": ["run-all"],
+        "verbs": ["apply"],
+        "onlyWith": ["-destroy", "--destroy"]
+      }
+    ]
+  }
+}

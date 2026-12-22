@@ -187,6 +187,19 @@ function codexInterruptedTurnIsTerminal(
  * notification for the same session behind it, so the tool's terminal is
  * never published after the turn that contains it.
  */
+/** A turn that ended writes no more: drops what was kept to assemble it. */
+export function retireCodexTurnOutput(
+  record: CodexSessionRecord,
+  turnId: string,
+): void {
+  record.turnOutput.delete(turnId);
+  record.turnOutputItemId?.delete(turnId);
+  record.turnFinalMessageStart?.delete(turnId);
+  if (record.openAgentMessage?.turnId === turnId)
+    record.openAgentMessage = undefined;
+  if (record.retriedTurn?.turnId === turnId) record.retriedTurn = undefined;
+}
+
 export function handleCodexNotification(
   options: HandleCodexNotificationOptions,
 ): Promise<void> | undefined {
@@ -267,31 +280,7 @@ export function handleCodexNotification(
         codexInterruptedTurnIsTerminal(record, turnId)
       )
         return;
-      const priorOutput = record.turnOutput.get(turnId) ?? '';
-      record.turnOutputItemId ??= new Map();
-      // A new agent message after text from an earlier one opens a new
-      // paragraph. The break rides IN the delta, so the live fold, the
-      // durable replay, and `outputText` below all see the same bytes — the
-      // terminal's prefix reconciliation compares them verbatim.
-      const separator =
-        priorOutput.length > 0 &&
-        record.turnOutputItemId.get(turnId) !== itemId &&
-        !/\n\n$/.test(priorOutput)
-          ? '\n\n'
-          : '';
-      record.turnOutputItemId.set(turnId, itemId);
-      const text = `${separator}${delta}`;
-      record.turnOutput.set(turnId, `${priorOutput}${text}`);
-      publish({
-        eventId: crypto.randomUUID(),
-        provider: 'codex',
-        threadId: record.externalThreadId,
-        createdAt: nowIso(),
-        method: 'content.text-delta',
-        turnId,
-        itemId,
-        delta: text,
-      });
+      writeCodexText(record, turnId, itemId, delta, nowIso, publish);
       return;
     }
     case 'item/reasoning/textDelta': {
@@ -405,6 +394,7 @@ export function handleCodexNotification(
       return;
     }
     case 'item/started': {
+      observeCodexItemAfterRetry(record, notification.params);
       handleCodexItemStarted(record, notification.params, nowIso, publish);
       return;
     }
@@ -466,6 +456,8 @@ export function handleCodexNotification(
           (!alreadyTerminal || record.terminalPublishedForTurnId === turnId));
       if (alreadyTerminal && !ownsSettlement) return;
       const outputText = record.turnOutput.get(turnId);
+      const finalMessageStart = record.turnFinalMessageStart?.get(turnId);
+      retireCodexTurnOutput(record, turnId);
       if (active) {
         if (record.activeTurnStartedAt) {
           adapterTurnDuration.record(Date.now() - record.activeTurnStartedAt, {
@@ -549,6 +541,7 @@ export function handleCodexNotification(
         turnId,
         finishReason: mapTurnFinishReason(turn.status),
         outputText,
+        ...(finalMessageStart ? { finalMessageStart } : {}),
       });
       providerOps.add(1, {
         operation: 'adapter-turn-complete',
@@ -596,6 +589,10 @@ export function handleCodexNotification(
       if (errorTurnId && codexInterruptedTurnIsTerminal(record, errorTurnId))
         return;
       const willRetry = Boolean(notification.params.willRetry);
+      if (willRetry && errorTurnId)
+        record.retriedTurn = { turnId: errorTurnId, written: new Set() };
+      if (willRetry && record.openAgentMessage?.turnId === errorTurnId)
+        record.openAgentMessage.abandoned = true;
       // archive#3451 finding B2: when `willRetry` is falsy this event IS a
       // genuine terminal for the turn it names — every consumer downstream
       // (the lifecycle fold, the stall watchdog, the trackEngineTurn
@@ -611,6 +608,7 @@ export function handleCodexNotification(
       if (errorTurnId && !willRetry) {
         options.onBoundCallEnd?.(errorTurnId);
         markCodexTurnTerminal(record, errorTurnId);
+        retireCodexTurnOutput(record, errorTurnId);
       }
       // #3157: the same usage-limit facts the turn's failed `turn/completed`
       // carries, so both terminals arm one recovery and hold the queue.
@@ -746,6 +744,119 @@ function codexMcpServerStatus(
   };
 }
 
+/** Adds assistant text to the turn: its output so far and its next delta. */
+function writeCodexText(
+  record: CodexSessionRecord,
+  turnId: string,
+  itemId: string,
+  delta: string,
+  nowIso: () => string,
+  publish: (event: CanonicalRuntimeEvent) => void,
+): void {
+  const open = record.openAgentMessage;
+  if (open?.itemId !== itemId || open.restarted)
+    discardAbandonedCodexText(record, turnId, nowIso, publish);
+  // The same item writing on was not abandoned after all.
+  else delete open.abandoned;
+  const priorOutput = record.turnOutput.get(turnId) ?? '';
+  if (record.openAgentMessage?.itemId !== itemId)
+    record.openAgentMessage = { turnId, itemId, start: priorOutput.length };
+  record.turnOutputItemId ??= new Map();
+  // A new agent message after text from an earlier one opens a new
+  // paragraph. The break rides IN the delta, so the live fold, the
+  // durable replay, and `outputText` below all see the same bytes — the
+  // terminal's prefix reconciliation compares them verbatim.
+  const separator =
+    priorOutput.length > 0 &&
+    record.turnOutputItemId.get(turnId) !== itemId &&
+    !/\n\n$/.test(priorOutput)
+      ? '\n\n'
+      : '';
+  if (
+    priorOutput.length > 0 &&
+    record.turnOutputItemId.get(turnId) !== itemId
+  ) {
+    record.turnFinalMessageStart ??= new Map();
+    record.turnFinalMessageStart.set(
+      turnId,
+      priorOutput.length + separator.length,
+    );
+  }
+  record.turnOutputItemId.set(turnId, itemId);
+  if (record.retriedTurn?.turnId === turnId)
+    record.retriedTurn.written.add(itemId);
+  const text = `${separator}${delta}`;
+  if (
+    record.openAgentMessage &&
+    record.openAgentMessage.textStart === undefined
+  )
+    record.openAgentMessage.textStart = priorOutput.length + separator.length;
+  record.turnOutput.set(turnId, `${priorOutput}${text}`);
+  publish({
+    eventId: crypto.randomUUID(),
+    provider: 'codex',
+    threadId: record.externalThreadId,
+    createdAt: nowIso(),
+    method: 'content.text-delta',
+    turnId,
+    itemId,
+    delta: text,
+  });
+}
+
+/** #6860: takes back a half-written message that its retry is replacing. */
+function discardAbandonedCodexText(
+  record: CodexSessionRecord,
+  turnId: string,
+  nowIso: () => string,
+  publish: (event: CanonicalRuntimeEvent) => void,
+): void {
+  const open = record.openAgentMessage;
+  if (!open?.abandoned || open.turnId !== turnId) return;
+  record.openAgentMessage = undefined;
+  const output = record.turnOutput.get(turnId) ?? '';
+  if (output.length <= open.start) return;
+  record.turnOutput.set(turnId, output.slice(0, open.start));
+  // Whatever is written next opens its own paragraph, a reused id included.
+  record.turnOutputItemId?.delete(turnId);
+  record.turnFinalMessageStart?.delete(turnId);
+  publish({
+    eventId: crypto.randomUUID(),
+    provider: 'codex',
+    threadId: record.externalThreadId,
+    createdAt: nowIso(),
+    method: 'content.text-discarded',
+    turnId,
+    itemId: open.itemId,
+  });
+}
+
+/**
+ * #6860: what a retried turn starts next. Only text replaces the abandoned
+ * text, so no start takes it back: a tool, a compaction or an item this build
+ * does not know may be all the retry ever does. A steer sent while Codex
+ * reconnects changes nothing either.
+ */
+function observeCodexItemAfterRetry(
+  record: CodexSessionRecord,
+  params: unknown,
+): void {
+  if (!record.openAgentMessage || !isRecord(params) || !isRecord(params.item))
+    return;
+  const turnId = extractString(params.turnId);
+  const type = extractString(params.item.type);
+  if (!turnId || !type) return;
+  const open = record.openAgentMessage;
+  if (type === 'userMessage') {
+    if (!open.abandoned) record.openAgentMessage = undefined;
+  } else if (
+    type === 'agentMessage' &&
+    open.abandoned &&
+    open.itemId === extractString(params.item.id)
+  )
+    open.restarted = true;
+}
+
 function handleCodexItemStarted(
   record: CodexSessionRecord,
   params: unknown,
@@ -799,6 +910,49 @@ function handleCodexItemCompleted(
   const itemId = extractString(params.item.id);
   if (!turnId || !itemId) return;
   if (params.item.type === 'dynamicToolCall') onBoundCallEnd?.(turnId, itemId);
+  // A retry can deliver its message whole, with no deltas.
+  const text = extractString(params.item.text);
+  const open = record.openAgentMessage;
+  if (
+    params.item.type === 'agentMessage' &&
+    text &&
+    record.retriedTurn?.turnId === turnId &&
+    !record.retriedTurn.written.has(itemId) &&
+    // Streamed before the drop and completed after it: already written.
+    (open?.itemId !== itemId || open.restarted) &&
+    !codexInterruptedTurnIsTerminal(record, turnId)
+  )
+    writeCodexText(record, turnId, itemId, text, nowIso, publish);
+  else if (
+    params.item.type === 'agentMessage' &&
+    text &&
+    record.retriedTurn?.turnId === turnId &&
+    open?.itemId === itemId &&
+    open.textStart !== undefined &&
+    !codexInterruptedTurnIsTerminal(record, turnId)
+  ) {
+    // The rest of a message whose last deltas were lost with the stream.
+    const received = (record.turnOutput.get(turnId) ?? '').slice(
+      open.textStart,
+    );
+    if (!text.startsWith(received)) {
+      // The retry worded it differently: the completed text is the message.
+      open.abandoned = true;
+      discardAbandonedCodexText(record, turnId, nowIso, publish);
+      writeCodexText(record, turnId, itemId, text, nowIso, publish);
+    } else if (text.length > received.length)
+      writeCodexText(
+        record,
+        turnId,
+        itemId,
+        text.slice(received.length),
+        nowIso,
+        publish,
+      );
+  }
+  // A completed message is part of the reply, whatever happens next.
+  if (record.openAgentMessage?.itemId === itemId)
+    record.openAgentMessage = undefined;
   // #2458: a subagent item is child work, never a tool call.
   if (
     observeCodexSubagentItem(

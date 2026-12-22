@@ -77,6 +77,8 @@ export type JsonRpcId = string | number;
 export interface PendingApprovalRequest {
   openedEventId?: string;
   allOffered?: boolean;
+  /** Answered for this call only; no session grant is kept. */
+  singleCall?: true;
   blocking?: boolean;
   rpcRequestId: JsonRpcId;
   method: string;
@@ -217,6 +219,29 @@ export interface CodexSessionRecord extends CodexUsageLimitState {
    * fixtures stay valid; created on first use.
    */
   turnOutputItemId?: Map<string, string>;
+  /** #6856: `turnId → index` where that last agent message starts. */
+  turnFinalMessageStart?: Map<string, number>;
+  /**
+   * #6860: the agent message streaming now, and where it starts in its turn's
+   * output (its paragraph break included). `abandoned` once Codex says it
+   * lost the stream and will retry: Codex never completes that message, and
+   * the next attempt writes the reply again, usually under another item id.
+   */
+  /**
+   * #6860: the turn Codex last retried and the messages it has streamed since.
+   * A message it completes without streaming exists only in its completion.
+   */
+  retriedTurn?: { turnId: string; written: Set<string> };
+  openAgentMessage?: {
+    turnId: string;
+    itemId: string;
+    start: number;
+    /** Where its own text starts, after that paragraph break. */
+    textStart?: number;
+    abandoned?: true;
+    /** The retry opened this same item id again: its next text is new. */
+    restarted?: true;
+  };
   toolNames: Map<string, string>;
   /**
    * `itemId → { toolName, turnId }` for tool items whose `tool.started` has

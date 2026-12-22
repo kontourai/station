@@ -94,6 +94,37 @@ function request(id: string): PendingApprovalRequest {
 }
 
 describe('the conversation approval sheet', () => {
+  test('#6861: Allow all never answers for a project’s Claude settings file', async () => {
+    const file: PendingApprovalRequest = {
+      ...request('file'),
+      toolName: 'Claude settings file',
+      args: { file: '/repo/.claude/settings.json' },
+    };
+    const calls = [request('one'), request('two')];
+    const approve = vi.fn<
+      React.ComponentProps<typeof ApprovalSheetProvider>['onApprove']
+    >(async () => 'answered' as const);
+    render(
+      <ApprovalSheetProvider
+        requests={[file, ...calls]}
+        onApprove={approve}
+        reviewInPlace
+      >
+        <ToolCallDisplay
+          toolCall={calls[0]!}
+          onApprove={(choice) => approve(calls[0]!, choice)}
+        />
+      </ApprovalSheetProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /Review all/ }));
+    const sheet = within(await screen.findByRole('dialog'));
+    fireEvent.click(sheet.getByRole('button', { name: 'Allow all 2 once' }));
+    await waitFor(() => expect(approve).toHaveBeenCalledTimes(2));
+    expect(approve.mock.calls.map(([answered]) => answered.approvalId)).toEqual(
+      ['one', 'two'],
+    );
+  });
+
   test.each([
     ['Deny', 'deny'],
     ['Allow once', 'once'],

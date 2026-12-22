@@ -20,6 +20,7 @@ import {
   CredentialProfileEnvironmentError,
   type ResolvedAppHome,
 } from '../app-home/app-home-profiles.js';
+import { withoutAmbientClaudeLogin } from '../auth/claude-auth.js';
 import {
   CONFINED_CLAUDE_CREDENTIAL_SETUP,
   confinedClaudeCredentialCheck,
@@ -58,9 +59,9 @@ export async function claudeConfinedCredentialPreflight(
       appliesTo: APPLIES_TO,
     };
   }
-  let appHomeEnv: Record<string, string> | undefined;
+  let appHome: ResolvedAppHome | undefined;
   try {
-    appHomeEnv = (await input.appHomeEnv())?.env;
+    appHome = await input.appHomeEnv();
   } catch (error) {
     // As `resolveAppHomeEnv` without a profile reference: only a profile
     // environment failure stops the start; anything else continues with
@@ -72,11 +73,18 @@ export async function claudeConfinedCredentialPreflight(
           "The Claude connection's credential profile could not be prepared, so a start fails before confinement is decided.",
         appliesTo: APPLIES_TO,
       };
-    appHomeEnv = undefined;
+    appHome = undefined;
   }
+  const appHomeEnv = appHome?.env;
+  const baseEnv = await input.baseEnv();
   const { credential } = confinedClaudeCredentialCheck({
     appHomeEnv,
-    env: { ...(await input.baseEnv()), ...connectionEnv, ...appHomeEnv },
+    env: {
+      // As a start on a saved account: the ambient login is not its own.
+      ...(appHome?.profileRef ? withoutAmbientClaudeLogin(baseEnv) : baseEnv),
+      ...connectionEnv,
+      ...appHomeEnv,
+    },
     stationHome: input.stationHome,
   });
   return credential.available

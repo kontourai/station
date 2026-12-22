@@ -63,6 +63,32 @@ p.automation-page__muted {
   white-space: pre-wrap;
 }
 
+.automation-page__check {
+  margin: var(--k-space-2) 0 var(--k-space-4);
+}
+
+/* Each warning keeps its own step beside it, and below it when narrow. */
+.automation-page__warnings {
+  display: grid;
+  gap: var(--k-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.automation-page__warnings li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2) var(--k-space-4);
+}
+
+.automation-page__warnings span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* ── Runs ── */
 
 .automation-page__strip {

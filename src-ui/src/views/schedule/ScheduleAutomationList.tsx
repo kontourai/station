@@ -29,7 +29,9 @@ import {
   nextRunText,
   outcomesSummary,
 } from './automationRow';
+import type { AutomationWarning } from './automationWarnings';
 import './automations-list.css';
+import { useAutomationWarnings } from './useAutomationWarnings';
 import { useRunNow } from './useRunNow';
 import { useScrollIntoViewWhenSettled } from './useScrollIntoViewWhenSettled';
 
@@ -37,6 +39,7 @@ const OUTCOME_LABELS: Record<SchedulerRunOutcome, string> = {
   worked: 'Worked',
   failed: 'Failed',
   skipped: 'Skipped',
+  'nothing-to-do': 'Nothing to do',
   unknown: 'Unknown',
 };
 
@@ -97,13 +100,17 @@ function OutcomeStrip({ job }: { job: SchedulerJob }) {
   return <OutcomeCells outcomes={outcomes} label={summary} />;
 }
 
-/** The legend for every strip on the page; Unknown only when one is shown. */
+/** The legend for every strip on the page; rarer outcomes only when shown. */
 export function OutcomeLegend({ jobs }: { jobs: readonly SchedulerJob[] }) {
   const shown = new Set(
     jobs.flatMap((job) => job.recentOutcomes?.outcomes ?? []),
   );
-  const entries = (['worked', 'failed', 'skipped', 'unknown'] as const).filter(
-    (outcome) => outcome !== 'unknown' || shown.has(outcome),
+  const entries = (
+    ['worked', 'failed', 'skipped', 'nothing-to-do', 'unknown'] as const
+  ).filter(
+    (outcome) =>
+      (outcome !== 'unknown' && outcome !== 'nothing-to-do') ||
+      shown.has(outcome),
   );
   return (
     <ul className="automations-legend" aria-label="Run outcomes">
@@ -172,6 +179,7 @@ export function ScheduleAutomationList({
   now?: number;
 }) {
   const readerZone = browserTimeZone();
+  const warningsFor = useAutomationWarnings();
   const justCreated = useJustCreated();
   const isCreated = (job: SchedulerJob) =>
     justCreated?.provider === job.provider && justCreated.name === job.name;
@@ -189,6 +197,7 @@ export function ScheduleAutomationList({
           job={job}
           jobs={jobs}
           agents={agents}
+          warnings={hasFinished(job, now) ? [] : warningsFor(job, agents)}
           projectName={projectName}
           onOpen={onOpen}
           running={isRunning(job.name)}
@@ -216,6 +225,7 @@ function AutomationRow({
   job,
   jobs,
   agents,
+  warnings,
   projectName,
   onOpen,
   running,
@@ -229,6 +239,8 @@ function AutomationRow({
   job: SchedulerJob;
   jobs: readonly SchedulerJob[];
   agents: readonly AgentData[];
+  /** What would stop its next run working; its page has the fixes. */
+  warnings: readonly AutomationWarning[];
   projectName: (id: string) => string | undefined;
   onOpen: (job: SchedulerJob) => void;
   running: boolean;
@@ -287,6 +299,14 @@ function AutomationRow({
           {flag && (
             <span className="automations-row__flag">
               <WarningGlyph /> {flag}
+            </span>
+          )}
+          {warnings.length > 0 && (
+            <span className="automations-row__flag">
+              <WarningGlyph />{' '}
+              {warnings.length === 1
+                ? warnings[0]!.words
+                : `${warnings.length} things to fix before it runs`}
             </span>
           )}
           {missed > 0 && (

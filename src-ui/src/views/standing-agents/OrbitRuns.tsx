@@ -22,7 +22,9 @@ const outcomes: Record<AutomationRun['outcome'], string> = {
   failed: 'Failed',
   unknown: 'Outcome unknown',
   skipped: 'Skipped',
+  'nothing-to-do': 'Nothing to do',
   running: 'Running',
+  waiting: 'Waiting',
 };
 const labels: Record<OrbitRunTrigger, string> = {
   manual: 'Manual',

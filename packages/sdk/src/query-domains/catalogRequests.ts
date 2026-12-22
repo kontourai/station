@@ -9,7 +9,12 @@ import {
   readPluginLifecycleResponse,
 } from '@kontourai/station-contracts/plugin';
 import { _getApiBase } from '../api';
-import type { RegistryCatalogTab } from './catalog';
+import { unlessDeadline } from '../client/request-deadline';
+import type {
+  IntegrationInventory,
+  IntegrationViewModel,
+  RegistryCatalogTab,
+} from './catalog';
 
 type CatalogResponse<T> = {
   success: boolean;
@@ -126,6 +131,34 @@ export async function requestIntegration<T>(
     init,
   );
   return (await readEnvelopeOrThrow<T>(response)) as T;
+}
+
+export async function fetchIntegrationInventory(): Promise<IntegrationInventory> {
+  const apiBase = await _getApiBase();
+  const response = await authenticatedFetch(`${apiBase}/integrations`);
+  const copy = response.clone();
+  const servers = (await readEnvelopeOrThrow<IntegrationViewModel[]>(
+    response,
+  )) as IntegrationViewModel[];
+  const envelope = (await copy.json().catch(unlessDeadline(() => null))) as {
+    inventory?: unknown;
+  } | null;
+  const gaps = envelope?.inventory as
+    | { unreadable?: unknown; complete?: unknown }
+    | undefined;
+  return {
+    servers,
+    ...(Array.isArray(gaps?.unreadable) && typeof gaps.complete === 'boolean'
+      ? {
+          gaps: {
+            unreadable: gaps.unreadable.filter(
+              (id): id is string => typeof id === 'string',
+            ),
+            complete: gaps.complete,
+          },
+        }
+      : {}),
+  };
 }
 
 export async function requestRegistryIntegrationAction({

@@ -25,6 +25,7 @@ import {
   DelegationResultDelivery,
   type DelegationResultDeliveryPorts,
   migrateDelegationResultSchema,
+  readRemoteDelegatedSettlement,
 } from '../delegation-result-delivery.js';
 
 type DelegationResultDeliveryPortsSteer =
@@ -1135,6 +1136,7 @@ describe('unconfirmed steer re-drive over the real steer receipt (#3158)', () =>
     steer: DelegationResultDeliveryPortsSteer,
     starts: string[],
     mayShareKnowledge?: DelegationResultDeliveryPorts['mayShareKnowledge'],
+    texts: string[] = [],
   ) {
     return new DelegationResultDelivery({
       store: world.eventStore.delegationResultStore(),
@@ -1148,9 +1150,20 @@ describe('unconfirmed steer re-drive over the real steer receipt (#3158)', () =>
           })),
       headSequence: (threadId) =>
         world.eventStore.readSessionInventoryHighWater(threadId),
-      turnEvents: (threadId, turnId, methods, limit) =>
+      turnEvents: (threadId, turnId, methods, limit, invocationId, keep) =>
+        // As `runtime-routes.ts`: a long reply is stored out of line.
         world.eventStore
-          .listTurnEventsByMethods(threadId, turnId, methods, limit)
+          .resolveEventContent(
+            world.eventStore.listTurnEventsByMethods(
+              threadId,
+              turnId,
+              methods,
+              limit,
+              invocationId,
+              0,
+              keep,
+            ),
+          )
           .map((stored) => ({
             ...(stored.turnId ? { turnId: stored.turnId } : {}),
             method: stored.method,
@@ -1167,8 +1180,9 @@ describe('unconfirmed steer re-drive over the real steer receipt (#3158)', () =>
       coordinatorBusy: () => false,
       sessionOwnerId: (threadId) =>
         world.service.sessionRecordedOwnerId(threadId),
-      start: async ({ clientTurnId }) => {
+      start: async ({ clientTurnId, text }) => {
         starts.push(clientTurnId);
+        texts.push(text);
         return {
           outcome: 'started',
           conversationId: 'parent',
@@ -1311,6 +1325,126 @@ describe('unconfirmed steer re-drive over the real steer receipt (#3158)', () =>
       delivery.stop();
       second.eventStore.close();
     }
+  });
+
+  test.each([
+    {
+      name: 'the final message of several',
+      fields: {
+        outputText: `${'progress '.repeat(2_000)}CONCLUSION`,
+        finalMessageStart: 'progress '.length * 2_000,
+      },
+      ends: '> CONCLUSION',
+      clipped: false,
+      omits: 'progress',
+    },
+    {
+      name: 'the end of one long message',
+      fields: { outputText: `OPENING ${'detail '.repeat(2_000)}CONCLUSION` },
+      ends: 'CONCLUSION',
+      clipped: true,
+      omits: 'OPENING',
+    },
+    {
+      name: 'the end of a long streamed output',
+      deltas: 2_100,
+      fields: {},
+      ends: '[2099]',
+      clipped: true,
+      omits: '[0]',
+    },
+    {
+      name: 'the final streamed message when the stored text was too large to keep',
+      note: 'progress ',
+      deltas: 3,
+      fields: {
+        outputText: { $stationContent: 1, unavailable: 'exceeds-ceiling' },
+        finalMessageStart: 9,
+      },
+      ends: '> [0][1][2]',
+      clipped: false,
+      omits: 'progress',
+    },
+    {
+      name: 'a short output whole',
+      fields: { outputText: 'All done.' },
+      ends: '> All done.',
+      clipped: false,
+      omits: 'earlier part',
+    },
+  ])(
+    '#6856 the parent receives $name',
+    async ({ fields, note, deltas = 0, ends, clipped, omits }) => {
+      const world = open(
+        join(makeTempDir('delegate-output-'), 'orchestration.sqlite'),
+      );
+      world.eventStore.delegationResultStore().arm({
+        childConversationId: 'child',
+        taskId: 'child',
+        parentConversationId: 'parent',
+        actor: { userId: 'human:local:owner', attribution: 'verified-bound' },
+      });
+      world.append(PARENT_THREAD, 'session.started', {
+        sessionId: PARENT_THREAD,
+        metadata: { userId: 'human:local:owner' },
+      });
+      world.append('child', 'turn.started', { turnId: 'child-turn' });
+      if (note)
+        world.append('child', 'content.text-delta', {
+          turnId: 'child-turn',
+          itemId: 'note',
+          delta: note,
+        });
+      for (let index = 0; index < deltas; index += 1)
+        world.append('child', 'content.text-delta', {
+          turnId: 'child-turn',
+          itemId: 'message',
+          delta: `[${index}]`,
+        });
+      world.append('child', 'turn.completed', {
+        turnId: 'child-turn',
+        ...fields,
+      });
+      const texts: string[] = [];
+      const delivery = coordinator(
+        world,
+        async () => ({ outcome: 'unsupported-engine' }),
+        [],
+        undefined,
+        texts,
+      );
+      try {
+        await delivery.reconcile();
+        await delivery.idle();
+        expect(texts).toHaveLength(1);
+        const text = texts[0]!;
+        expect(text.endsWith(ends)).toBe(true);
+        expect(text.includes('The end of its output follows')).toBe(clipped);
+        expect(text).not.toContain(omits);
+        expect(text.length).toBeLessThan(8_500);
+      } finally {
+        delivery.stop();
+        world.eventStore.close();
+      }
+    },
+  );
+
+  test('#6856 a settlement says which part is missing, and an older Station is not credited with sending the end', () => {
+    const wire = (settlement: Record<string, unknown>) =>
+      readRemoteDelegatedSettlement({
+        resultSettlement: {
+          eventId: 'e',
+          outcome: 'completed',
+          output: 'text',
+          outputIncomplete: true,
+          ...settlement,
+        },
+      });
+    expect(wire({ outputOmits: 'start' })).toMatchObject({
+      outputIncomplete: true,
+      outputOmits: 'start',
+    });
+    expect(wire({})).not.toHaveProperty('outputOmits');
   });
 
   async function steerLostThenRestart(options: {

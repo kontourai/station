@@ -1,0 +1,7 @@
+{
+  "revision": "c74db3047083b6a3f45e40d7aaf8df4a4f6e8932",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Checked that refused commands and approved workspace rules reach the audit log with the read preview off, against both writers. Only the changed text and its neighbours were re-read, not the whole page.","inputs":["docs/reference/cli.md"]}
+  ]
+}

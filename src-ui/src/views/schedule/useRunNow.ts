@@ -147,7 +147,14 @@ export function useRunNow(
           // again would only be refused again.
           error instanceof StationHttpError &&
             error.persisted === false &&
-            error.code === 'request_key_job_mismatch'
+            [
+              'request_key_job_mismatch',
+              // Who is asking, or a check script Station holds.
+              'command-not-granted',
+              'check_scripts_off',
+              'check_scripts_unsupported',
+              'check_script_review_required',
+            ].includes(error.code ?? '')
           ? { said: error.message, retryable: false }
           : undefined,
   });

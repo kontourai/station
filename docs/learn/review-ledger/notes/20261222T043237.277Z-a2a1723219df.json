@@ -1,0 +1,7 @@
+{
+  "revision": "d6ff411e63dda578e7ac849dc7d9a1f87cc2d640",
+
+  "notes": [
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"The Agent guide now says only the Station owner can allow a project's Claude settings file. Read the sentences on this page that rely on it; none is affected. The rest was not re-read.","inputs":["docs/guides/agent-configuration.md"]}
+  ]
+}

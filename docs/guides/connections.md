@@ -183,6 +183,11 @@ saved accounts and marks the account currently in use. Picking an account change
 what you view; it does not change the account used by runs. Existing account
 application controls remain under **Advanced**.
 
+A Claude run on a saved account ignores a `CLAUDE_CODE_OAUTH_TOKEN` that
+Station inherited from its own environment, because Claude would use that token
+instead of the account. A token set in the Claude connection's `env` still
+applies.
+
 Choose **Add account**, name it, and select **Sign in**. A signed-out default
 account of Claude or Codex has its own **Sign in** as well; a device without
 sign-in permission reads "Sign-in access is disabled for this device." for every
@@ -1411,7 +1416,7 @@ loads each `AGENTS.md` wherever it would load a `CLAUDE.md`, at the root and in 
 in the same way. It does not load an `AGENTS.md` twice when a `CLAUDE.md` imports it
 (`@AGENTS.md`) or links to it. Station reads no instruction file itself.
 
-Station sets the option only for the session, as a `--settings` value, and never writes your
+Station sets the option only for the session it starts, and never writes your
 settings. It leaves the option out when any settings file it can read already sets
 `instructionFiles`, or its older name `projectInstructions`, under
 `pluginConfigs["agents-md@builtin"].options`. It reads `settings.json` in the session's Claude

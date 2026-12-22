@@ -1,0 +1,37 @@
+{
+  "revision": "fdcc58eec130af5862490933434c4412d081e563",
+
+  "notes": [
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Review fixes for check scripts, tool server warnings and keep awake. Change here: part of those fixes, or added text about them. Searched every citing page for scheduler, host-command authority, tool-server listing and command-process claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Review fixes for check scripts, tool server warnings and keep awake. Change here: part of those fixes, or added text about them. Searched every citing page for scheduler, host-command authority, tool-server listing and command-process claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Review fixes for check scripts, tool server warnings and keep awake. Change here: part of those fixes, or added text about them. Searched every citing page for scheduler, host-command authority, tool-server listing and command-process claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/reference/session-api.md","note":"Review fixes for check scripts, tool server warnings and keep awake. Change here: part of those fixes, or added text about them. Searched every citing page for scheduler, host-command authority, tool-server listing and command-process claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/guides/self-configuring-agent.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Review fixes for check scripts, tool server warnings and keep awake. Change here: part of those fixes, or added text about them. Searched every citing page for scheduler, host-command authority, tool-server listing and command-process claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Review fixes for check scripts, tool server warnings and keep awake. Change here: part of those fixes, or added text about them. Searched every citing page for scheduler, host-command authority, tool-server listing and command-process claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Review fixes for check scripts, tool server warnings and keep awake. Change here: part of those fixes, or added text about them. Searched every citing page for scheduler, host-command authority, tool-server listing and command-process claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Review fixes for check scripts, tool server warnings and keep awake. Change here: part of those fixes, or added text about them. Searched every citing page for scheduler, host-command authority, tool-server listing and command-process claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Review fixes for check scripts, tool server warnings and keep awake. Change here: part of those fixes, or added text about them. Searched every citing page for scheduler, host-command authority, tool-server listing and command-process claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Review fixes for check scripts, tool server warnings and keep awake. Change here: part of those fixes, or added text about them. Searched every citing page for scheduler, host-command authority, tool-server listing and command-process claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Review fixes for check scripts, tool server warnings and keep awake. Change here: part of those fixes, or added text about them. Searched every citing page for scheduler, host-command authority, tool-server listing and command-process claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Review fixes for check scripts, tool server warnings and keep awake. Change here: part of those fixes, or added text about them. Searched every citing page for scheduler, host-command authority, tool-server listing and command-process claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/automations.md","note":"Review fixes for check scripts, tool server warnings and keep awake. Change here: part of those fixes, or added text about them. Searched every citing page for scheduler, host-command authority, tool-server listing and command-process claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Review fixes for check scripts, tool server warnings and keep awake. Change here: part of those fixes, or added text about them. Searched every citing page for scheduler, host-command authority, tool-server listing and command-process claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Review fixes for check scripts, tool server warnings and keep awake. Change here: part of those fixes, or added text about them. Searched every citing page for scheduler, host-command authority, tool-server listing and command-process claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Review fixes for check scripts, tool server warnings and keep awake. Change here: part of those fixes, or added text about them. Searched every citing page for scheduler, host-command authority, tool-server listing and command-process claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/user/settings.md"]}
+  ]
+}

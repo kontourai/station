@@ -1,0 +1,35 @@
+{
+  "revision": "70d573f51bdd1e4b1529355262bd6f9a4ab59640",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Two approval fixes: a hook's changed call is judged per mode, and a grant for everything no longer covers one the Agent must ask about. Searched the page for claims about changed calls, grants and modes; only tool-policy-delivery has them, and it is updated. The rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Two approval fixes: a hook's changed call is judged per mode, and a grant for everything no longer covers one the Agent must ask about. Searched the page for claims about changed calls, grants and modes; only tool-policy-delivery has them, and it is updated. The rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Two approval fixes: a hook's changed call is judged per mode, and a grant for everything no longer covers one the Agent must ask about. Searched the page for claims about changed calls, grants and modes; only tool-policy-delivery has them, and it is updated. The rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Two approval fixes: a hook's changed call is judged per mode, and a grant for everything no longer covers one the Agent must ask about. Searched the page for claims about changed calls, grants and modes; only tool-policy-delivery has them, and it is updated. The rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Two approval fixes: a hook's changed call is judged per mode, and a grant for everything no longer covers one the Agent must ask about. Searched the page for claims about changed calls, grants and modes; only tool-policy-delivery has them, and it is updated. The rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Two approval fixes: a hook's changed call is judged per mode, and a grant for everything no longer covers one the Agent must ask about. Searched the page for claims about changed calls, grants and modes; only tool-policy-delivery has them, and it is updated. The rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Two approval fixes: a hook's changed call is judged per mode, and a grant for everything no longer covers one the Agent must ask about. Searched the page for claims about changed calls, grants and modes; only tool-policy-delivery has them, and it is updated. The rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Two approval fixes: a hook's changed call is judged per mode, and a grant for everything no longer covers one the Agent must ask about. Searched the page for claims about changed calls, grants and modes; only tool-policy-delivery has them, and it is updated. The rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Two approval fixes: a hook's changed call is judged per mode, and a grant for everything no longer covers one the Agent must ask about. Searched the page for claims about changed calls, grants and modes; only tool-policy-delivery has them, and it is updated. The rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Two approval fixes: a hook's changed call is judged per mode, and a grant for everything no longer covers one the Agent must ask about. Searched the page for claims about changed calls, grants and modes; only tool-policy-delivery has them, and it is updated. The rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Two approval fixes: a hook's changed call is judged per mode, and a grant for everything no longer covers one the Agent must ask about. Searched the page for claims about changed calls, grants and modes; only tool-policy-delivery has them, and it is updated. The rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Two approval fixes: a hook's changed call is judged per mode, and a grant for everything no longer covers one the Agent must ask about. Searched the page for claims about changed calls, grants and modes; only tool-policy-delivery has them, and it is updated. The rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Two approval fixes: a hook's changed call is judged per mode, and a grant for everything no longer covers one the Agent must ask about. Searched the page for claims about changed calls, grants and modes; only tool-policy-delivery has them, and it is updated. The rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Two approval fixes: a hook's changed call is judged per mode, and a grant for everything no longer covers one the Agent must ask about. Searched the page for claims about changed calls, grants and modes; only tool-policy-delivery has them, and it is updated. The rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Two approval fixes: a hook's changed call is judged per mode, and a grant for everything no longer covers one the Agent must ask about. Searched the page for claims about changed calls, grants and modes; only tool-policy-delivery has them, and it is updated. The rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]}
+  ]
+}

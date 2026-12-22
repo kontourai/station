@@ -96,6 +96,8 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   }),
   useScheduledConversationTargetCapability: () => ({ data: true }),
   useSchedulerJobDisplayNameCapability: () => ({ data: true }),
+  useScheduledCheckScriptsCapability: () => ({ data: false }),
+  useConfigQuery: () => ({ data: {} }),
 }));
 vi.mock('../components/modals/useNewChatSetupReturn', () => ({
   useNewChatSetupReturn: ({ onCancel }: { onCancel: () => void }) => ({

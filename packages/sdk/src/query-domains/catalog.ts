@@ -20,6 +20,7 @@ import {
   useApiQuery,
 } from '../query-core';
 import {
+  fetchIntegrationInventory,
   fetchKitLayout,
   fetchKitRegistry,
   fetchRegistryItems,
@@ -84,7 +85,7 @@ export interface LayoutRegistryActionInput {
  * consumers receive the resolved same-origin `iconUrl` only when it is valid.
  */
 export interface IntegrationViewModel extends ToolDef {
-  /** Local installation identity, available on a saved server's detail read. */
+  /** Local installation identity. Absent from an older host's list. */
   instanceId?: string;
   executionReview?: string;
   origin?: import('@kontourai/station-contracts/tool').ToolOrigin;
@@ -308,6 +309,33 @@ export function useIntegrationsQuery(
   return useApiQuery(
     ['integrations'],
     () => requestIntegration<IntegrationViewModel[]>(''),
+    config,
+  );
+}
+
+/** Every tool server, and what the Station could not read while listing them. */
+export interface IntegrationInventory {
+  servers: IntegrationViewModel[];
+  /**
+   * Absent from a Station that does not report it: a server missing from
+   * `servers` is then not known to be gone.
+   */
+  gaps?: { unreadable: string[]; complete: boolean };
+}
+
+/**
+ * The tool servers with the listing's own gaps. A server changed elsewhere
+ * (another device, the CLI, a failed check) reaches no open page by itself,
+ * so a caller that stays open passes `refetchInterval`.
+ */
+export function useIntegrationInventoryQuery(
+  config?: QueryConfig<IntegrationInventory>,
+) {
+  return useApiQuery(
+    // Under `integrations`, so every change to one refreshes this too. The
+    // null keeps it apart from a server whose id is the word itself.
+    ['integrations', null, 'inventory'],
+    fetchIntegrationInventory,
     config,
   );
 }

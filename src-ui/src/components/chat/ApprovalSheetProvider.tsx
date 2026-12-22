@@ -1,4 +1,7 @@
-import { SESSION_ALL_GRANT_LABEL } from '@kontourai/station-shared/tool-request-preview';
+import {
+  CLAUDE_WORKSPACE_RULES_TOOL,
+  SESSION_ALL_GRANT_LABEL,
+} from '@kontourai/station-shared/tool-request-preview';
 import {
   type ReactNode,
   useCallback,
@@ -70,7 +73,10 @@ const isToolApproval = (request: PendingApprovalRequest) =>
   !request.inputRequest &&
   !request.inputRequestUrl;
 const isReviewApproval = (request: PendingApprovalRequest) =>
-  isToolApproval(request) && !requiresIndividualApproval(request);
+  isToolApproval(request) &&
+  !requiresIndividualApproval(request) &&
+  // Allowing a project's settings file outlives this chat: never in bulk.
+  request.toolName !== CLAUDE_WORKSPACE_RULES_TOOL;
 const loadInputRequest = () =>
   import('./InputRequestRequest').then((module) => ({
     default: module.InputRequestRequest,

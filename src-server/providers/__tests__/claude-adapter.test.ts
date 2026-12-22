@@ -1401,6 +1401,54 @@ describe('ClaudeAdapter', () => {
     await adapter.stopSession('thread-steer');
   });
 
+  test('#6859 steerTurn asks the live query to background the command it waits on', async () => {
+    const controlled = Object.assign(createControlledMockQuery(), {
+      backgroundTasks: vi.fn().mockResolvedValue(true),
+    });
+    mockQuery.mockReturnValue(controlled);
+    const adapter = new ClaudeAdapter();
+    const events = adapter.streamEvents()[Symbol.asyncIterator]();
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-steer-move',
+    });
+    const turn = await adapter.sendTurn({
+      threadId: 'thread-steer-move',
+      input: 'run the tests',
+    });
+    controlled.push({
+      type: 'assistant',
+      parent_tool_use_id: null,
+      message: {
+        content: [
+          {
+            type: 'tool_use',
+            id: 'tests',
+            name: 'Bash',
+            input: { command: 'npm test' },
+          },
+        ],
+      },
+      uuid: 'assistant-1',
+      session_id: 'thread-steer-move',
+    });
+    for (;;) {
+      const { value } = await events.next();
+      if (value.method === 'tool.started') break;
+    }
+    const later = Date.now() + 5_000;
+    const now = vi.spyOn(Date, 'now').mockReturnValue(later);
+    try {
+      await adapter.steerTurn('thread-steer-move', 'stop at one', turn.turnId);
+    } finally {
+      now.mockRestore();
+    }
+    await vi.waitFor(() =>
+      expect(controlled.backgroundTasks.mock.calls).toEqual([['tests']]),
+    );
+    await adapter.stopSession('thread-steer-move');
+  });
+
   test('a designated running chat adds Station Control in place before its next turn and keeps authored servers', async () => {
     const controlled = createControlledMockQuery();
     controlled.mcpServerStatus.mockResolvedValueOnce([]);
@@ -6879,7 +6927,6 @@ describe('ClaudeAdapter', () => {
           agent: { slug: 'engine-lab' },
         });
         const queryArgs = mockQuery.mock.calls[0][0];
-        expect(queryArgs.options.hooks.PreToolUse[0].timeout).toBe(1);
         const result = await preToolUse(queryArgs)(
           preToolInput,
           preToolInput.tool_use_id,
@@ -6980,7 +7027,7 @@ describe('ClaudeAdapter', () => {
       await adapter.stopSession('thread-pre-tool-auto-approve');
     });
 
-    test('sets the SDK matcher strictly beyond the in-process denial bound', async () => {
+    test('one hook decides each call, and outlasts a person who is slow to answer', async () => {
       mockQuery.mockReturnValue(createMockQuery([]));
       const adapter = new ClaudeAdapter({
         preToolPolicyTimeoutMs: 1_000,
@@ -6993,8 +7040,10 @@ describe('ClaudeAdapter', () => {
         threadId: 'thread-pre-tool-timeout-order',
         agent: { slug: 'engine-lab' },
       });
-      const queryArgs = mockQuery.mock.calls[0][0];
-      expect(queryArgs.options.hooks.PreToolUse[0].timeout).toBe(2);
+      const { PreToolUse } = mockQuery.mock.calls[0][0].options.hooks;
+      expect(PreToolUse).toHaveLength(1);
+      expect(PreToolUse[0].hooks).toHaveLength(1);
+      expect(PreToolUse[0].timeout).toBe(24 * 60 * 60);
     });
 
     // #1536 finding B1 / #765 A4. This hook's return value is the whole
@@ -10274,6 +10323,8 @@ describe('ClaudeAdapter', () => {
         options: Record<string, unknown>;
       };
       expect(queryArgs.options).toEqual({
+        // This launch's version is not known; see claudeSettingsDelivery.
+        settingsDelivery: 'argv',
         cwd: undefined,
         // The artifacts setting is off by default, which disallows the tool.
         disallowedTools: ['Artifact'],
@@ -10314,8 +10365,15 @@ describe('ClaudeAdapter', () => {
           },
         },
         // #4828: every session marks the conversation on a native web read;
-        // with no Agent there is no PreToolUse policy.
+        // with no Agent the only PreToolUse matcher is the one that holds the
+        // workspace's allow rules and refuses destructive commands.
         hooks: {
+          PreToolUse: [{ timeout: 86_400, hooks: [expect.any(Function)] }],
+          UserPromptExpansion: [{ hooks: [expect.any(Function)] }],
+          PreSkillShellCommand: [
+            { timeout: 86_400, hooks: [expect.any(Function)] },
+          ],
+          ConfigChange: [{ hooks: [expect.any(Function)] }],
           Stop: [{ hooks: [expect.any(Function)] }],
           PostToolUse: [{ hooks: [expect.any(Function)] }],
           PostToolUseFailure: [{ hooks: [expect.any(Function)] }],
@@ -10499,7 +10557,7 @@ describe('ClaudeAdapter', () => {
           '',
           {},
         ),
-      ).toEqual({});
+      ).toEqual({ continue: true });
       expect(
         await hook(
           {
@@ -10511,7 +10569,7 @@ describe('ClaudeAdapter', () => {
           '',
           {},
         ),
-      ).toEqual({});
+      ).toEqual({ continue: true });
     });
 
     test('Project MCP defaults preserve inherited harness discovery when the Agent declares no tool servers', async () => {
@@ -10564,7 +10622,7 @@ describe('ClaudeAdapter', () => {
           '',
           {},
         ),
-      ).toEqual({});
+      ).toEqual({ continue: true });
     });
 
     test('startSession maps input.agent.toolServers into Options.mcpServers/strictMcpConfig, with a matching capabilityDelivery.toolServers receipt', async () => {
@@ -11074,6 +11132,75 @@ describe('ClaudeAdapter', () => {
         reason: 'binary-not-found',
       });
       addSpy.mockRestore();
+    });
+  });
+
+  test('#6858 at shutdown a later stop still gets a second to exit', async () => {
+    const adapter = new ClaudeAdapter();
+    const grace = () =>
+      (
+        adapter as unknown as { stopGraceMs(): number | undefined }
+      ).stopGraceMs();
+    expect(grace()).toBeUndefined();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    try {
+      adapter.beginShutdown();
+      expect(grace()).toBe(2_500);
+      now.mockReturnValue(1_002_500);
+      adapter.beginShutdown();
+      expect(grace()).toBe(1_000);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  describe('#6857: an inherited Claude login token', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    async function launchedToken(options: {
+      profileRef: string | null;
+      connectionEnv?: Record<string, string>;
+    }) {
+      vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', 'ambient-token');
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter({
+        getAppHomeEnv: async () => ({
+          env: { CLAUDE_CONFIG_DIR: '/station/app-homes/claude' },
+          profileRef: options.profileRef,
+        }),
+        getConnectionEnv: async () => options.connectionEnv,
+      });
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-inherited-token',
+        cwd: '/workspace/project',
+      });
+      const env = mockQuery.mock.calls.at(-1)?.[0].options.env;
+      expect(env.PATH).toBeTruthy();
+      return env.CLAUDE_CODE_OAUTH_TOKEN;
+    }
+
+    test('does not reach a launch on a saved account', async () => {
+      await expect(
+        launchedToken({ profileRef: 'work' }),
+      ).resolves.toBeUndefined();
+    });
+
+    test('a token set on the connection still reaches a saved account', async () => {
+      await expect(
+        launchedToken({
+          profileRef: 'work',
+          connectionEnv: { CLAUDE_CODE_OAUTH_TOKEN: 'configured-token' },
+        }),
+      ).resolves.toBe('configured-token');
+    });
+
+    test('still reaches a launch on the default account', async () => {
+      await expect(launchedToken({ profileRef: null })).resolves.toBe(
+        'ambient-token',
+      );
     });
   });
 

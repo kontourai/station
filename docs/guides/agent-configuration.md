@@ -533,7 +533,8 @@ legacy SSE approval transport. Canonical orchestration clients instead read
 [Session API](../reference/session-api.md#respondtorequest).
 
 The [staged evaluator](../../src-server/runtime/agents/pre-tool-policy.ts)
-can allow, deny, or request an interactive decision. It checks current runtime
+can allow, deny, or request an interactive decision. It first refuses a
+[destructive command](#destructive-commands), then checks current runtime
 generation, delegation and configuration protection before grants; the approval
 guardian can also decide a call.
 
@@ -670,6 +671,30 @@ tool row of its own leaves a transcript record that shows what became of it
 (answered, declined, cancelled, allowed, denied), including when it was
 answered on another device.
 
+### Destructive commands
+
+Station refuses a shell command that would delete `/` or your home folder, in
+every approval mode, and asks before a cloud delete that cannot be undone, such
+as `terraform destroy` or `aws s3 rb`. This catches accidents; it is not a
+sandbox, and coverage differs by engine
+([what is covered](../conformance/tool-policy-delivery.md#destructive-commands-256)).
+`station security audit` lists refused commands while the
+[security preview](../reference/cli.md#security) is on.
+
+### A project's Claude allow rules
+
+In Ask mode, allow rules in a project's `.claude/settings.json` or
+`.claude/settings.local.json` do not take effect until the Station's owner allows
+that file. Station asks the first time one would matter and says in words what the
+file allows; on desktop, choose **Review** to open that question. A web address or tool server that answers a project's hook is never
+covered: Station asks you each time. Anyone else can choose **Keep asking** and answer each call.
+If the file changes, Station asks again. The same goes for a project's hooks,
+skills, commands and subagents that allow tools. Until such a file is allowed,
+Station can refuse a call it could not show you exactly, and says which file it is. The rest of the file works from the
+start. A rule of your own that plainly covers the project's still applies; where
+Station cannot tell, it asks
+([details and limits](../conformance/tool-policy-delivery.md#a-workspaces-claude-allow-rules-are-held-until-a-person-approves-the-file-6861)).
+
 ### What autoApprove never covers
 
 A pattern allows plain calls to a matching tool. It never answers a request
@@ -754,7 +779,8 @@ a Codex MCP request asks for additional data or asks you to open a URL, the
 approval offers **Deny**. The terminal also offers **Cancel**. Restored
 approvals offer the same choices.
 
-Full access means no prompts: the untrusted-content ask is not raised at full
+Full access means no prompts: the cloud-delete and untrusted-content asks are
+not raised at full
 access on Claude Code, Codex, OpenCode or a Station-governed ACP session; a
 tool set to refuse after untrusted content still refuses.
 

@@ -8,21 +8,11 @@ const CLAUDE_APPROVAL_MODE_MAP: Record<
 > = {
   // Claude Code's own default mode: the engine asks before tool calls its own
   // rules and classifier do not already allow. Not "ask before every tool
-  // call" — its read-only-command classifier allows some calls outright, and
-  // the user's and the workspace's Claude settings files apply (no
-  // `settingSources` is set, so the CLI loads them all), so a rule in one of
-  // those allows a call without a Station request. Station adds no floor over
-  // that: `preToolPolicyHookOutput` (claude-adapter.ts) states no permission
-  // opinion for a call Station's own policy did not decide, and the engine's
-  // consent path reaches Station through `canUseTool`.
-  //
-  // Accepted gap (#1545), not an oversight: narrowing the cascade would cost
-  // that repository's own `CLAUDE.md` and `.mcp.json` servers, and the
-  // project/local tiers only apply to a workspace the operator has trusted in
-  // Claude Code — a same-user threat model. What Station guarantees instead is
-  // that a call which IS prompted arrives naming its command or file
-  // (`toolRequestPreview`), never a bare tool name. See the `settingSources`
-  // comment in claude-adapter.ts and docs/conformance/tool-policy-delivery.md.
+  // call": its read-only-command classifier allows some calls outright, and so
+  // do allow rules in the operator's own `~/.claude/settings.json`. Allow
+  // rules in the workspace's settings files are held until a person approves
+  // the file (#6861, claude-workspace-rules.ts); its deny and ask rules, and
+  // everything else in it, apply from the start.
   ask: 'default',
   // Auto-accept file edits within the workspace; still ask before
   // anything riskier (e.g. shell commands outside that boundary). The hook

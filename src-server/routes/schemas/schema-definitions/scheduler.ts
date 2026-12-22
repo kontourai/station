@@ -1,6 +1,7 @@
 import { validateSchedule } from '@kontourai/ephemeris';
 import {
   isSchedulerJobDisplayName,
+  SCHEDULER_CHECK_LIMITS,
   SCHEDULER_JOB_DISPLAY_NAME_MAX_CHARS,
 } from '@kontourai/station-contracts/scheduler';
 import { z } from 'zod/v3';
@@ -114,6 +115,39 @@ const automationTargetSchema = z.discriminatedUnion('kind', [
     .strict(),
 ]);
 
+/** #6862: see `SchedulerJobCheck`. */
+const jobCheckSchema = z
+  .object({
+    script: z
+      .string()
+      .max(SCHEDULER_CHECK_LIMITS.scriptMaxChars)
+      .refine((value) => value.trim().length > 0 && !value.includes('\0'), {
+        message: 'A check script needs a command',
+      }),
+    timeoutSecs: z
+      .number()
+      .int()
+      .min(1)
+      .max(SCHEDULER_CHECK_LIMITS.maxTimeoutSecs)
+      .optional(),
+  })
+  .strict();
+
+function rejectCheckConflicts(
+  value: { check?: unknown; monitor?: unknown; provider?: string },
+  context: z.RefinementCtx,
+) {
+  if (!value.check) return;
+  if (value.monitor || (value.provider && value.provider !== 'built-in'))
+    context.addIssue({
+      code: 'custom',
+      path: ['check'],
+      message: value.monitor
+        ? 'External monitor cannot have a check script'
+        : 'A check script requires the built-in scheduler provider',
+    });
+}
+
 /**
  * A targeted run may have started when its outcome is unknown, and such a
  * run is never repeated: no generic retries, and no monitor (a monitor
@@ -172,6 +206,7 @@ export const addJobSchema = z
     retryDelaySecs: z.number().int().min(0).max(3600).optional(),
     monitor: monitorSchema.optional(),
     target: automationTargetSchema.optional(),
+    check: jobCheckSchema.optional(),
     /**
      * #5070: the Project (its id) each run is a Task in. Set only here: an
      * edit cannot move a job to another Project.
@@ -188,6 +223,7 @@ export const addJobSchema = z
   })
   .superRefine(rejectAmbiguousSchedule)
   .superRefine(rejectTargetConflicts)
+  .superRefine(rejectCheckConflicts)
   .superRefine((value, context) => {
     if (value.name === undefined && value.displayName === undefined)
       context.addIssue({
@@ -249,9 +285,12 @@ export const editJobSchema = z
     monitor: monitorSchema.nullable().optional(),
     // `null` returns the job to a legacy Station-engine file run.
     target: automationTargetSchema.nullable().optional(),
+    // `null` removes the check script.
+    check: jobCheckSchema.nullable().optional(),
   })
   .superRefine(rejectAmbiguousSchedule)
-  .superRefine(rejectTargetConflicts);
+  .superRefine(rejectTargetConflicts)
+  .superRefine(rejectCheckConflicts);
 
 // fallow-ignore-next-line unused-export
 export const schedulerOpenSchema = z.object({

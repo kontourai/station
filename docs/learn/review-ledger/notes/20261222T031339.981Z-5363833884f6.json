@@ -1,0 +1,17 @@
+{
+  "revision": "70b465178574fd7b053ed9ff80985f41c5925c00",
+
+  "notes": [
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Only the ApprovalMode doc comment changed: Ask now holds a workspace's Claude allow rules (#6861). No type or export changed. Method: searched every page citing this source for workspace settings, allow rules, PreToolUse, the staged policy, audit log, full access and who may answer a request, and read the passages that matched; the rest of each page was not re-read.","inputs":["packages/contracts/src/provider.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Only the ApprovalMode doc comment changed: Ask now holds a workspace's Claude allow rules (#6861). No type or export changed. Method: searched every page citing this source for workspace settings, allow rules, PreToolUse, the staged policy, audit log, full access and who may answer a request, and read the passages that matched; the rest of each page was not re-read.","inputs":["packages/contracts/src/provider.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only the ApprovalMode doc comment changed: Ask now holds a workspace's Claude allow rules (#6861). No type or export changed. Method: searched every page citing this source for workspace settings, allow rules, PreToolUse, the staged policy, audit log, full access and who may answer a request, and read the passages that matched; the rest of each page was not re-read.","inputs":["packages/contracts/src/provider.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the ApprovalMode doc comment changed: Ask now holds a workspace's Claude allow rules (#6861). No type or export changed. Method: searched every page citing this source for workspace settings, allow rules, PreToolUse, the staged policy, audit log, full access and who may answer a request, and read the passages that matched; the rest of each page was not re-read.","inputs":["packages/contracts/src/provider.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only the ApprovalMode doc comment changed: Ask now holds a workspace's Claude allow rules (#6861). No type or export changed. Method: searched every page citing this source for workspace settings, allow rules, PreToolUse, the staged policy, audit log, full access and who may answer a request, and read the passages that matched; the rest of each page was not re-read.","inputs":["packages/contracts/src/provider.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Only the ApprovalMode doc comment changed: Ask now holds a workspace's Claude allow rules (#6861). No type or export changed. Method: searched every page citing this source for workspace settings, allow rules, PreToolUse, the staged policy, audit log, full access and who may answer a request, and read the passages that matched; the rest of each page was not re-read.","inputs":["packages/contracts/src/provider.ts"]}
+  ]
+}

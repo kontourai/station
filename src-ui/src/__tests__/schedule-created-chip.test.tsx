@@ -20,6 +20,9 @@ import { ScheduleAutomationList } from '../views/schedule/ScheduleAutomationList
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn() }),
 }));
+vi.mock('../views/schedule/useAutomationWarnings', () => ({
+  useAutomationWarnings: () => () => [],
+}));
 vi.mock('../views/schedule/useRunNow', () => ({
   useRunNow: () => ({
     state: { kind: 'idle' },

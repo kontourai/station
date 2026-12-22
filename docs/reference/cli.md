@@ -1432,6 +1432,10 @@ the original command with its key; for a continuation, also retain its original
 `--session`/`--conversation`. Keys supply identity, not a safe-replay policy or a
 guaranteed retention window. The CLI never resends automatically.
 
+If Codex loses its connection part-way through a message and writes it again,
+the command prints a line saying to disregard the unfinished text above. With
+`--json`, the result holds only the message that stands.
+
 `--approval-mode`/`--effort`/`--thinking`/`--model-option` (station#978) set
 per-invocation settings on an Agent whose resolved engine supports them. The
 server validates option keys after resolving the target; Station's engine does
@@ -2393,7 +2397,8 @@ without these routes report that the commands are unsupported. Update the
 host or choose a compatible Station.
 
 The preview controls reads only. Station still records unattended grant
-changes when it is off. If Station cannot persist the audit intent, it
+changes, refused destructive commands and allowed Claude settings files
+when it is off. If Station cannot persist the audit intent, it
 refuses the grant with HTTP 503. An audit failure never blocks revocation.
 
 ```

@@ -34,7 +34,13 @@ type Result = Pick<
   DelegatedTaskEventPage,
   'status' | 'nextCursor' | 'hasMore' | 'currentSessionId'
 > & {
-  replies: { turn: string; text: string; truncated: boolean }[];
+  replies: {
+    turn: string;
+    text: string;
+    truncated: boolean;
+    /** Streamed text by message, until the turn's final text replaces it. */
+    items?: { itemId?: string; text: string; truncated: boolean }[];
+  }[];
   pendingTurn?: string;
   omitted: boolean;
   failure?: string;
@@ -62,6 +68,22 @@ function appendPage(
       typeof event.text === 'string'
     )
       failure = event.text;
+    if (event.method === 'content.text-discarded') {
+      const index = replies.findIndex((reply) => reply.turn === event.turnId);
+      const reply = replies[index];
+      if (reply?.items) {
+        const items = reply.items.filter(
+          (item) => item.itemId !== event.itemId,
+        );
+        replies[index] = {
+          turn: reply.turn,
+          items,
+          text: items.map((item) => item.text).join(''),
+          truncated: items.some((item) => item.truncated),
+        };
+      }
+      continue;
+    }
     if (event.kind !== 'message') continue;
     // Some older engines omit turn IDs. End the implicit turn with its final event.
     const turn = event.turnId ?? pendingTurn ?? `sequence:${event.sequence}`;
@@ -83,8 +105,28 @@ function appendPage(
       : keepStream
         ? streamed.text
         : event.text;
+    const kept = delta
+      ? event.text.slice(
+          0,
+          Math.max(0, MAX_TEXT - (streamed?.text ?? '').length),
+        )
+      : '';
     replies[index < 0 ? replies.length : index] = {
       turn,
+      ...(delta
+        ? {
+            items: [
+              ...(streamed?.items ?? []),
+              {
+                itemId: event.itemId,
+                text: kept,
+                truncated: Boolean(
+                  event.truncated || kept.length < event.text.length,
+                ),
+              },
+            ],
+          }
+        : {}),
       text: text.slice(0, MAX_TEXT),
       truncated: Boolean(event.truncated || text.length > MAX_TEXT),
     };

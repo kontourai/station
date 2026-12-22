@@ -72,6 +72,7 @@ export function RequestSheetTrigger({
   onClick,
   ref,
   compact = false,
+  label = 'Answer',
 }: {
   onClick: () => void;
   ref: Ref<HTMLButtonElement>;
@@ -80,6 +81,7 @@ export function RequestSheetTrigger({
    * secondary, with a hit area that is still at least 44px.
    */
   compact?: boolean;
+  label?: string;
 }) {
   return (
     <Button
@@ -94,7 +96,7 @@ export function RequestSheetTrigger({
       aria-haspopup="dialog"
       onClick={onClick}
     >
-      Answer
+      {label}
     </Button>
   );
 }

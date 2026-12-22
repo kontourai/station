@@ -1,0 +1,7 @@
+{
+  "revision": "70d573f51bdd1e4b1529355262bd6f9a4ab59640",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Added that the Agent's policy asking for a person overrides grants on a changed call, and that each mode gets its own verdict. Checked against judgeChange and canUseTool in claude-adapter.ts and two real-engine tests. Older sections were not re-read.","inputs":["docs/conformance/tool-policy-delivery.md"]}
+  ]
+}

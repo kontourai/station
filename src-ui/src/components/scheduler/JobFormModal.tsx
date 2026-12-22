@@ -9,10 +9,14 @@ import {
   type SchedulerAutomationTarget,
   type SchedulerCreateResponse,
   type SchedulerJob,
+  type SchedulerJobCheck,
   type SchedulerSchedule,
 } from '@kontourai/station-contracts/scheduler';
 import {
+  SchedulerCheckUnsupportedError,
   StationHttpError,
+  useConfigQuery,
+  useScheduledCheckScriptsCapability,
   useScheduledConversationTargetCapability,
   useSchedulerJobDisplayNameCapability,
 } from '@kontourai/station-sdk';
@@ -38,6 +42,11 @@ import { InlineLink } from '../InlineLink';
 import { SkeletonList } from '../state';
 import { WriteOutcome } from '../WriteOutcome';
 import { AgentPicker } from './AgentPicker';
+import {
+  CheckScriptField,
+  checkFromValue,
+  checkScriptValue,
+} from './CheckScriptField';
 import {
   freeAutomationName,
   jobLabel,
@@ -73,6 +82,7 @@ export type JobFormPrefill = Partial<{
   schedule?: SchedulerSchedule;
   prompt: string;
   agent: string;
+  check: SchedulerJobCheck;
   /** Opened from a chat: offer "This chat" and choose it. */
   conversationId: string;
   chatAgent: { name: string; engine?: string };
@@ -222,6 +232,8 @@ export function JobFormModal({
     // shared validation answer (fixed by editing the field it names). A bare
     // status is not one: a proxy answers 409 and 404 too.
     refusal: (error) => {
+      if (error instanceof SchedulerCheckUnsupportedError)
+        return { said: error.message, retryable: false };
       if (!(error instanceof StationHttpError)) return undefined;
       if (
         error.persisted === false &&
@@ -240,6 +252,14 @@ export function JobFormModal({
           },
         };
       }
+      // Refused for who is asking, or because check scripts are off.
+      if (
+        error.persisted === false &&
+        (error.code === 'command-not-granted' ||
+          error.code === 'check_scripts_off' ||
+          error.code === 'check_scripts_unsupported')
+      )
+        return { said: error.message, retryable: false };
       // The shared validation answer, marked as made before storing. A 400
       // with `details` and no marker may be a proxy's or another service's:
       // it stays an unknown outcome.
@@ -340,6 +360,23 @@ export function JobFormModal({
       agentOptions.defaultSlug ||
       'station',
   });
+  const [checkValue, setCheckValue] = useState(() =>
+    checkScriptValue(job?.check ?? init.check),
+  );
+  const check = checkFromValue(checkValue);
+  const checkAdvertised = useScheduledCheckScriptsCapability().data === true;
+  // Undefined until the provider list answers: then nothing is claimed.
+  const checkRuns = providers
+    .find((provider) => provider.id === 'built-in')
+    ?.capabilities?.includes('check-scripts');
+  const checksOn = useConfigQuery().data?.checkScriptsEnabled === true;
+  // One already set stays visible, so it can be read and removed.
+  const offersCheck =
+    Boolean(job?.check ?? init.check) ||
+    (checkAdvertised &&
+      checksOn &&
+      selectedProvider === 'built-in' &&
+      !job?.monitor);
   const followsInstructions = !isEdit && !nameTouched;
   const nameValue = followsInstructions
     ? suggestAutomationName(form.prompt)
@@ -447,6 +484,7 @@ export function JobFormModal({
         (original.displayName ?? original.name ?? 'New automation') ||
         !scheduleEquals(schedule, initialSchedule) ||
         form.prompt !== original.prompt ||
+        check !== undefined ||
         runIn !==
           (original.projectId
             ? 'project'
@@ -473,6 +511,13 @@ export function JobFormModal({
         opts.agent = form.agent;
       if (JSON.stringify(target ?? null) !== JSON.stringify(targetOf(job)))
         opts.target = target ?? null;
+      if (
+        // Saving is the review an imported script waits for.
+        job.checkNeedsReview ||
+        JSON.stringify(check) !==
+          JSON.stringify(checkFromValue(checkScriptValue(job.check)))
+      )
+        opts.check = check ?? null;
       if (editIdentity && !editIdentity.scope.isCurrent()) return;
       editJob.mutate(
         {
@@ -506,6 +551,7 @@ export function JobFormModal({
           ? { cron: schedule.expr }
           : { schedule: schedule }),
         prompt: form.prompt,
+        ...(check ? { check } : {}),
         ...(runIn === 'project' && projectId
           ? { projectId, agent: form.agent || undefined }
           : target
@@ -827,6 +873,14 @@ export function JobFormModal({
             />
           )}
         </section>
+        {offersCheck && (
+          <CheckScriptField
+            value={checkValue}
+            onChange={setCheckValue}
+            supported={checkRuns !== false}
+            needsReview={job?.checkNeedsReview === true}
+          />
+        )}
         {alsoSet.length > 0 && (
           <section
             className="schedule__field"

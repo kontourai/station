@@ -34,6 +34,7 @@
  * ends drops its pending asks silently, so they close then, and a late
  * answer is refused without reaching OpenCode.
  */
+
 import crypto from 'node:crypto';
 import { isAbsolute } from 'node:path';
 import type { ChildWorkItem } from '@kontourai/station-contracts/child-work';
@@ -67,6 +68,8 @@ import {
   delegatedApprovalDenial,
   type PreToolPolicyDecision,
 } from '../../runtime/agents/pre-tool-policy.js';
+import { commandOfToolCall } from '../../security/destructive-commands.js';
+import type { DestructiveRequestGuard } from '../../security/destructive-request-guard.js';
 import {
   type OpenCodeNativeRule,
   openCodeGrantCovers,
@@ -271,6 +274,9 @@ export type OpenCodeNativeDecision =
   | 'cancel';
 
 export interface OpenCodeNativeSessionDeps {
+  /** #256: refuses a home or root wipe before any mode or grant answers. */
+  guardCommand?: DestructiveRequestGuard;
+  readonly agentSlug?: string;
   steerCustody?: { begin(id: string): void; complete(id: string): void };
   readonly threadId: string;
   readonly provider: EngineId;
@@ -338,6 +344,7 @@ export interface OpenCodeNativeSessionDeps {
       readonly toolName: string;
       readonly toolCallId: string;
       readonly toolArgs: unknown;
+      readonly cwd?: string;
     },
     /** The session runs at full access (`approvalMode: 'never'`). */
     fullAccess?: boolean,
@@ -2651,14 +2658,41 @@ export class OpenCodeNativeSession {
       if (decided === 'person') this.toPerson(ask, { guardianReason });
       else this.answerAutomatically(ask, decided);
     };
+    // #256: whether or not a staged policy runs for this session.
+    const guarded = this.deps.guardCommand?.({
+      threadId: this.deps.threadId,
+      ...(this.deps.agentSlug ? { agentSlug: this.deps.agentSlug } : {}),
+      toolName: ask.action,
+      command:
+        commandOfToolCall(this.askingTool(ask)?.input ?? ask.metadata) ??
+        (ask.action === 'bash' || ask.action === 'shell'
+          ? ask.resources[0]
+          : undefined),
+      cwd,
+      ...(this.deps.denyApprovals ? { denyApprovals: true } : {}),
+    });
+    if (guarded?.decision === 'refuse') {
+      this.answerAutomatically(ask, 'reject', {
+        message: guarded.reason,
+        why: guarded.reason,
+      });
+      return;
+    }
+    const singleCall =
+      guarded !== undefined && this.deps.approvalMode !== 'never';
     const policy = this.deps.preToolPolicy;
+    if (singleCall && !policy) {
+      this.toPerson(ask, { singleCall });
+      return;
+    }
     if (!policy) {
       answer(options.personOnly === true);
       return;
     }
     const tool = this.askingTool(ask);
     if (!tool?.name || !ask.toolCallId) {
-      answer(true);
+      if (singleCall) this.toPerson(ask, { singleCall });
+      else answer(true);
       return;
     }
     const toolName = tool.name;
@@ -2672,6 +2706,7 @@ export class OpenCodeNativeSession {
             toolName,
             toolCallId,
             toolArgs: tool.input ?? ask.metadata ?? {},
+            ...(cwd ? { cwd } : {}),
           },
           this.deps.approvalMode === 'never',
         ),
@@ -2692,6 +2727,19 @@ export class OpenCodeNativeSession {
           this.answerAutomatically(ask, 'reject', {
             message: decision.denial.reason,
             why: decision.denial.reason,
+          });
+          return;
+        }
+        // Whatever the policy made of a call whose command it was not given.
+        if (
+          singleCall ||
+          (decision.behavior === 'ask' && decision.singleCall)
+        ) {
+          this.toPerson(ask, {
+            singleCall: true,
+            ...(decision.behavior === 'ask'
+              ? { guardianReason: decision.guardianReason }
+              : {}),
           });
           return;
         }
@@ -3113,7 +3161,12 @@ export class OpenCodeNativeSession {
    */
   private toPerson(
     ask: NativeAsk,
-    note: { autoAnswerFailed?: string; guardianReason?: string } = {},
+    note: {
+      autoAnswerFailed?: string;
+      guardianReason?: string;
+      /** A person answers this one call; no session grant is offered. */
+      singleCall?: boolean;
+    } = {},
   ): void {
     if (this.deps.denyApprovals) {
       const reason = delegatedApprovalDenial(
@@ -3141,12 +3194,17 @@ export class OpenCodeNativeSession {
   /** Show an ask to the person as an approval request. */
   private openPermission(
     ask: NativeAsk,
-    note: { autoAnswerFailed?: string; guardianReason?: string } = {},
+    note: {
+      autoAnswerFailed?: string;
+      guardianReason?: string;
+      /** A person answers this one call; no session grant is offered. */
+      singleCall?: boolean;
+    } = {},
   ): void {
     const { nativeId, sessionId, action, resources } = ask;
     const own = sessionId === this.sessionId;
     const turnId = own ? this.activeTurnId : undefined;
-    const needsPerson = this.askNeedsPerson(ask);
+    const needsPerson = note.singleCall === true || this.askNeedsPerson(ask);
     const pending: PendingRequest = {
       kind: 'permission',
       nativeId,

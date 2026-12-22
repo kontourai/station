@@ -19,6 +19,7 @@ const UI_FOLDED_ORCHESTRATION_METHODS = [
   'session.exited',
   'turn.started',
   'content.text-delta',
+  'content.text-discarded',
   'content.reasoning-delta',
   'tool.started',
   'tool.progress',

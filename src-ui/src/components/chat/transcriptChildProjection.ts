@@ -61,6 +61,7 @@ export function foldTranscriptChildren(
   const textOffsets = new Map<string, number>();
   const anchors = new Map<string, string>();
   const turnTextOffsets = new Map<string, number>();
+  const itemTextLengths = new Map<string, number>();
   const tools = new Set<string>();
   const lastToolByTurn = new Map<string, string>();
   for (const [eventIndex, { event }] of events.entries()) {
@@ -90,6 +91,19 @@ export function foldTranscriptChildren(
         turn,
         (turnTextOffsets.get(turn) ?? 0) + event.delta.length,
       );
+      const item = JSON.stringify([turn, event.itemId]);
+      itemTextLengths.set(
+        item,
+        (itemTextLengths.get(item) ?? 0) + event.delta.length,
+      );
+    }
+    if (event.method === 'content.text-discarded') {
+      const turn = JSON.stringify([event.threadId, event.turnId]);
+      const item = JSON.stringify([turn, event.itemId]);
+      const length = itemTextLengths.get(item) ?? 0;
+      itemTextLengths.delete(item);
+      for (const offsets of [textOffsets, turnTextOffsets])
+        offsets.set(turn, Math.max(0, (offsets.get(turn) ?? 0) - length));
     }
     if (event.method === 'session.exited') {
       for (const [key, registry] of registries) {

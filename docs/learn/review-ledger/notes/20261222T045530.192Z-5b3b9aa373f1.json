@@ -1,0 +1,17 @@
+{
+  "revision": "838e5a2124e9ce054fd87ac876e7104093fa19c5",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Check scripts moved from a Feature Preview to the checkScriptsEnabled setting; held runs are skipped or waiting; detached processes are ended. Change here: part of that move, or text about it. Searched every citing page for check script, Feature Preview and operator-only setting claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Check scripts moved from a Feature Preview to the checkScriptsEnabled setting; held runs are skipped or waiting; detached processes are ended. Change here: part of that move, or text about it. Searched every citing page for check script, Feature Preview and operator-only setting claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Check scripts moved from a Feature Preview to the checkScriptsEnabled setting; held runs are skipped or waiting; detached processes are ended. Change here: part of that move, or text about it. Searched every citing page for check script, Feature Preview and operator-only setting claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Check scripts moved from a Feature Preview to the checkScriptsEnabled setting; held runs are skipped or waiting; detached processes are ended. Change here: part of that move, or text about it. Searched every citing page for check script, Feature Preview and operator-only setting claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Check scripts moved from a Feature Preview to the checkScriptsEnabled setting; held runs are skipped or waiting; detached processes are ended. Change here: part of that move, or text about it. Searched every citing page for check script, Feature Preview and operator-only setting claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Check scripts moved from a Feature Preview to the checkScriptsEnabled setting; held runs are skipped or waiting; detached processes are ended. Change here: part of that move, or text about it. Searched every citing page for check script, Feature Preview and operator-only setting claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/reference/config.md"]}
+  ]
+}

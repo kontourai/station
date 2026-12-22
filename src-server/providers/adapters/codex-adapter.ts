@@ -52,6 +52,7 @@ import {
   ConfinementRefusedError,
   observedConfinementRecord,
 } from '../../security/confinement/confinement-provider.js';
+import type { DestructiveRequestGuard } from '../../security/destructive-request-guard.js';
 import { managedEnginePrerequisites } from '../../security/managed-engine-limits.js';
 import {
   engineProgramPrerequisite,
@@ -143,11 +144,13 @@ import {
   decodeChatAttachments,
   rejectFileAttachments,
 } from '../sessions/chat-attachments.js';
+import { isCodexRolloutName } from '../sessions/codex-rollout-file.js';
+import { MAX_ROLLOUT_HEADER_BYTES } from '../sessions/codex-rollout-session-source.js';
 import {
   isSessionSourceAffinity,
   snapshotSessionSourceAffinity,
 } from '../sessions/session-source-affinity.js';
-import { readLeadingLine } from '../sessions/transcript-file-io.js';
+import { readStoredLeadingLine } from '../sessions/transcript-file-io.js';
 import { acpStationControlAuthIsBounded } from './acp-launch-tool-servers.js';
 import { toPassthroughToolDef } from './agent-tool-server-mapping.js';
 import {
@@ -173,6 +176,7 @@ import {
   resolveApprovalOutcome,
   resolveSessionGrantAutoApproval,
 } from './codex-adapter-events.js';
+import { retireCodexTurnOutput } from './codex-adapter-notifications.js';
 import {
   CodexAdapterTransport,
   createCodexProcess,
@@ -229,6 +233,8 @@ type CodexExecutionKnobs = NonNullable<
 >;
 
 interface CodexAdapterOptions {
+  /** #256: refuses a home or root wipe before any mode or grant answers. */
+  guardCommand?: DestructiveRequestGuard;
   promptSuggestionsEnabled?: () => boolean;
   /**
    * #2376 slice 3: the `codex-tool-families` Feature Preview. On, a Codex
@@ -642,7 +648,6 @@ const CODEX_ADOPTION_READ_MAX_CANDIDATES = 32;
 const CODEX_ADOPTION_RECONCILIATION_TIMEOUT_MS = 30_000;
 const CODEX_ADOPTION_MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const CODEX_ADOPTION_MAX_FORK_TURNS = 10_000;
-const CODEX_ADOPTION_ROLLOUT_HEADER_BYTES = 128 * 1024;
 /**
  * #2486 review: a child's own `turn/interrupt` only settles on a response or
  * the process exiting (`CodexAdapterTransport.sendRequest`) — unbounded, a
@@ -752,12 +757,16 @@ function timestampMillis(value: unknown): number | undefined {
   return undefined;
 }
 
-function readCodexAdoptionRolloutHeader(
+async function readCodexAdoptionRolloutHeader(
   sourceHome: string,
   candidatePath: string,
-): { id: string; forkedFromId: string; threadSource: string } | null {
+): Promise<{
+  id: string;
+  forkedFromId: string;
+  threadSource: string;
+} | null> {
   try {
-    if (!isAbsolute(candidatePath) || !candidatePath.endsWith('.jsonl')) {
+    if (!isAbsolute(candidatePath) || !isCodexRolloutName(candidatePath)) {
       return null;
     }
     const sessionsPath = join(sourceHome, 'sessions');
@@ -779,9 +788,9 @@ function readCodexAdoptionRolloutHeader(
     ) {
       return null;
     }
-    const first = readLeadingLine(
+    const first = await readStoredLeadingLine(
       canonicalCandidate,
-      CODEX_ADOPTION_ROLLOUT_HEADER_BYTES,
+      MAX_ROLLOUT_HEADER_BYTES,
     );
     if (!first) return null;
     const envelope = record(JSON.parse(first));
@@ -1194,6 +1203,7 @@ export class CodexAdapter implements ProviderAdapterShape {
           'Codex app-server emitted stderr; details are withheld',
           { provider: 'codex' },
         ),
+      this.options.guardCommand,
     );
     this.goals = new CodexGoals(this.transport);
   }
@@ -2211,7 +2221,10 @@ export class CodexAdapter implements ProviderAdapterShape {
         await new Promise<void>((resolve) => setImmediate(resolve));
       }
       boundedRemainingTime(deadline);
-      const thread = readCodexAdoptionRolloutHeader(sourceHome, candidate.path);
+      const thread = await readCodexAdoptionRolloutHeader(
+        sourceHome,
+        candidate.path,
+      );
       if (
         thread?.id === candidate.id &&
         thread.threadSource === marker &&
@@ -4100,8 +4113,7 @@ export class CodexAdapter implements ProviderAdapterShape {
     // stands: a second, contradictory `turn.aborted` must not follow it.
     if (!codexTurnAlreadyTerminal(record, targetTurnId)) {
       markCodexTurnTerminal(record, targetTurnId);
-      record.turnOutput.delete(targetTurnId);
-      record.turnOutputItemId?.delete(targetTurnId);
+      retireCodexTurnOutput(record, targetTurnId);
       this.transport.publish({
         eventId: crypto.randomUUID(),
         provider: this.provider,
@@ -4435,7 +4447,11 @@ export class CodexAdapter implements ProviderAdapterShape {
     const outcome = resolveApprovalOutcome(
       pending.method,
       pending.payload,
-      allScoped ? 'accept' : decision,
+      // Codex keeps a session decision of its own, so a call answered for
+      // itself alone is sent as one.
+      allScoped || (pending.singleCall && decision === 'acceptForSession')
+        ? 'accept'
+        : decision,
     );
     if (allScoped && pending.allOffered) record.allGranted = true;
     // Tool-level session grant (mirrors claude-adapter `approvedTools`): on
@@ -4447,6 +4463,7 @@ export class CodexAdapter implements ProviderAdapterShape {
     if (
       decision === 'acceptForSession' &&
       !allScoped &&
+      !pending.singleCall &&
       pending.toolName &&
       resolveSessionGrantAutoApproval(pending.method, pending.payload) !== null
     ) {

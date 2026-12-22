@@ -11,6 +11,10 @@ import {
 } from '@kontourai/station-contracts/child-work';
 import { redactInlineData } from '../model-image-attachments.js';
 import {
+  isCompressedCodexRollout,
+  plainCodexRolloutName,
+} from '../sessions/codex-rollout-file.js';
+import {
   asRecord,
   createResolvedPathCache,
   directoryEntries,
@@ -27,7 +31,8 @@ import {
  * Codex runs a spawned subagent as a thread of its own and writes it, like
  * every thread, to `<CODEX_HOME>/sessions/YYYY/MM/DD/rollout-<local time>-
  * <thread id>.jsonl` as it runs, so the transcript reads the same while the
- * child runs and after its app-server is gone. The first record is
+ * child runs and after its app-server is gone. Codex later compresses an idle
+ * one to `.jsonl.zst`, which reads the same (#6854). The first record is
  * `session_meta`, whose `payload.id` is the thread id; a file whose
  * `session_meta` names any other thread is not this child's and is refused.
  *
@@ -155,16 +160,19 @@ async function findInDay(
   threadId: string,
 ): Promise<string | undefined> {
   const suffix = `-${threadId}.jsonl`;
+  let compressed: string | undefined;
   for (const entry of await directoryEntries(day)) {
     if (
       entry.isFile() &&
       entry.name.startsWith('rollout-') &&
-      entry.name.endsWith(suffix)
+      plainCodexRolloutName(entry.name).endsWith(suffix)
     ) {
-      return join(day, entry.name);
+      // Both exist while Codex compresses: the plain one is the live one.
+      if (!isCompressedCodexRollout(entry.name)) return join(day, entry.name);
+      compressed = join(day, entry.name);
     }
   }
-  return undefined;
+  return compressed;
 }
 
 /** Real subdirectories of `directory` whose names are all digits, newest first. */
@@ -421,6 +429,7 @@ async function readPage(
   offset: number,
   limit: number,
   tail = false,
+  compressed = false,
 ): Promise<
   | {
       entries: ChildWorkTranscriptEntry[];
@@ -438,7 +447,7 @@ async function readPage(
   let start: OwnHistoryStart = { kind: 'whole' };
   let inherited = false;
   let line = -1;
-  for await (const record of transcriptJsonlRecords(handle)) {
+  for await (const record of transcriptJsonlRecords(handle, compressed)) {
     line += 1;
     if (first) {
       first = false;
@@ -500,11 +509,22 @@ export async function readCodexSubagentTranscriptPage(
   const key = JSON.stringify([ref.configHome ?? '', ref.threadId]);
   let handle: FileHandle | undefined;
   const cached = resolvedPaths.get(key);
+  let compressed = cached !== undefined && isCompressedCodexRollout(cached);
   if (cached) {
     // Re-checked as the search checks it: every directory below the home
     // still a real directory.
-    if (await isRealDirectoryChain(codexHomeOf(ref), dirname(cached)))
-      handle = await openTranscriptFile(cached);
+    if (await isRealDirectoryChain(codexHomeOf(ref), dirname(cached))) {
+      // Codex writes the plain file again when it resumes the thread.
+      if (compressed) {
+        const plain = plainCodexRolloutName(cached);
+        handle = await openTranscriptFile(plain);
+        if (handle) {
+          compressed = false;
+          resolvedPaths.remember(key, plain);
+        }
+      }
+      handle ??= await openTranscriptFile(cached);
+    }
     if (!handle) resolvedPaths.forget(key);
   }
   if (!handle) {
@@ -512,6 +532,7 @@ export async function readCodexSubagentTranscriptPage(
     if (path) handle = await openTranscriptFile(path);
     if (!path || !handle) return { status: 'unavailable' };
     resolvedPaths.remember(key, path);
+    compressed = isCompressedCodexRollout(path);
   }
   try {
     const page = await readPage(
@@ -520,7 +541,12 @@ export async function readCodexSubagentTranscriptPage(
       options.offset,
       options.limit,
       options.tail === true,
-    );
+      compressed,
+    ).catch((error: unknown) => {
+      // A damaged compressed file has no readable transcript.
+      if (compressed) return undefined;
+      throw error;
+    });
     if (!page) {
       resolvedPaths.forget(key);
       return { status: 'unavailable' };

@@ -180,6 +180,7 @@ import {
 import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
+  answerableOutsideOwnerChat,
   approvalEventForViewer,
   approvalMessagesForViewer,
 } from '../../services/orchestration/approval-choices.js';
@@ -8422,8 +8423,7 @@ export function createOrchestrationRoutes(
     );
     if (
       !binding ||
-      (!canAnswerLogInChat(c) &&
-        approvalEventForViewer(binding.request, false) !== binding.request)
+      (!canAnswerLogInChat(c) && !answerableOutsideOwnerChat(binding.request))
     )
       return c.json({ success: false, error: 'Request not found' }, 404);
     return c.json({
@@ -9742,6 +9742,7 @@ export function createOrchestrationRoutes(
             ...(command.type === 'respondToRequest'
               ? {
                   serverLogReadDecisionAuthorized: () => canAnswerLogInChat(c),
+                  stationOwnerAnswer: () => canAnswerLogInChat(c),
                 }
               : {}),
             // A person's Stop, by Station's person check: never a delegation-

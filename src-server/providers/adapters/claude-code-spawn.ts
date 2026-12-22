@@ -21,6 +21,7 @@ import {
 import { terminateProcessTree } from '../../services/infra/process-utils.js';
 import { WORKLOAD_SESSION_ENV } from '../../services/infra/workload-budget.js';
 import {
+  ClaudeHookReports,
   ClaudePermissionAsks,
   ClaudePermissionFrameTap,
   noteClaudeHostFrame,
@@ -30,6 +31,20 @@ import {
 const STDERR_TAIL_LENGTH = 2048;
 /** How long an exit waits for stderr to close (the SDK's own grace). */
 const STDERR_DRAIN_GRACE_MS = 200;
+/**
+ * #6858: how long a stopped Claude may take to exit before it is killed. It
+ * may be saving a refreshed login, which a kill would lose. With the kill
+ * confirmation below this stays under the 5 s `station stop` allows Station.
+ */
+const TERMINATE_GRACE_MS = 3_000;
+/**
+ * At shutdown Station stops engines in two steps (idle room Sessions, then the
+ * rest). The first step has this long in all; an engine first asked to exit in
+ * the second still gets {@link SHUTDOWN_LATE_GRACE_MS}. Together they leave
+ * the last second and a half of those 5 s to the rest of the shutdown.
+ */
+export const SHUTDOWN_GRACE_MS = 2_500;
+export const SHUTDOWN_LATE_GRACE_MS = 1_000;
 /** Delivered to `exit` listeners once stderr has drained. */
 const EXIT_AFTER_STDERR_DRAINED = 'station-exit-after-stderr-drained';
 
@@ -58,12 +73,15 @@ export type ClaudeSpawnWrap = (launch: ClaudeSpawnLaunch) => ClaudeSpawnLaunch;
 export type ClaudeEngineProcess = {
   /** The permission asks read from the engine's stdout (#2932). */
   asks: ClaudePermissionAsks;
+  /** What hooks Station did not install answered (#6861). */
+  hookReports: ClaudeHookReports;
   /** The SDK's `spawnClaudeCodeProcess` option. */
   spawn: (options: SpawnOptions) => SpawnedProcess;
   /** The redacted end of the engine's stderr, empty when it wrote none. */
   stderrTail: () => string;
   /** Prevent future spawns and require the owned engine processes to exit. */
-  terminate: () => Promise<void>;
+  /** Asks the engine to exit, then kills it once `graceMs` has passed. */
+  terminate: (graceMs?: number) => Promise<void>;
   /**
    * Whether an engine process was spawned and none is running now: the
    * process's own `exit`, observed. False before a spawn.
@@ -172,6 +190,7 @@ export function createClaudeEngineProcess(
   sessionId?: string,
 ): ClaudeEngineProcess {
   const asks = new ClaudePermissionAsks();
+  const hookReports = new ClaudeHookReports();
   let stderrTail = '';
   let retired = false;
   let spawned: { command: string; args: readonly string[] } | undefined;
@@ -224,7 +243,7 @@ export function createClaudeEngineProcess(
       return writeToStdin(...args);
     }) as typeof stdin.write;
 
-    const tap = new ClaudePermissionFrameTap(asks);
+    const tap = new ClaudePermissionFrameTap(asks, undefined, hookReports);
     stdout.pipe(tap);
     // `pipe` forwards no errors; the SDK's reader must still see one.
     stdout.on('error', (error) => tap.destroy(error));
@@ -292,6 +311,7 @@ export function createClaudeEngineProcess(
 
   return {
     asks,
+    hookReports,
     spawn,
     stderrTail: () => tailOf(redactSecrets(stderrTail)).trim(),
     spawned: () => spawned,
@@ -304,12 +324,12 @@ export function createClaudeEngineProcess(
       noticeListeners.add(listener);
       return () => noticeListeners.delete(listener);
     },
-    async terminate() {
+    async terminate(graceMs = TERMINATE_GRACE_MS) {
       retired = true;
       await Promise.all(
         [...children].map((child) =>
           terminateProcessTree(child, {
-            graceMs: 100,
+            graceMs,
             killConfirmMs: 1_000,
             processGroup: false,
           }),

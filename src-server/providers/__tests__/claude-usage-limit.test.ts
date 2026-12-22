@@ -326,4 +326,26 @@ describe('#3157 Claude usage-limit stop', () => {
     ]);
     expect(runtimeError(later)).not.toHaveProperty('details');
   });
+
+  test('#6855 spent extra-usage credits do not move a plan limit reset', () => {
+    const creditsReset = Date.parse('2026-10-06T00:00:00.000Z') / 1_000;
+    const both = drive(claudeRecord('thread-credits-spent'), [
+      rejectedWindow(),
+      rejectedWindow({ rateLimitType: 'overage', resetsAt: creditsReset }),
+      limitedResult(),
+    ]);
+    expect(runtimeError(both).details).toEqual({
+      usageLimit: true,
+      scope: 'account',
+      resetAt: '2026-09-25T01:10:00.000Z',
+    });
+  });
+
+  test('#6855 spent credits alone do not make an unrelated API error a usage limit', () => {
+    const events = drive(claudeRecord('thread-credits-only'), [
+      rejectedWindow({ rateLimitType: 'overage' }),
+      limitedResult({ api_error_status: 500, result: 'Internal error' }),
+    ]);
+    expect(runtimeError(events)).not.toHaveProperty('details');
+  });
 });
