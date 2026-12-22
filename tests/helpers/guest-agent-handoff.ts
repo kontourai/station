@@ -522,9 +522,7 @@ export async function exerciseGuestAgentHandoff(input: {
   await followRevision(guest, 'teammate');
   expect(await inspect(guest, 2)).toEqual(revision);
   await operator.goto(operatorLink);
-  await operator
-    .getByRole('tab', { name: 'Conversation', exact: true })
-    .click();
+  await operator.getByRole('tab', { name: 'Chat', exact: true }).click();
   // The other account must land on the quoted thread, even after a newer
   // answer arrives. Follow the same URL again after losing execute access.
   await guest.bringToFront();

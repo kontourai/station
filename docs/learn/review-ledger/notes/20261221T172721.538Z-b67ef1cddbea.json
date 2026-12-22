@@ -1,0 +1,9 @@
+{
+  "revision": "7d9250762a1302f5153ed0872ba72b819c1f4161",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Compared the graph node name and status with the label read by assistive technology. Separating them with a space preserves the same route, status and setup choices.","inputs":["src-ui/src/views/station/FleetMap.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the graph node name and status with the label read by assistive technology. Separating them with a space preserves the same route, status and setup choices.","inputs":["src-ui/src/views/station/FleetMap.tsx"]}
+  ]
+}

@@ -57,7 +57,7 @@ export const ACCOUNT_SHARING_PREVIEW_ID = 'project-sharing-setting';
 const sharingRow = settingsRow('project-sharing');
 
 /**
- * #4305: Settings → System → Project sharing with local accounts. Operator
+ * #4305: Settings → Advanced → System → Project sharing with local accounts. Operator
  * only; applying restarts the Station through its process supervisor. Shown
  * only while its Feature Preview is on; the server refuses otherwise too.
  */

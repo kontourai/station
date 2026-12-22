@@ -1,0 +1,9 @@
+{
+  "revision": "2f039c1d93bfb2b98ded23f1887b4140010240b9",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Compared the Task room requestScope option with the SDK contribution guidance and the caller integration table. It adds no export path, authentication mechanism or entitlement. The existing guide still requires an authenticated call and a refusal, and the SDK reference remains the owner of the hook contract.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Compared the Task room requestScope option with the SDK contribution guidance and the caller integration table. It adds no export path, authentication mechanism or entitlement. The existing guide still requires an authenticated call and a refusal, and the SDK reference remains the owner of the hook contract.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

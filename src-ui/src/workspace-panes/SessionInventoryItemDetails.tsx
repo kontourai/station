@@ -1,5 +1,6 @@
 import type { SessionInventoryViewItem } from '@kontourai/station-basis-pane/session-inventory-view';
 import type {
+  StationResourceSummaryRow,
   ThreadAuthoredInputRow,
   ThreadToolResultRow,
 } from '@kontourai/station-contracts/session-inventory';
@@ -14,8 +15,9 @@ import {
 } from '@kontourai/station-sdk/task-tool-results';
 import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
 import { Button } from '../components/Button';
-import { ErrorState, SkeletonBlock } from '../components/state';
+import { Empty, ErrorState, SkeletonBlock } from '../components/state';
 import { useShowSurface } from '../contexts/useShowSurface';
+import { formatCost } from '../lib/cost-formatting';
 import { describeStationFailure } from '../utils/stationFailure';
 
 /**
@@ -268,6 +270,38 @@ function ToolDetails({
   );
 }
 
+function ResourceDetails({ row }: { row: StationResourceSummaryRow }) {
+  const facts = Object.entries({
+    Model: row.model,
+    Engine: row.engine,
+    'Input tokens': row.inputTokens,
+    'Output tokens': row.outputTokens,
+    'Cached tokens': row.cachedTokens,
+    'Reported cost':
+      row.costMicros === undefined
+        ? undefined
+        : formatCost(
+            { amount: row.costMicros / 1_000_000, currency: 'USD' },
+            'reported',
+            false,
+            6,
+          ),
+    'Elapsed milliseconds': row.elapsedMs,
+  }).filter(([, value]) => value !== undefined);
+  if (!facts.length)
+    return <Empty variant="compact" label="Usage not reported" />;
+  return (
+    <dl className="session-inventory__resources">
+      {facts.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{typeof value === 'number' ? value.toLocaleString() : value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** Bodies are mounted only for the exact selected row, under its current authority. */
 export function SessionInventoryItemDetails({
   item,
@@ -403,23 +437,7 @@ export function SessionInventoryItemDetails({
         </>
       ) : null}
       {row.kind === 'station-resource-summary' ? (
-        <dl>
-          {Object.entries({
-            Model: row.model,
-            Engine: row.engine,
-            'Input tokens': row.inputTokens,
-            'Output tokens': row.outputTokens,
-            'Cached tokens': row.cachedTokens,
-            'Elapsed milliseconds': row.elapsedMs,
-          })
-            .filter(([, value]) => value !== undefined)
-            .map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-        </dl>
+        <ResourceDetails row={row} />
       ) : null}
       {row.kind === 'surface-answer-contribution' ? (
         <dl>

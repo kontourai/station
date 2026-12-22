@@ -101,7 +101,7 @@ these opt-ins are absent.
 ### Turn it on from Settings
 
 Without these variables, the Station operator can turn the same configuration
-on in **Settings → System → Project sharing with local accounts**
+on in **Settings → Advanced → System → Project sharing with local accounts**
 ([#4305](https://github.com/kontourai/station/issues/4305)). The control is a
 Feature Preview. When accounts are off, select **Show setup** under
 **Accounts and sign-in**. This enables **Project sharing setting**
@@ -209,7 +209,7 @@ records or SDK responses. Account subjects are opaque persisted IDs, qualified b
 this Station's issuer. Better Auth's required internal email column uses a
 reserved `.invalid` address; it is never emitted as contact or identity evidence.
 
-**Settings → System → Accounts and sign-in** lets an operator
+**Settings → Advanced → System → Accounts and sign-in** lets an operator
 disable sign-in, revoke account sessions or create a password-recovery link.
 Confirm the person's identity before sharing that recovery link privately. The
 link expires after 20 minutes and can reset the password once; reset revokes old
@@ -828,7 +828,7 @@ The member link uses the configured sign-in origin. It is available when
 Station can verify that origin for the published Project. If clipboard
 access fails, select and copy the address in the dialog. If you see **This
 computer only** or **HTTPS required**, choose **Sign-in address**. Station opens **Accounts and
-sign-in** in System settings. Select **Show setup** if available. A deployment
+sign-in** in **Settings → Advanced → System**. Select **Show setup** if available. A deployment
 can fix the address in server configuration. Verify that the teammate can
 reach the chosen address before sending a fresh link.
 
@@ -842,9 +842,10 @@ that version is unavailable, Station leaves the answer closed.
 For a Project invitation, choose **Invite people** in the Project header or
 open **Project settings → People and access**. The invitation steps explain
 link creation, recipient acceptance and the separate browser approval.
-Below the invitation, choose **Sharing setup** to open **Accounts and sign-in**.
-Opening either shortcut leaves settings unchanged. **Show setup** enables the
-setup preview. Applying the change requires separate operator confirmation.
+Below the invitation, choose **Sharing setup** to open **Accounts and sign-in**
+in **Settings → Advanced → System**. Opening either shortcut leaves settings unchanged.
+**Show setup** enables the setup preview. Applying the change requires separate
+operator confirmation.
 
 The invitation form starts with the configured HTTPS address. LAN and VPN addresses
 work when the recipient can reach them and trusts the certificate. With only
@@ -911,7 +912,7 @@ below. Account sign-in and Project membership alone do not approve a Device.
 **Cancel** beside a link to revoke it. Open **Invitation history** to see
 accepted, expired and revoked links. Use **Project members** to change
 roles or revoke membership. Account recovery and session
-revocation remain in **Settings → System**. A guest Project admin needs
+revocation remain in **Settings → Advanced → System**. A guest Project admin needs
 **Participate in shared Projects** on their browser to change members or
 invitations. Only the Station operator can approve that browser. Account
 access, Device permissions, Project roles and shared compute stay separate.
@@ -1020,8 +1021,15 @@ Projects** to remove that permission and any extra grants. Choose
 A Commenter waiting on the open Task sees **Can reply** when the room
 confirms the change. Choose **Check access** to check immediately.
 The role comes from **My access**. Only the current Task room can enable replies.
-**Still read-only** means replies remain unavailable. If Station couldn't
-check, choose **Retry access**.
+**Still read-only** means replies remain unavailable. After a role change,
+choose **Refresh shared Tasks** to check reply permission again.
+
+If a refresh fails, keep the Task open. Choose **Retry** for the Task list
+or **Retry access** for reply permission. Your draft stays in this tab while
+Station checks access. If the same Task is still shared and you can reply,
+the draft returns. If you already tried to send it, **Retry reply** checks
+the same reply without posting a second copy. Reloading the page or losing
+access to the Task clears the draft.
 
 Bookmarking the open Task preserves its destination. Reopening checks the
 current Project and exact publication again. A saved Brief edit appears

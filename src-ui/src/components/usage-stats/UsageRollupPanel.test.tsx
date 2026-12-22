@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 
 const result = vi.hoisted(() => ({
@@ -129,11 +129,12 @@ describe('UsageRollupPanel (station#4135)', () => {
     expect(
       screen.getByText(/100 receipts omitted for 2026-08-19 to 2026-08-25/),
     ).toBeTruthy();
+    const provider = within(screen.getByRole('region', { name: 'codex' }));
+    expect(provider.getByText('offline')).toBeTruthy();
     expect(
-      screen.getByText(
-        /codex: offline; window 2026-08-19 to 2026-08-25; stale freshness; 0\/2 turns reported/,
-      ),
+      provider.getByText(/2026-08-19 to 2026-08-25 · stale freshness/),
     ).toBeTruthy();
+    expect(provider.getByText('0/2 turns reported usage')).toBeTruthy();
   });
 
   test('offers encoded conversation and Task drilldown links', () => {
@@ -147,19 +148,62 @@ describe('UsageRollupPanel (station#4135)', () => {
     ).toBe('/tasks/task%20one');
   });
 
-  test('calls an empty coverage result never reported instead of zero usage', () => {
+  test('missing coverage does not deny usage already reported in the window', () => {
     const savedCoverage = result.data.coverage;
     result.data.coverage = [];
     try {
       render(<UsageRollupPanel />);
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Usage never reported' }),
-      );
+      fireEvent.click(screen.getByRole('button', { name: 'Coverage unknown' }));
       expect(
-        screen.getByText('Usage not reported for this window'),
+        screen.getByText('Source coverage unknown for this window'),
       ).toBeTruthy();
     } finally {
       result.data.coverage = savedCoverage;
+    }
+  });
+
+  test('an empty window offers neither an empty table nor a blank receipt dialog', () => {
+    const saved = result.data;
+    result.data = {
+      ...saved,
+      rows: [],
+      receipts: [],
+      taskOutcomes: [],
+    };
+    try {
+      render(<UsageRollupPanel />);
+      expect(
+        screen.queryByRole('button', { name: /Receipt drilldown/ }),
+      ).toBeNull();
+      expect(screen.queryByRole('table')).toBeNull();
+      expect(
+        screen.getByText('Usage not reported for this window'),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: 'Coverage incomplete' }),
+      ).toBeTruthy();
+    } finally {
+      result.data = saved;
+    }
+  });
+
+  test('an empty receipt page keeps the full-window totals and paging controls', () => {
+    const saved = result.data;
+    const page = { ...saved, receipts: [], nextCursor: 'next' };
+    result.data = page;
+    try {
+      render(<UsageRollupPanel />);
+      expect(screen.getByText('Mixed: 1.0000 USD, 2.0000 EUR')).toBeTruthy();
+      expect(screen.getByText('No receipts on this page')).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: /Receipt drilldown/ }),
+      ).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Next receipts' }));
+      expect(screen.getByRole('button', { name: 'First page' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: '7 days' }));
+      expect(screen.queryByRole('button', { name: 'First page' })).toBeNull();
+    } finally {
+      result.data = saved;
     }
   });
 
@@ -210,6 +254,7 @@ test('keeps Task workflow state, retail equivalent, engine cost and unknown acco
   expect(
     screen.getByText(/Result quality is not independently evaluated/),
   ).toBeTruthy();
+  fireEvent.click(screen.getByText('Cost and token details'));
   expect(screen.getByText('Account charges')).toBeTruthy();
   expect(screen.getByText('Subscription fee allocation')).toBeTruthy();
   expect(screen.getByText('Quota consumption')).toBeTruthy();

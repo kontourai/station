@@ -1,0 +1,9 @@
+{
+  "revision": "934a26514a46d6733dc6e11e58ef6d51b4bf0855",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked that the scope, New chat, row details and refresh stay grouped beside or below Search chats. Keyboard resizing preserves focus. The guide still describes the same dock navigation and scope controls.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxPanel.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the Chats column beside the reader after switching to flex wrapping. At 125% text size the placeholder fits. Search, Clear search and the wide single-line layout passed in Chromium. The sidebar palette is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxPanel.css"]}
+  ]
+}
