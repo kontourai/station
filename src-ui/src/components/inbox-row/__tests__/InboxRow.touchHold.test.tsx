@@ -127,6 +127,14 @@ it('lets a mouse on the same touch layout drag the chat, also after a finger', (
   expect(onHoldRow).not.toHaveBeenCalled();
 });
 
+it('leaves the drag to a finger on a row that has no hold', () => {
+  const row = chatRow({ onHoldRow: undefined });
+  press(row, 'touch');
+  expect(drag(row)).toBe(true);
+  expect(draggedConversationReference(chat.id, scope)?.id).toBe(chat.id);
+  expect(selectable(row)).toBe(true);
+});
+
 it('still opens the chat on a short tap', () => {
   const row = chatRow();
   press(row, 'touch');

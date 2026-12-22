@@ -199,10 +199,10 @@ export function useContextMenuGesture({
     },
     // Android starts a draggable item's drag from the same long-press, just
     // before the hold completes, and cancels the touch. The finger's hold is
-    // the menu's; a mouse on the same device still drags. Captured, so the
-    // item's own drag never begins.
+    // the menu's; a mouse on the same device still drags, and so does a finger
+    // where no hold is wired. Captured, so the item's own drag never begins.
     onDragStartCapture: (event) => {
-      if (!touchHold || !touchDown.current) return;
+      if (!enabled || !touchHold || !touchDown.current) return;
       event.preventDefault();
       event.stopPropagation();
     },
