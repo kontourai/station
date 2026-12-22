@@ -77,7 +77,6 @@ import {
 } from './inboxRetry';
 import '../chat/TaskShaping.css';
 import './ChatDockDeepLinkOpening.css';
-import type { StationToolsInput } from './SessionContextCard';
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
 import {
   CONVERSATION_FORK_REFUSAL_CODES,
@@ -357,6 +356,7 @@ import {
   focusRoutableChatSession,
   shouldClearProjectChatScope,
 } from './projectChatRequest';
+import type { StationToolsInput } from './SessionContextCard';
 import { SessionContextChip } from './SessionContextChip';
 import {
   SESSION_CONTEXT_CARD_WIDTH,
