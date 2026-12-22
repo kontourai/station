@@ -2395,6 +2395,20 @@ describe('check script (#6862)', () => {
     expect(screen.getByText('0 of 1 worked, 1 had nothing to do')).toBeTruthy();
   });
 
+  test('a retry that waits is not a finished run, and is not said as no run', () => {
+    state.runs = [
+      logRun(
+        'w',
+        '2026-11-20T15:00:00.000Z',
+        { status: 'queued', attempt: 2 },
+        { waitingFor: 'Check scripts are off.' },
+      ),
+    ];
+    render(<AutomationPage name="digest" />);
+    expect(screen.getByText('No finished runs yet')).toBeTruthy();
+    expect(screen.queryByText('No runs yet')).toBeNull();
+  });
+
   test('a held run is Skipped with the setting it needs, and a held retry is Waiting, not running', () => {
     const off =
       'The Check scripts setting is off. Turn it on in Settings → General → Agent runs.';

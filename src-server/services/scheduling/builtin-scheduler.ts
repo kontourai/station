@@ -3078,7 +3078,11 @@ export class BuiltinScheduler implements ISchedulerProvider {
               : result.outcome === 'failed' || result.outcome === 'not-invoked'
                 ? 'failed'
                 : 'indeterminate',
-      message: `Job '${target}' ${result.outcome}: ${result.error ?? 'scheduler receipt unavailable'}`,
+      // A refusal is said to the person as it is; the rest is for the log.
+      message:
+        result.outcome === 'refused' && result.error
+          ? result.error
+          : `Job '${target}' ${result.outcome}: ${result.error ?? 'scheduler receipt unavailable'}`,
       ...(result.outcome === 'deferred' ? {} : { runId }),
     };
   }
@@ -3127,7 +3131,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (run.skipped === 'held')
       return {
         outcome: 'refused',
-        message: `Job '${run.job}' refused: ${run.error}`,
+        message: run.error ?? 'The check script did not run.',
         runId,
       };
     return {

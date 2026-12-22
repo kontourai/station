@@ -167,7 +167,8 @@ export function runsSummary(rows: readonly AutomationRun[]): string {
       ? nothing
       : `${finished.filter((row) => row.outcome === 'worked').length} of ${finished.length} worked, ${nothing}`;
   }
-  if (finished.length === 0) return 'No runs yet';
+  if (finished.length === 0)
+    return rows.length > 0 ? 'No finished runs yet' : 'No runs yet';
   const worked = finished.filter((row) => row.outcome === 'worked').length;
   if (finished.length === 1)
     return worked === 1 ? 'It worked' : "It didn't work";

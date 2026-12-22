@@ -499,7 +499,7 @@ describe.skipIf(process.platform === 'win32')('retries', () => {
     await add('exit 0', { retryCount: 3 });
     expect(await scheduler.runJob('digest')).toMatchObject({
       outcome: 'refused',
-      message: expect.stringContaining('The Check scripts setting is off'),
+      message: expect.stringMatching(/^The Check scripts setting is off/),
     });
     expect(invoke).toHaveBeenCalledTimes(1);
     const logs = await scheduler.getJobLogs('digest');
