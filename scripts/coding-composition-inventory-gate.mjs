@@ -130,6 +130,17 @@ const expectedDependencies = new Map(
       'presentation',
     'src-ui/src/components/coding-layout/ChatCodingInspectorPanel.tsx':
       'privileged-renderer',
+    'src-ui/src/components/coding-layout/ChatInspectorChecks.tsx': 'git-review',
+    'src-ui/src/components/coding-layout/ChatInspectorCustomization.tsx':
+      'presentation',
+    'src-ui/src/components/coding-layout/ChatInspectorDetails.tsx':
+      'privileged-renderer',
+    'src-ui/src/components/coding-layout/ChatInspectorLineage.tsx':
+      'privileged-renderer',
+    'src-ui/src/components/coding-layout/ChatInspectorOpenIn.tsx':
+      'privileged-renderer',
+    'src-ui/src/components/coding-layout/ChatInspectorSetup.tsx':
+      'privileged-renderer',
     'src-ui/src/components/coding-layout/ChatInspectorTurnPatch.tsx':
       'git-review',
     'src-ui/src/components/coding-layout/CodingInspectorPanel.css':
@@ -293,12 +304,17 @@ const semantic =
 
 function walk(root, dir, includeTests = false) {
   const paths = [];
-  for (const name of readdirSync(resolve(root, dir))) {
+  for (const entry of readdirSync(resolve(root, dir), {
+    withFileTypes: true,
+  })) {
+    const { name } = entry;
     // Installed dependencies are not repository source or owned test proof.
     // Skip before stat: pnpm links may be dangling or lead back into packages.
     if (name === 'node_modules') continue;
     const relative = `${dir}/${name}`;
-    const stat = statSync(resolve(root, relative));
+    const stat = entry.isSymbolicLink()
+      ? statSync(resolve(root, relative))
+      : entry;
     if (stat.isDirectory()) paths.push(...walk(root, relative, includeTests));
     else if (
       /\.(?:ts|tsx|css)$/.test(name) &&
@@ -320,9 +336,12 @@ export function auditCodingCompositionInventory(
   const source = (file) =>
     overrides.sources?.[file] ?? readFileSync(resolve(root, file), 'utf8');
   const findings = [];
+  const appFiles = [
+    ...walk(root, 'src-ui/src', true),
+    ...walk(root, 'src-server', true),
+  ];
   const production = [
-    ...walk(root, 'src-ui/src'),
-    ...walk(root, 'src-server'),
+    ...appFiles.filter((path) => !path.includes('/__tests__/')),
     ...walk(root, 'packages/contracts/src'),
     ...walk(root, 'packages/sdk/src'),
     ...walk(root, 'packages/cli/src'),
@@ -374,21 +393,17 @@ export function auditCodingCompositionInventory(
       findings.push(`required capability category missing: ${required}`);
   if (rowIds.size !== rows.length)
     findings.push('capability ids must be unique');
-  const tests = new Map();
-  for (const file of [
-    ...walk(root, 'src-ui/src', true),
-    ...walk(root, 'src-server', true),
-    ...walk(root, 'packages', true),
-  ])
-    if (/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(file))
-      tests.set(file, source(file));
+  // Check membership before reading proof content. Only declared proofs need I/O.
+  const tests = new Set();
+  for (const file of [...appFiles, ...walk(root, 'packages', true)])
+    if (/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(file)) tests.add(file);
   const validateTestProofs = (owner, proofs) => {
     if (!Array.isArray(proofs) || proofs.length === 0) {
       findings.push(`${owner} lacks testProofs`);
       return;
     }
     for (const proof of proofs) {
-      const text = tests.get(proof.path);
+      const text = tests.has(proof.path) ? source(proof.path) : undefined;
       if (!text)
         findings.push(`${owner} names missing test path ${proof.path}`);
       else if (!text.includes(proof.anchor))

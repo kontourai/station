@@ -472,9 +472,12 @@ test('Fleet displays busy slots and saves a reversible pause with the reviewed r
   fireEvent.click(await screen.findByText('Manage capacity'));
   expect(screen.getByText('1 of 3 active')).toBeTruthy();
   expect(screen.getByText(/1 awaiting confirmation/)).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('New tasks and replies'), {
-    target: { value: 'pause' },
+  const accept = screen.getByRole('switch', {
+    name: /Accept new tasks and replies/,
   });
+  expect(accept.getAttribute('aria-checked')).toBe('true');
+  fireEvent.click(accept);
+  expect(accept.getAttribute('aria-checked')).toBe('false');
   fireEvent.click(screen.getByText('Save capacity'));
   await screen.findByText(/Paused. Current work can finish/);
   expect(savedCapacity()).toEqual({
@@ -1496,6 +1499,7 @@ test.skipIf(!browserAvailable)(
       '../station.css',
       '../../../components/PageGroup.css',
       '../../../components/ActionRow.css',
+      '../../../components/Toggle.css',
       '../../../components/ConnectionGraph.css',
       '../../../components/DisclosureToggle.css',
       '../../../components/StatusSummary.css',
@@ -1557,9 +1561,26 @@ test.skipIf(!browserAvailable)(
               expect(await limit.inputValue()).toBe('2e');
               await limit.fill('7');
               expect(await limit.inputValue()).toBe('7');
-              await page
-                .getByLabel('New tasks and replies')
-                .selectOption('pause');
+              const accept = page.getByRole('switch', {
+                name: /Accept new tasks and replies/,
+              });
+              await accept.focus();
+              expect(
+                await accept.evaluate(
+                  (node) =>
+                    node === document.activeElement &&
+                    node.getBoundingClientRect().height >= 44,
+                ),
+              ).toBe(true);
+              const save = page.getByRole('button', { name: 'Save capacity' });
+              expect(
+                await save.evaluate((node) =>
+                  Math.abs(
+                    node.getBoundingClientRect().right -
+                      node.parentElement!.getBoundingClientRect().right,
+                  ),
+                ),
+              ).toBeLessThanOrEqual(1);
               if (width === 390)
                 expect(
                   (
@@ -1594,6 +1615,14 @@ test.skipIf(!browserAvailable)(
                   name: 'Check connection',
                 });
               await check.focus();
+              expect(
+                await check.evaluate((node) =>
+                  Math.abs(
+                    node.getBoundingClientRect().right -
+                      node.parentElement!.getBoundingClientRect().right,
+                  ),
+                ),
+              ).toBeLessThanOrEqual(1);
               expect(
                 await check.evaluate((node) => node === document.activeElement),
               ).toBe(true);

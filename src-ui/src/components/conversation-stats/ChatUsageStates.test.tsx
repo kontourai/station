@@ -550,3 +550,44 @@ test('relay Usage reads the usage tree and live context without stats, inventory
     ['/api/orchestration/conversations/chat/usage-tree'],
   );
 });
+
+test('a handoff never labels a cached engine reading as the successor’s context', () => {
+  fixture.stats = {
+    modelId: 'sonnet',
+    turns: 3,
+    toolCalls: 2,
+    measurement: { source: 'engine-events', provider: 'claude' },
+    contextWindowPercentage: 94,
+  };
+  const first = mount({ provider: 'codex' });
+  expect(screen.getByRole('heading', { name: 'Context · Codex' })).toBeTruthy();
+  expect(screen.getByText('Context not reported')).toBeTruthy();
+  expect(screen.queryByRole('meter')).toBeNull();
+  first.unmount();
+  mount({
+    provider: 'codex',
+    liveUsage: { contextTokens: 0, contextWindowTokens: 200000 },
+  });
+  expect(
+    screen.getByRole('meter', { name: 'Context used' }).getAttribute('value'),
+  ).toBe('0');
+  expect(screen.getByText('0% full · 0 of 200,000 tokens')).toBeTruthy();
+  expect(screen.queryByText(/compacts it/)).toBeNull();
+});
+
+test('a missing engine record cannot prove the chat uses a subscription', () => {
+  expect(subscriptionSource(undefined, false).account).toBeUndefined();
+});
+
+test('matching connection IDs cannot carry a host subscription into another Station', () => {
+  const remote = conversationConnection('direct');
+  const source = subscriptionSource(remote);
+  expect(source.apiBase).toBe(remote.targetApiBase);
+  expect(source.account).toBeUndefined();
+  mount(source, remote);
+  expect(
+    screen.getByRole('heading', { name: 'Context · Claude Code' }),
+  ).toBeTruthy();
+  expect(screen.queryByLabelText('Reading account limits')).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Account limits' })).toBeNull();
+});

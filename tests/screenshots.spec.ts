@@ -10398,7 +10398,7 @@ const SCREENS: Screen[] = [
           board.getByRole('button', { name: 'Retry Projects' }),
         ).toBeVisible();
         await expect(
-          board.getByRole('button', { name: /Project watch/ }),
+          board.getByRole('button', { name: /^Project watch/ }),
         ).toBeDisabled();
       },
       cleanup: async () => {

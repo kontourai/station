@@ -33,6 +33,7 @@ import { useMobileDeviceInventoryQuery } from '@kontourai/station-sdk/mobile-dev
 import { useResourcePostureForApiBaseQuery } from '@kontourai/station-sdk/resource-posture';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useId, useState } from 'react';
+import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { InlineLink } from '../../components/InlineLink';
@@ -892,23 +893,29 @@ function StationReadinessCheck({
     }
   };
   return (
-    <>
-      <Button
-        disabled={!scope?.isCurrent()}
-        pending={check.isFetching}
-        pendingLabel="Checking…"
-        onClick={() => void run()}
-      >
-        Check connection
-      </Button>
-      <div role="status">
-        {!check.isFetching &&
-          (check.isError
-            ? checkError(check.error)
-            : check.isSuccess && peer.readiness?.checkedAt === check.data
-              ? 'Connection checked'
-              : null)}
-      </div>
-    </>
+    <ActionRow
+      align="end"
+      overflowLabel="Connection actions"
+      status={
+        <span role="status">
+          {!check.isFetching &&
+            (check.isError
+              ? checkError(check.error)
+              : check.isSuccess && peer.readiness?.checkedAt === check.data
+                ? 'Connection checked'
+                : null)}
+        </span>
+      }
+      primary={
+        <Button
+          disabled={!scope?.isCurrent()}
+          pending={check.isFetching}
+          pendingLabel="Checking…"
+          onClick={() => void run()}
+        >
+          Check connection
+        </Button>
+      }
+    />
   );
 }

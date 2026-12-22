@@ -1,0 +1,496 @@
+import type { ConnectionQuotaResult } from '@kontourai/station-contracts/connection-quota';
+import type {
+  EngineAccountUsage,
+  EngineAccountUsageWindow,
+} from '@kontourai/station-contracts/engine-accounts';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import {
+  type ApiRequestScope,
+  type GitStatusResult,
+  getJson,
+  useApiQuery,
+} from '@kontourai/station-sdk';
+import {
+  EngineAccountRequestError,
+  useEngineAccountsQuery,
+  useEngineAccountUsageQuery,
+} from '@kontourai/station-sdk/engine-accounts';
+import type { StationConnection } from '../../connections/station-connection';
+import type { ChatSession } from '../../types';
+import { formatDateTime } from '../../utils/relativeTime';
+import { Button } from '../Button';
+import type { SessionContextCardProps } from '../chat-dock/SessionContextCard';
+import type { ConversationConnection } from '../conversation/ConversationConnectionContext';
+import { BrandIcon } from '../icons/BrandIcon';
+import {
+  AgentGlyph,
+  ArrowRightGlyph,
+  BranchGlyph,
+  ChartGlyph,
+  EngineGlyph,
+  FolderGlyph,
+  MonitorGlyph,
+  ShieldGlyph,
+  TimeGlyph,
+} from '../icons/Glyph';
+import { ErrorState, SkeletonBlock } from '../state';
+import { ChatInspectorChecks } from './ChatInspectorChecks';
+import {
+  ChatInspectorCustomization,
+  detailLabels,
+  useChatInspectorCustomization,
+} from './ChatInspectorCustomization';
+import {
+  InspectorLineage,
+  type useChatInspectorLineage,
+} from './ChatInspectorLineage';
+import { ChatInspectorOpenIn } from './ChatInspectorOpenIn';
+import { ChatInspectorUsage } from './ChatInspectorUsage';
+import { useWorkingTreeLineCounts } from './DiffPanel';
+
+export interface ChatInspectorData {
+  conversationId: string;
+  apiBase: string;
+  requestScope?: ConversationConnection['requestScope'] | null;
+  accountScope?: ApiRequestScope;
+  connectionId?: string;
+  station?: StationConnection;
+  agent?: string;
+  engine?: string;
+  provider?: string;
+  model?: string;
+  effort?: string;
+  where?: string;
+  since?: string | number;
+  toolServers?: ChatSession['engineMcpServers'];
+  lineage?: Parameters<typeof InspectorLineage>[0]['lineage'];
+  onOpenModel?: () => void;
+  modelBlockedReason?: string;
+  onOpenTools?: () => void;
+}
+
+function isAccountWeek(
+  window: { id: string; scope?: 'account' },
+  seconds: number | undefined,
+) {
+  return (
+    window.scope === 'account' &&
+    (seconds === undefined
+      ? window.id === 'seven-day' || window.id === 'weekly'
+      : seconds === 7 * 24 * 3600)
+  );
+}
+
+function accountWeek(usage: EngineAccountUsage | undefined) {
+  if (usage?.status !== 'ok') return undefined;
+  return usage.windows.find((window) =>
+    isAccountWeek(window, window.durationSeconds),
+  );
+}
+
+export function ChatInspectorAccount({
+  scope,
+  connectionId,
+  showUsage,
+  children,
+}: {
+  scope: ApiRequestScope;
+  connectionId: string;
+  showUsage: boolean;
+  children: (data: {
+    account?: string;
+    engine?: string;
+    weekly?: EngineAccountUsageWindow;
+  }) => React.ReactNode;
+}) {
+  const accounts = useEngineAccountsQuery(connectionId, scope, true);
+  const noProfileAccounts =
+    accounts.isError &&
+    accounts.error instanceof EngineAccountRequestError &&
+    accounts.error.status === 404;
+  const accountError = accounts.isError && !noProfileAccounts;
+  const profiles = accounts.isError ? undefined : accounts.data;
+  const active = profiles?.accounts.find(
+    (account) => account.ref === profiles.activeProfileRef,
+  );
+  const readUsage = showUsage && active?.authState === 'authenticated';
+  const usage = useEngineAccountUsageQuery(
+    connectionId,
+    active?.ref ?? null,
+    scope,
+    readUsage,
+  );
+  const quota = useApiQuery(
+    [
+      'inspector-connection-quota',
+      scope.apiBase,
+      scope.authorityKey,
+      connectionId,
+    ],
+    async (signal): Promise<ConnectionQuotaResult | null> => {
+      const response = await getJson(
+        `${scope.apiBase}/api/connections/${encodeURIComponent(connectionId)}/quota`,
+        { requestScope: scope, signal },
+      );
+      if (response.status === 404) return null;
+      if (!response.ok) throw new EngineAccountRequestError(response.status);
+      return response.json();
+    },
+    {
+      enabled: showUsage && noProfileAccounts,
+      retry: false,
+      staleTime: 30_000,
+    },
+  );
+  const weeklyError =
+    showUsage &&
+    (noProfileAccounts ? quota.isError : readUsage && usage.isError);
+  const snapshot =
+    showUsage &&
+    noProfileAccounts &&
+    !quota.isError &&
+    quota.data?.kind === 'snapshot'
+      ? quota.data.snapshot
+      : undefined;
+  const quotaWeek = snapshot?.windows.find((window) =>
+    isAccountWeek(
+      window,
+      window.windowDurationMins === undefined
+        ? undefined
+        : window.windowDurationMins * 60,
+    ),
+  );
+  const weekly = quotaWeek
+    ? {
+        id: quotaWeek.id,
+        label: 'Weekly limit',
+        usedPercent: quotaWeek.usedPercent,
+        resetsAt: quotaWeek.resetDeadlineAt,
+      }
+    : readUsage && !usage.isError
+      ? accountWeek(usage.data)
+      : undefined;
+  const refetch = accountError
+    ? accounts.refetch
+    : noProfileAccounts
+      ? quota.refetch
+      : usage.refetch;
+  return (
+    <>
+      {(accounts.isLoading || usage.isLoading || quota.isLoading) && (
+        <SkeletonBlock count={1} label="Loading engine account" />
+      )}
+      {(accountError || weeklyError) && (
+        <ErrorState
+          variant="compact"
+          title={
+            accountError
+              ? 'Couldn’t read engine account'
+              : 'Couldn’t read weekly limit'
+          }
+          action={<Button onClick={() => void refetch()}>Retry</Button>}
+        />
+      )}
+      {children({
+        account: active?.label,
+        engine: profiles?.engine ?? snapshot?.provider,
+        weekly,
+      })}
+    </>
+  );
+}
+
+function Running({
+  data,
+  details,
+  onOpenChanges,
+  onOpenFiles,
+  checkout,
+}: {
+  checkout?: { projectSlug: string; workingDir: string };
+  data: ChatInspectorData;
+  details: SessionContextCardProps;
+  onOpenChanges: () => void;
+  onOpenFiles: () => void;
+}) {
+  const since = data.since && formatDateTime(data.since);
+  const git = details.gitStatus;
+  const base = useApiQuery(
+    [
+      'chat-inspector-project-base',
+      data.apiBase,
+      data.requestScope?.authorityKey ?? null,
+      data.conversationId,
+      checkout?.projectSlug ?? null,
+      checkout?.workingDir ?? null,
+      git?.isRepo ? (git.lastCommit?.sha ?? null) : null,
+    ],
+    async (signal): Promise<GitStatusResult> => {
+      if (!checkout || !data.requestScope)
+        throw new Error('Project checkout is unavailable');
+      const query = new URLSearchParams({
+        projectSlug: checkout.projectSlug,
+        path: checkout.workingDir,
+        compareProjectBase: '1',
+      });
+      const response = await getJson(
+        `${data.apiBase}/api/coding/git/status?${query}`,
+        { requestScope: data.requestScope, signal },
+      );
+      const result = await response.json();
+      if (!response.ok || !result.success)
+        throw new Error('Couldn’t read Project base');
+      return result.data;
+    },
+    {
+      enabled: !!checkout && !!data.requestScope && !!git?.isRepo,
+      retry: false,
+      staleTime: 10_000,
+      refetchOnMount: 'always',
+    },
+  );
+  const comparison = base.data?.isRepo ? base.data.projectBase : undefined;
+  const counts = useWorkingTreeLineCounts(
+    git?.isRepo && git.changes.length ? checkout : undefined,
+  );
+  const engine =
+    data.engine && (engineDisplayLabel(data.engine) ?? data.engine);
+  const title = data.model || engine;
+  const subtitle = data.model && engine;
+  const facts = [
+    {
+      label: 'Effort',
+      value: title ? undefined : data.effort,
+      icon: EngineGlyph,
+    },
+    {
+      label: 'Agent',
+      value: data.agent === engine ? undefined : data.agent,
+      icon: AgentGlyph,
+    },
+    { label: 'Where', value: data.where, icon: MonitorGlyph },
+    { label: 'Since', value: since, icon: TimeGlyph },
+    {
+      label: 'Permissions',
+      value: details.details?.approvals,
+      icon: ShieldGlyph,
+    },
+  ].filter(({ value }) => Boolean(value));
+  const project = details.workspace?.projectName;
+  const branch = git?.isRepo && git.branch;
+  return (
+    <>
+      {title && (
+        <div className="chat-inspector__model">
+          <BrandIcon
+            name=""
+            engineId={data.provider ?? data.engine}
+            size={36}
+            fallback={<EngineGlyph />}
+          />
+          <div>
+            <strong>{title}</strong>
+            <p>
+              {subtitle && <span>{subtitle}</span>}
+              {subtitle && data.effort && ' · '}
+              {data.effort && (
+                <>
+                  <span>{data.effort}</span> effort
+                </>
+              )}
+            </p>
+          </div>
+        </div>
+      )}
+      {(facts.length > 0 || project || checkout || branch) && (
+        <dl className="chat-inspector__checkout">
+          {facts.map(({ label, value, icon: Icon }) => (
+            <div key={label}>
+              <dt>
+                <Icon />
+                <span className="sr-only">{label}</span>
+              </dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+          {(project || checkout) && (
+            <div>
+              <dt>
+                <FolderGlyph />
+                <span className="sr-only">Workspace</span>
+              </dt>
+              <dd className="chat-inspector__folder">
+                <span>{project || checkout?.projectSlug}</span>
+                {checkout && (
+                  <ChatInspectorOpenIn
+                    key={JSON.stringify([
+                      data.apiBase,
+                      data.requestScope?.authorityKey,
+                      data.conversationId,
+                      checkout.workingDir,
+                    ])}
+                    data={data}
+                    folder={checkout.workingDir}
+                    onOpenFiles={onOpenFiles}
+                  />
+                )}
+              </dd>
+            </div>
+          )}
+          {branch && (
+            <div>
+              <dt>
+                <BranchGlyph />
+                <span className="sr-only">Branch</span>
+              </dt>
+              <dd>
+                <code>{branch}</code>
+              </dd>
+            </div>
+          )}
+        </dl>
+      )}
+      {checkout && data.requestScope && git?.isRepo && (
+        <dl className="chat-inspector__facts">
+          <div>
+            <dt>Project remote base</dt>
+            <dd>
+              {base.isError ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void base.refetch()}
+                >
+                  Retry base comparison
+                </Button>
+              ) : base.isFetching ? (
+                <SkeletonBlock count={1} label="Loading Project base" />
+              ) : comparison ? (
+                <span
+                  role="img"
+                  aria-label={`${comparison.ref} · ${comparison.ahead} ahead, ${comparison.behind} behind`}
+                >
+                  {comparison.ref.slice('refs/remotes/'.length)} · ↑
+                  {comparison.ahead} ↓{comparison.behind}
+                </span>
+              ) : (
+                'Unavailable'
+              )}
+            </dd>
+          </div>
+        </dl>
+      )}
+      {git?.isRepo && git.changes.length > 0 && (
+        <Button size="sm" variant="ghost" onClick={onOpenChanges}>
+          {git.changes.length} changed{' '}
+          {git.changes.length === 1 ? 'file' : 'files'}
+          {counts && ` · +${counts.additions} −${counts.deletions}`}
+        </Button>
+      )}
+    </>
+  );
+}
+
+export function ChatInspectorDetails({
+  data,
+  details,
+  history,
+  onOpenUsage,
+  onOpenChanges,
+  onOpenFiles,
+  checkout,
+}: {
+  checkout?: { projectSlug: string; workingDir: string };
+  data: ChatInspectorData;
+  details: SessionContextCardProps;
+  history: ReturnType<typeof useChatInspectorLineage>;
+  onOpenUsage: () => void;
+  onOpenChanges: () => void;
+  onOpenFiles: () => void;
+}) {
+  const preferences = useChatInspectorCustomization();
+  const usage = (weekly?: EngineAccountUsageWindow, weeklySource?: string) => (
+    <ChatInspectorUsage
+      conversationId={data.conversationId}
+      apiBase={data.apiBase}
+      station={data.station}
+      weekly={weekly}
+      weeklySource={weeklySource}
+    />
+  );
+  const sections = {
+    running: (
+      <Running
+        data={data}
+        details={details}
+        checkout={checkout}
+        onOpenFiles={onOpenFiles}
+        onOpenChanges={onOpenChanges}
+      />
+    ),
+    usage:
+      data.accountScope && data.connectionId ? (
+        <ChatInspectorAccount
+          scope={data.accountScope}
+          connectionId={data.connectionId}
+          showUsage
+        >
+          {({ weekly, engine, account }) => {
+            const source = engine ?? data.provider ?? data.engine;
+            const label = source && (engineDisplayLabel(source) ?? source);
+            return usage(weekly, [label, account].filter(Boolean).join(' · '));
+          }}
+        </ChatInspectorAccount>
+      ) : (
+        usage()
+      ),
+  };
+  return (
+    <div className="chat-inspector__details">
+      {preferences.sections
+        .filter(({ shown }) => shown)
+        .map(({ id }) =>
+          id === 'checks' ? (
+            <ChatInspectorChecks
+              key={id}
+              label={detailLabels[id]}
+              conversationId={data.accountScope ? data.conversationId : ''}
+            />
+          ) : id === 'lineage' ? (
+            <InspectorLineage
+              key={id}
+              label={detailLabels[id]}
+              lineage={data.lineage}
+              history={history}
+            />
+          ) : (
+            <section key={id} aria-label={detailLabels[id]}>
+              <h3
+                className={
+                  id === 'running' && (data.model || data.engine)
+                    ? 'sr-only'
+                    : undefined
+                }
+              >
+                {id === 'usage' ? (
+                  <Button
+                    variant="ghost"
+                    aria-label="View usage"
+                    onClick={onOpenUsage}
+                  >
+                    <ChartGlyph />
+                    {detailLabels[id]}
+                    <ArrowRightGlyph />
+                  </Button>
+                ) : (
+                  detailLabels[id]
+                )}
+              </h3>
+              {sections[id]}
+            </section>
+          ),
+        )}
+      <ChatInspectorCustomization {...preferences} />
+    </div>
+  );
+}

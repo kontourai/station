@@ -1,3 +1,4 @@
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { reportsEngineTokens } from '@kontourai/station-contracts/runtime';
 import {
   StationHttpError,
@@ -84,6 +85,12 @@ export function ChatDetailsUsage() {
     apiBase,
     conversationId,
   } = usage.source;
+  const provider = usage.source.provider ?? stats?.measurement?.provider;
+  // Every figure names the engine it belongs to.
+  const label = provider
+    ? (engineDisplayLabel(provider) ?? engineName ?? provider)
+    : engineName;
+  const awaiting = percentage === null && Boolean(stats?.contextAwaiting);
   const scope = usage.readTarget?.requestScope ?? usage.source.scope;
   const treeError =
     tree.error instanceof StationHttpError &&
@@ -104,18 +111,19 @@ export function ChatDetailsUsage() {
       {(engineName || modelLabel) && (
         <p>{[engineName, modelLabel?.name].filter(Boolean).join(' · ')}</p>
       )}
-      {percentage === null && stats?.contextAwaiting && (
+      {awaiting && stats?.contextAwaiting && (
         <div>
           <p>Waiting for {engineName ?? stats.contextAwaiting.provider}</p>
           <div className="conversation-usage__awaiting" aria-hidden="true" />
         </div>
       )}
-      {percentage !== null && (
+      {(percentage !== null || label) && !awaiting && (
         <ChatContextMeter
           percentage={percentage}
-          contextTokens={liveUsage?.contextTokens ?? stats?.contextTokens}
+          contextTokens={liveUsage?.contextTokens}
           contextWindow={liveUsage?.contextWindowTokens}
-          engineName={engineName}
+          engineName={label}
+          provider={provider}
           stats={stats ?? undefined}
           compaction={
             !usage.readTarget || usage.readTarget.routeKind === 'host'
@@ -151,7 +159,7 @@ export function ChatDetailsUsage() {
             sparse,
           }}
         />
-      ) : percentage === null ? (
+      ) : percentage === null && !label ? (
         <Empty variant="compact" label="Usage hasn’t been reported" />
       ) : null}
       {(sparse || !reportsStats) && scope && threadId && (

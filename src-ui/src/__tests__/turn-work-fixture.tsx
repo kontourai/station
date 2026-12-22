@@ -1,9 +1,14 @@
 import { resolve } from 'node:path';
+import { chromium, webkit } from '@playwright/test';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 import { appCss, shellStubs } from './transcript-turn-rail-fixture';
 
-export async function workFixture(width: number, theme: 'dark' | 'light') {
+export async function workFixture(
+  width: number,
+  theme: 'dark' | 'light',
+  engine: 'chromium' | 'webkit' = 'chromium',
+) {
   const fixture = await scrollBrowserFixture(
     `
     import React,{useState} from 'react';
@@ -108,6 +113,8 @@ export async function workFixture(width: number, theme: 'dark' | 'light') {
       hasTouch: width < 500,
       isMobile: width < 500,
     },
+    undefined,
+    { browserType: engine === 'webkit' ? webkit : chromium },
   );
   await fixture.page.addStyleTag({
     content:

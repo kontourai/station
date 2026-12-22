@@ -11,6 +11,8 @@ export interface ContextPercentageSource {
   conversationId: string;
   apiBase: string;
   messageCount?: number;
+  provider?: string;
+  threadId?: string;
   /** A current provider observation can update the meter before refetch. */
   liveUsage?: Pick<
     ChatLiveUsage,
@@ -21,7 +23,6 @@ export interface ContextPercentageSource {
 export interface ChatUsageSource extends ContextPercentageSource {
   scope?: ApiRequestScope;
   account?: ChatUsageAccountBinding;
-  threadId?: string;
   engineName?: string;
   modelLabel?: { id: string; name: string };
   poll?: boolean;

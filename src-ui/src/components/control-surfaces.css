@@ -1052,9 +1052,9 @@
       input[type="tel"],
       input[type="number"],
       input[type="time"],
-      select:not([multiple])
-    ),
-  textarea:not([readonly]) {
+      select:not([multiple]),
+      textarea:not([readonly])
+    ) {
     font-size: max(var(--st-field-floor), var(--st-heading));
   }
 
@@ -2897,6 +2897,16 @@ div.chat-input
     (var(--touch-target-min, 44px) - 1lh) /
     2
   );
+}
+
+/* When attachments and a refusal share the short dock, give the
+   second line of the draft room before it starts scrolling. */
+.chat-dock__body[data-composer-priority]
+  .chat-input[data-phone-compact]
+  .chat-input__textarea-wrapper
+  > .chat-input__send-failure
+  ~ textarea {
+  padding-block: var(--k-space-2);
 }
 
 .chat-input[data-phone-compact] .composer-run-control .composer-choice__value {

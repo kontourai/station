@@ -40,7 +40,7 @@ export function SessionContextSheet({
       historyMode="entry"
       anchorRef={anchorRef}
       returnFocusTarget={returnFocusTarget}
-      overlayClassName="session-context-sheet-overlay"
+      overlayClassName="session-context-sheet-overlay responsive-sheet"
       panelClassName="session-context-sheet-panel chat-details-sheet"
     >
       <ResponsiveDialogHeader

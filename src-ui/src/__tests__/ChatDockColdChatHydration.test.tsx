@@ -687,21 +687,21 @@ test('the Chats inspector opens Changes and clears the prior chip on a failed ro
   await act(async () => {
     await vi.dynamicImportSettled();
   });
-  expect(screen.queryByRole('tab', { name: 'Details' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: /^Chat inspector, / }),
+  ).toBeNull();
   const list = await screen.findByRole('complementary', { name: 'Chats' });
   const workspace = list.closest('.chat-dock__workspace');
   expect(workspace?.contains(screen.getByTestId('reader'))).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'More' }));
   fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
-  const details = await screen.findByRole('tab', { name: 'Details' });
-  expect(details.getAttribute('aria-selected')).toBe('true');
-  expect(screen.getByRole('button', { name: 'Changes: 1 file' })).toBeTruthy();
+  expect(
+    await screen.findByRole('button', { name: 'Chat inspector, Details' }),
+  ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Changes: 1 file' }));
   expect(
-    screen
-      .getByRole('tab', { name: /^Changes\s*1$/ })
-      .getAttribute('aria-selected'),
-  ).toBe('true');
+    screen.getByRole('button', { name: 'Chat inspector, Changes (1)' }),
+  ).toBeTruthy();
 
   fetchConversationById.mockResolvedValue(null);
   act(() => navigationStore.navigate('/chats/missing-conversation'));
@@ -719,13 +719,13 @@ test.each([false, true])(
       await act(async () => {
         await vi.dynamicImportSettled();
       });
-      expect(screen.queryByRole('tab', { name: 'Details' })).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: /^Chat inspector, / }),
+      ).toBeNull();
     } else {
       expect(
-        (await screen.findByRole('tab', { name: 'Details' })).getAttribute(
-          'aria-selected',
-        ),
-      ).toBe('true');
+        await screen.findByRole('button', { name: 'Chat inspector, Details' }),
+      ).toBeTruthy();
     }
     act(() => navigationStore.navigate('/usage/conversation-original'));
     // With Chat workspace, Usage is a section of Details: the route opens
@@ -931,9 +931,11 @@ test.each([10080, 300])(
     await waitFor(() =>
       expect(usage.queryByText('Loading engine account')).toBeNull(),
     );
-    expect(await usage.findByRole('heading', { name: 'Now' })).toBeTruthy();
-    expect(accountRead.quotaReads).toBe(0);
-    expect(usage.queryByText('62% week left')).toBeNull();
-    expect(usage.queryByText('Weekly limit')).toBeNull();
+    expect(accountRead.quotaReads).toBe(1);
+    if (windowDurationMins === 10080) {
+      expect(usage.getByText('62% left')).toBeTruthy();
+    } else {
+      expect(usage.queryByText('Weekly limit')).toBeNull();
+    }
   },
 );

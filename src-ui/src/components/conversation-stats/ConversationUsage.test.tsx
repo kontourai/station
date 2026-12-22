@@ -289,3 +289,64 @@ test('hidden estimates stay distinct from zero reported cost in the chat summary
     act(() => setShowEstimatedCosts(previous));
   }
 });
+
+test('Codex cache reads share a scale with input without increasing the reported total', () => {
+  render(
+    <ConversationUsage
+      stats={{
+        modelId: 'codex',
+        turns: 20,
+        toolCalls: 855,
+        measurement: { source: 'engine-events', provider: 'codex' },
+        inputTokens: 174188950,
+        outputTokens: 320048,
+        cacheReadTokens: 168660141,
+        totalTokens: 174508998,
+      }}
+      retryTree={() => {}}
+    />,
+  );
+  const input = screen.getByRole('meter', { name: 'Input' });
+  const cache = screen.getByRole('meter', { name: 'Cache read' });
+  expect(input.getAttribute('max')).toBe('174188950');
+  expect(cache.getAttribute('max')).toBe(input.getAttribute('max'));
+  expect(cache.getAttribute('value')).toBe('168660141');
+  expect(screen.queryByRole('meter', { name: 'Cache write' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Table' }));
+  expect(screen.getByRole('row', { name: 'Total 174,508,998' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Chart' }));
+  expect(screen.getAllByRole('meter')).toHaveLength(3);
+});
+
+test('a single reporter in a mixed chat never supplies a chat-wide split or average', () => {
+  render(
+    <ConversationUsage
+      stats={{
+        modelId: '',
+        turns: 3,
+        toolCalls: 0,
+        measurement: { source: 'engine-events', provider: 'codex' },
+        totalTokens: 25,
+        inputTokens: 20,
+        outputTokens: 5,
+        engines: [
+          {
+            provider: 'claude',
+            turns: 2,
+            toolCalls: 0,
+            totalTokens: 25,
+            cacheReadTokens: 220,
+            cacheWriteTokens: 20,
+          },
+          { provider: 'codex', turns: 1, toolCalls: 0 },
+        ],
+      }}
+      retryTree={() => {}}
+    />,
+  );
+  const table = within(screen.getByRole('table', { name: 'Tokens by engine' }));
+  expect(table.getByRole('row', { name: 'Claude Code 2 265' })).toBeTruthy();
+  expect(table.getByRole('row', { name: 'Codex 1 Not reported' })).toBeTruthy();
+  expect(screen.queryByText('Tokens per turn')).toBeNull();
+  expect(screen.queryByText('New input')).toBeNull();
+});

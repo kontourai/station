@@ -13,7 +13,7 @@ import { useAccountPreview } from '../../hooks/useAccountPreview';
 import { nativePlatformPromise } from '../../platform/native';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { AnchoredMenu } from '../AnchoredMenu';
-import { Dialog } from '../Dialog';
+import { DisclosureToggle } from '../DisclosureToggle';
 import { MonitorGlyph, PeopleGlyph, QuestionGlyph } from '../icons/Glyph';
 import { activeLiveWorkSessions } from '../project-sidebar/liveWork';
 import { AccountRows } from './AccountRows';
@@ -84,28 +84,48 @@ function LiveWorkRow({ onClose }: { onClose: () => void }) {
  * structure that does not exist. The `fieldset`/clipped `legend` names the
  * section.
  */
-function RegionMenuSection({ onClose }: { onClose: () => void }) {
+function RegionMenuSection({
+  onClose,
+  collapsible = false,
+}: {
+  onClose: () => void;
+  collapsible?: boolean;
+}) {
   const { commandsInOverflowMenu, menuItems } = useRegionSurfaceMenu();
-  if (!commandsInOverflowMenu) return null;
+  const [expanded, setExpanded] = useState(false);
+  if (!commandsInOverflowMenu || !menuItems.length) return null;
   return (
-    <fieldset className="menu-group app-toolbar__overflow-regions">
-      <legend>Regions</legend>
-      {menuItems.map((item) => (
-        <button
-          key={item.key}
-          type="button"
-          className="menu-row"
-          aria-pressed={item.checked}
-          onClick={() => {
-            onClose();
-            item.onSelect();
-          }}
+    <>
+      {collapsible && (
+        <DisclosureToggle
+          className="menu-row account-menu-item"
+          expanded={expanded}
+          onToggle={() => setExpanded(!expanded)}
         >
-          <span className="menu-row__glyph" aria-hidden="true" />
-          {item.label}
-        </button>
-      ))}
-    </fieldset>
+          Panels
+        </DisclosureToggle>
+      )}
+      {(!collapsible || expanded) && (
+        <fieldset className="menu-group app-toolbar__overflow-regions">
+          <legend>Regions</legend>
+          {menuItems.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              className="menu-row"
+              aria-pressed={item.checked}
+              onClick={() => {
+                onClose();
+                item.onSelect();
+              }}
+            >
+              <span className="menu-row__glyph" aria-hidden="true" />
+              {item.label}
+            </button>
+          ))}
+        </fieldset>
+      )}
+    </>
   );
 }
 
@@ -147,11 +167,16 @@ export function OverflowMenu({
       onClose={onClose}
     >
       {preview ? (
-        <AccountRows
-          initials={userInitials}
-          close={onClose}
-          help={onOpenHelp}
-        />
+        <>
+          <AccountRows
+            initials={userInitials}
+            close={onClose}
+            help={onOpenHelp}
+          />
+          {hasRegionModel && (
+            <RegionMenuSection collapsible onClose={onClose} />
+          )}
+        </>
       ) : (
         <>
           <button
@@ -243,10 +268,8 @@ async function openTray() {
   }
 }
 
-export function WorkspaceControls({ dismiss }: { dismiss?: () => void }) {
+export function WorkspaceControls() {
   const { isDesktop } = usePlatformProfile();
-  const model = useRegionModelOptional();
-  if (dismiss && model) return <DockControls dismiss={dismiss} />;
   if (!isDesktop) return null;
   return (
     <button
@@ -258,44 +281,5 @@ export function WorkspaceControls({ dismiss }: { dismiss?: () => void }) {
     >
       <MonitorGlyph />
     </button>
-  );
-}
-function DockControls({ dismiss }: { dismiss: () => void }) {
-  const { commandsInOverflowMenu, menuItems } = useRegionSurfaceMenu();
-  const [open, setOpen] = useState(false);
-  if (!commandsInOverflowMenu || !menuItems.length) return null;
-  return (
-    <>
-      <button
-        type="button"
-        className="sidebar__footer-action"
-        onClick={() => setOpen(true)}
-      >
-        Dock
-      </button>
-      {open && (
-        <Dialog
-          title="Dock panels"
-          closeLabel="Close dock panels"
-          onClose={() => setOpen(false)}
-          size="sm"
-        >
-          {menuItems.map((item) => (
-            <button
-              type="button"
-              className="menu-row"
-              key={item.key}
-              onClick={() => {
-                setOpen(false);
-                dismiss();
-                item.onSelect();
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
-        </Dialog>
-      )}
-    </>
   );
 }

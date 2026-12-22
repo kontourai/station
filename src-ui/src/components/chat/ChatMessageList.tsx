@@ -1965,6 +1965,9 @@ function ChatMessageListComponent({
           !messageRevealPending.current &&
           !reopenPendingRef.current
         ) {
+          // Restore a mounted row before this frame paints, while React
+          // reopens the virtualized page at the same bookmark.
+          if (restoreChatScrollAnchor(el, bookmark)) noteProgrammaticScroll(el);
           writeTranscriptReaderPosition(readerPositionKey, bookmark);
           preserveBookmarkOnExit.current = true;
           reopenPendingRef.current = true;
@@ -2108,7 +2111,7 @@ function ChatMessageListComponent({
   useLayoutEffect(() => {
     const el = messagesContainerRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
+    const onGrowth = () => {
       measureGrowth(el);
       // Hidden: no anchor to take (see the size observer above).
       if (el.clientHeight === 0) return;
@@ -2184,6 +2187,27 @@ function ChatMessageListComponent({
         markTranscriptPhase('content-reanchor', { key: traceKey(anchor.key) });
       }
       visibleAnchorRef.current = captureChatScrollAnchor(el);
+    };
+    let growthFrame = 0;
+    const observer = new ResizeObserver(() => {
+      // Protect the reader's position before paint. A transcript that still
+      // fits has no offset to preserve while its first reply settles.
+      if (
+        lastKnownScrollTopRef.current ||
+        isUserScrolledUpRef.current ||
+        readerHoldRef.current ||
+        readerActing() ||
+        externalScrollContainerRef
+      ) {
+        if (growthFrame) cancelAnimationFrame(growthFrame);
+        growthFrame = 0;
+        onGrowth();
+        return;
+      }
+      growthFrame ||= requestAnimationFrame(() => {
+        growthFrame = 0;
+        onGrowth();
+      });
     });
     for (const child of el.children) observer.observe(child);
     const children = new MutationObserver((mutations) => {
@@ -2218,6 +2242,7 @@ function ChatMessageListComponent({
         : {}),
     });
     return () => {
+      if (growthFrame) cancelAnimationFrame(growthFrame);
       observer.disconnect();
       children.disconnect();
     };
@@ -3579,6 +3604,7 @@ function ChatMessageListComponent({
                           rowIndex={rowIndex}
                           scrollElement={messagesContainerRef}
                           onProgrammaticScroll={noteVirtualizedScroll}
+                          onRangeChange={turnViewport.onRangeChange}
                           renderRow={renderTranscriptRow}
                           followTail={
                             !isUserScrolledUp &&

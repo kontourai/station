@@ -256,8 +256,9 @@ The top edge of a phone dock is a grab band: a solid full-width strip
 (`--dock-grip-band`, 8px) with the grip centred in it, there at every size, at
 rest and during a drag, and tinted with the brand colour while dragged or
 focused. The bar's 44px row starts under the band, so the grip never lies over
-the title or the controls, and the band's grab area reaches up over the page
-rather than down over them. On a short touch window (540px or less in height,
+the title or the controls. When collapsed, the band stops at the dock edge so
+the last visible pixels of the page still take taps. An open, partial dock
+extends its grab area up over the page. On a short touch window (540px or less in height,
 such as a phone held sideways), where the bar is 45px, the band is 4px and lies
 over the row's top edge. A full-screen dock hides the page under
 it; a drag down from full screen paints the page again for the length of the
@@ -382,7 +383,10 @@ Keep one bounded scroll owner per region; use overscroll containment where a
 sheet should not scroll the page behind it. The outer `.app__main` frame uses
 `overflow: clip` where supported so section focus cannot pan the toolbar away;
 its explicit minimum sizes keep phone flex layouts shrinkable. Nested
-`.content-view` and region bodies retain their own scrolling. Older WebViews
+`.content-view` and region bodies retain their own scrolling. When the
+desktop grid gives Chat its own row, `.content-view` uses zero bottom
+padding and scroll padding. Reserving the row a second time can put a
+centered Settings heading behind the toolbar. Older WebViews
 keep `overflow: hidden`; preventing their programmatic frame scroll is not
 established by the Chromium checks. Apply safe-area values at the owning
 boundary, accounting for nested surfaces rather than adding the same inset to

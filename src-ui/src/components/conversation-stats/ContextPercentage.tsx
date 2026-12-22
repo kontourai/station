@@ -57,6 +57,8 @@ function useContextMeter(
     conversationId = '',
     apiBase,
     messageCount,
+    provider,
+    threadId,
     liveUsage,
   }: Partial<ContextPercentageSource>,
   readTarget?: StationConnection | null,
@@ -77,10 +79,14 @@ function useContextMeter(
     readTarget,
   );
   useEffect(() => {
-    if (messageCount !== undefined && messageCount > 0) {
+    if (threadId || (messageCount !== undefined && messageCount > 0)) {
       refetch();
     }
-  }, [messageCount, refetch]);
+  }, [messageCount, refetch, threadId]);
+  // A handoff can keep the same chat and agent query key while its first
+  // successor read is pending. Never give the new engine the old window.
+  const measured = stats?.measurement?.provider;
+  const previousEngine = Boolean(provider && measured && measured !== provider);
   const percentage =
     contextPercentage(
       liveUsage?.contextTokens,
@@ -88,19 +94,28 @@ function useContextMeter(
     ) ??
     // An engine that reports its own reading rather than the token pair.
     contextPercentage(liveUsage?.contextPercent, 100) ??
-    (awaitingHidesFigure && stats?.contextAwaiting
+    (previousEngine || (awaitingHidesFigure && stats?.contextAwaiting)
       ? undefined
       : contextPercentage(stats?.contextWindowPercentage, 100)) ??
     null;
-  // The stats carry the session's folded total per unit; the first unit is
-  // the one the meter has room for.
-  const stored = stats?.reportedCosts?.[0];
+  // The folded chat cost may span engines. Only live cost has a session scope.
+  const stored =
+    previousEngine || (stats?.engines?.length ?? 0) > 1
+      ? undefined
+      : stats?.reportedCosts?.[0];
   const reportedCost =
     liveUsage?.reportedCost ??
     (stored
       ? { amount: stored.amount, unit: stored.unit, scope: 'session' as const }
       : undefined);
-  return { percentage, reportedCost, stats, loading, error, refetch };
+  return {
+    percentage,
+    reportedCost,
+    stats: previousEngine ? null : stats,
+    loading,
+    error,
+    refetch,
+  };
 }
 
 export function SharedChatUsage({

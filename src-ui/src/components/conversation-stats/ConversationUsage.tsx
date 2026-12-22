@@ -22,7 +22,8 @@ import {
 } from '../../lib/cost-formatting';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { Button } from '../Button';
-import { ArrowDownGlyph, ChartGlyph, glyph } from '../icons/Glyph';
+import { BrandIcon } from '../icons/BrandIcon';
+import { ArrowDownGlyph, ChartGlyph, EngineGlyph, glyph } from '../icons/Glyph';
 import { pairedStationName } from '../StationRunLabel';
 import { ErrorState, SkeletonBlock } from '../state';
 import { Tag } from '../Tag';
@@ -109,19 +110,33 @@ export function ConversationUsage({
       readUsageView,
     ) === 'table';
   const cache = providerPromptCacheInclusivity(stats.measurement?.provider);
-  const split = tokenSplit(stats);
-  const total =
-    cacheInclusiveTotalTokens(stats.measurement?.provider, stats) ??
-    stats.totalTokens;
+  // Include engines that ran but reported no tokens. The top-level token
+  // fields can refer to the sole reporter, even when it is the predecessor.
+  const byEngine =
+    stats.engines && stats.engines.length > 1
+      ? stats.engines
+      : enginesReportingTokensSeparately(stats);
+  const split = byEngine ? [] : tokenSplit(stats);
+  const total = byEngine
+    ? undefined
+    : (cacheInclusiveTotalTokens(stats.measurement?.provider, stats) ??
+      stats.totalTokens);
   const measuredSegments = split.filter((part) => part.value !== undefined);
   const noCache =
     stats.cacheReadTokens === undefined && stats.cacheWriteTokens === undefined;
-  const canChart =
+  const canStack =
     (cache === 'disjoint' || noCache) &&
     total !== undefined &&
     total > 0 &&
     measuredSegments.reduce((sum, part) => sum + (part.value ?? 0), 0) ===
       total;
+  // Cache reads can already be included in input. Compare the measurements
+  // on a common scale without adding overlapping counts to the total.
+  const largest = Math.max(
+    0,
+    ...measuredSegments.map(({ value }) => value ?? 0),
+  );
+  const canChart = canStack || (largest > 0 && measuredSegments.length > 1);
   const reported = stats.reportedCosts?.map(formatReportedCost) ?? [];
   const costSource = conversationCostSource(stats.measurement);
   const measuredCost = formatCost(
@@ -132,10 +147,6 @@ export function ConversationUsage({
     showEstimates,
   );
   const costs = [measuredCost].filter(Boolean);
-  const byEngine =
-    stats.engines && stats.engines.length > 1
-      ? stats.engines
-      : enginesReportingTokensSeparately(stats);
   const rows =
     tree && tree.root.children.length > 0
       ? flatten(tree.root).sort(
@@ -155,6 +166,7 @@ export function ConversationUsage({
   const hasSplit = !byEngine && measuredSegments.length > 0;
   const modelIds = Object.keys(stats.modelStats ?? {});
   const singleModel =
+    !byEngine &&
     modelIds.length === 1 &&
     (modelLabel?.id === modelIds[0] ? modelLabel.name : modelIds[0]);
   const missing = [
@@ -204,7 +216,7 @@ export function ConversationUsage({
           <dd>{stats.toolCalls.toLocaleString()}</dd>
         </div>
       </dl>
-      {sparse && missing.length > 0 && (
+      {sparse && !byEngine && missing.length > 0 && (
         <section aria-label="Unreported usage">
           <h4>
             {engineName ? `Not reported by ${engineName}` : 'Not reported'}
@@ -226,6 +238,7 @@ export function ConversationUsage({
           <thead>
             <tr>
               <th scope="col">Engine</th>
+              <th scope="col">Turns</th>
               <th scope="col">Tokens</th>
             </tr>
           </thead>
@@ -233,7 +246,15 @@ export function ConversationUsage({
             {byEngine.map((engine) => (
               <tr key={engine.provider}>
                 <th scope="row">
-                  {engineDisplayLabel(engine.provider) ?? engine.provider}
+                  <span className="chat-details-usage__engine">
+                    <BrandIcon
+                      name=""
+                      engineId={engine.provider}
+                      size={20}
+                      fallback={<EngineGlyph />}
+                    />
+                    {engineDisplayLabel(engine.provider) ?? engine.provider}
+                  </span>
                   {engine.modelId && (
                     <>
                       {' '}
@@ -250,6 +271,7 @@ export function ConversationUsage({
                     <p>No report yet</p>
                   )}
                 </th>
+                <td>{engine.turns.toLocaleString()}</td>
                 <td>
                   {formatMeasuredTokens(
                     cacheInclusiveTotalTokens(engine.provider, engine) ??
@@ -321,6 +343,18 @@ export function ConversationUsage({
               </tfoot>
             )}
           </table>
+        ) : !canStack ? (
+          <dl className="conversation-usage__comparison">
+            {measuredSegments.map(({ label, value }) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>
+                  {formatMeasuredTokens(value)}
+                  <meter aria-label={label} value={value} max={largest} />
+                </dd>
+              </div>
+            ))}
+          </dl>
         ) : (
           <>
             <div

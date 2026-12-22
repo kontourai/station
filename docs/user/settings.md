@@ -739,7 +739,7 @@ removed, or kept for a stated reason
 | `continue-unattended-after-restart` | Continue unattended work after restart | After a restart, continues Task and delegated work the restart cut off, once, with the restart note, oldest Task first. | Starts an agent turn per interrupted turn on its own; never for your chats, Automations or Tasks that are done, canceled or blocked. Waits for engine-start capacity. |
 | `paired-station-chats` | Paired Station chats | Starts text chats on a paired Station from New Chat, with that Station’s Project picker, transcript, replies and approvals. | Personal hosts only. Uses the destination’s providers and credits. Off disables reads and new operations; saved tabs and unconfirmed messages remain. Existing remote Tasks keep their separate flow. |
 | `delegation-grants` | Delegation grants | Manages operator grants for named delegations. | Grants can give children an additional checkout, network access, or full host access. |
-| `autopilot-mode` | Autopilot mode | Lets the operator arm bounded prompt-free execution for one chat tree or all of their interactive chats and attested spawned work, from **Settings → Security** or the **Autopilot** control in the chat composer. | Personal Stations only. Auto-allows routine approval prompts while keeping workspace confinement active, expires by time or on restart, and can be revoked anytime; automations, other users, managed policy ceilings, enforce-mode guardian denials and hard security blocks still hold. |
+| `autopilot-mode` | Autopilot mode | Lets the operator arm bounded prompt-free execution for one chat tree or all of their interactive chats and attested spawned work, from **Settings → Permissions and safety** or the **Autopilot** control in the chat composer. | Personal Stations only. Auto-allows routine approval prompts while keeping workspace confinement active, expires by time or on restart, and can be revoked anytime; automations, other users, managed policy ceilings, enforce-mode guardian denials and hard security blocks still hold. |
 | `security-posture` | Security posture and audit | Lets the operator [inspect live security settings and verified audit events](https://github.com/kontourai/station/blob/main/docs/reference/cli.md#security) with the CLI or HTTP API. | Each read verifies the full local log. Turning this off stops reads and leaves unattended grant auditing and revocation active. |
 | `project-sharing-setting` | Project sharing setting | Shows **Project sharing with local accounts** under **Settings → Advanced → System**, where the Station operator turns on invitations with username and password accounts and picks the sign-in address. | Only the control is the preview. Applying restarts Station through its process supervisor. Turning the preview off keeps the saved choice in force; environment variables set by the deployment always win. See [deployment authentication](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#turn-it-on-from-settings). |
 | `project-coordination` | Project memory, models and usage | Adds memory notes and usage to Project settings and uses saved coordinator and Task model and effort settings. See [Project settings](#project-brief-memory-and-models). | Memory adds context tokens to the first turn. Turning the preview off keeps saved notes and model settings. |
@@ -1187,12 +1187,15 @@ projects or requests. Controls follow the permissions confirmed by that Station.
 If a Station needs access, reconnect from the header. Usage views are saved
 separately for each Station.
 
-On a phone, open the sidebar and select
-**Dock** to bring back a hidden panel.
+On a phone, open **Account and settings** in the header, expand **Panels**
+and choose the panel you want to bring back.
 
-In **Usage & insights**, choose a UTC period, then open **Customize and save views**
-to reorder or hide widgets, compare the previous period, or save a named view.
-Choose a different name for each view. If another tab has saved that name or
+In **Usage & insights**, choose a UTC period and a daily metric above the chart.
+Open **Customize and save views**. Under **Sections**, switch on **Comparison**
+to compare the previous period, or hide a section you don't need.
+Drag a grip or tap it and choose a position. With a keyboard, focus the grip
+and use the arrow keys. The previews reflect **Compact rows** and **Show bars**.
+Under **Saved views**, enter a unique name and choose **Save view**. If another tab has saved that name or
 replaced a view you tried to delete, Station shows the current list and keeps
 your draft. Check the list before saving or deleting again.
 **Export JSON** downloads the selected daily metric for recorded dates only.

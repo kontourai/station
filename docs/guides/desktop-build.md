@@ -589,6 +589,12 @@ JS
 Map inclusion in an installed release is a separate packaging concern. If the
 map is absent, obtain the matching build output before attempting symbolication.
 
+The Linux AppImage keeps its bundled libraries for WebKitGTK. Before starting
+the Node sidecar or registry bridge, Station removes the AppImage directories
+from `LD_LIBRARY_PATH` and preserves host library paths in order. Otherwise a
+provider CLI that starts through `/usr/bin/env` can load the bundle's older
+`libsystemd` and fail even when its installation succeeded.
+
 On Linux, before WebKitGTK starts, Station sets
 `WEBKIT_DISABLE_DMABUF_RENDERER=1` only when a Wayland session and the loaded
 proprietary NVIDIA kernel module (`/sys/module/nvidia`) are both detected.

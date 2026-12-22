@@ -1,10 +1,11 @@
-import { useId, useRef, useState } from 'react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
 import './UsageViews.css';
 
 export interface UsageChartMark {
   key: string;
   label: string;
+  icon?: ReactNode;
   value?: number;
   measurement: string;
   detail?: string;
@@ -106,7 +107,10 @@ export function UsageViewChart({
               onBlur={() => setFocused(undefined)}
               onClick={() => setFocused(mark.key)}
             >
-              <span className="usage-chart__label">{mark.label}</span>
+              <span className="usage-chart__label">
+                {mark.icon}
+                {mark.label}
+              </span>
               <span className="usage-chart__track" aria-hidden="true">
                 {(
                   mark.segments ?? [

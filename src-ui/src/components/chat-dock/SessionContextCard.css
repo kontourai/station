@@ -238,17 +238,13 @@
 
 /* A phone: the shared sheet geometry, docked to the bottom edge. */
 .session-context-sheet-overlay[data-sheet] {
-  align-items: flex-end;
   justify-content: center;
-  padding: 0;
   background: rgba(0, 0, 0, 0.45);
 }
 
 .session-context-sheet-overlay[data-sheet] .session-context-sheet-panel {
-  width: 100%;
   max-height: min(80dvh, 640px);
-  border-radius: 14px 14px 0 0;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-bottom: var(--safe-bottom, 0px);
 }
 
 /* The clipboard commands share one wrapping line under Chat inventory: three
