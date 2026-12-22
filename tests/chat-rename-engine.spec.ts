@@ -149,7 +149,8 @@ test('a person renames a chat an engine runs, and the name stays', async ({
     );
     expect(named.ok(), await named.text()).toBe(true);
     await page.goto(`/?dock=open&chat=${encodeURIComponent(forkId)}`);
-    await chatLoaded(dock);
+    // A fork shows no messages until its first one is sent.
+    await expect(composer).toBeVisible({ timeout: 30_000 });
     await expect(title(dock)).toHaveText('Saturday notes');
     await composer.fill('Now the same for Saturday');
     await composer.press('Enter');
