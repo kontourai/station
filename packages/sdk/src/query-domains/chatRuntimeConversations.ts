@@ -371,7 +371,7 @@ export async function renameConversation(
   if (!result.success) {
     throw new Error(apiErrorMessage(result, 'Failed to rename conversation'));
   }
-  return (result.data ?? {}) as { title?: string };
+  return result.data as { title?: string };
 }
 
 export async function regenerateConversationTitle(

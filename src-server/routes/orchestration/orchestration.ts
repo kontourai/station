@@ -104,7 +104,6 @@ import { isRuntimeEventContentDigest } from '@kontourai/station-contracts/runtim
 import {
   ATTACHED_SESSION_CONTINUATION_REFRESH,
   type CanonicalRuntimeEvent,
-  CONVERSATION_RENAMED_REFRESH,
   ENGINE_MCP_SERVER_NAME_MAX_CHARS,
   isDeferredRetriableTurnError,
   ORCHESTRATION_STREAM_ACTIVITY_EVENT,
@@ -10511,10 +10510,8 @@ export function createOrchestrationRoutes(
               threadId: updatedThreadId,
               data: JSON.stringify({
                 threadId: updatedThreadId,
-                ...(evt.data?.reason ===
-                  ATTACHED_SESSION_CONTINUATION_REFRESH ||
-                evt.data?.reason === CONVERSATION_RENAMED_REFRESH
-                  ? { reason: evt.data.reason }
+                ...(evt.data?.reason === ATTACHED_SESSION_CONTINUATION_REFRESH
+                  ? { reason: ATTACHED_SESSION_CONTINUATION_REFRESH }
                   : {}),
               }),
             });

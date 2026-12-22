@@ -5591,9 +5591,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   if (
     hostConversation &&
     // An engine's chat answers for itself; a file-store chat has no Session.
-    (activeOrchestrationSession
-      ? activeOrchestrationSession.canRename
-      : conversationCanMutate && !activeSession?.orchestrationSessionStarted) &&
+    (activeOrchestrationSession?.canRename ??
+      (conversationCanMutate && !activeSession?.orchestrationSessionStarted)) &&
     activeSession?.conversationId &&
     !showNewChatModal &&
     !showOpeningIdentity &&

@@ -184,7 +184,6 @@ import type {
   TurnDispatchOrigin,
 } from '@kontourai/station-contracts/runtime-events';
 import {
-  CONVERSATION_RENAMED_REFRESH,
   isProviderTriggeredTurn,
   SERVER_EVENTS,
 } from '@kontourai/station-contracts/runtime-events';
@@ -9554,13 +9553,31 @@ export class OrchestrationService {
     for (const threadId of threads.length > 0 ? threads : [conversationId])
       this.options.eventBus.emit(
         SERVER_EVENTS.ORCHESTRATION_SESSION_PROJECTION_UPDATED,
-        { threadId, reason: CONVERSATION_RENAMED_REFRESH },
+        { threadId },
       );
     return {
       title:
         store.conversationTitle([conversationId, ...threads]) ??
         UNTITLED_CONVERSATION_TITLE,
     };
+  }
+
+  /**
+   * A forked chat keeps its title in its own record until its first message
+   * starts an engine. A name given before then is kept here too, so that
+   * start does not lose it.
+   */
+  nameUnstartedFork(
+    conversationId: string,
+    name: string,
+    authority: SessionReadAuthority,
+  ): void {
+    this.initialize();
+    if (
+      !isHostedSessionReadAuthority(authority) &&
+      this.forkContexts.reference(conversationId, authority)?.state === 'ready'
+    )
+      this.options.eventStore?.setConversationName(conversationId, name);
   }
 
   async setLiveEngineMode(

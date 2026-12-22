@@ -126,6 +126,37 @@ test('a person renames a chat an engine runs, and the name stays', async ({
       title: automatic,
       titleSource: 'prompt',
     });
+
+    // A new chat forked from this one, named before its first message.
+    await dock.getByRole('button', { name: 'More', exact: true }).click();
+    await page
+      .getByRole('menuitem', { name: 'New chat from here', exact: true })
+      .click();
+    await expect(title(dock)).not.toHaveText(automatic);
+    await rename('Saturday notes');
+    await expect(title(dock)).toHaveText('Saturday notes');
+    await composer.fill('Now the same for Saturday');
+    await composer.press('Enter');
+    await expect(
+      dock.getByText('The notes are ready.', { exact: true }).last(),
+    ).toBeVisible({ timeout: 30_000 });
+    await expect
+      .poll(async () => {
+        const list = await (
+          await authenticatedRequest.get('/api/conversations?limit=20')
+        ).json();
+        return list.data.items
+          .filter((item: { agentSlug: string }) => item.agentSlug === slug)
+          .map((item: { source: string; title: string }) => [
+            item.source,
+            item.title,
+          ])
+          .sort();
+      })
+      .toEqual([
+        ['runtime', automatic],
+        ['runtime', 'Saturday notes'],
+      ]);
   } finally {
     await deleteAgent(authenticatedRequest, slug);
     await waitForAgentRemoved(authenticatedRequest, slug);

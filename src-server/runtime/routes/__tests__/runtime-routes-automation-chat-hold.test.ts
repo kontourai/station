@@ -514,7 +514,6 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
               }
             : null,
         // Every chat carries the searched word in its title.
-        canUserRenameSession: () => true,
         listSessionReadModel: async () =>
           [RULE, PERSON, QUIET].map((threadId) => ({
             threadId,

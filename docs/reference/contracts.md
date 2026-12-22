@@ -2721,10 +2721,9 @@ carry none. `OrchestrationSessionSummary.titleSource` is `user` when its
 `canRename` on both says whether the caller can rename that chat, by the rule
 [the rename route](api.md#update-conversation) applies. It is separate from
 `mutable`, which also covers deletion. An older Station omits it: do not offer
-Rename then. The `CONVERSATION_RENAMED_REFRESH` reason on
-`orchestration:session-projection-updated` tells a client to read the
-conversation lists again; a client that does not know it still refreshes its
-Session list.
+Rename then. After a rename the
+server sends `orchestration:session-projection-updated`, so clients read their
+Session list again.
 
 A runtime `ConversationListItem` that an Automation's dedicated target runs in
 carries `automation: { name, label }`: the job's slug and display name. A

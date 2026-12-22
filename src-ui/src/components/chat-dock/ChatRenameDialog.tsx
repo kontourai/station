@@ -58,7 +58,7 @@ export function ChatRenameDialog({
             { conversationId, agentSlug, title: next },
             {
               onSuccess: (renamed) => {
-                onRename(renamed.title ?? next, next !== '');
+                onRename(renamed?.title ?? next, next !== '');
                 onClose();
               },
             },

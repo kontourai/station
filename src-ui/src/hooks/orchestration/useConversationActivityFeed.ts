@@ -43,9 +43,10 @@ export function useConversationActivityFeed(input: {
         .flatMap(([, data]) => data ?? []),
     );
     for (const session of sessions) {
-      if (!current.has(session)) continue;
-      activeChatsStore.applyConversationActivity(session.conversationActivity);
-      activeChatsStore.applyConversationName(session);
+      if (current.has(session))
+        activeChatsStore.applyConversationActivity(
+          session.conversationActivity,
+        );
     }
   }, [client, sessions, sessionsFetchedAfterMount]);
   useEffect(() => {
@@ -63,4 +64,18 @@ export function useConversationActivityFeed(input: {
         activeChatsStore.applyConversationActivity(conversation.activity);
     }
   }, [client, conversations, conversationsFetchedAfterMount]);
+  useEffect(() => {
+    const listed = conversations ?? [];
+    // Loaded only for someone who has named a chat.
+    if (
+      sessionsFetchedAfterMount &&
+      ([...sessions, ...listed].some((item) => item.titleSource === 'user') ||
+        Object.values(activeChatsStore.getSnapshot()).some(
+          (chat) => chat.titleByPerson,
+        ))
+    )
+      void import('./conversationNames').then((names) =>
+        names.applyConversationNames(client, sessions, listed),
+      );
+  }, [client, sessions, sessionsFetchedAfterMount, conversations]);
 }

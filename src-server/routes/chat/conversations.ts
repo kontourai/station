@@ -381,6 +381,11 @@ interface SessionMessageReader {
     conversationId: string,
     authority: SessionReadAuthority,
   ): boolean;
+  nameUnstartedFork?(
+    conversationId: string,
+    name: string,
+    authority: SessionReadAuthority,
+  ): void;
   /** Name a conversation an engine runs, or clear the name (`undefined`). */
   renameConversation?(
     conversationId: string,
@@ -2251,6 +2256,13 @@ export function createConversationRoutes(
           conversationId,
         );
         const updated = await adapter.updateConversation(conversationId, body);
+        const { title } = getBody(c) as { title?: string };
+        if (title?.trim())
+          sessionMessageReader?.nameUnstartedFork?.(
+            conversationId,
+            title.trim(),
+            authority,
+          );
 
         return c.json({ success: true, data: updated });
       } catch (error: unknown) {

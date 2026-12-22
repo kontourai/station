@@ -107,7 +107,7 @@ export function useSessionManagementMenu({
           (s) => s.conversationId === conv.id,
         );
         if (activeSession) {
-          onTitleUpdate(activeSession.id, renamed.title ?? name, !clears);
+          onTitleUpdate(activeSession.id, renamed?.title ?? name, !clears);
         }
         setRenamingId(null);
       } catch (error) {

@@ -4935,7 +4935,10 @@ describe('Orchestration Routes', () => {
     const service = {
       listProviders: vi.fn().mockResolvedValue([]),
       listSessions: vi.fn().mockImplementation(sessionFor),
-      canUserRenameSession: vi.fn().mockReturnValue(true),
+      canUserRenameSession: vi.fn(
+        (_threadId: string, authority: { mode: string }) =>
+          authority.mode !== 'hosted',
+      ),
       listSessionReadModel: vi.fn().mockImplementation(sessionFor),
       listLoadedSessionReadModel: vi.fn().mockImplementation(sessionFor),
       listAgentRuns: vi.fn().mockResolvedValue([]),
@@ -4973,11 +4976,11 @@ describe('Orchestration Routes', () => {
     const bravo = await requestFor('tenant-bravo');
     expect(await readJson(alpha)).toEqual({
       success: true,
-      data: [{ threadId: 'thread-a', provider: 'claude' }],
+      data: [{ threadId: 'thread-a', provider: 'claude', canRename: false }],
     });
     expect(await readJson(bravo)).toEqual({
       success: true,
-      data: [{ threadId: 'thread-b', provider: 'codex' }],
+      data: [{ threadId: 'thread-b', provider: 'codex', canRename: false }],
     });
     expect(service.listSessionReadModel).toHaveBeenNthCalledWith(
       1,

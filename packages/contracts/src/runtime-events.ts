@@ -40,8 +40,6 @@ import type {
  * a silent no-op. (Distinct from the per-session CanonicalRuntimeEvent methods
  * below, which describe agent-runtime events, not EventBus channels.)
  */
-/** A person renamed a conversation: its lists and titles need a new read. */
-export const CONVERSATION_RENAMED_REFRESH = 'conversation-renamed';
 /** A committed attached continuation changed the exact session detail read. */
 export const ATTACHED_SESSION_CONTINUATION_REFRESH =
   'attached-session-continuation';
