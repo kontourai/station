@@ -6,6 +6,7 @@ import {
   useGitPushMutation,
   useReposQuery,
 } from '@kontourai/station-sdk';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   type ReactNode,
   useEffect,
@@ -112,9 +113,8 @@ export function BranchToolbar({
 
   const gitStatus = status.data?.isRepo ? status.data : null;
   const currentBranch = gitStatus?.branch ?? activeRepo?.branch ?? null;
-  const dirtyCount = gitStatus
-    ? gitStatus.staged + gitStatus.unstaged + gitStatus.untracked
-    : 0;
+  // A conflicted or partially staged path appears in both status counters.
+  const dirtyCount = gitStatus?.changes.length ?? 0;
   // "Clean" is a positive assertion the query must actually have resolved —
   // a loading or errored git-status query knows nothing about the tree, and
   // treating that as "clean" both lies to the user and (via the disabled
@@ -297,6 +297,7 @@ export function BranchToolbar({
   const focusChipWhenRowLeaves = useRef(false);
   const onCommit = () => {
     if (isClean || !message.trim()) return;
+    if (checkout.error) checkout.reset();
     commit.mutate(
       { message: message.trim() },
       {
@@ -310,6 +311,16 @@ export function BranchToolbar({
 
   const error =
     checkout.error || commit.error || push.error || branchesQuery.error;
+
+  function errorMessage(error: Error) {
+    if (error instanceof StationHttpError) {
+      if (error.status === 409 && error.code === 'unresolved-conflicts')
+        return 'Resolve and stage the conflicting files in Git, then commit again.';
+      if (error === checkout.error && error.status === 400 && !error.code)
+        return 'Check the current branch and local changes before switching branches again.';
+    }
+    return describeStationFailure(error).body;
+  }
 
   // The commit row exists while there may be something to commit. Only a
   // resolved, clean read takes it away; a loading or errored read keeps it,
@@ -690,7 +701,7 @@ export function BranchToolbar({
 
       {error && (
         <span className="branch-toolbar__error" role="alert">
-          {describeStationFailure(error).body}
+          {errorMessage(error)}
         </span>
       )}
     </div>

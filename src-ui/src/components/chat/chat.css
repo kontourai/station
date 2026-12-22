@@ -1823,3 +1823,64 @@ button.tool-call__line:hover {
 .chat-input textarea:placeholder-shown {
   text-overflow: ellipsis;
 }
+
+.chat-input .chat-input__textarea-wrapper > textarea[data-suggestion] {
+  position: absolute;
+  inset: 0;
+}
+
+.chat-suggestion {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  position: relative;
+  display: flex;
+  align-items: start;
+  gap: var(--k-space-1);
+  min-width: 0;
+  pointer-events: none;
+}
+
+.chat-suggestion button {
+  pointer-events: auto;
+  min-height: 44px;
+}
+
+.chat-suggestion .chat-suggestion__insert {
+  display: flex;
+  align-items: baseline;
+  gap: var(--k-space-2);
+  min-width: 0;
+  height: auto;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: var(--composer-font-size);
+  line-height: 1.4;
+  font-weight: normal;
+  color: var(--k-text-muted);
+  padding: var(--k-space-2) var(--k-space-3);
+}
+
+.chat-suggestion__insert svg {
+  flex: none;
+  align-self: center;
+  color: var(--k-brand);
+}
+
+.chat-suggestion .chat-suggestion__dismiss {
+  margin-inline-start: auto;
+  min-width: 44px;
+  color: var(--k-text-muted);
+}
+
+.chat-input .chat-input__send-btn[data-suggestion] {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+
+.chat-input[data-phone-compact] .chat-suggestion__insert {
+  padding-inline: var(--k-space-1);
+  font-size: max(var(--st-field-floor), var(--composer-font-size));
+}

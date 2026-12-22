@@ -1,0 +1,33 @@
+{
+  "revision": "2a88d29c2953e954cd62a6968cb765118af58106",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Traced the separate Windows job from unsigned diagnostic packaging to signing a copy and running the locked updater. The Ubuntu command and delivery selection are unchanged. The guide describes the job and reserves execution claims for the specific hosted run.","inputs":["docs/guides/desktop-build.md",".github/workflows/desktop-clean-checkout.yml","src-desktop/src/desktop_update.rs","scripts/verify-windows-updater-install.ps1"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the Windows workflow, disposable signing key, cached restore, two typed signature errors and positive installer handoff against the parent registration and runtime checks. The seeded runtime exercises replacement. Feed delivery, relaunch, state retention and old-to-new upgrade still require separate evidence.","inputs":["docs/guides/native-shell-verification.md",".github/workflows/desktop-clean-checkout.yml","scripts/verify-windows-updater-install.ps1","src-desktop/src/desktop_update.rs","scripts/windows-installed-tree.mjs"]},
+
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Reviewed the sidecar decision, broker design, collaboration and relay labs, testing guide and native agent instructions. The additional Windows diagnostic section leaves their historical evidence, physical host boundary, protected Project pilot and relay intake anchors intact.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Reviewed the sidecar decision, broker design, collaboration and relay labs, testing guide and native agent instructions. The additional Windows diagnostic section leaves their historical evidence, physical host boundary, protected Project pilot and relay intake anchors intact.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the sidecar decision, broker design, collaboration and relay labs, testing guide and native agent instructions. The additional Windows diagnostic section leaves their historical evidence, physical host boundary, protected Project pilot and relay intake anchors intact.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Reviewed the sidecar decision, broker design, collaboration and relay labs, testing guide and native agent instructions. The additional Windows diagnostic section leaves their historical evidence, physical host boundary, protected Project pilot and relay intake anchors intact.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the sidecar decision, broker design, collaboration and relay labs, testing guide and native agent instructions. The additional Windows diagnostic section leaves their historical evidence, physical host boundary, protected Project pilot and relay intake anchors intact.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"src-desktop/AGENTS.md","note":"Reviewed the sidecar decision, broker design, collaboration and relay labs, testing guide and native agent instructions. The additional Windows diagnostic section leaves their historical evidence, physical host boundary, protected Project pilot and relay intake anchors intact.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked the Android, tray and channel guides against the clean-checkout jobs. Only the Windows diagnostic job gains an install test with restart disabled. Native compilation, port selection, tray behavior and device evidence are unchanged.","inputs":[".github/workflows/desktop-clean-checkout.yml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the Android, tray and channel guides against the clean-checkout jobs. Only the Windows diagnostic job gains an install test with restart disabled. Native compilation, port selection, tray behavior and device evidence are unchanged.","inputs":[".github/workflows/desktop-clean-checkout.yml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the Android, tray and channel guides against the clean-checkout jobs. Only the Windows diagnostic job gains an install test with restart disabled. Native compilation, port selection, tray behavior and device evidence are unchanged.","inputs":[".github/workflows/desktop-clean-checkout.yml"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the Android, tray and channel guides against the clean-checkout jobs. Only the Windows diagnostic job gains an install test with restart disabled. Native compilation, port selection, tray behavior and device evidence are unchanged.","inputs":[".github/workflows/desktop-clean-checkout.yml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked the Android, tray and channel guides against the clean-checkout jobs. Only the Windows diagnostic job gains an install test with restart disabled. Native compilation, port selection, tray behavior and device evidence are unchanged.","inputs":[".github/workflows/desktop-clean-checkout.yml"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Reviewed the host lifecycle decision. The Windows diagnostic package exercises the app updater in isolation. It changes neither the managed server update protocol nor process custody or the client preview.","inputs":["docs/guides/desktop-build.md"]}
+  ]
+}

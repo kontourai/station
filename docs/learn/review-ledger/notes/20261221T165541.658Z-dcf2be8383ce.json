@@ -1,0 +1,7 @@
+{
+  "revision": "e5aca72f01c43b5f6321633284a8fe4c8efbd016",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"ChatMessageList changed only its renderReasoning callback (live flag, no mobile auto-expand); the dock, region and opener claims this page cites are unaffected.","inputs":["docs/design/placement.md","src-ui/src/components/chat/ChatMessageList.tsx"]}
+  ]
+}

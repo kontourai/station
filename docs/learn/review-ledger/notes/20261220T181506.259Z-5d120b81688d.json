@@ -1,0 +1,7 @@
+{
+  "revision": "f2c456e2269a5e2c9e50d24a4c03889b0473811a",
+
+  "notes": [
+    {"path":"docs/design/walkthroughs.md","note":"Checked the walkthrough import, media acquisition and transcription claims against the local speech guide and the Settings navigation change. Opening speech setup and returning preserves browser playback settings without acquiring a model. Chromium at f2c456e226 saw zero download requests. No importer or media tool behavior changed.","inputs":["docs/design/walkthroughs.md","docs/guides/local-speech.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "1e7da69cd798412fffbde9029a2478d52ac9c899",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"path-read-pin-boundary.test.ts changed only by adding src-server/security/confinement/__tests__/host-trust-confinement.process.test.ts (merged from main in 63d6405) to UNREPORTED_PATH_READING_SUITES with its reason: it reads only trackTempDirs files and spawns, rather than reads, its anchored fixture. The guide's claims about selection, pinning and the scanner are unaffected.","inputs":["docs/guides/testing.md","scripts/__tests__/path-read-pin-boundary.test.ts"]}
+  ]
+}
