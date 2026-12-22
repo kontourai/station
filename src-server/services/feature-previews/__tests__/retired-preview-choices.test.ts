@@ -132,9 +132,7 @@ test('a setting the operator already saved is kept when the marker write was int
 });
 
 /** A home whose older build saved these choices through their previews. */
-async function homeWithSavedDecemberPreviews(
-  choices: Record<string, boolean>,
-) {
+async function homeWithSavedDecemberPreviews(choices: Record<string, boolean>) {
   const home = makeTempDir('station-retired-december-');
   const olderBuild = new FeaturePreviewRegistry(home, logger);
   for (const [id, enabled] of Object.entries(choices)) {
@@ -169,7 +167,9 @@ test('December 21: a saved "on" turns each setting on once, and Reset Station se
     pullRequestAgentFeedback: true,
     taskTrackerFollowUps: true,
   });
-  const saved = JSON.parse(readFileSync(featurePreviewStatePath(home), 'utf-8'));
+  const saved = JSON.parse(
+    readFileSync(featurePreviewStatePath(home), 'utf-8'),
+  );
   expect(saved['pull-request-agent-feedback']).toEqual({
     enabled: true,
     migratedTo: 'pullRequestAgentFeedback',

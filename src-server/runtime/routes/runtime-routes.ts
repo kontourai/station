@@ -473,6 +473,7 @@ import type { TerminalProcessSummary } from '@kontourai/station-contracts/orches
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
+import { STANDING_AGENT_PREVIEW } from '@kontourai/station-contracts/standing-agents';
 import {
   capScopeToGroup,
   isStationGroup,
@@ -480,7 +481,6 @@ import {
   type StationGroupAssignment,
   type StationPerson,
 } from '@kontourai/station-contracts/station-groups';
-import { STANDING_AGENT_PREVIEW } from '@kontourai/station-contracts/standing-agents';
 import { parseStationTaskBasisCollection } from '@kontourai/station-contracts/task-basis';
 import {
   INTERNAL_SESSION_READ_SCOPE,

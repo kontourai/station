@@ -606,7 +606,7 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
 
     // The Task is gone (or recreated): the next poll forgets its rows.
     const after = composeTaskFollowUpPoller(false, {
-    enabled: () => setting.enabled,
+      enabled: () => setting.enabled,
       store: () => holder.forWrite(),
       tasks: { listTasks: () => [], listKeptDeclaredPullRequests: () => [] },
       reader: new GhGitHubFollowUpReader({ command: gh }),
@@ -702,7 +702,7 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
     await enable();
     hang(ghDir);
     const bounded = composeTaskFollowUpPoller(false, {
-    enabled: () => setting.enabled,
+      enabled: () => setting.enabled,
       store: () => holder.forWrite(),
       tasks: graph,
       reader: new GhGitHubFollowUpReader({ command: gh }),
@@ -833,7 +833,7 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
     answer(ghDir, { number: 14883 }, issuePage2);
     slow(ghDir, 1_000);
     const bounded = composeTaskFollowUpPoller(false, {
-    enabled: () => setting.enabled,
+      enabled: () => setting.enabled,
       store: () => holder.forWrite(),
       tasks: graph,
       reader: new GhGitHubFollowUpReader({ command: gh }),
@@ -943,7 +943,7 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
         logger: { warn: () => undefined },
       });
       wakePoller = composeTaskFollowUpPoller(false, {
-    enabled: () => setting.enabled,
+        enabled: () => setting.enabled,
         store: () => holder.forWrite(),
         tasks: graph,
         reader: new GhGitHubFollowUpReader({ command: gh }),
@@ -1143,7 +1143,7 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
       answerFirstPoll();
       let wake!: TaskFollowUpWake;
       wakePoller = composeTaskFollowUpPoller(false, {
-    enabled: () => setting.enabled,
+        enabled: () => setting.enabled,
         store: () => holder.forWrite(),
         tasks: graph,
         reader: new GhGitHubFollowUpReader({ command: gh }),

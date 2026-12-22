@@ -150,8 +150,7 @@ const GRADUATED_PREVIEWS = [
   {
     id: 'task-inbox-actions',
     label: 'Task Inbox actions',
-    description:
-      'Now part of Chats. This switch can no longer be changed.',
+    description: 'Now part of Chats. This switch can no longer be changed.',
     enabled: true,
     graduated: true,
   },

@@ -159,7 +159,11 @@ export function SharedTaskAgentSetup({ project }: { project: SetupProject }) {
     },
     scope,
   );
-  if (!scope?.isCurrent() || !previews.isSuccess || !sharedAgentsServed(previews.data))
+  if (
+    !scope?.isCurrent() ||
+    !previews.isSuccess ||
+    !sharedAgentsServed(previews.data)
+  )
     return null;
   return (
     <OperatorSetup

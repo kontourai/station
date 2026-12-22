@@ -1169,9 +1169,7 @@ describe('an external engine declares a pull request: the Task shows it, a merge
    * claimed for agent feedback so the poller reads them, and the
    * `pullRequestAgentFeedback` setting and Open and Settled inbox on. Nothing here asks a forge for anything but the poller's tick.
    */
-  async function linkedChat(
-    options: { idle?: boolean; owner?: string } = {},
-  ) {
+  async function linkedChat(options: { idle?: boolean; owner?: string } = {}) {
     const e = await setup({
       agent: 'codex',
       ...(options.owner ? { owner: options.owner } : {}),

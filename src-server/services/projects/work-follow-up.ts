@@ -300,8 +300,7 @@ export class WorkFollowUp {
       const fresh = alerts.filter((key) => !previous.has(key));
       if (!digest && isDeepStrictEqual(state.alerts, alerts)) return;
       const current = () =>
-        !signal.aborted &&
-        this.state().settings.revision === settings.revision;
+        !signal.aborted && this.state().settings.revision === settings.revision;
       if (!current()) return;
       if (fresh.length || digest) {
         const count = digest ? attention.length : fresh.length;
@@ -335,10 +334,7 @@ export class WorkFollowUp {
       }
       if (!current()) return;
       await this.lock((live) => {
-        if (
-          !signal.aborted &&
-          live.settings.revision === settings.revision
-        ) {
+        if (!signal.aborted && live.settings.revision === settings.revision) {
           if (!isDeepStrictEqual(live.alerts, alerts)) live.generation++;
           live.alerts = alerts;
           if (digest) live.digest = day;

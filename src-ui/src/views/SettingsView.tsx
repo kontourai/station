@@ -314,8 +314,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   // Each GitHub follow-up setting appears only where the host serves it,
   // which it says by listing the graduated entry of the preview it replaced.
   const servedGraduated = (id: string) =>
-    previews.data?.some((entry) => entry.id === id && entry.graduated) ===
-    true;
+    previews.data?.some((entry) => entry.id === id && entry.graduated) === true;
   const agentRunKeys = STATION_SETTING_KEYS_BY_SECTION['agent-runs'].filter(
     (key) =>
       (key !== 'pullRequestAgentFeedback' ||

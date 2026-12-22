@@ -2683,40 +2683,36 @@ test('an over-long first draft is kept and nothing is sent', async () => {
   );
 });
 
-test(
-  'keeps Autopilot in the reply composer after starting several models',
-  async () => {
-    fixture.autopilot = true;
-    setClientCredentialResolver(() => ({
-      origin: fixture.scope.apiBase,
-      requestAuthority: fixture.scope,
-    }));
-    onTestFinished(() => setClientCredentialResolver(undefined));
-    await openDraft();
-    expect(screen.queryByRole('button', { name: 'Autopilot off' })).toBeNull();
-    await chooseModels(['B']);
-    expect(
-      screen.getByRole('button', { name: /^Remove model Model B/ }),
-    ).toBeTruthy();
-    if (!screen.queryByRole('button', { name: 'Add model' }))
-      openRunSettings();
-    expect(screen.getByRole('button', { name: 'Add model' })).toBeTruthy();
+test('keeps Autopilot in the reply composer after starting several models', async () => {
+  fixture.autopilot = true;
+  setClientCredentialResolver(() => ({
+    origin: fixture.scope.apiBase,
+    requestAuthority: fixture.scope,
+  }));
+  onTestFinished(() => setClientCredentialResolver(undefined));
+  await openDraft();
+  expect(screen.queryByRole('button', { name: 'Autopilot off' })).toBeNull();
+  await chooseModels(['B']);
+  expect(
+    screen.getByRole('button', { name: /^Remove model Model B/ }),
+  ).toBeTruthy();
+  if (!screen.queryByRole('button', { name: 'Add model' })) openRunSettings();
+  expect(screen.getByRole('button', { name: 'Add model' })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start 2 chats' }));
-    await waitFor(() => expect(starts).toHaveLength(1));
-    await act(async () => answer(0, 'worktree'));
-    await waitFor(() => expect(starts).toHaveLength(2));
-    await act(async () => answer(1, 'worktree'));
+  fireEvent.click(screen.getByRole('button', { name: 'Start 2 chats' }));
+  await waitFor(() => expect(starts).toHaveLength(1));
+  await act(async () => answer(0, 'worktree'));
+  await waitFor(() => expect(starts).toHaveLength(2));
+  await act(async () => answer(1, 'worktree'));
 
-    const chip = await screen.findByRole('button', { name: 'Autopilot off' });
-    expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: /^Remove model Model B/ }),
-    ).toBeNull();
-    fireEvent.click(chip);
-    expect(screen.getByRole('dialog', { name: 'Autopilot' })).toBeTruthy();
-  },
-);
+  const chip = await screen.findByRole('button', { name: 'Autopilot off' });
+  expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: /^Remove model Model B/ }),
+  ).toBeNull();
+  fireEvent.click(chip);
+  expect(screen.getByRole('dialog', { name: 'Autopilot' })).toBeTruthy();
+});
 
 test('one model sends the ordinary first message and its retry', async () => {
   await openDraft();

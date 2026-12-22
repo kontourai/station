@@ -122,16 +122,14 @@ export function sharedTaskHttp(
     handle(c, (reader) => reader.decisions()),
   );
   app.post('/:taskId/room/agent-decisions/shared', (c) =>
-    handle(
-      c,
-      async (reader) => {
-        const parsed = acceptance.safeParse(await command(c.req.raw));
-        if (parsed.success)
-          return reader.acceptAnswer(
-            parsed.data.expectedActorId,
-            parsed.data.reference,
-          );
-      }),
+    handle(c, async (reader) => {
+      const parsed = acceptance.safeParse(await command(c.req.raw));
+      if (parsed.success)
+        return reader.acceptAnswer(
+          parsed.data.expectedActorId,
+          parsed.data.reference,
+        );
+    }),
   );
   app.get('/:taskId/room/agent-results/shared', (c) =>
     handle(c, (reader) => reader.publications()),

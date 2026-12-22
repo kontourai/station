@@ -230,28 +230,28 @@ export default function TaskReferences({
     else onClose();
   }
 
-  const secondary = pickingContext
-    ? (
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={blocked || !references.length}
-          onClick={() => void openAttempt()}
-        >
-          New worktree draft
-        </Button>
-      )
-    : record &&
-      record.length <= TASK_MEMORY_LIMITS.recordTextChars && (
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={blocked || saved === record}
-          onClick={() => void remember()}
-        >
-          {selection ? 'Save selection' : 'Save review reference'}
-        </Button>
-      );
+  const secondary = pickingContext ? (
+    <Button
+      size="sm"
+      variant="ghost"
+      disabled={blocked || !references.length}
+      onClick={() => void openAttempt()}
+    >
+      New worktree draft
+    </Button>
+  ) : (
+    record &&
+    record.length <= TASK_MEMORY_LIMITS.recordTextChars && (
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={blocked || saved === record}
+        onClick={() => void remember()}
+      >
+        {selection ? 'Save selection' : 'Save review reference'}
+      </Button>
+    )
+  );
   return (
     <Dialog
       title={title}

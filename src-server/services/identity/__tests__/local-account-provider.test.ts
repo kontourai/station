@@ -28,7 +28,6 @@ import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import * as models from '../../../runtime/frameworks/framework-model-factory.js';
 import { createTaskMemberAdmission } from '../../../runtime/routes/task-member-admission.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
-import { createLogger } from '../../../utils/logger.js';
 import { agentDefinitionFingerprint } from '../../agents/agent-definition-fingerprint.js';
 import { AgentService } from '../../agents/agent-service.js';
 import { EventStore } from '../../orchestration/event-store.js';

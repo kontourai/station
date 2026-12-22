@@ -708,5 +708,4 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
     });
     expect(e.graphBytes()).toBe(bytes);
   });
-
 });

@@ -35,10 +35,7 @@ function checkoutBehind(): string {
   return checkout;
 }
 
-async function routes(options: {
-  member?: boolean;
-  workingDirectory: string;
-}) {
+async function routes(options: { member?: boolean; workingDirectory: string }) {
   const home = temp('station-freshness-home-');
   const reader = createProjectCheckoutFreshnessReader();
   const reads = { count: 0 };

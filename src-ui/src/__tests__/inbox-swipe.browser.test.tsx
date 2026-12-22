@@ -1056,11 +1056,7 @@ test.each([false, true])(
         content: `${css}\n#root {display:flex; flex-direction:column; height:100dvh;}`,
       });
       const mountTasks = (
-        props: {
-          namespace?: string;
-          at?: string;
-          count?: number | null;
-        } = {},
+        props: { namespace?: string; at?: string; count?: number | null } = {},
       ) =>
         page.evaluate((options) => Reflect.get(window, 'mountTasks')(options), {
           mobile,

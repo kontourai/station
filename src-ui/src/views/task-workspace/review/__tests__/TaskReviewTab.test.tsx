@@ -1027,7 +1027,7 @@ test('capture picker survives malformed URLs and distinguishes same-host paths a
 });
 
 test('Inbox focuses only the requested open review version without writing to it', async () => {
-  const { client, writes } = setup();
+  const { writes } = setup();
   await screen.findByRole('button', { name: 'Expand thread 1' });
   const route = (events: number) =>
     navigationStore.updateParams({

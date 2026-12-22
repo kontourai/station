@@ -657,8 +657,11 @@ test('sign-in details are refused without current read authority, before probing
     }),
   );
   expect(
-    (await denied.request('/api/integrations/status?include=github-authentication'))
-      .status,
+    (
+      await denied.request(
+        '/api/integrations/status?include=github-authentication',
+      )
+    ).status,
   ).toBe(403);
   expect(deniedRead).not.toHaveBeenCalled();
 });

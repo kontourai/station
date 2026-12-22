@@ -69,8 +69,7 @@ vi.mock('../contexts/open-chats-store', () => ({
   openChatsStore: { openConversation: mocks.openConversation },
 }));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () =>
-    new Set<string>(),
+  useSurfaceVisibilityFlags: () => new Set<string>(),
 }));
 vi.mock('../components/chat/LazyMarkdown', () => ({
   LazyMarkdown: ({ children }: { children: string }) => {

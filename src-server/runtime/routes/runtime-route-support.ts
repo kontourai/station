@@ -865,16 +865,15 @@ export function configureRuntimeSupportServices(
   let taskFollowUpWake: TaskFollowUpWake | undefined;
   const taskFollowUpPoller = taskFollowUps
     ? composeTaskFollowUpPoller(isHostedTenantExecutionRequired(), {
-          enabled: () =>
-            context.configLoader.readAppConfigSync().taskTrackerFollowUps ===
-            true,
-          store: () => taskFollowUps.forWrite(),
-          tasks: context.taskGraphService,
-          reader: new GhGitHubFollowUpReader(),
-          wake: () => taskFollowUpWake,
-          logger: context.logger,
-        },
-      )
+        enabled: () =>
+          context.configLoader.readAppConfigSync().taskTrackerFollowUps ===
+          true,
+        store: () => taskFollowUps.forWrite(),
+        tasks: context.taskGraphService,
+        reader: new GhGitHubFollowUpReader(),
+        wake: () => taskFollowUpWake,
+        logger: context.logger,
+      })
     : undefined;
   // Graduated 2026-12-21 into the setting. Settings shows the setting only
   // beside this entry, which mirrors it where the poller is composed.

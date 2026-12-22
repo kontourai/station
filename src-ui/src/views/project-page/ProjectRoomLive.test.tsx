@@ -610,4 +610,3 @@ test('a published channel answer opens only its own Agent profile, and checks vi
   expect(agentCalls).toEqual([]);
   expect(writes).toEqual([]);
 });
-

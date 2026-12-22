@@ -1117,9 +1117,7 @@ describe('ChatMessageList', () => {
     for (const kind of ['direct', 'relay', 'record'] as const) {
       mounted.rerender(tree(kind));
       expect(await screen.findByText('First answer')).toBeTruthy();
-      expect(
-        screen.queryByRole('button', { name: /View profile/ }),
-      ).toBeNull();
+      expect(screen.queryByRole('button', { name: /View profile/ })).toBeNull();
       expect(
         screen.queryByRole('dialog', { name: 'Agent profile' }),
       ).toBeNull();

@@ -46,10 +46,7 @@ function formatTime(value: string | undefined) {
  */
 export function TaskResumeSection({ task }: { task: TaskRecord }) {
   const scope = useHostRequestAuthorityScope();
-  if (
-    !scope ||
-    (task.status !== 'done' && task.status !== 'canceled')
-  )
+  if (!scope || (task.status !== 'done' && task.status !== 'canceled'))
     return null;
   return (
     <TaskResumeForScope

@@ -32,9 +32,9 @@ import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
 import {
   comparisonModelEffort,
   comparisonModelLabel,
-  ShowModelComparison,
   readStartChatSelection,
   type SeveralModelStart,
+  ShowModelComparison,
   type StartAnother,
   type StartChatSelection,
 } from '../chat-start/startChatSelection';
