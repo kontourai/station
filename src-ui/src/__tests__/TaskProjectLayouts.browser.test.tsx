@@ -270,48 +270,6 @@ test('on a phone the status and actions meet the touch floor and the selected la
   }
 }, 60_000);
 
-test('the Share reason stays inside 390 px without resizing the Task header', async () => {
-  const { browser, page, errors } = await taskLayoutPage();
-  try {
-    const share = page.getByRole('button', { name: 'Share', exact: true });
-    const header = page.locator('.task-room-header-controls');
-    const reason = page.getByRole('group', {
-      name: 'Why sharing is unavailable',
-    });
-    await share.waitFor();
-    const before = await header.boundingBox();
-    expect(before).not.toBeNull();
-    expect(await reason.count()).toBe(0);
-    await share.focus();
-    await reason.getByText("Sharing isn't available from here.").waitFor();
-    const box = await reason.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.x).toBeGreaterThanOrEqual(0);
-    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
-    expect((await header.boundingBox())?.height).toBe(before?.height);
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(390);
-    const settings = reason.getByRole('link', { name: 'Sharing settings' });
-    expect(await settings.getAttribute('href')).toBe(
-      '/settings?view=system&highlight=project-sharing',
-    );
-    await expectAppLink(page, 'Sharing settings');
-    await page.keyboard.press('Tab');
-    expect(
-      await settings.evaluate((node) => node === document.activeElement),
-    ).toBe(true);
-    await page.keyboard.press('Escape');
-    await reason.waitFor({ state: 'hidden' });
-    expect(
-      await share.evaluate((node) => node === document.activeElement),
-    ).toBe(true);
-    expect(errors).toEqual([]);
-  } finally {
-    await browser.close();
-  }
-}, 60_000);
-
 test('a refused presence sits below the Task controls without moving them', async () => {
   const { browser, page, errors } = await taskLayoutPage();
   try {
@@ -366,6 +324,48 @@ test('a refused presence sits below the Task controls without moving them', asyn
       await alert.waitFor({ state: 'detached' });
       expect(await boxes()).toEqual(before);
     }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60_000);
+
+test('the Share reason stays inside 390 px without resizing the Task header', async () => {
+  const { browser, page, errors } = await taskLayoutPage();
+  try {
+    const share = page.getByRole('button', { name: 'Share', exact: true });
+    const header = page.locator('.task-room-header-controls');
+    const reason = page.getByRole('group', {
+      name: 'Why sharing is unavailable',
+    });
+    await share.waitFor();
+    const before = await header.boundingBox();
+    expect(before).not.toBeNull();
+    expect(await reason.count()).toBe(0);
+    await share.focus();
+    await reason.getByText("Sharing isn't available from here.").waitFor();
+    const box = await reason.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+    expect((await header.boundingBox())?.height).toBe(before?.height);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(390);
+    const settings = reason.getByRole('link', { name: 'Sharing settings' });
+    expect(await settings.getAttribute('href')).toBe(
+      '/settings?view=system&highlight=project-sharing',
+    );
+    await expectAppLink(page, 'Sharing settings');
+    await page.keyboard.press('Tab');
+    expect(
+      await settings.evaluate((node) => node === document.activeElement),
+    ).toBe(true);
+    await page.keyboard.press('Escape');
+    await reason.waitFor({ state: 'hidden' });
+    expect(
+      await share.evaluate((node) => node === document.activeElement),
+    ).toBe(true);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
