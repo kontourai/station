@@ -11,7 +11,7 @@ import {
   useSetSpatialBoardTitleMutation,
 } from '@kontourai/station-sdk/spatial-board';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import type { FormEvent, RefObject } from 'react';
+import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../components/Button';
 
@@ -30,6 +30,8 @@ export function BoardTitleEditor({ board }: { board: SpatialBoard }) {
   const title = useSetSpatialBoardTitleMutation();
   const [value, setValue] = useState(board.title);
   const [editing, setEditing] = useState(false);
+  const next = value.trim();
+  const canSave = next.length > 0 && next !== board.title;
   const observedBoardTitle = useRef(board.title);
   useEffect(() => {
     if (observedBoardTitle.current === board.title) return;
@@ -41,14 +43,14 @@ export function BoardTitleEditor({ board }: { board: SpatialBoard }) {
       className="spatial-board__title"
       onSubmit={(event) => {
         event.preventDefault();
-        const next = value.trim();
-        if (next && next !== board.title)
+        if (canSave && !title.isPending)
           title.mutate({ expectedRevision: board.revision, title: next });
       }}
     >
       <label>
         Board title
         <input
+          className="editor-input"
           aria-label="Board title"
           value={value}
           onFocus={() => setEditing(true)}
@@ -56,7 +58,12 @@ export function BoardTitleEditor({ board }: { board: SpatialBoard }) {
           onChange={(event) => setValue(event.target.value)}
         />
       </label>
-      <Button size="sm" type="submit" pending={title.isPending}>
+      <Button
+        size="sm"
+        type="submit"
+        disabled={!canSave}
+        pending={title.isPending}
+      >
         Save title
       </Button>
       <BoardMutationError error={title.error} />
@@ -137,74 +144,69 @@ export function CleanupMissingPins({
   );
 }
 
-export function AddPinForm({
-  board,
-  open,
-  onOpenChange,
-  initialFieldRef,
-}: {
-  board: SpatialBoard;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  initialFieldRef?: RefObject<HTMLSelectElement | null>;
-}) {
+type PinKind =
+  | 'project'
+  | 'task'
+  | 'session'
+  | 'approval'
+  | 'agent'
+  | 'scheduler-receipt'
+  | 'review-receipt'
+  | 'flow-run'
+  | 'artifact';
+
+function pinReference(
+  kind: PinKind,
+  id: string,
+  scope: string,
+  gateId: string,
+): WorkReference | null {
+  if (!id) return null;
+  switch (kind) {
+    case 'task':
+      return scope ? { kind, id, projectId: scope } : null;
+    case 'scheduler-receipt':
+      return { kind: 'receipt', owner: 'scheduler-run', id };
+    case 'review-receipt':
+      return scope
+        ? {
+            kind: 'receipt',
+            owner: 'independent-review',
+            id,
+            projectSlug: scope,
+          }
+        : null;
+    case 'flow-run':
+      return scope
+        ? {
+            kind: 'run',
+            owner: 'flow',
+            id,
+            projectId: scope,
+            ...(gateId ? { gateId } : {}),
+          }
+        : null;
+    case 'artifact':
+      return scope
+        ? { kind: 'artifact', owner: 'run-output', id, runId: scope }
+        : null;
+    default:
+      return { kind, id };
+  }
+}
+
+export function AddPinForm({ board }: { board: SpatialBoard }) {
   const create = useCreateSpatialBoardPinMutation();
-  const [kind, setKind] = useState<
-    | 'project'
-    | 'task'
-    | 'session'
-    | 'approval'
-    | 'agent'
-    | 'scheduler-receipt'
-    | 'review-receipt'
-    | 'flow-run'
-    | 'artifact'
-  >('task');
+  const [open, setOpen] = useState(true);
+  const initialFieldRef = useRef<HTMLSelectElement>(null);
+  const [kind, setKind] = useState<PinKind>('task');
   const [id, setId] = useState('');
   const [scope, setScope] = useState('');
   const [gateId, setGateId] = useState('');
+  const reference = pinReference(kind, id.trim(), scope.trim(), gateId.trim());
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const trimmed = id.trim();
-    if (!trimmed) return;
-    const scoped = scope.trim();
-    const reference: WorkReference | null =
-      kind === 'task'
-        ? scoped
-          ? { kind, id: trimmed, projectId: scoped }
-          : null
-        : kind === 'scheduler-receipt'
-          ? { kind: 'receipt', owner: 'scheduler-run', id: trimmed }
-          : kind === 'review-receipt'
-            ? scoped
-              ? {
-                  kind: 'receipt',
-                  owner: 'independent-review',
-                  id: trimmed,
-                  projectSlug: scoped,
-                }
-              : null
-            : kind === 'flow-run'
-              ? scoped
-                ? {
-                    kind: 'run',
-                    owner: 'flow',
-                    id: trimmed,
-                    projectId: scoped,
-                    ...(gateId.trim() ? { gateId: gateId.trim() } : {}),
-                  }
-                : null
-              : kind === 'artifact'
-                ? scoped
-                  ? {
-                      kind: 'artifact',
-                      owner: 'run-output',
-                      id: trimmed,
-                      runId: scoped,
-                    }
-                  : null
-                : { kind, id: trimmed };
-    if (!reference) return;
+    if (!reference || create.isPending) return;
     const pin: SpatialBoardPin = {
       id: randomCorrelationId(),
       reference,
@@ -216,20 +218,26 @@ export function AddPinForm({
     };
     create.mutate(
       { expectedRevision: board.revision, pin },
-      { onSuccess: () => setId('') },
+      { onSuccess: () => setId((current) => (current === id ? '' : current)) },
     );
   };
   return (
     <details
       className="spatial-board__add-disclosure"
       open={open}
-      onToggle={(event) => onOpenChange(event.currentTarget.open)}
+      onToggle={(event) => {
+        const expanded = event.currentTarget.open;
+        // Wait for the browser to reveal the field. Initial mount also fires toggle.
+        if (expanded && !open) initialFieldRef.current?.focus();
+        setOpen(expanded);
+      }}
     >
       <summary>Add a pin</summary>
       <form className="spatial-board__add" onSubmit={submit}>
         <label>
           Reference kind
           <select
+            className="editor-select"
             ref={initialFieldRef}
             value={kind}
             onChange={(event) => setKind(event.target.value as typeof kind)}
@@ -247,7 +255,11 @@ export function AddPinForm({
         </label>
         <label>
           Exact reference ID
-          <input value={id} onChange={(event) => setId(event.target.value)} />
+          <input
+            className="editor-input"
+            value={id}
+            onChange={(event) => setId(event.target.value)}
+          />
         </label>
         {['task', 'review-receipt', 'flow-run', 'artifact'].includes(kind) && (
           <label>
@@ -259,6 +271,7 @@ export function AddPinForm({
                   ? 'Exact Project slug'
                   : 'Exact run ID'}
             <input
+              className="editor-input"
               value={scope}
               onChange={(event) => setScope(event.target.value)}
             />
@@ -268,12 +281,18 @@ export function AddPinForm({
           <label>
             Exact gate ID (optional)
             <input
+              className="editor-input"
               value={gateId}
               onChange={(event) => setGateId(event.target.value)}
             />
           </label>
         )}
-        <Button type="submit" variant="primary" pending={create.isPending}>
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={!reference}
+          pending={create.isPending}
+        >
           Pin work
         </Button>
         <BoardMutationError error={create.error} />

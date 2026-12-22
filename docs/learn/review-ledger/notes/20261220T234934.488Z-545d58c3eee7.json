@@ -1,0 +1,7 @@
+{
+  "revision": "169e8a2f3a101808a4cca15ededd015068ce6420",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Added the Computer access guide to the documentation map.","inputs":["docs/README.md"]}
+  ]
+}

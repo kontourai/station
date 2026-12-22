@@ -30,7 +30,8 @@ export default function BrowserActivityContent({
   );
   // A call still running in the background is counted as running, not as
   // "no result", exactly as the tool batch counts it.
-  const group = classifyToolCallRun(useRunWithObservedRunningCalls(summaryRun));
+  const observedRun = useRunWithObservedRunningCalls(summaryRun);
+  const group = classifyToolCallRun(observedRun);
   const outcomes = [
     group.failedCount > 0 ? `${group.failedCount} failed` : null,
     group.unresolvedCount > 0
@@ -65,7 +66,7 @@ export default function BrowserActivityContent({
       browserSessionId={browserSessionId}
       active={active}
       toolCount={summaryCalls.length}
-      steps={summaryCalls}
+      steps={observedRun.calls.map(({ part }) => part)}
       status={outcomes.join(' · ')}
     >
       {children}

@@ -678,12 +678,17 @@ refuse a body naming `lifecycle` (400).
 `GET /api/projects/:slug/deletion-preview` counts what
 `DELETE /api/projects/:slug` removes (Layouts, knowledge documents, Library
 uploads, the Project's schedules), the running chats it stops, and what it
-keeps (Tasks, chats). `DELETE` holds the Project and stops its running turns as Pause does.
+keeps (Tasks, chats). The Task count includes records saved with the Project's
+ID or slug. If a slug matches another Project's ID, the ID takes precedence.
+`DELETE` holds the Project and stops its running turns as Pause does.
 If a chat is still running at the deadline, Delete returns 409 and leaves the
 Project and schedules on hold. Retry once the chat stops. Station reads the
 Project's jobs before removing the exact revision it put on hold. A Resume,
 edit or replacement while chats stop or jobs are read returns 409 without
-deleting jobs or Library uploads. After removal, Station cleans up each listed job by its recorded ID.
+deleting jobs or Library uploads. After removal, Station attempts to clear
+the retired Library folder, remove each listed job by its recorded ID and
+end the Project's terminals. A Library cleanup failure does not skip the
+other steps. A folder that changed identity is left untouched.
 Deletion still succeeds if cleanup fails. Station logs the failure and
 holds any remaining jobs because their Project is missing.
 Shared members cannot preview or delete a Project. The request guard
@@ -1275,12 +1280,15 @@ existing indexes; it does not create missing imported records.
 publication is retried only with explicit `retryUncertain: true`. Previously
 confirmed records that disappear stay unavailable. Import and receipt recovery
 require current operator authority, including after asynchronous file locks.
+If the saved registration has been disconnected or replaced, observing the
+receipt or resuming the import with that registration returns 409.
 
 `GET /api/knowledge/roots/:rootId/document-imports/:requestId/originals/:index`
 downloads exact original bytes as a text attachment, with no-store and nosniff
 headers. It requires root read access and rechecks current registration/access
-before releasing the response. Original storage is retained after disconnect;
-the route refuses a replaced registration. None of these routes expose a host
+before releasing the response. Disconnect retains the original bytes. Their
+saved link returns 404, even after the same directory is registered again
+under the same root ID. None of these routes expose a host
 path or raw credential in errors. See [document import](../guides/knowledge.md#import-documents-from-your-computer).
 
 ## Experimental Project S3 sources
@@ -4728,7 +4736,7 @@ out, is the
 A verified Station Owner acting in person can use `PUT /config/app` to
 change `defaultApprovalMode`, `approvalGuardian`,
 `defaultWorkspaceIsolation`, `noProjectChatFolder`, `confinedNetwork`,
-`registryTrust`, `mcpUiHost` or `chatHostImages`. A Member's request to change one of these
+`registryTrust`, `mcpUiHost`, `promptSuggestions` or `chatHostImages`. A Member's request to change one of these
 fields returns 403 `command-not-granted` with `persisted: false`. A patch
 that repeats the currently stored value can save other fields it is
 authorized to change.
@@ -11824,6 +11832,22 @@ Owners: [review routes](../../src-server/routes/orchestration/task-review.ts),
 [contracts](../../packages/contracts/src/task-review.ts). The
 [runtime route tests](../../src-server/runtime/routes/__tests__/runtime-routes-task-review.test.ts)
 exercise the composed runtime and plan editing.
+
+### Computer access
+
+On a personal host, `/api/computer-access/*` is the operator's own surface:
+`GET /status` (`?recheck=1` re-probes the host), `POST /settings` with exactly
+`{"enabled": boolean}`, `GET /windows`, `POST /requests/:id/approve` with
+`{pid, windowId, control}`, `POST /requests/:id/decline` and
+`POST /bindings/:id/revoke`. Every route, reads included, requires
+`terminal:operate`, a current operator credential and a person; Station's
+agent callers are refused with `person-approval-required`. The Agent side,
+`POST /api/computer-agent/:operation` (`request`, `status`, `screenshot`,
+`act`), answers 404 to anything but Station's own internal tool requests and
+re-derives a bound operator caller each time. Owners:
+[operator routes](../../src-server/routes/computer-access.ts),
+[agent routes](../../src-server/routes/computer-agent.ts). See
+[Computer access](../guides/computer-access.md).
 
 ### Device lab
 

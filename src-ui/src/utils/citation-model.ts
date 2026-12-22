@@ -1,6 +1,6 @@
 /**
  * The saved form of a citation: its types, limits and validation, plus the
- * draft anchor's id and label. Kept apart from selectors and sending
+ * draft anchor's id. Kept apart from selectors and sending
  * (`citations.ts`) because the draft store reads it at startup.
  */
 
@@ -9,7 +9,6 @@ export const MAX_CITATION_TEXT_CHARS = 4096;
 export const MAX_CITATION_COMMENT_CHARS = 2000;
 export const CITATION_CONTEXT_CHARS = 32;
 const MAX_ID_CHARS = 1024;
-const MAX_LABEL_CHARS = 40;
 
 /** What was cited: a finished answer, any other chat message, a tool's output, or a visual reply's page. */
 export type CitationSource = 'answer' | 'message' | 'tool' | 'html';
@@ -172,28 +171,4 @@ export function truncateGraphemeSafe(value: string, max: number): string {
   const code = value.charCodeAt(end - 1);
   if (code >= 0xd800 && code <= 0xdbff) end -= 1;
   return `${value.slice(0, end).trimEnd()}…`;
-}
-
-/**
- * The short label an anchor shows in the draft: the cited words, collapsed
- * to one line. Labels are unique in a draft, because the composer maps
- * edited display text back to tokens by label.
- */
-export function citationLabel(
-  text: string,
-  taken: ReadonlySet<string>,
-): string {
-  const base =
-    truncateGraphemeSafe(
-      text
-        .replace(/[[\]|\\]/gu, ' ')
-        .replace(/\s+/gu, ' ')
-        .trim(),
-      MAX_LABEL_CHARS,
-    ) || 'quote';
-  if (!taken.has(base)) return base;
-  for (let n = 2; ; n += 1) {
-    const candidate = `${base} (${n})`;
-    if (!taken.has(candidate)) return candidate;
-  }
 }

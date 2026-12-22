@@ -44,6 +44,8 @@
 }
 
 .project-frame__search {
+  --icon-button-size: 44px;
+  flex: none;
   margin-inline-start: auto;
 }
 

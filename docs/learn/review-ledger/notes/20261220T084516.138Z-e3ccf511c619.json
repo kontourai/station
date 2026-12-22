@@ -1,0 +1,9 @@
+{
+  "revision": "3c402a01ec60135716551642d5d168ae14871f2b",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the inbox-swipe test change: it matches a Task row by the start of its new content-derived name instead of the old exact aria-label. Citing pages describe swipe actions, which are unchanged.","inputs":["src-ui/src/__tests__/inbox-swipe.browser.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the inbox-swipe test change: it matches a Task row by the start of its new content-derived name instead of the old exact aria-label. Citing pages describe swipe actions, which are unchanged.","inputs":["src-ui/src/__tests__/inbox-swipe.browser.test.tsx"]}
+  ]
+}

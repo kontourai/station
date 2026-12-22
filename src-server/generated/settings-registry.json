@@ -306,6 +306,13 @@
       "route": "/settings?view=browser-devices&highlight=device-setup"
     },
     {
+      "id": "computer-access",
+      "label": "Computer access",
+      "scope": "station",
+      "section": "computer-access",
+      "route": "/settings?view=computer-access&highlight=computer-access"
+    },
+    {
       "id": "device-hosts",
       "label": "Device hosts",
       "scope": "station",
@@ -791,6 +798,15 @@
       "section": "chat",
       "route": "/settings?view=chat&highlight=chat-title-model",
       "configKey": "titleModel"
+    },
+    {
+      "id": "prompt-suggestions",
+      "label": "Suggest next prompt",
+      "help": "Insert or send a suggested follow-up in chat.",
+      "scope": "station",
+      "section": "chat",
+      "route": "/settings?view=chat&highlight=prompt-suggestions",
+      "configKey": "promptSuggestions"
     },
     {
       "id": "smooth-answer-reveal",

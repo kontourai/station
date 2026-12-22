@@ -417,6 +417,7 @@ const CHECKPOINT_RESTORE_REASONS = new Set([
   'restore_verification_failed',
   'workspace_changed',
   'workspace_checkpoint_unsupported',
+  'workspace_has_active_turn',
 ]);
 
 function checkpointRestoreReason(error: unknown): string {
@@ -1459,16 +1460,18 @@ export const continueForegroundMessageSchema = foregroundMessageObjectSchema
   })
   .superRefine(requireForegroundBody);
 
+const inboxMessageSchema = z
+  .string()
+  .max(CHAT_INPUT_MAX_CHARS)
+  .refine((message) => Boolean(message.trim()));
+
 export const conversationInboxBodySchema = z.discriminatedUnion('kind', [
   z
     .object({
       kind: z.literal('edit'),
       key: z.string().min(1).max(200),
       previous: z.string().max(CHAT_INPUT_MAX_CHARS),
-      message: z
-        .string()
-        .max(CHAT_INPUT_MAX_CHARS)
-        .refine((message) => Boolean(message.trim())),
+      message: inboxMessageSchema,
     })
     .strict(),
   z
@@ -1484,7 +1487,7 @@ export const conversationInboxBodySchema = z.discriminatedUnion('kind', [
       kind: z.literal('promote'),
       key: z.string().uuid(),
       source: z.string().min(1).max(200),
-      message: z.string().min(1).max(CHAT_INPUT_MAX_CHARS),
+      message: inboxMessageSchema,
       expectedTurn: z.string().min(1).max(4096),
     })
     .strict(),
@@ -1492,7 +1495,7 @@ export const conversationInboxBodySchema = z.discriminatedUnion('kind', [
     .object({
       kind: z.literal('steer'),
       key: z.string().min(1).max(128),
-      message: z.string().min(1).max(CHAT_INPUT_MAX_CHARS),
+      message: inboxMessageSchema,
       expectedHead: z.string().min(1).max(4096),
     })
     .strict(),
@@ -1500,7 +1503,7 @@ export const conversationInboxBodySchema = z.discriminatedUnion('kind', [
     .object({
       kind: z.literal('follow-up'),
       key: z.string().min(1).max(128),
-      message: z.string().min(1).max(CHAT_INPUT_MAX_CHARS),
+      message: inboxMessageSchema,
       expectedHead: z.string().min(1).max(4096).optional(),
     })
     .strict(),
@@ -1508,7 +1511,7 @@ export const conversationInboxBodySchema = z.discriminatedUnion('kind', [
     .object({
       kind: z.literal('display'),
       key: z.string().min(1).max(128),
-      message: z.string().min(1).max(CHAT_INPUT_MAX_CHARS),
+      message: inboxMessageSchema,
       expectedHead: z.string().min(1).max(4096).optional(),
     })
     .strict(),
@@ -1646,12 +1649,19 @@ const sessionEventPageQuerySchema = z.object({
 });
 
 /**
- * The de facto "client closed request" status (#5846): a Session group request
+ * The de facto "client closed request" status (#5846): a Session request
  * whose caller went away before Station answered.
  */
 const CLIENT_CLOSED_REQUEST_STATUS: number = 499;
 /** The most sessions one `GET /sessions/read-model?limit` asks for. */
 const SESSION_READ_MODEL_MAX_LIMIT = 1_000;
+/**
+ * #4992: the shortest interval between snapshot reconciles on one `/events`
+ * stream that has fallen back from per-frame delivery. One second bounds the
+ * read model rebuilds a backlogged subscriber can cause during sustained
+ * streaming; its non-durable state is at most that much older.
+ */
+const SSE_OVERFLOW_RECONCILE_MIN_INTERVAL_MS = 1_000;
 
 const sessionEventWindowQuerySchema = z.object({
   direction: z.literal('newest').optional(),
@@ -3264,12 +3274,21 @@ export function createOrchestrationRoutes(
     // that peer evidence reach Activity, not that a poll block on a peer's
     // network round trip to do it.
     startDelegatedTaskActivityRefresh(resolveActorPrincipal(deps, c).userId);
-    const data = await orchestrationService.listSessionReadModel(authority, {
-      purpose: 'session-list',
-      signal: c.req.raw.signal,
-      ...(limitText === undefined ? {} : { newestLimit: Number(limitText) }),
-    });
-    return c.json({ success: true, data });
+    const { signal } = c.req.raw;
+    try {
+      const data = await orchestrationService.listSessionReadModel(authority, {
+        purpose: 'session-list',
+        signal,
+        ...(limitText === undefined ? {} : { newestLimit: Number(limitText) }),
+      });
+      return c.json({ success: true, data });
+    } catch (error) {
+      // SessionInventoryReader rejects with the request's exact abort reason.
+      // A store failure can race the disconnect and must still reach Hono.
+      if (signal.aborted && error === signal.reason)
+        return new Response(null, { status: CLIENT_CLOSED_REQUEST_STATUS });
+      throw error;
+    }
   });
 
   app.get('/sessions/loaded', async (c) => {
@@ -9937,6 +9956,8 @@ export function createOrchestrationRoutes(
     },
   );
 
+  const streamClosed = new Error('stream_closed');
+
   // archive#1205: this is the ownership-gated orchestration event stream —
   // every frame (live and replay) passes through
   // `orchestrationService.canUserReadSession` below. There is a sibling,
@@ -10118,7 +10139,7 @@ export function createOrchestrationRoutes(
         // are flushed, so a live event can never overtake buffered history.
         let deliveredSequence = 0;
         const writeAuthorized = async (frame: StreamFrame) => {
-          if (stream.aborted) throw new Error('stream_closed');
+          if (stream.aborted) throw streamClosed;
           if (deps.isRequestPrincipalCurrent?.(c.req.raw) === false) {
             closeReason ??= 'authorization-expired';
             stream.abort();
@@ -10180,6 +10201,11 @@ export function createOrchestrationRoutes(
         };
         let pendingFrameLimit = 16_384;
         let projectionRevision = 0;
+        // #4992: when this stream has fallen back to snapshots, start at most
+        // one reconcile per interval. Revisions that arrive meanwhile fold
+        // into the next one, so sustained streaming cannot rebuild the read
+        // model back to back for a subscriber that overflowed.
+        let lastReconcileAt = Number.NEGATIVE_INFINITY;
         let draining = false;
         let replaying = false;
         let replayTarget = 0;
@@ -10225,8 +10251,21 @@ export function createOrchestrationRoutes(
                     await new Promise<void>((resolve) => setImmediate(resolve));
                   }
                   if (reconciledRevision !== projectionRevision) {
+                    const wait =
+                      lastReconcileAt +
+                      SSE_OVERFLOW_RECONCILE_MIN_INTERVAL_MS -
+                      performance.now();
+                    if (wait > 0) {
+                      await new Promise<void>((resolve) =>
+                        setTimeout(resolve, wait),
+                      );
+                      if (stream.aborted) return;
+                      // Durable frames that arrived while waiting go first.
+                      continue;
+                    }
                     // Compacted non-durable notifications require current state.
                     reconciledRevision = projectionRevision;
+                    lastReconcileAt = performance.now();
                     const sessions =
                       await orchestrationService.listSessionReadModel(
                         authority,
@@ -10414,6 +10453,26 @@ export function createOrchestrationRoutes(
               forward({
                 event: evt.event,
                 data: JSON.stringify({ conversationId }),
+                isAuthorized,
+              });
+            return;
+          }
+          if (evt.event === SERVER_EVENTS.ORCHESTRATION_PROMPT_SUGGESTION) {
+            const { threadId: source, turnId, text } = evt.data ?? {};
+            if (
+              typeof source !== 'string' ||
+              typeof turnId !== 'string' ||
+              typeof text !== 'string' ||
+              (threadId !== undefined && source !== threadId)
+            )
+              return;
+            const isAuthorized = () =>
+              orchestrationService.canUserReadSession(source, authority);
+            if (isAuthorized())
+              forward({
+                event: evt.event,
+                threadId: source,
+                data: JSON.stringify({ threadId: source, turnId, text }),
                 isAuthorized,
               });
             return;
@@ -10656,6 +10715,9 @@ export function createOrchestrationRoutes(
         await clientGone;
         deps.logger.debug('Orchestration SSE client disconnected');
       } catch (error) {
+        // A snapshot can finish after its reader leaves. Unwind through
+        // finally without reporting our own cancellation to Hono as a failure.
+        if (error === streamClosed && closeReason === 'client-abort') return;
         // Recorded for the close line, then rethrown unchanged: Hono's
         // `streamSSE` still owns what an uncaught setup throw does.
         setupError = error instanceof Error ? error.message : String(error);

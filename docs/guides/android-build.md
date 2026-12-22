@@ -311,8 +311,9 @@ node scripts/read-android-build-provenance.mjs \
   src-desktop/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
 ```
 
-Settings → System now shows **Installed app build** from the native capability
-report, separately from the connected server's build. The owner chain is
+In **Settings → Advanced → System**, expand **Build details**. The **Installed
+app build** entry shows build information from the native capability report
+separately from the connected server's build. The owner chain is
 [`build.rs`](../../src-desktop/build.rs) → native capability report →
 [`InstalledAppBuildProvenance`](../../src-ui/src/views/settings/BuildProvenance.tsx).
 Missing provenance remains unavailable. A displayed revision/build timestamp

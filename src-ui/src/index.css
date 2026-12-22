@@ -5873,6 +5873,22 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     text-overflow: ellipsis;
   }
 
+  /* An unavailable breadcrumb (its chunk did not load) is the location's name
+     and a Reload. Reload stays a whole touch target whichever sheet lands
+     last, and the name gives way to it. */
+  :is(.app-toolbar__breadcrumb--pane, .app-toolbar__breadcrumb--project)
+    > .app-toolbar__icon-btn {
+    flex: none;
+    min-width: var(--touch-target-min, 44px);
+    min-height: var(--touch-target-min, 44px);
+    overflow: visible;
+  }
+
+  :is(.app-toolbar__breadcrumb--pane, .app-toolbar__breadcrumb--project)
+    > .app-toolbar__breadcrumb-current:has(+ .app-toolbar__icon-btn) {
+    flex: 1 1 auto;
+  }
+
   .app-toolbar__breadcrumb--pane > .app-toolbar__breadcrumb-sep {
     flex: none;
   }
@@ -5900,7 +5916,14 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     padding-bottom: 4px;
     padding-top: calc(4px + var(--safe-top, 0px));
     position: sticky;
-    top: 0;
+    /* iOS opens the software keyboard by scrolling the document to the
+       focused field while leaving the layout viewport, which sticky boxes
+       stick to, where it was: at `top: 0` the toolbar scrolled off the
+       screen and left the status bar and its row blank above the chat dock,
+       which follows the visible area itself. The published
+       `visualViewport.offsetTop` (useMobileVisualViewport.ts) holds it at
+       the top of the visible area; it is 0 everywhere else. */
+    top: var(--visual-viewport-top, 0px);
     z-index: var(--layer-sticky);
     /* archive#3766: ONE row, always. The blanket action-row rule above reaches
        this element through `[class$="-toolbar"]` and let it wrap — measured at
@@ -7512,9 +7535,10 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 
 .new-chat-modal__dropdown-item-dir {
   display: flex;
+  /* Quiet from a text colour that holds 4.5:1, not by fading the text. */
+  color: var(--text-secondary);
   font-family: var(--font-mono);
   font-size: var(--k-text-sm);
-  opacity: 0.5;
   overflow: hidden;
   white-space: nowrap;
   min-width: 0;
