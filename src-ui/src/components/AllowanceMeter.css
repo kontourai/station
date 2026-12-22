@@ -1,37 +1,36 @@
 .allowance-meter {
-  --allowance-fill: var(--k-positive);
+  --meter-fill: var(--k-positive);
   --allowance-track: var(--k-line-strong);
+  appearance: var(--st-drawn-control, none);
   inline-size: 100%;
   block-size: var(--k-space-2);
-  accent-color: var(--allowance-fill);
+  border: 0;
+  border-radius: var(--k-radius-sm);
+  /* Forced colors paint this, so an empty track keeps a visible edge. */
+  outline: var(--k-border-thin) solid transparent;
+  outline-offset: calc(-1 * var(--k-border-thin));
+  background-color: var(--allowance-track);
+  accent-color: var(--meter-fill);
+  overflow: hidden;
 }
 .allowance-meter--low {
-  --allowance-fill: var(--k-caution);
+  --meter-fill: var(--k-caution);
 }
 
-@media (forced-colors: none) {
-  .allowance-meter {
-    appearance: none;
-    border: 0;
-    border-radius: var(--k-radius-sm);
-    background-color: var(--allowance-track);
-    overflow: hidden;
-  }
-  /* Remove Chromium's inset rows without changing WebKit's native display. */
-  .allowance-meter::-webkit-meter-inner-element {
-    grid-template-rows: 0 1fr 0;
-  }
-  .allowance-meter::-webkit-meter-bar {
-    height: 100%;
-    min-height: 100%;
-    margin: 0;
-    border: none;
-    background: transparent;
-  }
-  .allowance-meter::-webkit-meter-optimum-value {
-    background: var(--allowance-fill);
-  }
-  .allowance-meter::-moz-meter-bar {
-    background: var(--allowance-fill);
-  }
+/* Remove Chromium's inset rows without changing WebKit's native display. */
+.allowance-meter::-webkit-meter-inner-element {
+  grid-template-rows: 0 1fr 0;
+}
+.allowance-meter::-webkit-meter-bar {
+  height: 100%;
+  min-height: 100%;
+  margin: 0;
+  border: none;
+  background: transparent;
+}
+.allowance-meter::-webkit-meter-optimum-value {
+  background: var(--meter-fill);
+}
+.allowance-meter::-moz-meter-bar {
+  background: var(--meter-fill);
 }

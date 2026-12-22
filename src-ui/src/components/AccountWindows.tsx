@@ -29,25 +29,32 @@ export function AccountWindows({
         const reset = window.resetsAt ? Date.parse(window.resetsAt) : NaN;
         return (
           <li key={window.id}>
-            <span className="account-windows__label">{window.label}</span>
-            <strong className="account-windows__left">{leftText}</strong>
-            <AllowanceMeter
-              left={left}
-              leftText={leftText}
-              label={window.label}
-            />
-            <span className="account-windows__reset">
-              {reset > now ? (
-                <time dateTime={window.resetsAt} title={formatDateTime(reset)}>
-                  <TimeGlyph />
-                  Resets in {resetIn(reset - now)}
-                </time>
-              ) : Number.isFinite(reset) ? (
-                'Reset time passed'
-              ) : (
-                'No reset time reported'
-              )}
-            </span>
+            <div className="account-windows__summary">
+              <span className="account-windows__label">{window.label}</span>
+              <strong className="account-windows__left">{leftText}</strong>
+            </div>
+            <div className="account-windows__allowance">
+              <AllowanceMeter
+                left={left}
+                leftText={leftText}
+                label={window.label}
+              />
+              <span className="account-windows__reset">
+                {reset > now ? (
+                  <time
+                    dateTime={window.resetsAt}
+                    title={formatDateTime(reset)}
+                  >
+                    <TimeGlyph />
+                    Resets in {resetIn(reset - now)}
+                  </time>
+                ) : Number.isFinite(reset) ? (
+                  'Reset time passed'
+                ) : (
+                  'No reset time reported'
+                )}
+              </span>
+            </div>
           </li>
         );
       })}
