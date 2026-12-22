@@ -225,9 +225,12 @@ describe('Ensemble file preparation', () => {
         const read = file.read.bind(file);
         vi.spyOn(file, 'read').mockImplementationOnce(async (...readArgs) => {
           injected = true;
+          // A rewrite of a different length. Linux stamps file times from a
+          // coarse clock, so a same-length rewrite within one tick leaves
+          // size, mtime and ctime unchanged and no stat check can see it.
           await writeFile(
             fixture.path,
-            fixture.json.replace('"name": "Team"', '"name": "Peer"'),
+            fixture.json.replace('"name": "Team"', '"name": "Peer team"'),
           );
           return read(...readArgs);
         });
