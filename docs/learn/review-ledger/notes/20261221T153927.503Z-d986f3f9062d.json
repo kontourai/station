@@ -1,0 +1,21 @@
+{
+  "revision": "01a20593fd8ad7d16c16829c429ea281c2f2585d",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked both Usage entry points after separating the context cache condition from account lookup. The body imports only the provider, host, replay and preview check. This keeps the module map, composer, shell, Station connection, troubleshooting, visual assistance and HTML reply references accurate. No delivery, authority or rendering rule changes.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked both Usage entry points after separating the context cache condition from account lookup. The body imports only the provider, host, replay and preview check. This keeps the module map, composer, shell, Station connection, troubleshooting, visual assistance and HTML reply references accurate. No delivery, authority or rendering rule changes.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked both Usage entry points after separating the context cache condition from account lookup. The body imports only the provider, host, replay and preview check. This keeps the module map, composer, shell, Station connection, troubleshooting, visual assistance and HTML reply references accurate. No delivery, authority or rendering rule changes.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked both Usage entry points after separating the context cache condition from account lookup. The body imports only the provider, host, replay and preview check. This keeps the module map, composer, shell, Station connection, troubleshooting, visual assistance and HTML reply references accurate. No delivery, authority or rendering rule changes.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Checked both Usage entry points after separating the context cache condition from account lookup. The body imports only the provider, host, replay and preview check. This keeps the module map, composer, shell, Station connection, troubleshooting, visual assistance and HTML reply references accurate. No delivery, authority or rendering rule changes.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Checked both Usage entry points after separating the context cache condition from account lookup. The body imports only the provider, host, replay and preview check. This keeps the module map, composer, shell, Station connection, troubleshooting, visual assistance and HTML reply references accurate. No delivery, authority or rendering rule changes.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Checked both Usage entry points after separating the context cache condition from account lookup. The body imports only the provider, host, replay and preview check. This keeps the module map, composer, shell, Station connection, troubleshooting, visual assistance and HTML reply references accurate. No delivery, authority or rendering rule changes.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked both Usage entry points after separating the context cache condition from account lookup. The body imports only the provider, host, replay and preview check. This keeps the module map, composer, shell, Station connection, troubleshooting, visual assistance and HTML reply references accurate. No delivery, authority or rendering rule changes.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

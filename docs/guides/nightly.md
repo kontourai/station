@@ -356,7 +356,8 @@ After an installed app version increases, **Updated to Station …** opens once
 on that device. The first observed installation records a baseline without a
 popup; downgrades and repeated launches do not show one. **Show changelog after
 updates** is enabled by default and can be changed in that dialog, Updates, or
-Settings → System. It is a device preference. Automatic presentation requires
+**Settings → Advanced → System**. It is a device preference.
+Automatic presentation requires
 working local storage and a release identity; an unstamped development UI
 never triggers the app prompt. A connected server version increase can open
 **Updated server …** separately, remembered per endpoint and instance. A newly

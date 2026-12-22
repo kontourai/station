@@ -5,9 +5,9 @@ import {
   insertComposerCitationAnchor,
   parseComposerCitationAnchors,
   reconcileComposerDisplay,
+  removeComposerToken,
 } from '../components/chat/composer-mentions';
 import {
-  citationLabel,
   parseSavedCitation,
   type SavedCitation,
 } from '../utils/citation-model';
@@ -142,19 +142,6 @@ describe('saved citations', () => {
       '2,000',
     );
   });
-
-  test('labels are one line, bounded and unique within a draft', () => {
-    const label = citationLabel(
-      'first line\nsecond [line] | with a very long tail of words',
-      new Set(),
-    );
-    expect(label).not.toMatch(/[\n[\]|]/u);
-    expect(label.length).toBeLessThanOrEqual(41);
-    expect(citationLabel('same', new Set(['same']))).toBe('same (2)');
-    expect(citationLabel('same', new Set(['same', 'same (2)']))).toBe(
-      'same (3)',
-    );
-  });
 });
 
 describe('sending', () => {
@@ -229,26 +216,33 @@ describe('sending', () => {
 });
 
 describe('composer anchors', () => {
-  test('insert at the caret with spacing, display as a glyph and label, and keep identity through edits', () => {
+  test('insert at the caret with spacing, display as a numbered marker, and keep identity through edits', () => {
     const value = 'Explain this';
-    const next = insertComposerCitationAnchor(value, 'Explain'.length, {
-      label: 'retry the request',
-      citationId: 'cite01abc',
-    });
-    expect(next).toBe('Explain @[q:retry the request|cite01abc] this');
-    expect(composerDisplayValue(next)).toBe('Explain “retry the request this');
+    const next = insertComposerCitationAnchor(
+      value,
+      'Explain'.length,
+      'cite01abc',
+    );
+    expect(next).toBe('Explain @[q:1|cite01abc] this');
+    // The draft shows a short marker; the chip row carries the quoted words.
+    expect(composerDisplayValue(next)).toBe('Explain “1 this');
     expect(citationAnchorDisplayEnd(next, 'cite01abc')).toBe(
-      'Explain “retry the request '.length,
+      'Explain “1 '.length,
     );
-    const edited = reconcileComposerDisplay(
-      next,
-      'Please explain “retry the request this now',
-    );
-    expect(edited).toBe(
-      'Please explain @[q:retry the request|cite01abc] this now',
-    );
+    const edited = reconcileComposerDisplay(next, 'Please explain “1 this now');
+    expect(edited).toBe('Please explain @[q:1|cite01abc] this now');
     const removed = reconcileComposerDisplay(next, 'Explain  this');
     expect(parseComposerCitationAnchors(removed)).toEqual([]);
+  });
+
+  test('markers follow reading order as anchors are cited and removed', () => {
+    let value = insertComposerCitationAnchor('A B', 1, 'aaaaaa1');
+    value = insertComposerCitationAnchor(value, 0, 'bbbbbb1');
+    // The earlier anchor takes 1, whichever was cited first, matching the
+    // `quote N` links the reply is sent with.
+    expect(value).toBe('@[q:1|bbbbbb1] A @[q:2|aaaaaa1] B');
+    const [first] = parseComposerCitationAnchors(value);
+    expect(removeComposerToken(value, first)).toBe('A @[q:1|aaaaaa1] B');
   });
 
   test('deleting one of two chips whose labels share a prefix keeps the other', () => {
@@ -276,10 +270,7 @@ describe('composer anchors', () => {
       value = insertComposerCitationAnchor(
         value,
         composerDisplayValue(value).length,
-        {
-          label: `q${n}`,
-          citationId: `cite${String(n).padStart(2, '0')}x`,
-        },
+        `cite${String(n).padStart(2, '0')}x`,
       );
     expect(parseComposerCitationAnchors(value)).toHaveLength(16);
   });

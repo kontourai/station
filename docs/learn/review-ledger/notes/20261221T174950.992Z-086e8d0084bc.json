@@ -1,0 +1,7 @@
+{
+  "revision": "649406ae5ff868be1a2a979fdb706d501c0e06ad",
+
+  "notes": [
+    {"path":"docs/plans/feature-preview-review.md","note":"Added a note that the preview budget since 2026-12-21 refuses additions without a retirement while more than 15 are offered.","inputs":["docs/plans/feature-preview-review.md","docs/guides/feature-previews.md"]}
+  ]
+}

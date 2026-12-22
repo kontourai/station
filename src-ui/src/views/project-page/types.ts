@@ -1,4 +1,7 @@
-import type { KnowledgeDocumentMeta } from '@kontourai/station-contracts/knowledge';
+import type {
+  KnowledgeDocumentMeta,
+  KnowledgeNamespaceConfig,
+} from '@kontourai/station-contracts/knowledge';
 
 export interface DocMeta {
   id: string;
@@ -10,12 +13,7 @@ export interface DocMeta {
   createdAt: string;
 }
 
-export interface KnowledgeNamespace {
-  id: string;
-  label: string;
-  behavior: 'rag' | 'inject';
-  builtIn?: boolean;
-}
+export type KnowledgeNamespace = KnowledgeNamespaceConfig;
 
 export interface ConversationRecord {
   id: string;
@@ -33,13 +31,4 @@ export interface KnowledgeStatusSummary {
   documentCount: number;
   totalChunks: number;
   lastIndexed?: string;
-}
-
-export interface KnowledgeSearchResult {
-  text: string;
-  metadata?: {
-    docId?: string;
-    chunkIndex?: number;
-    filename?: string;
-  };
 }

@@ -44,7 +44,6 @@ import {
   startBindingRefusal,
 } from '../../lib/newChatIntent';
 import type { ApprovalMode } from '../../utils/approvalMode';
-import { subscriptionName } from '../../views/providers/provider-rows';
 import type { AgentFixRoute } from '../AgentReadinessCell';
 import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
@@ -190,21 +189,6 @@ export function reloadHeldHomeDraftsForTests() {
  * With no Agent to offer at all (a fresh install), Start still goes: the
  * dock's automatic start prepares an engine, as Home's Start always did.
  */
-export type ProjectStartDefaults = {
-  agent: ReturnType<
-    typeof useNewChatSelectionModel
-  >['defaultSelection']['agent'];
-  engineLabel?: string;
-  modelLabel?: string;
-  providerLabel?: string;
-  engineConnectionId?: string;
-  approvals: Pick<
-    Extract<StartAgentChip, { status: 'ready' }>,
-    | 'approvalProjectDefault'
-    | 'approvalProjectDefaultUnavailable'
-    | 'approvalConnections'
-  >;
-};
 export function HomeStartComposer({
   compact = false,
   firstSession = false,
@@ -213,7 +197,7 @@ export function HomeStartComposer({
   lede,
   projectSlug,
   projectPrompt,
-  projectFocus,
+  projectInputRef,
   onShapeTask,
   renderProjectLayout,
 }: {
@@ -231,11 +215,11 @@ export function HomeStartComposer({
   /** A Project page fixes its context without rebinding Home or the dock. */
   projectSlug?: string;
   projectPrompt?: string;
-  projectFocus?: number;
+  projectInputRef?: React.RefObject<HTMLTextAreaElement | null>;
   onShapeTask?: (prompt: string) => void;
   renderProjectLayout?: (
     composer: React.ReactNode,
-    defaults?: ProjectStartDefaults,
+    selection?: ReturnType<typeof useNewChatSelectionModel>,
   ) => React.ReactNode;
 }) {
   const { namespace, status } = useAuthorityPersistence();
@@ -334,7 +318,6 @@ export function HomeStartComposer({
     setupError,
     refreshSetup,
     agentConnections,
-    modelConnections,
     selectedContextResolved,
   } = selection;
   const baseStart = useStartSelection(selection, context);
@@ -399,14 +382,8 @@ export function HomeStartComposer({
     draftStore.snapshot,
   );
   const [heldAnnouncement, setHeldAnnouncement] = useState('');
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  useEffect(() => {
-    if (projectFocus === undefined) return;
-    const frame = requestAnimationFrame(() =>
-      textareaRef.current?.focus({ preventScroll: true }),
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [projectFocus]);
+  const homeInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const textareaRef = projectInputRef ?? homeInputRef;
   /** What happened to a draft sent to the dock, in a sentence. */
   const [notice, setNotice] = useState<{
     text: string;
@@ -975,40 +952,6 @@ export function HomeStartComposer({
     firstSession && !chooseEngineFirst
       ? 'Start your first conversation'
       : undefined;
-  const defaultAgent = defaultSelection.agent;
-  const defaultConnection = agentConnections.find(
-    ({ id }) => id === defaultAgent?.execution?.agentConnectionId,
-  );
-  const proxyId = defaultConnection?.config.proxyConnectionId;
-  const providerId =
-    typeof proxyId === 'string' && proxyId
-      ? proxyId
-      : (defaultAgent?.execution?.runtimeOptions?.providerId ??
-        defaultAgent?.execution?.modelConnectionId);
-  const providerLabel = providerId
-    ? modelConnections.find(({ id }) => id === providerId)?.name
-    : defaultConnection
-      ? subscriptionName(defaultConnection.type)
-      : undefined;
-  const projectDefaults: ProjectStartDefaults | undefined =
-    !loading && renderProjectLayout
-      ? {
-          agent: defaultAgent,
-          engineLabel: defaultConnection?.name,
-          modelLabel: defaultSelection.effectiveModel.id
-            ? defaultSelection.effectiveModel.label
-            : undefined,
-          providerLabel,
-          engineConnectionId: providerId ? undefined : defaultConnection?.id,
-          approvals: {
-            approvalProjectDefault:
-              selection.projectChatDefaults?.approvalMode.resolved,
-            approvalProjectDefaultUnavailable:
-              selection.projectChatDefaultsUnavailable,
-            approvalConnections: acpConnections,
-          },
-        }
-      : undefined;
   const startSurface = (
     <div hidden={composerHidden}>
       <StartComposer
@@ -1239,7 +1182,7 @@ export function HomeStartComposer({
         <h1>{firstHeading}</h1>
       )}
       {renderProjectLayout
-        ? renderProjectLayout(startSurface, projectDefaults)
+        ? renderProjectLayout(startSurface, loading ? undefined : selection)
         : startSurface}
     </>
   );

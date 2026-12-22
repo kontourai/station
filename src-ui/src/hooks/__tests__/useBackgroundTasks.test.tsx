@@ -434,6 +434,18 @@ describe('the running count with the chat’s own session record', () => {
     ).toBe(2);
   });
 
+  test('keeps earlier bound work alongside the current report without counting another chat', () => {
+    observe(child({ reporterThreadId: 'exec-previous' }));
+    const reported = record([
+      child(),
+      child({ reporterThreadId: 'exec-other' }),
+    ]);
+    const { result } = renderHook(() =>
+      useChatBackgroundTasksRunningCount('chat-a', API, reported),
+    );
+    expect(result.current).toBe(2);
+  });
+
   test('a reported running subagent the window saw settle does not count', () => {
     observe(child());
     childWorkGlobalStore.ingest(API, {

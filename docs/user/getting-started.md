@@ -166,11 +166,22 @@ Codex receives your instructions with the first message in each new chat, at
 the same priority as that message. (An Agent that has Station controls also gets Station's own guidance on using them in that first message, unless its **Station instructions** switch on the Tools tab is off.) You can edit or clear them before saving. See the [Agents guide](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#mcp-tool-configuration)
 for tool selection and approval details.
 
-In **Coding**, use **Files** to open a project file, **Diff** to inspect changes,
-and **Terminal** for a shell. These controls sit in the right-hand rail. Chat
-and its inbox remain available alongside them. A successful answer to a file
-question and a successful Station tool call establish different capabilities;
-check both before relying on the Agent for work.
+To browse a Project folder in Chats, open the Project’s **Files** tab and
+choose **Browse files**. To open the Files pane from the Project instead,
+choose **Add a pane**, then **Files**. If the row says **In rail**, select it
+to show the existing pane. If the folder is missing, choose **Select
+workspace** and set **Working Directory** in Project settings. Select a file
+to preview it. If the preview replaces the tree, choose **Up to Files** to
+return to the selected file. On a phone, **Back** leaves the docked file
+browser. If the tree stays visible, you can hide the preview alongside it.
+
+Use **Changes** to inspect a Git diff and **Terminal** for a shell. Opening
+either from **Files → Add a pane** requires an existing Coding layout.
+If the Project has none, select it in the dock and use the dock’s pane
+chooser to open **Changes** or **Terminal**.
+
+Check that the Agent can both answer a question about a file and run a
+Station tool before you rely on it for work.
 
 If Terminal loses its connection, it keeps its output visible and offers
 **Reconnect terminal**. Commands typed while disconnected are not sent or
@@ -412,11 +423,13 @@ read again; this is not a continuous backup.
 Message text can contain pasted secrets. These local IndexedDB copies have no
 additional encryption, and anyone using this browser profile can read them
 while offline. Enable this only on a device where that trade-off is acceptable.
-**Clear offline copies** deletes the saved text and turns saving off. Signing out,
+**Clear copies and stop saving** removes local text. Turning the switch off does the same. Signing out,
 changing credential authority or account, or switching Station also clears the
 copies. A build change also turns saving off with the expired copies, so enable it
 again after an update. Reachability failures leave saved copies and the saving
-preference intact.
+preference intact. If the browser cannot read offline storage, Station hides
+the previously displayed copies. Choose **Retry** to read them again without
+reconnecting or clearing them.
 
 A browser reload while the Station route is unavailable shows a separate, read-only reader with a **Read-only
 copy saved** timestamp. If you lose connectivity in an already open workspace,
@@ -804,8 +817,9 @@ review, ready to land or merged pull requests. The Task page and Tasks view show
 [Linked pull requests preview](settings.md#developer-tools) shows that chip as a
 state icon and number, and lets the Chats search and Search find a chat by its
 pull request's number, URL or title. Chats filters the loaded list. Use
-Search to include older local chats, or Search Project to limit results to one
-Project. When several pull requests are linked, the matching one appears first.
+Search to include older local chats. For results in one Project, choose
+**Search** in its view bar or tap **Search project** beside the tabs on a phone.
+When several pull requests are linked, the matching one appears first.
 
 On a personal Station, enable **Work map** in
 [Feature previews](settings.md#feature-previews). In a Project's Overview,
@@ -1275,10 +1289,16 @@ shows the same panel beside the transcript, and a narrower one puts it behind
 a chip in the dock header. The app header keeps connection health, the drawer, and the Station switcher above the dock in full screen. **Projects** has the same add control
 for creating a project, including a short first-project prompt when empty.
 
-On a phone, pull down from the top of Chats or Home’s **Recent work**. Release when the ring fills. Use **Refresh chats** in **Actions for Chats** or the refresh button beside **Recent work** on Home. The list's header says only that it is refreshing, then that it is updated. In
-the dock that status is an icon with a tooltip, and Home’s header shows it on a phone. The header never says a failure. When
-a refresh fails, the rows stay under a note with their age and **Refresh** (**From 4:52 PM · Refresh**);
-while the device is offline the note reads **Offline · from 4:52 PM**.
+On a phone, scroll to the top of Home or Chats and pull down. Release when the
+ring fills. On Home this refreshes **Continue** and **Recent work** together.
+You can also use **Refresh chats** in **Actions for Chats** or the refresh
+button beside **Recent work** on Home. When Home shows only **Continue**,
+the button appears there.
+
+The header shows when a refresh starts and when it succeeds. On a phone and
+in the dock, an icon shows that status. If a refresh fails, saved rows stay
+visible with their age and a **Refresh** button (**From 4:52 PM · Refresh**).
+While the device is offline the note reads **Offline · from 4:52 PM**.
 
 Each chat appears once in Chats and on Home, under the group its status puts it
 in. When this device sent a message whose delivery Station can't confirm, the
@@ -1749,6 +1769,16 @@ messages mention what you typed. Choose a result with the arrow keys and
 Return, or tap it. A message can contain up to 64 file or folder mentions. A
 chat you cannot add, such as one already mentioned, stays in the list with the
 reason under its title.
+### Reference project files and earlier conversations
+
+To browse the Project's folder, open its **Files** tab and choose **Browse
+files**. Station opens the Files pane in **Chats** for that Project. On personal
+Stations, **Add files** or **Add a folder** puts files in the Project's
+[Library](concepts.md#library), alongside files kept by its Tasks. To index
+searchable material, use **Knowledge** on the Files tab.
+
+In a project chat, type `@` followed by part of a file or folder path, then
+choose a result. A message can contain up to 64 file or folder mentions.
 Station keeps a compact chip in the draft. When you send the message, it
 expands a file selection to a quoted full path within the selected workspace. Saved drafts retain the chip. If the
 workspace changes, or you reconnect or re-pair with different access, Station
@@ -1775,8 +1805,9 @@ no supported forge. Each search reads the repository through the host's
 Select text in an answer and choose **Cite** to quote it in your reply. With a
 mouse, **Cite** appears beside the selection. In the Station phone apps it is
 in the selection menu, next to Copy. In a phone browser, **Cite selection**
-appears above the message box. The quote appears where your cursor was, as a
-chip, and you can keep typing around it. A reply can cite up to 16 passages.
+appears above the message box. The quote appears where your cursor was as a
+numbered marker, such as “1, with a chip above the message box showing the
+quoted words, and the cursor stays after it so you can keep typing. A reply can cite up to 16 passages.
 
 With the **Citations** preview on (Settings → Advanced → Feature previews),
 you can also cite your own messages, tool output and text in a visual reply,
@@ -2382,7 +2413,7 @@ explanation alongside any work it could load locally.
 
 ## Arrange Work You Already Own
 
-In a Project, use **Add Pane** and choose **Work Board** to arrange exact
+In a Project, select **Files**, then **Add a pane** and **Work Board** to arrange exact
 references to current work. It does not replace Home or create a new route.
 See [Work Board](work-board.md) for pinning, keyboard controls, recovery, and
 the meaning of linked-work states.

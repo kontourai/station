@@ -169,6 +169,7 @@ import { UsageLimitBanner } from '../chat-dock/UsageLimitBanner';
 import { useChatStatusPill } from '../chat-dock/useChatStatusPill';
 import { useSessionWorktreeFacts } from '../chat-dock/useSessionWorktree';
 import { ContextPercentage } from '../conversation-stats/ContextPercentage';
+import { canShowContextCache } from '../conversation-stats/canShowContextCache';
 import ProgressSilenceObservation from '../home/ProgressSilenceObservation';
 import { AgentIcon, agentIconEngineId } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
@@ -707,11 +708,12 @@ function LiveConversationBody({
     record: connectionRecord,
   } = connection;
   const visibilityFlags = useSurfaceVisibilityFlags();
-  const showContextCache =
-    visibilityFlags.has('context-cache-inspector') &&
-    activeSession.providerId === 'station-agent' &&
-    !activeSession.replay &&
-    (!station || station.routeKind === 'host');
+  const showContextCache = canShowContextCache(
+    visibilityFlags.has('context-cache-inspector'),
+    activeSession,
+    activeOrchestrationSession,
+    station,
+  );
   const { transport, transcript, streamStatus, turnInFlight } =
     useConversationController(activeSession, readerPositionProject);
   const currentTranscriptMessages = transcript.enabled
@@ -1679,9 +1681,9 @@ function LiveConversationBody({
   );
   const citeMessage = useCallback(
     (citation: SavedCitation, via: CiteVia) => {
-      // A mouse cite keeps typing in the composer; on touch the keyboard
-      // stays down until the person taps the composer.
-      Promise.resolve(insertCitation(citation, { focus: via === 'pointer' }))
+      // Every cite leaves the caret after its anchor, so the person types on;
+      // on a phone that raises the keyboard.
+      Promise.resolve(insertCitation(citation, { focus: true }))
         .then(() => {
           if (citationsPreview && via === 'pointer')
             citationEditorStore.open(activeSession.id, citation.id);
