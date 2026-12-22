@@ -634,35 +634,39 @@ export function PullRequestsPanel({
       ),
     };
   });
+  const stateFilter = (
+    <fieldset className="pull-requests-panel__filter">
+      <legend className="sr-only">Pull request state</legend>
+      {FILTERS.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          className="pull-requests-panel__filter-option"
+          aria-pressed={filter === option.value}
+          onClick={() => setFilter(option.value)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </fieldset>
+  );
   const list = (
     <section
       className={`pull-requests-panel${compact ? ' pull-requests-panel--preview' : ''}`}
       aria-label="Pull requests"
     >
-      {compact && (
-        <Input
-          type="search"
-          aria-label="Search loaded pull requests"
-          placeholder="Search pull requests"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-      )}
       <div className="pull-requests-panel__bar">
-        <fieldset className="pull-requests-panel__filter">
-          <legend className="sr-only">Pull request state</legend>
-          {FILTERS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              className="pull-requests-panel__filter-option"
-              aria-pressed={filter === option.value}
-              onClick={() => setFilter(option.value)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </fieldset>
+        {compact ? (
+          <Input
+            type="search"
+            aria-label="Search loaded pull requests"
+            placeholder="Search pull requests"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        ) : (
+          stateFilter
+        )}
         <div className="pull-requests-panel__tools">
           {activeChat && chatLinks.canWrite && (
             <IconButton
@@ -690,6 +694,7 @@ export function PullRequestsPanel({
           </IconButton>
         </div>
       </div>
+      {compact && stateFilter}
       {lastKnown && identity && (
         <p className="pull-requests-panel__note" role="status">
           Last known for {identity.repository.owner}/{identity.repository.name}{' '}

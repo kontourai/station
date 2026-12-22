@@ -291,7 +291,11 @@ test('review diff, comment, approve and merge the exact displayed head', async (
   await page.getByRole('button', { name: 'Post comment', exact: true }).click();
   let dialog = page.getByRole('dialog', { name: 'Post review comment' });
   await expect(dialog).toContainText(HEAD);
-  await page.screenshot({ path: testInfo.outputPath('confirm-comment.png') });
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.screenshot({
+    path: testInfo.outputPath('confirm-comment.png'),
+    animations: 'disabled',
+  });
   await dialog
     .getByRole('button', { name: 'Post comment', exact: true })
     .click();

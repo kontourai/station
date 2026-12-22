@@ -684,11 +684,30 @@ for (const width of [320, 390, 1440]) {
       await expect(
         filter.getByRole('button', { name: 'Open', pressed: true }),
       ).toBeVisible();
-      await page.screenshot({
-        path: testInfo.outputPath(`list-${width}-${theme}.png`),
-      });
       const row = page.getByRole('button', {
         name: /Report uptime from the health endpoint, Open/,
+      });
+      await expect(row).toBeVisible();
+      const filterRows = await filter
+        .getByRole('button')
+        .evaluateAll(
+          (buttons) =>
+            new Set(buttons.map((b) => b.getBoundingClientRect().top)).size,
+        );
+      expect(filterRows).toBe(1);
+      for (const text of [
+        'Report uptime from the health endpoint',
+        'casey',
+        'feat/health-details → main',
+      ]) {
+        const fact = row.getByText(text, { exact: true });
+        await expect(fact).toBeVisible();
+        expect(
+          await fact.evaluate((el) => el.scrollWidth - el.clientWidth),
+        ).toBeLessThanOrEqual(1);
+      }
+      await page.screenshot({
+        path: testInfo.outputPath(`list-${width}-${theme}.png`),
       });
       await row.click();
       const review = page.getByRole('region', { name: 'Pull request review' });
@@ -712,6 +731,24 @@ for (const width of [320, 390, 1440]) {
         .filter({ hasText: 'Details' });
       await disclosure.press('Enter');
       await expect(disclosure).toBeFocused();
+      // Paint containment on the check can cut off both sides of the ring.
+      const ring = await disclosure.evaluate((el) => {
+        const check = el.closest('li');
+        if (!check) throw new Error('No check for the disclosure');
+        const style = getComputedStyle(el);
+        const width = parseFloat(style.outlineWidth);
+        const extent = width + parseFloat(style.outlineOffset);
+        const row = check.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        return {
+          width,
+          clipped:
+            getComputedStyle(check).contentVisibility === 'auto' &&
+            (box.left - extent < row.left || box.right + extent > row.right),
+        };
+      });
+      expect(ring.width).toBeGreaterThan(0);
+      expect(ring.clipped).toBe(false);
       await expect(
         review.getByText('Expected uptime to be positive'),
       ).toBeVisible();
@@ -731,6 +768,7 @@ for (const width of [320, 390, 1440]) {
       ).toBeLessThanOrEqual(1);
       await page.screenshot({
         path: testInfo.outputPath(`checks-${width}-${theme}.png`),
+        animations: 'disabled',
       });
       const earlier = review.getByRole('button', { name: 'Earlier output' });
       await earlier.scrollIntoViewIfNeeded();

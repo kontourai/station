@@ -371,11 +371,8 @@ function placedLines(patch: string): PlacedLines {
 }
 
 /**
- * Two scannable lines under the title: the state and review decision as
- * chips, the branches in monospace, the author and commit count; then the
- * repository, a short commit id (full value in its title) and how long ago
- * this was read, compact, with the absolute time in its title. The relative
- * time keeps up with the clock while the pane stays open.
+ * Keep the state and branches together. The quieter author and commit
+ * line includes the age of the observation, updated while the pane is open.
  */
 function ReviewHeader({
   pullRequest,
@@ -407,12 +404,12 @@ function ReviewHeader({
           <span className="sr-only"> into </span>
           <code>{pullRequest.targetBranch}</code>
         </span>
+      </div>
+      <div className="pull-request-review__meta pull-request-review__meta--secondary">
         <span>{pullRequest.author.login}</span>
         {pullRequest.commits > 0 && (
           <span>{plural(pullRequest.commits, 'commit')}</span>
         )}
-      </div>
-      <div className="pull-request-review__meta pull-request-review__meta--secondary">
         <code title={`Head ${headSha}`}>{headSha.slice(0, 7)}</code>
         <RelativeTime iso={observedAt} now={now} />
       </div>
@@ -946,7 +943,8 @@ function ReviewOwner({
           </IconButton>
         )}
         <span className="pull-request-review__crumb" title={target.host}>
-          {target.owner}/{target.repository} #{target.ref}
+          {target.owner}/<wbr />
+          {target.repository} #{target.ref}
         </span>
         <div className="pull-request-review__bar-actions">
           {data && (

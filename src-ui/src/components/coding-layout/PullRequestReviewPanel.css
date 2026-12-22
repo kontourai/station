@@ -3,7 +3,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--k-space-3);
-  padding: clamp(var(--k-space-3), 3%, var(--k-space-6));
+  padding: var(--k-space-4);
+  max-inline-size: 60rem;
+  margin-inline: auto;
   min-width: 0;
   min-block-size: 0;
   height: 100%;
@@ -20,7 +22,7 @@
 }
 
 .pull-request-review > [role="tabpanel"] {
-  padding-block: var(--k-space-2);
+  padding-block: var(--k-space-1);
 }
 
 .pull-request-review p {
@@ -167,7 +169,7 @@
 details[open] > .pull-request-review__summary .pull-request-review__caret {
   transform: rotate(90deg);
 }
-/* The head: chips, branches, author, then the quieter identity line. */
+/* The head: state and branches, then author and revision. */
 .pull-request-review__head {
   display: grid;
   gap: var(--k-space-2);
@@ -323,9 +325,10 @@ details[open] > .pull-request-review__summary .pull-request-review__caret {
   font-size: var(--k-text-sm);
 }
 
-.pull-request-review--preview [role="tablist"] {
+.pull-request-review > [role="tablist"] {
+  margin-block-end: 0;
   flex-wrap: wrap;
-  gap: var(--k-space-1);
+  gap: 0;
   overflow: visible;
 }
 
@@ -349,8 +352,13 @@ details[open] > .pull-request-review__summary .pull-request-review__caret {
   background: var(--k-bg);
   overflow-wrap: anywhere;
 }
-.pull-request-review--preview .pull-request-review__discussion li,
-.pull-request-review--preview .pull-request-review__checks li {
+/* Paint containment would clip the shared keyboard outline. */
+.pull-request-review--preview
+  .pull-request-review__discussion
+  li:not(:focus-within),
+.pull-request-review--preview
+  .pull-request-review__checks
+  li:not(:focus-within) {
   content-visibility: auto;
   contain-intrinsic-block-size: auto 44px;
 }
@@ -381,7 +389,8 @@ details[open] > .pull-request-review__summary .pull-request-review__caret {
   min-block-size: 44px;
 }
 .pull-request-review--preview [role="tab"] {
-  padding-inline: var(--k-space-2);
+  padding-inline: clamp(var(--k-space-1), 1.75%, var(--k-space-3));
+  min-inline-size: 44px;
 }
 
 /* The confirmation is portalled outside the pane. Repository names and

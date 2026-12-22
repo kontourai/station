@@ -4,10 +4,12 @@
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
-  padding: var(--k-space-2) var(--k-space-4) var(--k-space-4);
+  padding: var(--k-space-4);
+  max-inline-size: 60rem;
+  margin-inline: auto;
 }
 
-/* The bar: a state filter at the left, two icons at the right. */
+/* Search and its tools share a line. Without search the filter goes here. */
 .pull-requests-panel__bar {
   display: flex;
   align-items: center;
@@ -21,7 +23,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--k-space-4) 2px;
+  gap: var(--k-space-4) var(--k-space-1);
   padding-block: var(--k-space-2);
   margin: 0;
   border: 0;
@@ -29,8 +31,6 @@
   min-width: 0;
 }
 
-/* A choice, not an action: a word that turns accent when it is the one
-   pressed. No border, no fill. */
 .pull-requests-panel__filter-option {
   position: relative;
   min-width: 44px;
@@ -90,12 +90,12 @@
 }
 
 .pull-requests-panel__label {
-  margin: var(--space-2) 0 0;
-  font-size: var(--k-text-sm);
-  font-weight: 600;
-  letter-spacing: 0.06em;
+  margin: var(--k-space-3) 0 var(--k-space-1);
+  font-size: var(--st-label);
+  font-weight: var(--st-w-strong);
+  letter-spacing: var(--k-tracking-wide);
   text-transform: uppercase;
-  color: var(--text-tertiary);
+  color: var(--k-text-muted);
 }
 
 .pull-requests-panel__list {
@@ -174,8 +174,9 @@
   block-size: var(--pull-request-row-height);
 }
 
-.pull-requests-panel--preview > input[type="search"] {
-  inline-size: 100%;
+.pull-requests-panel__bar input[type="search"] {
+  min-inline-size: 0;
+  flex: 1;
   min-block-size: 44px;
 }
 
@@ -202,7 +203,7 @@
   min-inline-size: 0;
   border-inline-start: 1px solid var(--k-line);
 }
-.pull-requests-workspace .pull-request-row {
+.pull-requests-workspace .pull-request-row:not(:focus-within) {
   content-visibility: auto;
   contain-intrinsic-block-size: auto var(--pull-request-row-height);
 }
@@ -217,6 +218,37 @@
 .pull-requests-workspace .pull-request-row__facts {
   flex-wrap: wrap;
 }
-.pull-requests-workspace .pull-request-row__meta {
-  max-inline-size: 100%;
+/* Compact rows grow with their contents in this rail. Show the complete
+   title and branch pair even when the reader increases text size. */
+.pull-requests-workspace
+  .pull-request-row[data-compact]
+  .pull-request-row__open {
+  padding-block: var(--k-space-3);
+  gap: var(--k-space-2);
+}
+.pull-requests-workspace .pull-request-row__heading {
+  align-items: baseline;
+}
+.pull-requests-workspace
+  .pull-request-row[data-compact]
+  .pull-request-row__meta {
+  flex-wrap: wrap;
+  gap: var(--k-space-1) var(--k-space-2);
+  color: var(--k-text-muted);
+}
+.pull-requests-workspace
+  .pull-request-row[data-compact]
+  .pull-request-row__title,
+.pull-requests-workspace
+  .pull-request-row[data-compact]
+  .pull-request-row__meta
+  > span {
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+}
+.pull-requests-workspace .pull-request-row__title {
+  font-weight: var(--st-w-strong);
+  font-size: var(--st-prose);
 }
