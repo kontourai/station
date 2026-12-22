@@ -1,0 +1,9 @@
+{
+  "revision": "19c5e8cb30ce776d2860d72fa67a6f47affb553e",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Traced Personal views and source setup through both Profile paths. The dashboard now imports the existing guard context after the editor that already depends on it. The owner, cancel, discard and save actions are unchanged.","inputs":["docs/guides/monitoring.md","src-ui/src/components/monitoring/InsightsDashboard.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the dashboard import order with its Insights, feedback and export calls. The shared guard still wraps only Personal views. No query, response, permission or event export behavior changed.","inputs":["docs/reference/api.md","src-ui/src/components/monitoring/InsightsDashboard.tsx"]}
+  ]
+}

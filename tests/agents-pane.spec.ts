@@ -612,46 +612,77 @@ test.describe('Agents pane child work (#2459)', () => {
             },
           });
 
-          const trigger =
-            width === 390
-              ? page.getByRole('button', { name: 'Chat actions', exact: true })
-              : page.getByRole('button', { name: /^More dock actions/ });
-          await expect(trigger).toBeVisible();
-          await expect(trigger).toBeEnabled();
-          for (
-            let i = 0;
-            i < 80 &&
-            !(await trigger.evaluate((el) => el === document.activeElement));
-            i++
-          ) {
-            await page.keyboard.press('Tab');
-          }
-          await expect(trigger).toBeFocused();
-          await page.keyboard.press('Enter');
+          // #6791 retired the inline This chat card, so both widths reach
+          // Background tasks from the dock's menu: Chat actions on a phone,
+          // More dock actions on a wide dock. Escape returns to that trigger.
+          const phone = width === 390;
+          const trigger = phone
+            ? page.getByRole('button', { name: 'Chat actions', exact: true })
+            : page.getByRole('button', { name: /^More dock actions/ });
+          const activate = async (
+            button: Locator,
+            key: 'Tab' | 'ArrowDown',
+          ) => {
+            await expect(button).toBeVisible();
+            await expect(button).toBeEnabled();
+            for (
+              let i = 0;
+              i < 80 &&
+              !(await button.evaluate((el) => el === document.activeElement));
+              i++
+            ) {
+              await page.keyboard.press(key);
+            }
+            await expect(button).toBeFocused();
+            await page.keyboard.press('Enter');
+          };
+          await activate(trigger, 'Tab');
           const row = page.getByRole('menuitem', {
             name: 'Background tasks — 1 running',
+            exact: true,
           });
           await expect(row).toBeVisible();
-          await expect(row).toBeEnabled();
-          if (width === 390) {
+          if (phone) {
             const box = await row.boundingBox();
             expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
           }
-          for (
-            let i = 0;
-            i < 80 &&
-            !(await row.evaluate((el) => el === document.activeElement));
-            i++
-          ) {
-            await page.keyboard.press(width === 390 ? 'Tab' : 'ArrowDown');
-          }
-          await expect(row).toBeFocused();
-          await page.keyboard.press('Enter');
+          await activate(row, phone ? 'Tab' : 'ArrowDown');
           await expect(row).toBeHidden();
           // The sheet is the Agents pane itself, scoped to this chat.
           const sheet = page.getByRole('dialog', { name: 'Agents' });
           await expect(sheet).toBeVisible();
           await expect(sheet.getByText('Investigate flaky test')).toBeVisible();
+          const stop = sheet.getByRole('button', {
+            name: 'Stop Investigate flaky test',
+            exact: true,
+          });
+          await expect(stop).toBeEnabled();
+          // Both widths emulate touch. Check the circular target without
+          // sending a Stop to the task we still need to inspect.
+          await expect
+            .poll(() =>
+              stop.evaluate((button) => {
+                const { x, y, width, height } = button.getBoundingClientRect();
+                return (
+                  width >= 44 &&
+                  height >= 44 &&
+                  [
+                    [-20, 0],
+                    [20, 0],
+                    [0, -20],
+                    [0, 20],
+                  ].every(([dx, dy]) =>
+                    button.contains(
+                      document.elementFromPoint(
+                        x + width / 2 + dx,
+                        y + height / 2 + dy,
+                      ),
+                    ),
+                  )
+                );
+              }),
+            )
+            .toBe(true);
           await expect(
             sheet.getByRole('tab', { name: 'This chat', exact: true }),
           ).toHaveAttribute('aria-selected', 'true');

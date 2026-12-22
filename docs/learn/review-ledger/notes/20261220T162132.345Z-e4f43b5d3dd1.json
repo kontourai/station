@@ -1,0 +1,51 @@
+{
+  "revision": "058bcfc271f0d35c1c432845df88477a81971045",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Checked the Advanced page, platform checks in System, the Updates panel and the connected server card. Manual navigation to desktop app and local server updates goes through Advanced. Update settings links directly to the selected app or server control. The browser exercise covers the connected server. Desktop installation, native consent and restart were not exercised.","inputs":["docs/guides/desktop-build.md","src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Traced Update settings through the app and server targets to the revealed row in System. Checked the Show changelog after updates control and the manual path through Advanced on the Settings page and phone selector. No change to saved preferences or update behavior.","inputs":["docs/user/settings.md","src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the instructions for Local server updates against the Advanced page, System and managed host card. Corrected the manual path. Installation requirements, preview defaults and ownership are unchanged.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/nightly.md","note":"Traced Show changelog after updates to the device preference in System within Advanced. The separate Update settings link opens the targeted row directly. The build, release and channel requirements are unchanged.","inputs":["docs/guides/nightly.md"]},
+
+    {"path":"docs/reference/cli.md","note":"Compared the sidebar Updates panel, Advanced page, server card and CoreUpdateCheck. Both paths lead to Check for server updates for a supported installation. The card uses the connected name. This corrects the UI directions and leaves the CLI protocol unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/android-build.md","note":"Reviewed the System section and its Build details disclosure. A native client shows Installed app build from its own capability report, separately from the connected build. Source review only for Android.","inputs":["docs/guides/android-build.md"]},
+
+    {"path":"docs/reference/config.md","note":"Checked StationNameControl in System against the Advanced page. Corrected how to reach the Station name field without changing configuration precedence, permissions or device labels.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Reviewed the references from the supervisor package, lifecycle and supervisor decisions and host trust proposal. The two navigation paths reach the same existing controls. The guidance on installation, host identity, lifetime and update handoff remains accurate.","inputs":["docs/guides/desktop-build.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the cited Settings sections in the host lifecycle, trust, supervisor, shared Task, efficiency, preview and campaign documents. The directions to update and release history controls do not alter their anchors, preview rules, consent or backend behavior.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the cited Settings sections in the host lifecycle, trust, supervisor, shared Task, efficiency, preview and campaign documents. The directions to update and release history controls do not alter their anchors, preview rules, consent or backend behavior.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the cited Settings sections in the host lifecycle, trust, supervisor, shared Task, efficiency, preview and campaign documents. The directions to update and release history controls do not alter their anchors, preview rules, consent or backend behavior.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Checked the preview references in the lifecycle, supervisor, trust, preview review and campaign documents. This path correction leaves the preview boundary, admission criteria and local update behavior intact.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Checked the preview references in the lifecycle, supervisor, trust, preview review and campaign documents. This path correction leaves the preview boundary, admission criteria and local update behavior intact.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the preview references in the lifecycle, supervisor, trust, preview review and campaign documents. This path correction leaves the preview boundary, admission criteria and local update behavior intact.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"README.md","note":"Checked the README against the manual path to the changelog preference. The linked Nightly channel, release process and introductory setup instructions remain the same.","inputs":["docs/guides/nightly.md"]},
+
+    {"path":"README.md","note":"Reviewed the CLI and root README links, integration guide, strategy, abstraction review and CLI triage. The server check directions change no command, authorization rule, exit code, host contract or anchor.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the CLI and root README links, integration guide, strategy, abstraction review and CLI triage. The server check directions change no command, authorization rule, exit code, host contract or anchor.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Reviewed the CLI and root README links, integration guide, strategy, abstraction review and CLI triage. The server check directions change no command, authorization rule, exit code, host contract or anchor.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the CLI and root README links, integration guide, strategy, abstraction review and CLI triage. The server check directions change no command, authorization rule, exit code, host contract or anchor.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Reviewed the CLI and root README links, integration guide, strategy, abstraction review and CLI triage. The server check directions change no command, authorization rule, exit code, host contract or anchor.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the config references in the abstraction review, SDK engine design and Settings architecture. Station name navigation has no effect on the limits, provider or telemetry guidance.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Reviewed the config references in the abstraction review, SDK engine design and Settings architecture. Station name navigation has no effect on the limits, provider or telemetry guidance.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the config references in the abstraction review, SDK engine design and Settings architecture. Station name navigation has no effect on the limits, provider or telemetry guidance.","inputs":["docs/reference/config.md"]}
+  ]
+}

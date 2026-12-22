@@ -677,8 +677,9 @@ describe('the region’s commands fold into the More menu', () => {
 
 describe('ChatDockHeader More menu groups', () => {
   test('while the This chat card is beside the transcript, the menu drops what the card carries', () => {
+    const controls = workspaceControls();
     renderHeader({
-      workspaceControls: workspaceControls(),
+      workspaceControls: controls,
       backgroundTasksBadgeHidden: true,
       moreActions: [
         {
@@ -688,6 +689,7 @@ describe('ChatDockHeader More menu groups', () => {
         },
       ],
     });
+    expect(controls.backgroundTasksTriggerRef.current).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^More dock actions/ }));
     const menu = screen.getByRole('menu');
     expect(
