@@ -10,6 +10,34 @@ import {
 
 // Keep this small and plain-JS so the verification scripts can use the exact
 // same probe when they are launched by node rather than tsx.
+
+/**
+ * #6019 S3: the server keeps its boot credentials in its own environment,
+ * and no probe this module starts (`ps`, `sysctl`, the bundled birth helpers,
+ * PowerShell) needs them. These are the names the server reserves for them
+ * (`withoutStationCredentials` in `child-workload.ts`, which this plain
+ * JavaScript file does not import; `process-identity.test.ts` keeps the two
+ * in step). Compared in upper case, because on Windows a variable's name is
+ * case-insensitive.
+ */
+const PROBE_WITHHELD_ENV_NAMES = new Set([
+  'STATION_INTERNAL_API_TOKEN',
+  'STATION_UI_BOOTSTRAP_TOKEN',
+  'STATION_CONTROL_CALLER_TOKEN',
+  'STATION_INTERNAL_TENANT',
+  'STATION_OTEL_API_KEY',
+  'STATION_TELEMETRY_API_KEY',
+  'STATION_PRODUCT_TELEMETRY_KEY',
+  'STATION_USAGE_TELEMETRY_KEY',
+]);
+
+/** This process's environment without its credentials, then `overrides`. */
+function probeEnvironment(overrides = {}) {
+  const env = {};
+  for (const [name, value] of Object.entries(process.env))
+    if (!PROBE_WITHHELD_ENV_NAMES.has(name.toUpperCase())) env[name] = value;
+  return { ...env, ...overrides };
+}
 // Deliberately short and not cold-start sized (#2315 inventory): this bound
 // covers probes of ARBITRARY pids on liveness/reclaim paths, some on the
 // server's event loop, and every timeout already fails closed (null birth ->
@@ -173,6 +201,7 @@ function windowsBirthHelperProbe(pid, timeoutMs, dependencies) {
       windowsHide: true,
       timeout: timeoutMs ?? PROCESS_BIRTH_FINGERPRINT_TIMEOUT_MS,
       killSignal: 'SIGKILL',
+      env: probeEnvironment(),
     },
   };
 }
@@ -223,6 +252,7 @@ function windowsCreationDateProbe(
       windowsHide: true,
       timeout: timeoutMs,
       killSignal: 'SIGKILL',
+      env: probeEnvironment(),
     },
   };
 }
@@ -511,6 +541,7 @@ export function lookupWindowsProcessImageIdentity(pid, dependencies = {}) {
         windowsHide: true,
         timeout: timeoutMs,
         killSignal: 'SIGKILL',
+        env: probeEnvironment(),
       },
     );
   } catch (error) {
@@ -681,7 +712,7 @@ export function lookupProcessBirthFingerprint(pid, dependencies = {}) {
         // version pinned locale, claimed the property, and left TZ — the
         // claim-without-derivation defect, inside the comment written to
         // close it.)
-        env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' },
+        env: probeEnvironment({ LC_ALL: 'C', TZ: 'UTC' }),
       }).trim() || null
     );
   } catch {
@@ -768,7 +799,7 @@ export async function lookupProcessBirthFingerprintAsync(
       timeout: PROCESS_BIRTH_FINGERPRINT_TIMEOUT_MS,
       killSignal: 'SIGKILL',
       // LC_ALL=C + TZ=UTC — same pinning as the sync path; see there.
-      env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' },
+      env: probeEnvironment({ LC_ALL: 'C', TZ: 'UTC' }),
     });
     return stdout.trim() || null;
   } catch {
@@ -1103,7 +1134,7 @@ export function processBirthPredatesCurrentBoot(
       windowsHide: true,
       timeout: PROCESS_BIRTH_FINGERPRINT_TIMEOUT_MS,
       killSignal: 'SIGKILL',
-      env: { ...process.env, LC_ALL: 'C' },
+      env: probeEnvironment({ LC_ALL: 'C' }),
     });
     const match = /^\{ sec = (\d+), usec = \d+ \}/.exec(String(output).trim());
     if (!match) return null;

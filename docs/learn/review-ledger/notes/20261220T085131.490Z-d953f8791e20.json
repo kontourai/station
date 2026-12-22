@@ -1,0 +1,7 @@
+{
+  "revision": "0fc86c7ca03f42d920fedbed572c2a960f0500ce",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked SDK query exports and package subpaths against the two consumers in projectData and chatRuntimeCoding. The shared coding write response reader is internal. File and Git mutations keep their documented imports and refusal behavior. The integration guide, package survey and SDK instructions require no new public entry point.","inputs":["packages/sdk/src/__tests__/publicBarrel.test.ts"]}
+  ]
+}

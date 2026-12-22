@@ -26,6 +26,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { authenticatedE2EFetch } from './helpers/authenticated-request';
+import { contrastRatio } from './helpers/color-contrast';
 import { resolveE2EApiBase } from './helpers/e2e-target';
 import {
   buildExamplePlugin,
@@ -60,6 +61,7 @@ async function deletePlugin(): Promise<void> {
 
 const PERSONAL_ROOT = {
   id: 'root:personal',
+  registrationId: '89d1fd43-d28c-4a46-bb7a-39232210b91e',
   scope: { kind: 'personal' },
   adapterId: 'kit-default-store',
   storeRoot: '/mock/knowledge/personal',
@@ -79,11 +81,13 @@ const RAW_RECORD = {
   updated_at: '2026-01-01T00:00:00.000Z',
 };
 
+const SOURCE_HASH =
+  '9cb0c4c6829ffad07839b5efb54f0b34cdb10424c2e2ff68393e846237be822d';
 const COMPILED_RECORD = {
   id: 'rec_compiled_1',
   type: 'compiled',
   title: 'Weekly sync',
-  body: 'Discussed roadmap.\n\nAction items:\n- Ship K5',
+  body: `Discussed roadmap.\n\nAction items:\n- Ship K5\nOriginal SHA-256: ${SOURCE_HASH}`,
   category: 'meeting-note',
   links: [{ target_id: 'rec_raw_1', kind: 'source' }],
   provenance: {
@@ -206,7 +210,7 @@ async function mockKnowledgeRoutes(
             rootId: 'root:personal',
             score: 0.93,
             title: COMPILED_RECORD.title,
-            excerpt: 'Discussed roadmap. Action items: Ship K5',
+            excerpt: `Discussed roadmap. Action items: Ship K5\nOriginal SHA-256: ${SOURCE_HASH}`,
             category: 'meeting-note',
           },
         ]),
@@ -339,11 +343,13 @@ test.describe('Meeting Notes plugin', () => {
     // ...and in the actual request bodies sent to the record-CRUD route.
     expect(recordPosts).toHaveLength(2);
     expect(recordPosts[0]).toMatchObject({
+      expectedRegistrationId: PERSONAL_ROOT.registrationId,
       type: 'raw',
       body: 'Alice: we should ship K5 this week.\nBob: agreed, roadmap first.',
       provenance: { agent: 'station.meeting-notes.capture' },
     });
     expect(recordPosts[1]).toMatchObject({
+      expectedRegistrationId: PERSONAL_ROOT.registrationId,
       type: 'compiled',
       title: 'Weekly sync',
       links: [{ target_id: 'rec_raw_1', kind: 'source' }],
@@ -384,11 +390,25 @@ test.describe('Meeting Notes plugin', () => {
     await expect(
       page.getByTestId('mn-graph-detail-link-rec_raw_1'),
     ).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByTestId('mn-graph-svg')).toBeHidden();
+    const raw = page.getByTestId('knowledge-recall-node-rec_raw_1');
+    await expect(raw).toBeVisible();
+    expect((await raw.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await raw.focus();
+    await raw.press('Enter');
+    await expect(page.getByTestId('mn-graph-detail-title')).toHaveText(
+      RAW_RECORD.title,
+    );
+    await expect(page.getByTestId('mn-graph-detail-body')).toContainText(
+      RAW_RECORD.body,
+    );
   });
 
   test('ask: a query returns provenance-linked answer cards, and a second query shows the honest NO_EMBEDDER state', async ({
     page,
   }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
     await mockKnowledgeRoutes(page);
 
     await page.goto(`/projects/${PROJECT_SLUG}/layouts/meeting-notes`);
@@ -406,11 +426,36 @@ test.describe('Meeting Notes plugin', () => {
       'Discussed roadmap. Action items: Ship K5',
     );
 
-    await page.getByTestId('mn-ask-source-link-rec_compiled_1').click();
+    const source = page.getByTestId('mn-ask-source-link-rec_compiled_1');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect.poll(() => contrastRatio(source)).toBeGreaterThanOrEqual(4.5);
+    await source.click();
     await expect(page.getByTestId('mn-ask-detail')).toBeVisible({
       timeout: 10_000,
     });
     await expect(page.getByTestId('mn-ask-detail')).toContainText(
+      'Weekly sync',
+    );
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const area of [result, page.getByTestId('mn-ask-detail')]) {
+      await expect(area).toContainText(SOURCE_HASH);
+      await expect
+        .poll(() => area.evaluate((el) => el.scrollWidth - el.clientWidth))
+        .toBe(0);
+    }
+    for (const field of ['mn-ask-scope', 'mn-ask-query']) {
+      const bounds = await page.getByTestId(field).boundingBox();
+      expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+
+    const close = page.getByTestId('mn-ask-detail-close');
+    await close.press('Enter');
+    await expect(source).toBeFocused();
+    await source.press('Enter');
+    await expect(close).toBeFocused();
+    await expect(close).toBeInViewport();
+    await expect(result.getByTestId('mn-ask-detail')).toContainText(
       'Weekly sync',
     );
 

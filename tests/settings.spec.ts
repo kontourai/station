@@ -1504,7 +1504,7 @@ test.describe('Desktop Settings shortcuts', () => {
     await expect(focused).not.toHaveCSS('outline-color', 'rgba(0, 0, 0, 0)');
     await expect(focused).toHaveCSS('outline-offset', '1px');
     const filter = page.getByRole('searchbox', { name: 'Filter settings' });
-    await filter.fill('show reasoning');
+    await filter.fill('show estimated costs');
     const ring = await filter.evaluate((field) => {
       const style = getComputedStyle(field);
       const inset =
@@ -1521,7 +1521,7 @@ test.describe('Desktop Settings shortcuts', () => {
     expect(ring.inset).toBeGreaterThan(0);
     expect(ring.space).toBeGreaterThanOrEqual(ring.inset);
     await expect(
-      page.getByRole('switch', { name: 'Show reasoning' }),
+      page.getByRole('switch', { name: 'Show estimated costs' }),
     ).toBeInViewport();
     await expect(page.getByText('Text size revealed in Settings.')).toHaveCount(
       0,

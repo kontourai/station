@@ -12,30 +12,40 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { act } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { navigationStore } from '../../../contexts/navigation-store';
 import { ProjectDocumentImport } from '../ProjectDocumentImport';
 
 const state = vi.hoisted(() => ({
   upload: vi.fn(),
+  uploading: false,
   resume: vi.fn(),
   refetch: vi.fn(),
+  readReceipt: vi.fn(),
   data: undefined as KnowledgeDocumentImportReceipt | undefined,
   error: false,
   fetching: false,
   placeholder: false,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
-  useImportKnowledgeDocumentsMutation: () => ({ mutateAsync: state.upload }),
+  useImportKnowledgeDocumentsMutation: () => ({
+    mutateAsync: state.upload,
+    isPending: state.uploading,
+  }),
   useResumeKnowledgeDocumentImportMutation: () => ({
     mutateAsync: state.resume,
   }),
-  useKnowledgeDocumentImportQuery: () => ({
-    data: state.data,
-    isError: state.error,
-    isFetching: state.fetching,
-    isPlaceholderData: state.placeholder,
-    refetch: state.refetch,
-  }),
+  useKnowledgeDocumentImportQuery: (...args: unknown[]) => {
+    state.readReceipt(...args);
+    return {
+      data: state.data,
+      isError: state.error,
+      isFetching: state.fetching,
+      isPlaceholderData: state.placeholder,
+      refetch: state.refetch,
+    };
+  },
 }));
 const authority = { apiBase: 'http://station.test', authorityKey: 'person-a' };
 const root: KnowledgeStoreRoot = {
@@ -59,6 +69,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   state.data = undefined;
+  state.uploading = false;
   state.error = state.fetching = state.placeholder = false;
   vi.stubGlobal('crypto', webcrypto);
 });
@@ -101,6 +112,42 @@ function saved() {
     ],
   };
 }
+
+test('invalid documents explain how to reselect before a single upload', async () => {
+  render(<ProjectDocumentImport {...props} />);
+  fireEvent.change(screen.getByLabelText('Destination store'), {
+    target: { value: root.id },
+  });
+  const choose = (...files: File[]) =>
+    fireEvent.change(screen.getByLabelText('Documents'), { target: { files } });
+  const malformed = new File([new Uint8Array([0xff])], 'private.md');
+  Object.defineProperty(malformed, 'arrayBuffer', {
+    value: async () => new Uint8Array([0xff]).buffer,
+  });
+  for (const [files, message] of [
+    [[file('')], /nonempty Markdown/i],
+    [[file('   ')], /UTF-8/i],
+    [[malformed], /UTF-8/i],
+    [[file('copy'), file('copy')], /only once/i],
+  ] as const) {
+    choose(...files);
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toMatch(message),
+    );
+    expect(screen.queryByText(/SHA-256:/)).toBeNull();
+    expect(
+      screen
+        .getByRole('button', { name: 'Import documents' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    expect(state.upload).not.toHaveBeenCalled();
+  }
+  choose(file('Corrected'));
+  await screen.findByText(/SHA-256:/);
+  expect(screen.queryByRole('alert')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Import 1 document' }));
+  expect(state.upload).toHaveBeenCalledTimes(1);
+});
 
 test('staged documents need a fresh choice after the same store ID is reconnected', async () => {
   const view = render(<ProjectDocumentImport {...props} />);
@@ -176,6 +223,31 @@ test('preview precedes upload and lost acknowledgement retains only a recovery p
   expect(state.resume).not.toHaveBeenCalled();
 });
 
+test('receipt checks wait for publication before offering recovery', () => {
+  saved();
+  state.uploading = true;
+  state.error = true;
+  const view = render(<ProjectDocumentImport {...props} />);
+  expect(
+    screen.getByRole('status', { name: 'Importing documents' }),
+  ).toBeTruthy();
+  expect(state.readReceipt).toHaveBeenLastCalledWith(
+    authority,
+    undefined,
+    undefined,
+  );
+  expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();
+  state.uploading = false;
+  view.rerender(<ProjectDocumentImport {...props} />);
+  expect(state.readReceipt).toHaveBeenLastCalledWith(
+    authority,
+    root.id,
+    state.data!.requestId,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+  expect(state.refetch).toHaveBeenCalledTimes(1);
+});
+
 test('a permission still being read is a wait, never the sentence that says it is missing (PR-04)', () => {
   saved();
   const view = render(
@@ -192,6 +264,30 @@ test('a permission still being read is a wait, never the sentence that says it i
     screen.queryByRole('status', { name: 'Checking permission' }),
   ).toBeNull();
 });
+
+test.each([
+  ['browser', 'this browser'],
+  ['native shell', 'this device'],
+])(
+  'a %s without operator access offers only local recovery cleanup',
+  (host, noun) => {
+    if (host === 'native shell') vi.stubGlobal('__TAURI_INTERNALS__', {});
+    saved();
+    render(<ProjectDocumentImport {...props} canManage={false} />);
+    const id = screen.getByText(state.data!.requestId, { selector: 'code' });
+    expect(id.closest('p')?.textContent).toContain(
+      `Set aside clears the reminder from ${noun} and leaves originals and records on Station.`,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Saved import actions' }),
+    );
+    expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Set aside' }));
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(state.resume).not.toHaveBeenCalled();
+    expect(state.upload).not.toHaveBeenCalled();
+  },
+);
 
 test('uncertain retry needs explicit confirmation and cannot dispatch after permission loss', async () => {
   saved();
@@ -233,17 +329,167 @@ test('replacement registration cannot resume and setting aside preserves server 
       ]}
     />,
   );
+  expect(state.readReceipt).toHaveBeenLastCalledWith(
+    authority,
+    undefined,
+    undefined,
+  );
+  expect(screen.queryByRole('button', { name: /Check|Continue/ })).toBeNull();
+  expect(screen.queryByText("Couldn't confirm")).toBeNull();
   fireEvent.click(
     screen.getByRole('button', { name: 'More saved import actions' }),
   );
   expect(
-    screen
-      .getByRole('menuitem', { name: 'Review uncertain retry' })
-      .hasAttribute('disabled'),
-  ).toBe(true);
+    screen.queryByRole('menuitem', { name: 'Review uncertain retry' }),
+  ).toBeNull();
   fireEvent.click(screen.getByRole('menuitem', { name: 'Set aside' }));
   expect(localStorage.getItem(key)).toBeNull();
   expect(state.upload).not.toHaveBeenCalled();
+  expect(state.resume).not.toHaveBeenCalled();
+});
+
+test('an open retry never transfers to another saved import when a tab clears the first', () => {
+  saved();
+  render(<ProjectDocumentImport {...props} />);
+  fireEvent.click(
+    screen.getByRole('button', { name: 'More saved import actions' }),
+  );
+  fireEvent.click(
+    screen.getByRole('menuitem', { name: 'Review uncertain retry' }),
+  );
+  expect(
+    screen.getByRole('button', { name: 'Retry missing documents' }),
+  ).toBeTruthy();
+  const originalId = state.data!.requestId;
+  expect(screen.getByText(originalId, { selector: 'code' })).toBeTruthy();
+  const requestId = '44444444-4444-4444-8444-444444444444';
+  localStorage.setItem(
+    key,
+    JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), requestId }),
+  );
+  state.data = { ...state.data!, requestId };
+  fireEvent(window, new StorageEvent('storage'));
+  expect(
+    (screen.getByLabelText('Saved imports') as HTMLSelectElement).value,
+  ).toBe(requestId);
+  expect(screen.getByText(requestId, { selector: 'code' })).toBeTruthy();
+  expect(screen.queryByText(originalId, { selector: 'code' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Retry missing documents' }),
+  ).toBeNull();
+  expect(state.resume).not.toHaveBeenCalled();
+});
+
+function notifyOtherTab(storageKey: string) {
+  fireEvent(
+    window,
+    new StorageEvent('storage', {
+      key: storageKey,
+      newValue: localStorage.getItem(storageKey),
+      storageArea: localStorage,
+    }),
+  );
+}
+
+function unloadPrevented() {
+  const unload = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(unload);
+  return unload.defaultPrevented;
+}
+
+test('a saved import arriving during the file read waits for an explicit discard', async () => {
+  const view = render(<ProjectDocumentImport {...props} />);
+  fireEvent.change(screen.getByLabelText('Documents'), {
+    target: { files: [file('Reading', 'local.md')] },
+  });
+  // Deliver the storage event before the file's arrayBuffer promise settles.
+  saved();
+  notifyOtherTab(key);
+  expect(unloadPrevented()).toBe(true);
+  expect(screen.getByLabelText('Documents')).toHaveProperty('disabled', true);
+  const origin = window.location.pathname;
+  act(() => navigationStore.navigate('/projects'));
+  expect(window.location.pathname).toBe(origin);
+  await screen.findByText(/SHA-256:/);
+  expect(screen.getByText(/local\.md/)).toBeTruthy();
+  expect(state.readReceipt).toHaveBeenLastCalledWith(
+    authority,
+    undefined,
+    undefined,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+  expect(window.location.pathname).toBe('/projects');
+  view.unmount();
+  render(<ProjectDocumentImport {...props} />);
+  expect(screen.getByLabelText('Saved imports')).toHaveProperty(
+    'value',
+    state.data!.requestId,
+  );
+  expect(state.upload).not.toHaveBeenCalled();
+  expect(state.resume).not.toHaveBeenCalled();
+});
+
+test('another tab starting an import preserves the local preview and navigation warning', async () => {
+  state.upload.mockResolvedValue(undefined);
+  const a = render(<ProjectDocumentImport {...props} />);
+  const b = render(<ProjectDocumentImport {...props} />);
+  for (const [view, document] of [
+    [a, file('Local policy', 'local.md')],
+    [b, file('Other policy', 'other.md')],
+  ] as const) {
+    const tab = within(view.container);
+    fireEvent.change(tab.getByLabelText('Destination store'), {
+      target: { value: root.id },
+    });
+    fireEvent.change(tab.getByLabelText('Documents'), {
+      target: { files: [document] },
+    });
+    await tab.findByText(/SHA-256:/);
+  }
+  fireEvent.click(
+    within(b.container).getByRole('button', { name: 'Import 1 document' }),
+  );
+  const otherId = state.upload.mock.calls[0][0].requestId;
+  const otherKey = `${key}:${otherId}`;
+  const newValue = localStorage.getItem(otherKey);
+  expect(newValue).toContain('other.md');
+  b.unmount();
+  notifyOtherTab(otherKey);
+  expect(unloadPrevented()).toBe(true);
+  expect(screen.getByText('local.md · 12 bytes')).toBeTruthy();
+  expect(screen.getByLabelText('Destination store')).toHaveProperty(
+    'value',
+    root.id,
+  );
+  const origin = window.location.pathname;
+  act(() => navigationStore.navigate('/workspace-away'));
+  expect(window.location.pathname).toBe(origin);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.getByText(/SHA-256:/)).toBeTruthy();
+  expect(state.upload).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Import 1 document' }));
+  expect(state.upload).toHaveBeenCalledTimes(2);
+  const local = state.upload.mock.calls[1][0];
+  expect(local.documents).toEqual([
+    { filename: 'local.md', contentBase64: btoa('Local policy') },
+  ]);
+  expect(local.requestId).not.toBe(otherId);
+  expect(screen.getByLabelText('Saved imports')).toHaveProperty(
+    'value',
+    local.requestId,
+  );
+  expect(localStorage.getItem(otherKey)).toBe(newValue);
+  expect(unloadPrevented()).toBe(false);
+  fireEvent.click(
+    screen.getByRole('button', { name: 'More saved import actions' }),
+  );
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Set aside' }));
+  expect(screen.getByLabelText('Saved imports')).toHaveProperty(
+    'value',
+    otherId,
+  );
+  expect(state.upload).toHaveBeenCalledTimes(2);
   expect(state.resume).not.toHaveBeenCalled();
 });
 
@@ -400,6 +646,18 @@ test('the source registration is not called unavailable while the sources are st
   const view = render(
     <ProjectDocumentImport {...props} roots={[]} permissionPending />,
   );
+  expect(
+    screen.queryByText(/original source registration is unavailable/i),
+  ).toBeNull();
+  view.rerender(
+    <ProjectDocumentImport
+      {...props}
+      roots={[]}
+      sourcesAvailable={false}
+      canManage={false}
+    />,
+  );
+  expect(screen.queryByText(/operator permission is required/i)).toBeNull();
   expect(
     screen.queryByText(/original source registration is unavailable/i),
   ).toBeNull();
