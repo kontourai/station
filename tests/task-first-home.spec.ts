@@ -2989,9 +2989,25 @@ for (const surface of ['Home', 'Task'] as const) {
         }
         await page.goto(surface === 'Home' ? '/' : '/projects/station');
         if (surface === 'Task') {
+          // The Project's own composer hands a Task goal to the dock's draft.
           await page
-            .getByRole('button', { name: 'New Task', exact: true })
+            .getByRole('group', { name: 'What to start', exact: true })
+            .getByRole('button', { name: 'Task', exact: true })
             .click();
+          const goal = page
+            .getByRole('main')
+            .getByRole('form', { name: 'Start work' });
+          await goal
+            .getByRole('textbox', { name: 'What would you like done?' })
+            .fill('Plan the release');
+          await goal
+            .getByRole('button', { name: 'Create task', exact: true })
+            .click();
+          await expect(
+            page
+              .getByRole('region', { name: 'New Task', exact: true })
+              .getByRole('textbox', { name: 'What would you like done?' }),
+          ).toHaveValue('Plan the release');
         }
         const composerRoot =
           surface === 'Home'

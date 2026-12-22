@@ -158,7 +158,7 @@ for (const width of [360, 390, 1440]) {
 // The project page draws a dozen controls in them, so it is the probe; Home
 // has only Start.
 for (const [path, width, ready] of [
-  ['/projects/station', 1440, { role: 'button', name: 'New Task' }],
+  ['/projects/station', 1440, { role: 'button', name: 'Task' }],
 ] as const) {
   test(`keeps kit-font controls in place through the font swap on ${path} at ${width}px`, async ({
     page,
