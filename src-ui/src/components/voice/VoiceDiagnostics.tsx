@@ -27,6 +27,7 @@ import {
 } from './secureConnection';
 import { speechRecipient } from './speechRecipient';
 import { useDictationEntry } from './useDictationEntry';
+import './VoiceDiagnostics.css';
 
 const SAMPLE_MS = 15_000;
 const BUSY = 'Finish the active call, dictation or test first.';
@@ -95,7 +96,7 @@ function MicrophoneCheck() {
   }
 
   return (
-    <div className="content-stack">
+    <div className="voice-check content-stack">
       <PageRow
         label="Microphone"
         description={
@@ -198,7 +199,7 @@ function TranscriptionCheck() {
       ? 'Speech isn’t ready. Finish setup above, then test again.'
       : dictation.errorMessage;
   return (
-    <div className="content-stack">
+    <div className="voice-check content-stack">
       <PageRow
         label="Transcription"
         description={
@@ -272,7 +273,7 @@ export function VoiceDiagnostics() {
     );
   const choice = [dictationChoice, scope?.authorityKey].join('\n');
   return (
-    <div className="content-stack">
+    <div>
       <MicrophoneCheck key={choice} />
       <TranscriptionCheck key={`${choice}\n${activeSTT?.id}`} />
     </div>
