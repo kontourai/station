@@ -6,7 +6,7 @@ import {
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { parseUsageExportPage } from '@kontourai/station-contracts/usage-export';
 import type { UsageRollup } from '@kontourai/station-contracts/usage-rollup';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { UsageAggregator } from '../../../analytics/usage-aggregator.js';
@@ -648,6 +648,51 @@ describe('usage attribution to connections', () => {
           /USING INDEX idx_events_history_projection \(thread_id=\? AND method=\? AND sequence/,
         );
     }
+  });
+
+  test('receipt facts and cost segments seek configuration rows instead of walking each thread per usage row', () => {
+    startAttributedSession(store, 'long', { connectionId: 'bedrock-work' });
+    completeTurn(store, 'long', 'long-turn', 1);
+    const db = (
+      store as unknown as {
+        db: {
+          prepare(sql: string): { all(...values: unknown[]): unknown[] };
+        };
+      }
+    ).db;
+    const prepare = vi.spyOn(db, 'prepare');
+    let statements: string[];
+    try {
+      expect(
+        store
+          .listUsageReceiptEventsForThreads(['long'], 10)
+          .map((row) => row.event.payload.turnId),
+      ).toEqual(['long-turn']);
+      statements = prepare.mock.calls.map(([sql]) => sql);
+    } finally {
+      prepare.mockRestore();
+    }
+    const steps = (pattern: RegExp) => {
+      const sql = statements.filter((statement) => pattern.test(statement));
+      expect(sql).toHaveLength(1);
+      return (
+        db.prepare(`EXPLAIN QUERY PLAN ${sql[0]}`).all() as {
+          detail: string;
+        }[]
+      ).map((row) => row.detail);
+    };
+    const lookups = steps(/AS credential_profile_json/).filter((step) =>
+      step.startsWith('SEARCH config '),
+    );
+    // Task, project, model and account: each once per usage row.
+    expect(lookups).toHaveLength(4);
+    for (const step of [
+      ...lookups,
+      ...steps(/reportedCostUsd/).filter((step) => step.startsWith('SEARCH')),
+    ])
+      expect(step).toContain(
+        'USING INDEX idx_events_history_projection (thread_id=? AND method=?',
+      );
   });
 
   test('the export wire stays the closed schema-1 shape for attributed sessions', () => {
