@@ -237,7 +237,7 @@ export function TaskRoomHeader({
           <TaskAgentLine derivation={derivation} presentation={presentation} />
           {engine && <span>{engine}</span>}
           {(task.taskWorktree?.branch ?? task.workspaceBinding?.branch) && (
-            <Tag>
+            <Tag className="tag--wrap">
               {task.taskWorktree?.branch ?? task.workspaceBinding?.branch}
             </Tag>
           )}

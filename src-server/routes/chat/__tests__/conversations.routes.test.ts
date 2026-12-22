@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { AUTOMATION_CHAT_HELD_MESSAGE } from '@kontourai/station-contracts/automation';
 import { CONVERSATION_FORK_REFUSAL_CODES } from '@kontourai/station-contracts/orchestration';
@@ -3284,6 +3285,50 @@ describe('Global Conversation Routes', () => {
       deferredInstanceCount: 0,
     });
   });
+
+  test.each(['direct', 'yield', 'unrelated', 'connected'] as const)(
+    'GET / distinguishes a cancelled inventory read from a reader failure (%s)',
+    async (mode) => {
+      const controller = new AbortController();
+      const reason = new Error('aborted');
+      const failure = new Error('aborted', { cause: new Error('aborted') });
+      failure.name = 'AbortError';
+      const reader = emptyHistoryReader();
+      reader.listConversationHistoryPage.mockImplementation(
+        async (_authority: unknown, { signal }: { signal: AbortSignal }) => {
+          if (mode !== 'connected') controller.abort(reason);
+          if (mode === 'direct') signal.throwIfAborted();
+          if (mode === 'yield') await yieldToEventLoop(undefined, { signal });
+          throw failure;
+        },
+      );
+      const logger = { ...mockLogger, error: vi.fn() };
+      const app = createGlobalConversationRoutes(
+        new Map(),
+        { getConversation: () => null },
+        logger,
+        undefined,
+        reader,
+        () => 'owner-alpha',
+        undefined,
+        alphaAuthority,
+      );
+      const response = await app.request('/', { signal: controller.signal });
+      expect(reader.listConversationHistoryPage).toHaveBeenCalledOnce();
+      if (mode === 'direct' || mode === 'yield') {
+        expect(response.status).toBe(499);
+        expect(response.body).toBeNull();
+        expect(logger.error).not.toHaveBeenCalled();
+      } else {
+        expect(response.status).toBe(500);
+        expect(await json(response)).toMatchObject({ success: false });
+        expect(logger.error).toHaveBeenCalledWith(
+          'Failed to load conversation inventory',
+          { error: failure },
+        );
+      }
+    },
+  );
 
   test('GET / enforces the history page limit and forwards an opaque cursor to the indexed runtime reader', async () => {
     const reader = {

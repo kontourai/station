@@ -163,18 +163,21 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 
 ### Delegation grants
 
-On a personal Station, **Settings → Permissions and safety → Guard rails and
-safety** lists grants and lets the operator add or revoke them. Hosted
-Stations do not serve the grant routes. The preview catalog keeps a
-`graduated` `delegation-grants` entry (and one for `autopilot-mode`) on hosts
-that serve them, for clients that still read it.
+On a personal Station, the operator opens **Settings → Permissions and safety
+→ Delegation** and chooses **Add a grant** to set the limits. You can review or
+revoke existing grants with the form closed. Hosted Stations do not serve the
+grant routes. The preview catalog keeps a `graduated` `delegation-grants` entry
+(and one for `autopilot-mode`) on hosts that serve them, for clients that still
+read it.
 Station stores them in `config/delegation-grants.json` in the instance home.
 The operator configuration endpoint is `/config/delegation-grants`. The
 general `PUT /config/app` route refuses writes to `delegationGrants`.
 `station config` includes active grants for the operator. A bound Agent's
 `get_config` read lists the grants visible in its Project and conversation.
 
-A grant lists its Agents, models, and Projects. Project is the default scope.
+Settings requires at least one Agent, model and Project. Separate names with
+commas. A saved grant with an empty list matches no delegation. Project is
+the default scope.
 A matching parent conversation takes precedence over a Project grant, which
 takes precedence over a Station grant. An explicit allowlist is refused when
 the engine cannot enforce it. Codex supports open network through its own
