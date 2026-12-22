@@ -193,6 +193,11 @@ function mount(onBack?: () => void) {
   );
 }
 
+/** Checks and changed files each have their own tab. */
+async function openTab(name: 'Checks' | 'Files') {
+  fireEvent.click(await screen.findByRole('tab', { name }));
+}
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -394,6 +399,7 @@ describe('pull request status', () => {
       },
     });
     mount();
+    await openTab('Checks');
     expect(
       (await screen.findByText(/Has conflicts with/)).textContent,
     ).toContain('Has conflicts with main.');
@@ -467,6 +473,7 @@ describe('pull request status', () => {
       },
     });
     mount();
+    await openTab('Checks');
     expect(await screen.findByText('3 checks passed')).toBeTruthy();
     expect(screen.queryByText(/3 passed$/)).toBeNull();
     expect(
@@ -512,7 +519,12 @@ describe('pull request status', () => {
       pullRequest: { ...base().pullRequest, state },
     });
     mount();
-    expect(await screen.findByText(label)).toBeTruthy();
+    // The state chip, and the readiness line may name it too.
+    expect(
+      (await screen.findAllByText(label)).some((node) =>
+        node.classList.contains('status-pill'),
+      ),
+    ).toBe(true);
   });
 
   test.each([
@@ -610,6 +622,7 @@ describe('pull request status', () => {
         pullRequest: { ...base().pullRequest, mergeability: 'unknown' },
       });
       mount();
+      await openTab('Checks');
       expect(await screen.findByText(text)).toBeTruthy();
       expect(
         screen.getByText(/Mergeability not yet reported for/),
@@ -639,6 +652,7 @@ describe('pull request status', () => {
           </PaneHeadSlotsContext.Provider>
         </QueryClientProvider>,
       );
+      await openTab('Files');
       const wrap = await screen.findByRole('button', { name: 'Wrap lines' });
       const bar = view.container.querySelector(
         '.pull-request-review__diff .diff-panel__bar',
@@ -697,6 +711,7 @@ describe('pull request status', () => {
       },
     });
     mount();
+    await openTab('Files');
     const placed = await waitFor(
       () => {
         const body = screen.getByText('Why three?');
@@ -752,6 +767,7 @@ describe('pull request status', () => {
       },
     });
     mount();
+    await openTab('Checks');
     expect(
       await screen.findByText(
         'Show the other 3 passed, neutral or skipped checks',
@@ -806,6 +822,7 @@ describe('pull request status', () => {
       },
     });
     mount();
+    await openTab('Files');
     const unplaced = await screen.findByText(
       '1 comment not on the current diff',
     );
@@ -863,6 +880,7 @@ diff --git a/src/inc.ts b/src/inc.ts
       },
     });
     mount();
+    await openTab('Files');
     await waitFor(
       () => expect(screen.getByText('Why delete this?')).toBeTruthy(),
       { timeout: 5_000 },
@@ -883,6 +901,7 @@ diff --git a/src/inc.ts b/src/inc.ts
       },
     });
     mount();
+    await openTab('Checks');
     const caveat = await screen.findByText(
       /Some checks are missing\. See GitHub/,
     );
@@ -933,6 +952,7 @@ diff --git a/src/inc.ts b/src/inc.ts
       },
     });
     mount();
+    await openTab('Files');
     await waitFor(
       () => expect(screen.getByText('Inside the hunk.')).toBeTruthy(),
       { timeout: 5_000 },
@@ -956,15 +976,18 @@ diff --git a/src/inc.ts b/src/inc.ts
     expect(screen.getByText('Merging is not permitted here.')).toBeTruthy();
   });
 
-  test('one quiet row: icon back, the title, icon refresh and forge link', async () => {
+  test('one quiet row: icon back, the reference, icon refresh and forge link', async () => {
     snapshot.current = base();
     const onBack = vi.fn();
     mount(onBack);
-    const title = await screen.findByRole('heading', {
+    await screen.findByRole('heading', {
       level: 2,
       name: 'Open panes over Chat',
     });
-    const bar = title.parentElement as HTMLElement;
+    const bar = screen
+      .getByRole('region', { name: 'Pull request review' })
+      .querySelector('.pull-request-review__bar') as HTMLElement;
+    expect(within(bar).getByText('kontourai/station #2049')).toBeTruthy();
     const controls = within(bar).getAllByRole('button');
     expect(
       controls.map((b) => b.getAttribute('aria-label') ?? b.textContent),
