@@ -881,6 +881,15 @@
       "configKey": "confirmConversationDelete"
     },
     {
+      "id": "experimental-language",
+      "label": "Language preview",
+      "help": "Try Spanish, Japanese or Arabic on this device.",
+      "scope": "device",
+      "section": "appearance",
+      "route": "/settings?view=appearance&highlight=experimental-language",
+      "configKey": "experimentalLanguage"
+    },
+    {
       "id": "theme",
       "label": "Theme",
       "help": "The interface renders light, dark, or follows this device’s appearance.",

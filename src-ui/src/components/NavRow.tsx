@@ -3,6 +3,7 @@ import type {
   ButtonHTMLAttributes,
   ReactNode,
 } from 'react';
+import { useLocale } from '../i18n/LocaleContext';
 import { Count } from './Count';
 import './NavRow.css';
 
@@ -52,6 +53,7 @@ export function NavRow(props: NavRowLinkProps | NavRowButtonProps) {
     className,
     ...rest
   } = props;
+  const locale = useLocale();
   const classes = ['nav-row', className].filter(Boolean).join(' ');
   const content = (
     <>
@@ -67,7 +69,9 @@ export function NavRow(props: NavRowLinkProps | NavRowButtonProps) {
           <Count value={count} quiet className="nav-row__count" />
         </>
       ) : null}
-      {attention ? <span className="sr-only">, needs attention</span> : null}
+      {attention ? (
+        <span className="sr-only">{locale.ui(', needs attention')}</span>
+      ) : null}
       {trailing}
     </>
   );

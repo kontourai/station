@@ -1,6 +1,7 @@
 import { INBOX_SCOPE_CURRENT_PROJECT } from '@kontourai/station-contracts/device-settings';
 import { type ReactNode, useId, useRef, useState } from 'react';
 import { useDockSlotDevice } from '../../hooks/useIsMobile';
+import { useLocale } from '../../i18n/LocaleContext';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { Button } from '../Button';
 import { SearchGlyph } from '../icons/Glyph';
@@ -43,6 +44,7 @@ export function MobileInboxTools({
   /** What the list's refresh is doing, shown beside these actions. */
   activity?: ReactNode;
 }) {
+  const locale = useLocale();
   const { viewportWidth } = useDockSlotDevice();
   const rowDetailActions = useChatRowDetailActions();
   const [filters, setFilters] = useState(false);
@@ -95,9 +97,10 @@ export function MobileInboxTools({
       {viewportWidth > 350 && (
         <>
           <Button
+            {...locale.textProps}
             variant="ghost"
             className="app-toolbar__icon-btn mobile-inbox__direct-tool"
-            aria-label="Search chats"
+            aria-label={locale.ui('Search chats')}
             aria-expanded={searchOpen}
             aria-haspopup={searchHasPopup}
             onClick={(event) => onSearch(event.currentTarget)}
@@ -105,9 +108,10 @@ export function MobileInboxTools({
             <SearchGlyph />
           </Button>
           <Button
+            {...locale.textProps}
             variant="ghost"
             className="app-toolbar__icon-btn mobile-inbox__direct-tool"
-            aria-label="Filter chats"
+            aria-label={locale.ui('Filter chats')}
             aria-haspopup="dialog"
             aria-expanded={filters}
             data-filtered={
@@ -123,7 +127,7 @@ export function MobileInboxTools({
         </>
       )}
       <ActionOverflowMenu
-        label="Actions for Chats"
+        label={locale.ui('Actions for Chats')}
         triggerClassName="app-toolbar__icon-btn mobile-inbox__more"
         actions={[
           {
@@ -156,8 +160,8 @@ export function MobileInboxTools({
           panelClassName="composer-popover-panel mobile-inbox-filters"
         >
           <ResponsiveDialogHeader
-            title="Filter chats"
-            closeLabel="Close filters"
+            title={locale.ui('Filter chats')}
+            closeLabel={locale.ui('Close filters')}
             onClose={() => setFilters(false)}
           />
           <div className="mobile-inbox-filters__body">
@@ -192,17 +196,18 @@ export function MobileInboxTools({
               </div>
             </fieldset>
             <fieldset>
-              <legend>Project</legend>
+              <legend {...locale.textProps}>{locale.ui('Project')}</legend>
               <input
                 className="control control--input"
                 type="search"
-                aria-label="Find a project"
-                placeholder="Find a project…"
+                aria-label={locale.ui('Find a project')}
+                placeholder={locale.ui('Find a project…')}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
               <div className="mobile-inbox-filters__choices">
                 <Button
+                  {...locale.textProps}
                   variant="ghost"
                   aria-pressed={project === 'all'}
                   onClick={() => {
@@ -210,11 +215,12 @@ export function MobileInboxTools({
                     setProject('all');
                   }}
                 >
-                  All projects
+                  {locale.ui('All projects')}
                 </Button>
                 {!scope.followPageHidden &&
                   (station === 'all' || station === 'station:local') && (
                     <Button
+                      {...locale.textProps}
                       variant="ghost"
                       aria-pressed={project === INBOX_SCOPE_CURRENT_PROJECT}
                       onClick={() => {
@@ -222,7 +228,7 @@ export function MobileInboxTools({
                         setProject(INBOX_SCOPE_CURRENT_PROJECT);
                       }}
                     >
-                      Follow current project
+                      {locale.ui('Follow current project')}
                     </Button>
                   )}
                 {project.startsWith('project:') &&
@@ -250,7 +256,9 @@ export function MobileInboxTools({
               </div>
             </fieldset>
             <fieldset aria-labelledby={labelId}>
-              <legend id={labelId}>Status</legend>
+              <legend {...locale.textProps} id={labelId}>
+                {locale.ui('Status')}
+              </legend>
               <div className="mobile-inbox-filters__choices">
                 {INBOX_STATUSES.map((value) => (
                   <Button
@@ -266,6 +274,7 @@ export function MobileInboxTools({
             </fieldset>
             <div className="mobile-inbox-filters__footer">
               <Button
+                {...locale.textProps}
                 variant="ghost"
                 onClick={() => {
                   setScopeEdited(true);
@@ -276,10 +285,10 @@ export function MobileInboxTools({
                   setQuery('');
                 }}
               >
-                Reset
+                {locale.ui('Reset')}
               </Button>
-              <Button variant="primary" onClick={apply}>
-                Apply filters
+              <Button {...locale.textProps} variant="primary" onClick={apply}>
+                {locale.ui('Apply filters')}
               </Button>
             </div>
           </div>

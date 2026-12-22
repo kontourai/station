@@ -1,6 +1,7 @@
 import { useSkillsQuery } from '@kontourai/station-sdk';
 import { useState } from 'react';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
+import { useLocale } from '../../i18n/LocaleContext';
 import type { NavigationView } from '../../types';
 import { Button } from '../Button';
 import { hostLabel } from '../host-action/host-action-copy';
@@ -23,6 +24,7 @@ export default function HomeSuggestion({
   onNavigate: (view: NavigationView) => void;
   onSettled: () => void;
 }) {
+  const locale = useLocale();
   if (kind === 'codex-import')
     return <CodexImportOffer onSettled={onSettled} />;
   const onDiscover = () => {
@@ -32,25 +34,28 @@ export default function HomeSuggestion({
   return (
     <HomeCard
       testId="apps-tip"
-      title="Add an app to your sidebar"
+      title={locale.ui('Add an app to your sidebar')}
       icon={<DashboardGlyph />}
       iconTone="accent"
       dismissLabel="Dismiss the apps tip"
       onDismiss={onSettled}
       action={
-        <Button variant="secondary" onClick={onDiscover}>
-          Discover apps
+        <Button {...locale.textProps} variant="secondary" onClick={onDiscover}>
+          {locale.ui('Discover apps')}
         </Button>
       }
     >
-      <p>
-        Each app gives you a dedicated view of your projects, chats or agents.
+      <p {...locale.textProps}>
+        {locale.ui(
+          'Each app gives you a dedicated view of your projects, chats or agents.',
+        )}
       </p>
     </HomeCard>
   );
 }
 
 function CodexImportOffer({ onSettled }: { onSettled: () => void }) {
+  const locale = useLocale();
   const [importing, setImporting] = useState(false);
   const hostName = hostLabel(useDevicePresentation());
   // Read ahead of the dialog, which plans names against what already exists.
@@ -58,16 +63,17 @@ function CodexImportOffer({ onSettled }: { onSettled: () => void }) {
   return (
     <HomeCard
       testId="codex-import-offer"
-      title="Import your Codex prompts as skills"
+      title={locale.ui('Import your Codex prompts as skills')}
       icon={<DocumentGlyph />}
       dismissLabel="Dismiss the Codex prompts offer"
       onDismiss={onSettled}
       action={
         <Button
+          {...locale.textProps}
           onClick={() => setImporting(true)}
           disabled={skills.isLoading || importing}
         >
-          Import…
+          {locale.ui('Import…')}
         </Button>
       }
       below={
@@ -78,7 +84,12 @@ function CodexImportOffer({ onSettled }: { onSettled: () => void }) {
               id: 'codex-prompt-import',
               label: 'the Codex import dialog',
             }}
-            pending={<SkeletonBlock count={1} label="Opening Codex import" />}
+            pending={
+              <SkeletonBlock
+                count={1}
+                label={locale.ui('Opening Codex import')}
+              />
+            }
             componentProps={{
               open: true,
               existingSkillNames: (skills.data ?? []).map(

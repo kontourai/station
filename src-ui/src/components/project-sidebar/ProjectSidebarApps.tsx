@@ -4,6 +4,7 @@ import { boardPath } from '../../app-shell/board-route';
 import { resolveViewFromPath } from '../../app-shell/routing';
 import { useOnline, useOnReconnect } from '../../hooks/useOnline';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { useLocale } from '../../i18n/LocaleContext';
 import { Button } from '../Button';
 import { LazyBoundary } from '../LazyBoundary';
 import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
@@ -49,6 +50,7 @@ export function ProjectSidebarApps({
   activePath,
   onAfterNavigate,
 }: ProjectSidebarAppsProps) {
+  const locale = useLocale();
   const {
     data: boards,
     isPending,
@@ -98,7 +100,7 @@ export function ProjectSidebarApps({
   const library = appsEnabled && libraryTrigger && (
     <LazyBoundary
       load={loadAppsLibrary}
-      pending={<SkeletonBlock label="Opening your apps" />}
+      pending={<SkeletonBlock label={locale.ui('Opening your apps')} />}
       componentProps={{
         returnFocusTarget: libraryTrigger,
         onClose: () => setLibraryTrigger(null),
@@ -114,7 +116,9 @@ export function ProjectSidebarApps({
     <>
       {!hideHeading && (
         <div className="sidebar__section-label sidebar__section-label--boards">
-          <span className="sidebar__section-label-text">Apps</span>
+          <span {...locale.textProps} className="sidebar__section-label-text">
+            {locale.ui('Apps')}
+          </span>
         </div>
       )}
       {/* Discover is how apps are added. The Apps library preview keeps its one
@@ -122,10 +126,11 @@ export function ProjectSidebarApps({
           for a labelled button. */}
       {appsEnabled && !collapsed && (
         <Button
+          {...locale.textProps}
           className="apps-library-entry"
           onClick={(event) => setLibraryTrigger(event.currentTarget)}
         >
-          Your apps
+          {locale.ui('Your apps')}
         </Button>
       )}
       {offlineNothingHeld && boards === undefined && !collapsed && (
@@ -138,7 +143,7 @@ export function ProjectSidebarApps({
           count={1}
           compact
           iconOnly={collapsed}
-          label="Loading apps"
+          label={locale.ui('Loading apps')}
         />
       )}
       {online && failure && visibleRows.length === 0 && (
@@ -154,8 +159,8 @@ export function ProjectSidebarApps({
         Array.isArray(boards) &&
         !failure &&
         visibleRows.length === 0 && (
-          <p className="sidebar__boards-description">
-            Apps you add get their own screen here.
+          <p {...locale.textProps} className="sidebar__boards-description">
+            {locale.ui('Apps you add get their own screen here.')}
           </p>
         )}
 
@@ -168,7 +173,7 @@ export function ProjectSidebarApps({
             <SkeletonList
               count={Math.min(visibleRows.length, 3)}
               iconOnly={collapsed}
-              label="Loading apps"
+              label={locale.ui('Loading apps')}
             />
           }
           componentProps={{
@@ -197,13 +202,14 @@ export function ProjectSidebarApps({
         />
       )}
       <button
+        {...locale.textProps}
         type="button"
         className={`sidebar__project-btn${
           discoverCurrent ? ' sidebar__project-btn--active' : ''
         }`}
         aria-current={discoverCurrent ? 'page' : undefined}
-        aria-label="Discover"
-        title={collapsed ? 'Discover' : undefined}
+        aria-label={locale.ui('Discover')}
+        title={collapsed ? locale.ui('Discover') : undefined}
         onClick={() => {
           navigate(DISCOVER_PATH);
           if (isMobile) onAfterNavigate?.();
@@ -223,7 +229,9 @@ export function ProjectSidebarApps({
             <path d="M12 5v14M5 12h14" />
           </svg>
         </span>
-        <span className="sidebar__project-name">Discover</span>
+        <span {...locale.textProps} className="sidebar__project-name">
+          {locale.ui('Discover')}
+        </span>
       </button>
       {library}
     </>

@@ -31,6 +31,7 @@ import {
   useStartSelection,
 } from '../../hooks/useStartSelection';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { useLocale } from '../../i18n/LocaleContext';
 import {
   dispatchNewChatIntent,
   type FleetRequest,
@@ -222,6 +223,7 @@ export function HomeStartComposer({
     selection?: ReturnType<typeof useNewChatSelectionModel>,
   ) => React.ReactNode;
 }) {
+  const locale = useLocale();
   const { namespace, status } = useAuthorityPersistence();
   const currentStationKey = useHomeAutopilotStation();
   const { setDockState, isDockOpen, activeChat } = useNavigation();
@@ -950,7 +952,7 @@ export function HomeStartComposer({
 
   const firstHeading =
     firstSession && !chooseEngineFirst
-      ? 'Start your first conversation'
+      ? locale.ui('Start your first conversation')
       : undefined;
   const startSurface = (
     <div hidden={composerHidden}>
@@ -960,12 +962,14 @@ export function HomeStartComposer({
         hideLocation={
           Boolean(projectSlug) || (firstSession && !stationChoice.choosable)
         }
-        startLabel={onShapeTask ? 'Create task' : 'Start'}
+        startLabel={onShapeTask ? locale.ui('Create task') : locale.ui('Start')}
         heading={firstHeading}
         headingLevel={firstSession ? 1 : 2}
         hideHeading={chooseEngineFirst || Boolean(projectPrompt)}
         startBlockedReason={
-          chooseEngineFirst ? 'Choose an engine above to start' : undefined
+          chooseEngineFirst
+            ? locale.ui('Choose an engine above to start')
+            : undefined
         }
         startUnavailableReason={worktreeBaseNote}
         workspace={
@@ -1073,13 +1077,18 @@ export function HomeStartComposer({
           {held.length > 0 ? heldAnnouncement : ''}
         </p>
         {held.length > 0 && (
-          <fieldset className="start-composer__held" aria-label="Earlier draft">
+          <fieldset
+            {...locale.textProps}
+            className="start-composer__held"
+            aria-label={locale.ui('Earlier draft')}
+          >
             <p className="start-composer__note">
               Earlier draft: “
               {held[0].length > 60 ? `${held[0].slice(0, 60)}…` : held[0]}”
             </p>
             <div className="start-composer__held-actions">
               <Button
+                {...locale.textProps}
                 variant="secondary"
                 onClick={() => {
                   // A swap, never a loss: the field's text waits in its place.
@@ -1093,9 +1102,10 @@ export function HomeStartComposer({
                   if (next.length === 0) textareaRef.current?.focus();
                 }}
               >
-                Restore your earlier draft
+                {locale.ui('Restore your earlier draft')}
               </Button>
               <Button
+                {...locale.textProps}
                 variant="link"
                 onClick={() => {
                   const next = draftStore.snapshot().slice(1);
@@ -1103,7 +1113,7 @@ export function HomeStartComposer({
                   if (next.length === 0) textareaRef.current?.focus();
                 }}
               >
-                Discard it
+                {locale.ui('Discard it')}
               </Button>
             </div>
           </fieldset>
@@ -1115,20 +1125,26 @@ export function HomeStartComposer({
             <span>{feedback ?? describeReadFailure(setupError)}</span>
             {!feedback && (
               <Button
+                {...locale.textProps}
                 variant="link"
                 // A retry that fails again leaves `setupError` saying so; the
                 // rethrown error's own message is the parser text this
                 // alert exists to hide.
                 onClick={() => void refreshSetup().catch(() => undefined)}
               >
-                Retry
+                {locale.ui('Retry')}
               </Button>
             )}
           </p>
         )}
         {!loading && setupAgent && (
           <React.Suspense
-            fallback={<SkeletonList count={1} label="Loading setup options" />}
+            fallback={
+              <SkeletonList
+                count={1}
+                label={locale.ui('Loading setup options')}
+              />
+            }
           >
             <HomeChatSetupHelper
               agent={setupAgent}

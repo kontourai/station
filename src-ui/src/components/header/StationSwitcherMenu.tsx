@@ -21,6 +21,7 @@ import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClient
 import { useStationProbes } from '../../hooks/useStationProbes';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useThisDeviceAccess } from '../../hooks/useThisDeviceAccess';
+import { useLocale } from '../../i18n/LocaleContext';
 import { copyToClipboard } from '../../lib/clipboard';
 import { type FleetRequest, MANAGE_FLEET_EVENT } from '../../lib/newChatIntent';
 import { readRecentStations } from '../../lib/recentStations';
@@ -169,6 +170,7 @@ function StationMenuSurface({
    */
   deviceAccessLine?: string;
 }) {
+  const locale = useLocale();
   const conditions = useStationConditions();
   const fleet = useSurfaceVisibilityFlags().has(STATION_FLEET_PREVIEW);
   const retryRef = useRef<HTMLButtonElement>(null);
@@ -360,20 +362,22 @@ function StationMenuSurface({
       {activeStatus === 'error' && onRetry && (
         <>
           <button
+            {...locale.textProps}
             ref={retryRef}
             type="button"
             className="menu-row station-switcher__retry"
             onClick={onRetry}
           >
-            Retry
+            {locale.ui('Retry')}
           </button>
           {activeReason && (
             <button
+              {...locale.textProps}
               type="button"
               className="menu-row"
               onClick={() => void copyDiagnostics()}
             >
-              Copy diagnostics
+              {locale.ui('Copy diagnostics')}
             </button>
           )}
         </>
@@ -394,7 +398,8 @@ function StationMenuSurface({
       )}
       {others.length > 0 && (
         <div className="station-switcher__scope">
-          <span>Switch to</span> <span>on this device · {others.length}</span>
+          <span {...locale.textProps}>{locale.ui('Switch to')}</span>{' '}
+          <span>on this device · {others.length}</span>
         </div>
       )}
       {showFilter && (
@@ -402,14 +407,18 @@ function StationMenuSurface({
           ref={filterRef}
           type="search"
           className="station-switcher__filter"
-          placeholder="Find a Station"
-          aria-label="Find a Station"
+          placeholder={locale.ui('Find a Station')}
+          aria-label={locale.ui('Find a Station')}
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
           onKeyDown={onFilterKeyDown}
         />
       )}
-      <div role="menu" aria-label="Choose Station">
+      <div
+        {...locale.textProps}
+        role="menu"
+        aria-label={locale.ui('Choose Station')}
+      >
         {visible.length > 0 && (
           <div role="none" className="station-switcher__profiles">
             {visible.map((connection) => {
@@ -473,7 +482,7 @@ function StationMenuSurface({
           <p role="none" className="station-switcher__more">
             {hidden} more don’t match ·{' '}
             <InlineLink to={SAVED_STATIONS_PATH} onNavigate={onClose}>
-              See all on the Station page
+              {locale.ui('See all on the Station page')}
             </InlineLink>
           </p>
         )}
@@ -495,6 +504,7 @@ function StationMenuSurface({
           )}
           {fleet && (
             <button
+              {...locale.textProps}
               type="button"
               role="menuitem"
               className="menu-row"
@@ -503,10 +513,11 @@ function StationMenuSurface({
                 openFleet();
               }}
             >
-              Manage fleet
+              {locale.ui('Manage fleet')}
             </button>
           )}
           <button
+            {...locale.textProps}
             type="button"
             role="menuitem"
             className="menu-row"
@@ -515,7 +526,7 @@ function StationMenuSurface({
               onManage();
             }}
           >
-            Manage Station
+            {locale.ui('Manage Station')}
           </button>
         </div>
         {onConnectDevice && remoteClientsLimit && (

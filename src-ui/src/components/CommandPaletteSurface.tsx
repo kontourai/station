@@ -6,6 +6,7 @@ import {
   useContext,
   useLayoutEffect,
 } from 'react';
+import { useLocale } from '../i18n/LocaleContext';
 import {
   afterInitialStartup,
   initialStartupIsActive,
@@ -59,6 +60,7 @@ export function CommandPalettePanel({
   children: ReactNode;
 }) {
   const overlay = useContext(PaletteOverlayContext);
+  const locale = useLocale();
   if (!overlay)
     throw new Error('CommandPalettePanel needs CommandPaletteOverlay');
   useLayoutEffect(() => {
@@ -85,7 +87,7 @@ export function CommandPalettePanel({
           ? 'command-palette-overlay command-palette-overlay--sheet responsive-sheet'
           : 'command-palette-overlay'
       }
-      panelAttributes={{ id }}
+      panelAttributes={{ id, ...locale.textProps }}
       panelClassName={[
         'command-palette',
         bounds && 'chat-palette',

@@ -1,0 +1,45 @@
+{
+  "revision": "dc0b60a21378ca05c4d3dd7fe60a87336c803e6e",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the testing guide link and lane ownership. The glyph inventory expands existing static verification without changing which lane qualifies a revision.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the loading and draft branches. The composer translates the selected placeholder with the same draft availability, send gating and focus behavior.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked first-run engine discovery. The pending and retry labels still share the same control and disabled state. The action and discovery policy stay the same.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"The token edit adds a final script font fallback to the default faces. Motion durations and reduced-motion selectors are unchanged.","inputs":["docs/design/motion.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the referenced Gallery assertions and transfer gate. The testing guide updates script coverage in the existing static check without changing those sections.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the default font stacks. The script fallback leaves responsive breakpoints, insets and the text size scale intact.","inputs":["docs/guides/responsive-ui.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The first-run retry button translates the active label after choosing it. Its check action, progress guard and optional setup paths are unchanged.","inputs":["docs/guides/starter-work.md","src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Documented both font sheets and the expanded scan of JSON catalogs from U+0600. Verified that the inventory still distinguishes declared coverage from rendering.","inputs":["docs/guides/testing.md","scripts/ui-glyph-coverage-ratchet.mjs","scripts/lib/ui-glyph-coverage.mjs"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked script fallbacks in Station and kit font stacks. The existing theme roles and override precedence are intact.","inputs":["docs/guides/theming.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"The token change affects only CSS font resolution. It changes no persistence or API contract used by the backend patterns.","inputs":["docs/patterns/backend.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Documented when Station loads the fallback font declarations, what the subset tool needs and how to check newly translated characters.","inputs":["docs/patterns/frontend.md","src-ui/src/tokens.css","scripts/subset-ui-fonts.py","src-ui/src/i18n/fonts.css"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The testing guide still points to the same combined preview journey. The added script coverage check makes no new device or journey qualification claim.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md"]},
+
+    {"path":"docs/user/appearance.md","note":"Confirmed the default font stacks gain fallback faces while interface and code font choices, device scope and custom name validation stay the same.","inputs":["docs/user/appearance.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the retry action and the composer prompt against the first-run instructions. Both labels follow the same pending and ready states.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The language selector loads declarations for native language names. Its options, Appearance location, device default and English fallback remain as described.","inputs":["docs/user/settings.md","src-ui/src/views/settings/LanguageSetting.tsx"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the testing guide references for heavy checks and verification policy. The expanded glyph inventory uses the existing static lane.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Checked the scripts directory guide and its testing link. The glyph command and lane stay the same.","inputs":["scripts/README.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"The testing change covers UI font declarations. The linked server fixture and ownership rules have no changes.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the testing links for UI profiling and visual inspection. Catalog character coverage supplements the existing checks and does not establish visual correctness.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The testing guide retains the same fixture, cleanup and test-effectiveness sections. Its new glyph scope only affects the static inventory.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

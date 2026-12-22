@@ -19,3 +19,7 @@
   cursor: default;
   opacity: 0.48;
 }
+
+.station-history[dir="rtl"] svg {
+  transform: scaleX(-1);
+}

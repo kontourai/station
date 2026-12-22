@@ -128,7 +128,17 @@
 
     "src-ui/src/__tests__/has-invalidation-scope.test.ts",
 
-    "src-ui/src/lib/settled-height.ts"
+    "src-ui/src/lib/settled-height.ts",
+
+    "scripts/ui-messages.ts",
+
+    "scripts/check-ui-messages.ts",
+
+    "src-ui/src/i18n/UiMessages.tsx",
+
+    "scripts/subset-ui-fonts.py",
+
+    "src-ui/src/i18n/fonts.css"
   ],
 
   "checks": [

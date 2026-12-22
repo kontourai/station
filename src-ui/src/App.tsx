@@ -78,6 +78,7 @@ import { useShowSurface } from './contexts/useShowSurface';
 import { PluginWorkLanesHost } from './core/PluginWorkLanesHost';
 import { useDockSlotPlacement } from './hooks/useIsMobile';
 import { useSurfaceVisibility } from './hooks/useSurfaceVisibilityFlags';
+import { useLocale } from './i18n/LocaleContext';
 import { isMainDesktopWindow } from './platform/native/mainWindow';
 import { foldedDockRegion } from './regions/region-model';
 
@@ -184,6 +185,7 @@ function App({
 }: {
   loadServerEvents?: typeof loadServerEventsMount;
 } = {}) {
+  const locale = useLocale();
   const { apiBase: API_BASE } = useApiBase();
   const [isSecondaryWindow] = useState(() => !isMainDesktopWindow());
   // The saved connection's display identity for unavailable-state copy —
@@ -825,6 +827,7 @@ function App({
               `location.hash` across every navigation: a fragment link would
               stick `#station-main` onto every subsequent URL. */}
                 <button
+                  {...locale.textProps}
                   type="button"
                   className="skip-to-content"
                   onClick={() => {
@@ -833,7 +836,7 @@ function App({
                     main?.scrollTo({ top: 0 });
                   }}
                 >
-                  Skip to content
+                  {locale.ui('Skip to content')}
                 </button>
                 {!isPanePopOut && <ProjectSidebar />}
                 <div
@@ -992,12 +995,13 @@ function HomeRouteHostUnavailable({
   host: string;
   address: string;
 }) {
+  const locale = useLocale();
   if (!address.trim()) {
     return (
       <Empty
         variant="prominent"
-        label="Connect to a Station to get started"
-        description="Choose a saved Station or add its address."
+        label={locale.ui('Connect to a Station to get started')}
+        description={locale.ui('Choose a saved Station or add its address.')}
       />
     );
   }
@@ -1011,12 +1015,13 @@ function HomeRouteHostUnavailable({
 }
 
 function HomeRouteError({ onRetry }: { onRetry: () => void }) {
+  const locale = useLocale();
   // The sidebar names what failed ("Couldn't load projects"); Home, the whole
   // pane, says it once and offers the one Retry.
   return (
     <ErrorState
       variant="prominent"
-      title="Couldn't load your workspace"
+      title={locale.ui("Couldn't load your workspace")}
       onRetry={onRetry}
     />
   );

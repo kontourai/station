@@ -7,6 +7,7 @@ import {
   useDeviceSettingsActions,
 } from '../../contexts/DeviceSettingsContext';
 import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClientsRefusal';
+import { useLocale } from '../../i18n/LocaleContext';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
@@ -14,9 +15,10 @@ import { STATION_PATH, stationSectionPath } from '../station/station-sections';
 import { SettingsToggle } from './feature-toggle';
 import { OwnAccessTokensPanel } from './OwnAccessTokensPanel';
 import { SettingsSection } from './SettingsSection';
-import { settingsRow } from './settings-catalog';
+import { localizedSettingsTargetLabel, settingsRow } from './settings-catalog';
 
 export function PairingSection() {
+  const locale = useLocale();
   const profile = usePlatformProfile();
   const { isMobile } = profile;
   const canInviteDevice = hasLocalStationForProfile(profile);
@@ -30,19 +32,20 @@ export function PairingSection() {
     // one: that list is recorded debt (#1704 is shrinking it).
     <SettingsSection
       icon="▦"
-      title="Pairing"
+      title={locale.ui('Pairing')}
       id="section-pairing"
       // #3557: the section's one action, compact on its header line. It
       // carries the catalog row, so a deep link lands on (and focuses) it.
       action={
         canInviteDevice ? undefined : (
           <Button
+            {...locale.textProps}
             id="connect-phone"
             size="sm"
             className="settings__header-action"
             onClick={() => openConnectionsModal({ mode: 'pair-device' })}
           >
-            Connect phone
+            {locale.ui('Connect phone')}
           </Button>
         )
       }
@@ -55,7 +58,7 @@ export function PairingSection() {
         description="Devices with access, people and other Stations are on the Station page."
         control={
           <InlineLink to={STATION_PATH} className="tap-target">
-            Open the Station page
+            {locale.ui('Open the Station page')}
           </InlineLink>
         }
       />
@@ -64,14 +67,14 @@ export function PairingSection() {
         <PageRow
           id="lan-discovery"
           data-catalog-id="lan-discovery"
-          label="Let nearby devices find this Station"
+          label={locale.ui('Let nearby devices find this Station')}
           description="On the Station page, under Devices with access."
           control={
             <InlineLink
               to={stationSectionPath('devices')}
               className="tap-target"
             >
-              Open Devices with access
+              {locale.ui('Open Devices with access')}
             </InlineLink>
           }
         />
@@ -87,12 +90,12 @@ export function PairingSection() {
                 !openLastStationOnLaunch,
               )
             }
-            label={settingsRow('open-last-station').title}
+            label={localizedSettingsTargetLabel('open-last-station', locale)}
             describedBy="open-last-station-description"
           >
             <div>
-              <div className="settings__toggle-name">
-                Open last Station on launch
+              <div {...locale.textProps} className="settings__toggle-name">
+                {locale.ui('Open last Station on launch')}
               </div>
               <div
                 className="settings__toggle-detail"

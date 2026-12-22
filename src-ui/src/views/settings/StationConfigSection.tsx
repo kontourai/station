@@ -1,5 +1,6 @@
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
+import { useLocale } from '../../i18n/LocaleContext';
 /**
  * The registry-driven rows of the Station document, rendered under whichever
  * settings section owns each one.
@@ -247,6 +248,7 @@ export function StationConfigSection({
   telemetryCounts?: SharingCounts;
   onTelemetryDetailedIntent?: (publisher?: 'kontour' | 'operator') => void;
 }) {
+  const locale = useLocale();
   const developerFeatures = useDeveloperFeatures();
   const { developerToolsEnabled: developerTools } = useDeviceSettings();
   const rows = (settingKeys as readonly (keyof AppConfig)[]).map((key) => {
@@ -269,55 +271,58 @@ export function StationConfigSection({
     const overrideValue = overridable
       ? projectOverride.values[overrideKey]
       : undefined;
-    return renderSettingRow({
-      readOnly,
-      definition:
-        key === 'defaultMaxTurns' && config.runtime === 'strands'
+    return renderSettingRow(
+      {
+        readOnly,
+        definition:
+          key === 'defaultMaxTurns' && config.runtime === 'strands'
+            ? {
+                ...definition,
+                description:
+                  'The saved step limit is inactive with this Station configuration.',
+              }
+            : definition,
+        value:
+          overridable && overrideValue !== undefined
+            ? overrideValue
+            : config[key],
+        provenance: provenance?.[key as string],
+        runtimeDefault: hostDerivedDefault(config, key),
+        containerScope,
+        ...(overridable
           ? {
-              ...definition,
-              description:
-                'The saved step limit is inactive with this Station configuration.',
+              projectName: projectOverride.name,
+              projectValue: overrideValue,
+              stationValue: config[key],
+              pending: projectOverride.pending[overrideKey],
+              // Offered only while there is an override left to give back.
+              // `undefined` here means the draft ALREADY resets this key
+              // (or the project never overrode it), and a second click
+              // would write the same `null` twice while the row already
+              // shows the inherited value — a control that reports an
+              // action it has no work to do.
+              ...(overrideValue !== undefined
+                ? {
+                    onResetToInherited: () =>
+                      projectOverride.onReset(overrideKey),
+                  }
+                : {}),
             }
-          : definition,
-      value:
-        overridable && overrideValue !== undefined
-          ? overrideValue
-          : config[key],
-      provenance: provenance?.[key as string],
-      runtimeDefault: hostDerivedDefault(config, key),
-      containerScope,
-      ...(overridable
-        ? {
-            projectName: projectOverride.name,
-            projectValue: overrideValue,
-            stationValue: config[key],
-            pending: projectOverride.pending[overrideKey],
-            // Offered only while there is an override left to give back.
-            // `undefined` here means the draft ALREADY resets this key
-            // (or the project never overrode it), and a second click
-            // would write the same `null` twice while the row already
-            // shows the inherited value — a control that reports an
-            // action it has no work to do.
-            ...(overrideValue !== undefined
-              ? {
-                  onResetToInherited: () =>
-                    projectOverride.onReset(overrideKey),
-                }
-              : {}),
-          }
-        : {}),
-      // `value` is passed through verbatim (never coerced to
-      // `undefined`) — an explicit `null` is the documented "clear this
-      // field" signal at the PUT layer (`sanitizeAppConfigUpdate`), and
-      // for `builtinAgentEngineConnectionId` specifically `null` is a
-      // distinct STORED value ("explicitly Station") from absent
-      // ("re-derived each boot") — coercing it away would silently
-      // change which of those two states a save actually persists.
-      onChange: (value) =>
-        overridable
-          ? projectOverride.onChange(overrideKey, value)
-          : onChange({ ...config, [key]: value } as AppConfig),
-    });
+          : {}),
+        // `value` is passed through verbatim (never coerced to
+        // `undefined`) — an explicit `null` is the documented "clear this
+        // field" signal at the PUT layer (`sanitizeAppConfigUpdate`), and
+        // for `builtinAgentEngineConnectionId` specifically `null` is a
+        // distinct STORED value ("explicitly Station") from absent
+        // ("re-derived each boot") — coercing it away would silently
+        // change which of those two states a save actually persists.
+        onChange: (value) =>
+          overridable
+            ? projectOverride.onChange(overrideKey, value)
+            : onChange({ ...config, [key]: value } as AppConfig),
+      },
+      locale,
+    );
   });
 
   const content =

@@ -15,6 +15,7 @@ import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { useOnline } from '../../hooks/useOnline';
 import { useRowFocusPreservation } from '../../hooks/useRowFocusPreservation';
 import { useSheetGesturesPreview } from '../../hooks/useSheetGesturesPreview';
+import { useLocale } from '../../i18n/LocaleContext';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { Button } from '../Button';
 import { MessageGlyph } from '../icons/Glyph';
@@ -139,6 +140,7 @@ function ChatDockInboxPanelImpl({
   projectIconBySlug,
   workFacts,
 }: ChatDockInboxPanelProps) {
+  const locale = useLocale();
   // One coarse tick for the whole list's relative times, rather than a new
   // `now` on every render of the dock around it.
 
@@ -229,14 +231,14 @@ function ChatDockInboxPanelImpl({
       data-coarse-pointer={coarsePointer || undefined}
       className={`chat-dock-inbox${exiting ? ' chat-dock-inbox--exiting' : ''}`}
       style={chatDockInboxSizeStyle(width)}
-      aria-label="Chats"
+      aria-label={locale.ui('Chats')}
       tabIndex={-1}
     >
       <div className="filter-toolbar chat-dock-inbox__toolbar">
         <Input
           type="search"
-          aria-label="Search chats"
-          placeholder="Search chats"
+          aria-label={locale.ui('Search chats')}
+          placeholder={locale.ui('Search chats')}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
@@ -282,7 +284,10 @@ function ChatDockInboxPanelImpl({
           ))}
         <ReadStatusNote items={items} />
         {!hasAnyItems && sync?.pending && !sync.failed && online ? (
-          <SkeletonList count={3} label="Loading chats and tasks" />
+          <SkeletonList
+            count={3}
+            label={locale.ui('Loading chats and tasks')}
+          />
         ) : !hasAnyItems && (sync?.failed || !online) ? null : !hasAnyItems &&
           query.trim() ? (
           <InboxSearchEmpty query={query} scope={scope} setQuery={setQuery} />
@@ -329,7 +334,7 @@ function ChatDockInboxPanelImpl({
       {controller.notice}
       {width !== undefined && maxWidth !== undefined && !exiting && (
         <ResizeEdge
-          label="Resize chats column"
+          label={locale.ui('Resize chats column')}
           className="chat-dock-inbox__resize"
           edge="end"
           size={width}
@@ -379,6 +384,7 @@ function InboxReadFailure({
   sync: NonNullable<ChatDockInboxPanelProps['sync']>;
   held: boolean;
 }) {
+  const locale = useLocale();
   const recovering = Boolean(sync.refresh?.recovering);
   // A read that has not answered yet (a retry in flight, or a refetch that
   // reset it to pending) is neither the same failure nor a recovery: the
@@ -411,8 +417,14 @@ function InboxReadFailure({
       // narrow list does not wrap the title around two actions.
       description={
         hide && (
-          <Button variant="ghost" tone="link" size="sm" onClick={hide}>
-            Hide until it changes
+          <Button
+            {...locale.textProps}
+            variant="ghost"
+            tone="link"
+            size="sm"
+            onClick={hide}
+          >
+            {locale.ui('Hide until it changes')}
           </Button>
         )
       }

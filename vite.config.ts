@@ -11,6 +11,7 @@ import {
   UI_PROXY_BACKEND_PREFIXES,
   UI_PROXY_EXCLUDED_PREFIXES,
 } from './packages/cli/src/commands/ui-proxy-prefixes';
+import { uiMessages } from './scripts/ui-messages';
 import { managedPolicyHost } from './scripts/vite-managed-host';
 import { offlineShell } from './scripts/vite-offline-shell';
 import { thirdPartyLicenses } from './scripts/vite-third-party-licenses';
@@ -341,6 +342,17 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     plugins: [
+      uiMessages(__dirname),
+      {
+        name: 'station-build-source-maps',
+        apply: 'build',
+        config(config) {
+          // Vite otherwise keeps decoded esbuild maps for every TS/TSX
+          // module through chunk rendering, even on memory-limited iOS CI.
+          if (!config.build?.sourcemap && config.esbuild !== false)
+            return { esbuild: { sourcemap: false } };
+        },
+      },
       // #4519: refuses a non-loopback dev/preview host under the managed
       // policy, whatever layer (CLI `--host` included) set it.
       managedPolicyHost(),

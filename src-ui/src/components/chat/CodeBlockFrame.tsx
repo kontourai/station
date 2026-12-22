@@ -1,4 +1,5 @@
 /** Code-block chrome, imported by the asynchronous markdown renderer. */
+
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   useCallback,
@@ -8,6 +9,7 @@ import {
   useState,
 } from 'react';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useLocale } from '../../i18n/LocaleContext';
 import { copyToClipboard } from '../../lib/clipboard';
 import { triggerHaptic } from '../../platform/native/haptics';
 import { Button } from '../Button';
@@ -24,6 +26,7 @@ export function CodeBlockFrame({
   code: string;
   html: string | null;
 }) {
+  const locale = useLocale();
   const bodyRef = useRef<HTMLDivElement>(null);
   const [repeatActions, setRepeatActions] = useState(false);
   // #4407: long lines wrap on a phone, where a sideways scroll hides most of
@@ -100,12 +103,13 @@ export function CodeBlockFrame({
       {!footer && <span>{lang}</span>}
       {!footer && (
         <Button
+          {...locale.textProps}
           variant="ghost"
           aria-pressed={wrapped}
-          title="Wrap long lines"
+          title={locale.ui('Wrap long lines')}
           onClick={() => setWrapChoice(!wrapped)}
         >
-          Wrap
+          {locale.ui('Wrap')}
         </Button>
       )}
       <Button
@@ -114,18 +118,18 @@ export function CodeBlockFrame({
         title={
           copyState === 'failed'
             ? `${currentDeviceNoun().sentenceStart} refused clipboard access — select the code to copy it manually.`
-            : 'Copy code'
+            : locale.ui('Copy code')
         }
       >
         {copyState === 'copied' ? (
           <>
-            <CheckGlyph /> Copied
+            <CheckGlyph /> {locale.ui('Copied')}
           </>
         ) : copyState === 'failed' ? (
-          "Can't copy"
+          locale.ui("Can't copy")
         ) : (
           <>
-            <CopyGlyph /> Copy
+            <CopyGlyph /> {locale.ui('Copy')}
           </>
         )}
       </Button>
@@ -134,7 +138,7 @@ export function CodeBlockFrame({
   return (
     <div className="code-block-frame" data-wrap={wrapped ? '' : undefined}>
       {actions(false)}
-      <div ref={bodyRef} className="code-block-body">
+      <div ref={bodyRef} className="code-block-body" dir="ltr" translate="no">
         {html ? (
           <div dangerouslySetInnerHTML={{ __html: html }} />
         ) : (

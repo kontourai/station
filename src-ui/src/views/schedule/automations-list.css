@@ -450,7 +450,7 @@
   background: var(--k-panel);
   color: var(--k-text);
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 

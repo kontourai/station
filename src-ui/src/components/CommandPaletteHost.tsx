@@ -12,6 +12,7 @@ import {
 import { KERNEL_RESERVED_SHORTCUTS } from '../contexts/kernelReservedShortcuts';
 import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
+import { useLocale } from '../i18n/LocaleContext';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 import { LazyBoundary } from './LazyBoundary';
@@ -26,6 +27,7 @@ export type PaletteRequest = {
 };
 
 export function CommandPaletteHost() {
+  const locale = useLocale();
   const [request, setRequest] = useState<PaletteRequest | null>();
   const returnFocusRef = useRef<HTMLElement[]>([]);
   const globalFind = useSurfaceVisibilityFlags().has('global-find');
@@ -82,8 +84,8 @@ export function CommandPaletteHost() {
   if (request === undefined) return null;
   const frame = (children: ReactNode) => (
     <Dialog
-      title="Search or run a command"
-      closeLabel="Close search"
+      title={locale.ui('Search or run a command')}
+      closeLabel={locale.ui('Close search')}
       historyMode="none"
       onClose={close}
     >
@@ -95,14 +97,19 @@ export function CommandPaletteHost() {
       load={loadCommandPalette}
       componentProps={{ request, onClose: close }}
       pending={
-        request && frame(<SkeletonBlock count={1} label="Opening search" />)
+        request &&
+        frame(<SkeletonBlock count={1} label={locale.ui('Opening search')} />)
       }
       unavailable={(retry) =>
         request &&
         frame(
           <ErrorState
-            title="Couldn't load search"
-            action={<Button onClick={retry}>Retry</Button>}
+            title={locale.ui("Couldn't load search")}
+            action={
+              <Button {...locale.textProps} onClick={retry}>
+                {locale.ui('Retry')}
+              </Button>
+            }
           />,
         )
       }

@@ -7,6 +7,7 @@ import { InfoTip } from '../../components/InfoTip';
 import { InlineLink } from '../../components/InlineLink';
 import { PageSection } from '../../components/PageSection';
 import type { AgentData } from '../../contexts/AgentsContext';
+import { useUiMessages } from '../../i18n/UiMessages';
 
 export interface PermissionException {
   id: string;
@@ -30,6 +31,7 @@ export function PermissionExceptions({
   connectedEngines: ReadonlySet<string>;
   readOnly?: boolean;
 }) {
+  const text = useUiMessages();
   const [target, setTarget] = useState('');
   return (
     <PageSection
@@ -102,12 +104,14 @@ export function PermissionExceptions({
           <tbody>
             {exceptions.map(({ id, level, name, mode, editor, to }) => (
               <tr key={`${level}:${id}`}>
-                <td>{level}</td>
-                <td>{name}</td>
-                <td>{mode}</td>
+                <td>{text(level)}</td>
                 <td>
-                  <InlineLink to={to} label={`${editor} for ${name}`}>
-                    {editor}
+                  <bdi>{name}</bdi>
+                </td>
+                <td>{text(mode)}</td>
+                <td>
+                  <InlineLink to={to} label={`${text(editor)} for ${name}`}>
+                    {text(editor)}
                   </InlineLink>
                 </td>
               </tr>

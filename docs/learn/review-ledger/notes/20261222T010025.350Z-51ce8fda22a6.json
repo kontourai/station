@@ -1,0 +1,7 @@
+{
+  "revision": "81229cadfacf7984c33da5a8c118167aeabe1d64",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the page-level pull gesture and the single-item Continue case after moving the card to its own module. Home owns the drag and the card retains refresh status and its explicit action. Nested lists do not add another gesture.","inputs":["docs/user/getting-started.md","src-ui/src/components/home/HomeContinueCard.tsx"]}
+  ]
+}

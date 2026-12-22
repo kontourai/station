@@ -133,6 +133,25 @@ describe('the active Station’s name (#5413 station-16.1)', () => {
     expect(screen.getByTestId('label-remote').textContent).toBe('Build Box');
   });
 
+  it('follows status writes and removal without fetching a Station name', async () => {
+    const cache = new QueryClient();
+    const key = ['system-status', SAVED.remote.url];
+    render(
+      <QueryClientProvider client={cache}>
+        <Probe />
+      </QueryClientProvider>,
+    );
+    expect(cache.getQueryCache().getAll()).toHaveLength(0);
+    cache.setQueryData(key, {
+      devicePresentation: { stationName: 'Workshop' },
+    });
+    await screen.findByText('Workshop');
+    cache.removeQueries({ queryKey: key });
+    await screen.findByText('Build Box', {
+      selector: '[data-testid="active"]',
+    });
+  });
+
   it('reads this browser’s own label for the entry until the Station has answered', () => {
     state.active = 'remote';
     const unanswered = new QueryClient();

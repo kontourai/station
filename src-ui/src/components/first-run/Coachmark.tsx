@@ -12,6 +12,7 @@
  */
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useLocale } from '../../i18n/LocaleContext';
 import { Button } from '../Button';
 import { ArrowLeftGlyph } from '../icons/Glyph';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
@@ -74,6 +75,7 @@ export function Coachmark({
   onSkip,
   isLastStep,
 }: CoachmarkProps) {
+  const locale = useLocale();
   const titleId = useId();
   const bodyId = useId();
   const cardRef = useRef<HTMLDivElement>(null);
@@ -257,7 +259,7 @@ export function Coachmark({
           </Button>
         )}
         <Button variant="primary" onClick={onNext}>
-          {isLastStep ? 'Done' : 'Next'}
+          {isLastStep ? locale.ui('Done') : locale.ui('Next')}
         </Button>
       </div>
     </ResponsiveDialogSurface>

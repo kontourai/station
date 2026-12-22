@@ -23,6 +23,7 @@ import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { SkeletonBlock } from '../../components/state';
 import { OutcomeChip } from '../../components/WriteOutcome';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
+import { useUiMessages } from '../../i18n/UiMessages';
 import {
   readDocumentImportRecovery,
   readLegacyDocumentImportRecovery,
@@ -142,6 +143,7 @@ export function ProjectDocumentImport({
   permissionPending?: boolean;
   sourcesAvailable?: boolean;
 }) {
+  const text = useUiMessages();
   const choiceId = useId();
   const [pointers, setPointers] = useState(() =>
     retainedPointers(authority, projectId),
@@ -445,9 +447,8 @@ export function ProjectDocumentImport({
             </>
           )}
           <p>
-            Keep import ID <code>{saved.requestId}</code> for recovery. Set
-            aside clears the reminder from {currentDeviceNoun().noun} and leaves
-            originals and records on Station.
+            Keep import ID <code>{saved.requestId}</code>{' '}
+            {text`for recovery. Set aside clears the reminder from ${text(currentDeviceNoun().noun)} and leaves originals and records on Station.`}
           </p>
           <ActionRow
             className="project-sources__import-actions"
@@ -459,7 +460,7 @@ export function ProjectDocumentImport({
                 ? [
                     {
                       key: 'retry',
-                      label: 'Review uncertain retry',
+                      label: text('Review uncertain retry'),
                       disabled: busy || receipt.isFetching,
                       onSelect: () => setRetryRequestId(saved.requestId),
                     },
@@ -467,7 +468,7 @@ export function ProjectDocumentImport({
                 : []),
               {
                 key: 'aside',
-                label: 'Set aside',
+                label: text('Set aside'),
                 disabled: busy,
                 onSelect: setAside,
               },

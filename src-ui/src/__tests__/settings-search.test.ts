@@ -3,6 +3,7 @@ import { APP_SETTINGS_REGISTRY } from '@kontourai/station-contracts/settings-reg
 import { describe, expect, test } from 'vitest';
 import { buildSettingsCommands } from '../components/command-palette-settings';
 import { rankCommands } from '../components/command-palette-utils';
+import es from '../i18n/catalog.es';
 import { pseudoLocalize } from '../i18n/pseudo';
 import {
   matchingSettingsRows,
@@ -124,6 +125,15 @@ describe('settings catalog search', () => {
       isMobile: false,
       isDesktop: false,
     });
+    expect(
+      desktop.find(({ id }) => id === 'settings:experimental-language'),
+    ).toMatchObject({
+      view: 'appearance',
+      highlight: 'experimental-language',
+    });
+    expect(matchingSettingsRows('العربية').map(({ id }) => id)).toContain(
+      'experimental-language',
+    );
     const hiddenIds = [
       'experimental-account',
       'experimental-flow',
@@ -220,6 +230,39 @@ describe('settings catalog search', () => {
     ).toEqual(expect.objectContaining({ scope: 'mixed' }));
   });
 
+  test('localized Settings search and palette keep English lookups and stable destinations', () => {
+    const locale = { locale: 'es-MX', translation: es };
+    expect(
+      matchingSettingsRows('Taman\u0303o del texto', { locale }).map(
+        (row) => row.id,
+      ),
+    ).toEqual(['text-size']);
+    expect(
+      matchingSettingsRows('Text size', { locale }).some(
+        (row) => row.id === 'text-size',
+      ),
+    ).toBe(true);
+    expect(
+      matchingSettingsRows('Vista previa del idioma', { locale }).map(
+        (row) => row.id,
+      ),
+    ).toEqual(['experimental-language']);
+    const commands = buildSettingsCommands(
+      { isMobile: false, isDesktop: false },
+      locale,
+      () => undefined,
+      () => undefined,
+    );
+    for (const query of ['Tamaño del texto', 'Text size']) {
+      expect(rankCommands(query, commands)).toContainEqual(
+        expect.objectContaining({
+          id: 'settings:text-size',
+          label: 'Ajustes: Tamaño del texto',
+        }),
+      );
+    }
+  });
+
   test('retains English title search terms when palette labels are pseudo-localized', () => {
     const commands = buildSettingsCommands(
       {
@@ -232,7 +275,7 @@ describe('settings catalog search', () => {
         chatWorkspaceEnabled: true,
         projectSharingSettingEnabled: true,
       },
-      'en-XA',
+      { locale: 'en-XA' },
       () => undefined,
       () => undefined,
     );

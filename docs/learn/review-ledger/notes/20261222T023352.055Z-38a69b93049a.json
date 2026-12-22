@@ -1,0 +1,19 @@
+{
+  "revision": "508809d08861f823609f581305bdde001b8d9a78",
+
+  "notes": [
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Compared the existing Station and new local host choices with DesktopSetup. The visible labels, accessible names and descriptions still identify the same actions and preserve the connection and install callbacks.","inputs":["docs/decisions/desktop-host-lifecycle.md","src-ui/src/components/first-run/DesktopSetup.tsx"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked iOS reconciliation against the classifier. The Vite message transform joins post-merge tooling. The native path selection, dependency review and reconciliation rules retain their existing owners.","inputs":["docs/guides/dependency-security.md","scripts/classify-ci-change.mjs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Verified the desktop-only setup wording and the first-run install action. Using the standard UI transform for the labels leaves the host and packaging paths intact.","inputs":["docs/guides/desktop-build.md","src-ui/src/components/first-run/DesktopSetup.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the separate local setup and language device choices. Translating setup button text through the UI transform keeps the preview switch and defaults intact.","inputs":["docs/guides/feature-previews.md","src-ui/src/components/first-run/DesktopSetup.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Verified that the browser import still resolves through Vite and the compiled DesktopSetup emits message lookups for both accessible and visible labels and both detail sentences.","inputs":["docs/patterns/frontend.md","scripts/ui-messages.ts"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"The iOS classifier now covers the message transform with the other generic build scripts. The classifier still checks the complete range and does not change the receipt or its subject.","inputs":["docs/reference/verification-receipts.md","scripts/classify-ci-change.mjs"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked first-run instructions against both local setup actions. The button labels retain the reviewed desktop wording, with the same local service and download descriptions.","inputs":["docs/user/getting-started.md","src-ui/src/components/first-run/DesktopSetup.tsx"]}
+  ]
+}

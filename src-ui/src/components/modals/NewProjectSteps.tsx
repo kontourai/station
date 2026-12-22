@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLocale } from '../../i18n/LocaleContext';
 import { glyph } from '../icons/Glyph';
 import { StatusSpinner } from '../StatusChip';
 import { ErrorState } from '../state';
@@ -75,13 +76,17 @@ export function NewProjectSteps({
   startedAt?: string;
   includesClone?: boolean;
 }) {
+  const locale = useLocale();
   const current = steps.findIndex(({ key }) => key === step);
   return (
     <>
       <span className="sr-only" role="status">
         {steps[current]?.label}. {setupStepStatusLabel(state)}.
       </span>
-      <ol className="new-project-steps" aria-label="Project setup steps">
+      <ol
+        className="new-project-steps"
+        aria-label={locale.ui('Project setup steps')}
+      >
         {steps.map(({ key, label }, index) => {
           if (!includesClone && key !== 'create') return null;
           const status =

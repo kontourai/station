@@ -3,7 +3,7 @@ import {
   useConnections,
 } from '@kontourai/station-connect';
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
 import { PageRow } from '../../components/PageRow';
@@ -11,6 +11,7 @@ import { ErrorState } from '../../components/state/ErrorState';
 import { Toggle } from '../../components/Toggle';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
+import { useUiMessages } from '../../i18n/UiMessages';
 import {
   configureOfflineReading,
   offlineReadingBinding,
@@ -31,6 +32,7 @@ export function OfflineReadingSection() {
 }
 
 function VerifiedOfflineReadingSection({ namespace }: { namespace: string }) {
+  const text = useUiMessages();
   const scope = useHostRequestAuthorityScope();
   const { captureCredentialEvidence } = useConnections();
   const evidence = captureCredentialEvidence();
@@ -47,7 +49,7 @@ function VerifiedOfflineReadingSection({ namespace }: { namespace: string }) {
     rows: { threadId: string; conversationId?: string }[];
   }>({
     queryKey: ['offline-session-index'],
-    enabled: false,
+    queryFn: skipToken,
   });
   const saved = useQuery({
     queryKey: ['offline-reading', namespace],
@@ -80,13 +82,7 @@ function VerifiedOfflineReadingSection({ namespace }: { namespace: string }) {
     <div className="content-stack">
       <PageRow
         title={<h3>Offline reading on this device</h3>}
-        description={
-          <>
-            Anyone using {currentDeviceNoun().noun} can read unencrypted chat
-            text and pasted secrets for 24 hours. Turning this off clears
-            copies.
-          </>
-        }
+        description={text`Anyone using ${text(currentDeviceNoun().noun)} can read unencrypted chat text and pasted secrets for 24 hours. Turning this off clears copies.`}
         control={
           <Toggle
             label="Save offline reading copies"

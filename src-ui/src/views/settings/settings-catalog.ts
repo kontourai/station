@@ -1,7 +1,7 @@
 import { DEVICE_SETTINGS_REGISTRY } from '@kontourai/station-contracts/device-settings';
 import { APP_SETTINGS_REGISTRY } from '@kontourai/station-contracts/settings-registry';
-import type { IntlLocale } from '../../i18n/formatters';
-import { interpolate } from '../../i18n/LocaleContext';
+import { interpolate, type LocaleContextValue } from '../../i18n/LocaleContext';
+import { isRightToLeft } from '../../i18n/language';
 import { pseudoLocalize } from '../../i18n/pseudo';
 
 export type SettingsSectionId =
@@ -1103,6 +1103,22 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['confirm', 'confirmation', 'delete', 'undo', 'destructive'],
     configKeys: ['confirmConversationDelete'],
   },
+  {
+    id: 'experimental-language',
+    title: 'Language preview',
+    section: 'appearance',
+    keywords: [
+      'locale',
+      'translation',
+      'idioma',
+      'español',
+      '日本語',
+      '言語',
+      'العربية',
+      'اللغة',
+    ],
+    configKeys: ['experimentalLanguage'],
+  },
   // Theme and accent keep their recorded deep links. Only keys written
   // by each row belong in configKeys. Other Appearance choices are searchable.
   {
@@ -1304,7 +1320,36 @@ const SETTINGS_CATALOG_SOURCE = [
 
 export type SettingsCatalogId = (typeof SETTINGS_CATALOG_SOURCE)[number]['id'];
 
+type SettingsLocale = Pick<LocaleContextValue, 'locale' | 'translation'>;
+
 const SETTINGS_MESSAGES = {
+  openPage: 'Open {page}',
+  chooseAccent: 'Choose accent',
+  reset: 'Reset',
+  resetTextSize: 'Reset text size',
+  accountLabel: 'Account',
+  deviceLabel: 'This device',
+  accountHint: 'Saved to your account on this Station.',
+  deviceHint: 'Saved only on this device.',
+  stationHint: 'Saved on the connected Station.',
+  themeHelp: 'Choose colors, fonts and density in Appearance.',
+  sizeHelp: 'Scales text across Station.',
+  hapticHelp:
+    'Vibrate while replies stream and when you copy, pair, or confirm a destructive action.',
+  terminalHelp:
+    'Keep a text copy of each terminal for screen readers and announce new output.',
+  accentHelp: 'Set the color of buttons, links and focus outlines.',
+  languageDescription:
+    'Choose a language for this device. Some text may still appear in English.',
+  deviceLanguages: 'Use device languages',
+  sections: 'Settings sections',
+  section: 'Settings section',
+  allSections: 'All sections',
+  overview: 'Overview',
+  search: 'Search settings…',
+  filter: 'Filter settings',
+  clear: 'Clear search',
+  noMatches: 'No settings match “{query}”.',
   paletteTitle: 'Settings: {target}',
   paletteGroup: 'Settings',
   scopeStation: 'Saved to this Station.',
@@ -1332,23 +1377,24 @@ export type SettingsMessageKey = keyof typeof SETTINGS_MESSAGES;
 /** Lazy settings-local locale formatter; substitutions retain their own text. */
 export function formatSettingsMessage(
   key: SettingsMessageKey,
-  locale: IntlLocale,
+  { locale, translation }: SettingsLocale,
   values?: Record<string, string | number>,
 ): string {
-  const template = SETTINGS_MESSAGES[key];
+  const template = translation?.settings[key] ?? SETTINGS_MESSAGES[key];
   return interpolate(
     import.meta.env.DEV && locale === 'en-XA'
       ? pseudoLocalize(template)
       : template,
     values,
+    isRightToLeft(locale),
   );
 }
 
 export function localizedSettingsTargetLabel(
   id: SettingsCatalogId,
-  locale: IntlLocale,
+  { locale, translation }: SettingsLocale,
 ): string {
-  const title = CATALOG_BY_ID.get(id)?.title;
+  const title = translation?.targets[id] ?? CATALOG_BY_ID.get(id)?.title;
   if (!title) throw new Error(`Unknown Settings target: ${id}`);
   return import.meta.env.DEV && locale === 'en-XA'
     ? pseudoLocalize(title)
@@ -1512,7 +1558,7 @@ export function unavailableSettingsPlatform(
 export function settingsPlatformMessage(
   id: string,
   platform: 'mobile' | 'desktop',
-  locale: IntlLocale,
+  locale: SettingsLocale,
 ) {
   return formatSettingsMessage(
     platform === 'desktop'
@@ -1547,7 +1593,7 @@ function registryDefinitionsFor(entry: SettingsCatalogEntry) {
     .filter((definition) => definition !== undefined);
 }
 
-export function settingsRow(id: string) {
+export function settingsRow<Id extends string>(id: Id) {
   const entry = CATALOG_BY_ID.get(id);
   return {
     id,
@@ -1591,6 +1637,7 @@ export function matchingSettingsRows(
    * server will refuse to populate.
    */
   options: {
+    locale?: SettingsLocale;
     isOperator?: boolean;
     developerToolsEnabled?: boolean;
     experimentalTrustEnabled?: boolean;
@@ -1598,8 +1645,8 @@ export function matchingSettingsRows(
     chatWorkspaceEnabled?: boolean;
     projectSharingSettingEnabled?: boolean;
   } = {},
-): readonly SettingsCatalogEntry[] {
-  const needle = query.trim().toLowerCase();
+): SettingsCatalogWithScope {
+  const needle = query.trim().normalize('NFKC').toLowerCase();
   if (!needle) return [];
   return SETTINGS_CATALOG.filter((entry) => {
     if (
@@ -1639,6 +1686,7 @@ export function matchingSettingsRows(
     ]);
     return [
       entry.title,
+      options.locale?.translation?.targets[entry.id],
       entry.help,
       ...(entry.keywords ?? []),
       ...(entry.searchKeywords ?? []),
@@ -1647,6 +1695,7 @@ export function matchingSettingsRows(
       ...registryText,
     ]
       .join(' ')
+      .normalize('NFKC')
       .toLowerCase()
       .includes(needle);
   });

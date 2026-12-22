@@ -10,6 +10,7 @@ import {
 } from '../../contexts/DeviceSettingsContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useProjectNames } from '../../hooks/useProjectNames';
+import { useLocale } from '../../i18n/LocaleContext';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFactsById } from '../../views/home/work-facts';
 import { workStatus } from '../../views/home/work-status';
@@ -36,10 +37,11 @@ export function InboxPullRequestFilter({
   value: PullRequestFilter;
   onChange: (value: PullRequestFilter) => void;
 }) {
+  const locale = useLocale();
   return (
     <select
       className={className ? `choice-trigger ${className}` : 'choice-trigger'}
-      aria-label="Pull request status"
+      aria-label={locale.ui('Pull request status')}
       value={value}
       onChange={(event) => {
         const option = pullRequestFilters.find(
@@ -218,15 +220,18 @@ export function InboxScopeFilter({
    */
   inline?: boolean;
 }) {
+  const locale = useLocale();
   return (
     <div
       className={`chat-dock-inbox__scope${inline ? ' chat-dock-inbox__scope--inline' : ''}`}
     >
       <label>
-        <span className={inline ? 'sr-only' : undefined}>Show work</span>
+        <span {...locale.textProps} className={inline ? 'sr-only' : undefined}>
+          {locale.ui('Show work')}
+        </span>
         <select
           className="choice-trigger"
-          aria-label="Scope for Chats"
+          aria-label={locale.ui('Scope for Chats')}
           value={scope.value}
           onChange={(event) => scope.onChange(event.target.value)}
         >

@@ -1,4 +1,5 @@
 import type React from 'react';
+import { useLocale } from '../../i18n/LocaleContext';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 
 /**
@@ -54,10 +55,11 @@ export function ChatDockHeaderMoreMenu(props: {
   /** Live state behind the rows with no count on the trigger; see `ActionOverflowMenu`. */
   status?: string;
 }) {
+  const locale = useLocale();
   return (
     <ActionOverflowMenu
       {...props}
-      label="More dock actions"
+      label={locale.ui('More dock actions')}
       // A lone working chat stays behind the trigger: the trigger is what
       // carries the "N working" count, and an inline row would drop it.
       inlineSingle={

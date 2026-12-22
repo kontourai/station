@@ -9,6 +9,7 @@ import { useNewProjectClone } from '../../hooks/useNewProjectClone';
 import type { NewProjectSource } from '../../hooks/useNewProjectDraft';
 import { useNewProjectFormSubmit } from '../../hooks/useNewProjectFormSubmit';
 import type { useNewProjectModalState } from '../../hooks/useNewProjectModalState';
+import { useLocale } from '../../i18n/LocaleContext';
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { Button } from '../Button';
@@ -46,6 +47,7 @@ function NewProjectModalHeader({
   subtitle?: string;
   onClose?: () => void;
 }) {
+  const locale = useLocale();
   return (
     <div className="new-project-modal__header">
       <div>
@@ -57,7 +59,7 @@ function NewProjectModalHeader({
       {onClose && (
         <ResponsiveDialogCloseButton
           onClick={onClose}
-          label="Close new project"
+          label={locale.ui('Close new project')}
         />
       )}
     </div>
@@ -107,14 +109,6 @@ function NewProjectIdentityInput({
   );
 }
 
-/** Which of the source's own settings More options holds, for its summary. */
-function optionsSummary(source: NewProjectSource, stationName: string) {
-  const runsOn = `runs on ${stationName}`;
-  return source === 'clone'
-    ? `branch, subfolder, description, ${runsOn}`
-    : `description, ${runsOn}`;
-}
-
 function NewProjectMoreOptions({
   state,
   clone,
@@ -124,27 +118,40 @@ function NewProjectMoreOptions({
   clone: Clone | null;
   stationName: string;
 }) {
+  const locale = useLocale();
   const { draft } = state;
   return (
     <details className="new-project-modal__options">
       <summary>
-        <span className="new-project-modal__options-label">More options</span>
+        <span
+          {...locale.textProps}
+          className="new-project-modal__options-label"
+        >
+          {locale.ui('More options')}
+        </span>
         <span className="new-project-modal__options-hint">
           {' · '}
-          {optionsSummary(draft.source, stationName)}
+          {draft.source === 'clone'
+            ? locale.message('project.cloneOptions', { station: stationName })
+            : locale.message('project.options', { station: stationName })}
         </span>
       </summary>
       {draft.source === 'clone' && clone && (
         <>
           <div className="editor-field">
             <label className="editor-label" htmlFor="new-project-clone-ref">
-              Branch or tag <span className="editor-hint">optional</span>
+              Branch or tag{' '}
+              <span {...locale.textProps} className="editor-hint">
+                {locale.ui('optional')}
+              </span>
             </label>
             <input
               id="new-project-clone-ref"
               className="editor-input"
               value={draft.cloneRef}
-              placeholder="Remote default branch"
+              dir="ltr"
+              translate="no"
+              placeholder={locale.ui('Remote default branch')}
               onChange={(event) =>
                 clone.changeSource({ ref: event.target.value })
               }
@@ -155,12 +162,17 @@ function NewProjectMoreOptions({
               className="editor-label"
               htmlFor="new-project-clone-subfolder"
             >
-              Subfolder <span className="editor-hint">optional</span>
+              Subfolder{' '}
+              <span {...locale.textProps} className="editor-hint">
+                {locale.ui('optional')}
+              </span>
             </label>
             <input
               id="new-project-clone-subfolder"
               className="editor-input"
               value={draft.cloneSubdirectory}
+              dir="ltr"
+              translate="no"
               placeholder="packages/my-app"
               onChange={(event) =>
                 clone.changeSource({ subdirectory: event.target.value })
@@ -175,7 +187,7 @@ function NewProjectMoreOptions({
       />
       <NewProjectEnvironmentPicker
         id="new-project-default-environment"
-        label="Runs on"
+        label={locale.ui('Runs on')}
         value={draft.defaultEnvironment}
         onChange={draft.setDefaultEnvironment}
       />
@@ -183,11 +195,11 @@ function NewProjectMoreOptions({
   );
 }
 
-const NAME_HINTS: Record<NewProjectSource, string> = {
+const NAME_HINTS = {
   empty: 'Pick an icon from the badge. You can rename the project any time.',
   folder: 'Taken from the folder name until you edit it.',
   clone: 'Taken from the repository name until you edit it.',
-};
+} as const satisfies Record<NewProjectSource, string>;
 
 function moveTo(
   state: NewProjectModalState,
@@ -229,7 +241,10 @@ function NewProjectDetails({
   // A phone shrinks the choices to icon tiles once the person has chosen one.
   const [picked, setPicked] = useState(false);
   const source = draft.source;
-  const hint = draft.nameTouched ? NAME_HINTS.empty : NAME_HINTS[source];
+  const locale = useLocale();
+  const hint = locale.ui(
+    draft.nameTouched ? NAME_HINTS.empty : NAME_HINTS[source],
+  );
   const identity = (
     <NewProjectIdentityInput state={state} inputRef={nameRef} hint={hint} />
   );
@@ -314,6 +329,7 @@ function NewProjectForm({
   selectForDraft: boolean;
   offerFolder: boolean;
 }) {
+  const locale = useLocale();
   const { canSubmit, submit, sourceError } = formSubmit;
   const { draft, submission } = state;
   const stationName = useActiveStationName() ?? 'the connected Station';
@@ -331,10 +347,10 @@ function NewProjectForm({
         ? 'Nothing was created. Fix the address and try again.'
         : "Station couldn't confirm whether the clone started. Try again to check."
       : draft.source === 'folder'
-        ? 'Station works in this folder. Nothing is moved or copied.'
+        ? locale.ui('Station works in this folder. Nothing is moved or copied.')
         : selectForDraft
           ? ''
-          : 'Opens ready to chat, with a Tasks board');
+          : locale.ui('Opens ready to chat, with a Tasks board'));
 
   return (
     <form
@@ -384,8 +400,8 @@ function NewProjectForm({
           </p>
         )}
         {!submission.submitting && (
-          <Button variant="secondary" onClick={onClose}>
-            Cancel
+          <Button {...locale.textProps} variant="secondary" onClick={onClose}>
+            {locale.ui('Cancel')}
           </Button>
         )}
         <Button
@@ -398,7 +414,9 @@ function NewProjectForm({
             needsUrl
           }
         >
-          {clone?.failure ? 'Try again' : 'Create project'}
+          {clone?.failure
+            ? locale.ui('Try again')
+            : locale.ui('Create project')}
         </Button>
       </ResponsiveSurfaceActions>
     </form>
@@ -429,6 +447,7 @@ function NewProjectFrame({
   clone: Clone | null;
   scope: Scope | null;
 }) {
+  const locale = useLocale();
   const nameRef = useRef<HTMLInputElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
   const isSheet = useIsMobile();
@@ -460,10 +479,10 @@ function NewProjectFrame({
   const title = showRecovery
     ? recoveredName
       ? `Finish setting up ${recoveredName}`
-      : 'Finish setup'
+      : locale.ui('Finish setup')
     : showLiveSteps
       ? `Creating ${draft.resolvedName}`
-      : 'New project';
+      : locale.ui('New project');
   const source = showLiveSteps ? record?.canonicalRemote : undefined;
   const readFailed =
     submission.recovery.corrupt ||
@@ -485,8 +504,12 @@ function NewProjectFrame({
   }
 
   const chooseFolder = offerFolder && (
-    <Button variant="ghost" onClick={chooseExistingFolder}>
-      Use a folder instead
+    <Button
+      {...locale.textProps}
+      variant="ghost"
+      onClick={chooseExistingFolder}
+    >
+      {locale.ui('Use a folder instead')}
     </Button>
   );
 
@@ -504,27 +527,35 @@ function NewProjectFrame({
         record?.phase !== 'ready' &&
         (clone.cloning || (cloneRecovery && record?.phase === 'acquiring')) && (
           <Button
+            {...locale.textProps}
             variant="secondary"
             pending={clone.stopRequested}
             pendingLabel="Stopping…"
             onClick={clone.cancel}
           >
-            Cancel clone
+            {locale.ui('Cancel clone')}
           </Button>
         )}
     </>
   );
   const tryAgain = (
-    <Button variant="primary" onClick={clone?.create}>
-      Try again
+    <Button {...locale.textProps} variant="primary" onClick={clone?.create}>
+      {locale.ui('Try again')}
     </Button>
   );
   const setAsideAction = (
     <div className="new-project-modal__set-aside">
-      <Button variant="ghost" tone="link" onClick={setAside}>
-        Set this aside
+      <Button
+        {...locale.textProps}
+        variant="ghost"
+        tone="link"
+        onClick={setAside}
+      >
+        {locale.ui('Set this aside')}
       </Button>
-      <p>Anything already created is kept.</p>
+      <p {...locale.textProps}>
+        {locale.ui('Anything already created is kept.')}
+      </p>
     </div>
   );
   const canFinish = !readFailed && !submission.recoveryBusy && !unavailable;
@@ -537,8 +568,8 @@ function NewProjectFrame({
       }}
     >
       {submission.hasCreatedProject && historyMode === 'entry'
-        ? 'Select project'
-        : 'Finish setup'}
+        ? locale.ui('Select project')
+        : locale.ui('Finish setup')}
     </Button>
   );
   const recoveryAlternative = canFinish && (
@@ -546,10 +577,11 @@ function NewProjectFrame({
       {cloneRecovery && record?.phase === 'failed' && chooseFolder}
       {submission.hasCreatedProject && historyMode !== 'entry' && (
         <Button
+          {...locale.textProps}
           variant="secondary"
           onClick={() => void formSubmit.submit(NO_EVENT)}
         >
-          Open project anyway
+          {locale.ui('Open project anyway')}
         </Button>
       )}
     </>
@@ -566,6 +598,7 @@ function NewProjectFrame({
       initialFocusPolicy="desktop"
       ariaLabelledBy="new-project-modal-title"
       overlayClassName="new-project-modal__overlay"
+      panelAttributes={{ ...locale.textProps }}
       panelClassName="new-project-modal"
     >
       <NewProjectModalHeader
@@ -575,7 +608,9 @@ function NewProjectFrame({
             ? `from ${source}`
             : showRecovery || showLiveSteps
               ? undefined
-              : 'A project keeps the chats, tasks and files for one piece of work together.'
+              : locale.ui(
+                  'A project keeps the chats, tasks and files for one piece of work together.',
+                )
         }
         onClose={running ? undefined : onClose}
       />
@@ -609,10 +644,10 @@ function NewProjectFrame({
               <ErrorState
                 variant="compact"
                 mark="glyph"
-                title="Couldn't read the saved setup."
+                title={locale.ui("Couldn't read the saved setup.")}
               />
             ) : submission.recoveryBusy || (cloneRecovery && !record) ? (
-              <SkeletonBlock label="Checking saved setup" />
+              <SkeletonBlock label={locale.ui('Checking saved setup')} />
             ) : cloneRecovery && steps ? (
               <NewProjectSteps {...steps} />
             ) : (

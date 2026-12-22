@@ -1,3 +1,4 @@
+import { useLocale } from '../../i18n/LocaleContext';
 import {
   requestReportProblem,
   requestTroubleshoot,
@@ -31,12 +32,15 @@ export function HelpMenu({
   onSelectPrompt,
   returnFocusTarget,
 }: HelpMenuProps) {
+  const locale = useLocale();
   if (!isOpen) return null;
 
   return (
     <HelpMenuSurface onClose={onClose} returnFocusTarget={returnFocusTarget}>
       <div className="menu-group">
-        <div className="menu-group__label">Ask Station</div>
+        <div {...locale.textProps} className="menu-group__label">
+          {locale.ui('Ask Station')}
+        </div>
         {prompts.map((promptConfig) => (
           <button
             type="button"
@@ -58,7 +62,9 @@ export function HelpMenu({
             before the user chooses where the report goes. Its own group, so
             the 4px group gap separates it from the prompts (#1552 D4). */}
       <div className="menu-group">
-        <div className="menu-group__label">Something wrong?</div>
+        <div {...locale.textProps} className="menu-group__label">
+          {locale.ui('Something wrong?')}
+        </div>
         <button
           type="button"
           className="menu-row"

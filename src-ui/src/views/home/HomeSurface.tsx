@@ -10,10 +10,7 @@ import {
   useFoundEngines,
 } from '../../components/home/FoundEngines';
 import { FirstRunStartProvider } from '../../components/home/first-run-start';
-import {
-  HomeActionSection,
-  HomeContinueCard,
-} from '../../components/home/HomeActionSection';
+import { HomeActionSection } from '../../components/home/HomeActionSection';
 import { HomeCardSlot } from '../../components/home/HomeCardSlot';
 import { HomeCoordinatorCard } from '../../components/home/HomeCoordinatorCard';
 import { HomeStartComposer } from '../../components/home/HomeStartComposer';
@@ -22,6 +19,7 @@ import { LazyBoundary } from '../../components/LazyBoundary';
 import { ListRefreshPull } from '../../components/refresh/ListRefresh';
 import { SkeletonBlock } from '../../components/state';
 import { useDegradedQueryState } from '../../hooks/useDegradedQueryState';
+import { useLocale } from '../../i18n/LocaleContext';
 import { OVERVIEW_PRODUCT_NAME } from '../../lib/productNames';
 import type { NavigationView } from '../../types';
 import {
@@ -40,6 +38,10 @@ const loadHomeInstallDialog = () =>
   import('../../components/home/HomeInstallDialog').then((module) => ({
     default: module.HomeInstallDialog,
   }));
+// The full inbox row belongs to Continue and Recent work. Empty Home
+// should not download it just to display the project and agent actions.
+const loadHomeContinueCard = () =>
+  import('../../components/home/HomeContinueCard');
 // Recent work is the list under the composer. It loads in the first idle
 // period after that composer paints, so a cold Home does not wait on it.
 const loadHomeRecentWorkSection = () =>
@@ -91,6 +93,7 @@ export function HomeSurface({
   continuation,
   onNavigate,
 }: HomeSurfaceProps) {
+  const locale = useLocale();
   // Derived ONCE, here, and handed down. `HomeRecentWorkSection` used to
   // derive its own; a second `useHomeWorkLanes` instance carries its own
   // snooze snapshot, so the counts and the list they caption could disagree
@@ -188,15 +191,15 @@ export function HomeSurface({
       }
     />
   ) : model.actionsLoading ? (
-    <SkeletonBlock count={1} label="Finding available ways to help" />
+    <SkeletonBlock
+      count={1}
+      label={locale.ui('Finding available ways to help')}
+    />
   ) : (
     <HomeActionSection
       continuation={continuation}
       model={model}
       onNavigate={onNavigate}
-      // With work on the page Continue leads the work (above Recent work,
-      // which leaves its item out); an empty page has nothing to continue.
-      showPrimary={false}
     />
   );
   // The Continue card shows its item as the full work row; the list beside
@@ -234,11 +237,24 @@ export function HomeSurface({
       listedLanes.settled,
     ].some((items) => items.length > 0);
   const continueCard = continued ? (
-    <HomeContinueCard
-      model={model}
-      childrenById={lanes.childrenById}
-      id={CONTINUE_SECTION_ID}
-      offerRefresh={!showRecentWork}
+    <LazyBoundary
+      load={loadHomeContinueCard}
+      pending={
+        <section
+          id={CONTINUE_SECTION_ID}
+          aria-label={locale.ui('Continue')}
+          aria-busy="true"
+          tabIndex={-1}
+        >
+          <SkeletonBlock count={1} label={locale.ui('Continue')} />
+        </section>
+      }
+      componentProps={{
+        model,
+        childrenById: lanes.childrenById,
+        id: CONTINUE_SECTION_ID,
+        offerRefresh: !showRecentWork,
+      }}
     />
   ) : null;
   const recentWork = showRecentWork && (
@@ -248,7 +264,7 @@ export function HomeSurface({
         pending={
           <section
             id={RECENT_WORK_SECTION_ID}
-            aria-label="Recent work"
+            aria-label={locale.ui('Recent work')}
             aria-busy="true"
           />
         }
@@ -281,11 +297,12 @@ export function HomeSurface({
       aria-labelledby={ACTIVITY_HEADING_ID}
     >
       <h2
+        {...locale.textProps}
         id={ACTIVITY_HEADING_ID}
         className="home-view__activity-heading"
         tabIndex={-1}
       >
-        Where the work has been
+        {locale.ui('Where the work has been')}
       </h2>
       <ActivityBars
         rows={heatRows}
@@ -306,10 +323,11 @@ export function HomeSurface({
           on the work in one. */}
       {hasWork && (
         <a
+          {...locale.textProps}
           className="home-view__skip"
           href={`#${continueCard ? CONTINUE_SECTION_ID : RECENT_WORK_SECTION_ID}`}
         >
-          Skip to recent work
+          {locale.ui('Skip to recent work')}
         </a>
       )}
       {!showWelcome && <h1 className="sr-only">{OVERVIEW_PRODUCT_NAME}</h1>}
@@ -373,7 +391,7 @@ export function HomeSurface({
           </ListRefreshPull>
         </div>
       ) : (
-        <SkeletonBlock count={3} label="Loading your Home" />
+        <SkeletonBlock count={3} label={locale.ui('Loading your Home')} />
       )}
       {/* Closes by itself once the engine is found: the choice is made and
           the page moves on to its sign-in. */}

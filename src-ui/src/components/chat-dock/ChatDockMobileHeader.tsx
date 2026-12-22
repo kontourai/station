@@ -5,6 +5,7 @@ import type {
   RefObject,
 } from 'react';
 import { useContext, useId, useRef, useState } from 'react';
+import { useLocale } from '../../i18n/LocaleContext';
 import { Button } from '../Button';
 import {
   ArrowDownGlyph,
@@ -239,6 +240,7 @@ export function ChatDockMobileHeader({
   onNewChat,
   overflow,
 }: ChatDockMobileHeaderProps) {
+  const locale = useLocale();
   const motion = useMobileDockHeaderMotion(
     dockToggle?.state === 'collapsed'
       ? isCollapsedDragPreview
@@ -297,11 +299,12 @@ export function ChatDockMobileHeader({
     ),
     newChat: (
       <button
+        {...locale.textProps}
         key="newChat"
         type="button"
         className="app-toolbar__icon-btn new-chat-action new-chat-action--icon chat-dock__mobile-header-icon chat-dock__mobile-new"
-        aria-label="New chat"
-        title="New chat"
+        aria-label={locale.ui('New chat')}
+        title={locale.ui('New chat')}
         data-no-dock-drag=""
         onClick={onNewChat}
       >
@@ -349,9 +352,10 @@ export function ChatDockMobileHeader({
         {!childTrail && hostLeading}
         {showDrawerToggle ? (
           <button
+            {...locale.textProps}
             type="button"
             className="app-toolbar__icon-btn chat-dock__mobile-header-icon"
-            aria-label="Toggle menu"
+            aria-label={locale.ui('Toggle menu')}
             aria-controls="mobile-navigation"
             data-no-dock-drag=""
             onClick={(event) => onToggleSidebar(event.currentTarget)}
@@ -363,10 +367,11 @@ export function ChatDockMobileHeader({
           !childTrail &&
           (!collapsed || extentToggle) ? (
           <Button
+            {...locale.textProps}
             ref={inboxTriggerRef}
             variant="ghost"
             className="app-toolbar__icon-btn chat-dock__mobile-header-icon chats-back"
-            aria-label="Chats"
+            aria-label={locale.ui('Chats')}
             aria-describedby={behind.label ? chatsStatusId : undefined}
             title={
               behind.label ? `Back to chats, ${behind.label}` : 'Back to chats'
@@ -421,6 +426,7 @@ export function ChatDockMobileHeader({
           >
             {collapsedInbox ? (
               <button
+                {...locale.textProps}
                 type="button"
                 className="chat-dock__open-inbox-label"
                 ref={inboxTriggerRef}
@@ -429,7 +435,7 @@ export function ChatDockMobileHeader({
                   onToggleInbox();
                 }}
               >
-                Chats
+                {locale.ui('Chats')}
               </button>
             ) : inboxActive ? (
               'Chats'
@@ -497,7 +503,7 @@ export function ChatDockMobileHeader({
           load={loadChildActions}
           pending={
             <MobileSheetPending
-              label="Chat actions"
+              label={locale.ui('Chat actions')}
               onClose={() => setIsOverflowOpen(false)}
               returnFocusTarget={chatActionsTriggerRef.current}
             />

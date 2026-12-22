@@ -12,6 +12,7 @@ import { Button } from '../components/Button';
 import { WorkListsUpdatingProbe } from '../components/refresh/WorkListsUpdatingProbe';
 import { SkeletonList } from '../components/state';
 import { useConfig } from '../contexts/ConfigContext';
+import { useLocale } from '../i18n/LocaleContext';
 import type { NavigationView } from '../types';
 import { RequiredSlotHost } from '../workspace-panes/RequiredSlotHost';
 import { WorkspacePaneFrame } from '../workspace-panes/WorkspacePaneFrame';
@@ -106,6 +107,7 @@ function BuiltinHome({ continuation, onNavigate }: HomeViewProps) {
 }
 
 export function HomeView({ continuation, onNavigate }: HomeViewProps) {
+  const locale = useLocale();
   const config = useConfig();
   // The built-in is mounted directly rather than looked up through
   // `getBuiltinWorkspacePaneRenderer`, and only that lookup is skipped —
@@ -139,7 +141,7 @@ export function HomeView({ continuation, onNavigate }: HomeViewProps) {
     // route renders a `section` inside it. Two `main` elements on one page is
     // not a stronger signal than one — it is an ambiguous landmark list and a
     // skip target that means two different things.
-    <section className="home-view" aria-label="Home">
+    <section className="home-view" aria-label={locale.ui('Home')}>
       {status?.state === 'lapsed' ? (
         <HomeRoleLapsedNotice status={status} onRevoke={revoke} />
       ) : null}
@@ -162,7 +164,11 @@ export function HomeView({ continuation, onNavigate }: HomeViewProps) {
                 defaultAvailable: false,
                 defaultFailureReason: 'selection-refused',
               })}
-          unavailableAction={<Button onClick={closeHome}>Close Home</Button>}
+          unavailableAction={
+            <Button {...locale.textProps} onClick={closeHome}>
+              {locale.ui('Close Home')}
+            </Button>
+          }
           defaultContent={builtinHome}
           override={
             status?.state === 'granted'
@@ -171,7 +177,12 @@ export function HomeView({ continuation, onNavigate }: HomeViewProps) {
                   available: true,
                   content: (
                     <Suspense
-                      fallback={<SkeletonList count={1} label="Loading Home" />}
+                      fallback={
+                        <SkeletonList
+                          count={1}
+                          label={locale.ui('Loading Home')}
+                        />
+                      }
                     >
                       <HomeRolePane
                         grant={status.grant}
@@ -214,6 +225,7 @@ function HomeRoleLapsedNotice({
   status: Extract<WorkspaceHomeRoleStatus, { state: 'lapsed' }>;
   onRevoke: () => void;
 }) {
+  const locale = useLocale();
   return (
     <div className="home-role-fallback" role="status">
       <p className="home-role-fallback__reason">
@@ -223,7 +235,9 @@ function HomeRoleLapsedNotice({
         Home role again would renew the approval.
       </p>
       <div className="home-role-fallback__actions">
-        <Button onClick={onRevoke}>Keep the built-in Home</Button>
+        <Button {...locale.textProps} onClick={onRevoke}>
+          {locale.ui('Keep the built-in Home')}
+        </Button>
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import type { NewProjectSource } from '../../hooks/useNewProjectDraft';
+import { useLocale } from '../../i18n/LocaleContext';
 import { DownloadGlyph, FolderGlyph, PlusGlyph } from '../icons/Glyph';
 
 /**
@@ -22,35 +23,39 @@ export function NewProjectSourceChoice({
   compact: boolean;
   onChange: (source: NewProjectSource) => void;
 }) {
+  const locale = useLocale();
   const name = useId();
   const choices = [
     {
       value: 'empty',
-      title: 'Start empty',
-      description: `A new, empty workspace on ${stationName}`,
+      title: locale.ui('Start empty'),
+      description: locale.message('project.empty', { station: stationName }),
       Icon: PlusGlyph,
       offered: true,
     },
     {
       value: 'folder',
-      title: 'A folder',
-      description: `A folder already on ${stationName}`,
+      title: locale.ui('A folder'),
+      description: locale.message('project.folder', { station: stationName }),
       Icon: FolderGlyph,
       offered: offerFolder,
     },
     {
       value: 'clone',
-      title: 'Clone from Git',
-      description: 'GitHub, GitLab or any Git URL',
+      title: locale.ui('Clone from Git'),
+      description: locale.ui('GitHub, GitLab or any Git URL'),
       Icon: DownloadGlyph,
       offered: offerClone,
     },
   ] as const;
   return (
     <fieldset
+      {...locale.textProps}
       className={`new-project-modal__intents${compact ? ' new-project-modal__intents--compact' : ''}`}
     >
-      <legend className="editor-label">Where does the work live?</legend>
+      <legend {...locale.textProps} className="editor-label">
+        {locale.ui('Where does the work live?')}
+      </legend>
       <div className="new-project-modal__intent-grid">
         {choices
           .filter((choice) => choice.offered)

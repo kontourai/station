@@ -7,6 +7,7 @@
  */
 import type { DistributionProfileSelection } from '@kontourai/station-contracts/distribution';
 import { ProvenanceBadge } from '../../components/ProvenanceBadge';
+import { useUiMessages } from '../../i18n/UiMessages';
 import type { RegistryRowComponentProps } from './registry-row-types';
 import { SettingDescription } from './SettingDescription';
 import { SettingsPageRow as PageRow } from './SettingsPageRow';
@@ -17,13 +18,14 @@ export function DistributionProfileField({
   provenance,
   onChange,
 }: RegistryRowComponentProps) {
+  const text = useUiMessages();
   const selection = value as DistributionProfileSelection | undefined;
   const badge = <ProvenanceBadge provenance={provenance} />;
 
   if (selection !== undefined && typeof selection === 'object') {
     return (
       <PageRow
-        label={definition.label}
+        label={text(definition.label)}
         description={<SettingDescription definition={definition} />}
         status={badge}
       >
@@ -39,13 +41,13 @@ export function DistributionProfileField({
   const current = selection === 'minimal' ? 'minimal' : 'standard';
   return (
     <PageRow
-      label={definition.label}
+      label={text(definition.label)}
       description={<SettingDescription definition={definition} />}
       status={badge}
       control={
         <select
           className="editor-select"
-          aria-label={definition.label}
+          aria-label={text(definition.label)}
           value={current}
           onChange={(event) => onChange(event.target.value)}
         >

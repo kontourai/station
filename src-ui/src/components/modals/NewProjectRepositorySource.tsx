@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { useRepositoryAcquisition } from '../../hooks/useRepositoryAcquisition';
+import { useLocale } from '../../i18n/LocaleContext';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
@@ -39,6 +40,7 @@ function RepositorySourceControls({
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
   stationName: string;
 }) {
+  const locale = useLocale();
   const [sourceUrl, setSourceUrl] = useState('');
   const [sourceRef, setSourceRef] = useState('');
   const [subdirectory, setSubdirectory] = useState('');
@@ -118,8 +120,12 @@ function RepositorySourceControls({
             }}
           />
           <div className="editor-field" ref={sourceFieldRef}>
-            <label className="editor-label" htmlFor={sourceId}>
-              Repository URL
+            <label
+              {...locale.textProps}
+              className="editor-label"
+              htmlFor={sourceId}
+            >
+              {locale.ui('Repository URL')}
             </label>
             <input
               className="editor-input"
@@ -129,6 +135,8 @@ function RepositorySourceControls({
                 setSourceUrl(event.target.value);
                 setSourceFailure('');
               }}
+              dir="ltr"
+              translate="no"
               placeholder="https://github.com/owner/repository.git"
               autoComplete="off"
               aria-invalid={sourceFailure ? true : undefined}
@@ -141,8 +149,12 @@ function RepositorySourceControls({
             )}
           </div>
           <div className="editor-field">
-            <label className="editor-label" htmlFor={refId}>
-              Branch or tag (optional)
+            <label
+              {...locale.textProps}
+              className="editor-label"
+              htmlFor={refId}
+            >
+              {locale.ui('Branch or tag (optional)')}
             </label>
             <input
               className="editor-input"
@@ -152,12 +164,18 @@ function RepositorySourceControls({
                 setSourceRef(event.target.value);
                 setSourceFailure('');
               }}
-              placeholder="Remote default branch"
+              dir="ltr"
+              translate="no"
+              placeholder={locale.ui('Remote default branch')}
             />
           </div>
           <div className="editor-field">
-            <label className="editor-label" htmlFor={subdirectoryId}>
-              Repository subdirectory (optional)
+            <label
+              {...locale.textProps}
+              className="editor-label"
+              htmlFor={subdirectoryId}
+            >
+              {locale.ui('Repository subdirectory (optional)')}
             </label>
             <input
               className="editor-input"
@@ -167,6 +185,8 @@ function RepositorySourceControls({
                 setSubdirectory(event.target.value);
                 setSourceFailure('');
               }}
+              dir="ltr"
+              translate="no"
               placeholder="packages/my-app"
             />
           </div>
@@ -176,6 +196,7 @@ function RepositorySourceControls({
             operator.
           </p>
           <Button
+            {...locale.textProps}
             type="button"
             variant="secondary"
             disabled={
@@ -188,13 +209,13 @@ function RepositorySourceControls({
                 void reusable.refetch();
             }}
           >
-            Find existing checkouts
+            {locale.ui('Find existing checkouts')}
           </Button>
           {reuseSearch?.toString() === search.toString() &&
             !reusable.isFetching &&
             !reusable.isError &&
             reusable.data && (
-              <section aria-label="Existing checkout choices">
+              <section aria-label={locale.ui('Existing checkout choices')}>
                 <p className="editor-hint">
                   Previously acquired copies. Reuse checks the pinned commit,
                   origin and unchanged files; it does not update from the remote
@@ -232,12 +253,13 @@ function RepositorySourceControls({
             </p>
           )}
           <Button
+            {...locale.textProps}
             ref={acquireRef}
             type="button"
             disabled={!sourceUrl.trim() || acquire.isPending || reuse.isPending}
             onClick={begin}
           >
-            Acquire repository
+            {locale.ui('Acquire repository')}
           </Button>
         </>
       ) : (
@@ -250,7 +272,9 @@ function RepositorySourceControls({
             </p>
           )}
           {acquire.isPending && record?.phase !== 'cancelled' && (
-            <p role="status">Acquiring and verifying repository…</p>
+            <p {...locale.textProps} role="status">
+              {locale.ui('Acquiring and verifying repository…')}
+            </p>
           )}
           {record?.phase === 'ready' && (
             <>
@@ -259,6 +283,7 @@ function RepositorySourceControls({
                 {record.resolvedCommit?.slice(0, 12)}.
               </p>
               <Button
+                {...locale.textProps}
                 type="button"
                 disabled={acquire.isPending}
                 onClick={() => {
@@ -274,7 +299,7 @@ function RepositorySourceControls({
                   );
                 }}
               >
-                Use this checkout
+                {locale.ui('Use this checkout')}
               </Button>
             </>
           )}
@@ -295,12 +320,13 @@ function RepositorySourceControls({
             overflowLabel="More acquisition actions"
             primary={
               <Button
+                {...locale.textProps}
                 type="button"
                 variant="secondary"
                 disabled={acquire.isPending || operation.isFetching}
                 onClick={() => void operation.refetch()}
               >
-                Check operation
+                {locale.ui('Check operation')}
               </Button>
             }
             overflow={[
@@ -362,7 +388,7 @@ function RepositorySourceControls({
     <div className="project-sources__form">{controls}</div>
   ) : (
     <details className="new-project-modal__options">
-      <summary>Start from a Git repository</summary>
+      <summary>{locale.ui('Start from a Git repository')}</summary>
       {controls}
     </details>
   );

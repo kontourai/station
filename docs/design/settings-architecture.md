@@ -97,10 +97,11 @@ and compact switch sit beneath them.
 
 ## Experimental project tools
 
-Advanced → Developer tools reveals independent Account and usage, Flow delivery, Veritas readiness,
-Trust, Swipe actions, Station routes, Station updates, and Inbox row actions
-preview switches. Each starts off on this device and needs its own opt-in.
-Disabling Developer tools withdraws previews
+Advanced → Developer tools reveals independent [device previews](../user/settings.md#developer-tools).
+Each starts off on this device and needs its own opt-in. The separate
+[Language preview](../user/settings.md#language) in Appearance keeps its
+selection on this device and works without Developer tools.
+Disabling Developer tools withdraws developer previews
 without clearing their saved opt-ins. The Coding layout, files, diff, terminal,
 and chat remain available. Pane discovery omits disabled previews, and restored
 or direct Flow console renderers show an off state before reading Flow data.
@@ -750,10 +751,10 @@ station#4138 projects that same typed target inventory into the command palette
 rather than creating a second command list or searching rendered DOM text.
 Each command has a stable identity, section, and truthful write authority;
 temporarily unavailable targets remain explanatory rows and do not masquerade
-as executable navigation. The settings-local command copy and target labels are
-localized only when the lazy settings projection is used, while its English
-keywords remain stable search inputs. This uses the shared placeholder formatter
-so locale expansion never changes the command identity or search vocabulary.
+as executable navigation. The lazy Settings projection uses the [active language](../patterns/frontend.md#messages-and-locale-formatting)
+for translated labels and scope descriptions. Search accepts translated
+row titles as well as the original English terms. Command IDs and deep links
+stay stable when the language changes.
 
 The canonical deep link is `/settings?view=<owner>&highlight=<target>`. A cold
 or malformed link is normalized with replacement; an in-app palette selection

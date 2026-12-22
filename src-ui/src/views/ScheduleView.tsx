@@ -32,6 +32,7 @@ import {
   useSchedulerStatus,
   useToggleJob,
 } from '../hooks/useScheduler';
+import { useLocale } from '../i18n/LocaleContext';
 import { errorText } from '../utils/errorText';
 import { describeStationFailure } from '../utils/stationFailure';
 import { TableFilter } from './SortableTable';
@@ -72,6 +73,7 @@ function parseQualifiedScheduleRun(runId: string | null) {
 }
 
 export function ScheduleView() {
+  const locale = useLocale();
   // A row made from this page says "Created" until the person leaves it.
   useJustCreatedPage();
   const authority = useHostRequestAuthorityScope();
@@ -351,6 +353,7 @@ export function ScheduleView() {
           one shared `Button`. */}
       <PageFrameActions>
         <Button
+          {...locale.textProps}
           variant="primary"
           size="sm"
           disabled={!authority}
@@ -358,16 +361,19 @@ export function ScheduleView() {
             if (authority) schedulerJobDialogStore.open({ authority });
           }}
         >
-          New automation
+          {locale.ui('New automation')}
         </Button>
       </PageFrameActions>
 
       {firstFailure ? (
-        <PageSection title="All automations" className="automations-section">
+        <PageSection
+          title={locale.ui('All automations')}
+          className="automations-section"
+        >
           <div ref={failureRef} className="schedule__failure">
             <ErrorState
               variant="compact"
-              title="Couldn't load automations"
+              title={locale.ui("Couldn't load automations")}
               description={firstFailure.description}
               retrying={Boolean(retryFailure) || fetchingJobs || fetchingStatus}
               onRetry={async () => {
@@ -381,7 +387,7 @@ export function ScheduleView() {
           </div>
         </PageSection>
       ) : isLoading || loadingStatus ? (
-        <SkeletonBlock count={4} label="Loading automations" />
+        <SkeletonBlock count={4} label={locale.ui('Loading automations')} />
       ) : (
         <>
           {/* The held note (under the list's title, below) is the one answer
@@ -395,7 +401,9 @@ export function ScheduleView() {
 
           {rowIssues.length > 0 && (
             <section aria-labelledby="schedule-row-issues">
-              <h2 id="schedule-row-issues">Schedules that need repair</h2>
+              <h2 {...locale.textProps} id="schedule-row-issues">
+                {locale.ui('Schedules that need repair')}
+              </h2>
               <ul>
                 {rowIssues.map((issue) => (
                   <li key={issue.jobId}>
@@ -415,8 +423,12 @@ export function ScheduleView() {
               variant="compact"
               title={runError.title}
               action={
-                <Button size="sm" onClick={() => openAutomation(runError.job)}>
-                  Open automation
+                <Button
+                  {...locale.textProps}
+                  size="sm"
+                  onClick={() => openAutomation(runError.job)}
+                >
+                  {locale.ui('Open automation')}
                 </Button>
               }
             />
@@ -429,17 +441,24 @@ export function ScheduleView() {
               onRetry={() => void runsQuery.refetch()}
             />
           ) : runTarget && runsLoading && !exactRun ? (
-            <SkeletonBlock count={1} label="Loading scheduled run" />
+            <SkeletonBlock
+              count={1}
+              label={locale.ui('Loading scheduled run')}
+            />
           ) : null}
 
           {runTarget && !runsLoading && !runsFailure && !exactRun && (
-            <p role="status">That run is no longer available.</p>
+            <p {...locale.textProps} role="status">
+              {locale.ui('That run is no longer available.')}
+            </p>
           )}
 
           {exactRun && !matchedDeepLinkedJob && (
-            <section aria-label="Scheduled run">
-              <h2>Scheduled run</h2>
-              <p>The job was removed, but this run was kept.</p>
+            <section aria-label={locale.ui('Scheduled run')}>
+              <h2 {...locale.textProps}>{locale.ui('Scheduled run')}</h2>
+              <p {...locale.textProps}>
+                {locale.ui('The job was removed, but this run was kept.')}
+              </p>
               <JobDetail
                 name={exactRun.sourceId ?? qualifiedRun?.jobName ?? ''}
                 providerId={exactRun.providerId}
@@ -473,7 +492,7 @@ export function ScheduleView() {
                 <ScheduleNextDays onOpen={openAutomation} />
               </PageSection>
               <PageSection
-                title="All automations"
+                title={locale.ui('All automations')}
                 className="automations-section"
                 actions={<OutcomeLegend jobs={jobs} />}
               >
@@ -483,7 +502,7 @@ export function ScheduleView() {
                     <TableFilter
                       value={filterText}
                       onChange={setFilterText}
-                      placeholder="Filter automations…"
+                      placeholder={locale.ui('Filter automations…')}
                     />
                   </div>
                 )}
@@ -595,14 +614,15 @@ function SchedulerNotice({
   }>;
   onRetry: () => void;
 }) {
+  const locale = useLocale();
   if (statusError)
     return (
       <ErrorState
         variant="compact"
         title="Station couldn't check whether automations are running"
         action={
-          <Button size="sm" onClick={onRetry}>
-            Retry
+          <Button {...locale.textProps} size="sm" onClick={onRetry}>
+            {locale.ui('Retry')}
           </Button>
         }
       />

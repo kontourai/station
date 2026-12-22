@@ -6,6 +6,7 @@ import {
   useShortcutDisplay,
 } from '../../hooks/useKeyboardShortcut';
 import { useResolvedThemeMode } from '../../hooks/useResolvedThemeMode';
+import { useLocale } from '../../i18n/LocaleContext';
 import { MoonGlyph, SunGlyph } from '../icons/Glyph';
 
 export function ThemeToggle() {
@@ -33,18 +34,18 @@ export function ThemeToggle() {
     toggleTheme,
   );
   const shortcut = useShortcutDisplay('theme.toggle');
+  const { message, textProps } = useLocale();
+  const label =
+    theme === 'dark' ? message('theme.light') : message('theme.dark');
 
   return (
     <button
       type="button"
       className="theme-toggle"
       onClick={toggleTheme}
-      aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-      title={withShortcutHint(
-        `Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`,
-        'theme.toggle',
-        () => shortcut,
-      )}
+      {...textProps}
+      aria-label={label}
+      title={withShortcutHint(label, 'theme.toggle', () => shortcut)}
     >
       {theme === 'dark' ? <SunGlyph /> : <MoonGlyph />}
     </button>

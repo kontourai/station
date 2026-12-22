@@ -13,6 +13,7 @@ import type { AgentData } from '../../contexts/AgentsContext';
 import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
 import { useScopedProjectChatDefaultsQuery } from '../../contexts/ProjectsContext';
 import { useACPConnections } from '../../hooks/useACPConnections';
+import { useUiMessages } from '../../i18n/UiMessages';
 import {
   interactiveApprovalEngine,
   personalApprovalMode,
@@ -36,6 +37,7 @@ export function PermissionsPreview({
   agents: readonly AgentData[];
   stationDefault?: ApprovalMode;
 }) {
+  const text = useUiMessages();
   const id = useId();
   const [projectSlug, setProject] = useState('');
   const [agentSlug, setAgent] = useState('');
@@ -82,22 +84,22 @@ export function PermissionsPreview({
         ? resolved.mode
         : managed.clamp(resolved.mode);
   const reasonBySource: Record<typeof resolved.source, string> = {
-    'session override': 'you chose it in this chat.',
-    'agent default': `the ${agent?.name} agent sets it.`,
-    'project default': `the ${project?.name} Project sets it.`,
-    'project last used': `it was last used in the ${project?.name} Project.`,
+    'session override': text('you chose it in this chat.'),
+    'agent default': text`the ${agent?.name} agent sets it.`,
+    'project default': text`the ${project?.name} Project sets it.`,
+    'project last used': text`it was last used in the ${project?.name} Project.`,
     'project unavailable': '',
     'account default':
       accountEngine &&
       account.data?.values.interactiveApprovalModes?.[accountEngine]
-        ? 'the engine exception sets it.'
-        : 'your defaults set it.',
-    'station default': 'the Station default sets it.',
-    'adapter default': 'the engine decides.',
+        ? text('the engine exception sets it.')
+        : text('your defaults set it.'),
+    'station default': text('the Station default sets it.'),
+    'adapter default': text('the engine decides.'),
   };
   const reason =
     requestedMode !== resolved.mode
-      ? 'the managed limit caps it.'
+      ? text('the managed limit caps it.')
       : reasonBySource[resolved.source];
 
   return (
@@ -185,7 +187,7 @@ export function PermissionsPreview({
                   disabled={managed.aboveCeiling(value)}
                   key={value}
                 >
-                  {label}
+                  {text(label)}
                 </option>
               ))}
             </Select>
@@ -224,7 +226,8 @@ export function PermissionsPreview({
       ) : agent || selectedEngine ? (
         <output>
           A new chat would start in{' '}
-          <strong>{approvalModeLabel(requestedMode)}</strong>, because {reason}
+          <strong>{text(approvalModeLabel(requestedMode))}</strong>, because{' '}
+          {reason}
         </output>
       ) : (
         <p>Choose an agent or engine to see the mode.</p>

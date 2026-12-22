@@ -1164,6 +1164,35 @@ Disabling the preview removes the provider when the UI observes the change and
 cancels pending client dictation. See [local speech](https://github.com/kontourai/station/blob/main/docs/guides/local-speech.md)
 for requirements, limits and error recovery.
 
+## Language
+
+In **Settings → Appearance → Language preview**, choose **Español**,
+**日本語**, **العربية** or **Use device languages**. You can also search
+Settings for the name of a language. Your choice stays on this device and
+works independently of Developer tools.
+Device mode uses the first supported language in your browser’s list
+(English, Spanish, Japanese or Arabic) and falls back to English.
+The default is **Off (English)**. Choose it at any time to return to English.
+
+Try opening Home, starting a chat or searching for Automations in the
+command palette. The preview translates controls and guidance in the
+Station interface, including chats, projects, boards, settings and device
+setup. You can search Settings by translated titles or English terms.
+Some status messages, host errors, native menus and plugin interfaces
+still appear in English. The translations include machine-generated drafts.
+
+Arabic reads right to left in translated areas. Chat drafts and rendered
+paragraphs follow the direction of their text. Code and keyboard shortcuts
+keep their left-to-right order. Station loads the selected translation on
+demand and uses English if it cannot load. Changing languages leaves your
+messages, files and commands as written. The preview uses bundled
+translations and does not send your content to a translation service.
+
+The Station UI team owns this device preview. Review by 2027-02-04.
+Before wider rollout, check the translations with native speakers, test
+keyboard and screen reader use, and verify long and right-to-left text on
+phone and desktop, including offline recovery.
+
 ## Developer tools
 
 **Account and usage preview** is a device-only preview owned by the Station UI team.

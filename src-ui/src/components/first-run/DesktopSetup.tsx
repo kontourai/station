@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
+import { useLocale } from '../../i18n/LocaleContext';
 import {
   type DesktopSetupState,
   desktopSetup,
@@ -48,6 +49,7 @@ export function DesktopSetup({
   localService,
   onUseLocalService,
 }: Props) {
+  const locale = useLocale();
   const viewport = useMobileVisualViewport();
   const localDetails = useId();
   const serviceDetails = useId();
@@ -157,6 +159,7 @@ export function DesktopSetup({
       )}
       {ready ? (
         <Button
+          {...locale.textProps}
           className="desktop-setup__restart"
           variant="primary"
           disabled={busy}
@@ -164,7 +167,7 @@ export function DesktopSetup({
             navigationStore.runNavigationGuards(() => void run('restart'))
           }
         >
-          Restart Station
+          {locale.ui('Restart Station')}
         </Button>
       ) : (
         <>
@@ -175,6 +178,7 @@ export function DesktopSetup({
             primary={
               running ? (
                 <Button
+                  {...locale.textProps}
                   className="desktop-setup__choice"
                   variant="primary"
                   disabled={busy}
@@ -186,10 +190,10 @@ export function DesktopSetup({
                 >
                   <MonitorGlyph />
                   <span>
-                    <strong>
+                    <strong {...locale.textProps}>
                       Use the Station already running on this computer
                     </strong>
-                    <span id={serviceDetails}>
+                    <span {...locale.textProps} id={serviceDetails}>
                       No address or code needed. It keeps running when you close
                       the app.
                     </span>
@@ -199,6 +203,7 @@ export function DesktopSetup({
               ) : (
                 enabled && (
                   <Button
+                    {...locale.textProps}
                     className="desktop-setup__choice"
                     variant="primary"
                     disabled={busy}
@@ -210,8 +215,10 @@ export function DesktopSetup({
                   >
                     <MonitorGlyph />
                     <span>
-                      <strong>Set up on this computer</strong>
-                      <span id={localDetails}>
+                      <strong {...locale.textProps}>
+                        Set up on this computer
+                      </strong>
+                      <span {...locale.textProps} id={localDetails}>
                         Download once, then run Station locally while the app is
                         open.
                       </span>
@@ -223,17 +230,20 @@ export function DesktopSetup({
             }
             secondary={
               <Button
+                {...locale.textProps}
                 className="desktop-setup__choice"
                 disabled={busy}
-                aria-label="Connect to a Station"
+                aria-label={locale.ui('Connect to a Station')}
                 aria-describedby={connectDetails}
                 onClick={onConnect}
               >
                 <LinkGlyph />
                 <span>
-                  <strong>Connect to a Station</strong>
-                  <span id={connectDetails}>
-                    via an address, sign-in link or pairing code.
+                  <strong {...locale.textProps}>
+                    {locale.ui('Connect to a Station')}
+                  </strong>
+                  <span {...locale.textProps} id={connectDetails}>
+                    {locale.ui('via an address, sign-in link or pairing code.')}
                   </span>
                 </span>
                 <ArrowRightGlyph />
@@ -242,8 +252,8 @@ export function DesktopSetup({
           />
           {!firstRun && localSetup && !running && (
             <div className="desktop-setup__preview">
-              <label htmlFor={previewId}>
-                Local setup preview on this device
+              <label {...locale.textProps} htmlFor={previewId}>
+                {locale.ui('Local setup preview on this device')}
               </label>
               <Toggle
                 id={previewId}

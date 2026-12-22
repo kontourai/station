@@ -8,6 +8,8 @@ import { Button } from '../../components/Button';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
 import { useApiBase } from '../../contexts/ApiBaseContext';
+import { useLocale } from '../../i18n/LocaleContext';
+import { useUiMessages } from '../../i18n/UiMessages';
 import { LiveSurfaceCanvas } from '../../live-surface/LiveSurfaceCanvas';
 import {
   COMPUTER_BLOCKER_COPY,
@@ -22,8 +24,11 @@ import { settingsRow } from './settings-catalog';
 
 type Api = ReturnType<typeof computerAccessApi>;
 
-function agentLabel(agent: ComputerAccessRequest['agent']) {
-  return `${agent.projectSlug ?? 'Project'} · session ${agent.sessionId.slice(0, 8)}`;
+function agentLabel(
+  agent: ComputerAccessRequest['agent'],
+  text: ReturnType<typeof useUiMessages>,
+) {
+  return text`${agent.projectSlug ?? text('Project')} · session ${agent.sessionId.slice(0, 8)}`;
 }
 
 /** Choose one exact running window for a pending request, then approve. */
@@ -37,6 +42,7 @@ function RequestApproval({
   request: ComputerAccessRequest;
 }) {
   const queryClient = useQueryClient();
+  const text = useUiMessages();
   const [choosing, setChoosing] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [control, setControl] = useState(false);
@@ -74,9 +80,11 @@ function RequestApproval({
   return (
     <li className="computer-access__item">
       <div className="computer-access__summary">
-        <strong>{agentLabel(request.agent)}</strong>
+        <strong>{agentLabel(request.agent, text)}</strong>
         <span className="settings__field-hint">
-          Asks to {request.wantsControl ? 'see and use' : 'see'} one window
+          {request.wantsControl
+            ? 'Asks to see and use one window'
+            : 'Asks to see one window'}
           {request.reason ? `: “${request.reason}”` : ''}
         </span>
       </div>
@@ -88,7 +96,7 @@ function RequestApproval({
             <ErrorState
               variant="compact"
               title="Open windows could not be listed"
-              description={describeComputerFailure(windows.error)}
+              description={describeComputerFailure(windows.error, text)}
               action={
                 <Button size="sm" onClick={() => void windows.refetch()}>
                   Retry
@@ -168,7 +176,7 @@ function RequestApproval({
         <ErrorState
           variant="compact"
           title="Approval failed"
-          description={describeComputerFailure(approve.error)}
+          description={describeComputerFailure(approve.error, text)}
         />
       ) : null}
     </li>
@@ -186,6 +194,8 @@ function BindingRow({
   binding: ComputerBinding;
 }) {
   const queryClient = useQueryClient();
+  const locale = useLocale();
+  const text = useUiMessages();
   const [watching, setWatching] = useState(false);
   const revoke = useMutation({
     mutationFn: () => api.revoke(binding.bindingId),
@@ -194,15 +204,15 @@ function BindingRow({
         queryKey: computerAccessKeys.status(apiBase),
       }),
   });
-  const title = `${binding.window.app || 'App'} — ${binding.window.title || 'Untitled window'}`;
+  const title = `${binding.window.app || text('App')} — ${binding.window.title || text('Untitled window')}`;
   return (
     <li className="computer-access__item">
       <div className="computer-access__summary">
         <strong>{title}</strong>
         <span className="settings__field-hint">
-          {agentLabel(binding.agent)} ·{' '}
-          {binding.rights.control ? 'can see and use' : 'can see'} · until{' '}
-          {new Date(binding.expiresAt).toLocaleTimeString()}
+          {agentLabel(binding.agent, text)} ·{' '}
+          {binding.rights.control ? 'can see and use' : 'can see'} ·{' '}
+          {text`until ${new Date(binding.expiresAt).toLocaleTimeString(locale.locale)}`}
         </span>
       </div>
       <div className="computer-access__actions">
@@ -240,7 +250,7 @@ function BindingRow({
         <ErrorState
           variant="compact"
           title="Revoke failed"
-          description={describeComputerFailure(revoke.error)}
+          description={describeComputerFailure(revoke.error, text)}
         />
       ) : null}
     </li>
@@ -253,6 +263,7 @@ function BindingRow({
  * every binding at once.
  */
 export function ComputerAccessSection() {
+  const text = useUiMessages();
   const { apiBase } = useApiBase();
   const api = useMemo(() => computerAccessApi(apiBase), [apiBase]);
   const queryClient = useQueryClient();
@@ -290,7 +301,7 @@ export function ComputerAccessSection() {
           <ErrorState
             variant="compact"
             title="Computer access could not be read"
-            description={describeComputerFailure(status.error)}
+            description={describeComputerFailure(status.error, text)}
             action={
               <Button size="sm" onClick={() => void status.refetch()}>
                 Retry
@@ -320,7 +331,7 @@ export function ComputerAccessSection() {
               <ErrorState
                 variant="compact"
                 title="Computer access could not be changed"
-                description={describeComputerFailure(toggle.error)}
+                description={describeComputerFailure(toggle.error, text)}
               />
             ) : null}
             {status.data.host.blockers.length > 0 ? (
@@ -328,7 +339,9 @@ export function ComputerAccessSection() {
                 <strong>Not ready on the Station computer</strong>
                 <ul>
                   {status.data.host.blockers.map((blocker) => (
-                    <li key={blocker}>{COMPUTER_BLOCKER_COPY[blocker]}</li>
+                    <li key={blocker}>
+                      {text(COMPUTER_BLOCKER_COPY[blocker])}
+                    </li>
                   ))}
                 </ul>
                 <Button
@@ -347,8 +360,7 @@ export function ComputerAccessSection() {
               </div>
             ) : status.data.enabled ? (
               <p className="settings__field-hint">
-                Ready on {status.data.host.platform}, driver{' '}
-                {status.data.host.driver.version ?? 'unknown'}.
+                {text`Ready on ${status.data.host.platform}, driver ${status.data.host.driver.version ?? text('unknown')}.`}
               </p>
             ) : null}
             {status.data.enabled ? (

@@ -11,6 +11,7 @@ import {
 } from '../../contexts/DeviceSettingsContext';
 import { useOnline } from '../../hooks/useOnline';
 import { useRowFocusPreservation } from '../../hooks/useRowFocusPreservation';
+import { useLocale } from '../../i18n/LocaleContext';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { Button } from '../Button';
 import { CloseGlyph, MessageGlyph } from '../icons/Glyph';
@@ -129,6 +130,7 @@ function MobileInboxPanelImpl({
   updating?: boolean | UpdatingSource;
   refresh?: ListRefresh;
 }) {
+  const locale = useLocale();
   const panelRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const showLoadError = loadError || refresh?.recovering;
@@ -204,9 +206,10 @@ function MobileInboxPanelImpl({
   const tools = selecting ? (
     <div className="mobile-inbox__selection-heading">
       <Button
+        {...locale.textProps}
         variant="ghost"
         className="app-toolbar__icon-btn"
-        aria-label="Exit selection"
+        aria-label={locale.ui('Exit selection')}
         onClick={() => setSelected(null)}
       >
         <CloseGlyph />
@@ -318,7 +321,7 @@ function MobileInboxPanelImpl({
     <section
       ref={panelRef}
       className="mobile-inbox"
-      aria-label="Chats"
+      aria-label={locale.ui('Chats')}
       hidden={!open}
       tabIndex={-1}
       data-no-dock-drag=""
@@ -344,13 +347,14 @@ function MobileInboxPanelImpl({
               .join(' · ')}
           </span>
           <Button
+            {...locale.textProps}
             variant="ghost"
             onClick={() => {
               scope.onChange('all');
               setStatusFilter('All statuses');
             }}
           >
-            Clear filters
+            {locale.ui('Clear filters')}
           </Button>
         </div>
       )}
@@ -368,7 +372,11 @@ function MobileInboxPanelImpl({
       {arranging && (
         <div className="mobile-inbox__filter-summary">
           Arrange sections
-          <Button variant="ghost" onClick={() => setArranging(false)}>
+          <Button
+            {...locale.textProps}
+            variant="ghost"
+            onClick={() => setArranging(false)}
+          >
             Done
           </Button>
         </div>
@@ -378,8 +386,8 @@ function MobileInboxPanelImpl({
           ref={searchRef}
           className="control control--input mobile-inbox__search"
           type="search"
-          aria-label="Search chats and tasks"
-          placeholder="Search…"
+          aria-label={locale.ui('Search chats and tasks')}
+          placeholder={locale.ui('Search…')}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
@@ -393,7 +401,7 @@ function MobileInboxPanelImpl({
           {online && showLoadError && !hasVisibleItems ? (
             <ErrorState
               variant="compact"
-              title="Couldn't load your chats"
+              title={locale.ui("Couldn't load your chats")}
               onRetry={
                 refresh && retryable ? () => void refresh.run(true) : undefined
               }
@@ -404,9 +412,10 @@ function MobileInboxPanelImpl({
           ) : !online && !hasVisibleItems ? null : pending &&
             !hasVisibleItems ? (
             <div
+              {...locale.textProps}
               role="status"
               aria-busy="true"
-              aria-label="Loading chats and tasks"
+              aria-label={locale.ui('Loading chats and tasks')}
             >
               <SkeletonList count={3} />
             </div>

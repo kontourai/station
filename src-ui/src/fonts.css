@@ -17,9 +17,9 @@
  *
  * Subset coverage: latin + latin-ext. Google additionally served cyrillic /
  * cyrillic-ext / greek / vietnamese subsets for JetBrains Mono; those code
- * points now fall
- * back to system fonts via unicode-range (the UI's own strings are latin, and
- * arbitrary user/chat content always had unbounded fallback anyway).
+ * points now fall back to system fonts via unicode-range. The language
+ * picker and the Japanese and Arabic catalogs load i18n/fonts.css for
+ * systems missing those scripts.
  *
  * Licenses: both families are SIL Open Font License 1.1
  * (https://openfontlicense.org — DM Sans © Colophon Foundry / Google,

@@ -102,6 +102,13 @@ Moves so far:
   `/developer/config` path now redirects to `/settings` with no `view` at all,
   because a redirect cannot choose one of six.
 
+### Language
+
+The device language selector lives at
+`/settings?view=appearance&highlight=experimental-language`. A saved
+link with `view=developer-tools` and this highlight opens Appearance.
+The selector is always searchable, even with Developer tools off.
+
 ### Developer previews
 
 Advanced → Developer tools reveals independent, default-off device opt-ins:

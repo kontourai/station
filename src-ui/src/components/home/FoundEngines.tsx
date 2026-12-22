@@ -15,6 +15,7 @@ import {
   useEngineRecheck,
   useSystemStatus,
 } from '../../hooks/useSystemStatus';
+import { useLocale } from '../../i18n/LocaleContext';
 import { describeEngineSetupFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { hostLabel } from '../host-action/host-action-copy';
@@ -41,6 +42,7 @@ import './HomeSlotNarrow.css';
 
 /** What Station found, read once for the lede and the list beside it. */
 export function useFoundEngines(enabled = true, canStart = false) {
+  const locale = useLocale();
   const connections = useEngineConnectionsQuery({ enabled });
   const systemStatus = useSystemStatus();
   const recheckEngines = useEngineRecheck();
@@ -86,7 +88,7 @@ export function useFoundEngines(enabled = true, canStart = false) {
       await connections.refetch();
       return seen;
     },
-    lede: foundEnginesLede(rows, hostName, canStart),
+    lede: foundEnginesLede(rows, hostName, canStart, locale),
   };
 }
 
@@ -140,6 +142,7 @@ function FoundEngineRow({
   onAdd: () => void;
   adding: boolean;
 }) {
+  const locale = useLocale();
   const scope = useHostRequestAuthorityScope();
   return (
     <li className="home-found__row" data-step={row.step}>
@@ -152,18 +155,24 @@ function FoundEngineRow({
       </span>
       <div className="home-found__main">
         <div className="home-found__title">
-          <strong>{row.name}</strong>
-          {isDefault && <Tag>Default for new chats</Tag>}
+          <strong dir="auto">{row.name}</strong>
+          {isDefault && <Tag>{locale.ui('Default for new chats')}</Tag>}
         </div>
         {row.step === 'signed-in' && row.allowanceEngine && scope ? (
           <AllowanceLeft row={row} scope={scope} />
         ) : row.detail ? (
-          <p className="home-found__detail">{row.detail}</p>
+          <p className="home-found__detail" dir="auto">
+            {row.step === 'add' ||
+            row.step === 'ready' ||
+            row.step === 'sign-in-needed'
+              ? locale.builtIn(row.detail)
+              : row.detail}
+          </p>
         ) : null}
       </div>
       <div className="home-found__state">
         {row.step === 'signed-in' && (
-          <StatusChip tone="positive">Signed in</StatusChip>
+          <StatusChip tone="positive">{locale.ui('Signed in')}</StatusChip>
         )}
         {row.step === 'sign-in-not-checked' &&
           (onUse ? (
@@ -171,31 +180,37 @@ function FoundEngineRow({
               size="sm"
               variant="ghost"
               onClick={onUse}
-              aria-label={`Use ${row.name}`}
+              aria-label={locale.message('engine.use', { name: row.name })}
             >
-              Use {row.name}
+              {locale.message('engine.use', { name: row.name })}
             </Button>
           ) : (
-            <StatusChip tone="neutral">Sign-in not checked</StatusChip>
+            <StatusChip tone="neutral">
+              {locale.ui('Sign-in not checked')}
+            </StatusChip>
           ))}
-        {row.step === 'off' && <StatusChip tone="neutral">Off</StatusChip>}
+        {row.step === 'off' && (
+          <StatusChip tone="neutral">{locale.ui('Off')}</StatusChip>
+        )}
         {row.step === 'sign-in-needed' && row.signIn && (
           <Button
+            {...locale.textProps}
             size="sm"
             onClick={onSignIn}
-            aria-label={`Sign in to ${row.name}`}
+            aria-label={locale.message('engine.signIn', { name: row.name })}
           >
-            Sign in
+            {locale.ui('Sign in')}
           </Button>
         )}
         {row.step === 'add' && (
           <Button
+            {...locale.textProps}
             size="sm"
             onClick={onAdd}
             pending={adding}
-            aria-label={`Add ${row.name}`}
+            aria-label={locale.message('engine.add', { name: row.name })}
           >
-            Add
+            {locale.ui('Add')}
           </Button>
         )}
       </div>
@@ -231,6 +246,7 @@ export function FoundEngines({
     failed: boolean;
   };
 }) {
+  const locale = useLocale();
   const add = useConnectAndMaterializeEngineMutation();
   const firstRun = useFirstRunStart();
   const [addingId, setAddingId] = useState<string | null>(null);
@@ -256,20 +272,28 @@ export function FoundEngines({
   const canChange = !nothingInstalled && choice.canChange;
   return (
     <section
+      {...locale.textProps}
       className="home-found"
-      aria-label="What Station found"
+      aria-label={locale.ui('What Station found')}
       data-testid="home-found-engines"
     >
       {found.loading ? (
         <div className="home-found__list">
-          <SkeletonList count={2} label="Looking for coding engines" />
+          <SkeletonList
+            count={2}
+            label={locale.ui('Looking for coding engines')}
+          />
         </div>
       ) : found.error ? (
         <ErrorState
           variant="compact"
-          title="Station couldn't look for engines"
-          description="Try again, or open Customize."
-          action={<Button onClick={found.refetch}>Retry</Button>}
+          title={locale.ui("Station couldn't look for engines")}
+          description={locale.ui('Try again, or open Customize.')}
+          action={
+            <Button {...locale.textProps} onClick={found.refetch}>
+              {locale.ui('Retry')}
+            </Button>
+          }
         />
       ) : rows.length ? (
         <ul className="home-found__list">
@@ -307,7 +331,11 @@ export function FoundEngines({
           Station couldn’t check for engines on {found.hostName}.
         </p>
       ) : null}
-      <nav className="home-found__links" aria-label="Next steps">
+      <nav
+        {...locale.textProps}
+        className="home-found__links"
+        aria-label={locale.ui('Next steps')}
+      >
         {nothingInstalled ? (
           <Button
             variant="ghost"
@@ -315,13 +343,20 @@ export function FoundEngines({
             onClick={nothingInstalled.onCheckAgain}
             disabled={nothingInstalled.checking}
           >
-            {nothingInstalled.checking
-              ? 'Checking…'
-              : 'Already installed one? Check again'}
+            {locale.ui(
+              nothingInstalled.checking
+                ? 'Checking…'
+                : 'Already installed one? Check again',
+            )}
           </Button>
         ) : (
-          <Button variant="ghost" tone="link" onClick={onAddProject}>
-            Add a project
+          <Button
+            {...locale.textProps}
+            variant="ghost"
+            tone="link"
+            onClick={onAddProject}
+          >
+            {locale.ui('Add a project')}
           </Button>
         )}
         <span className="home-found__dot" aria-hidden="true">
@@ -329,8 +364,8 @@ export function FoundEngines({
         </span>
         <Button variant="ghost" tone="link" onClick={onConnectElse}>
           {nothingInstalled
-            ? 'See every engine Station supports'
-            : 'Connect something else'}
+            ? locale.ui('See every engine Station supports')
+            : locale.ui('Connect something else')}
         </Button>
       </nav>
       {(sayDefault || canChange) && (
@@ -342,13 +377,14 @@ export function FoundEngines({
           )}
           {canChange && (
             <Button
+              {...locale.textProps}
               variant="ghost"
               tone="link"
               ref={changeDefault}
               aria-expanded={changingDefault}
               onClick={() => setChangingDefault((open) => !open)}
             >
-              Change default
+              {locale.ui('Change default')}
             </Button>
           )}
         </div>

@@ -20,7 +20,7 @@
   flex: none;
   width: var(--k-space-2);
   height: var(--k-space-2);
-  margin-left: auto;
+  margin-inline-start: auto;
   border-radius: 50%;
   background: var(--k-caution);
 }
@@ -34,8 +34,8 @@
 .sidebar--collapsed .sidebar__quiet-dot {
   position: absolute;
   top: var(--k-space-1);
-  right: var(--k-space-2);
-  margin-left: 0;
+  inset-inline-end: var(--k-space-2);
+  margin-inline-start: 0;
 }
 
 /* On the rail the Apps header becomes a rule, so Discover's `+` does not sit
@@ -60,7 +60,7 @@
 }
 
 .sidebar__quiet-hint {
-  margin-left: auto;
+  margin-inline-start: auto;
   padding: 0 var(--k-space-1);
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-control);

@@ -317,7 +317,7 @@ export function AppearancePage() {
     () => false,
   );
   const { setDeviceSetting, setDeviceSettings } = useDeviceSettingsActions();
-  const { locale } = useLocale();
+  const locale = useLocale();
   const appearanceScope = useHostRequestAuthorityScope();
   const { studioEnabled } = useAppearancePreviews(appearanceScope);
   const motion = resolveMotion(settings.motion);

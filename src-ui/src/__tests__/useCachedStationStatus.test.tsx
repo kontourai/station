@@ -57,7 +57,14 @@ const status = (hostName: string, shortSha: string) => ({
   build: { shortSha },
 });
 
-test('cached labels stay live without reading unrelated query updates', () => {
+/** Cache changes reach the labels on React Query's own schedule, a task later. */
+const changeCache = (change: () => void) =>
+  act(async () => {
+    change();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+test('cached labels stay live without reading unrelated query updates', async () => {
   const { store, first, second, client, request } = fixture();
   client.setQueryData(['system-status'], status('fallback', 'fallback-build'));
   client.setQueryData(
@@ -80,28 +87,28 @@ test('cached labels stay live without reading unrelated query updates', () => {
   };
   expectDisplay('First Station|First Station|first-build');
   const read = vi.spyOn(client, 'getQueryData');
-  act(() => {
+  await changeCache(() => {
     client.setQueryData(['projects'], ['unrelated']);
     client.setQueryData(['projects'], ['updated']);
     client.removeQueries({ queryKey: ['projects'], exact: true });
   });
   expect(read).not.toHaveBeenCalled();
   expectDisplay('First Station|First Station|first-build');
-  act(() => {
+  await changeCache(() => {
     client.setQueryData(
       ['system-status', first.url],
       status('First refreshed', 'first-new'),
     );
   });
   expectDisplay('First refreshed|First refreshed|first-new');
-  act(() => {
+  await changeCache(() => {
     client.removeQueries({
       queryKey: ['system-status', first.url],
       exact: true,
     });
   });
   expectDisplay('fallback|fallback|fallback-build');
-  act(() => {
+  await changeCache(() => {
     client.setQueryData(
       ['system-status'],
       status('New fallback', 'fallback-new'),
@@ -110,7 +117,7 @@ test('cached labels stay live without reading unrelated query updates', () => {
   expectDisplay('New fallback|New fallback|fallback-new');
   act(() => store.setActive(second.id));
   expectDisplay('Second Station|Second Station|second-build');
-  act(() => {
+  await changeCache(() => {
     client.setQueryData(
       ['system-status', second.url],
       status('Second refreshed', 'second-new'),
@@ -121,9 +128,9 @@ test('cached labels stay live without reading unrelated query updates', () => {
     );
   });
   expectDisplay('Second refreshed|Second refreshed|second-new');
-  act(() => client.clear());
+  await changeCache(() => client.clear());
   expectDisplay('Default|unknown|unknown');
-  act(() => {
+  await changeCache(() => {
     client.setQueryData(
       ['system-status'],
       status('Final fallback', 'final-build'),

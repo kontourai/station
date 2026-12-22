@@ -5,6 +5,7 @@ import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { useProjectIcons } from '../../hooks/useProjectIcons';
 import { useProjectNames } from '../../hooks/useProjectNames';
 import { useRowFocusPreservation } from '../../hooks/useRowFocusPreservation';
+import { useLocale } from '../../i18n/LocaleContext';
 import type { SessionIconAgent } from '../../utils/sessionDisplay';
 import {
   olderDraftsLabel,
@@ -187,6 +188,7 @@ function useHomeWorkController(lanes: HomeWorkLanes): HomeWorkController {
 }
 
 export function HomeRecentWorkSection(props: HomeRecentWorkSectionProps) {
+  const locale = useLocale();
   const controller = useHomeWorkController(props.lanes);
   const sectionRef = useRef<HTMLElement>(null);
   // A row whose lane changes (or whose lane empties) remounts elsewhere;
@@ -202,7 +204,9 @@ export function HomeRecentWorkSection(props: HomeRecentWorkSectionProps) {
       tabIndex={-1}
     >
       <div className="home-view__section-heading">
-        <h2 id="recent-work-heading">Recent work</h2>
+        <h2 {...locale.textProps} id="recent-work-heading">
+          {locale.ui('Recent work')}
+        </h2>
         {props.refresh && (
           <ListRefreshStatus
             compact="phone"
@@ -214,7 +218,7 @@ export function HomeRecentWorkSection(props: HomeRecentWorkSectionProps) {
         {props.refresh && (
           <ListRefreshActions
             direct
-            label="Recent work actions"
+            label={locale.ui('Recent work actions')}
             refreshLabel="Refresh recent work"
             refresh={props.refresh}
           />
@@ -277,6 +281,7 @@ function RemoteReadFailure({
   error?: HomeRemoteReadError;
   succeeded: boolean;
 }) {
+  const locale = useLocale();
   const { hidden, onHide } = useWarningVisibility(
     'home-remote-work',
     !error
@@ -292,19 +297,28 @@ function RemoteReadFailure({
   return (
     <ErrorState
       variant="compact"
-      title="Remote work unavailable"
+      title={locale.ui('Remote work unavailable')}
       description={error.description}
       action={
         (error.retry || onHide) && (
           <>
             {error.retry && (
-              <Button variant="secondary" onClick={error.retry}>
-                Retry remote work
+              <Button
+                {...locale.textProps}
+                variant="secondary"
+                onClick={error.retry}
+              >
+                {locale.ui('Retry remote work')}
               </Button>
             )}
             {onHide && (
-              <Button variant="ghost" size="sm" onClick={onHide}>
-                Hide until it changes
+              <Button
+                {...locale.textProps}
+                variant="ghost"
+                size="sm"
+                onClick={onHide}
+              >
+                {locale.ui('Hide until it changes')}
               </Button>
             )}
           </>
@@ -321,6 +335,7 @@ function RemoteUnavailableNote({
   environments: { environmentId: string; environmentName: string }[];
   answered: boolean;
 }) {
+  const locale = useLocale();
   const { hidden, onHide } = useWarningVisibility(
     'home-remote-unavailable',
     // The list comes from the last successful answer; with none held it is
@@ -348,8 +363,14 @@ function RemoteUnavailableNote({
       {onHide && (
         <>
           {' '}
-          <Button variant="ghost" tone="link" size="sm" onClick={onHide}>
-            Hide until it changes
+          <Button
+            {...locale.textProps}
+            variant="ghost"
+            tone="link"
+            size="sm"
+            onClick={onHide}
+          >
+            {locale.ui('Hide until it changes')}
           </Button>
         </>
       )}
@@ -372,6 +393,7 @@ function HomeWorkContent({
   updating,
   controller,
 }: HomeRecentWorkSectionProps & { controller: HomeWorkController }) {
+  const locale = useLocale();
   // Decided once for every row: hover chrome on a fine pointer, the 44px
   // touch chrome on a coarse one (B5).
   const coarsePointer = useCoarsePointer();
@@ -382,7 +404,11 @@ function HomeWorkContent({
   const projectIconBySlug = useProjectIcons();
   if (workLoading && !workDegraded) {
     return (
-      <SkeletonList count={3} withIcon={false} label="Loading recent work" />
+      <SkeletonList
+        count={3}
+        withIcon={false}
+        label={locale.ui('Loading recent work')}
+      />
     );
   }
   if (workDegraded && workItems.length === 0) {
@@ -433,11 +459,12 @@ function RecentWorkDegraded({
   onRetry: () => void;
   retrying?: boolean | UpdatingSource;
 }) {
+  const locale = useLocale();
   const busy = useUpdating(retrying);
   return (
     <ErrorState
       variant="compact"
-      title="Recent work is taking longer than expected"
+      title={locale.ui('Recent work is taking longer than expected')}
       onRetry={onRetry}
       retrying={busy}
     />
@@ -451,11 +478,12 @@ function RecentWorkError({
   onRetry: () => void;
   retrying?: boolean | UpdatingSource;
 }) {
+  const locale = useLocale();
   const busy = useUpdating(retrying);
   return (
     <ErrorState
       variant="compact"
-      title="Couldn't load recent work"
+      title={locale.ui("Couldn't load recent work")}
       onRetry={onRetry}
       retrying={busy}
     />
@@ -467,7 +495,8 @@ function RecentWorkError({
  * section is the action; the empty state only says there is nothing yet.
  */
 function RecentWorkEmpty() {
-  return <Empty variant="compact" label="Nothing here yet" />;
+  const locale = useLocale();
+  return <Empty variant="compact" label={locale.ui('Nothing here yet')} />;
 }
 
 function HomeWorkLanesContent({
@@ -481,6 +510,7 @@ function HomeWorkLanesContent({
   context: HomeRowContext;
   onOpen: (task: HomeWorkItem) => void;
 }) {
+  const locale = useLocale();
   return (
     <>
       {LIVE_LANES.map((lane) => (
@@ -501,7 +531,7 @@ function HomeWorkLanesContent({
       />
       {controller.lanes.external?.length ? (
         <HomeFoldedLane
-          label="From other apps"
+          label={locale.ui('From other apps')}
           count={controller.lanes.external.length}
           headingId="home-external-heading"
         >
@@ -585,6 +615,7 @@ function HomeDraftsSection({
   context: HomeRowContext;
   onOpen: (task: HomeWorkItem) => void;
 }) {
+  const locale = useLocale();
   const { recent, older } = splitDraftsByAge(drafts, Date.now());
   const [olderOpen, setOlderOpen] = useState(false);
   const row = (task: HomeLaneItem) =>
@@ -598,7 +629,7 @@ function HomeDraftsSection({
     });
   return (
     <HomeFoldedLane
-      label="Drafts"
+      label={locale.ui('Drafts')}
       count={drafts.length}
       headingId="home-drafts-heading"
     >
@@ -744,6 +775,7 @@ function HomeRecentlyFinishedLane({
   context: HomeRowContext;
   onOpen: (task: HomeWorkItem) => void;
 }) {
+  const locale = useLocale();
   if (lanes.recentlyFinished.length === 0) return null;
   return (
     <section
@@ -756,7 +788,7 @@ function HomeRecentlyFinishedLane({
         tabIndex={-1}
       >
         <WorkGroupLabel
-          label="Just finished"
+          label={locale.ui('Just finished')}
           count={lanes.recentlyFinished.length}
         />
       </h3>
@@ -776,6 +808,7 @@ function HomeRecentlyFinishedLane({
 }
 
 function HomeSnoozedShelf({ controller }: { controller: HomeWorkController }) {
+  const locale = useLocale();
   const { lanes } = controller;
   if (lanes.snoozed.length === 0) return null;
   return (
@@ -789,7 +822,10 @@ function HomeSnoozedShelf({ controller }: { controller: HomeWorkController }) {
         expanded={controller.shelfExpanded}
         onToggle={controller.toggleShelf}
       >
-        <WorkGroupLabel label="Snoozed" count={lanes.snoozed.length} />
+        <WorkGroupLabel
+          label={locale.ui('Snoozed')}
+          count={lanes.snoozed.length}
+        />
       </DisclosureToggle>
       {controller.shelfExpanded && <HomeSnoozedRows controller={controller} />}
     </section>
@@ -838,6 +874,7 @@ function HomeSettledTail({
   context: HomeRowContext;
   onOpen: (task: HomeWorkItem) => void;
 }) {
+  const locale = useLocale();
   const { settled } = controller.lanes;
   if (settled.length === 0) return null;
   const visible = settled.slice(0, controller.settledVisibleCount);
@@ -851,7 +888,7 @@ function HomeSettledTail({
       aria-labelledby="home-settled-tail-heading"
     >
       <h3 id="home-settled-tail-heading" className="home-view__group-label">
-        <WorkGroupLabel label="Earlier in Station" />
+        <WorkGroupLabel label={locale.ui('Earlier in Station')} />
       </h3>
       <ul className="home-view__task-list">
         {visible.map((task) =>
@@ -867,11 +904,12 @@ function HomeSettledTail({
       </ul>
       {controller.settledVisibleCount < settled.length && (
         <button
+          {...locale.textProps}
           type="button"
           className="home-view__show-more"
           onClick={controller.showMoreSettled}
         >
-          Show more
+          {locale.ui('Show more')}
         </button>
       )}
     </section>

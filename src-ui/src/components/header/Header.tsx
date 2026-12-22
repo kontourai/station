@@ -3,6 +3,7 @@ import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { MOBILE_NAVIGATION_RETURN_KEY } from '../../hooks/sectionFocusIntent';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useLocale } from '../../i18n/LocaleContext';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
 import { activatable } from '../../utils/activatable';
@@ -31,6 +32,7 @@ export function Header({
   onNavigate,
   showNavigationHistory,
 }: HeaderProps) {
+  const locale = useLocale();
   const isMobile = useIsMobile();
   const { projectSidebarCollapsed } = useDeviceSettings();
   const { foldSidebar } = useChatWorkspacePreview();
@@ -73,7 +75,7 @@ export function Header({
         aria-disabled={!isMobile && foldSidebar ? true : undefined}
         title={
           !isMobile && foldSidebar
-            ? 'Make more room to expand the workspace map'
+            ? locale.ui('Make more room to expand the workspace map')
             : undefined
         }
         onClick={(event) =>
@@ -85,10 +87,10 @@ export function Header({
         }
         aria-label={
           isMobile
-            ? 'Toggle menu'
+            ? locale.ui('Toggle menu')
             : projectSidebarCollapsed || foldSidebar
-              ? 'Expand workspace map'
-              : 'Collapse workspace map'
+              ? locale.ui('Expand workspace map')
+              : locale.ui('Collapse workspace map')
         }
         aria-expanded={
           isMobile ? undefined : !projectSidebarCollapsed && !foldSidebar
@@ -164,10 +166,11 @@ export function Header({
                   {breadcrumbName}
                 </span>
                 <button
+                  {...locale.textProps}
                   type="button"
                   className="app-toolbar__icon-btn"
-                  aria-label="Reload to show this location"
-                  title="Reload to show this location"
+                  aria-label={locale.ui('Reload to show this location')}
+                  title={locale.ui('Reload to show this location')}
                   onClick={() => window.location.reload()}
                 >
                   <RefreshGlyph />

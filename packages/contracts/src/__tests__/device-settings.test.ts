@@ -263,6 +263,7 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         'developerToolsEnabled',
         'experimentalFlowEnabled',
         'accountDisplay',
+        'experimentalLanguage',
         'experimentalAccountEnabled',
         'experimentalReadinessEnabled',
         'experimentalTrustEnabled',

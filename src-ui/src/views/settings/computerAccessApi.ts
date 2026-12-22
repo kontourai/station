@@ -122,25 +122,30 @@ export const COMPUTER_BLOCKER_COPY: Record<ComputerHostBlocker, string> = {
     'In macOS privacy settings, allow accessibility and screen recording for the app that runs Station, then restart it.',
 };
 
-export function describeComputerFailure(error: unknown): string {
+export function describeComputerFailure(
+  error: unknown,
+  text: (message: string) => string,
+): string {
   if (!(error instanceof ComputerAccessApiError))
-    return 'Station could not be reached. Try again.';
+    return text('Station could not be reached. Try again.');
   if (error.detail) return error.detail;
   switch (error.code) {
     case 'operator-only':
     case 'person-approval-required':
-      return 'Only the Station operator can manage this.';
+      return text('Only the Station operator can manage this.');
     case 'computer-access-disabled':
-      return 'Turn on window access first.';
+      return text('Turn on window access first.');
     case 'host-blocked':
-      return 'The Station computer is not ready yet.';
+      return text('The Station computer is not ready yet.');
     case 'window-gone':
-      return 'That window closed or changed. Refresh the list and choose again.';
+      return text(
+        'That window closed or changed. Refresh the list and choose again.',
+      );
     case 'screen-locked':
-      return 'The screen is locked. Unlock it and try again.';
+      return text('The screen is locked. Unlock it and try again.');
     case 'not-approved':
-      return 'This request is no longer waiting for a decision.';
+      return text('This request is no longer waiting for a decision.');
     default:
-      return 'The driver could not complete that. Try again.';
+      return text('The driver could not complete that. Try again.');
   }
 }

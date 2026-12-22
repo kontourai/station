@@ -5,14 +5,23 @@ import {
   useEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
 } from 'react';
+import { preinit } from 'react-dom';
+import { deviceSettingsStore } from '../lib/device-settings-store';
 import { enUSCatalog, type MessageKey } from './catalog.en-US';
+import { compareStrings, formatDate, formatNumber } from './formatters';
 import {
-  compareStrings,
-  formatDate,
-  formatNumber,
-  type IntlLocale,
-} from './formatters';
+  type CountForms,
+  isRightToLeft,
+  type Language,
+  resolveLanguage,
+  type Translation,
+} from './language';
+
+import { pseudoLocalize } from './pseudo';
+import { UiMessages, uiMessagesFor } from './UiMessages';
+import type { UiText } from './ui';
 
 type MessageTemplate = (typeof enUSCatalog)[MessageKey];
 type PlaceholderName<Template extends string> =
@@ -33,7 +42,14 @@ type MessageValues<Key extends MessageKey> = [
 type Catalog = Readonly<Record<MessageKey, string>>;
 
 export interface LocaleContextValue {
-  readonly locale: IntlLocale;
+  readonly locale: string;
+  readonly textProps: { lang: string; dir: 'ltr' | 'rtl' };
+  readonly translation?: Translation;
+  readonly loadFailed: boolean;
+  ui(text: UiText): string;
+  /** For Station labels from registries with an English fallback. Never pass names supplied by users or plugins. */
+  builtIn(text: string): string;
+  formatCount(count: number, forms: CountForms): string;
   message<Key extends MessageKey>(
     key: Key,
     ...values: MessageValues<Key>
@@ -49,6 +65,7 @@ export interface LocaleContextValue {
 export function interpolate(
   template: string,
   values?: Record<string, string | number>,
+  isolate = false,
 ): string {
   const names = [...template.matchAll(/\{([a-zA-Z][a-zA-Z0-9_]*)\}/g)].map(
     (match) => match[1],
@@ -61,20 +78,42 @@ export function interpolate(
     throw new Error(`Unexpected named message placeholder in ${template}`);
   }
   return template.replace(/\{([a-zA-Z][a-zA-Z0-9_]*)\}/g, (_, name: string) =>
-    String(values[name]),
+    isolate ? `\u2068${values[name]}\u2069` : String(values[name]),
   );
 }
 
 function createLocaleValue(
-  locale: IntlLocale,
+  locale: string,
   catalog: Catalog,
+  translation?: Translation,
+  loadFailed = false,
 ): LocaleContextValue {
+  const rtl = isRightToLeft(locale);
+  const labels: Readonly<Partial<Record<string, string>>> | undefined =
+    translation?.ui;
+  function localize(text: string) {
+    if (import.meta.env.DEV && locale === 'en-XA') return pseudoLocalize(text);
+    if (labels && Object.hasOwn(labels, text)) return labels[text] ?? text;
+    const messages = translation?.interface;
+    return messages && Object.hasOwn(messages, text) ? messages[text] : text;
+  }
+  let pluralRules: Intl.PluralRules | undefined;
   return {
     locale,
+    translation,
+    loadFailed,
+    ui: localize,
+    builtIn: localize,
+    textProps: { lang: locale, dir: rtl ? 'rtl' : 'ltr' },
+    formatCount(count, forms) {
+      pluralRules ??= new Intl.PluralRules(locale);
+      const template = forms[pluralRules.select(count)] ?? forms.other;
+      return interpolate(template, { count: formatNumber(locale, count) }, rtl);
+    },
     message: <Key extends MessageKey>(
       key: Key,
       ...values: MessageValues<Key>
-    ) => interpolate(catalog[key], values[0]),
+    ) => interpolate(catalog[key], values[0], rtl),
     formatDate: (value, options) => formatDate(locale, value, options),
     formatNumber: (value, options) => formatNumber(locale, value, options),
     compare: (left, right, options) =>
@@ -95,47 +134,113 @@ export function resolveDevelopmentLocale(
     : undefined;
 }
 
-/** English is always available; the pseudo locale exists only in development. */
+const loaders = {
+  es: () => import('./catalog.es'),
+  ja: () => import('./catalog.ja'),
+  ar: () => import('./catalog.ar'),
+} satisfies Record<Language, () => Promise<{ default: Translation }>>;
+
+async function loadCatalog(language: Language | 'en-XA') {
+  if (language === 'en-XA') {
+    const catalog = import.meta.env.DEV
+      ? (await import('./catalog.en-XA')).enXACatalog
+      : enUSCatalog;
+    return { language, catalog } as const;
+  }
+  if (language === 'ja' || language === 'ar') loadLanguageFonts();
+  const { default: translation } = await loaders[language]();
+  return { language, catalog: translation.messages, translation };
+}
+
+// Keep the stylesheet a standalone asset. The browser resolves its public
+// font URLs, and a missing font must not prevent a catalog from loading.
+export function loadLanguageFonts() {
+  preinit(new URL('./fonts.css', import.meta.url).href, { as: 'style' });
+}
+
+function preference() {
+  return deviceSettingsStore.get('experimentalLanguage') ?? 'off';
+}
+
+function subscribeLanguages(onChange: () => void) {
+  window.addEventListener('languagechange', onChange);
+  return () => window.removeEventListener('languagechange', onChange);
+}
+
+function deviceLanguages() {
+  return navigator.languages?.length
+    ? navigator.languages.join(',')
+    : navigator.language;
+}
+
 export function LocaleProvider({
   children,
   developmentLocale,
 }: {
   children: ReactNode;
-  /** Test and development harnesses may request this. Production ignores it. */
   developmentLocale?: 'en-XA';
 }) {
-  const wantsPseudo = developmentLocale === 'en-XA';
-  const [catalog, setCatalog] = useState<Catalog>(enUSCatalog);
+  const choice = useSyncExternalStore(
+    deviceSettingsStore.subscribe,
+    preference,
+    preference,
+  );
+  const languages = useSyncExternalStore(
+    subscribeLanguages,
+    choice === 'auto' ? deviceLanguages : () => '',
+  );
+  const resolved = resolveLanguage(choice, languages.split(','));
+  const language =
+    import.meta.env.DEV && developmentLocale === 'en-XA'
+      ? 'en-XA'
+      : resolved.language;
+  const [loaded, setLoaded] = useState<{
+    language: typeof language;
+    catalog?: Catalog;
+    translation?: Translation;
+  }>();
 
   useEffect(() => {
+    if (language === 'en') return;
     let current = true;
-    if (!import.meta.env.DEV || !wantsPseudo) {
-      setCatalog(enUSCatalog);
-      return () => {
-        current = false;
-      };
-    }
-
-    // Keep the generated catalog outside production's graph and leave English
-    // visible until the development-only chunk has arrived.
-    void import('./catalog.en-XA').then(({ enXACatalog }) => {
-      if (current) setCatalog(enXACatalog);
-    });
+    void loadCatalog(language).then(
+      (result) => {
+        if (current) setLoaded(result);
+      },
+      () => {
+        if (current) setLoaded({ language });
+      },
+    );
     return () => {
       current = false;
     };
-  }, [wantsPseudo]);
+  }, [language]);
 
-  const locale =
-    import.meta.env.DEV && wantsPseudo && catalog !== enUSCatalog
-      ? 'en-XA'
-      : 'en-US';
-  const value = useMemo(
-    () => createLocaleValue(locale, catalog),
-    [catalog, locale],
-  );
+  const value = useMemo(() => {
+    if (language === 'en')
+      return createLocaleValue(resolved.locale, enUSCatalog);
+    if (loaded?.language !== language) return englishLocaleValue;
+    if (!loaded.catalog)
+      return createLocaleValue('en-US', enUSCatalog, undefined, true);
+    return createLocaleValue(
+      language === 'en-XA' ? language : resolved.locale,
+      loaded.catalog,
+      loaded.translation,
+    );
+  }, [language, resolved.locale, loaded]);
+  const messages = useMemo(() => uiMessagesFor(value), [value]);
+  useEffect(() => {
+    const root = document.documentElement;
+    const previous = root.lang;
+    root.lang = value.locale;
+    return () => {
+      root.lang = previous;
+    };
+  }, [value.locale]);
   return (
-    <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>
+    <LocaleContext.Provider value={value}>
+      <UiMessages.Provider value={messages}>{children}</UiMessages.Provider>
+    </LocaleContext.Provider>
   );
 }
 

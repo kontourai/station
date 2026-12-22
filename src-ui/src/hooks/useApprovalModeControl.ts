@@ -18,6 +18,7 @@ import { registerChatPermissionCommand } from '../components/command-palette-cha
 import { useOptionalConversationConnection } from '../components/conversation/ConversationConnectionContext';
 import { useAccountPreferences } from '../contexts/AccountPreferencesContext';
 import { useManagedPolicySummary } from '../contexts/ManagedPolicyContext';
+import { useUiMessages } from '../i18n/UiMessages';
 import { personalApprovalMode } from '../lib/account-preference-values';
 import {
   approvalChoiceIndicators,
@@ -93,14 +94,17 @@ export function useApprovalModeControl({
   sessionOverrideState,
   openPermissions,
 }: ApprovalModeControlOptions) {
+  const text = useUiMessages();
   const account = useAccountPreferences();
   const target = useOptionalConversationConnection();
   const policySummary = useManagedPolicySummary();
   const supported = approvalModeKnobSupported(engineConnectionId, acpControl);
-  const policyLabel = toolPolicyDeliveryLabel(toolPolicyDelivery);
+  const policyLabel = text(toolPolicyDeliveryLabel(toolPolicyDelivery));
   // The sheet states the explanation alone: the label above it only
   // restated the same fact in Station's internal terms.
-  const policyExplanation = toolPolicyDeliveryExplanation(toolPolicyDelivery);
+  const policyExplanation = text(
+    toolPolicyDeliveryExplanation(toolPolicyDelivery),
+  );
   // Where Station's approvals do not fully govern this engine, that boundary
   // is safety copy: it stays on the chip itself, not only in the sheet.
   const policyBoundary =
@@ -155,7 +159,7 @@ export function useApprovalModeControl({
     (reportedApprovalReviewer ||
       displayedMode === 'ask' ||
       displayedMode === 'auto')
-      ? `Codex approval reviewer: ${reportedApprovalReviewer === 'user' ? 'You.' : reportedApprovalReviewer === 'automatic' ? 'Automatic.' : 'Unknown. Sandbox escalations may be reviewed automatically.'}`
+      ? text`Codex approval reviewer: ${reportedApprovalReviewer === 'user' ? text('You.') : reportedApprovalReviewer === 'automatic' ? text('Automatic.') : text('Unknown. Sandbox escalations may be reviewed automatically.')}`
       : undefined;
   const reviewerDisclosure = reviewerNote ? ` ${reviewerNote}` : '';
   // #2436: the server applies the recorded posture at every turn start, on
@@ -190,59 +194,61 @@ export function useApprovalModeControl({
     effective.mode !== 'never' &&
     appliedMode === 'never';
   const pendingNote = isPendingRestrict
-    ? 'the engine still reports full access; takes effect next turn'
+    ? text('the engine still reports full access; takes effect next turn')
     : isRefused
-      ? 'the engine refused it because this session did not start with full access; it applies when the session restarts'
+      ? text(
+          'the engine refused it because this session did not start with full access; it applies when the session restarts',
+        )
       : isOverride && sessionOverrideState === 'requested' && !isPendingApply
-        ? 'requested; takes effect next turn'
+        ? text('requested; takes effect next turn')
         : undefined;
 
   // Full text for assistive tech and hover; the pill itself shows the short
   // form so it stops clipping at 390px (archive#1010).
   const selectedLabel = isPendingApply
-    ? `${approvalModeLabel('never')} — full access requested for the next turn`
+    ? text`${text(approvalModeLabel('never'))} — full access requested for the next turn`
     : pendingNote
-      ? `${effective.label} — ${pendingNote}`
+      ? `${text(effective.label)} — ${pendingNote}`
       : !isOverride && appliedMode
-        ? approvalModeLabel(appliedMode)
+        ? text(approvalModeLabel(appliedMode))
         : // #3290: before Station takes over, OpenCode's own rules decide.
           // Codex likewise runs its own configuration until a pick.
           effective.mode === 'connection-default' &&
             engineConnectionId === 'opencode'
-          ? "OpenCode's own settings"
+          ? text("OpenCode's own settings")
           : effective.mode === 'connection-default' &&
               engineConnectionId === 'codex'
-            ? "Codex's own settings"
+            ? text("Codex's own settings")
             : displayedMode === effective.mode
-              ? effective.label
-              : approvalModeLabel(displayedMode);
+              ? text(effective.label)
+              : text(approvalModeLabel(displayedMode));
   const chipText = isPendingApply
-    ? `${approvalModeChipLabel('never')} · pending`
+    ? text`${text(approvalModeChipLabel('never'))} · pending`
     : isPendingRestrict || isRefused
-      ? `${approvalModeChipLabel(displayedMode)} · ${isRefused ? 'needs restart' : 'pending'}`
+      ? `${text(approvalModeChipLabel(displayedMode))} · ${isRefused ? text('needs restart') : text('pending')}`
       : isOverride
-        ? approvalModeChipLabel(displayedMode)
+        ? text(approvalModeChipLabel(displayedMode))
         : notApplied
           ? // #3290: visibly not the chip a mode Station applied shows.
             appliedMode
-            ? `${approvalModeChipLabel(appliedMode)} · kept`
-            : 'Own settings'
+            ? text`${text(approvalModeChipLabel(appliedMode))} · kept`
+            : text('Own settings')
           : agentDefaultShown
-            ? `${approvalModeChipLabel(displayedMode)} (agent default)`
-            : approvalModeChipLabel(displayedMode);
+            ? text`${text(approvalModeChipLabel(displayedMode))} (agent default)`
+            : text(approvalModeChipLabel(displayedMode));
   const notAppliedNote =
     notApplied && isApprovalMode(sessionOverride)
-      ? ` — ${approvalModeLabel(sessionOverride)} was not applied: Station couldn't switch the engine to its approval rules`
+      ? text` — ${text(approvalModeLabel(sessionOverride))} was not applied: Station couldn't switch the engine to its approval rules`
       : '';
   const accessibleLabel = `${
     isOverride
       ? selectedLabel
       : agentDefaultShown
         ? // Full access has one name, so it is not announced twice.
-          approvalModeLabel(displayedMode) ===
-          approvalModeChipLabel(displayedMode)
+          text(approvalModeLabel(displayedMode)) ===
+          text(approvalModeChipLabel(displayedMode))
           ? chipText
-          : `${chipText} — ${approvalModeLabel(displayedMode)}`
+          : `${chipText} — ${text(approvalModeLabel(displayedMode))}`
         : (notApplied && appliedMode) || chipText === selectedLabel
           ? // #4390: the inherited mode's short and full names are both
             // "Default"; never announce "Default — Default".
@@ -255,11 +261,13 @@ export function useApprovalModeControl({
   const sourceNote = isOverride
     ? isNewSession
       ? undefined
-      : 'In effect: not reported by the engine yet'
+      : text('In effect: not reported by the engine yet')
     : effective.mode === 'connection-default'
-      ? 'In effect: the engine’s own settings; it hasn’t reported which mode'
-      : `${approvalModeSourceNote(effective.source)}${
-          isNewSession ? '' : ' · not confirmed by the engine yet'
+      ? text(
+          'In effect: the engine’s own settings; it hasn’t reported which mode',
+        )
+      : `${text(approvalModeSourceNote(effective.source))}${
+          isNewSession ? '' : text(' · not confirmed by the engine yet')
         }`;
 
   useEffect(() => {
@@ -279,16 +287,16 @@ export function useApprovalModeControl({
   });
   const hasPendingState =
     isPendingApply || isPendingRestrict || isRefused || notApplied;
-  const approvalLabel = `Approval mode: ${
+  const approvalLabel = text`Approval mode: ${
     isPendingApply
-      ? `${chipText} — takes effect next turn`
+      ? text`${chipText} — takes effect next turn`
       : isPendingRestrict || isRefused
         ? `${chipText} — ${pendingNote}`
         : accessibleLabel
   }.${policyBoundary}${reviewerDisclosure} Approval ${chipText}`;
-  const title = `Approval: ${selectedLabel}.${policyBoundary}`;
+  const title = text`Approval: ${selectedLabel}.${policyBoundary}`;
   const appliedModeLabel = appliedMode
-    ? approvalModeLabel(appliedMode)
+    ? text(approvalModeLabel(appliedMode))
     : undefined;
   return {
     supported,

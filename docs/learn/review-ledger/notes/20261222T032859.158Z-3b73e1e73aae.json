@@ -1,0 +1,19 @@
+{
+  "revision": "5d582b0ca0a71565e6f238ff4340206e8dfe692a",
+
+  "notes": [
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"The added Vite hook runs only for builds. Development proxy exclusions and the cited routing evidence are unaffected.","inputs":["docs/design/outside-agent-mcp-r3-evidence.md","vite.config.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked the Vite build hook against Android provenance. The platform build sequence and manifest are unchanged. Only intermediate TypeScript maps in builds emitting no maps are suppressed.","inputs":["docs/guides/android-build.md","vite.config.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Compared web and native asset delivery. Precompression remains enabled on the web and disabled for native builds. Esbuild map generation is independent of that choice.","inputs":["docs/guides/deployment.md","vite.config.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The Vite client build preserves requested source maps. The desktop overlay still selects the native client and the server esbuild minification and packaging settings are untouched.","inputs":["docs/guides/desktop-build.md","vite.config.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Verified that the build-only map option leaves tray controls, service endpoints and browser destinations unchanged.","inputs":["docs/guides/desktop-tray.md","vite.config.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked that the new build hook cannot change Vite server configuration, listener addresses or release channel selection.","inputs":["docs/guides/release-channel-ports.md","vite.config.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"The esbuild map option applies only to client compilation. It preserves the documented Vite proxy exclusions and outside OAuth and MCP transport boundaries.","inputs":["docs/reference/outside-agent-oauth.md","vite.config.ts"]}
+  ]
+}

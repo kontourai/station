@@ -15,6 +15,7 @@ import { useProjects } from '../../contexts/ProjectsContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { useLocale } from '../../i18n/LocaleContext';
 import { regionLabel } from '../../regions/region-model';
 import type { DockMode } from '../../types';
 import { describeStationFailure } from '../../utils/stationFailure';
@@ -163,6 +164,7 @@ export default function ProjectSidebarBoards({
   activePath,
   onAfterNavigate,
 }: ProjectSidebarBoardsProps) {
+  const locale = useLocale();
   const { projects } = useProjects();
   const [mode, setMode] = useState<RowMode>({ kind: 'rest' });
   const surfaceFlags = useSurfaceVisibilityFlags();
@@ -546,6 +548,7 @@ export default function ProjectSidebarBoards({
                     not here: an app turned off returns from Library's "Off"
                     list (`apps-11`), which does not exist yet. */}
                 <button
+                  {...locale.textProps}
                   type="button"
                   className="menu-row"
                   role="menuitem"
@@ -555,10 +558,11 @@ export default function ProjectSidebarBoards({
                     if (isMobile) onAfterNavigate?.();
                   }}
                 >
-                  Open
+                  {locale.ui('Open')}
                 </button>
                 {paneId !== null && pillRegions.regions.length > 0 && (
                   <button
+                    {...locale.textProps}
                     type="button"
                     className="menu-row"
                     role="menuitem"
@@ -570,11 +574,12 @@ export default function ProjectSidebarBoards({
                       );
                     }}
                   >
-                    Open beside chat
+                    {locale.ui('Open beside chat')}
                   </button>
                 )}
                 {pluginWithLayout(board.plugin) && (
                   <button
+                    {...locale.textProps}
                     type="button"
                     className="menu-row"
                     role="menuitem"
@@ -582,11 +587,12 @@ export default function ProjectSidebarBoards({
                       setMode({ kind: 'pick-view', slug: board.slug })
                     }
                   >
-                    Add to a project as a view…
+                    {locale.ui('Add to a project as a view…')}
                   </button>
                 )}
                 {!board.plugin && (
                   <button
+                    {...locale.textProps}
                     type="button"
                     className="menu-row"
                     role="menuitem"
@@ -594,11 +600,12 @@ export default function ProjectSidebarBoards({
                       setMode({ kind: 'pick-project', slug: board.slug })
                     }
                   >
-                    Move to project…
+                    {locale.ui('Move to project…')}
                   </button>
                 )}
                 {canReorder && rowIndex > 0 && (
                   <button
+                    {...locale.textProps}
                     type="button"
                     className="menu-row"
                     role="menuitem"
@@ -607,11 +614,12 @@ export default function ProjectSidebarBoards({
                       moveApp(board.slug, -1);
                     }}
                   >
-                    Move up
+                    {locale.ui('Move up')}
                   </button>
                 )}
                 {canReorder && rowIndex < visibleRows.length - 1 && (
                   <button
+                    {...locale.textProps}
                     type="button"
                     className="menu-row"
                     role="menuitem"
@@ -620,19 +628,21 @@ export default function ProjectSidebarBoards({
                       moveApp(board.slug, 1);
                     }}
                   >
-                    Move down
+                    {locale.ui('Move down')}
                   </button>
                 )}
                 <button
+                  {...locale.textProps}
                   type="button"
                   className="menu-row"
                   role="menuitem"
                   onClick={() => setMode({ kind: 'rename', slug: board.slug })}
                 >
-                  Rename
+                  {locale.ui('Rename')}
                 </button>
                 {board.plugin && (
                   <button
+                    {...locale.textProps}
                     type="button"
                     className="menu-row"
                     role="menuitem"
@@ -644,10 +654,11 @@ export default function ProjectSidebarBoards({
                       if (isMobile) onAfterNavigate?.();
                     }}
                   >
-                    About
+                    {locale.ui('About')}
                   </button>
                 )}
                 <button
+                  {...locale.textProps}
                   type="button"
                   className="menu-row"
                   role="menuitem"
@@ -655,7 +666,7 @@ export default function ProjectSidebarBoards({
                     setMode({ kind: 'confirm-delete', slug: board.slug })
                   }
                 >
-                  Remove…
+                  {locale.ui('Remove…')}
                 </button>
               </BoardRowMenu>
             )}
@@ -666,14 +677,16 @@ export default function ProjectSidebarBoards({
                 onDismiss={closeMenu}
               >
                 <button
+                  {...locale.textProps}
                   type="button"
                   className="menu-row"
                   role="menuitem"
                   onClick={() => setMode({ kind: 'rename', slug: board.slug })}
                 >
-                  Rename
+                  {locale.ui('Rename')}
                 </button>
                 <button
+                  {...locale.textProps}
                   type="button"
                   className="menu-row"
                   role="menuitem"
@@ -681,7 +694,7 @@ export default function ProjectSidebarBoards({
                     setMode({ kind: 'pick-project', slug: board.slug })
                   }
                 >
-                  Move to project…
+                  {locale.ui('Move to project…')}
                 </button>
                 {/* WHERE this Board can go: after the row that already
                     answers "where does this live" and BEFORE the destructive
@@ -720,6 +733,7 @@ export default function ProjectSidebarBoards({
                     </button>
                   ))}
                 <button
+                  {...locale.textProps}
                   type="button"
                   className="menu-row"
                   role="menuitem"
@@ -727,7 +741,7 @@ export default function ProjectSidebarBoards({
                     setMode({ kind: 'confirm-delete', slug: board.slug })
                   }
                 >
-                  Delete
+                  {locale.ui('Delete')}
                 </button>
               </BoardRowMenu>
             )}
@@ -761,12 +775,13 @@ export default function ProjectSidebarBoards({
                   {appMenus ? 'Remove' : 'Delete'}
                 </button>
                 <button
+                  {...locale.textProps}
                   type="button"
                   className="menu-row"
                   role="menuitem"
                   onClick={() => setMode({ kind: 'rest' })}
                 >
-                  Cancel
+                  {locale.ui('Cancel')}
                 </button>
               </BoardRowMenu>
             )}

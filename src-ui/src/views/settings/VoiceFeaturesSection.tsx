@@ -9,12 +9,13 @@ import { useNavigation } from '../../contexts/NavigationContext';
 import { useVoiceProviderContext } from '../../contexts/VoiceProviderContext';
 import type { BooleanFeatureSetting } from '../../hooks/useFeatureSettings';
 import { useFeatureSettings } from '../../hooks/useFeatureSettings';
+import { useLocale } from '../../i18n/LocaleContext';
 import { AgentActivitySetting } from './AgentActivitySetting';
 import { BrowserPushStatus } from './BrowserPushStatus';
 import { FeatureToggle, SettingsToggle } from './feature-toggle';
 import { NotificationSoundSettings } from './NotificationSoundSettings';
 import { SettingsSection } from './SettingsSection';
-import { settingsRow } from './settings-catalog';
+import { localizedSettingsTargetLabel, settingsRow } from './settings-catalog';
 import { VoicePreferences } from './VoicePreferences';
 
 // #2586: Station-wide delivery preferences; its SDK queries load with it.
@@ -56,15 +57,14 @@ function VoiceService({
   selected: string | undefined;
   onSelect: (id: string) => void;
 }) {
-  const row =
-    kind === 'stt'
-      ? settingsRow('speech-to-text')
-      : settingsRow('text-to-speech');
+  const locale = useLocale();
+  const target = kind === 'stt' ? 'speech-to-text' : 'text-to-speech';
+  const row = settingsRow(target);
   const id = `${kind}-provider`;
   return (
     <div className="voice-provider-section" {...row} tabIndex={-1}>
       <label className="voice-provider-section__label" htmlFor={id}>
-        {row.title}
+        {localizedSettingsTargetLabel(target, locale)}
       </label>
       <Select
         id={id}
@@ -103,6 +103,7 @@ export function VoiceFeaturesSection({
 }: {
   stationVoice?: boolean;
 } = {}) {
+  const locale = useLocale();
   const { settings, toggle } = useFeatureSettings();
   const {
     availableSTT,
@@ -116,7 +117,11 @@ export function VoiceFeaturesSection({
     useMessageContextContext();
 
   return (
-    <SettingsSection icon={<MicGlyph />} title="Voice" id="section-voice">
+    <SettingsSection
+      icon={<MicGlyph />}
+      title={locale.ui('Voice')}
+      id="section-voice"
+    >
       <VoiceService
         kind="stt"
         providers={availableSTT}
@@ -139,26 +144,38 @@ export function VoiceFeaturesSection({
         {contextProviders.length > 0 && (
           <>
             <div className="context-provider-section__label">
-              {settingsRow('message-context').title}
+              {localizedSettingsTargetLabel('message-context', locale)}
             </div>
-            {contextProviders.map((provider) => (
-              <SettingsToggle
-                key={provider.id}
-                className="settings__feature-toggle"
-                checked={provider.enabled}
-                onChange={() => toggleProvider(provider.id)}
-                label={provider.name}
-              >
-                <div>
-                  <div className="settings__toggle-name">{provider.name}</div>
-                  {provider.description && (
-                    <div className="settings__toggle-detail">
-                      {provider.description}
-                    </div>
-                  )}
-                </div>
-              </SettingsToggle>
-            ))}
+            {contextProviders.map((provider) => {
+              const builtIn = [
+                'geolocation',
+                'timezone',
+                'coding-files',
+              ].includes(provider.id);
+              const name = builtIn
+                ? locale.builtIn(provider.name)
+                : provider.name;
+              return (
+                <SettingsToggle
+                  key={provider.id}
+                  className="settings__feature-toggle"
+                  checked={provider.enabled}
+                  onChange={() => toggleProvider(provider.id)}
+                  label={name}
+                >
+                  <div>
+                    <div className="settings__toggle-name">{name}</div>
+                    {provider.description && (
+                      <div className="settings__toggle-detail">
+                        {builtIn
+                          ? locale.builtIn(provider.description)
+                          : provider.description}
+                      </div>
+                    )}
+                  </div>
+                </SettingsToggle>
+              );
+            })}
           </>
         )}
       </div>
@@ -172,8 +189,8 @@ export function VoiceFeaturesSection({
           >
             <FeatureToggle
               featureKey={feature.key}
-              label={settingsRow(feature.catalogId).title}
-              description={feature.description}
+              label={localizedSettingsTargetLabel(feature.catalogId, locale)}
+              description={locale.builtIn(feature.description)}
               privacyNote={feature.privacyNote}
               checked={settings[feature.key]}
               onToggle={toggle}
@@ -191,23 +208,28 @@ export function VoiceFeaturesSection({
 }
 
 export function NotificationsSection() {
+  const locale = useLocale();
   const { navigate } = useNavigation();
   const { settings: featureSettings, toggle: toggleFeature } =
     useFeatureSettings();
 
   return (
-    <SettingsSection icon="◉" title="Notifications" id="section-notifications">
+    <SettingsSection
+      icon="◉"
+      title={locale.ui('Notifications')}
+      id="section-notifications"
+    >
       <div {...settingsRow('push-notifications')} tabIndex={-1}>
         <SettingsToggle
           className="settings__toggle-row"
           checked={featureSettings.pushNotificationsEnabled}
           onChange={() => toggleFeature('pushNotificationsEnabled')}
           describedBy="notif-desc"
-          label={settingsRow('push-notifications').title}
+          label={localizedSettingsTargetLabel('push-notifications', locale)}
         >
           <div>
             <div className="settings__toggle-label">
-              {settingsRow('push-notifications').title}
+              {localizedSettingsTargetLabel('push-notifications', locale)}
             </div>
             <div className="settings__toggle-desc" id="notif-desc">
               Receive alerts from this Station {currentDeviceNoun().location}.
@@ -225,11 +247,12 @@ export function NotificationsSection() {
         />
         <NotificationSoundSettings />
         <button
+          {...locale.textProps}
           type="button"
           className="button button--link settings__notifications-inbox-link"
           onClick={() => navigate(INBOX_PATH)}
         >
-          View the notifications inbox
+          {locale.ui('View the notifications inbox')}
         </button>
       </div>
     </SettingsSection>

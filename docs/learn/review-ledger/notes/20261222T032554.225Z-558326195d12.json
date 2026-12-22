@@ -1,0 +1,7 @@
+{
+  "revision": "b58b63312a982b2638e8dff114ac73bb8d97612c",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"The explicit TypeScript receiver makes the transform callable without constructing a Rollup context. It is erased from JavaScript and has no effect on message extraction, source maps or catalogs.","inputs":["docs/patterns/frontend.md","scripts/ui-messages.ts"]}
+  ]
+}

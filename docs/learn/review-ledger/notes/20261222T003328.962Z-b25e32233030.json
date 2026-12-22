@@ -1,0 +1,13 @@
+{
+  "revision": "3537578d78c0e4cd5150cd37248046510531741d",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Knowledge libraries panel link and the document import caller. Only the recovery copy and menu labels use the message lookup. Request identity, persistence and data ownership stay unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/views/project-settings/ProjectDocumentImport.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Compared the localized Set aside label and import ID recovery hint with the guide. The reminder is cleared only on this device, leaving Station records and the originals in place.","inputs":["docs/guides/knowledge.md","src-ui/src/views/project-settings/ProjectDocumentImport.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the transformed error paths and the updated subset declarations. User-facing sentences still use the selected language. Lowercase error state identifiers remain available to retry and clear handlers.","inputs":["docs/patterns/frontend.md","scripts/ui-messages.ts","src-ui/src/i18n/fonts.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the merged offline-reading control and saved-copies owner together. The translated notice discloses the 24-hour unencrypted retention and clearing on disable. The retry and clear actions remain separate.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

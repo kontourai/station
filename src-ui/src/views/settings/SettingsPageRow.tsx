@@ -4,9 +4,11 @@ import { type ComponentProps, useContext } from 'react';
 import { Button } from '../../components/Button';
 import { PageRow } from '../../components/PageRow';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
+import { useLocale } from '../../i18n/LocaleContext';
 import { SettingsScopeBadge } from './SettingsScopeBadge';
 import { SettingsRowMatches } from './SettingsSection';
 import {
+  localizedSettingsTargetLabel,
   SETTINGS_CATALOG,
   type SettingsCatalogEntry,
 } from './settings-catalog';
@@ -44,6 +46,7 @@ export function SettingsPageRow({
   resetHandledByControl = false,
   ...props
 }: ComponentProps<typeof PageRow> & { resetHandledByControl?: boolean }) {
+  const locale = useLocale();
   const account = useAccountPreferences();
   const matches = useContext(SettingsRowMatches);
   const entry = SETTINGS_CATALOG.find(
@@ -64,22 +67,33 @@ export function SettingsPageRow({
       (isAnswerDelivery &&
         (account.data?.values.smoothReveal !== undefined ||
           account.data?.values.bufferedDelivery !== undefined)));
+  const title = entry && localizedSettingsTargetLabel(entry.id, locale);
   const badge = preferenceBadge(entry, account.status);
   return (
     <PageRow
       {...props}
+      title={
+        entry && props.title === entry.title && locale.translation ? (
+          <span {...locale.textProps}>{title}</span>
+        ) : (
+          props.title
+        )
+      }
       statusPlacement="label"
       control={
         account.status === 'account' && canReset ? (
           <div className="settings__row-controls">
             {props.control}
             <Button
+              {...locale.textProps}
               size="sm"
               variant="ghost"
               tone="link"
               disabled={account.saving}
-              aria-label={`Reset ${entry?.title ?? key} to default`}
-              title="Reset this preference to its default."
+              aria-label={locale.message('settings.resetPreference', {
+                target: title ?? String(key),
+              })}
+              title={locale.ui('Reset this preference to its default.')}
               onClick={() =>
                 account.save(
                   key
@@ -88,7 +102,7 @@ export function SettingsPageRow({
                 )
               }
             >
-              Reset
+              {locale.ui('Reset')}
             </Button>
           </div>
         ) : (

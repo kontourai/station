@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { resolveViewFromPath } from '../../app-shell/routing';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAccountPreview } from '../../hooks/useAccountPreview';
+import { useLocale } from '../../i18n/LocaleContext';
 import { getInitials } from '../../utils/layout';
 import { LazyBoundary } from '../LazyBoundary';
 
@@ -34,6 +35,7 @@ export function SidebarAccountControl({
   onNavigate,
   onDismissDrawer,
 }: SidebarAccountControlProps) {
+  const locale = useLocale();
   const preview = useAccountPreview();
   const { user } = useAuth();
   const userInitials = getInitials(user?.name || user?.alias || 'User');
@@ -60,8 +62,10 @@ export function SidebarAccountControl({
             ? ' sidebar__footer-action--active'
             : ''
         }`}
-        aria-label={`Profile and settings: ${userInitials}`}
-        title="Profile and settings"
+        aria-label={locale.message('sidebar.account', {
+          initials: userInitials,
+        })}
+        title={locale.ui('Profile and settings')}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}

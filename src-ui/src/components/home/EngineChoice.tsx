@@ -3,6 +3,8 @@ import { useEngineInstallTerminal } from '@kontourai/station-sdk/engine-setup';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
+import { useLocale } from '../../i18n/LocaleContext';
+import { useUiMessages } from '../../i18n/UiMessages';
 import { Button } from '../Button';
 import { EngineInstallHint } from '../engine-install/EngineInstallHint';
 import {
@@ -128,6 +130,8 @@ function NativeCard({
   installCheck: InstallCheckState;
   onInstall: (engine: NativeInstallEngine) => void;
 } & Partial<ReadRetry>) {
+  const locale = useLocale();
+  const text = useUiMessages();
   const devicePresentation = useDevicePresentation();
   const viewer = state.access === 'viewer';
   const headingId = `engine-choice-${engine.id}`;
@@ -162,11 +166,11 @@ function NativeCard({
           {engine.name}
         </h2>
       </div>
-      <p className="engine-choice__blurb">{engine.blurb}</p>
+      <p className="engine-choice__blurb">{text(engine.blurb)}</p>
       {!viewer && recipe && (
         <p className="engine-choice__line">
           <DownloadGlyph aria-hidden="true" />
-          <span>{engine.operatorLine}</span>
+          <span>{text(engine.operatorLine)}</span>
         </p>
       )}
       {viewer && recipe ? (
@@ -177,7 +181,7 @@ function NativeCard({
         />
       ) : viewer ? (
         <p className="engine-choice__line">
-          Station can’t offer this install on {hostName} right now.
+          {text`Station can’t offer this install on ${hostName} right now.`}
         </p>
       ) : check === 'looking' ? (
         <LookingForEngine
@@ -201,10 +205,11 @@ function NativeCard({
             {SETTINGS_UNREADABLE_LINE}
           </p>
           <Button
+            {...locale.textProps}
             variant="secondary"
             onClick={() => installCheck.look(engine.id)}
           >
-            Try again
+            {locale.ui('Try again')}
           </Button>
         </div>
       ) : state.readError || check === 'could-not-check' ? (
@@ -213,16 +218,17 @@ function NativeCard({
         // program is missing: the card says so and asks again.
         <div className="engine-choice__action">
           <p id={noInstallId} className="engine-choice__line" role="status">
-            Station couldn’t check this install on {hostName}.
+            {text`Station couldn’t check this install on ${hostName}.`}
           </p>
           <Button
+            {...locale.textProps}
             variant="secondary"
             pending={state.readError ? retryPending : false}
             onClick={
               state.readError ? onRetryRead : () => installCheck.look(engine.id)
             }
           >
-            Try again
+            {locale.ui('Try again')}
           </Button>
         </div>
       ) : (
@@ -239,7 +245,7 @@ function NativeCard({
           </Button>
           {unavailable ? (
             <p id={noInstallId} className="engine-choice__line">
-              Station can’t offer this install on {hostName} right now.
+              {text`Station can’t offer this install on ${hostName} right now.`}
             </p>
           ) : null}
         </div>
@@ -265,20 +271,40 @@ export function EngineChoice({
   onInstall: (engine: NativeInstallEngine) => void;
   onConnectProvider: () => void;
 }) {
+  const locale = useLocale();
+  const text = useUiMessages();
   const scope = useHostRequestAuthorityScope();
   const status = useSystemStatus();
+  // Localize Station's fallback only. Never look up an operator's host name.
+  const presentation = useDevicePresentation();
+  const fallback =
+    !presentation?.hostName &&
+    (hostName === 'this computer' ||
+      hostName === 'the computer Station runs on');
+  const host = fallback ? text(hostName) : hostName;
+  const [beforeHost, afterHost] = text(
+    'Station uses coding engines, but none are on {0} yet.',
+  ).split('{0}');
   return (
     <section
+      {...locale.textProps}
       className="engine-choice"
       aria-labelledby="engine-choice-heading"
       data-testid="home-engine-choice"
     >
-      <h1 id="engine-choice-heading" className="engine-choice__heading">
-        Pick what will do the work
+      <h1
+        {...locale.textProps}
+        id="engine-choice-heading"
+        className="engine-choice__heading"
+      >
+        {locale.ui('Pick what will do the work')}
       </h1>
       <p className="engine-choice__lede">
-        Station uses coding engines, but none are on{' '}
-        <span className="engine-choice__host">{hostName}</span> yet.
+        {beforeHost}
+        <bdi className={fallback ? undefined : 'engine-choice__host'}>
+          {host}
+        </bdi>
+        {afterHost}
       </p>
       <ul className="engine-choice__cards">
         {NATIVE_ENGINES.map((engine) => {
@@ -288,7 +314,7 @@ export function EngineChoice({
               (row) => row.engineId === engine.id,
             )?.install,
             statusLoaded: status.isSuccess,
-            hostName,
+            hostName: host,
             installCheck,
             onInstall,
           };
@@ -320,21 +346,32 @@ export function EngineChoice({
                 markAfterHomePaint
               />
             </span>
-            <h2 id="engine-choice-station" className="engine-choice__name">
-              Station’s own engine
+            <h2
+              {...locale.textProps}
+              id="engine-choice-station"
+              className="engine-choice__name"
+            >
+              {locale.ui('Station’s own engine')}
             </h2>
           </div>
-          <p className="engine-choice__blurb">
-            Nothing to install. Connect a provider like OpenRouter or use a
-            local model in Ollama.
+          <p {...locale.textProps} className="engine-choice__blurb">
+            {locale.ui(
+              'Nothing to install. Connect a provider like OpenRouter or use a local model in Ollama.',
+            )}
           </p>
           <p className="engine-choice__line">
             <LockGlyph aria-hidden="true" />
-            <span>If a key is needed, enter it in a secure field</span>
+            <span {...locale.textProps}>
+              {locale.ui('If a key is needed, enter it in a secure field')}
+            </span>
           </p>
           <div className="engine-choice__action">
-            <Button variant="secondary" onClick={onConnectProvider}>
-              Connect a provider
+            <Button
+              {...locale.textProps}
+              variant="secondary"
+              onClick={onConnectProvider}
+            >
+              {locale.ui('Connect a provider')}
             </Button>
           </div>
         </li>

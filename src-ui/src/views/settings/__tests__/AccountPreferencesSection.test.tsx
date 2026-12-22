@@ -147,3 +147,36 @@ test('Full access on all engines requires confirmation before saving', () => {
   );
   expect(save).toHaveBeenCalledWith({ interactiveApprovalDefault: 'never' });
 });
+
+test('a translated full access choice still requires confirmation and saves the same approval mode', async () => {
+  const { LocaleProvider } = await import('../../../i18n/LocaleContext');
+  const { deviceSettingsStore } = await import(
+    '../../../lib/device-settings-store'
+  );
+  deviceSettingsStore.set('experimentalLanguage', 'es');
+  const view = render(
+    <LocaleProvider>
+      <AccountPreferencesSection />
+    </LocaleProvider>,
+  );
+  try {
+    const selector = await screen.findByRole('combobox', {
+      name: 'Modo de aprobación de Chats nuevos (todos los motores)',
+    });
+    const fullAccess = selector.querySelector('option[value="never"]');
+    expect(fullAccess?.textContent).toBe('Acceso completo');
+    fireEvent.change(selector, { target: { value: 'never' } });
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Guardar acceso completo como opción predeterminada',
+      }),
+    );
+    expect(save).toHaveBeenCalledExactlyOnceWith({
+      interactiveApprovalDefault: 'never',
+    });
+  } finally {
+    view.unmount();
+    deviceSettingsStore.resetMany(['experimentalLanguage']);
+  }
+});

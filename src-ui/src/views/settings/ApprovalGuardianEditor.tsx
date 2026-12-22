@@ -9,11 +9,13 @@
  *
  * Lazy-loaded via `React.lazy` (low-traffic — see `composite-editors.tsx`).
  */
+
 import type { ApprovalGuardianConfig } from '@kontourai/station-contracts/config';
 import { Select } from '@kontourai/ui/react';
 import { InfoTip } from '../../components/InfoTip';
 import { ProvenanceBadge } from '../../components/ProvenanceBadge';
 import { Toggle } from '../../components/Toggle';
+import { useUiMessages } from '../../i18n/UiMessages';
 import type { RegistryRowComponentProps } from './registry-row-types';
 import { SettingDescription } from './SettingDescription';
 import { SettingsPageRow as PageRow } from './SettingsPageRow';
@@ -25,6 +27,7 @@ export function ApprovalGuardianEditor({
   provenance,
   onChange,
 }: RegistryRowComponentProps) {
+  const text = useUiMessages();
   const guardian = (value as ApprovalGuardianConfig | undefined) ?? {};
   const update = (patch: Partial<ApprovalGuardianConfig>) =>
     onChange({ ...guardian, ...patch });
@@ -34,8 +37,8 @@ export function ApprovalGuardianEditor({
       <PageRow
         label={
           <>
-            {definition.label}
-            <InfoTip label={definition.label}>
+            {text(definition.label)}
+            <InfoTip label={text(definition.label)}>
               Judges each call against what you typed, never tool output. Review
               asks you when it objects; Enforce blocks the call and asks you
               after three blocks in a row.
@@ -49,7 +52,7 @@ export function ApprovalGuardianEditor({
             checked={!!guardian.enabled}
             disabled={readOnly}
             onChange={(checked) => update({ enabled: checked })}
-            label={definition.label}
+            label={text(definition.label)}
           />
         }
       />

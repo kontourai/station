@@ -26,6 +26,7 @@ import {
 import { describeStationFailure } from '../utils/stationFailure';
 import { AccountPreferencesSection } from './settings/AccountPreferencesSection';
 import { DeveloperFeatures } from './settings/DeveloperFeatures';
+import { LanguageSetting } from './settings/LanguageSetting';
 import { SettingsScopeBadge } from './settings/SettingsScopeBadge';
 import './SettingsView.css';
 import {
@@ -97,6 +98,7 @@ import { useCloseShortcut } from '../hooks/useCloseShortcut';
 import { useSectionNavigation } from '../hooks/useSectionNavigation';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { useLocale } from '../i18n/LocaleContext';
+import type { Translation } from '../i18n/language';
 import { DeviceSettingsImportVersionError } from '../lib/device-settings-store';
 import { prefersReducedMotion } from '../lib/reduced-motion';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
@@ -157,6 +159,8 @@ import {
   OPERATOR_PROOF_SECTION_IDS,
   SETTINGS_CATALOG,
   SETTINGS_SECTIONS,
+  type SettingsCatalogId,
+  type SettingsMessageKey,
   type SettingsNavGroup,
   settingsPlatformMessage,
   settingsRow,
@@ -238,19 +242,31 @@ function AppearanceSettings({
 }: {
   matches: ReturnType<typeof matchingSettingsRows> | null;
 }) {
+  const locale = useLocale();
+  const row = (id: SettingsCatalogId, help: SettingsMessageKey) => ({
+    ...settingsRow(id),
+    title: (
+      <span {...locale.textProps}>
+        {localizedSettingsTargetLabel(id, locale)}
+      </span>
+    ),
+    description: (
+      <span {...locale.textProps}>{formatSettingsMessage(help, locale)}</span>
+    ),
+  });
   const { isMobile } = usePlatformProfile();
   const { hapticsEnabled, terminalScreenReader } = useDeviceSettings();
   const { setDeviceSetting } = useDeviceSettingsActions();
   return (
     <Section
       icon="◐"
-      title="Appearance"
+      title={locale.ui('Appearance')}
       id="section-appearance"
       matches={matches}
     >
+      <LanguageSetting />
       <PageRow
-        {...settingsRow('theme')}
-        description="Choose colors, fonts and density in Appearance."
+        {...row('theme', 'themeHelp')}
         control={
           <span className="settings__appearance-controls">
             <ThemeToggle />
@@ -259,41 +275,40 @@ function AppearanceSettings({
         }
       />
       <PageRow
-        {...settingsRow('text-size')}
-        description="Scales text across Station."
+        {...row('text-size', 'sizeHelp')}
         control={<TextSizeControl />}
       />
       {isMobile && (
         <PageRow
-          {...settingsRow('haptic-feedback')}
-          description="Vibrate while replies stream and when you copy, pair, or confirm a destructive action."
+          {...row('haptic-feedback', 'hapticHelp')}
           control={
             <Toggle
               checked={hapticsEnabled}
               onChange={(checked) =>
                 setDeviceSetting('hapticsEnabled', checked)
               }
-              label={settingsRow('haptic-feedback').title}
+              label={localizedSettingsTargetLabel('haptic-feedback', locale)}
             />
           }
         />
       )}
       <PageRow
-        {...settingsRow('terminal-screen-reader')}
-        description="Keep a text copy of each terminal for screen readers and announce new output."
+        {...row('terminal-screen-reader', 'terminalHelp')}
         control={
           <Toggle
             checked={terminalScreenReader}
             onChange={(checked) =>
               setDeviceSetting('terminalScreenReader', checked)
             }
-            label={settingsRow('terminal-screen-reader').title}
+            label={localizedSettingsTargetLabel(
+              'terminal-screen-reader',
+              locale,
+            )}
           />
         }
       />
       <PageRow
-        {...settingsRow('accent-color')}
-        description="Set the color of buttons, links and focus outlines."
+        {...row('accent-color', 'accentHelp')}
         control={<OpenAppearanceButton section="accent" />}
       />
     </Section>
@@ -427,7 +442,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const [telemetryFeedback, setTelemetryFeedback] = useState<
     Partial<Record<TelemetryPublisherId, TelemetryFeedbackReason>>
   >({});
-  const { locale } = useLocale();
+  const locale = useLocale();
 
   const [config, setConfig] = useState<AppConfig>(
     (configData as AppConfig) || {},
@@ -520,6 +535,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     : undefined;
   const highlightNotice = highlightAnnouncement ? (
     <div
+      {...locale.textProps}
       className="settings__highlight-notice"
       role="status"
       aria-atomic="true"
@@ -564,6 +580,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       : operatorSectionsSelectable || !OPERATOR_ONLY_SECTION_IDS.has(section);
   const results = searchQuery.trim()
     ? matchingSettingsRows(searchQuery, {
+        locale,
         isOperator,
         developerToolsEnabled,
         experimentalTrustEnabled: developerFeatures.trust,
@@ -1242,8 +1259,12 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             role="alert"
             ariaLabel="Settings save error"
             action={
-              <Button variant="secondary" onClick={saveConfig}>
-                Retry
+              <Button
+                {...locale.textProps}
+                variant="secondary"
+                onClick={saveConfig}
+              >
+                {locale.ui('Retry')}
               </Button>
             }
           >
@@ -1252,6 +1273,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         )}
         <div className="section-nav-rail">
           <SettingsSectionNav
+            matchCount={matches?.length}
             overviewEnabled={overviewEnabled}
             searchRef={searchRef}
             searchQuery={searchQuery}
@@ -1265,6 +1287,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           />
           <div
             className="section-nav-rail__body"
+            {...locale.textProps}
             id={
               !ALL_LEAF_SECTION_IDS.includes(activeSection as never)
                 ? `section-${activeSection}`
@@ -1280,7 +1303,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               )}
             <Suspense
               fallback={
-                <SkeletonBlock count={3} label="Loading settings section" />
+                <SkeletonBlock
+                  count={3}
+                  label={locale.ui('Loading settings section')}
+                />
               }
             >
               {body}
@@ -1307,7 +1333,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         <SkeletonBlock
           count={3}
           className="settings__skeleton"
-          label="Loading settings"
+          label={locale.ui('Loading settings')}
         />
       ),
     );
@@ -1330,22 +1356,25 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     <>
       {stationSettingsHidden && (
         <ErrorState
-          title="Unable to load settings"
+          title={locale.ui('Unable to load settings')}
           description={describeReadFailure(configError)}
           action={
-            <Button size="sm" onClick={retryConfigRead}>
-              Retry
+            <Button {...locale.textProps} size="sm" onClick={retryConfigRead}>
+              {locale.ui('Retry')}
             </Button>
           }
         />
       )}
       {searchQuery.trim() && visibleSections.size === 0 && (
-        <div role="status">
+        <div role="status" {...locale.textProps}>
           <FilteredEmpty
             query={searchQuery}
             title={
-              singleResult?.title ??
-              `No settings match “${searchQuery.trim()}”.`
+              singleResult
+                ? localizedSettingsTargetLabel(singleResult.id, locale)
+                : formatSettingsMessage('noMatches', locale, {
+                    query: searchQuery.trim(),
+                  })
             }
             description={
               singleResult && requiredPlatform
@@ -1356,7 +1385,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   )
                 : undefined
             }
-            clearLabel="Clear search"
+            clearLabel={formatSettingsMessage('clear', locale)}
             onClear={() => {
               setSearchQuery('');
               searchRef.current?.focus();
@@ -1385,10 +1414,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       {stationSectionVisible('agent-runs') && (
         <div className="settings__project-scope">
           <label
+            {...locale.textProps}
             className="settings__project-scope-label"
             htmlFor="settings-project-scope"
           >
-            Defaults for
+            {locale.ui('Defaults for')}
           </label>
           <Select
             id="settings-project-scope"
@@ -1397,7 +1427,9 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             value={selectedProjectSlug ?? ''}
             onChange={(event) => selectProject(event.target.value || null)}
           >
-            <option value="">All projects</option>
+            <option {...locale.textProps} value="">
+              {locale.ui('All projects')}
+            </option>
             {projectList.map((project) => (
               <option key={project.slug} value={project.slug}>
                 {project.name ?? project.slug}
@@ -1417,7 +1449,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       {/* ── Station scope ── */}
       {stationGroupVisible('this-station') && (
         <StationFields
-          aria-label="This Station settings"
+          aria-label={locale.ui('This Station settings')}
           className="settings__scope-group"
           disabled={stationReadOnly || undefined}
         >
@@ -1552,7 +1584,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         decoration. ⚙ is the dissolved card's own glyph, kept for
         Sources; ◉ and ◆ were already carried. */}
           {sectionVisible('telemetry') && (
-            <Section icon="◉" title="Privacy & sharing" id="section-telemetry">
+            <Section
+              icon="◉"
+              title={locale.ui('Privacy & sharing')}
+              id="section-telemetry"
+            >
               <OfflineReadingSection />
               <StationConfigSection
                 section="telemetry"
@@ -1640,7 +1676,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           )}
 
           {sectionVisible('diagnostics') && (
-            <Section icon="◫" title="Diagnostics" id="section-diagnostics">
+            <Section
+              icon="◫"
+              title={locale.ui('Diagnostics')}
+              id="section-diagnostics"
+            >
               {isOperator && <StorageReportPanel apiBase={currentApiBase} />}
               <PageRow
                 {...settingsRow('diagnostics-bundle')}
@@ -1712,7 +1752,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       {/* ── Defaults scope ── */}
       {stationGroupVisible('control') && (
         <section
-          aria-label="Control settings"
+          aria-label={locale.ui('Control settings')}
           className="settings__scope-group"
         >
           <div className="settings__scope-caption">
@@ -1737,7 +1777,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           )}
 
           {sectionVisible('agent-runs') && (
-            <StationSettingFields readOnly={stationReadOnly} label="Agent runs">
+            <StationSettingFields
+              readOnly={stationReadOnly}
+              label={locale.ui('Agent runs')}
+            >
               <AgentDefaultsSection
                 config={config}
                 validationErrors={validationErrors}
@@ -1776,7 +1819,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       {/* ── This device scope ── */}
       {groupVisible('you') && (
         <section
-          aria-label="Personal and device settings"
+          aria-label={locale.ui('Personal and device settings')}
           className="settings__scope-group"
         >
           {sectionVisible('appearance') && (
@@ -1784,7 +1827,12 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           )}
 
           {sectionVisible('chat') && (
-            <Section icon="◇" title="Chat" id="section-chat" matches={matches}>
+            <Section
+              icon="◇"
+              title={locale.ui('Chat')}
+              id="section-chat"
+              matches={matches}
+            >
               {/* The personal override falls back to the saved Station default below. */}
               <PageRow
                 {...settingsRow('chat-font-size')}
@@ -1804,7 +1852,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   <div className="settings__range-row">
                     <input
                       id="chatFontSize"
-                      aria-label={settingsRow('chat-font-size').title}
+                      aria-label={localizedSettingsTargetLabel(
+                        'chat-font-size',
+                        locale,
+                      )}
                       type="range"
                       min="10"
                       max="24"
@@ -1823,13 +1874,18 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                     </span>
                     {chatFontSize != null && (
                       <Button
+                        {...locale.textProps}
                         size="sm"
                         variant="link"
-                        aria-label="Reset Chat font size to default"
-                        title="Use the Station’s default chat font size."
+                        aria-label={locale.ui(
+                          'Reset Chat font size to default',
+                        )}
+                        title={locale.ui(
+                          'Use the Station’s default chat font size.',
+                        )}
                         onClick={() => resetDeviceSetting('chatFontSize')}
                       >
-                        Reset
+                        {locale.ui('Reset')}
                       </Button>
                     )}
                   </div>
@@ -1846,8 +1902,12 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                     title="Couldn't load Station chat settings"
                     description={describeReadFailure(configError)}
                     action={
-                      <Button size="sm" onClick={retryConfigRead}>
-                        Retry
+                      <Button
+                        {...locale.textProps}
+                        size="sm"
+                        onClick={retryConfigRead}
+                      >
+                        {locale.ui('Retry')}
                       </Button>
                     }
                   />
@@ -1870,7 +1930,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   description={CHAT_RETURN_HINT}
                   control={
                     <Select
-                      aria-label={settingsRow('chat-return-behavior').title}
+                      aria-label={localizedSettingsTargetLabel(
+                        'chat-return-behavior',
+                        locale,
+                      )}
                       value={chatReturnBehavior}
                       onChange={(event) => {
                         const choice = CHAT_RETURN_OPTIONS.find(
@@ -1895,10 +1958,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   description="Choose which fields appear below replies."
                   control={
                     <Button
+                      {...locale.textProps}
                       size="sm"
                       onClick={() => setCustomizeReplySignature(true)}
                     >
-                      Customize
+                      {locale.ui('Customize')}
                     </Button>
                   }
                 />
@@ -1918,10 +1982,15 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             from the same mapping module. */}
               <PageRow
                 {...settingsRow('smooth-answer-reveal')}
-                description="Show text as it arrives, at a steady pace, or in larger updates between actions."
+                description={locale.ui(
+                  'Show text as it arrives, at a steady pace, or in larger updates between actions.',
+                )}
                 control={
                   <Select
-                    aria-label={settingsRow('smooth-answer-reveal').title}
+                    aria-label={localizedSettingsTargetLabel(
+                      'smooth-answer-reveal',
+                      locale,
+                    )}
                     value={answerDeliveryModeOf(
                       featureSettings?.smoothReveal,
                       featureSettings?.bufferedDelivery,
@@ -1936,7 +2005,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   >
                     {ANSWER_DELIVERY_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>
-                        {option.label}
+                        {locale.builtIn(option.label)}
                       </option>
                     ))}
                   </Select>
@@ -1944,14 +2013,19 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               />
               <PageRow
                 {...settingsRow('show-estimated-costs')}
-                description="Show costs marked est. on this device."
+                description={locale.ui(
+                  'Show costs marked est. on this device.',
+                )}
                 control={
                   <Toggle
                     checked={showEstimatedCosts}
                     onChange={(checked) =>
                       setDeviceSetting('showEstimatedCosts', checked)
                     }
-                    label={settingsRow('show-estimated-costs').title}
+                    label={localizedSettingsTargetLabel(
+                      'show-estimated-costs',
+                      locale,
+                    )}
                   />
                 }
               />
@@ -1959,7 +2033,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 {...settingsRow('chat-dock-position')}
                 control={
                   <Select
-                    aria-label="Dock position"
+                    aria-label={locale.ui('Dock position')}
                     value={chatDockRegion ?? dockSlotPlacement}
                     disabled={isMobile || !regionModel}
                     onChange={(event) => {
@@ -1970,22 +2044,33 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                       else regionModel?.placeSurface('chat', position);
                     }}
                   >
-                    <option value="left">Left</option>
-                    <option value="bottom">Bottom</option>
-                    <option value="right">Right</option>
+                    <option {...locale.textProps} value="left">
+                      {locale.ui('Left')}
+                    </option>
+                    <option {...locale.textProps} value="bottom">
+                      {locale.ui('Bottom')}
+                    </option>
+                    <option {...locale.textProps} value="right">
+                      {locale.ui('Right')}
+                    </option>
                   </Select>
                 }
               />
               <PageRow
                 {...settingsRow('chat-dock-auto-hide')}
-                description="Collapse the idle chat dock after five seconds."
+                description={locale.ui(
+                  'Collapse the idle chat dock after five seconds.',
+                )}
                 control={
                   <Toggle
                     checked={chatDockAutoHide}
                     onChange={(checked) =>
                       setDeviceSetting('chatDockAutoHide', checked)
                     }
-                    label={settingsRow('chat-dock-auto-hide').title}
+                    label={localizedSettingsTargetLabel(
+                      'chat-dock-auto-hide',
+                      locale,
+                    )}
                   />
                 }
               />
@@ -2004,7 +2089,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                         autoFloatAgentBrowserSessions: checked,
                       })
                     }
-                    label={settingsRow('chat-auto-float-browser').title}
+                    label={localizedSettingsTargetLabel(
+                      'chat-auto-float-browser',
+                      locale,
+                    )}
                   />
                 }
               />
@@ -2013,10 +2101,15 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             keys from its own controls. */}
               <PageRow
                 {...settingsRow('diff-style')}
-                description="Show changes in one column or side by side."
+                description={locale.ui(
+                  'Show changes in one column or side by side.',
+                )}
                 control={
                   <Select
-                    aria-label={settingsRow('diff-style').title}
+                    aria-label={localizedSettingsTargetLabel(
+                      'diff-style',
+                      locale,
+                    )}
                     value={diffStyle}
                     onChange={(event) => {
                       const value = event.target.value;
@@ -2024,37 +2117,48 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                       setDeviceSetting('diffStyle', value);
                     }}
                   >
-                    <option value="unified">Unified</option>
-                    <option value="split">Side by side</option>
+                    <option {...locale.textProps} value="unified">
+                      {locale.ui('Unified')}
+                    </option>
+                    <option {...locale.textProps} value="split">
+                      {locale.ui('Side by side')}
+                    </option>
                   </Select>
                 }
               />
               <PageRow
                 {...settingsRow('diff-wrap')}
-                description="Wrap long lines in file changes."
+                description={locale.ui('Wrap long lines in file changes.')}
                 control={
                   <Toggle
                     checked={diffWrap}
                     onChange={(checked) =>
                       setDeviceSetting('diffWrap', checked)
                     }
-                    label={settingsRow('diff-wrap').title}
+                    label={localizedSettingsTargetLabel('diff-wrap', locale)}
                   />
                 }
               />
               {!matches && (
-                <h3 className="settings__group-title">Confirmations</h3>
+                <h3 {...locale.textProps} className="settings__group-title">
+                  {locale.ui('Confirmations')}
+                </h3>
               )}
               <PageRow
                 {...settingsRow('confirm-conversation-delete')}
-                description="Deletion is permanent. Clearing all conversations always asks for confirmation."
+                description={locale.ui(
+                  'Deletion is permanent. Clearing all conversations always asks for confirmation.',
+                )}
                 control={
                   <Toggle
                     checked={confirmConversationDelete}
                     onChange={(checked) =>
                       setDeviceSetting('confirmConversationDelete', checked)
                     }
-                    label={settingsRow('confirm-conversation-delete').title}
+                    label={localizedSettingsTargetLabel(
+                      'confirm-conversation-delete',
+                      locale,
+                    )}
                   />
                 }
               />
@@ -2064,7 +2168,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           {sectionVisible('keyboard-shortcuts') && (
             <Section
               icon="⌨"
-              title="Keyboard shortcuts"
+              title={locale.ui('Keyboard shortcuts')}
               id="section-keyboard-shortcuts"
             >
               <KeyboardShortcutsSection />
@@ -2088,19 +2192,24 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           {sectionVisible('developer-tools') && (
             <Section
               icon="⌥"
-              title="Developer tools"
+              title={locale.ui('Developer tools')}
               id="section-developer-tools"
             >
               <PageRow
                 {...settingsRow('enable-developer-tools')}
-                description="Show Developer navigation and experimental feature opt-ins."
+                description={locale.ui(
+                  'Show Developer navigation and experimental feature opt-ins.',
+                )}
                 control={
                   <Toggle
                     checked={developerToolsEnabled}
                     onChange={(checked) =>
                       setDeviceSetting('developerToolsEnabled', checked)
                     }
-                    label={settingsRow('enable-developer-tools').title}
+                    label={localizedSettingsTargetLabel(
+                      'enable-developer-tools',
+                      locale,
+                    )}
                   />
                 }
               />
@@ -2122,7 +2231,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       and follows you across devices. */}
       {stationGroupVisible('knowledge') && (
         <section
-          aria-label="Knowledge settings"
+          aria-label={locale.ui('Knowledge settings')}
           className="settings__scope-group"
         >
           <div className="settings__scope-caption">
@@ -2130,7 +2239,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           </div>
           <KnowledgeStoreSection>
             <StationSettingFields
-              label="Station knowledge"
+              label={locale.ui('Station knowledge')}
               readOnly={stationReadOnly}
             >
               <StationConfigSection
@@ -2150,8 +2259,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     <>
       {(hasChanges || overrideDirty) && (
         <div className="settings__save-pill" role="status" aria-live="polite">
-          <span className="settings__save-pill-text">Unsaved changes</span>
+          <span {...locale.textProps} className="settings__save-pill-text">
+            {locale.ui('Unsaved changes')}
+          </span>
           <button
+            {...locale.textProps}
             type="button"
             className="settings__save-pill-discard"
             disabled={isSplitSaving}
@@ -2162,7 +2274,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               setOverrideDraft({});
             }}
           >
-            Discard
+            {locale.ui('Discard')}
           </button>
           <button
             type="button"
@@ -2181,15 +2293,15 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
 
       <ConfirmModal
         isOpen={showResetModal}
-        title="Reset Station settings"
+        title={locale.ui('Reset Station settings')}
         message={
           resetPlan.keys.length === 0
             ? 'Nothing to reset. The settings a reset can clear already use their defaults.'
             : `This clears ${resetPlan.keys.length} stored Station setting${resetPlan.keys.length === 1 ? '' : 's'} and lets Station use its default again: ${resetPlan.labels.join(', ')}. The required model settings (Default model, Invoke model, Structure model) and the engine choice for Station's agent are kept. Usage telemetry is not changed by a reset. Settings on this device are not affected. This cannot be undone.`
         }
-        confirmLabel="Reset"
+        confirmLabel={locale.ui('Reset')}
         confirmDisabled={resetPlan.keys.length === 0}
-        cancelLabel="Cancel"
+        cancelLabel={locale.ui('Cancel')}
         variant="danger"
         onConfirm={resetToDefaults}
         onCancel={() => setShowResetModal(false)}
@@ -2201,15 +2313,17 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
 /** Settings navigation stays within this page. Leaf URLs remain supported. */
 export function settingsSectionNavItems(
   hrefForSection: (section: string) => string,
+  translation?: Translation,
 ): SectionNavItem[] {
   return SETTINGS_PAGES.map((page) => ({
     key: page.id,
-    label: page.title,
+    label: translation?.pages[page.id] ?? page.title,
     href: hrefForSection(page.id),
   }));
 }
 
 function SettingsSectionNav({
+  matchCount,
   overviewEnabled,
   activeSection,
   hrefForSection,
@@ -2218,6 +2332,7 @@ function SettingsSectionNav({
   searchQuery,
   onSearchChange,
 }: {
+  matchCount?: number;
   overviewEnabled: boolean;
   activeSection: string;
   hrefForSection: (section: string) => string;
@@ -2226,11 +2341,12 @@ function SettingsSectionNav({
   searchQuery: string;
   onSearchChange: (query: string) => void;
 }) {
-  const items = settingsSectionNavItems(hrefForSection);
+  const locale = useLocale();
+  const items = settingsSectionNavItems(hrefForSection, locale.translation);
   if (overviewEnabled) {
     items.unshift({
       key: 'overview',
-      label: 'Overview',
+      label: formatSettingsMessage('overview', locale),
       href: hrefForSection('overview'),
     });
   }
@@ -2244,8 +2360,10 @@ function SettingsSectionNav({
   };
   return (
     <SectionNavigation
-      label="Settings sections"
-      pickerLabel="Settings section"
+      {...locale.textProps}
+      label={formatSettingsMessage('sections', locale)}
+      pickerLabel={formatSettingsMessage('section', locale)}
+      allSectionsLabel={formatSettingsMessage('allSections', locale)}
       items={items}
       activeKey={selectedKey}
       showSelection={!searchQuery.trim()}
@@ -2256,6 +2374,13 @@ function SettingsSectionNav({
         query={searchQuery}
         onQueryChange={onSearchChange}
       />
+      {locale.translation && (
+        <span role="status" className="sr-only">
+          {matchCount
+            ? locale.formatCount(matchCount, locale.translation.matches)
+            : null}
+        </span>
+      )}
     </SectionNavigation>
   );
 }
@@ -2274,6 +2399,7 @@ function SettingsSearchField({
   query: string;
   onQueryChange: (query: string) => void;
 }) {
+  const locale = useLocale();
   const [draft, setDraft] = useState(query);
   const [filtering, startFiltering] = useTransition();
   // A query the page set itself (Clear search, choosing a page) is adopted
@@ -2285,14 +2411,15 @@ function SettingsSearchField({
       ref={searchRef}
       type="search"
       className="settings__search"
-      placeholder="Search settings…"
+      dir={draft ? 'auto' : locale.textProps.dir}
+      placeholder={formatSettingsMessage('search', locale)}
       value={draft}
       onChange={(event) => {
         const next = event.target.value;
         setDraft(next);
         startFiltering(() => onQueryChange(next));
       }}
-      aria-label="Filter settings"
+      aria-label={formatSettingsMessage('filter', locale)}
     />
   );
 }

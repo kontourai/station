@@ -9,6 +9,7 @@ import { usePendingRouteSurfaceId } from '../../app-shell/useRoutePending';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import { useShowSurfacePage } from '../../contexts/useShowSurface';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { useLocale } from '../../i18n/LocaleContext';
 import { NavRow } from '../NavRow';
 import { SIDEBAR_ICONS } from './nav-items';
 
@@ -33,6 +34,7 @@ export function ProjectSidebarNav({
   currentPin,
   onAfterNavigate,
 }: ProjectSidebarNavProps) {
+  const locale = useLocale();
   const regionModel = useRegionModelOptional();
   const showSurfacePage = useShowSurfacePage();
   const activeDestination = APP_DESTINATION_REGISTRY.getDestinationForView(
@@ -47,7 +49,7 @@ export function ProjectSidebarNav({
   const pendingSurfaceId = usePendingRouteSurfaceId();
 
   const renderRow = (destination: DestinationDefinition) => {
-    const label = destination.label();
+    const label = locale.builtIn(destination.label());
     // A row backed by a `regionSurface` is a PLACE, like Home: pressing it
     // opens the surface as the page (`useShowSurfacePage` puts it in `main`
     // and the model navigates to `/`), so it is current exactly when `/` is
@@ -97,6 +99,8 @@ export function ProjectSidebarNav({
   };
 
   return (
-    <div className="sidebar__nav">{sidebarDestinations.map(renderRow)}</div>
+    <div {...locale.textProps} className="sidebar__nav">
+      {sidebarDestinations.map(renderRow)}
+    </div>
   );
 }

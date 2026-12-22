@@ -418,6 +418,8 @@
 
     "src-ui/src/components/DecisionChoices.css",
 
+    "src-ui/src/views/settings/LanguageSetting.tsx",
+
     "src-ui/src/pages/UsageLayout.tsx",
 
     "src-ui/src/lib/account-display.ts",

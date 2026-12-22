@@ -4,6 +4,7 @@ import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { lazy, Suspense, useState } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
+import { useLocale } from '../../i18n/LocaleContext';
 import { openExternalLink } from '../../platform/openExternalLink';
 import { ActionRow } from '../ActionRow';
 import { type AgentFixRoute, AgentReadinessCell } from '../AgentReadinessCell';
@@ -40,6 +41,7 @@ export function ChatSetupHelper({
   onModels: () => void;
   onCheck: () => void;
 }) {
+  const locale = useLocale();
   const [choosingStationEngine, setChoosingStationEngine] = useState(false);
   useBackgroundStatusReconciliation({
     active: !busy,
@@ -53,11 +55,22 @@ export function ChatSetupHelper({
     },
   });
   return (
-    <section className="chat-start__setup" aria-label="Set up an engine">
+    <section
+      className="chat-start__setup"
+      aria-label={locale.ui('Set up an engine')}
+    >
       <div className="chat-start__recent-heading">
-        <h4>Connect an engine or model to start chatting</h4>
-        <Button variant="ghost" tone="link" pending={busy} onClick={onCheck}>
-          Check again
+        <h4 {...locale.textProps}>
+          {locale.ui('Connect an engine or model to start chatting')}
+        </h4>
+        <Button
+          {...locale.textProps}
+          variant="ghost"
+          tone="link"
+          pending={busy}
+          onClick={onCheck}
+        >
+          {locale.ui('Check again')}
         </Button>
       </div>
       <ul className="chat-start__setup-agents">
@@ -94,18 +107,19 @@ export function ChatSetupHelper({
                 />
                 {agent.slug === 'station' && !ambiguous && (
                   <Button
+                    {...locale.textProps}
                     variant="ghost"
                     tone="link"
                     disabled={busy}
                     onClick={() => setChoosingStationEngine(true)}
                   >
-                    Choose AI for Station
+                    {locale.ui('Choose AI for Station')}
                   </Button>
                 )}
               </span>
               {(reason || prerequisites.length > 0 || canSignIn) && (
                 <details className="chat-start__setup-details">
-                  <summary>Details</summary>
+                  <summary>{locale.ui('Details')}</summary>
                   {reason && <p>{reason}</p>}
                   {prerequisites.map((item) => (
                     <div key={item.id}>
@@ -128,12 +142,13 @@ export function ChatSetupHelper({
                           ))}
                           {item.installGuide.links?.map((link) => (
                             <Button
+                              {...locale.textProps}
                               key={link}
                               variant="ghost"
                               tone="link"
                               onClick={() => void openExternalLink(link)}
                             >
-                              Open installation guide
+                              {locale.ui('Open installation guide')}
                             </Button>
                           ))}
                         </>
@@ -142,11 +157,12 @@ export function ChatSetupHelper({
                   ))}
                   {canSignIn && (
                     <Button
+                      {...locale.textProps}
                       variant="ghost"
                       tone="link"
                       onClick={() => onSetup(agent)}
                     >
-                      Sign in or manage accounts
+                      {locale.ui('Sign in or manage accounts')}
                     </Button>
                   )}
                 </details>
@@ -157,11 +173,18 @@ export function ChatSetupHelper({
       </ul>
       {choosingStationEngine && (
         <Suspense
-          fallback={<SkeletonBlock count={1} label="Opening engine choices" />}
+          fallback={
+            <SkeletonBlock
+              count={1}
+              label={locale.ui('Opening engine choices')}
+            />
+          }
         >
           <EnginePicker
-            title="Choose what powers the Station agent"
-            description="Choose an engine or provider for the Station agent."
+            title={locale.ui('Choose what powers the Station agent')}
+            description={locale.ui(
+              'Choose an engine or provider for the Station agent.',
+            )}
             onDismiss={() => setChoosingStationEngine(false)}
             onChosen={() => {
               setChoosingStationEngine(false);
@@ -173,13 +196,17 @@ export function ChatSetupHelper({
       <ActionRow
         className="chat-start__setup-actions"
         primary={
-          <Button variant="primary" onClick={() => onSetup()}>
-            Set up an engine
+          <Button
+            {...locale.textProps}
+            variant="primary"
+            onClick={() => onSetup()}
+          >
+            {locale.ui('Set up an engine')}
           </Button>
         }
         secondary={
-          <Button variant="secondary" onClick={onModels}>
-            Add a provider
+          <Button {...locale.textProps} variant="secondary" onClick={onModels}>
+            {locale.ui('Add a provider')}
           </Button>
         }
         overflowLabel="More setup actions"

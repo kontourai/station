@@ -13,6 +13,9 @@ export function SectionNavigation({
   onNavigate,
   label,
   pickerLabel = label,
+  allSectionsLabel = 'All sections',
+  lang,
+  dir,
   children,
   showSelection = true,
   phonePresentation = 'picker',
@@ -22,6 +25,9 @@ export function SectionNavigation({
   onNavigate: (key: string) => void;
   label: string;
   pickerLabel?: string;
+  allSectionsLabel?: string;
+  lang?: string;
+  dir?: 'ltr' | 'rtl';
   children?: ReactNode;
   showSelection?: boolean;
   phonePresentation?: 'picker' | 'list';
@@ -30,7 +36,7 @@ export function SectionNavigation({
   const selectedKey = showSelection ? activeKey : '';
   const phoneList = useIsMobile() && phonePresentation === 'list';
   return (
-    <div className="section-navigation section-nav--rail">
+    <div className="section-navigation section-nav--rail" lang={lang} dir={dir}>
       {children && <div className="section-navigation__tools">{children}</div>}
       {phoneList ? (
         <nav className="section-navigation__list" aria-label={label}>
@@ -67,7 +73,7 @@ export function SectionNavigation({
               onChange={(event) => onNavigate(event.target.value)}
             >
               {!items.some((item) => item.key === selectedKey) && (
-                <option value={selectedKey}>All sections</option>
+                <option value={selectedKey}>{allSectionsLabel}</option>
               )}
               {items.map((item) => (
                 <option key={item.key} value={item.key}>

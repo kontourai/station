@@ -36,6 +36,7 @@ import { useOnline, useOnReconnect } from '../../hooks/useOnline';
 import { usePanelWidthSetting } from '../../hooks/usePanelWidthSetting';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { useScopedAttention } from '../../hooks/useScopedAttention';
+import { useLocale } from '../../i18n/LocaleContext';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { tabStops, wrapTabFocus } from '../../utils/focusable';
 import { useSidebarPins } from '../../views/customize/useSidebarPins';
@@ -106,6 +107,7 @@ class NavigationFocusSnapshot extends Component<{
 }
 
 function ProjectSidebarImpl() {
+  const locale = useLocale();
   const { projects, isLoading } = useProjects();
   // A list that failed to load is not an empty list: `projects` is `[]` for
   // both, so the read's own outcome decides what the Projects section says.
@@ -362,11 +364,12 @@ function ProjectSidebarImpl() {
     ) : null;
   const addProject = (
     <button
+      {...locale.textProps}
       type="button"
       className="sidebar__section-add"
       data-new-project-trigger
-      aria-label="New Project"
-      title="New Project"
+      aria-label={locale.ui('New Project')}
+      title={locale.ui('New Project')}
       onClick={newProject}
     >
       <PlusGlyph />
@@ -375,9 +378,9 @@ function ProjectSidebarImpl() {
   const emptyProjectAction = emptyOrbitProjects ? (
     <NavRow
       className="sidebar__nav-btn"
-      label="New Project"
-      aria-label="New Project"
-      title="New Project"
+      label={locale.ui('New Project')}
+      aria-label={locale.ui('New Project')}
+      title={locale.ui('New Project')}
       data-new-project-trigger
       icon={<PlusGlyph />}
       onClick={newProject}
@@ -398,11 +401,15 @@ function ProjectSidebarImpl() {
           count={3}
           compact
           iconOnly={effectiveCollapsed}
-          label="Loading projects"
+          label={locale.ui('Loading projects')}
         />
       ) : null}
       {projectsConfirmedEmpty && !effectiveCollapsed && !emptyOrbitProjects ? (
-        <Empty variant="compact" mark="glyph" label="No projects yet" />
+        <Empty
+          variant="compact"
+          mark="glyph"
+          label={locale.ui('No projects yet')}
+        />
       ) : null}
       {online && projectsFailure && projects.length === 0 ? (
         // One compact row, never a card: a 216px sidebar has no room
@@ -412,11 +419,12 @@ function ProjectSidebarImpl() {
           // a refusal Retry cannot fix shows the mark and no button.
           projectsFailure.retryable ? (
             <Button
+              {...locale.textProps}
               variant="ghost"
               size="sm"
               className="sidebar__projects-failed-rail"
-              aria-label="Couldn't load projects. Retry"
-              title="Couldn't load projects · Retry"
+              aria-label={locale.ui("Couldn't load projects. Retry")}
+              title={locale.ui("Couldn't load projects · Retry")}
               pending={projectsFailure.retrying}
               onClick={() => void projectsRead.refetch()}
             >
@@ -424,10 +432,11 @@ function ProjectSidebarImpl() {
             </Button>
           ) : (
             <span
+              {...locale.textProps}
               role="img"
               className="sidebar__projects-failed-rail"
-              aria-label="Couldn't load projects"
-              title="Couldn't load projects"
+              aria-label={locale.ui("Couldn't load projects")}
+              title={locale.ui("Couldn't load projects")}
             >
               <WarningGlyph />
             </span>
@@ -496,7 +505,9 @@ function ProjectSidebarImpl() {
           expanded={showArchived}
           onToggle={() => setShowArchived((shown) => !shown)}
         >
-          Archived ({archivedCount})
+          {locale.message('sidebar.archived', {
+            count: locale.formatNumber(archivedCount),
+          })}
         </DisclosureToggle>
       )}
     </>
@@ -519,8 +530,13 @@ function ProjectSidebarImpl() {
     <>
       {shortcuts}
       {emptyProjectAction ?? (
-        <div className="sidebar__section-label sidebar__section-label--projects">
-          <span className="sidebar__section-label-text">Projects</span>
+        <div
+          {...locale.textProps}
+          className="sidebar__section-label sidebar__section-label--projects"
+        >
+          <span {...locale.textProps} className="sidebar__section-label-text">
+            {locale.ui('Projects')}
+          </span>
           {addProject}
         </div>
       )}
@@ -554,7 +570,11 @@ function ProjectSidebarImpl() {
               mobileOpen,
               collapsed: effectiveCollapsed,
             })}
-            aria-label={isMobile ? 'Mobile navigation' : 'Primary navigation'}
+            aria-label={
+              isMobile
+                ? locale.ui('Mobile navigation')
+                : locale.ui('Primary navigation')
+            }
             aria-hidden={navigationHidden ? true : undefined}
             inert={navigationHidden}
             onFocusCapture={(event) => {
@@ -595,9 +615,11 @@ function ProjectSidebarImpl() {
                 componentProps={{ part: 'new-chat' as const, ...quietProps }}
               />
               <button
+                {...locale.textProps}
                 type="button"
                 className={`sidebar__project-btn${isHomeActive ? ' sidebar__project-btn--active' : ''}`}
-                aria-label="Home"
+                {...locale.textProps}
+                aria-label={locale.ui('Home')}
                 // #1582 D4: exactly one sidebar row may claim to be the current
                 // location. `isHomeActive` already derives that from `main`'s
                 // occupant rather than the route alone, so it is the honest place
@@ -610,7 +632,9 @@ function ProjectSidebarImpl() {
                 <span className="sidebar__nav-icon" aria-hidden="true">
                   <HomeGlyph />
                 </span>
-                <span className="sidebar__project-name">Home</span>
+                <span {...locale.textProps} className="sidebar__project-name">
+                  {locale.ui('Home')}
+                </span>
               </button>
               <LazyBoundary
                 load={loadQuietSidebar}
@@ -701,7 +725,7 @@ function ProjectSidebarImpl() {
             />
             {showProjectChats && (
               <ResizeEdge
-                label="Resize sidebar"
+                label={locale.ui('Resize sidebar')}
                 edge="end"
                 size={sidebarWidth.size}
                 min={SIDEBAR_MIN_WIDTH}

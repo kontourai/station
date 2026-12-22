@@ -15,6 +15,8 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { LocaleProvider } from '../../../i18n/LocaleContext';
+import { deviceSettingsStore } from '../../../lib/device-settings-store';
 
 const host = vi.hoisted(() => ({
   /** What the installer view answers for each engine id. */
@@ -112,7 +114,9 @@ function mount(
   };
   const page = () => (
     <QueryClientProvider client={client}>
-      <EngineChoice {...props} />
+      <LocaleProvider>
+        <EngineChoice {...props} />
+      </LocaleProvider>
     </QueryClientProvider>
   );
   const view = render(page());
@@ -157,6 +161,36 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the three engine cards', () => {
+  test('translates the fallback host and both engine descriptions while preserving a named host', async () => {
+    statusWith([]);
+    host.presentation = undefined;
+    deviceSettingsStore.set('experimentalLanguage', 'es');
+    try {
+      const fallback = 'the computer Station runs on';
+      const view = mount({ hostName: fallback });
+      await screen.findByText(
+        'Usa tu suscripción a Claude o una clave de la API de Anthropic.',
+      );
+      expect(
+        screen.getByText(
+          'Usa tu plan de ChatGPT o una clave de la API de OpenAI.',
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.getAllByText(
+          'Station no puede instalar este motor en el equipo que ejecuta Station en este momento.',
+        ),
+      ).toHaveLength(2);
+      expect(view.container.textContent).not.toContain(fallback);
+      host.presentation = { deviceClass: 'host', hostName: fallback };
+      view.again();
+      expect(screen.getByText(fallback).tagName).toBe('BDI');
+    } finally {
+      cleanup();
+      deviceSettingsStore.resetMany(['experimentalLanguage']);
+    }
+  });
+
   test('are three, named, with Claude Code the one primary button and nothing picked', () => {
     const { container } = mount();
     expect(

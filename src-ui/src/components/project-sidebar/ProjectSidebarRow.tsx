@@ -12,6 +12,7 @@ import {
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useLongPress } from '../../hooks/useLongPress';
+import { useLocale } from '../../i18n/LocaleContext';
 import {
   projectViewPreferences,
   sessionBoardPosition,
@@ -80,6 +81,7 @@ export function ProjectSidebarRow({
   /** archive#3315: drag/keyboard reorder wiring from `useProjectListReorder`. */
   reorder?: ProjectRowReorderProps;
 }) {
+  const locale = useLocale();
   const { navigate, setProject, setLayout } = useNavigationActions();
   // The Session Board entry's active styling is keyed to the route, so this
   // row reads exactly one navigation field and re-renders for that alone.
@@ -384,7 +386,7 @@ export function ProjectSidebarRow({
             className="sidebar__reorder-handle"
             aria-label={`Reorder ${project.name}`}
             aria-keyshortcuts="ArrowUp ArrowDown"
-            title="Drag to reorder; Arrow keys move"
+            title={locale.ui('Drag to reorder; Arrow keys move')}
             {...reorder.handleProps}
           >
             <svg
@@ -441,6 +443,7 @@ export function ProjectSidebarRow({
         />
         {conversations}
         <button
+          {...locale.textProps}
           type="button"
           className="menu-row sidebar__popover-project-action"
           onClick={() => {
@@ -449,7 +452,7 @@ export function ProjectSidebarRow({
             onNavigate?.();
           }}
         >
-          Open project
+          {locale.ui('Open project')}
         </button>
       </SidebarPopover>
     </div>
@@ -469,13 +472,20 @@ function ProjectSidebarViews({
   isError: boolean;
   retry: () => void;
 }) {
+  const locale = useLocale();
   if (isPending)
-    return <SkeletonList count={2} withIcon={false} label="Loading views" />;
+    return (
+      <SkeletonList
+        count={2}
+        withIcon={false}
+        label={locale.ui('Loading views')}
+      />
+    );
   if (isError)
     return (
       <ErrorState
         variant="compact"
-        title="Couldn't load views"
+        title={locale.ui("Couldn't load views")}
         onRetry={retry}
       />
     );
@@ -485,7 +495,11 @@ function ProjectSidebarViews({
       load={loadProjectSidebarViewRows}
       componentProps={{ projectName, chips }}
       pending={
-        <SkeletonList count={2} withIcon={false} label="Loading views" />
+        <SkeletonList
+          count={2}
+          withIcon={false}
+          label={locale.ui('Loading views')}
+        />
       }
       shareAcrossMounts
     />

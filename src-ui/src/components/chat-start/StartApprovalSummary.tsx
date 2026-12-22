@@ -4,6 +4,7 @@ import { useAccountPreferences } from '../../contexts/AccountPreferencesContext'
 import { type AgentData, useAgents } from '../../contexts/AgentsContext';
 import { useConfig } from '../../contexts/ConfigContext';
 import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
+import { useUiMessages } from '../../i18n/UiMessages';
 import { personalApprovalMode } from '../../lib/account-preference-values';
 import {
   type ApprovalMode,
@@ -123,47 +124,61 @@ export function StartApprovalSummary({
   onPick?: (mode: ApprovalMode) => void;
   autopilot?: { seconds?: number; onPick: (seconds?: number) => void };
 } & ApprovalSources) {
+  const text = useUiMessages();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const agents = useAgents();
-  const { engine, resolved, startMode, label, managed, supported } =
-    useStartApproval(
-      { acpConnections, projectDefault, projectDefaultUnavailable, pick },
-      agents,
-    )(executionAgentId ?? agent.slug);
+  const {
+    engine,
+    resolved,
+    startMode,
+    label: modeLabel,
+    managed,
+    supported,
+  } = useStartApproval(
+    { acpConnections, projectDefault, projectDefaultUnavailable, pick },
+    agents,
+  )(executionAgentId ?? agent.slug);
   if (!supported) return null;
+  const label = text(modeLabel);
   const lowered = startMode !== resolved.mode;
   const title = `${
     resolved.source === 'session override'
-      ? 'Chosen for this chat.'
+      ? text('Chosen for this chat.')
       : resolved.source === 'project unavailable'
-        ? "This project's new-chat settings could not be read here; Station applies them when the chat starts."
+        ? text(
+            "This project's new-chat settings could not be read here; Station applies them when the chat starts.",
+          )
         : resolved.mode === 'connection-default'
           ? engine === 'codex'
-            ? CODEX_DEFAULT_APPROVAL_DESCRIPTION
-            : 'The engine has not reported its active approval mode yet.'
+            ? text(CODEX_DEFAULT_APPROVAL_DESCRIPTION)
+            : text('The engine has not reported its active approval mode yet.')
           : lowered && managed.summary
-            ? `Requested at startup, from ${resolved.source}, lowered by ${managed.summary.organization}'s policy.`
-            : `Requested at startup, from ${resolved.source}.`
+            ? text`Requested at startup, from ${text(resolved.source)}, lowered by ${managed.summary.organization}'s policy.`
+            : text`Requested at startup, from ${text(resolved.source)}.`
   }${
     resolved.source !== 'session override' &&
     projectDefault?.fallback === 'no-history'
-      ? ' No chat in this project has been recorded yet, so the last-used mode is not available.'
+      ? text(
+          ' No chat in this project has been recorded yet, so the last-used mode is not available.',
+        )
       : resolved.source !== 'session override' &&
           projectDefault?.fallback === 'full-access-not-granted'
-        ? ' Your last chat here ran with full access, which is only reused when you can grant it.'
+        ? text(
+            ' Your last chat here ran with full access, which is only reused when you can grant it.',
+          )
         : ''
   }`;
   const fullLabel =
     resolved.source === 'project unavailable'
       ? label
-      : approvalModeLabel(startMode);
+      : text(approvalModeLabel(startMode));
   const autopilotNote = autopilot?.seconds
-    ? ` Autopilot for ${autopilot.seconds / 3600}h when the chat starts.`
+    ? text` Autopilot for ${autopilot.seconds / 3600}h when the chat starts.`
     : '';
   const tooltip =
     (fullLabel === label ? title : `${fullLabel}. ${title}`) + autopilotNote;
-  const accessibleName = `Permissions: ${fullLabel}. ${title}${autopilotNote}`;
+  const accessibleName = text`Permissions: ${fullLabel}. ${title}${autopilotNote}`;
   if (!onPick)
     return (
       <ComposerChoice
@@ -198,7 +213,7 @@ export function StartApprovalSummary({
         icon={<ShieldGlyph />}
         value={
           autopilot?.seconds
-            ? `Autopilot · ${autopilot.seconds / 3600}h`
+            ? text`Autopilot · ${autopilot.seconds / 3600}h`
             : label
         }
       />
@@ -214,8 +229,10 @@ export function StartApprovalSummary({
             sourceNote:
               resolved.mode === 'connection-default' &&
               resolved.source !== 'session override'
-                ? 'Uses the engine’s saved permissions; confirmed after startup.'
-                : approvalModeSourceNote(resolved.source),
+                ? text(
+                    'Uses the engine’s saved permissions; confirmed after startup.',
+                  )
+                : text(approvalModeSourceNote(resolved.source)),
             isNewSession: true,
             draftAutopilot: autopilot,
           }}

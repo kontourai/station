@@ -157,7 +157,7 @@
 }
 
 .sidebar__mobile-close {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--text-muted);
   /* Station's mobile touch-target floor; the visible glyph stays 16px. */
   width: 44px;
@@ -285,7 +285,7 @@
   color: var(--st-text);
   cursor: pointer;
   font-size: var(--st-body);
-  text-align: left;
+  text-align: start;
   border-radius: var(--st-radius-control);
 }
 
@@ -678,7 +678,7 @@
   flex: 0 0 auto;
   width: 11px;
   height: 11px;
-  margin-left: auto;
+  margin-inline-start: auto;
   border: 1.5px solid color-mix(in srgb, currentColor 35%, transparent);
   border-top-color: currentColor;
   border-radius: 50%;
@@ -714,7 +714,7 @@
 /* The section toggles' caret is the shared disclosure caret
    (DisclosureToggle.css): rotated closed, upright open. */
 .sidebar__nav-chevron {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .sidebar__nav-chevron.disclosure-toggle__caret.is-open {
   transform: rotate(0deg);
@@ -734,7 +734,7 @@
   border-radius: 4px;
   background: transparent;
   color: var(--text-primary);
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .sidebar__recent-task:hover {

@@ -14,6 +14,7 @@ import { useAgents } from '../../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useConfig } from '../../contexts/ConfigContext';
 import { useResolvedProjectChatDefault } from '../../hooks/useResolvedProjectChatDefault';
+import { useUiMessages } from '../../i18n/UiMessages';
 import {
   APPROVAL_MODE_OPTIONS,
   approvalModeLabel,
@@ -130,6 +131,7 @@ export default function ChatDefaultsSection({
   setField: SetProjectField;
   coordinationOn: boolean;
 }) {
+  const text = useUiMessages();
   const config = useConfig();
   const scope = useHostRequestAuthorityScope();
   const agents = useAgents();
@@ -174,7 +176,7 @@ export default function ChatDefaultsSection({
   const approval = config?.defaultApprovalMode;
   const approvalDefault =
     approval === 'ask' || approval === 'auto' || approval === 'never'
-      ? approvalModeLabel(approval)
+      ? text(approvalModeLabel(approval))
       : undefined;
   const agentInput = useId();
   const approvalsInput = useId();
@@ -321,7 +323,7 @@ export default function ChatDefaultsSection({
                 value === 'ask' || value === 'auto' || value === 'never',
             ).map(({ value, label }) => (
               <option key={value} value={value}>
-                {label}
+                {text(label)}
               </option>
             ))}
           </Select>

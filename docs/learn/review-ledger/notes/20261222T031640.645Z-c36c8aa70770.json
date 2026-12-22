@@ -1,0 +1,7 @@
+{
+  "revision": "d273502228a9d4c5644e286699886e5465f6a67d",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"Checked that making the hook independent of Rollup's plugin context preserves the source path filter, JSX extraction, translation calls and source map selection described by the frontend patterns.","inputs":["docs/patterns/frontend.md","scripts/ui-messages.ts"]}
+  ]
+}

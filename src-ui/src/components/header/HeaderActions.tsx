@@ -22,6 +22,7 @@ import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
 import { useLongPress } from '../../hooks/useLongPress';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
 import { useScopedAttention } from '../../hooks/useScopedAttention';
+import { useLocale } from '../../i18n/LocaleContext';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { recordStationUse } from '../../lib/recentStations';
 import { retryableUiChunk } from '../../lib/retryableUiChunk';
@@ -158,9 +159,10 @@ function ConnectionNameHint({
  */
 const STATION_SWITCH_WHEN = { not: 'browserFocused' } as const;
 function HelpMenuPending() {
+  const locale = useLocale();
   return (
     <HelpMenuSurface>
-      <SkeletonBlock count={1} label="Loading help" />
+      <SkeletonBlock count={1} label={locale.ui('Loading help')} />
     </HelpMenuSurface>
   );
 }
@@ -236,6 +238,7 @@ export function HeaderActions({
   onToggleOverflow,
   onViewAllNotifications,
 }: HeaderActionsProps) {
+  const locale = useLocale();
   const preview = useAccountPreview();
   const helpIsOpen = useRef(showHelp);
   // An import can reject before React commits the boundary's error state.
@@ -428,7 +431,7 @@ export function HeaderActions({
     pendingApproval?.matchNumber
       ? pendingMatchNumberDescription(pendingApproval.matchNumber)
       : undefined,
-    'Station menu',
+    locale.ui('Station menu'),
   ]
     .filter(Boolean)
     .join(', ');

@@ -8,6 +8,7 @@ import {
 import { useOptionalKeyboardShortcuts } from '../../contexts/KeyboardShortcutsContext';
 import { useAnchoredPopover } from '../../hooks/useAnchoredPopover';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
+import { useLocale } from '../../i18n/LocaleContext';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { Button } from '../Button';
@@ -72,6 +73,7 @@ export function ChatPalette({
   openError?: string;
   isMobile?: boolean;
 }) {
+  const locale = useLocale();
   const bounds = useAnchoredPopover({ anchor, width: 620, height: 450 });
   const coarsePointer = useCoarsePointer();
   const isMac = useOptionalKeyboardShortcuts()?.isMac;
@@ -136,7 +138,7 @@ export function ChatPalette({
     <CommandPaletteOverlay onClose={onClose}>
       <CommandPalettePanel
         id={id}
-        label="Open chat"
+        label={locale.ui('Open chat')}
         onKeyDown={onKeyDown}
         bounds={bounds}
         coarsePointer={coarsePointer}
@@ -151,8 +153,8 @@ export function ChatPalette({
               className="command-palette__input"
               type="text"
               role="combobox"
-              aria-label="Search chats"
-              placeholder="Search chats"
+              aria-label={locale.ui('Search chats')}
+              placeholder={locale.ui('Search chats')}
               aria-autocomplete="list"
               aria-expanded
               aria-controls={listId}
@@ -174,15 +176,17 @@ export function ChatPalette({
         </div>
         {openError && <ErrorState variant="compact" title={openError} />}
         <div className="command-palette__results">
-          {pending && <SkeletonBlock count={2} label="Loading chats" />}
+          {pending && (
+            <SkeletonBlock count={2} label={locale.ui('Loading chats')} />
+          )}
           {loadError && (
             <ErrorState
               variant="compact"
-              title="Couldn't load your chats"
+              title={locale.ui("Couldn't load your chats")}
               action={
                 retry && (
-                  <Button size="sm" onClick={retry}>
-                    Try again
+                  <Button {...locale.textProps} size="sm" onClick={retry}>
+                    {locale.ui('Try again')}
                   </Button>
                 )
               }
@@ -200,7 +204,12 @@ export function ChatPalette({
               />
             </div>
           )}
-          <div id={listId} role="listbox" aria-label="Chats and actions">
+          <div
+            {...locale.textProps}
+            id={listId}
+            role="listbox"
+            aria-label={locale.ui('Chats and actions')}
+          >
             {groups.map((group) => (
               <fieldset key={group.key} className="chat-palette__fieldset">
                 <legend className="chat-palette__group">{group.label}</legend>
@@ -228,7 +237,9 @@ export function ChatPalette({
               </fieldset>
             ))}
             <fieldset className="chat-palette-actions">
-              <legend className="chat-palette__group">Actions</legend>
+              <legend {...locale.textProps} className="chat-palette__group">
+                {locale.ui('Actions')}
+              </legend>
               {actions.map(({ id, label, glyph: Glyph, run }, i) => {
                 const actionIndex = rows.length + i;
                 return (
@@ -255,7 +266,7 @@ export function ChatPalette({
         {!isMobile && !coarsePointer && (
           <ul
             className="command-palette__legend chat-palette__legend"
-            aria-label="Palette keys"
+            aria-label={locale.ui('Palette keys')}
           >
             <li>
               <Keycap>↑</Keycap> <Keycap>↓</Keycap> Move

@@ -7,6 +7,7 @@ import {
 import { PageSection } from '../../components/PageSection';
 import { browserTimeZone } from '../../components/scheduler/scheduleValue';
 import { Empty } from '../../components/state';
+import { useLocale } from '../../i18n/LocaleContext';
 import { scheduleSentence } from '../../lib/scheduleSentence';
 import { getScheduleStarterTemplates } from './utils';
 import './automations-list.css';
@@ -30,34 +31,42 @@ export function ScheduleEmptyState({
     prompt: string;
   }) => void;
 }) {
+  const locale = useLocale();
   const readerZone = browserTimeZone();
   return (
-    <div className="automations-empty">
+    <div {...locale.textProps} className="automations-empty">
       <section
         className="automations-empty__intro"
         aria-labelledby="automations-intro-title"
       >
         <div className="automations-empty__intro-text">
-          <h2 id="automations-intro-title">An agent, a task, a time</h2>
+          <h2 {...locale.textProps} id="automations-intro-title">
+            {locale.ui('An agent, a task, a time')}
+          </h2>
           <Empty
             variant="compact"
-            label="Pick what to do and when."
-            description="Each run lands in a chat you can open, with the same approvals as your other chats."
+            label={locale.ui('Pick what to do and when.')}
+            description={locale.ui(
+              'Each run lands in a chat you can open, with the same approvals as your other chats.',
+            )}
           />
         </div>
-        <ul className="automations-empty__parts" aria-label="For example">
+        <ul
+          className="automations-empty__parts"
+          aria-label={locale.ui('For example')}
+        >
           <li>
-            <CalendarGlyph /> Every weekday at 8:00 AM
+            <CalendarGlyph /> {locale.ui('Every weekday at 8:00 AM')}
           </li>
           <li>
-            <AgentGlyph /> An agent sums up new pull requests
+            <AgentGlyph /> {locale.ui('An agent sums up new pull requests')}
           </li>
           <li>
-            <MessageGlyph /> Results in its own chat
+            <MessageGlyph /> {locale.ui('Results in its own chat')}
           </li>
         </ul>
       </section>
-      <PageSection title="Start from one of these">
+      <PageSection title={locale.ui('Start from one of these')}>
         <ul className="automations-empty__templates">
           {getScheduleStarterTemplates().map((template) => (
             <li key={template.name}>
@@ -68,32 +77,32 @@ export function ScheduleEmptyState({
                   onSelectTemplate({
                     // The form takes the name people read and keeps the
                     // slug it derives hidden.
-                    name: template.label,
+                    name: locale.builtIn(template.label),
                     schedule: template.schedule,
                     prompt: template.prompt,
                   })
                 }
               >
                 <span className="automations-empty__template-name">
-                  {template.label}
+                  {locale.builtIn(template.label)}
                 </span>
                 <span className="automations-empty__template-text">
-                  {template.description}
+                  {locale.builtIn(template.description)}
                 </span>
-                <span className="automations-empty__template-when">
+                <span dir="auto" className="automations-empty__template-when">
                   <CalendarGlyph />{' '}
-                  {scheduleSentence(template.schedule, readerZone)}
+                  {scheduleSentence(template.schedule, readerZone, locale)}
                 </span>
               </button>
             </li>
           ))}
         </ul>
       </PageSection>
-      <PageSection title="Or ask in any chat">
+      <PageSection title={locale.ui('Or ask in any chat')}>
         <ul className="automations-empty__asks">
           {CHAT_EXAMPLES.map((example) => (
             <li key={example}>
-              <MessageGlyph /> “{example}”
+              <MessageGlyph /> “{locale.builtIn(example)}”
             </li>
           ))}
         </ul>

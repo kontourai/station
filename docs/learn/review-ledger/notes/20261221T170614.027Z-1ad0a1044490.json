@@ -1,0 +1,149 @@
+{
+  "revision": "ffa4a956ed361d73e60ff70ed6a1521fa31db6f4",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Verified the same shell, palette, chat, Apps and Settings entry points own their routes after adding locale lookups.","inputs":["docs/architecture/module-map.md","src-ui/src/components/CommandPalette.tsx","src-ui/src/components/chat-dock/ChatPalette.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/project-sidebar/ProjectSidebarNav.tsx","src-ui/src/views/HomeView.tsx","src-ui/src/views/SettingsView.tsx","src-ui/src/views/apps/AppsLibrary.tsx"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Discover still consumes validated plugin tags and presents plugin identity separately from translated Station labels.","inputs":["docs/architecture/modules/plugins.md","src-ui/src/views/apps/DiscoverView.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"App translates skip and unavailable states while preserving mount order, registered surfaces and pane ownership.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Checked that translated desktop setup actions keep their host selection and restart handlers.","inputs":["docs/decisions/desktop-host-lifecycle.md","src-ui/src/components/first-run/DesktopSetup.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked shared composer controls, Inbox actions and mobile labels. Logical spacing preserves the English layout and the draft and submit paths still share their owners.","inputs":["docs/design/chat-composer.md","src-ui/src/components/NewChatAction.tsx","src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx","src-ui/src/components/chat-dock/ChatDockMobileOverflowSheet.tsx","src-ui/src/components/chat-dock/ChatPalette.tsx","src-ui/src/components/chat-dock/InboxTaskRow.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/components/chat-start/StartComposer.css","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/chat-start/StartMenus.tsx","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/header/HeaderActions.tsx","src-ui/src/components/header/HelpMenu.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/views/home/HomeSurface.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Setup, Customize and found-engine strings keep the same discovery results, add actions and connection destinations.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/chat-start/ChatSetupHelper.tsx","src-ui/src/components/home/FoundEngines.tsx","src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"App changes skip and recovery labels only. The registered developer shortcuts and defaults are unchanged.","inputs":["docs/design/developer-surface.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Account and quiet sidebar labels keep pane controls and dock relationships intact.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/project-sidebar/QuietSidebar.tsx","src-ui/src/components/project-sidebar/SidebarAccountControl.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Region control and Inbox translations keep physical pane placement, toggles and routing unchanged.","inputs":["docs/design/placement.md","src-ui/src/App.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/components/header/RegionToolbarControls.tsx"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"The project dialog translates source and name labels while keeping repository identity, paths and binding selection intact.","inputs":["docs/design/portable-project-identity.md","src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked translated section and target titles, preview description and search. Stable IDs, scopes, visibility and reset handlers still belong to Settings.","inputs":["docs/design/settings-architecture.md","src-ui/src/components/project-sidebar/SidebarAccountControl.tsx","src-ui/src/views/SettingsView.tsx","src-ui/src/views/customize/CustomizeNav.tsx","src-ui/src/views/settings/DeveloperFeatures.tsx","src-ui/src/views/settings/SettingsPageRow.tsx","src-ui/src/views/settings/SystemSection.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Verified the language preview description and System titles do not change which settings ship or which update controls are available.","inputs":["docs/design/settings-launch-triage.md","src-ui/src/views/settings/SystemSection.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The Settings guide expands device language coverage without changing shared channel configuration.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked sidebar Apps, board and project rows against shell ownership. Translation leaves app identity, loading and row actions intact.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/header/Header.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx","src-ui/src/views/apps/AppsLibrary.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Home fallback and sidebar translations preserve grants, built-in selection and the distribution's supplied names.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx","src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Customize text uses catalog labels with the existing pending and loaded surfaces.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Customize now localizes entry labels. Agent setup destinations and stored configuration are unchanged.","inputs":["docs/guides/agent-configuration.md","src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Device language documentation leaves agent configuration and context limits unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/android-build.md","note":"System translates update and reset labels with the same platform checks and Android behavior.","inputs":["docs/guides/android-build.md","src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Settings navigation titles change by locale while browser configuration and page IDs stay stable.","inputs":["docs/guides/browser-workspace.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Connection labels and project source choices retain the same saved Station identity, source values and switch actions.","inputs":["docs/guides/connections.md","src-ui/src/components/header/Header.tsx","src-ui/src/components/header/HeaderActions.tsx","src-ui/src/components/header/StationSwitcherMenu.tsx","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/components/modals/NewProjectRepositorySource.tsx","src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Home changes landmark, loading and fallback labels only. Delegation and claim behavior are untouched.","inputs":["docs/guides/delegation-attempt-claims.md","src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Translated setup actions retain restart, connection and update handling in the desktop build.","inputs":["docs/guides/desktop-build.md","src-ui/src/components/first-run/DesktopSetup.tsx","src-ui/src/components/first-run/DesktopSetupAction.tsx","src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"System and palette labels leave tray behavior, keyboard bindings and update actions intact.","inputs":["docs/guides/desktop-tray.md","src-ui/src/components/CommandPalette.tsx","src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The expanded Language preview still requires Developer tools, is per device and retains its off switch and review date. Setup action visibility is unchanged.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-ui/src/components/first-run/DesktopSetup.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Home label lookups leave transfer selection, controller preparation and default content mounting intact.","inputs":["docs/guides/home-transfer-controller.md","src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Palette descriptions and search terms can be translated with the same shortcut IDs, bindings and execution callbacks.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Header menu labels are localized without changing access to Knowledge or its stores.","inputs":["docs/guides/knowledge.md","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked Home role selection, overrides and revocation. Localization changes the fallback controls only.","inputs":["docs/guides/plugins.md","src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"The Home fallback copy change does not affect runner selection or partition boundaries.","inputs":["docs/guides/private-runner-partition.md","src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Home retains its built-in selection, override and fallback logic. The example still points at the same behavior.","inputs":["docs/guides/product-law-authoring.md","src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"System update titles change by locale with no changes to channel selection or ports.","inputs":["docs/guides/release-channel-ports.md","src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Home remains the same route and module after localizing its loading and fallback states.","inputs":["docs/guides/repository-layout.md","src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked mobile chat, Inbox and sidebar controls. Localized names and logical spacing keep existing breakpoints and tap actions.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/NewChatAction.tsx","src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx","src-ui/src/components/chat-dock/ChatDockMobileOverflowSheet.tsx","src-ui/src/components/chat-dock/InboxTaskRow.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.css"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Customize labels retain the same route into agent configuration and tools.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked first-run engine discovery and project setup. Engine count text changes while starter actions and the answers they save remain intact.","inputs":["docs/guides/starter-work.md","src-ui/src/components/header/Header.tsx","src-ui/src/components/home/FoundEngines.tsx","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Pairing, voice and shell label changes preserve notification permissions, push registration and device identity.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/App.tsx","src-ui/src/views/settings/PairingSection.tsx","src-ui/src/views/settings/VoiceFeaturesSection.tsx"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Home presentation changes do not alter board permissions or the Home override trust boundary.","inputs":["docs/guides/work-board-security.md","src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Localized Home controls do not change workspace transfer handling or package contents.","inputs":["docs/guides/workspace-packages.md","src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The header menu and sidebar control keep the English labels and actions shown in the walkthroughs.","inputs":["docs/learn/walkthroughs.md","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked new typed UI labels, registry lookups, scoped direction and Settings title requirements against the provider and translated catalogs.","inputs":["docs/patterns/frontend.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The catalog description reflects the expanded preview while keeping the same target ID and visibility.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Header translates accessible names without altering the default English controls or smoke actions.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Header localization preserves room navigation, collaboration actions and default English selectors.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Palette display labels and extra English keywords retain command identifiers and invocation contracts.","inputs":["docs/reference/sdk.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Settings uses translated titles with the same stable target IDs and deep-link resolution.","inputs":["docs/reference/settings-deep-links.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The translated Settings rendering path leaves usage consent, storage and telemetry options unchanged.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"Checked the localized sidebar against the focus audit. The same controls receive focus and keep their English names by default.","inputs":["docs/reviews/sidebar-focus-20261107/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Account, header and sidebar label changes preserve the manager entry point and its focus behavior.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/header/HeaderActions.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Checked translated project rows and header toggles. Default workspace layout and the collapse action remain in place.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/components/header/Header.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/user/automations.md","note":"Checked displayed schedule text against the stored rule. Localized weekday and time labels keep the schedule's wall clock and zone.","inputs":["docs/user/automations.md","src-ui/src/views/schedule/ScheduleAutomationList.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified localized Home, project setup, composer and Inbox paths keep the documented actions and default English wording.","inputs":["docs/user/getting-started.md","src-ui/src/components/NewChatAction.tsx","src-ui/src/components/chat-dock/ChatDockInboxPanel.tsx","src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx","src-ui/src/components/chat-dock/ChatDockMobileOverflowSheet.tsx","src-ui/src/components/chat-dock/InboxScopeFilter.tsx","src-ui/src/components/chat-dock/InboxTaskRow.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/components/chat-start/ChatSetupHelper.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/first-run/DesktopSetup.tsx","src-ui/src/components/header/Header.tsx","src-ui/src/components/home/FoundEngines.tsx","src-ui/src/components/home/HomeActionSection.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/components/home/found-engines.ts","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/components/modals/NewProjectRepositorySource.tsx","src-ui/src/views/SkillsView.tsx","src-ui/src/views/home/HomeSurface.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked board and app rows. Localized shell labels retain personal board identity and routing.","inputs":["docs/user/personal-boards.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx","src-ui/src/views/apps/AppsLibrary.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Updated preview coverage, fallback and mixed-direction guidance. Checked device choice, English search terms and sidebar navigation.","inputs":["docs/user/settings.md","src-ui/src/components/header/NavigationHistoryControls.tsx","src-ui/src/components/project-sidebar/QuietSidebar.tsx","src-ui/src/views/customize/useSidebarPins.ts","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/user/skills.md","note":"Skills translates field names and actions while leaving skill body, commands and package paths intact.","inputs":["docs/user/skills.md","src-ui/src/views/SkillsView.tsx"]},
+
+    {"path":"examples/custom-branding/README.md","note":"Sidebar label localization preserves custom branding and supplied project names.","inputs":["examples/custom-branding/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"examples/freefall/README.md","note":"Customize keeps the same destination for configuring Freefall guidance.","inputs":["examples/freefall/README.md","src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"The localized header menu retains the Knowledge example's entry point.","inputs":["examples/knowledge-library/README.md","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The example's Configure flow still uses the same Customize destination and controls.","inputs":["examples/self-configuring-agent/README.md","src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Settings localization leaves the troubleshooting route and deep-link targets unchanged.","inputs":["packages/shared/src/troubleshoot-playbook.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Header changes localize menu and sidebar accessibility text. The English controls, positioning and actions shown here are unchanged.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Header changes localize menu and sidebar accessibility text. The English controls, positioning and actions shown here are unchanged.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Header changes localize menu and sidebar accessibility text. The English controls, positioning and actions shown here are unchanged.","inputs":["docs/learn/media/connections-models.png","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Header changes localize menu and sidebar accessibility text. The English controls, positioning and actions shown here are unchanged.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Header changes localize menu and sidebar accessibility text. The English controls, positioning and actions shown here are unchanged.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Header changes localize menu and sidebar accessibility text. The English controls, positioning and actions shown here are unchanged.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Header changes localize menu and sidebar accessibility text. The English controls, positioning and actions shown here are unchanged.","inputs":["docs/learn/media/repository-knowledge.png","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Header changes localize menu and sidebar accessibility text. The English controls, positioning and actions shown here are unchanged.","inputs":["docs/learn/media/repository-knowledge-narrow.png","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Start composer translations and direction-aware spacing preserve the captured English labels, alignment and control order.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/chat-start/StartComposer.css","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Start composer translations and direction-aware spacing preserve the captured English labels, alignment and control order.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/chat-start/StartComposer.css","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Start composer translations and direction-aware spacing preserve the captured English labels, alignment and control order.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Start composer translations and direction-aware spacing preserve the captured English labels, alignment and control order.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/HomeStartComposer.tsx"]}
+  ]
+}

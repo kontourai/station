@@ -5,16 +5,9 @@
 
 import ts from 'typescript-api';
 
-/**
- * The floor the inventory starts at. Below U+2000 the bundled latin /
- * latin-ext subsets cover everything the UI plausibly draws (the ranges run
- * U+0000-00FF and U+0100-02FF), and every codepoint in between that is NOT
- * covered is a diacritic or an IPA letter that only reaches the DOM inside
- * user content, which has always had unbounded fallback. #1649 measured the
- * inventory from U+2000 up; keeping the same floor keeps the number in the
- * issue and the number this gate prints comparable.
- */
-export const INVENTORY_FLOOR = 0x2000;
+// The original inventory started at U+2000. Include the Arabic block and
+// intervening scripts now that translated copy ships in the web UI.
+export const INVENTORY_FLOOR = 0x0600;
 
 /* ── unicode-range parsing ─────────────────────────────────────────────── */
 
@@ -22,14 +15,9 @@ export const INVENTORY_FLOOR = 0x2000;
  * Parse every `unicode-range` declaration out of a CSS text into a flat list
  * of `{ start, end }` intervals, plus the number of declarations seen.
  *
- * The ranges are UNIONED across every @font-face. That is the right question
- * for "can a bundled face draw this codepoint at all", and it is exactly
- * right today because all four faces in `src-ui/src/fonts.css` declare
- * byte-identical ranges. It would be too generous if some future face
- * declared a NARROWER range than another — a codepoint covered only by the
- * mono face would read as covered for sans text too. `assertCoverageIntegrity`
- * does not catch that; a face declaring its own narrow range is the moment to
- * revisit this function.
+ * The inventory unions faces shared across the default sans and mono
+ * stacks, including the on-demand script fallback. This checks declared
+ * availability, not the face a user's custom font stack will select.
  */
 export function parseUnicodeRanges(css) {
   const declarations = [];
@@ -326,8 +314,8 @@ export function collectUncovered(text, ranges, file) {
 }
 
 /**
- * True when the raw bytes of a file contain no uncovered codepoint at all.
- * A file that passes this cannot produce a finding after comment stripping
+ * True when the raw bytes of a file contain an uncovered codepoint.
+ * A file that fails this cannot produce a finding after comment stripping
  * either (stripping only removes characters), so it can be skipped without
  * parsing — which is what keeps the gate off the TypeScript parser for the
  * ~1,900 files that have nothing to say.

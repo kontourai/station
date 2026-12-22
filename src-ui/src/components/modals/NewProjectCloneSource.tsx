@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import type { useNewProjectClone } from '../../hooks/useNewProjectClone';
 import type { useNewProjectModalState } from '../../hooks/useNewProjectModalState';
+import { useLocale } from '../../i18n/LocaleContext';
 import { Button } from '../Button';
 import { ErrorState } from '../state';
 import { RepositoryProviderPicker } from './RepositoryProviderPicker';
@@ -22,6 +23,7 @@ export function NewProjectCloneSource({
   /** Absent for a client that cannot choose a folder on the host. */
   onUseFolder?: () => void;
 }) {
+  const locale = useLocale();
   const { draft } = state;
   const urlId = useId();
   const problemId = useId();
@@ -42,8 +44,10 @@ export function NewProjectCloneSource({
         <input
           id={urlId}
           className="editor-input new-project-modal__url-input"
-          aria-label="Repository URL"
+          aria-label={locale.ui('Repository URL')}
           value={draft.cloneUrl}
+          dir="ltr"
+          translate="no"
           placeholder="https://github.com/owner/repository.git"
           autoComplete="off"
           spellCheck={false}
@@ -56,11 +60,12 @@ export function NewProjectCloneSource({
         />
         {clone.malformed && (
           <p
+            {...locale.textProps}
             className="new-project-modal__field-error"
             id={problemId}
             role="alert"
           >
-            That doesn't look like a Git URL
+            {locale.ui("That doesn't look like a Git URL")}
           </p>
         )}
       </div>
@@ -76,21 +81,28 @@ export function NewProjectCloneSource({
                 <div className="new-project-modal__clone-failure-bar">
                   <div className="new-project-modal__clone-failure-actions">
                     <Button
+                      {...locale.textProps}
                       type="button"
                       variant="secondary"
                       className="new-project-modal__try-again"
                       onClick={clone.create}
                     >
-                      Try again
+                      {locale.ui('Try again')}
                     </Button>
                     {onUseFolder && (
-                      <Button variant="ghost" tone="link" onClick={onUseFolder}>
-                        Use a folder instead
+                      <Button
+                        {...locale.textProps}
+                        variant="ghost"
+                        tone="link"
+                        onClick={onUseFolder}
+                      >
+                        {locale.ui('Use a folder instead')}
                       </Button>
                     )}
                   </div>
                   {failure.details.length > 0 && (
                     <Button
+                      {...locale.textProps}
                       variant="ghost"
                       tone="link"
                       className="new-project-modal__clone-failure-toggle"
@@ -98,7 +110,7 @@ export function NewProjectCloneSource({
                       aria-controls={detailsId}
                       onClick={() => setDetailsOpen((open) => !open)}
                     >
-                      Details
+                      {locale.ui('Details')}
                     </Button>
                   )}
                 </div>

@@ -1,4 +1,5 @@
 import type { SettingDefinition } from '@kontourai/station-contracts/settings-registry';
+import { useUiMessages } from '../../i18n/UiMessages';
 
 const SUMMARIES: Readonly<Record<string, string>> = {
   approvalGuardian:
@@ -54,14 +55,15 @@ export function SettingDescription({
 }: {
   definition: SettingDefinition;
 }) {
+  const text = useUiMessages();
   const summary = SUMMARIES[definition.key];
-  if (!summary) return <>{definition.description}</>;
+  if (!summary) return <>{text(definition.description)}</>;
   return (
     <>
-      {summary}
+      {text(summary)}
       <details className="settings__help-details">
         <summary>Details</summary>
-        <p>{definition.description}</p>
+        <p>{text(definition.description)}</p>
       </details>
     </>
   );

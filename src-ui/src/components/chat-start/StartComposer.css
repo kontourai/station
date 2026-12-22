@@ -243,7 +243,7 @@
   flex: 0 0 auto;
 }
 .start-composer__actions > :first-child {
-  margin-right: auto;
+  margin-inline-end: auto;
 }
 .start-composer__chip {
   display: inline-flex;
@@ -273,7 +273,7 @@
   flex-wrap: wrap;
 }
 .start-composer__chip--removable {
-  padding-left: var(--k-space-3);
+  padding-inline-start: var(--k-space-3);
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius-md);
   font-size: var(--k-text-sm);
@@ -360,7 +360,7 @@
   background: var(--k-panel);
   color: var(--k-text);
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .start-composer__context-chip[aria-pressed="false"] {
@@ -454,7 +454,7 @@
   align-items: center;
   max-width: 100%;
   min-width: 0;
-  padding-left: var(--k-space-3);
+  padding-inline-start: var(--k-space-3);
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius-md);
   font-size: var(--k-text-sm);
@@ -508,7 +508,7 @@
 /* The model name is the column's text, so its right edge, not its 10px
    button padding, meets the inset the header's close button ends on. */
 .start-menu__list .new-chat-modal__agent-side .new-chat-modal__model-trigger {
-  margin-right: calc(-1 * var(--k-space-2));
+  margin-inline-end: calc(-1 * var(--k-space-2));
   padding-inline: var(--k-space-2);
 }
 .start-menu__list .new-chat-modal__group-label,
@@ -575,7 +575,7 @@
 /* Under the name, not the avatar: a 24px avatar plus the header's 8px gap. */
 .new-chat-modal__agent-purpose {
   display: -webkit-box;
-  padding-left: 32px;
+  padding-inline-start: 32px;
   overflow: hidden;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -622,7 +622,7 @@
   height: calc(var(--k-space-5) * 2);
   object-fit: contain;
   border-radius: var(--k-radius-sm);
-  margin-right: var(--k-space-2);
+  margin-inline-end: var(--k-space-2);
 }
 
 /* The thumbnail is the preview control; the image keeps its own size. */

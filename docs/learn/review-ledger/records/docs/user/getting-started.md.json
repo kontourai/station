@@ -454,6 +454,8 @@
 
     "src-ui/src/components/chat/chatMentionCandidates.ts",
 
+    "src-ui/src/components/home/HomeContinueCard.tsx",
+
     "src-ui/src/components/chat/PortableDraftsMenu.tsx",
 
     "src-ui/src/contexts/chat-drafts-store.ts",

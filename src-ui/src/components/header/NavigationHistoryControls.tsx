@@ -12,6 +12,7 @@ import {
   STATION_HISTORY_FORWARD_SHORTCUT,
   useStationHistoryShortcuts,
 } from '../../hooks/useStationHistoryShortcuts';
+import { useLocale } from '../../i18n/LocaleContext';
 import { glyph } from '../icons/Glyph';
 import './NavigationHistoryControls.css';
 
@@ -22,6 +23,7 @@ const readForward = () => stationHistoryStepSize(1);
 const noStep = () => 0;
 
 export default function NavigationHistoryControls() {
+  const locale = useLocale();
   useStationHistoryShortcuts();
   const back = useSyncExternalStore(subscribeStationHistory, readBack, noStep);
   const forward = useSyncExternalStore(
@@ -36,15 +38,17 @@ export default function NavigationHistoryControls() {
 
   return (
     <fieldset
-      aria-label="Station navigation history"
+      {...locale.textProps}
+      aria-label={locale.ui('Station navigation history')}
       className="station-history"
     >
       <button
+        {...locale.textProps}
         type="button"
         className="app-toolbar__icon-btn"
-        aria-label="Go back in Station"
+        aria-label={locale.ui('Go back in Station')}
         title={withShortcutHint(
-          'Go back in Station',
+          locale.ui('Go back in Station'),
           STATION_HISTORY_BACK_SHORTCUT,
           getShortcut,
         )}
@@ -54,11 +58,12 @@ export default function NavigationHistoryControls() {
         <BackGlyph />
       </button>
       <button
+        {...locale.textProps}
         type="button"
         className="app-toolbar__icon-btn"
-        aria-label="Go forward in Station"
+        aria-label={locale.ui('Go forward in Station')}
         title={withShortcutHint(
-          'Go forward in Station',
+          locale.ui('Go forward in Station'),
           STATION_HISTORY_FORWARD_SHORTCUT,
           getShortcut,
         )}

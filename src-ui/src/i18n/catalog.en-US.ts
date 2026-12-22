@@ -1,5 +1,31 @@
-/** The sole authored message catalog (route shell and citations). */
+/** Default messages with stable IDs and named substitutions. */
 export const enUSCatalog = {
+  'settings.resetPreference': 'Reset {target} to default',
+  'sidebar.home': '{product} home',
+  'sidebar.account': 'Profile and settings: {initials}',
+  'sidebar.attention': '{name}, needs attention',
+  'sidebar.archived': 'Archived ({count})',
+  'project.empty': 'A new, empty workspace on {station}',
+  'project.folder': 'A folder already on {station}',
+  'project.folderLabel': 'Folder on {station}',
+  'chat.project': 'Project: {project}',
+  'chat.removeFile': 'Remove {file}',
+  'inbox.noResults': 'No chats match “{query}”',
+  'inbox.noProjectResults': 'No chats match “{query}” in {project}',
+  'palette.ask': 'Ask Station: “{query}”',
+  'palette.askAbout': 'Ask Station about “{query}”',
+
+  'project.options': 'description, runs on {station}',
+  'project.cloneOptions': 'branch, subfolder, description, runs on {station}',
+  'engine.use': 'Use {name}',
+  'engine.add': 'Add {name}',
+  'engine.signIn': 'Sign in to {name}',
+  'engine.found': 'Station found {engines} on {host}.',
+  'engine.signInNeeded': 'Engines waiting for sign-in: {count}.',
+  'chat.sendTo': 'Send to {name}',
+  'schedule.time': '{days} at {time}',
+  'theme.light': 'Switch to light mode',
+  'theme.dark': 'Switch to dark mode',
   'route.loading': 'Loading view',
   'route.pending.title': 'This view is taking longer to load.',
   'route.pending.connectionTitle': 'Check your Station connection.',
@@ -23,6 +49,8 @@ export const enUSCatalog = {
   // Citations: the floating button, the phone pill, and the label the
   // native selection menu shows (sent to the shell by the page).
   'citation.cite': 'Cite',
+  'citation.pending': 'Citing…',
+  'citation.selectedText': 'Selected text',
   'citation.citeSelection': 'Cite selection',
 } as const;
 

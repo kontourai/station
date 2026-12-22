@@ -31,6 +31,7 @@ import {
 } from '../../contexts/NavigationContext';
 import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
 import { useSetEngineEnabled } from '../../hooks/useSetEngineEnabled';
+import { useLocale } from '../../i18n/LocaleContext';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import type { ConnectionProblem } from '../connections-hub/connection-problems';
 import {
@@ -83,6 +84,7 @@ function CheckButton({
   failed: boolean;
   run: () => void;
 }) {
+  const locale = useLocale();
   return (
     <>
       <button
@@ -95,8 +97,12 @@ function CheckButton({
         {pending ? 'Checking…' : label}
       </button>
       {failed ? (
-        <span className="customize-card__fix-error" role="status">
-          Couldn't run the check.
+        <span
+          {...locale.textProps}
+          className="customize-card__fix-error"
+          role="status"
+        >
+          {locale.ui("Couldn't run the check.")}
         </span>
       ) : null}
     </>
@@ -104,6 +110,7 @@ function CheckButton({
 }
 
 function EngineCheck({ id, label, words, route }: ProblemFixProps) {
+  const locale = useLocale();
   const connections = useACPConnectionsQuery();
   const reconnect = useReconnectACPConnectionMutation();
   // An unreadable list is not "this engine is not ACP": say so, with the
@@ -111,12 +118,13 @@ function EngineCheck({ id, label, words, route }: ProblemFixProps) {
   if (connections.isError)
     return (
       <button
+        {...locale.textProps}
         type="button"
         className="customize-card__fix"
         aria-label={`Retry reading engines, ${words}`}
         onClick={() => void connections.refetch()}
       >
-        Retry
+        {locale.ui('Retry')}
       </button>
     );
   if (!connections.data)
@@ -213,6 +221,7 @@ function TurnOffButton({
   words: string;
   locked: boolean;
 }) {
+  const locale = useLocale();
   const { setEnabled, pendingId, error } = useSetEngineEnabled();
   return (
     <>
@@ -223,11 +232,15 @@ function TurnOffButton({
         aria-label={`Turn off, ${words}`}
         onClick={() => void setEnabled(connection, false)}
       >
-        {pendingId ? 'Turning off…' : 'Turn off'}
+        {pendingId ? locale.ui('Turning off…') : locale.ui('Turn off')}
       </button>
       {error && (
-        <span className="customize-card__fix-error" role="status">
-          Couldn't turn it off.
+        <span
+          {...locale.textProps}
+          className="customize-card__fix-error"
+          role="status"
+        >
+          {locale.ui("Couldn't turn it off.")}
         </span>
       )}
     </>
@@ -293,6 +306,7 @@ function CustomizeCard({
   engines: readonly AgentConnectionView[];
   managedStateFor: ReturnType<typeof useManagedEngineStateFor>;
 }) {
+  const locale = useLocale();
   const next = NEXT_STEP[item.id];
   return (
     <CustomizeCardShell
@@ -303,7 +317,12 @@ function CustomizeCard({
       status={
         item.needsAttention ? (
           <StatusChip tone="caution">
-            {item.problems.length} needs you
+            {locale.translation
+              ? locale.formatCount(
+                  item.problems.length,
+                  locale.translation.attention,
+                )
+              : `${item.problems.length} needs you`}
           </StatusChip>
         ) : undefined
       }
@@ -333,11 +352,13 @@ function CustomizeCard({
         </ul>
       ) : (
         <p className="customize-card__next">
-          <InlineLink to={item.route}>Open</InlineLink>
+          <InlineLink to={item.route}>{locale.ui('Open')}</InlineLink>
           {next ? (
             <>
               <span aria-hidden="true"> · </span>
-              <InlineLink to={next.route}>{next.label}</InlineLink>
+              <InlineLink to={next.route}>
+                {locale.builtIn(next.label)}
+              </InlineLink>
             </>
           ) : null}
         </p>
@@ -348,8 +369,10 @@ function CustomizeCard({
 
 /** "3 things need you": each problem, and what clears the sidebar dot. */
 function NeedsYouBanner({ problems }: { problems: ConnectionProblem[] }) {
-  const title =
-    problems.length === 1
+  const locale = useLocale();
+  const title = locale.translation
+    ? locale.formatCount(problems.length, locale.translation.attention)
+    : problems.length === 1
       ? '1 thing needs you'
       : `${problems.length} things need you`;
   return (
@@ -362,7 +385,16 @@ function NeedsYouBanner({ problems }: { problems: ConnectionProblem[] }) {
       title={title}
       ariaLabel={title}
     >
-      {`${problems.map((problem) => problem.words).join(' · ')}. The dot on Customize in the sidebar clears when ${problems.length === 1 ? 'it is' : 'these are'} fixed.`}
+      {locale.translation ? (
+        <>
+          <bdi>{problems.map((p) => p.words).join(' · ')}</bdi>{' '}
+          {locale.ui(
+            'The dot on Customize in the sidebar clears when all issues are fixed.',
+          )}
+        </>
+      ) : (
+        `${problems.map((problem) => problem.words).join(' · ')}. The dot on Customize in the sidebar clears when ${problems.length === 1 ? 'it is' : 'these are'} fixed.`
+      )}
     </PageCallout>
   );
 }
@@ -377,6 +409,7 @@ function foundWords(names: string[]): string {
 
 /** "Ready to go. Nothing needs you." with a way to start a chat. */
 function ReadyBanner({ signedIn }: { signedIn: string[] | null }) {
+  const locale = useLocale();
   const { setDockState } = useNavigationActions();
   return (
     <PageCallout
@@ -385,10 +418,11 @@ function ReadyBanner({ signedIn }: { signedIn: string[] | null }) {
       filled
       icon={<CheckGlyph />}
       titleAs="h2"
-      title="Ready to go. Nothing needs you."
+      title={locale.ui('Ready to go. Nothing needs you.')}
       ariaLabel="Ready to go. Nothing needs you."
       action={
         <Button
+          {...locale.textProps}
           variant="primary"
           size="sm"
           onClick={() => {
@@ -396,7 +430,7 @@ function ReadyBanner({ signedIn }: { signedIn: string[] | null }) {
               showChatPageOrDock(() => setDockState(true));
           }}
         >
-          Start a chat
+          {locale.ui('Start a chat')}
         </Button>
       }
     >
@@ -411,6 +445,7 @@ function ReadyBanner({ signedIn }: { signedIn: string[] | null }) {
  * nor a failure, so it is a plain info callout with no fill.
  */
 function NothingCanStartBanner() {
+  const locale = useLocale();
   const { navigate } = useNavigation();
   const everyEngineOff = useEveryEngineOff();
   const providers = useModelConnectionsQuery();
@@ -423,17 +458,18 @@ function NothingCanStartBanner() {
       calloutId="customize-nothing-can-start"
       tone="info"
       titleAs="h2"
-      title="Nothing can start a chat yet."
+      title={locale.ui('Nothing can start a chat yet.')}
       ariaLabel="Nothing can start a chat yet."
       action={
         // One link. The other way in (a provider) stays on its own card.
         <Button
+          {...locale.textProps}
           variant="ghost"
           tone="link"
           size="sm"
           onClick={() => navigate('/customize/engines')}
         >
-          Open Engines
+          {locale.ui('Open Engines')}
         </Button>
       }
     >
@@ -449,6 +485,7 @@ function NothingCanStartBanner() {
  * each item, since the left list is hidden there.
  */
 export function CustomizeLanding() {
+  const locale = useLocale();
   const groups = useCustomizeGroups();
   const summaries = useCustomizeSummaries();
   const signedIn = useSignedInEngineNames();
@@ -493,17 +530,20 @@ export function CustomizeLanding() {
       agentConnections: (engines.data ?? []) as ConnectionConfig[],
     }) !== undefined;
   return (
-    <div className="customize-landing">
+    <div {...locale.textProps} className="customize-landing">
       <AskStationButton />
       <div className="customize-landing__status">
         {problems.length > 0 ? <NeedsYouBanner problems={problems} /> : null}
         {failed ? (
           <ErrorState
             variant="compact"
-            title="Couldn't check everything"
-            description="Some of what Station runs on did not answer."
+            title={locale.ui("Couldn't check everything")}
+            description={locale.ui(
+              'Some of what Station runs on did not answer.',
+            )}
             action={
               <Button
+                {...locale.textProps}
                 size="sm"
                 onClick={() => {
                   for (const read of reads)
@@ -511,7 +551,7 @@ export function CustomizeLanding() {
                   if (acpFailed) void acp.refetch();
                 }}
               >
-                Retry
+                {locale.ui('Retry')}
               </Button>
             }
           />
@@ -547,21 +587,25 @@ export function CustomizeLanding() {
       ))}
       <PageGroup
         id="customize-landing-elsewhere"
-        label="Elsewhere"
-        description="Set up outside Customize"
+        label={locale.ui('Elsewhere')}
+        description={locale.ui('Set up outside Customize')}
       >
         <ul className="customize-landing__cards">
           <CustomizeLinkCard
             icon={destinationIcon('plugins')}
-            label="Apps"
+            label={locale.ui('Apps')}
             route={APPS_PATH}
-            summary="Screens built for one job, and the ones you added"
+            summary={locale.ui(
+              'Screens built for one job, and the ones you added',
+            )}
           />
           <CustomizeLinkCard
             icon={CUSTOMIZE_ITEM_GLYPHS.station}
             label="Station"
             route={STATION_PATH}
-            summary="Devices with access, people and other Stations"
+            summary={locale.ui(
+              'Devices with access, people and other Stations',
+            )}
           />
         </ul>
       </PageGroup>

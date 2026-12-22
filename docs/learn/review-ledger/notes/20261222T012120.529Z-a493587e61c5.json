@@ -1,0 +1,7 @@
+{
+  "revision": "6cfd9e1535e1201aacc505be36b388eb94353574",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"The Appearance picker requests its own font stylesheet for native language names. An unavailable font cannot prevent the selected catalog from loading. The device preference and fallback to English for failed catalog loads are unchanged.","inputs":["docs/user/settings.md","src-ui/src/views/settings/LanguageSetting.tsx"]}
+  ]
+}

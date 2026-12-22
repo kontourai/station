@@ -39,6 +39,7 @@ the cap, the check fails when it cannot find the merge base; pass
 | Mechanism | Use it for | Choice and authority |
 | --- | --- | --- |
 | Station-wide Feature Preview | A new capability with server behavior, shared state, providers, resource use, or background work | Settings → Advanced → Feature previews. The choice affects everyone on this Station and persists in `<home>/config/feature-previews.json`. |
+| [Language preview](../user/settings.md#language) | A device display preference for people trying translations | Settings → Appearance. English is the default. Selecting a language opts in without enabling developer features. |
 | Device developer preview | Developer-only UI experiments that need no new Station-wide authority or side effects | Settings → Advanced → Developer tools reveals independent device preview switches. Both Developer tools and the individual switch must be on; the individual choice is saved on this device. |
 
 Device previews do not gate server operations or replace authorization. A

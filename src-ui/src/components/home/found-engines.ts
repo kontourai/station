@@ -19,6 +19,8 @@ import type {
   AgentConnectionView,
   ConnectionConfig,
 } from '@kontourai/station-contracts/tool';
+import type { LocaleContextValue } from '../../i18n/LocaleContext';
+import type { UiText } from '../../i18n/ui';
 import { connectionEngineId } from '../../utils/execution';
 import {
   deriveConnectionHealth,
@@ -226,17 +228,30 @@ export function foundEnginesLede(
   rows: readonly FoundEngine[],
   hostName: string,
   canStart = false,
+  locale?: LocaleContextValue,
 ): string | undefined {
   if (rows.length === 0) return undefined;
-  const found = `Station found ${count(rows.length)} coding ${
-    rows.length === 1 ? 'engine' : 'engines'
-  } on ${hostName}`;
+  const translated = locale?.translation ? locale : undefined;
+  const found = translated?.translation
+    ? translated.message('engine.found', {
+        engines: translated.formatCount(
+          rows.length,
+          translated.translation.engines,
+        ),
+        host: hostName,
+      })
+    : `Station found ${count(rows.length)} coding ${
+        rows.length === 1 ? 'engine' : 'engines'
+      } on ${hostName}`;
   const total = (step: FoundEngine['step']) =>
     rows.filter((row) => row.step === step).length;
   const signedIn = total('signed-in') + total('ready');
   const runnable = signedIn + total('sign-in-not-checked');
   // A provider can power Station's own agent without a local coding engine.
-  if (canStart && !runnable) return `${found}. Ready to chat.`;
+  const say = (english: string, action: UiText) =>
+    translated ? `${found} ${translated.ui(action)}` : english;
+  if (canStart && !runnable)
+    return say(`${found}. Ready to chat.`, 'Ready to chat.');
   // One engine is "it"; two or more are "them", so the words follow the count.
   const only = rows.length === 1;
   const off = total('off');
@@ -245,25 +260,46 @@ export function foundEnginesLede(
   // added but turned off is the other way to start, so it is said too.
   if (!runnable && total('add'))
     return off > 0
-      ? `${found}. Turn one on or add one to start.`
-      : `${found}. ${only ? 'Add it' : 'Add one'} to start.`;
+      ? say(
+          `${found}. Turn one on or add one to start.`,
+          'Turn one on or add one to start.',
+        )
+      : say(
+          `${found}. ${only ? 'Add it' : 'Add one'} to start.`,
+          'Add one to start.',
+        );
   // Every engine found is turned off and there is nothing to add: turning one
   // on is the only way to start, so it is what the line says.
   if (off === rows.length)
-    return `${found}. ${only ? 'Turn it on' : 'Turn one on'} to start.`;
+    return say(
+      `${found}. ${only ? 'Turn it on' : 'Turn one on'} to start.`,
+      'Turn one on to start.',
+    );
   const needsSignIn = total('sign-in-needed');
   if (needsSignIn > 0) {
+    if (translated)
+      return `${found} ${translated.message('engine.signInNeeded', { count: translated.formatNumber(needsSignIn) })}`;
     const lead = count(needsSignIn);
     return `${found}. ${lead[0].toUpperCase()}${lead.slice(1)} ${
       needsSignIn === 1 ? 'needs' : 'need'
     } you to sign in.`;
   }
   if (signedIn === rows.length)
-    return `${found}, ${
-      rows.length === 1 ? '' : rows.length === 2 ? 'both ' : 'all '
-    }signed in. You can start right away.`;
-  if (runnable) return `${found}. You can start right away.`;
-  return `${found}. ${only ? "It can't" : 'None of them can'} run chats yet.`;
+    return say(
+      `${found}, ${
+        rows.length === 1 ? '' : rows.length === 2 ? 'both ' : 'all '
+      }signed in. You can start right away.`,
+      'All signed in. You can start right away.',
+    );
+  if (runnable)
+    return say(
+      `${found}. You can start right away.`,
+      'You can start right away.',
+    );
+  return say(
+    `${found}. ${only ? "It can't" : 'None of them can'} run chats yet.`,
+    'None of them can run chats yet.',
+  );
 }
 
 /**
