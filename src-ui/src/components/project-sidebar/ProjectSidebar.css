@@ -693,6 +693,13 @@
   height: var(--st-icon-lg);
 }
 
+/* The rail has no room beside the icon, which keeps its centre. */
+.sidebar--collapsed .sidebar__nav-btn .nav-row__dot {
+  position: absolute;
+  inset-block-start: var(--k-space-1);
+  inset-inline-end: var(--k-space-2);
+}
+
 .sidebar__nav-icon {
   display: inline-flex;
   width: var(--sidebar-icon-slot);
