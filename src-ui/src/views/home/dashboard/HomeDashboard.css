@@ -201,6 +201,16 @@ button.home-dash__figure {
   background: var(--k-panel);
 }
 
+/* What a card says in place of its chart starts where its heading does. */
+.home-dash__card .empty.empty--compact {
+  padding-inline: 0;
+}
+
+/* A Project's name reads the same in every chart, link or not. */
+.home-dash__card .home-heat__label {
+  color: var(--k-text);
+}
+
 .home-dash__card[data-tall] {
   min-block-size: 19.5rem;
   box-sizing: border-box;

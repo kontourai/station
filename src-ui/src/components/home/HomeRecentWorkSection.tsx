@@ -1011,7 +1011,8 @@ function HomeSettledTail({
           className="home-view__show-more"
           onClick={controller.showMoreSettled}
         >
-          Show more
+          Show {Math.min(SETTLED_PAGE_SIZE, settled.length - visible.length)}{' '}
+          more
         </button>
       )}
     </section>

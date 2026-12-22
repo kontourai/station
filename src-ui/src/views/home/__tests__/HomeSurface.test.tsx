@@ -124,6 +124,7 @@ import {
   restoreInboxItems,
 } from '../../../utils/inbox-dismissal-store';
 import { HomeSurface } from '../HomeSurface';
+import { canContinue } from '../work-status';
 
 // The surface name the Activity rename retired (archive#3280), in the
 // affordance positions it used to occupy.
@@ -554,6 +555,15 @@ describe('HomeSurface composition', () => {
         .getByRole('link', { name: 'Skip to recent work' })
         .getAttribute('href'),
     ).toBe(`#${region.id}`);
+  });
+
+  test('Continue is never a Task that is over', () => {
+    const over = item('t', 'Checkout keeps the card', 'Station', 1);
+    expect(canContinue(over)).toBe(true);
+    expect(canContinue({ ...over, kind: 'task' })).toBe(false);
+    expect(
+      canContinue({ ...over, kind: 'task', lifecycleLabel: 'Running' }),
+    ).toBe(true);
   });
 
   test('a chat marked done leaves Continue and the lists, and Reopen brings it back', async () => {

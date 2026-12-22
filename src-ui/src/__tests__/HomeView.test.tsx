@@ -2116,7 +2116,7 @@ describe('HomeView lane wiring (review finding: snooze/shelf/settled-tail intera
       expect(within(earlier).queryByText('Completed 7')).toBeNull();
 
       fireEvent.click(
-        within(earlier).getByRole('button', { name: 'Show more' }),
+        within(earlier).getByRole('button', { name: /^Show \d more$/ }),
       );
 
       for (let index = 1; index <= 7; index += 1) {
