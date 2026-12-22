@@ -9,6 +9,9 @@ import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 const demoDir = fileURLToPath(
   new URL('../examples/demo-layout', import.meta.url),
 );
+const portableKitDir = fileURLToPath(
+  new URL('../examples/portable-author-kit', import.meta.url),
+);
 
 test('Escape dismisses path suggestions then closes the installer and returns focus', async ({
   page,
@@ -94,14 +97,52 @@ test.describe('Plugin Preview Modal (UI)', () => {
   });
 });
 
+test('Escape declines the permission review and returns focus to Install plugin', async ({
+  page,
+}) => {
+  const installRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/plugins/install')
+      installRequests.push(request.method());
+  });
+  await page.goto('/apps/library');
+  const trigger = page.getByRole('button', {
+    name: 'Install plugin',
+    exact: true,
+  });
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const installer = page.getByRole('dialog', {
+    name: 'Install plugin',
+    exact: true,
+  });
+  await installer
+    .getByRole('textbox', { name: 'Plugin source' })
+    .fill(portableKitDir);
+  await installer.getByRole('button', { name: 'Install', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  const install = page
+    .getByRole('dialog', { name: 'Install preview' })
+    .getByRole('button', { name: 'Install', exact: true });
+  await expect(install).toBeVisible();
+  await install.focus();
+  await page.keyboard.press('Enter');
+  const permission = page.getByRole('dialog', { name: 'Install this plugin?' });
+  await expect(permission.getByRole('listitem')).toContainText([
+    /Invoke AI agents\s*agents\.invoke/,
+  ]);
+  await page.keyboard.press('Escape');
+  await expect(permission).toBeHidden();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  expect(installRequests).toEqual([]);
+});
+
 test('phone shows a failed source, retries and reports a refusal before installation', async ({
   page,
   authenticatedRequest,
 }) => {
-  const kit = fileURLToPath(
-    new URL('../examples/portable-author-kit', import.meta.url),
-  );
-  const missing = `${kit}/${'noSuchPlugin'.repeat(9)}`;
+  const missing = `${portableKitDir}/${'noSuchPlugin'.repeat(9)}`;
   const installRequests: string[] = [];
   page.on('request', (request) => {
     if (new URL(request.url()).pathname === '/api/plugins/install')
@@ -135,7 +176,7 @@ test('phone shows a failed source, retries and reports a refusal before installa
   expect(
     await error.evaluate((node) => node.scrollWidth <= node.clientWidth),
   ).toBe(true);
-  await source.fill(kit);
+  await source.fill(portableKitDir);
   await expect(error).toBeHidden();
   // The global button hover fill used to hide the enabled retry label.
   await submit.hover();
