@@ -1,0 +1,95 @@
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { EventStore } from '../event-store.js';
+
+const makeTempDir = trackTempDirs();
+const THREAD = 'long-chat';
+const AT = '2026-12-01T00:00:00.000Z';
+let path: string;
+let store: EventStore;
+
+beforeEach(() => {
+  path = join(makeTempDir('named-event-reads-'), 'orchestration.sqlite');
+  store = new EventStore(path);
+  store.upsertSession({
+    provider: 'claude',
+    threadId: THREAD,
+    status: 'ready',
+    createdAt: AT,
+    updatedAt: AT,
+  });
+  const base = { provider: 'claude', threadId: THREAD, createdAt: AT } as const;
+  // A chat without a project: nothing in its history names one.
+  store.appendEvent({
+    ...base,
+    eventId: 'started',
+    method: 'session.started',
+    sessionId: THREAD,
+    metadata: { userId: 'owner', agentSlug: 'claude' },
+  });
+  store.appendEvent({
+    ...base,
+    eventId: 'turn',
+    turnId: 'turn-1',
+    method: 'turn.started',
+    prompt: 'hello',
+  });
+  for (let index = 0; index < 40; index++)
+    store.appendEvent({
+      ...base,
+      eventId: `delta-${index}`,
+      turnId: 'turn-1',
+      itemId: 'answer',
+      method: 'content.text-delta',
+      delta: String(index),
+    });
+  store.appendEvent({
+    ...base,
+    eventId: 'done',
+    turnId: 'turn-1',
+    method: 'turn.completed',
+    finishReason: 'stop',
+  });
+});
+
+afterEach(() => store.close());
+
+/**
+ * Plans of the event reads `run` prepares, taken from its own SQL. The spy sits
+ * on the driver, so it also sees what the EventStore constructor prepares.
+ */
+function eventReadPlans(run: () => void, match: RegExp): string[] {
+  const spy = vi.spyOn(DatabaseSync.prototype, 'prepare');
+  let statements: string[];
+  try {
+    run();
+    statements = spy.mock.calls.map(([sql]) => sql);
+  } finally {
+    spy.mockRestore();
+  }
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    return statements
+      .filter((sql) => match.test(sql))
+      .map((sql) =>
+        db
+          .prepare(`EXPLAIN QUERY PLAN ${sql}`)
+          .all()
+          .map((row) => String(row.detail))
+          .join(' | '),
+      );
+  } finally {
+    db.close();
+  }
+}
+
+test('opening a store looks up a projectless chat by method, not by walking its history', () => {
+  store.close();
+  const plans = eventReadPlans(() => {
+    store = new EventStore(path);
+  }, /SELECT payload FROM orchestration_events[\s\S]*metadata\.projectSlug/);
+  expect(plans).toHaveLength(1);
+  expect(plans[0]).toContain('(thread_id=? AND method=?');
+});

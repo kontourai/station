@@ -18963,13 +18963,16 @@ export class EventStore extends SessionListingReader {
     // duplicate payload projection; preparation itself is part of the
     // bounded startup query budget.
     if (threads.length === 0) return;
+    // A chat without a project never leaves this set, so this runs for it on
+    // every boot. `+sequence` keeps SQLite on a `(thread_id, method)` index: to
+    // satisfy a plain ORDER BY it would walk the thread's whole history.
     const selectProject = this.db.prepare(
       `SELECT payload FROM orchestration_events
        WHERE thread_id = ?
          AND method IN ('session.started', 'session.configured')
          AND json_valid(payload)
          AND json_type(payload, '$.metadata.projectSlug') = 'text'
-       ORDER BY sequence DESC
+       ORDER BY +sequence DESC
        LIMIT 1`,
     );
     const updateProject = this.db.prepare(
