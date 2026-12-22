@@ -401,6 +401,7 @@ export default {
     'Send mode: Steer': 'وضع الإرسال: توجيه',
     'Send mode: Queue': 'وضع الإرسال: قائمة انتظار',
     'Start new chat': 'بدء دردشة جديدة',
+    'Send suggestion': 'إرسال الاقتراح',
     'Type a message…': 'اكتب رسالة…',
     'Start typing…': 'ابدأ الكتابة…',
     'Start typing. You can send once this chat opens…':
@@ -910,6 +911,7 @@ export default {
     'reply-signature': 'توقيع الرد',
     'model-picker-preferences': 'تفضيلات اختيار النموذج',
     'chat-title-model': 'نموذج عنوان الدردشة',
+    'prompt-suggestions': 'اقتراح الرسالة التالية',
     'smooth-answer-reveal': 'عرض الإجابات',
     'show-estimated-costs': 'عرض التكاليف المقدرة',
     'chat-dock-position': 'موضع اللوحة',

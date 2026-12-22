@@ -294,6 +294,7 @@ export type UiText =
   | 'Send mode: Steer'
   | 'Send mode: Queue'
   | 'Start new chat'
+  | 'Send suggestion'
   | 'Type a message…'
   | 'Start typing…'
   | 'Start typing. You can send once this chat opens…'

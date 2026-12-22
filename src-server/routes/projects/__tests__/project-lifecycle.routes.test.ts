@@ -3,7 +3,9 @@
  * Project storage and the real `ProjectLifecycleService`. The orchestration
  * is a fake set of running turns that only `interruptTurn` empties.
  */
-import { describe, expect, test } from 'vitest';
+import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { putProject } from '../../../domain/__tests__/file-storage-test-helpers.js';
@@ -63,7 +65,9 @@ async function harness(
     ['report', 'id-atlas'],
     ['elsewhere', 'id-birch'],
   ]);
+  const endProjectTerminals = vi.fn(async (_projectId: string) => 1);
   const app = createProjectRoutes(projects, storage, home, {
+    endProjectTerminals,
     listAgents: async () => [],
     memberProjectAdmission: async () => (options.member ? null : undefined),
     projectLifecycle: lifecycle,
@@ -94,6 +98,8 @@ async function harness(
   });
   return {
     app,
+    projects,
+    endProjectTerminals,
     storage,
     running,
     interrupted,
@@ -302,6 +308,42 @@ describe('Delete', () => {
     expect(deleted.status).toBe(200);
     expect((await app.request('/atlas')).status).toBe(404);
     expect((await library!.list('id-atlas')).uploads).toEqual([]);
+  });
+
+  test('a replaced Library folder after commit survives and does not block schedule or terminal cleanup', async () => {
+    const { app, projects, library, jobs, lifecycle, endProjectTerminals } =
+      await harness({ library: true });
+    await library!.write('id-atlas', 'brief.md', Buffer.from('brief'));
+    const root = dirname(library!.folderFor('id-atlas'));
+    const remove = projects.deleteProject.bind(projects);
+    let replacement = '';
+    vi.spyOn(projects, 'deleteProject').mockImplementation(async (revision) => {
+      await remove(revision);
+      const [retired] = await readdir(root);
+      const path = join(root, retired);
+      await rename(path, join(root, 'moved'));
+      await mkdir(path);
+      replacement = join(path, 'keep.md');
+      await writeFile(replacement, 'independent file');
+    });
+
+    const response = await app.request('/atlas', { method: 'DELETE' });
+    expect((await app.request('/atlas')).status).toBe(404);
+    expect(await readFile(replacement, 'utf8')).toBe('independent file');
+    expect(await readFile(join(root, 'moved', 'brief.md'), 'utf8')).toBe(
+      'brief',
+    );
+    expect({
+      status: response.status,
+      remainingJobs: [...jobs.keys()],
+      ended: endProjectTerminals.mock.calls,
+      held: !lifecycle.admitTurn({ threadId: 'a1' }).allowed,
+    }).toEqual({
+      status: 200,
+      remainingJobs: ['elsewhere'],
+      ended: [['id-atlas']],
+      held: false,
+    });
   });
 
   test('a delayed Delete cannot remove a replacement Project using the same slug', async () => {

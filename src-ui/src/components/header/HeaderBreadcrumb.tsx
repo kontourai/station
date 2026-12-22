@@ -75,6 +75,7 @@ export default function HeaderBreadcrumb({
   return (
     <>
       <span
+        {...locale.textProps}
         className="app-toolbar__breadcrumb-link"
         {...activatable(
           sectionRoot ? () => onNavigate(sectionRoot) : undefined,
@@ -83,7 +84,7 @@ export default function HeaderBreadcrumb({
           },
         )}
       >
-        <bdi {...locale.textProps}>{locale.builtIn(section)}</bdi>
+        {locale.builtIn(section)}
       </span>
       {item && (
         <>

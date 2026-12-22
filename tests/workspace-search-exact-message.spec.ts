@@ -389,22 +389,39 @@ test('workspace search and Global find restore the selected historical message',
   }
 });
 
+const projectSearchTest = fixtureTest.extend<{ slug: string }>({
+  // WebKit can bypass the mocked search responses on a worker-controlled page.
+  serviceWorkers: 'block',
+  slug: async ({ page, baseURL }, use) => {
+    const slug = `search-fixture-${randomUUID().slice(0, 8)}`;
+    const headers = { Origin: baseURL! };
+    const project = await page.request.post('/api/projects', {
+      data: { name: 'Search fixture', slug },
+      headers,
+    });
+    expect(project.status()).toBe(201);
+    try {
+      await use(slug);
+    } finally {
+      const url = `/api/projects/${slug}`;
+      expect((await page.request.delete(url, { headers })).status()).toBe(200);
+      expect((await page.request.get(url)).status()).toBe(404);
+    }
+  },
+});
+
 for (const width of [1440, 390]) {
   for (const theme of ['light', 'dark'] as const) {
-    fixtureTest(
+    projectSearchTest(
       `Project search fits ${width} in ${theme} and reports a removed scope`,
-      async ({ page, baseURL }, testInfo) => {
+      async ({ page, slug }, testInfo) => {
         await page.setViewportSize({ width, height: 900 });
         await page.emulateMedia({
           colorScheme: theme,
           reducedMotion: 'reduce',
         });
-        const slug = `search-fixture-${randomUUID().slice(0, 8)}`;
-        const project = await page.request.post('/api/projects', {
-          data: { name: 'Search fixture', slug },
-          headers: { Origin: baseURL! },
-        });
-        expect(project.ok(), await project.text()).toBe(true);
+        let unavailable = true;
+        let attempts = 0;
         await page.route('**/api/search', async (route) => {
           if (route.request().method() !== 'POST')
             return rejectUnexpectedFixtureRequest(route);
@@ -421,7 +438,8 @@ for (const width of [1440, 390]) {
             });
             return;
           }
-          if (request.query === 'unavailable fixture') {
+          if (request.query === 'unavailable fixture') attempts++;
+          if (request.query === 'unavailable fixture' && unavailable) {
             await route.fulfill({
               status: 503,
               json: { success: false, error: 'Search unavailable' },
@@ -457,7 +475,7 @@ for (const width of [1440, 390]) {
                     title: `Release checklist ${index + 1}`,
                     snippet: 'Review the deployment checklist before shipping.',
                     scope: {
-                      projectId: 'sample',
+                      projectId: slug,
                       taskId: `fixture-task-${index}`,
                     },
                     matchedFields: ['title'],
@@ -468,7 +486,7 @@ for (const width of [1440, 390]) {
                     relevance: 1,
                     openIntent: {
                       kind: 'task',
-                      projectId: 'sample',
+                      projectId: slug,
                       taskId: `fixture-task-${index}`,
                     },
                   }),
@@ -479,7 +497,18 @@ for (const width of [1440, 390]) {
         });
 
         await page.goto(`/projects/${slug}`);
-        await page.getByRole('button', { name: 'Search', exact: true }).click();
+        const trigger = page.getByRole('button', {
+          name: width === 390 ? 'Search project' : 'Search',
+          exact: true,
+        });
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        if (width === 390) {
+          const size = await trigger.boundingBox();
+          expect(
+            Math.min(size?.width ?? 0, size?.height ?? 0),
+          ).toBeGreaterThanOrEqual(44);
+        }
+        await trigger.click();
         const palette = page.getByRole('dialog', { name: 'Search project' });
         const input = palette.getByRole('combobox');
         await input.fill('release');
@@ -499,14 +528,23 @@ for (const width of [1440, 390]) {
           };
         });
         expect(edge).toEqual({ content: '""', width: '2px' });
-        for (const text of [
-          'Release checklist 1',
-          'Task',
-          'Review the deployment checklist before shipping.',
+        await expect(selected).toHaveAccessibleName(
+          'Release checklist 1 Task Review the deployment checklist before shipping.',
+        );
+        const match = selected.locator('mark');
+        await expect(match).toHaveText('Release');
+        for (const part of [
+          selected.locator('.command-palette__option-label'),
+          match,
+          selected.getByText('Task', { exact: true }),
+          selected.getByText(
+            'Review the deployment checklist before shipping.',
+            { exact: true },
+          ),
         ]) {
           expect(
-            await contrastRatio(selected.getByText(text, { exact: true })),
-            text,
+            await contrastRatio(part),
+            part.toString(),
           ).toBeGreaterThanOrEqual(5);
         }
         const bounds = await palette.boundingBox();
@@ -561,6 +599,15 @@ for (const width of [1440, 390]) {
           animations: 'disabled',
         });
 
+        expect(attempts).toBe(1);
+        unavailable = false;
+        await palette.getByRole('button', { name: 'Retry' }).click();
+        await expect(palette.getByRole('option')).toHaveCount(12);
+        expect(attempts).toBe(2);
+        await input.press('Escape');
+        await expect(palette).toBeHidden();
+        await expect(trigger).toBeFocused();
+
         await page.route('**/api/feature-previews', async (route) => {
           if (route.request().method() !== 'GET')
             return rejectUnexpectedFixtureRequest(route);
@@ -579,7 +626,7 @@ for (const width of [1440, 390]) {
         );
         const [catalog] = await Promise.all([previewCatalog, page.reload()]);
         expect(await catalog.finished()).toBeNull();
-        await page.getByRole('button', { name: 'Search', exact: true }).click();
+        await trigger.click();
         const globalFind = page.getByRole('dialog', { name: 'Search project' });
         const scope = globalFind.getByRole('combobox', {
           name: 'Project scope',

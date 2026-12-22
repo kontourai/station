@@ -3165,6 +3165,7 @@ liveness bounds ×4`.
 | Product-law per-observation default | 30 s | `productLawObservationTimeoutMs` |
 | Product-law total runtime ceiling | 150 s | `productLawRuntimeBudgetMs` |
 | Fallow watchdog per command | 240 s | `runFallowAnalysis` |
+| Windows Job guard compilation | 30 s | `buildWindowsOwnedGuard` |
 | Transfer capture child default | 60 s | `transferCaptureLivenessTimeoutMs` |
 | Transfer capture in-process barriers | half the capture bound (30 s), so they scale with it | `scripts/lib/transfer-capture-barrier.ts` |
 

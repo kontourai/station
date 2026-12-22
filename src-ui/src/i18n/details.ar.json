@@ -489,6 +489,7 @@
   "It also has {0}, so this pull will refuse until they are merged.": "كما يحتوي على {0}، لذا سيرفض هذا التحديث حتى يتم دمجه.",
   "It asks for full device access; whoever approves it can limit that.": "يطلب وصولًا كاملًا إلى الجهاز؛ يمكن لأي شخص يوافق على ذلك تقييد ذلك.",
   "It belongs to another Project or is no longer known. Reopen it from the chat that linked it.": "ينتمي إلى مشروع آخر أو لم يعد معروفًا. افتحه من الدردشة التي أشارت إليه.",
+  "It belongs to another Project or is no longer saved. Reopen it from its Project or chat.": "ينتمي إلى مشروع آخر أو لم يعد محفوظًا. أعد فتحه من مشروعه أو من الدردشة.",
   "It cannot be allowed until it has loaded. You can still deny it.": "لا يمكن التساهل حتى يتم تحميله. يمكنك تجاهل الطلب.",
   "It is not part of any Project, so this layout cannot show it.": "ليس جزءًا من أي مشروع، لذا لا يمكن عرضه في هذا التخطيط.",
   "It may already have reached the agent. Discarding removes it from this device only: it does not stop anything the agent started, and it is never sent again.": "قد وصل بالفعل إلى الوكيل. إلغاؤه يُزال من هذا الجهاز فقط: ولا يوقف أي عملية بدأها الوكيل، ولا يُرسل مرة أخرى.",

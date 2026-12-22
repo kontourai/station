@@ -98,8 +98,8 @@ function CustomizeEyebrow() {
   const locale = useLocale();
   return (
     <a
-      {...locale.textProps}
       href="/customize"
+      {...locale.textProps}
       className="page__label-link"
       onClick={(event: MouseEvent<HTMLAnchorElement>) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)

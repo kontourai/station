@@ -91,7 +91,14 @@ import { PENDING_START_DRAFT_REASON } from '../chat-start/startChatSelection';
 import { ConversationManagedPolicyProvider } from '../conversation/ConversationConnectionContext';
 import { ConversationStopControl } from '../conversation/ConversationStopControl';
 import { AgentIcon } from '../icons/AgentIcon';
-import { SendGlyph, SendModeGlyph, TrashGlyph } from '../icons/Glyph';
+import {
+  CloseGlyph,
+  SendGlyph,
+  SendModeGlyph,
+  SparkleGlyph,
+  TrashGlyph,
+} from '../icons/Glyph';
+import { Keycap } from '../Keycap';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import { VoiceOrb } from '../voice/VoiceOrb';
 import { ComposerVoice } from '../voice/voiceCallEntry';
@@ -378,7 +385,8 @@ interface ChatInputAreaProps {
   slashCommands: SlashCommand[];
   // Handlers
   onInputChange: (value: string) => void;
-  onSend: (intent?: 'steer') => Promise<void>;
+  onSend: (intent?: 'steer', suggestedText?: string) => Promise<void>;
+  promptSuggestion?: { text: string; dismiss: () => void };
   onCancel: () => void;
   onClearInput: () => void;
   selectAttachmentFiles?: (files: File[]) => Promise<void>;
@@ -1084,6 +1092,7 @@ function ChatInputAreaContent({
   slashCommands = [],
   onInputChange,
   onSend,
+  promptSuggestion,
   onCancel,
   onClearInput,
   selectAttachmentFiles,
@@ -1215,7 +1224,6 @@ function ChatInputAreaContent({
     !workspaceRefused;
   const showSendMode =
     turnInFlight && onQueueFollowUp && (hasSendableDraft || compactSendMode);
-  const hideMobileSubmit = isMobile && !hasSendableDraft;
   const phoneWhisperMode =
     phoneCompact &&
     Boolean(showSendMode) &&
@@ -1345,7 +1353,7 @@ function ChatInputAreaContent({
     attachmentError && !refusalReasons.includes(attachmentError)
       ? attachmentError
       : null;
-  const submit = async () => {
+  const submit = async (suggestedText?: string) => {
     if (editingQueue || submitPending.current || sendQueuedForUploads) return;
     if (uploadsInFlight) {
       setSendAfterUploads(true);
@@ -1363,6 +1371,8 @@ function ChatInputAreaContent({
         await onSend('steer');
       } else if (queue) {
         await queue();
+      } else if (suggestedText) {
+        await onSend(undefined, suggestedText);
       } else {
         await onSend();
       }
@@ -1685,6 +1695,48 @@ function ChatInputAreaContent({
     !startPending && !childReply && commandQuery !== null && !disabled;
   const menuListboxOpen =
     modelArgumentMenuOpen || commandMenuOpen || pullRequestMenuOpen;
+  const suggestion =
+    !input &&
+    !draftText &&
+    !hasSendableDraft &&
+    !disabled &&
+    !sendBlockedReason &&
+    !workspaceRefused &&
+    !sendRefused &&
+    !submission &&
+    !turnInFlight &&
+    !editingQueue &&
+    !waitingForUploads &&
+    !attachmentStages.length &&
+    !attachmentError &&
+    !sendFailureNotice &&
+    !submitAction &&
+    !modelPickerOpen &&
+    !menuListboxOpen &&
+    !mentionAutocompleteOpen &&
+    (!voiceState || voiceState === 'idle')
+      ? promptSuggestion
+      : undefined;
+  const hideMobileSubmit = isMobile && !hasSendableDraft && !suggestion;
+  const acceptSuggestion = (action: 'insert' | 'send' | 'dismiss') => {
+    const field = textareaRef.current;
+    if (
+      !suggestion ||
+      !field ||
+      field.value ||
+      field.disabled ||
+      submitPending.current ||
+      isComposing.current
+    )
+      return;
+    suggestion.dismiss();
+    if (action === 'send') {
+      void submit(suggestion.text);
+    } else {
+      if (action === 'insert') onInputChange(suggestion.text);
+      field.focus();
+    }
+  };
   const activeListboxId = mentionAutocompleteOpen
     ? mentionListboxId
     : menuListboxOpen
@@ -2920,7 +2972,8 @@ function ChatInputAreaContent({
             }
             aria-controls={activeListboxId}
             aria-activedescendant={activeDescendant}
-            placeholder={placeholder}
+            data-suggestion={suggestion ? true : undefined}
+            placeholder={suggestion ? '' : placeholder}
             value={displayInput}
             disabled={textareaDisabled}
             readOnly={queueEditSaving || startPending}
@@ -3104,6 +3157,22 @@ function ChatInputAreaContent({
                 }
               }
 
+              const suggestionShortcut =
+                suggestion &&
+                !e.currentTarget.value &&
+                !e.shiftKey &&
+                !e.ctrlKey &&
+                !e.altKey &&
+                !e.metaKey;
+              if (
+                suggestionShortcut &&
+                (e.key === 'Tab' || e.key === 'ArrowRight')
+              ) {
+                e.preventDefault();
+                acceptSuggestion('insert');
+                return;
+              }
+
               if (isPortableDraftShortcut(e)) {
                 e.preventDefault();
                 setPortableDraftsOpen(true);
@@ -3155,20 +3224,24 @@ function ChatInputAreaContent({
 
               if (
                 e.key === 'Escape' &&
-                (commandQuery !== null ||
+                (suggestionShortcut ||
+                  commandQuery !== null ||
                   modelQuery !== null ||
                   mentionQuery !== null ||
                   pullRequestQuery !== null)
               ) {
-                // The composer consumed this Escape by closing its menu; an
-                // outer handler (a dock that closes on Escape) must not also
-                // act on it. The menu's own listener does the same once it is
-                // attached, which can be after the first render (#6692).
+                // Dismiss only the composer's active suggestion or menu. The
+                // dock must stay open even before a menu attaches its own
+                // keyboard listener (#6692).
                 e.preventDefault();
                 e.stopPropagation();
-                closeAll?.();
-                setMentionQuery(null);
-                setPullRequestQuery(null);
+                if (suggestionShortcut) {
+                  acceptSuggestion('dismiss');
+                } else {
+                  closeAll?.();
+                  setMentionQuery(null);
+                  setPullRequestQuery(null);
+                }
                 return;
               }
 
@@ -3224,6 +3297,38 @@ function ChatInputAreaContent({
               } as React.CSSProperties
             }
           />
+          {suggestion && (
+            <fieldset
+              className="chat-suggestion"
+              aria-label="Suggested next prompt"
+              style={
+                {
+                  '--composer-font-size': scaledPx(fontSize),
+                } as React.CSSProperties
+              }
+            >
+              <Button
+                variant="ghost"
+                className="chat-suggestion__insert"
+                aria-label={`Insert suggestion: ${suggestion.text}`}
+                title="Insert suggestion"
+                onClick={() => acceptSuggestion('insert')}
+              >
+                <SparkleGlyph />
+                <span dir="auto">{suggestion.text}</span>
+                {!coarsePointer && !isMobile && <Keycap>Tab</Keycap>}
+              </Button>
+              <Button
+                variant="ghost"
+                className="chat-suggestion__dismiss"
+                aria-label="Dismiss suggestion"
+                title="Dismiss suggestion (Esc)"
+                onClick={() => acceptSuggestion('dismiss')}
+              >
+                <CloseGlyph />
+              </Button>
+            </fieldset>
+          )}
           {isOverLimit && (
             <div className="chat-input__attachment-error" role="alert">
               {overLimitBy.toLocaleString('en-US')} characters over the limit
@@ -3264,7 +3369,7 @@ function ChatInputAreaContent({
               voiceState !== undefined &&
               onVoiceStart &&
               onVoiceStop &&
-              (!phoneCompact || !hasSendableDraft) && (
+              (!phoneCompact || (!hasSendableDraft && !suggestion)) && (
                 <VoiceOrb
                   state={voiceState}
                   supported={voiceSupported ?? false}
@@ -3474,7 +3579,9 @@ function ChatInputAreaContent({
                   ) {
                     draft.focus({ preventScroll: true });
                   }
-                  if (workspaceRefused && !isOverLimit) {
+                  if (suggestion) {
+                    acceptSuggestion('send');
+                  } else if (workspaceRefused && !isOverLimit) {
                     await onStartNewChat?.(input, attachments);
                   } else if (
                     (input.trim() ||
@@ -3512,13 +3619,19 @@ function ChatInputAreaContent({
                   !!sendBlockedReason ||
                   (workspaceRefused
                     ? !onStartNewChat
-                    : !input.trim() &&
+                    : !suggestion &&
+                      !input.trim() &&
                       !hasQuotedContext &&
                       attachments.length === 0)
                 }
                 tabIndex={hideMobileSubmit ? -1 : 0}
+                data-suggestion={suggestion ? true : undefined}
                 aria-label={
-                  workspaceRefused ? locale.ui('Start new chat') : sendLabel
+                  suggestion
+                    ? locale.ui('Send suggestion')
+                    : workspaceRefused
+                      ? locale.ui('Start new chat')
+                      : sendLabel
                 }
                 data-submit-action={submitAction ? 'continuation' : undefined}
                 aria-describedby={
@@ -3530,16 +3643,18 @@ function ChatInputAreaContent({
                 title={
                   workspaceRefused
                     ? locale.ui('Start new chat')
-                    : (sendBlockedReason ?? sendLabel)
+                    : suggestion
+                      ? locale.ui('Send suggestion')
+                      : (sendBlockedReason ?? sendLabel)
                 }
                 className={`send-button chat-input__send-btn ${
-                  sendReady
+                  sendReady || suggestion
                     ? 'chat-input__send-btn--active'
                     : 'chat-input__send-btn--inactive'
                 }`}
               >
                 <SendGlyph className="chat-input__send-glyph" />
-                {!compactSendMode && (
+                {!compactSendMode && !suggestion && (
                   <span className="chat-input__send-label">{sendLabel}</span>
                 )}
               </button>

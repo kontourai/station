@@ -92,7 +92,7 @@ On a phone: Same as the Usage tab: a pushed screen with full-width meters.
 3. **"Amazon Bedrock · Work. Pay per use. No allowance to show."** API-key providers have no usage left to show. Say so once instead of drawing an empty meter. _(copy; slice 4.2)_
 4. **A cost tile, "$0.96".** It shows only because Bedrock is priced. _(layout; slice 4.2)_
 5. **"Reused from cache: Not reported" in muted text, not 0.** An absent figure is not zero. _(copy; slice 4.2)_
-6. **"All on Claude Sonnet" instead of a one-bar chart.** A one-bar chart tells you nothing. _(layout; slice 4.2)_
+6. **A single Model row shows the friendly name when available.** Long names stay on one line. Expand the row to read or select the full model ID. _(layout; slice 4.2)_
 
 ### `chat-04` Usage tab, engine reports little
 

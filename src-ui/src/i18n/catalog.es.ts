@@ -410,6 +410,7 @@ export default {
     'Send mode: Steer': 'Modo de envío: guiar',
     'Send mode: Queue': 'Modo de envío: cola',
     'Start new chat': 'Iniciar otro chat',
+    'Send suggestion': 'Enviar sugerencia',
     'Type a message…': 'Escribe algo…',
     'Start typing…': 'Escribe…',
     'Start typing. You can send once this chat opens…':
@@ -938,6 +939,7 @@ export default {
     'reply-signature': 'Firma de respuestas',
     'model-picker-preferences': 'Preferencias del selector de modelos',
     'chat-title-model': 'Modelo para títulos de chat',
+    'prompt-suggestions': 'Sugerir el siguiente mensaje',
     'smooth-answer-reveal': 'Presentación de respuestas',
     'show-estimated-costs': 'Mostrar costes estimados',
     'chat-dock-position': 'Posición del panel',

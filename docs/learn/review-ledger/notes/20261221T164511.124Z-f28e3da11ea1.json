@@ -1,0 +1,13 @@
+{
+  "revision": "67215a4b63d241d74bb61e65eb9fa1dea6dcb71d",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the Fleet graph controls at phone and desktop widths in both themes. The inventory now cites keyboard, connection check and 44px target evidence. The shared graph keeps its intrinsic grid and existing tokens. No backend, extension contract or grant changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the Fleet graph controls at phone and desktop widths in both themes. The inventory now cites keyboard, connection check and 44px target evidence. The shared graph keeps its intrinsic grid and existing tokens. No backend, extension contract or grant changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the Fleet graph controls at phone and desktop widths in both themes. The inventory now cites keyboard, connection check and 44px target evidence. The shared graph keeps its intrinsic grid and existing tokens. No backend, extension contract or grant changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the Fleet graph controls at phone and desktop widths in both themes. The inventory now cites keyboard, connection check and 44px target evidence. The shared graph keeps its intrinsic grid and existing tokens. No backend, extension contract or grant changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

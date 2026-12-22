@@ -377,7 +377,7 @@ function MobileInboxPanelImpl({
             variant="ghost"
             onClick={() => setArranging(false)}
           >
-            {locale.ui('Done')}
+            Done
           </Button>
         </div>
       )}

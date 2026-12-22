@@ -155,6 +155,12 @@ test('committed inbox and deletion notices reach authorized observers but never 
   };
   await until('orchestration:caughtUp');
   expect(wire).toContain(threadId);
+  bus.emit(SERVER_EVENTS.ORCHESTRATION_PROMPT_SUGGESTION, {
+    threadId,
+    turnId: 'first',
+    text: 'Private prediction',
+  });
+  await until('Private prediction');
   const inboxStore = store.threadInboxStore();
   const committedStates: string[] = [];
   cleanups.push(
@@ -271,6 +277,7 @@ test('committed inbox and deletion notices reach authorized observers but never 
   const strangerWire = await stranger.until(
     'orchestration:session-projection-updated',
   );
+  expect(strangerWire).not.toContain('Private prediction');
   expect(strangerWire).not.toContain(
     SERVER_EVENTS.ORCHESTRATION_SESSIONS_CHANGED,
   );
@@ -278,11 +285,13 @@ test('committed inbox and deletion notices reach authorized observers but never 
   const filteredWire = await filtered.until(
     'orchestration:session-projection-updated',
   );
+  expect(filteredWire).not.toContain('Private prediction');
   expect(filteredWire).not.toContain(
     SERVER_EVENTS.ORCHESTRATION_SESSIONS_CHANGED,
   );
   bus.emit(SERVER_EVENTS.CONFIG_CHANGED, { marker: 'after-delete' });
   await bareUntil('after-delete');
+  expect(bareWire).not.toContain('Private prediction');
   expect(bareWire).not.toContain(SERVER_EVENTS.ORCHESTRATION_SESSIONS_CHANGED);
   expect(bareWire).not.toContain(SERVER_EVENTS.ORCHESTRATION_INBOX_CHANGED);
   const listed = await (await app.request('/sessions/read-model')).json();

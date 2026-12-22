@@ -489,6 +489,7 @@
   "It also has {0}, so this pull will refuse until they are merged.": "También tiene {0}, por lo que esta solicitud se rechazará hasta que se integren.",
   "It asks for full device access; whoever approves it can limit that.": "Pide acceso completo al dispositivo; quien lo apruebe puede limitarlo.",
   "It belongs to another Project or is no longer known. Reopen it from the chat that linked it.": "Pertenecen a otro Proyecto o ya no se conocen. Abrelos desde el chat que los vinculó.",
+  "It belongs to another Project or is no longer saved. Reopen it from its Project or chat.": "Pertenece a otro proyecto o ya no está guardado. Vuelve a abrirlo desde su proyecto o chat.",
   "It cannot be allowed until it has loaded. You can still deny it.": "No se puede permitir hasta que se cargue. Aún puedes rechazarlo.",
   "It is not part of any Project, so this layout cannot show it.": "No forma parte de ningún proyecto, por lo que este diseño no puede mostrarlo.",
   "It may already have reached the agent. Discarding removes it from this device only: it does not stop anything the agent started, and it is never sent again.": "Ya podría haber llegado al agente. Descartarlo lo elimina solo de este dispositivo: no interrumpe nada que el agente haya iniciado, y nunca se envía de nuevo.",

@@ -1,0 +1,7 @@
+{
+  "revision": "4f7286e6aa803dbcfdc48e319378f9001ce069bd",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Traced this chat, subagents and paired delegates through buildThreadUsageTree into ThreadUsageBreakdown. Verified the grouped totals, partial reasons, excluded child figures, distinct currencies and the estimates switch in 71 focused tests including the narrow browser fixture. Reviewed the unchanged counting rules and reporting limits. No live account or billing claim.","inputs":["docs/guides/monitoring.md"]}
+  ]
+}

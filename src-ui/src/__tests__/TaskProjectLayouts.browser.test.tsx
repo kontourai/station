@@ -1,4 +1,4 @@
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
@@ -78,7 +78,7 @@ async function taskLayoutPage(width = 390) {
           builder.onResolve(
             { filter: /\/contexts\/ApiBaseContext$/ },
             (args) =>
-              args.importer.endsWith('/ProjectTaskSharingControl.tsx')
+              basename(args.importer) === 'ProjectTaskSharingControl.tsx'
                 ? {
                     path: 'share-authority',
                     namespace: 'task-layout-read-fixtures',
@@ -123,12 +123,12 @@ async function taskLayoutPage(width = 390) {
               if (
                 (name === 'project-access' ||
                   name === 'project-shared-tasks') &&
-                !args.importer.endsWith('/ProjectTaskSharingControl.tsx')
+                basename(args.importer) !== 'ProjectTaskSharingControl.tsx'
               )
                 return;
               if (
                 name === 'project-task-rooms' &&
-                !args.importer.endsWith('/TaskRoomPage.tsx')
+                basename(args.importer) !== 'TaskRoomPage.tsx'
               )
                 return;
               return { path: name, namespace: 'task-layout-read-fixtures' };

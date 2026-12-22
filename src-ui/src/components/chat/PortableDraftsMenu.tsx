@@ -1,8 +1,9 @@
-import { useId, useState, useSyncExternalStore } from 'react';
+import { useId, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import {
-  chatDraftsStore,
+  isTextOnlyPrompt,
   type PortableDraft,
-} from '../../contexts/chat-drafts-store';
+  portableDraftsStore,
+} from '../../contexts/portable-drafts-store';
 import type { FileAttachment } from '../../types';
 import type { DraftQuote } from '../../utils/answer-quotes';
 import { Button } from '../Button';
@@ -34,25 +35,27 @@ export function PortableDraftsMenu({
   onRestore,
 }: PortableDraftsMenuProps) {
   const savedDrafts = useSyncExternalStore(
-    chatDraftsStore.subscribe,
-    chatDraftsStore.getPortableSnapshot,
-    chatDraftsStore.getPortableSnapshot,
+    portableDraftsStore.subscribe,
+    portableDraftsStore.getSnapshot,
+    portableDraftsStore.getSnapshot,
   );
-  const drafts = textOnly
-    ? savedDrafts.filter(
-        (draft) =>
-          draft.text.trim() &&
-          !draft.attachments.length &&
-          !draft.quotes?.length &&
-          !draft.droppedImageNames.length &&
-          !draft.unreadableImageNames.length,
-      )
-    : savedDrafts;
+  // Another tab can save a prompt while this composer stays mounted.
+  useLayoutEffect(() => {
+    if (open) portableDraftsStore.refresh();
+  }, [open]);
+  const drafts = textOnly ? savedDrafts.filter(isTextOnlyPrompt) : savedDrafts;
   const nameId = useId();
   const [name, setName] = useState('');
-  const [saved, setSaved] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const close = () => onOpenChange(false);
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>(
+    'idle',
+  );
+  const canSave =
+    status !== 'saving' &&
+    Boolean(input.trim() || attachments.length || quotes.length);
+  const close = () => {
+    setStatus('idle');
+    onOpenChange(false);
+  };
 
   return (
     <>
@@ -88,22 +91,23 @@ export function PortableDraftsMenu({
         >
           <form
             className="portable-drafts-menu__form"
-            onSubmit={(event) => {
+            onSubmit={async (event) => {
               event.preventDefault();
-              if (
-                !input.trim() &&
-                attachments.length === 0 &&
-                quotes.length === 0
-              )
-                return;
-              setSaving(true);
-              void chatDraftsStore
-                .stash(name, input, attachments, undefined, quotes)
-                .then(() => {
-                  setName('');
-                  setSaved(true);
-                })
-                .finally(() => setSaving(false));
+              if (!canSave) return;
+              setStatus('saving');
+              try {
+                await portableDraftsStore.stash(
+                  name,
+                  input,
+                  attachments,
+                  undefined,
+                  quotes,
+                );
+                setName('');
+                setStatus('saved');
+              } catch {
+                setStatus('failed');
+              }
             }}
           >
             <label htmlFor={nameId}>
@@ -114,28 +118,21 @@ export function PortableDraftsMenu({
               value={name}
               onChange={(event) => {
                 setName(event.target.value);
-                setSaved(false);
+                setStatus('idle');
               }}
               placeholder="Use the prompt text as the name"
             />
-            <Button
-              variant="primary"
-              type="submit"
-              disabled={
-                saving ||
-                (!input.trim() &&
-                  attachments.length === 0 &&
-                  quotes.length === 0)
-              }
-            >
-              {saving ? 'Saving…' : 'Save current prompt'}
+            <Button variant="primary" type="submit" disabled={!canSave}>
+              {status === 'saving' ? 'Saving…' : 'Save current prompt'}
             </Button>
             <p className="portable-drafts-menu__hint" role="status">
-              {saved
-                ? 'Draft saved. Your current message is still in the composer.'
-                : textOnly
-                  ? 'Saves the text of this message.'
-                  : 'Saves a copy of your message, attachments, and quoted context.'}
+              {status === 'failed'
+                ? 'Draft not saved. Check storage on this device and try again.'
+                : status === 'saved'
+                  ? 'Draft saved. Your current message is still in the composer.'
+                  : textOnly
+                    ? 'Saves the text of this message.'
+                    : 'Saves a copy of your message, attachments, and quoted context.'}
             </p>
           </form>
           <h3 className="portable-drafts-menu__heading">Saved prompts</h3>

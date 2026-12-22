@@ -162,7 +162,13 @@ export function CitationSelectionToolbar({
       if (mode === 'native')
         setNativeCiteAvailable(false, citeLabelRef.current);
       settle = window.setTimeout(() => {
-        if (touching.current) return;
+        // A held finger keeps the pill away. Not the native menu: after a
+        // selection-handle drag iOS WebKit delivers the touchstart but no
+        // touchend or touchcancel, so waiting for the touch to end withdrew
+        // Cite until the next tap. The OS hides its menu while a handle
+        // moves, and every handle step is a selectionchange that restarts
+        // this timer, so a settled selection is the signal there.
+        if (touching.current && mode !== 'native') return;
         const next = read();
         setCandidate(next);
         if (mode === 'native')
@@ -285,8 +291,7 @@ function htmlReplyCandidate(
 ): { candidate: Candidate; at: number } | null {
   const selection = htmlReplySelectionStore.get();
   if (
-    !selection ||
-    !selection.frame.isConnected ||
+    !selection?.frame.isConnected ||
     (container && !container.contains(selection.frame))
   )
     return null;

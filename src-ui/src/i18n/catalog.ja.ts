@@ -404,6 +404,7 @@ export default {
     'Send mode: Steer': '送信モード：調整',
     'Send mode: Queue': '送信モード：予約',
     'Start new chat': '新しいチャットを開始',
+    'Send suggestion': '提案を送信',
     'Type a message…': 'メッセージを入力…',
     'Start typing…': '入力を開始…',
     'Start typing. You can send once this chat opens…':
@@ -915,6 +916,7 @@ export default {
     'reply-signature': '返信の署名',
     'model-picker-preferences': 'モデル選択の設定',
     'chat-title-model': 'チャットタイトルのモデル',
+    'prompt-suggestions': '次のメッセージを提案',
     'smooth-answer-reveal': '回答の表示方法',
     'show-estimated-costs': '推定費用を表示',
     'chat-dock-position': 'ドックの位置',
