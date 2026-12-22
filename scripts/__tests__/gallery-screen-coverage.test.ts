@@ -227,6 +227,44 @@ describe('gallery screen sources', () => {
       galleryCoverage({ changedPaths: ['docs/guides/testing.md'] }),
     ).toBeNull();
   });
+
+  it('skips screen closures for shell-only changes and deduplicates shared screen entry lists', () => {
+    const base = createUiModuleGraph(process.cwd());
+    const closureCalls: Array<{
+      entries: readonly string[];
+      followDynamic: boolean;
+    }> = [];
+    const countingGraph = {
+      edges: base.edges,
+      closure(entries: readonly string[], options: { followDynamic: boolean }) {
+        closureCalls.push({ entries, followDynamic: options.followDynamic });
+        return base.closure(entries, options);
+      },
+    };
+    const shellOnly = galleryCoverage({
+      changedPaths: ['src-ui/src/App.tsx'],
+      moduleGraph: countingGraph,
+    });
+    expect(shellOnly?.screens).toBe('all');
+    expect(closureCalls).toHaveLength(1);
+    expect(closureCalls[0].followDynamic).toBe(false);
+
+    closureCalls.length = 0;
+    const screenOnly = galleryCoverage({
+      changedPaths: ['src-ui/src/views/ScheduleView.tsx'],
+      moduleGraph: countingGraph,
+    });
+    expect(screenOnly?.screens).toContain('schedule');
+    const uniqueEntryTuples = new Set(
+      Object.values(GALLERY_SCREEN_ENTRIES).map((entries) =>
+        entries.join('\0'),
+      ),
+    );
+    expect(closureCalls).toHaveLength(1 + uniqueEntryTuples.size);
+    expect(uniqueEntryTuples.size).toBeLessThan(
+      Object.keys(GALLERY_SCREEN_ENTRIES).length,
+    );
+  });
 });
 
 function gateFor(paths: string[]) {

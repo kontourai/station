@@ -56,12 +56,23 @@ export function galleryCoverage({
   if (uiPaths.length === 0) return null;
   const graph = moduleGraph ?? createUiModuleGraph(rootDir);
   const shell = graph.closure(GALLERY_SHELL_ENTRIES, { followDynamic: false });
-  const closures = Object.entries(GALLERY_SCREEN_ENTRIES).map(
-    ([screen, entries]) => [
-      screen,
-      graph.closure(entries, { followDynamic: true }),
-    ],
-  );
+  const needsScreenClosures = uiPaths.some((path) => !shell.has(path));
+  const closuresByEntries = new Map();
+  const closureFor = (entries) => {
+    const key = entries.join('\0');
+    let cached = closuresByEntries.get(key);
+    if (!cached) {
+      cached = graph.closure(entries, { followDynamic: true });
+      closuresByEntries.set(key, cached);
+    }
+    return cached;
+  };
+  const closures = needsScreenClosures
+    ? Object.entries(GALLERY_SCREEN_ENTRIES).map(([screen, entries]) => [
+        screen,
+        closureFor(entries),
+      ])
+    : [];
   const paths = uiPaths.map((path) => {
     if (shell.has(path)) return { path, scope: 'shell', screens: [] };
     const screens = closures
