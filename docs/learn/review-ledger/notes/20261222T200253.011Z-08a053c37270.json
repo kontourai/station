@@ -1,0 +1,25 @@
+{
+  "revision": "7ca8b8a70b73f884920873b5ec919ee3a4e29790",
+
+  "notes": [
+    {"path":"docs/reference/browser-and-devices.md","note":"Removed 'With the same preview enabled' before Annotate and 'preview state' from what the server rechecks while capturing: TaskBrowserRecording no longer checks any preview (its enabled() check and previewDisabled refusal were removed when Walkthroughs and Browser artifacts graduated). Authority and session generation checks remain as described.","inputs":["docs/reference/browser-and-devices.md","src-server/services/projects/__tests__/task-device-recording.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Added engine_not_offered as unavailable and retryable, matching PROVIDER_FAILURE_KINDS in provider-failure.ts and the pinned test list.","inputs":["docs/reference/contracts.md","packages/contracts/src/__tests__/provider-failure.test.ts"]},
+
+    {"path":"docs/guides/local-speech.md","note":"The Station speech row no longer tells people to enable the local speech preview in Feature previews; it says speech tools run on a personal Station. Read docs/guides/local-speech.md's opening: it already says both features work on a personal Station, that hosted Stations do not offer them, and that they graduated on 2026-12-21, which is what the row now says.","inputs":["src-ui/src/views/providers/SpeechServices.tsx"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Removed the test that Walkthroughs being off refused a recording and released its slot; the recorder no longer has that gate. walkthroughs.md makes no claim about a preview gate or capacity precedence. browser-and-devices.md said the Browser recorder rechecks preview state and that Annotate needs the same preview; both are corrected in this change, since Browser artifacts and Walkthroughs graduated.","inputs":["src-server/services/projects/__tests__/task-device-recording.test.ts"]},
+
+    {"path":"docs/reference/browser-and-devices.md","note":"Removed the test that Walkthroughs being off refused a recording and released its slot; the recorder no longer has that gate. walkthroughs.md makes no claim about a preview gate or capacity precedence. browser-and-devices.md said the Browser recorder rechecks preview state and that Annotate needs the same preview; both are corrected in this change, since Browser artifacts and Walkthroughs graduated.","inputs":["src-server/services/projects/__tests__/task-device-recording.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The pin list gains engine_not_offered (unavailable, retryable), added when the Copilot SDK engine graduated. contracts.md's failure-kind table now lists it in sorted position beside feature_preview_disabled.","inputs":["packages/contracts/src/__tests__/provider-failure.test.ts"]},
+
+    {"path":"docs/design/motion.md","note":"The Gallery switches the pullRequestAgentFeedback setting through /config/app instead of retired previews, stops toggling graduated previews, and drops the Project memory unavailable and factory rehearsal off scenes. Read motion.md, testing.md, shared.md and usage-telemetry.md's references to the Gallery: they describe capture mechanics, viewports and screens that still exist, none of the removed scenes or preview toggles.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The Gallery switches the pullRequestAgentFeedback setting through /config/app instead of retired previews, stops toggling graduated previews, and drops the Project memory unavailable and factory rehearsal off scenes. Read motion.md, testing.md, shared.md and usage-telemetry.md's references to the Gallery: they describe capture mechanics, viewports and screens that still exist, none of the removed scenes or preview toggles.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The Gallery switches the pullRequestAgentFeedback setting through /config/app instead of retired previews, stops toggling graduated previews, and drops the Project memory unavailable and factory rehearsal off scenes. Read motion.md, testing.md, shared.md and usage-telemetry.md's references to the Gallery: they describe capture mechanics, viewports and screens that still exist, none of the removed scenes or preview toggles.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The Gallery switches the pullRequestAgentFeedback setting through /config/app instead of retired previews, stops toggling graduated previews, and drops the Project memory unavailable and factory rehearsal off scenes. Read motion.md, testing.md, shared.md and usage-telemetry.md's references to the Gallery: they describe capture mechanics, viewports and screens that still exist, none of the removed scenes or preview toggles.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}
