@@ -28,13 +28,13 @@ Updating has three separate steps:
 1. **Download.** Open **Updates** in the sidebar, including its collapsed
    rail or mobile drawer, to review app and connected-server updates in one
    panel. Its app row offers one button that follows the update (**Check
-   now**, **Download**, **Restart to update**); the same controls remain in
-   Settings → System → **Desktop app updates**. The download policy (Updates:
-   **Download updates** with Automatically, After 24 hours, Never; Settings:
-   **Automatic desktop app download**; default After 24 hours) decides when it
-   downloads without a click; the 24-hour clock
-   starts when that version is first seen and survives restarts. A manual
-   download always works. Downloading shows byte progress and never restarts
+   now**, **Download**, **Restart to update**). You can also find these controls
+   in **Settings → Advanced → System → Desktop app updates**.
+   In **Updates**, set **Download updates** to **Never**, **After 24 hours**
+   (the default) or **Automatically**. In Settings, the same preference is
+   called **Automatic desktop app download**. The 24-hour clock starts when
+   Station first sees that version and survives restarts. You can always
+   start a download yourself. Downloading shows byte progress and never restarts
    anything. The download is written to the app's cache directory with its
    SHA-256 and release manifest; it is not kept in memory while it waits.
    During the download itself the updater plugin still buffers the whole
@@ -91,8 +91,9 @@ upgrades can each open a changelog once; server presentation is remembered per
 endpoint and instance, and the app prompt takes precedence when both are pending.
 The first observation of each server records its version without a popup.
 
-**Update settings** opens Settings. In Settings, **Automatic server download**
-appears within the connected server’s card when that server supports staging
+**Update settings** takes you directly to the app or server update controls
+in **System**. **Automatic server download** appears within the connected
+server’s card when that server supports staging
 updates from a release archive. Manual host guidance remains in the server
 section, and source-installation details appear there with Developer tools on; see [update mechanisms](nightly.md#update-checks-in-settings-source-check-vs-release-check).
 
@@ -205,9 +206,10 @@ offline on subsequent checks. Staging leaves `active` and its accepted
 version unchanged.
 
 **Local server updates (preview)** is separate from setup and starts off.
-Open Updates or Settings → System while connected to the verified local
-server. Choose **Restart when idle** or **Ask me** and confirm in the native
-dialog. The [desktop supervisor](../../src-desktop/src/managed_update.rs)
+While connected to the verified local server, open **Updates** or go to
+**Settings → Advanced → System**. Choose **Restart when idle** or **Ask me**
+and confirm in the native dialog. The
+[desktop supervisor](../../src-desktop/src/managed_update.rs)
 stores this choice per installation. It checks at startup when the server
 confirms the private restart protocol, on enable and on **Check now**.
 Both policies download a compatible release in the background.
