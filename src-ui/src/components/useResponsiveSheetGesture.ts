@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useState,
 } from 'react';
+import { captureDragPointer } from '../lib/captureDragPointer';
 import { motionTokenMs } from '../lib/reduced-motion';
 import { TAP_MOVE_THRESHOLD } from './chat-dock/dockSnap';
 import {
@@ -236,17 +237,13 @@ function observeSheet(
     panel.style.height = `${startHeight}px`;
     panel.style.maxHeight = 'none';
 
-    const pointerId = event.pointerId;
     const startY = event.clientY;
     let lastY = startY;
     let lastTime = event.timeStamp;
     let velocityY = 0;
     let moved = false;
-    let frame: number | null = null;
-    grip.setPointerCapture?.(pointerId);
-
     const apply = () => {
-      frame = null;
+      if (!moved) return;
       const deltaY = lastY - startY;
       const ceiling = canExpand ? fullHeight : defaultHeight;
       const height = sheetDragHeight(startHeight, deltaY, ceiling);
@@ -256,7 +253,6 @@ function observeSheet(
     };
 
     const onMove = (move: PointerEvent) => {
-      if (move.pointerId !== pointerId) return;
       if (!moved && Math.abs(move.clientY - startY) < TAP_MOVE_THRESHOLD)
         return;
       moved = true;
@@ -265,17 +261,6 @@ function observeSheet(
       velocityY = (move.clientY - lastY) / elapsed;
       lastY = move.clientY;
       lastTime = move.timeStamp;
-      if (frame === null) frame = requestAnimationFrame(apply);
-    };
-
-    const drag = new AbortController();
-    const options = { signal: drag.signal };
-    const detach = () => {
-      if (frame !== null) cancelAnimationFrame(frame);
-      drag.abort();
-      if (grip.hasPointerCapture?.(pointerId))
-        grip.releasePointerCapture?.(pointerId);
-      detachDrag = undefined;
     };
 
     function settle(snap: SheetSnap) {
@@ -310,9 +295,10 @@ function observeSheet(
       }, duration);
     }
 
-    const onUp = (up: PointerEvent) => {
-      if (up.pointerId !== pointerId) return;
-      detach();
+    const finish = (up: PointerEvent | null) => {
+      detachDrag = undefined;
+      if (signal.aborted) return;
+      if (!up) return settle(start);
       if (!moved) {
         // A tap toggles between the two resting heights.
         settle(start === 'full' || !canExpand ? 'default' : 'full');
@@ -332,17 +318,10 @@ function observeSheet(
       );
     };
 
-    // An interrupted gesture returns to where it began.
-    const onCancel = (event: PointerEvent) => {
-      if (event.pointerId !== pointerId) return;
-      detach();
-      settle(start);
-    };
-
-    detachDrag = detach;
-    window.addEventListener('pointermove', onMove, options);
-    window.addEventListener('pointerup', onUp, options);
-    window.addEventListener('pointercancel', onCancel, options);
-    grip.addEventListener('lostpointercapture', onCancel, options);
+    detachDrag = captureDragPointer(event, {
+      onMove,
+      onFrame: apply,
+      onFinish: finish,
+    });
   }
 }
