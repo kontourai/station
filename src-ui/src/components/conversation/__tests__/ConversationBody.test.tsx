@@ -176,19 +176,17 @@ vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
 // What the body hands the browser activity owner, recorded per render; the
 // owner itself is covered by its mounted-caller tests.
 const browserActivity = vi.hoisted(() => ({
-  props: [] as { enabled: boolean; experienceEnabled?: boolean }[],
+  props: [] as { experienceEnabled?: boolean }[],
 }));
 vi.mock('../../../float-over-chat/BoundBrowserActivityProvider', () => ({
   BoundBrowserActivityProvider: ({
     children,
-    enabled,
     experienceEnabled,
   }: {
     children: React.ReactNode;
-    enabled: boolean;
     experienceEnabled?: boolean;
   }) => {
-    browserActivity.props.push({ enabled, experienceEnabled });
+    browserActivity.props.push({ experienceEnabled });
     return children;
   },
 }));
@@ -1496,15 +1494,9 @@ test.each(['operator', 'read-only', 'unknown', 'other-station'] as const)(
   },
 );
 
-test.each([
-  { inline: false, experience: false },
-  { inline: false, experience: true },
-  { inline: true, experience: false },
-  { inline: true, experience: true },
-])(
-  'the transcript passes the live inline ($inline) and Browser experience ($experience) switches to its browser activity',
-  async ({ inline, experience }) => {
-    if (inline) flags.add('inline-browser-activity');
+test.each([{ experience: false }, { experience: true }])(
+  'the transcript passes the live Browser experience ($experience) switch to its browser activity',
+  async ({ experience }) => {
     if (experience) flags.add('browser-experience');
     vi.stubGlobal(
       'fetch',
@@ -1536,7 +1528,6 @@ test.each([
     const view = render(tree());
     await waitFor(() =>
       expect(browserActivity.props.at(-1)).toEqual({
-        enabled: inline,
         experienceEnabled: experience,
       }),
     );
@@ -1545,7 +1536,6 @@ test.each([
     else flags.add('browser-experience');
     view.rerender(tree());
     expect(browserActivity.props.at(-1)).toEqual({
-      enabled: inline,
       experienceEnabled: !experience,
     });
   },

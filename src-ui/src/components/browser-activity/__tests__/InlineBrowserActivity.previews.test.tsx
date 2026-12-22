@@ -139,19 +139,16 @@ const authority = {
 };
 
 function Conversation({
-  inline,
   experience,
   calls = [open, click],
   threadId = 'thread',
 }: {
-  inline: boolean;
   experience: boolean;
   calls?: ChatContentPart[];
   threadId?: string;
 }) {
   return (
     <BrowserActivityProvider
-      enabled={inline}
       experienceEnabled={experience}
       apiBase="https://station.test"
       requestScope={authority}
@@ -214,11 +211,6 @@ function mount(props: Parameters<typeof Conversation>[0]) {
   };
 }
 const card = () => document.querySelector('.inline-browser-activity');
-/** The ordinary transcript folds the calls; opening it shows each row. */
-function expectOrdinaryRows(...ids: string[]) {
-  fireEvent.click(screen.getByRole('button', { name: /tool calls/ }));
-  for (const id of ids) expect(screen.getByText(`Row ${id}`)).toBeTruthy();
-}
 const accessReads = () =>
   host.requests.filter((request) => request.url.pathname.endsWith('/access'))
     .length;
@@ -240,24 +232,11 @@ afterEach(() => {
   client.clear();
 });
 
-test.each([
-  { inline: false, experience: false },
-  { inline: false, experience: true },
-  { inline: true, experience: false },
-  { inline: true, experience: true },
-])(
-  'inline $inline with Browser experience $experience: card, reads and agent actions follow both switches',
-  async ({ inline, experience }) => {
+test.each([{ experience: false }, { experience: true }])(
+  'Browser experience $experience: card, reads and agent actions follow the switch',
+  async ({ experience }) => {
     host.experience = experience;
-    mount({ inline, experience });
-    if (!inline) {
-      // The ordinary transcript, with no browser read and no stream.
-      expect(card()).toBeNull();
-      expectOrdinaryRows('open', 'click');
-      await act(async () => {});
-      expect(host.requests).toEqual([]);
-      return;
-    }
+    mount({ experience });
     await screen.findByTestId('live-surface-canvas');
     await waitFor(() => expect(openStreams()).toHaveLength(1));
     expect(openStreams()[0]?.url.pathname).toBe(
@@ -283,7 +262,7 @@ test.each([
   'agent actions stay off for $label',
   async ({ client: experience, answer }) => {
     host.experience = answer;
-    mount({ inline: true, experience });
+    mount({ experience });
     await screen.findByTestId('live-surface-canvas');
     await waitFor(() => expect(openStreams()).toHaveLength(1));
     expect(agentActionsAsked(openStreams()[0])).toBeNull();
@@ -296,14 +275,14 @@ test.each([
 );
 
 test('Browser experience switched off, on and off while the card is live keeps one card and one stream', async () => {
-  const view = mount({ inline: true, experience: false });
+  const view = mount({ experience: false });
   await screen.findByTestId('live-surface-canvas');
   await waitFor(() => expect(openStreams()).toHaveLength(1));
   const mounted = card();
   expect(agentActionsAsked(openStreams()[0])).toBeNull();
 
   host.experience = true;
-  view.update({ inline: true, experience: true });
+  view.update({ experience: true });
   await waitFor(() =>
     expect(agentActionsAsked(openStreams().at(-1))).toBe('2'),
   );
@@ -311,7 +290,7 @@ test('Browser experience switched off, on and off while the card is live keeps o
   expect(card()).toBe(mounted);
 
   host.experience = false;
-  view.update({ inline: true, experience: false });
+  view.update({ experience: false });
   await waitFor(() =>
     expect(agentActionsAsked(openStreams().at(-1))).toBeNull(),
   );
@@ -320,51 +299,27 @@ test('Browser experience switched off, on and off while the card is live keeps o
 });
 
 test('a card mounted after the switch changed does not reuse the earlier answer', async () => {
-  const first = mount({ inline: true, experience: false });
+  const first = mount({ experience: false });
   await waitFor(() => expect(openStreams()).toHaveLength(1));
   first.unmount();
   await waitFor(() => expect(openStreams()).toHaveLength(0));
 
   host.experience = true;
-  mount({ inline: true, experience: true });
+  mount({ experience: true });
   await waitFor(() =>
     expect(agentActionsAsked(openStreams().at(-1))).toBe('2'),
   );
   expect(openStreams()).toHaveLength(1);
 });
 
-test('inline switched off, on and off restores the ordinary rows and ends the stream each time', async () => {
-  host.experience = true;
-  const view = mount({ inline: true, experience: true });
-  await waitFor(() => expect(openStreams()).toHaveLength(1));
-
-  view.update({ inline: false, experience: true });
-  await waitFor(() => expect(openStreams()).toHaveLength(0));
-  expect(card()).toBeNull();
-  expectOrdinaryRows('open', 'click');
-
-  view.update({ inline: true, experience: true });
-  await waitFor(() => expect(openStreams()).toHaveLength(1));
-  expect(agentActionsAsked(openStreams()[0])).toBe('2');
-
-  view.update({ inline: false, experience: true });
-  await waitFor(() => expect(openStreams()).toHaveLength(0));
-  expect(card()).toBeNull();
-  // No switch change closes or deletes the browser session.
-  expect(host.requests.filter((request) => request.method !== 'GET')).toEqual(
-    [],
-  );
-});
-
 test('later calls in the turn keep the same card, focus and stream', async () => {
-  const view = mount({ inline: true, experience: false });
+  const view = mount({ experience: false });
   await waitFor(() => expect(openStreams()).toHaveLength(1));
   const float = await screen.findByRole('button', { name: 'Float' });
   act(() => float.focus());
   const mounted = card();
 
   view.update({
-    inline: true,
     experience: false,
     calls: [open, click, { ...click, toolCallId: 'type' }],
   });
@@ -376,7 +331,7 @@ test('later calls in the turn keep the same card, focus and stream', async () =>
 });
 
 test('floating and bringing back moves the same session without a second stream', async () => {
-  mount({ inline: true, experience: false });
+  mount({ experience: false });
   await waitFor(() => expect(openStreams()).toHaveLength(1));
   const mounted = card();
 
@@ -394,17 +349,17 @@ test('floating and bringing back moves the same session without a second stream'
 });
 
 test('switching to another chat and back returns to the same live session', async () => {
-  const view = mount({ inline: true, experience: false });
+  const view = mount({ experience: false });
   await waitFor(() => expect(openStreams()).toHaveLength(1));
 
-  view.update({ inline: true, experience: false, threadId: 'other' });
+  view.update({ experience: false, threadId: 'other' });
   await waitFor(() => expect(openStreams()).toHaveLength(0));
   // The other chat cannot borrow this chat's browser.
   await screen.findByText(
     'Browser session is unavailable for this conversation.',
   );
 
-  view.update({ inline: true, experience: false });
+  view.update({ experience: false });
   await screen.findByTestId('live-surface-canvas');
   await waitFor(() => expect(openStreams()).toHaveLength(1));
   expect(host.requests.filter((request) => request.method !== 'GET')).toEqual(
@@ -418,7 +373,7 @@ test.each([
 ])(
   'losing access at the $label removes the live page and offers retry',
   async ({ access, sessions }) => {
-    mount({ inline: true, experience: false });
+    mount({ experience: false });
     await waitFor(() => expect(openStreams()).toHaveLength(1));
 
     host.accessStatus = access;
@@ -439,7 +394,7 @@ test.each([
 );
 
 test('a transient list failure keeps the live page without claiming it is unavailable', async () => {
-  mount({ inline: true, experience: false });
+  mount({ experience: false });
   await waitFor(() => expect(openStreams()).toHaveLength(1));
 
   host.sessionsStatus = 503;

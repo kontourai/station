@@ -147,7 +147,7 @@ const base = {
 
 async function setup(
   page: Page,
-  enabled: boolean,
+  frames: boolean,
   decoy: Partial<{
     browserSessionId: string;
     projectId: string;
@@ -234,16 +234,7 @@ async function setup(
   await page.route('**/api/feature-previews', (route) => {
     if (route.request().method() !== 'GET')
       return rejectUnexpectedFixtureRequest(route);
-    return route.fulfill(
-      json([
-        {
-          id: 'inline-browser-activity',
-          label: 'Inline browser activity',
-          description: 'Browser activity in chat',
-          enabled,
-        },
-      ]),
-    );
+    return route.fulfill(json([]));
   });
   await page.route('**/api/browser/projects/dev/access', (route) => {
     if (route.request().method() !== 'GET')
@@ -287,7 +278,7 @@ async function setup(
       ]),
     );
   });
-  if (enabled) await installFrameFixture(page, test.info());
+  if (frames) await installFrameFixture(page, test.info());
   await page.goto('/projects/dev/layouts/code?chat=conv-1');
   await openChatRegion(page);
   await waitForMockOrchestrationSse(page);
@@ -404,26 +395,7 @@ async function expectPaintedPage(page: Page) {
     .toEqual([23, 36, 58, 255]);
 }
 
-test('preview off keeps the ordinary transcript', async ({
-  page,
-}, testInfo) => {
-  await setup(page, false);
-  await expect(page.locator('.streaming-message .tool-call')).toBeVisible();
-  await expect(page.getByText('Browser activity', { exact: true })).toHaveCount(
-    0,
-  );
-  const capture = testInfo.outputPath('inline-browser-preview-off.png');
-  await page.screenshot({
-    path: testInfo.outputPath('inline-browser-preview-off.png'),
-    animations: 'disabled',
-  });
-  await testInfo.attach('inline-browser-preview-off', {
-    path: capture,
-    contentType: 'image/png',
-  });
-});
-
-test('phone chat opens its live browser with the inline preview off', async ({
+test('phone chat opens its live browser full screen', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });

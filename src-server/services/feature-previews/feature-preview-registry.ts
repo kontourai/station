@@ -148,6 +148,12 @@ const GRADUATED_UI_PREVIEWS: readonly Omit<
     description:
       'Now part of the Browser pane. This switch can no longer be changed.',
   },
+  {
+    id: 'inline-browser-activity',
+    label: 'Inline browser activity',
+    description:
+      'Now part of conversations. This switch can no longer be changed.',
+  },
 ];
 
 /**
@@ -276,12 +282,6 @@ export class FeaturePreviewRegistry {
       label: 'Apps library',
       description:
         'Browse, search and personalize your Boards in an app launcher.',
-    });
-    this.rememberConsumer({
-      id: 'inline-browser-activity',
-      label: 'Inline browser activity',
-      description:
-        'Watch an agent browser beside its tool calls in a conversation, or move the same session to a floating view or Browser pane. Recording remains an explicit action.',
     });
     this.rememberConsumer({
       id: 'integration-content-trust',

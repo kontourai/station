@@ -104,10 +104,6 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),
       expect.objectContaining({
-        id: 'inline-browser-activity',
-        enabled: false,
-      }),
-      expect.objectContaining({
         id: 'integration-content-trust',
         enabled: false,
       }),
@@ -144,10 +140,6 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
       expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),
-      expect.objectContaining({
-        id: 'inline-browser-activity',
-        enabled: false,
-      }),
       expect.objectContaining({
         id: 'integration-content-trust',
         enabled: false,
@@ -288,10 +280,6 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
       expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),
-      expect.objectContaining({
-        id: 'inline-browser-activity',
-        enabled: false,
-      }),
       expect.objectContaining({
         id: 'integration-content-trust',
         enabled: false,

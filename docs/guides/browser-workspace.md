@@ -91,9 +91,8 @@ move it back. Use the size buttons or drag the marked corner to resize just
 the floating window. **Match my viewport** uses this device's browser window
 size and changes the page layout for everyone watching the session.
 
-Enable **Inline browser activity** in **Settings → Advanced → Feature
-previews** to try a browser view beside its tool calls. It is off by default.
-The card uses the existing browser session, profile and control checks. It
+In a conversation, the browser appears beside its tool calls. The card uses
+the existing browser session, profile and control checks. It
 does not open a second browser or grant an agent more access.
 
 Browser actions for the same session share one card throughout the agent's

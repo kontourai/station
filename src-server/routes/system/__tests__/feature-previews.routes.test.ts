@@ -266,6 +266,7 @@ describe('feature preview routes', () => {
       'native-attention-badge',
       'linux-tray-actions',
       'native-project-browser',
+      'inline-browser-activity',
     ];
     const read = async () => {
       const response = await app.request('/');
