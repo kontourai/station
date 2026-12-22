@@ -4,7 +4,10 @@ import {
 } from '@kontourai/station-contracts/usage-rollup';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { useUsageRollupQuery } from '@kontourai/station-sdk/usage-rollup-query';
-import { formatMeasuredTokens } from '@kontourai/station-shared/usage-measurement';
+import {
+  formatMeasuredTokens,
+  UNREPORTED_MEASUREMENT_TEXT,
+} from '@kontourai/station-shared/usage-measurement';
 import { PageSection } from '../../components/PageSection';
 import {
   describeReadFailureDetail,
@@ -13,25 +16,31 @@ import {
   SkeletonBlock,
   useRetainedReadFailure,
 } from '../../components/state';
-import {
-  usageRowCost,
-  usageRowValue,
-} from '../../components/usage-stats/usage-view-model';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
-import { useShowEstimatedCosts } from '../../lib/cost-formatting';
+import {
+  formatCostBuckets,
+  useShowEstimatedCosts,
+} from '../../lib/cost-formatting';
 
 const DAYS = 30;
 
-function hasEstimate(row: UsageRollupRow): boolean {
-  return Boolean(row.estimatedCost ?? row.estimatedCostBuckets?.length);
+function rowEstimates(row: UsageRollupRow) {
+  return (
+    row.estimatedCostBuckets ?? (row.estimatedCost ? [row.estimatedCost] : [])
+  );
 }
 
 /** A row priced only by an estimate that is turned off is hidden, not unreported. */
 function rowCost(row: UsageRollupRow, showEstimates: boolean): string {
-  const reported = row.reportedCost ?? row.reportedCostBuckets?.length;
-  return !showEstimates && !reported && hasEstimate(row)
-    ? 'Hidden'
-    : usageRowCost(row, showEstimates);
+  const reported =
+    row.reportedCostBuckets ?? (row.reportedCost ? [row.reportedCost] : []);
+  const estimates = rowEstimates(row);
+  if (!showEstimates && reported.length === 0 && estimates.length > 0)
+    return 'Hidden';
+  return (
+    formatCostBuckets(reported, estimates, showEstimates) ??
+    UNREPORTED_MEASUREMENT_TEXT
+  );
 }
 
 function isRefusal(error: unknown): boolean {
@@ -63,7 +72,7 @@ function UsageTable({
         {rows.map((row) => (
           <tr key={row.key}>
             <th scope="row">{label(row)}</th>
-            <td>{formatMeasuredTokens(usageRowValue(row, 'tokens'))}</td>
+            <td>{formatMeasuredTokens(projectUsageTotals([row]).total)}</td>
             <td>{rowCost(row, showEstimates)}</td>
           </tr>
         ))}
@@ -94,7 +103,7 @@ function UsageNotes({
   rows: readonly UsageRollupRow[];
   showEstimates: boolean;
 }) {
-  const estimated = rows.filter(hasEstimate);
+  const estimated = rows.filter((row) => rowEstimates(row).length > 0);
   const incomplete =
     coverage.length === 0 || coverage.some(({ state }) => state !== 'complete');
   return (
