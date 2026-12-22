@@ -33,7 +33,8 @@ The coordinator was not hardened when it shipped, so it was behind the
 default-off `coordinator-session` Feature Preview (**Coordinator chat**). On
 2026-12-21 that preview and `project-supervision` became the default-off
 `coordinatorChat` Station setting, because each wake is a model call made with
-nobody present; a saved on choice carried into it. While it is off, every
+nobody present; a saved on choice carried into it, unless `project-supervision`
+was saved off, which holds the setting off until the owner turns it on. While it is off, every
 coordinator route but DELETE refuses with `setting_disabled`; the wake records nothing, drops waiting items and
 refuses a queued wake at placement (`coordinator_preview_disabled`); the
 designated chat gets no coordinator tools or credentials; and Project
