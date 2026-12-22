@@ -2436,6 +2436,8 @@ describe('check script (#6862)', () => {
     expect(within(held!).getByText('Skipped')).toBeTruthy();
     expect(within(held!).getByText(off)).toBeTruthy();
     expect(held!.textContent).not.toContain('hours late');
+    expect(screen.getByText('It was skipped')).toBeTruthy();
+    expect(screen.queryByText("It didn't work")).toBeNull();
     expect(screen.queryByText('Working')).toBeNull();
     expect(screen.queryByText('Failed')).toBeNull();
   });
