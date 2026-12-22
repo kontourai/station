@@ -61,9 +61,10 @@ export function getSchedulerEventInvalidationKeys(
   event: SchedulerEvent['event'],
 ): Array<readonly unknown[]> {
   switch (event) {
-    case 'job.started':
     case 'job.missed':
       return [['scheduler']];
+    // A retry that starts stops waiting.
+    case 'job.started':
     // A run that check scripts hold is recorded as skipped or waiting.
     case 'job.deferred':
     case 'job.completed':

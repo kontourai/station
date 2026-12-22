@@ -3,6 +3,7 @@ import { type Schedule, validateSchedule } from '@kontourai/ephemeris';
 import { isInboundWebhookTokenId } from '@kontourai/station-contracts/inbound-webhook';
 import {
   AUTOMATION_RUN_POLICY,
+  checkTimeLimitText,
   isSchedulerJobCheck,
   SCHEDULER_EXECUTION_LIMITS,
   type SchedulerAutomationCreator,
@@ -60,7 +61,9 @@ import {
   type MonitorTerminal,
   type MonitorTerminalAnnouncementOutbox,
   normalizeMonitorBudget,
+  RETRY_SUPERSEDED,
   RUN_REQUEST_KEY_RETENTION_MS,
+  retrySuperseded,
   SCHEDULER_STARTER_CHECK_EVERY_MS,
   SCHEDULER_STARTER_CHECK_JOB_NAME,
   SCHEDULER_STARTER_CHECK_PROMPT,
@@ -1243,21 +1246,72 @@ export class BuiltinScheduler implements ISchedulerProvider {
     return job.checkNeedsReview ? 'needs-review' : undefined;
   }
 
+  /** Why each of this process's retries is waiting, by its attempt's id. */
+  private readonly retryWaits = new Map<string, string>();
+
   /** Why a claimed retry that has not started is waiting, if it is. */
-  private readonly heldRetryWords = (job: StoredSchedulerJob) => {
+  private readonly retryWaitWords = (
+    job: StoredSchedulerJob,
+    claim: Readonly<{ runId: string; attempt: number }>,
+  ) => {
     const hold = this.checkScriptHold(job);
-    return hold && heldWords(hold);
+    if (hold) return heldWords(hold);
+    return this.retryWaits.get(`${claim.runId}-${claim.attempt}`);
   };
+
+  /** Runs `wait` with the retry listed as waiting for `words`. */
+  private async listedAsWaiting<T>(
+    receipt: SchedulerDispatchReceipt,
+    words: string,
+    wait: () => Promise<T>,
+  ): Promise<T> {
+    const id = `${receipt.id}-${receipt.attempt}`;
+    this.retryWaits.set(id, words);
+    try {
+      return await wait();
+    } finally {
+      this.retryWaits.delete(id);
+    }
+  }
+
+  /** Wakes held retries to read their jobs again, after an edit or removal. */
+  private readonly heldRetryWakes = new Set<() => void>();
+
+  private wakeHeldRetries(): void {
+    for (const wake of [...this.heldRetryWakes]) wake();
+  }
+
+  /** Whether this retry's job, as stored now, no longer wants it. */
+  private superseded(receipt: SchedulerDispatchReceipt): boolean {
+    if (receipt.attempt === 1 || !receipt.job.check) return false;
+    const stored = this.ledger.storedJob(receipt.jobId);
+    // A job that cannot be read now is not known to have changed.
+    return (
+      stored.kind === 'available' &&
+      retrySuperseded(receipt.job, stored.value, receipt.manual)
+    );
+  }
 
   /**
    * Waits, holding no permit, while a claimed retry's check script may not
-   * run. False when the scheduler stops first: the claim stays in the
+   * run and its job, as stored now, still wants it. False when the scheduler stops first: the claim stays in the
    * ledger, and the next process holds it the same way (`claimDue`).
    */
-  private async waitWhileHeld(job: StoredSchedulerJob): Promise<boolean> {
-    while (this.checkScriptHold(job))
-      if (!(await waitForRetry(CHECK_HOLD_POLL_MS, this.stopController.signal)))
-        return false;
+  private async waitWhileHeld(
+    receipt: SchedulerDispatchReceipt,
+  ): Promise<boolean> {
+    while (this.checkScriptHold(receipt.job) && !this.superseded(receipt)) {
+      let wake!: () => void;
+      const woken = new Promise<true>((resolve) => {
+        wake = () => resolve(true);
+      });
+      this.heldRetryWakes.add(wake);
+      const waited = await Promise.race([
+        woken,
+        waitForRetry(CHECK_HOLD_POLL_MS, this.stopController.signal),
+      ]).finally(() => this.heldRetryWakes.delete(wake));
+      if (!waited) return false;
+    }
     return !this.stopping;
   }
 
@@ -1287,23 +1341,14 @@ export class BuiltinScheduler implements ISchedulerProvider {
     receipt: SchedulerDispatchReceipt,
   ): Promise<CheckScriptResult | CheckHeldAttempt> {
     const { job } = receipt;
-    // First, so a retry never reuses an answer while check scripts are off.
+    // First: a retry can have waited a long time, and one nobody wants any
+    // more ends even while check scripts are off.
+    if (this.superseded(receipt))
+      return { heldFor: RETRY_SUPERSEDED, final: true };
+    // So a retry never reuses an answer while check scripts are off.
     const hold = this.checkScriptHold(job);
     if (hold) return { heldFor: heldWords(hold) };
     if (receipt.attempt > 1) {
-      // A retry can have waited a long time for the setting.
-      const stored = this.requireRead(this.ledger.list()).find(
-        (candidate) => candidate.name === job.name,
-      );
-      if (
-        !receipt.manual &&
-        (!stored?.enabled ||
-          JSON.stringify(stored.check) !== JSON.stringify(job.check))
-      )
-        return {
-          heldFor: 'The automation was changed or paused before its retry.',
-          final: true,
-        };
       const logs = this.ledger.logs(job.name, 50);
       const earlier =
         logs.kind === 'available'
@@ -1475,7 +1520,9 @@ export class BuiltinScheduler implements ISchedulerProvider {
         const attempt = receipt.attempt;
         const maxAttempts = receipt.maxAttempts;
         const id = `${receipt.id}-${attempt}`;
-        const hold = this.checkScriptHold(job);
+        // One its job no longer wants goes on, to be recorded as skipped.
+        const superseded = this.superseded(receipt);
+        const hold = superseded ? undefined : this.checkScriptHold(job);
         if (hold && attempt === 1) {
           // Nothing has run: give the occurrence back, still due.
           if (receipt.releaseDeferred().kind === 'applied')
@@ -1487,7 +1534,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
               durationSecs: 0,
             };
         } else if (hold && !receipt.manual) {
-          if (!(await this.waitWhileHeld(job)))
+          if (!(await this.waitWhileHeld(receipt)))
             return this.stoppedRetryResult({ durationSecs: 0 }, receipt);
           continue;
         }
@@ -1498,6 +1545,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
         const targeted = job.target !== undefined;
         if (
           !receipt.manual &&
+          !superseded &&
           (targeted
             ? this.activeConversationHandoffs.size >=
               SCHEDULER_EXECUTION_LIMITS.maxConcurrentConversationHandoffs
@@ -1527,7 +1575,11 @@ export class BuiltinScheduler implements ISchedulerProvider {
                 disposition: 'waiting',
               }),
             );
-            releaseInvocation = await this.waitForInvocationCapacity(id);
+            releaseInvocation = await this.listedAsWaiting(
+              receipt,
+              'Other automations are running. It starts when one ends.',
+              () => this.waitForInvocationCapacity(id),
+            );
             const admitted = Boolean(releaseInvocation) && !this.stopping;
             this.recordConcurrencyDeferral(admitted ? 'admitted' : 'stopped');
             this.observe(() =>
@@ -1624,14 +1676,15 @@ export class BuiltinScheduler implements ISchedulerProvider {
           // Logging is observer-only and cannot prevent durable invocation.
         }
         this.observe(() => jobLogger?.info('Scheduler job started', {}));
-        this.observe(() =>
-          this.broadcast({
-            event: 'job.started',
-            job: job.name,
-            provider: this.id,
-            id,
-          }),
-        );
+        if (!superseded)
+          this.observe(() =>
+            this.broadcast({
+              event: 'job.started',
+              job: job.name,
+              provider: this.id,
+              id,
+            }),
+          );
         const refusal = this.options.jobRefusal?.(job);
         const monitorResult = refusal
           ? undefined
@@ -1748,14 +1801,14 @@ export class BuiltinScheduler implements ISchedulerProvider {
           // its next pre-invocation attempt.  It is just as retryable as the
           // ordinary `retryReceipt` path below, so do not let a transient
           // storage ambiguity bypass the job's configured backoff.
-          if (!(await this.waitForConfiguredRetry(job))) {
+          if (!(await this.waitForConfiguredRetry(recovered.receipt))) {
             return this.stoppedRetryResult(result, recovered.receipt);
           }
           receipt = recovered.receipt;
           continue;
         }
         if (!result.retryReceipt) return result;
-        if (!(await this.waitForConfiguredRetry(job))) {
+        if (!(await this.waitForConfiguredRetry(result.retryReceipt))) {
           return this.stoppedRetryResult(result, result.retryReceipt);
         }
         receipt = result.retryReceipt;
@@ -2156,12 +2209,16 @@ export class BuiltinScheduler implements ISchedulerProvider {
   }
 
   private async waitForConfiguredRetry(
-    job: Readonly<Pick<SchedulerJob, 'retryDelaySecs'>>,
+    receipt: SchedulerDispatchReceipt,
   ): Promise<boolean> {
-    const delayMs = Math.max(0, (job.retryDelaySecs ?? 0) * 1000);
+    const delaySecs = Math.max(0, receipt.job.retryDelaySecs ?? 0);
     if (
-      delayMs > 0 &&
-      !(await waitForRetry(delayMs, this.stopController.signal))
+      delaySecs > 0 &&
+      !(await this.listedAsWaiting(
+        receipt,
+        `The last try didn't start. It tries again after ${checkTimeLimitText(delaySecs)}.`,
+        () => waitForRetry(delaySecs * 1000, this.stopController.signal),
+      ))
     ) {
       return false;
     }
@@ -2639,6 +2696,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
       if (result.kind === 'not-found')
         throw new SchedulerJobNotFoundError(target);
       if (result.kind === 'busy') throw new Error(monitorBusyMessage(target));
+      this.wakeHeldRetries();
       return `Job '${target}' updated`;
     }
     const result = this.ledger.update(target, durableUpdate, expectedJobId);
@@ -2646,6 +2704,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (result.kind === 'not-found')
       throw new SchedulerJobNotFoundError(target);
     if (result.kind === 'busy') throw new Error(monitorBusyMessage(target));
+    this.wakeHeldRetries();
     if (schedule?.kind === 'at') this.scheduleWake(schedule.timeMs);
     else if (normalized.enabled === true) this.armOneShot(Date.now() - 1);
     return `Job '${target}' updated`;
@@ -2889,6 +2948,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (result.kind === 'not-found')
       throw new SchedulerJobNotFoundError(target);
     if (result.kind === 'busy') throw new Error(monitorBusyMessage(target));
+    this.wakeHeldRetries();
   }
 
   async runJob(
@@ -3151,7 +3211,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
   async getJobLogs(target: string, count = 20): Promise<SchedulerLogEntry[]> {
     const terminal = this.requireRead(this.ledger.logs(target, count));
     const active = this.requireRead(
-      this.ledger.runningLogs(target, this.heldRetryWords),
+      this.ledger.runningLogs(target, this.retryWaitWords),
     );
     return [...terminal, ...active]
       .sort((left, right) => left.startedAt.localeCompare(right.startedAt))
@@ -3162,7 +3222,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
     return [
       ...this.requireRead(this.ledger.allLogs()),
       ...this.requireRead(
-        this.ledger.runningLogs(undefined, this.heldRetryWords),
+        this.ledger.runningLogs(undefined, this.retryWaitWords),
       ),
     ].sort((left, right) => left.startedAt.localeCompare(right.startedAt));
   }

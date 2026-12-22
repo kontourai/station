@@ -445,7 +445,11 @@ unclaimed and a dead process's retry claimed but unstarted, so a waiting retry
 survives a restart. Such a retry is listed with `waitingFor` and projects as a
 `queued` run. A hold found after the attempt began records it with
 `skipped: 'held'` and the reason: no notification, no fatigue. A retry it still
-has then waits; a manual run ends as `refused`. A manual run
+has then waits; a manual run ends as `refused`. A held retry whose job, as
+stored now, was deleted, paused or given another check (`retrySuperseded`) ends
+as skipped instead, at once or at the next claim after a restart, so it never
+keeps the job busy. A retry in its ordinary delay or waiting for a permit also
+carries `waitingFor`. A manual run
 that has not begun is refused with `CheckScriptHeldError`, which
 the route answers with its typed code. `parseStoredJob` quarantines a record
 whose check is outside `isSchedulerJobCheck`, so no path runs its agent without

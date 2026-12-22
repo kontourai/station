@@ -1,7 +1,9 @@
 /** Which processes of a table are a command's: the rule that decides a kill. */
 import { describe, expect, test } from 'vitest';
 import {
+  type DescendantsIo,
   followDescendants,
+  OwnedDescendants,
   type PosixProcess,
   parseLinuxStat,
   parsePsTable,
@@ -70,10 +72,71 @@ test('a macOS table is read whole or not at all', () => {
       pid: 31,
       ppid: 7,
       pgid: 8,
-      start: Date.parse('Mon Dec 21 21:42:01 2026'),
+      start: Date.UTC(2026, 11, 21, 21, 42, 1),
       zombie: false,
     },
   ]);
   expect(parsePsTable(`${good}garbled`)).toBeNull();
   expect(parsePsTable('')).toBeNull();
+});
+
+describe('a pid reused while a slower lookup ran', () => {
+  const ROOT = 900_001;
+  const CHILD = 900_002;
+  // Tables in the order they are read; the last one repeats.
+  const tracker = (tables: PosixProcess[][]) => {
+    const calls: string[] = [];
+    let read = 0;
+    const io: DescendantsIo = {
+      readTable: async () => tables[Math.min(read++, tables.length - 1)]!,
+      kill: (pid, signal) => void calls.push(`${signal} ${pid}`),
+      birth: (pid) => `birth of ${pid} at read ${read}`,
+      register: (pid) => void calls.push(`register ${pid}`),
+      unregister: (pid) => void calls.push(`unregister ${pid}`),
+    };
+    const descendants = new OwnedDescendants(
+      ROOT,
+      // Finds no marked process, slowly or not.
+      { createdMs: 0, holders: async () => [], remove: () => {} },
+      () => read <= 1,
+      'test command',
+      io,
+    );
+    return { calls, end: () => descendants.end(() => read > 1, 0, 1_000) };
+  };
+  const unrelated = at(900_003, 1, 900_003, 50);
+
+  test('is not signaled, although no marked process was found', async () => {
+    const { calls, end } = tracker([
+      [at(ROOT, 1, ROOT, 10), at(CHILD, ROOT, ROOT, 11), unrelated],
+      // Both ended while the marks were read; CHILD now names another.
+      [at(CHILD, 1, CHILD, 60), unrelated],
+    ]);
+    expect(await end()).toBe(true);
+    expect(calls).toEqual([]);
+  });
+
+  test('is not recorded for the next start to end', async () => {
+    const { calls, end } = tracker([
+      [at(ROOT, 1, ROOT, 10), at(CHILD, ROOT, CHILD, 11)],
+      [at(CHILD, 1, CHILD, 60)],
+    ]);
+    expect(await end()).toBe(true);
+    expect(calls).toEqual([]);
+  });
+
+  test('one that stayed the same is recorded, signaled and then forgotten', async () => {
+    const { calls, end } = tracker([
+      [at(ROOT, 1, ROOT, 10), at(CHILD, ROOT, CHILD, 11), unrelated],
+      [at(CHILD, 1, CHILD, 11), unrelated],
+      [at(CHILD, 1, CHILD, 11), unrelated],
+      [unrelated],
+    ]);
+    expect(await end()).toBe(true);
+    expect(calls).toEqual([
+      `register ${CHILD}`,
+      `SIGKILL ${CHILD}`,
+      `unregister ${CHILD}`,
+    ]);
+  });
 });

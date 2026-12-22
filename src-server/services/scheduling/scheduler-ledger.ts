@@ -255,6 +255,32 @@ function dedicatedTargetIdentity(
   return JSON.stringify([target.agent, target.workspace?.projectSlug ?? null]);
 }
 
+/** Why a retry ended without starting, in the run row's words. */
+export const RETRY_SUPERSEDED =
+  'The automation was changed or paused before its retry.';
+
+/**
+ * Whether a retry that has not started is no longer wanted: `stored`, its job
+ * as it is now, was deleted or paused, or has another check script or none.
+ * Only for a job claimed with a check, whose retry can wait for as long as
+ * check scripts are off. A person's own run is not ended by a pause.
+ */
+export function retrySuperseded(
+  claimed: Readonly<StoredSchedulerJob>,
+  stored: Readonly<StoredSchedulerJob> | undefined,
+  manual: boolean,
+): boolean {
+  if (!claimed.check) return false;
+  return (
+    !stored ||
+    (!manual && !stored.enabled) ||
+    JSON.stringify(stored.check) !== JSON.stringify(claimed.check)
+  );
+}
+
+/** A claimed attempt that is listed while it has not started. */
+type WaitingClaim = Readonly<{ runId: string; attempt: number }>;
+
 export interface SchedulerDispatchReceipt {
   readonly id: string;
   /** Opaque server-issued identity; display names never authorize a job. */
@@ -839,10 +865,17 @@ export interface SchedulerLedger {
   /** Fatigue notifications recorded and not yet delivered. */
   owedFatigueAnnouncements(): SchedulerReadOutcome<FatigueAnnouncement[]>;
   fatigueAnnouncementOutbox(): MonitorProbeTerminalAnnouncementOutbox;
+  /** One job as stored now, by its id; undefined once it is deleted. */
+  storedJob(
+    jobId: string,
+  ): SchedulerReadOutcome<StoredSchedulerJob | undefined>;
   /** `waitingFor` says why a retry that has not started waits, if it does. */
   runningLogs(
     name?: string,
-    waitingFor?: (job: StoredSchedulerJob) => string | undefined,
+    waitingFor?: (
+      job: StoredSchedulerJob,
+      claim: WaitingClaim,
+    ) => string | undefined,
   ): SchedulerReadOutcome<SchedulerLogEntry[]>;
   stats(): SchedulerReadOutcome<SchedulerProviderStats>;
   readOutput(path: string): SchedulerReadOutcome<string>;
@@ -2725,22 +2758,40 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     );
   }
 
+  storedJob(
+    jobId: string,
+  ): SchedulerReadOutcome<StoredSchedulerJob | undefined> {
+    return this.read(() => {
+      const row = this.rowForJobId(jobId);
+      return row && parseStoredJob(row.data);
+    });
+  }
+
   runningLogs(
     name?: string,
-    waitingFor?: (job: StoredSchedulerJob) => string | undefined,
+    waitingFor?: (
+      job: StoredSchedulerJob,
+      claim: WaitingClaim,
+    ) => string | undefined,
   ): SchedulerReadOutcome<SchedulerLogEntry[]> {
     return this.read(() => this.runningLogsUnsafe(name, waitingFor));
   }
 
   private runningLogsUnsafe(
     name?: string,
-    waitingFor?: (job: StoredSchedulerJob) => string | undefined,
+    waitingFor?: (
+      job: StoredSchedulerJob,
+      claim: WaitingClaim,
+    ) => string | undefined,
   ): SchedulerLogEntry[] {
     const waiting = (claim: ClaimRow) => {
       if (!waitingFor || claim.attempt === 1 || claim.invocation_started)
         return undefined;
       try {
-        return waitingFor(parseStoredJob(claim.job_data!));
+        return waitingFor(parseStoredJob(claim.job_data!), {
+          runId: claim.run_id,
+          attempt: claim.attempt,
+        });
       } catch {
         return undefined; // An unreadable definition is listed as it stands.
       }
@@ -4449,6 +4500,66 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     return undefined;
   }
 
+  /**
+   * Ends a dead process's retry that `retrySuperseded` names, as skipped, so
+   * the job is free again whatever its check scripts may do now. False when
+   * it is still wanted, or either definition cannot be read.
+   */
+  private settleSupersededRetry(
+    claim: ClaimRow,
+    storedData: string,
+    now: number,
+  ): boolean {
+    try {
+      const claimed = parseStoredJob(claim.job_data ?? '');
+      const stored = parseStoredJob(storedData);
+      if (!retrySuperseded(claimed, stored, Boolean(claim.manual)))
+        return false;
+    } catch {
+      return false;
+    }
+    const entry: SchedulerLogEntry = {
+      id: `${claim.run_id}-${claim.attempt}`,
+      job: claim.job_name,
+      jobId: claim.job_id,
+      ...this.targetForClaim(claim),
+      startedAt: claim.started_at,
+      ...(claim.scheduled_for_ms === null
+        ? {}
+        : { scheduledFor: new Date(claim.scheduled_for_ms).toISOString() }),
+      firedAt: claim.started_at,
+      completedAt: new Date(now).toISOString(),
+      success: false,
+      durationSecs: 0,
+      manual: Boolean(claim.manual),
+      missedCount: claim.missed_count,
+      error: RETRY_SUPERSEDED,
+      attempt: claim.attempt,
+      maxAttempts: claim.max_attempts,
+      state: 'failed',
+      skipped: 'held',
+    };
+    this.insertRunLog(entry, claim.job_id);
+    this.stampAnnouncement(entry.id, now, ANNOUNCEMENT_SKIPPED_HELD);
+    if (!claim.manual && claim.scheduled_for_ms !== null)
+      this.db
+        .prepare(
+          `UPDATE scheduler_jobs
+           SET last_run_ms = MAX(COALESCE(last_run_ms, 0), ?),
+               data = json_set(data, '$.lastRunMs', MAX(COALESCE(last_run_ms, 0), ?))
+           WHERE job_id = ?`,
+        )
+        .run(claim.scheduled_for_ms, claim.scheduled_for_ms, claim.job_id);
+    this.db
+      .prepare(
+        `DELETE FROM scheduler_claims
+         WHERE job_id = ? AND run_id = ? AND attempt = ?
+           AND invocation_started = 0`,
+      )
+      .run(claim.job_id, claim.run_id, claim.attempt);
+    return true;
+  }
+
   private reconcileDeadClaims(
     now: number,
     shouldRecover: (claim: ClaimRow) => boolean,
@@ -4490,6 +4601,8 @@ class SqliteSchedulerLedger implements SchedulerLedger {
               .run(claim.job_id, claim.run_id, claim.attempt);
             continue;
           }
+          // Nobody would ever release it: it waits on a job that is gone.
+          if (this.settleSupersededRetry(claim, current.data, now)) continue;
           if (shouldRecover(claim) && claim.job_data) {
             const changed = this.db
               .prepare(

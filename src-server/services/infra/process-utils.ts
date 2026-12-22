@@ -537,8 +537,14 @@ export function recordOwnedProcess(
     registryDir?: string;
     env?: NodeJS.ProcessEnv;
     log?: (message: string, data?: unknown) => void;
+    /** Its birth, when the caller read it; otherwise read here. */
+    birth?: string | null;
   } = {},
 ): OwnedProcessRecord {
+  const engineBirth =
+    options.birth === undefined
+      ? lookupProcessBirthFingerprint(enginePid)
+      : options.birth;
   const registryDir =
     options.registryDir ?? ownedProcessRegistryDir(options.env);
   const log = options.log ?? (() => {});
@@ -549,7 +555,7 @@ export function recordOwnedProcess(
     return {
       schemaVersion: 1,
       enginePid,
-      engineBirth: lookupProcessBirthFingerprint(enginePid),
+      engineBirth,
       owner,
       command,
       spawnedAt: new Date().toISOString(),
@@ -558,7 +564,7 @@ export function recordOwnedProcess(
   const record: OwnedProcessRecord = {
     schemaVersion: 1,
     enginePid,
-    engineBirth: lookupProcessBirthFingerprint(enginePid),
+    engineBirth,
     owner,
     command,
     spawnedAt: new Date().toISOString(),

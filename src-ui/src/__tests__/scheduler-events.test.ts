@@ -83,10 +83,14 @@ describe('scheduler event invalidation', () => {
     ]);
   });
 
-  test('keeps started and missed events scheduler-only', () => {
+  test('a start refreshes runs: a retry that starts stops waiting', () => {
     expect(getSchedulerEventInvalidationKeys('job.started')).toEqual([
       ['scheduler'],
+      ['runs'],
     ]);
+  });
+
+  test('keeps missed events scheduler-only', () => {
     expect(getSchedulerEventInvalidationKeys('job.missed')).toEqual([
       ['scheduler'],
     ]);
