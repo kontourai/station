@@ -685,8 +685,9 @@ sandbox, and coverage differs by engine
 
 In Ask mode, allow rules in a project's `.claude/settings.json` or
 `.claude/settings.local.json` do not take effect until the Station's owner allows
-that file. Station asks the first time one would matter and shows what the file
-allows. Anyone else can choose **Keep asking** and answer each call.
+that file. Station asks the first time one would matter and says in words what the
+file allows; on desktop, choose **Review** to open that question. A web address or tool server that answers a project's hook is never
+covered: Station asks you each time it says yes. Anyone else can choose **Keep asking** and answer each call.
 If the file changes, Station asks again. The same goes for a project's hooks,
 skills, commands and subagents that allow tools. The rest of the file works from the
 start. A rule of your own that plainly covers the project's still applies; where

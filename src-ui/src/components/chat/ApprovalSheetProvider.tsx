@@ -73,7 +73,10 @@ const isToolApproval = (request: PendingApprovalRequest) =>
   !request.inputRequest &&
   !request.inputRequestUrl;
 const isReviewApproval = (request: PendingApprovalRequest) =>
-  isToolApproval(request) && !requiresIndividualApproval(request);
+  isToolApproval(request) &&
+  !requiresIndividualApproval(request) &&
+  // Allowing a project's settings file outlives this chat: never in bulk.
+  request.toolName !== CLAUDE_WORKSPACE_RULES_TOOL;
 const loadInputRequest = () =>
   import('./InputRequestRequest').then((module) => ({
     default: module.InputRequestRequest,
@@ -336,11 +339,7 @@ export function ApprovalSheetProvider({
     }
   };
   const bulkEligible = requests.filter(
-    (request) =>
-      isReviewApproval(request) &&
-      !isAnswering(request) &&
-      // Allowing a project's settings file outlives this chat: never in bulk.
-      request.toolName !== CLAUDE_WORKSPACE_RULES_TOOL,
+    (request) => isReviewApproval(request) && !isAnswering(request),
   );
   const selected = reviewInPlace
     ? bulkEligible.filter((request) =>

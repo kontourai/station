@@ -2691,7 +2691,8 @@ export class OpenCodeNativeSession {
     }
     const tool = this.askingTool(ask);
     if (!tool?.name || !ask.toolCallId) {
-      answer(true);
+      if (singleCall) this.toPerson(ask, { singleCall });
+      else answer(true);
       return;
     }
     const toolName = tool.name;
@@ -2729,10 +2730,16 @@ export class OpenCodeNativeSession {
           });
           return;
         }
-        if (decision.behavior === 'ask' && decision.singleCall) {
+        // Whatever the policy made of a call whose command it was not given.
+        if (
+          singleCall ||
+          (decision.behavior === 'ask' && decision.singleCall)
+        ) {
           this.toPerson(ask, {
             singleCall: true,
-            guardianReason: decision.guardianReason,
+            ...(decision.behavior === 'ask'
+              ? { guardianReason: decision.guardianReason }
+              : {}),
           });
           return;
         }

@@ -4528,6 +4528,63 @@ describe('OpenCodeAdapter native governance and lifecycle (2.3.0 replay)', () =>
     expect(opened(h.events)).toEqual([]);
   });
 
+  test.each([
+    ['names no tool', { drop: true }],
+    ['got no command and allows it', { drop: false }],
+  ])(
+    'an Agent’s policy that %s does not answer a cloud delete',
+    async (_name, { drop }) => {
+      const policy = stagedPolicy(() => ({ behavior: 'allow' }));
+      const h = await setup(
+        {
+          scenario: 'permission-allow',
+          rewrite: (record) => {
+            const data = record.event?.data as Record<string, unknown>;
+            if (record.kind !== 'sse' || !data) return record;
+            const type = record.event?.type;
+            if (type === 'session.tool.called')
+              return {
+                ...record,
+                event: { ...record.event!, data: { ...data, input: {} } },
+              };
+            if (type === 'session.tool.input.started' && drop)
+              return {
+                ...record,
+                event: { ...record.event!, data: { ...data, name: undefined } },
+              };
+            if (type === 'permission.asked')
+              return {
+                ...record,
+                event: {
+                  ...record.event!,
+                  data: {
+                    ...data,
+                    metadata: undefined,
+                    resources: ['terraform destroy'],
+                  },
+                },
+              };
+            return record;
+          },
+        },
+        {
+          acp: {
+            guardCommand,
+            resolvePreToolPolicy: policy.resolvePreToolPolicy,
+          },
+        },
+      );
+      await h.start(undefined, { agent: AGENT });
+      await h.turn('DO_BASH please');
+      const asked = await h.waitFor(
+        (event) => event.method === 'request.opened',
+      );
+      expect(asked.payload).toMatchObject({ singleCallApproval: true });
+      expect(asked.payload).not.toHaveProperty('sessionGrantAll');
+      expect(replies(h)).toEqual([]);
+    },
+  );
+
   test.each(['no Agent', 'an Agent'])(
     'with %s, a session grant for shell does not answer a cloud delete, nor is one offered',
     async (who) => {

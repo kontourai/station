@@ -111,8 +111,8 @@ describe('the conversation approval sheet', () => {
         reviewInPlace
       >
         <ToolCallDisplay
-          toolCall={file}
-          onApprove={(choice) => approve(file, choice)}
+          toolCall={calls[0]!}
+          onApprove={(choice) => approve(calls[0]!, choice)}
         />
       </ApprovalSheetProvider>,
     );
