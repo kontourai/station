@@ -389,7 +389,10 @@ Keep one bounded scroll owner per region; use overscroll containment where a
 sheet should not scroll the page behind it. The outer `.app__main` frame uses
 `overflow: clip` where supported so section focus cannot pan the toolbar away;
 its explicit minimum sizes keep phone flex layouts shrinkable. Nested
-`.content-view` and region bodies retain their own scrolling. Older WebViews
+`.content-view` and region bodies retain their own scrolling. When the
+desktop grid gives Chat its own row, `.content-view` uses zero bottom
+padding and scroll padding. Reserving the row a second time can put a
+centered Settings heading behind the toolbar. Older WebViews
 keep `overflow: hidden`; preventing their programmatic frame scroll is not
 established by the Chromium checks. Apply safe-area values at the owning
 boundary, accounting for nested surfaces rather than adding the same inset to
@@ -668,7 +671,8 @@ trigger the full available width on a phone. The menu is placed from measured
 geometry: below its trigger when it fits, otherwise on the side with more
 room, capped to that room with internal scroll, kept inside the viewport
 gutters, and re-placed once per frame on scroll and resize; it closes when its
-trigger scrolls out of the viewport. Its layer is the one just above whatever
+trigger scrolls out of the viewport. If its rows change while it is open, it
+stays open and is placed again. Its layer is the one just above whatever
 hosts its trigger: the highest z-index among the trigger's ancestors and among
 the overlays it was opened from, which
 [`ResponsiveDialogSurface`](../../src-ui/src/components/ResponsiveDialogSurface.tsx)

@@ -93,12 +93,19 @@ export function ConversationUsage({
   const measuredSegments = split.filter((part) => part.value !== undefined);
   const noCache =
     stats.cacheReadTokens === undefined && stats.cacheWriteTokens === undefined;
-  const canChart =
+  const canStack =
     (cache === 'disjoint' || noCache) &&
     total !== undefined &&
     total > 0 &&
     measuredSegments.reduce((sum, part) => sum + (part.value ?? 0), 0) ===
       total;
+  // Cache reads can already be included in input. Compare the measurements
+  // on a common scale without adding overlapping counts to the total.
+  const largest = Math.max(
+    0,
+    ...measuredSegments.map(({ value }) => value ?? 0),
+  );
+  const canChart = canStack || (largest > 0 && measuredSegments.length > 1);
   const reported = stats.reportedCosts?.map(formatReportedCost) ?? [];
   const costSource = conversationCostSource(stats.measurement);
   const measuredCost = formatCost(
@@ -271,6 +278,18 @@ export function ConversationUsage({
               </tfoot>
             )}
           </table>
+        ) : !canStack ? (
+          <dl className="conversation-usage__comparison">
+            {measuredSegments.map(({ label, value }) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>
+                  {formatMeasuredTokens(value)}
+                  <meter aria-label={label} value={value} max={largest} />
+                </dd>
+              </div>
+            ))}
+          </dl>
         ) : (
           <>
             <div

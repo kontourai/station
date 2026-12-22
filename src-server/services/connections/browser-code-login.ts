@@ -25,6 +25,31 @@ import {
 
 const logger = createLogger({ name: 'browser-code-login' });
 
+// Claude Code 2.1.353 also prints an opaque authorization request in
+// place of the separate state and challenge. Restrict that form to the
+// observed provider endpoint. The CLI still owns exchange and verification.
+function isClaudeAuthorization(url: URL): boolean {
+  if (url.username || url.password || url.port || url.protocol !== 'https:')
+    return false;
+  const entry =
+    (url.pathname === '/oauth/authorize' &&
+      [
+        'claude.ai',
+        'claude.com',
+        'platform.claude.com',
+        'console.anthropic.com',
+      ].includes(url.hostname)) ||
+    (url.hostname === 'claude.com' && url.pathname === '/cai/oauth/authorize');
+  if (!entry) return false;
+  if (url.searchParams.get('code_challenge') && url.searchParams.get('state'))
+    return true;
+  return (
+    url.hostname === 'claude.ai' &&
+    !url.hash &&
+    /^\?[A-Za-z]-[A-Za-z0-9_-]{43}$/.test(url.search)
+  );
+}
+
 interface Session {
   record: EngineAccountLogin;
   /** The identity this session was registered under: engine and credential namespace. */
@@ -380,19 +405,7 @@ export class BrowserCodeLoginManager {
         )) {
           try {
             const url = new URL(match[0]);
-            if (
-              ![
-                'claude.com',
-                'claude.ai',
-                'platform.claude.com',
-                'console.anthropic.com',
-              ].includes(url.hostname) ||
-              url.username ||
-              url.password ||
-              !url.searchParams.has('code_challenge') ||
-              !url.searchParams.has('state')
-            )
-              continue;
+            if (!isClaudeAuthorization(url)) continue;
             if (/paste code here/i.test(session.output))
               session.record = {
                 ...session.record,
