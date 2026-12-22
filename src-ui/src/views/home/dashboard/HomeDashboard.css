@@ -164,6 +164,10 @@ button.home-dash__figure {
   box-sizing: border-box;
 }
 
+.home-dash__card[data-short] {
+  align-self: start;
+}
+
 .home-dash__card-heading {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

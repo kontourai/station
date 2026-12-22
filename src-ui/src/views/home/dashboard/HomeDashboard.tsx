@@ -376,6 +376,7 @@ function ChartCard({
   linkLabel,
   busy,
   tall,
+  short,
   children,
 }: {
   title: string;
@@ -385,6 +386,8 @@ function ChartCard({
   busy?: boolean;
   /** Holds the height of a chart over days while its read is on its way. */
   tall?: boolean;
+  /** One line of words: not stretched to the height of the chart beside it. */
+  short?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -393,6 +396,7 @@ function ChartCard({
       aria-label={title}
       aria-busy={busy || undefined}
       data-tall={tall || undefined}
+      data-short={short || undefined}
     >
       <div className="home-dash__card-heading">
         <h3>{title}</h3>
@@ -677,6 +681,7 @@ function AutomationsCard({ tables }: { tables: boolean }) {
       to="/automations"
       linkLabel="Automations"
       busy={!jobs.data && !failure}
+      short={run.length === 0}
     >
       {failure && !jobs.data ? (
         <ReadFailure
