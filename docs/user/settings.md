@@ -595,7 +595,7 @@ settings** does) leaves it off. A hosted Station does not show them.
   runs**): an installed Agent can use its plugin's tools approved for
   unattended use from Codex, OpenCode, Claude and compatible ACP engines.
   Tools can run plugin code or contact outside services. Only the Station
-  Owner in person can change it. See [Plugins](../guides/plugins.md).
+  Owner in person can change it. See [Plugins](https://github.com/kontourai/station/blob/main/docs/guides/plugins.md).
 - **Daily database size samples** (**Settings → Advanced → Host options**):
   Station records database sizes once a day so the storage report can show
   growth. Each sample scans the databases in the background. The storage
