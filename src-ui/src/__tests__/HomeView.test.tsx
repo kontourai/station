@@ -105,7 +105,6 @@ vi.mock('../app-shell/AfterFirstView', () => ({
   AfterFirstView: ({ children }: { children: ReactNode }) => children,
 }));
 
-import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { HomeView } from '../views/HomeView';
 
@@ -2385,17 +2384,15 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
     const hide = { name: 'Hide until it changes' };
     const ui = () => (
       <QueryClientProvider client={new QueryClient()}>
-        <HiddenWarningsPreviewContext.Provider value={true}>
-          <AuthorityPersistenceContext.Provider
-            value={{
-              status: 'verified',
-              namespace: 'home-remote-test',
-              observation: null,
-            }}
-          >
-            <HomeView continuation={null} onNavigate={vi.fn()} />
-          </AuthorityPersistenceContext.Provider>
-        </HiddenWarningsPreviewContext.Provider>
+        <AuthorityPersistenceContext.Provider
+          value={{
+            status: 'verified',
+            namespace: 'home-remote-test',
+            observation: null,
+          }}
+        >
+          <HomeView continuation={null} onNavigate={vi.fn()} />
+        </AuthorityPersistenceContext.Provider>
       </QueryClientProvider>
     );
     try {

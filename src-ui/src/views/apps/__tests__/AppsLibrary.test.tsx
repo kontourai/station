@@ -17,7 +17,6 @@ import { navigationStore } from '../../../contexts/navigation-store';
 import { AppsLibrary } from '../AppsLibrary';
 
 let boards: LayoutMetadata[];
-let enabled: boolean;
 let denied: boolean;
 let readFailed: boolean;
 let deleteResponse: Promise<void> | undefined;
@@ -26,7 +25,6 @@ const open = vi.fn();
 const clients: QueryClient[] = [];
 
 beforeEach(() => {
-  enabled = true;
   denied = false;
   readFailed = false;
   deleteResponse = undefined;
@@ -66,8 +64,6 @@ beforeEach(() => {
           ),
           { status, headers: { 'Content-Type': 'application/json' } },
         );
-      if (path === '/api/feature-previews')
-        return reply([{ id: 'apps-library', enabled }]);
       if (path === '/api/me/layouts' && method === 'GET')
         return reply(boards, readFailed ? 403 : 200);
       if (path === '/api/me/layouts' && method === 'POST') {
@@ -109,20 +105,6 @@ function mount(content?: ReactNode) {
     </QueryClientProvider>,
   );
 }
-
-test('a disabled preview cannot mount the launcher or read personal layouts', async () => {
-  enabled = false;
-  mount();
-  await waitFor(() =>
-    expect(
-      requests.some((entry) => entry.path === '/api/feature-previews'),
-    ).toBe(true),
-  );
-  expect(screen.queryByRole('dialog', { name: /Apps/ })).toBeNull();
-  expect(requests.some((entry) => entry.path === '/api/me/layouts')).toBe(
-    false,
-  );
-});
 
 test('searches the owned inventory, distinguishes plugin layouts and opens the exact Board', async () => {
   mount();

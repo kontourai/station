@@ -1303,7 +1303,8 @@ reviews](#landing-a-pull-request) still govern merging.
 
 ## Conversation database retention
 
-The retention preview joins the runtime's activity checks with durable
+Conversation retention (the `conversationRetention` setting) joins the
+runtime's activity checks with durable
 ownership, request, and turn facts in
 [`EventStore`](../../src-server/services/orchestration/event-store.ts).
 The hot write lock covers eligibility, archive copy, and the hot commit.

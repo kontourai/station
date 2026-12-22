@@ -20,7 +20,6 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ChatWorkspacePane } from '../components/chat-dock/ChatDock';
 import { DockShell } from '../components/chat-dock/DockShell';
-import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
 import { NavigationProvider } from '../contexts/NavigationContext';
@@ -296,28 +295,23 @@ async function mountDock() {
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
-      <HiddenWarningsPreviewContext.Provider value={true}>
-        <AuthorityPersistenceContext.Provider
-          value={{
-            status: 'verified',
-            namespace: 'dock-warning-test',
-            observation: null,
-          }}
-        >
-          <KeyboardShortcutsProvider>
-            <NavigationProvider>
-              <DockShell>
-                {(shellChrome) => (
-                  <ChatWorkspacePane
-                    placement="dock"
-                    shellChrome={shellChrome}
-                  />
-                )}
-              </DockShell>
-            </NavigationProvider>
-          </KeyboardShortcutsProvider>
-        </AuthorityPersistenceContext.Provider>
-      </HiddenWarningsPreviewContext.Provider>
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'dock-warning-test',
+          observation: null,
+        }}
+      >
+        <KeyboardShortcutsProvider>
+          <NavigationProvider>
+            <DockShell>
+              {(shellChrome) => (
+                <ChatWorkspacePane placement="dock" shellChrome={shellChrome} />
+              )}
+            </DockShell>
+          </NavigationProvider>
+        </KeyboardShortcutsProvider>
+      </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>,
   );
   await screen.findByTestId('content-area');

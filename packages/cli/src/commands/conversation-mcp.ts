@@ -39,7 +39,7 @@ const turnKey = z
   .max(128)
   .describe('A new unique key per message. Reuse only for an identical retry.');
 const disabled =
-  'feature_preview_disabled: Enable Station in other apps (conversation-mcp) in Settings → Advanced → Feature previews.';
+  'feature_preview_disabled: This Station has Station in other apps (conversation-mcp) turned off. Update Station, or turn it on in Settings → Advanced → Feature previews.';
 const failure = (text: string) => ({
   isError: true,
   content: [{ type: 'text' as const, text }],

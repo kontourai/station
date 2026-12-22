@@ -2559,13 +2559,12 @@ content and recorded metadata; changed content refuses continuation instead of
 splicing revisions. Missing Agent identity is optional, never a default Agent.
 The read-only inspector does not adopt, resume, fork, or send to a Session.
 
-With the **Global find** preview enabled, the header, command shortcut and
-Project Search use the same palette. Shell matches appear immediately.
+**Global find**: the header, command shortcut and Project Search use the same
+palette. Shell matches appear immediately.
 Task and message matches use the scoped query below. Selecting a message
 revalidates its locator and opens the exact inspector. **Messages → Search
 connected Stations** switches to the existing connected message search.
-With the preview off, **Search tasks and messages** opens the local work search
-from the command palette.
+Message search from the chat picker opens the local work search.
 
 `useUnifiedSearchQuery(request, { requestScope, enabled? })` is the protected
 React wrapper. A host-captured `ApiRequestScope` is required: no scope means no
@@ -5785,9 +5784,10 @@ A 404 from an older Station asks the user to update.
 ### Attention and notification snooze hooks
 
 These exports from `@kontourai/station-sdk` use Station's authenticated
-transport. Attention mutations require the host's **Attention snooze**
-(`attention-snooze`) Feature Preview. The notification helper uses the existing
-stored-notification route and does not require that preview.
+transport. A Station released before December 21, 2026 accepts attention
+mutations only while its **Attention snooze** (`attention-snooze`) Feature
+Preview is on. The notification helper uses the existing stored-notification
+route.
 
 ```ts
 // until is an ISO timestamp string. Attention helpers accept apiBase?: string.
@@ -8324,13 +8324,14 @@ where applicable and `ClientRequestOptions`. Library hooks
 `useCustomAppearanceLibraryMutation(requestScope)` use a separate library
 revision and authority-partitioned cache. Mutations use `save`, `update` or
 `remove`; they refresh that library cache without applying an appearance.
-A disabled or older host returns 404 and the caller must show that the new
-operation is unavailable. `useFeaturePreviewsQuery(apiBase, config,
+An older host, or one from before December 21, 2026 with the Appearance studio
+preview off, returns 404 and the caller must show that the new operation is
+unavailable. `useFeaturePreviewsQuery(apiBase, config,
 requestScope)` accepts an optional captured authority scope for protected
 cross-surface reads and partitions its cache by that authority.
 
 A personal save can select a built-in scene or an embedded background
-without enabling Appearance studio. Pass the existing palette, CSS and
+without the studio's style controls. Pass the existing palette, CSS and
 other visual settings to keep them. The host replaces the complete appearance.
 A saved null clears the background even on a home that starts in River valley.
 
@@ -8693,10 +8694,11 @@ other 404 (an older host) reports the unsupported capability. See
 ### Personal conversation resolution and turn directory
 
 `getConversationWorkState` and `setConversationWorkState` in the SDK client
-read or change explicit personal settlement under the `conversation-resolution`
-Feature Preview. State is separate from turn completion and dismissal. Reads
-return `null` on a 404 (unsupported host or disabled preview); mutations preserve
-a refusal with an update/preview remedy. Requests accept `ClientRequestOptions`
+read or change explicit personal settlement (Open and Settled inbox, formerly the
+`conversation-resolution` Feature Preview). State is separate from turn
+completion and dismissal. Reads return `null` on a 404 (an unsupported host, or
+an older one with the preview off); mutations preserve a refusal with an
+update/preview remedy. Requests accept `ClientRequestOptions`
 for authority and cancellation. `ConversationWorkState.hidden` lists hidden
 third-party Sessions by thread id and is absent from a host that cannot hide
 them; `setConversationInboxHidden` hides or unhides one for the caller.

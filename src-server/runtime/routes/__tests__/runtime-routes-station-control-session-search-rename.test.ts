@@ -1013,9 +1013,7 @@ describe('station-control session search and rename (#176)', () => {
       new ConversationWorkStateStore(home).read(person);
 
     test("an agent settles and reopens its owner's conversation in the owner's own inbox", async () => {
-      const { home, tool, routeRequests } = await setup([
-        'conversation-resolution',
-      ]);
+      const { home, tool, routeRequests } = await setup();
       const settle = await tool(
         delegated('carol-global'),
         'settle_conversation',
@@ -1043,7 +1041,7 @@ describe('station-control session search and rename (#176)', () => {
     });
 
     test("another person's conversation reads as absent and records nothing", async () => {
-      const { home, tool } = await setup(['conversation-resolution']);
+      const { home, tool } = await setup();
       const refused = await tool(bound('dave-agent'), 'settle_conversation', {
         conversationId: 'carol-chat',
         settled: true,
@@ -1057,9 +1055,7 @@ describe('station-control session search and rename (#176)', () => {
     });
 
     test('a conversation the inbox lists but cannot open is settled for its owner and stays absent for anyone else (#6677)', async () => {
-      const { home, tool, orchestration } = await setup([
-        'conversation-resolution',
-      ]);
+      const { home, tool, orchestration } = await setup();
       // The control: this conversation does not open, for its owner either.
       expect(
         await orchestration.resolveConversationOpen(
@@ -1087,7 +1083,7 @@ describe('station-control session search and rename (#176)', () => {
     });
 
     test('a conversation waiting on its owner is refused, records nothing and answers nothing (#6677)', async () => {
-      const { home, tool, store } = await setup(['conversation-resolution']);
+      const { home, tool, store } = await setup();
       const refused = await tool(bound('carol-global'), 'settle_conversation', {
         conversationId: 'carol-waiting',
         settled: true,
@@ -1112,20 +1108,6 @@ describe('station-control session search and rename (#176)', () => {
         settled: false,
       });
       expect(reopen.body).toEqual({ success: true });
-    });
-
-    test('with the preview off it is refused and records nothing', async () => {
-      const { home, tool } = await setup();
-      const refused = await tool(bound('carol-global'), 'settle_conversation', {
-        conversationId: 'carol-chat',
-        settled: true,
-      });
-      expect(refused.body).toMatchObject({
-        success: false,
-        code: 'feature_preview_disabled',
-        previewId: 'conversation-resolution',
-      });
-      expect(settled(home, C)).toEqual({});
     });
   });
 

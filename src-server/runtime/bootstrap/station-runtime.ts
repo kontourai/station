@@ -2335,23 +2335,13 @@ export class StationRuntime {
           }),
           pool: new LspPoolService(process.env.STATION_LSP_SERVERS),
         };
-        const inspector = this.featurePreviews.bind({
-          id: 'context-cache-inspector',
-          label: 'Context and cache inspector',
-          description:
-            'See recent Station Agent context estimates and provider cache measurements.',
-        });
-        const toolFolding = this.featurePreviews.bind({
-          id: 'context-tool-folding',
-          label: 'Tool folding',
-          description:
-            'Shorten completed tool work in future Station Agent prompts without a model call.',
-        });
+        // The context inspector and tool folding graduated from the
+        // `context-cache-inspector` and `context-tool-folding` previews on
+        // 2026-12-21: Station Agent turns record their prompt measurements and
+        // fold completed tool work in later prompts.
         this.stationAgentPromptPolicy = {
-          inspect: () =>
-            inspector.select({ enabled: () => true, disabled: () => false }),
-          foldTools: () =>
-            toolFolding.select({ enabled: () => true, disabled: () => false }),
+          inspect: () => true,
+          foldTools: () => true,
         };
         const publicationPreview = this.featurePreviews.bind({
           id: 'dynamic-route-publications',

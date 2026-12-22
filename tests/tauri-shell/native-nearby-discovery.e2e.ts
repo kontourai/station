@@ -377,8 +377,8 @@ async function main() {
       { status: 'unavailable', candidates: [] },
       'Direct IPC must not bypass the default-off preview',
     );
-    // The dialog asked the selected Station when it opened; with the preview
-    // off it offers no Nearby entry point at all.
+    // The dialog asked the selected Station when it opened; with the
+    // Desktop Nearby discovery setting off it offers no Nearby entry point.
     await driver.waitUntil(
       async () => (await buttonLabels(driver)).includes('Station address'),
       { timeout: 30_000, timeoutMsg: 'Connect a Station did not open' },
@@ -389,25 +389,22 @@ async function main() {
     );
     const local = original.profiles.find((profile) => profile.name === 'local');
     assert.ok(local);
-    const preview = await fetch(
-      `${local.endpoint}/api/feature-previews/desktop-nearby`,
-      {
-        method: 'PUT',
-        headers: {
-          Authorization: `Bearer ${readE2EOperatorCredential(fixture.stationHome)}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ enabled: true }),
-        signal: AbortSignal.timeout(10_000),
+    const setting = await fetch(`${local.endpoint}/config/app`, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${readE2EOperatorCredential(fixture.stationHome)}`,
+        'Content-Type': 'application/json',
       },
-    );
-    assert.equal(preview.status, 200, await preview.text());
+      body: JSON.stringify({ desktopNearbyDiscovery: true }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    assert.equal(setting.status, 200, await setting.text());
     assert.equal(
       (await ipc(driver, 'plugin:station-discovery|prepare')).status,
       'ready',
     );
     // Visibility is asked when the surface opens: reopen it to see the
-    // newly admitted preview.
+    // newly admitted setting.
     const closeBeforeNearby = await driver.findElement(
       'button[aria-label="Close Station setup"]',
     );

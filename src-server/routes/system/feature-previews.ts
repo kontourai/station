@@ -1,10 +1,6 @@
 import { EXTERNAL_SESSION_HISTORY_PREVIEW } from '@kontourai/station-contracts/orchestration';
 import { Hono } from 'hono';
 import {
-  FeaturePreviewDisabledError,
-  requireFeaturePreview,
-} from '../../services/feature-previews/feature-preview-refusal.js';
-import {
   FeaturePreviewNotOfferedError,
   type FeaturePreviewRegistry,
 } from '../../services/feature-previews/feature-preview-registry.js';
@@ -154,17 +150,124 @@ const RETIRED_PREVIEWS = [
   },
 ].map((entry) => ({ ...entry, enabled: true, graduated: true as const }));
 
+/**
+ * Previews retired on 2026-12-21 (owner decision: retire every preview but
+ * Chat workspace). Clients released before then show each feature only while
+ * its entry reads as on. Settings excludes `graduated` entries from switches
+ * and counts, and the registry refuses to change them: none has a bind.
+ */
+const GRADUATED_PREVIEWS = [
+  {
+    id: 'draft-references',
+    label: 'Draft references',
+    description:
+      'Now part of Station, so it stays on. Add Task context, visual replies and Browser notes to drafts.',
+  },
+  {
+    id: 'adaptive-skill-questions',
+    label: 'Adaptive skill questions',
+    description:
+      'Now part of Station, so it stays on. Answer visual skill questions one at a time.',
+  },
+  {
+    id: 'global-find',
+    label: 'Global find',
+    description:
+      'Now part of Station, so it stays on. Search Tasks, messages and commands together.',
+  },
+  {
+    id: 'conversation-mcp',
+    label: 'Station in other apps',
+    description:
+      'Now part of Station, so it stays on. Connect local MCP apps to chats from Station → Devices.',
+  },
+  {
+    id: 'apps-library',
+    label: 'Apps library',
+    description:
+      'Now part of Station, so it stays on. Browse and personalize your Boards from Your apps.',
+  },
+  {
+    id: 'hidden-warnings',
+    label: 'Hide warnings until they change',
+    description:
+      'Now part of Station, so it stays on. Hide a warning until it changes, and show it again from Notifications settings.',
+  },
+  {
+    id: 'attention-snooze',
+    label: 'Attention snooze',
+    description:
+      'Now part of Station, so it stays on. Snooze an inbox item until a chosen time.',
+  },
+  {
+    id: 'conversation-resolution',
+    label: 'Open and Settled inbox',
+    description:
+      'Now part of Station, so it stays on. Conversations stay Open until you settle them.',
+  },
+  {
+    id: 'appearance-studio',
+    label: 'Appearance studio',
+    description:
+      'Now part of Station, so it stays on. Style controls, saved themes and theme files in Appearance.',
+  },
+].map((entry) => ({ ...entry, enabled: true, graduated: true }) as const);
+
+/** Graduated with {@link GRADUATED_PREVIEWS}; only a personal host serves them. */
+const PERSONAL_HOST_GRADUATED_PREVIEWS = [
+  {
+    id: 'browser-experience',
+    label: 'Browser experience',
+    description:
+      'Now part of Station, so it stays on. Browser zoom, appearance, shortcuts and visible agent actions.',
+  },
+  {
+    id: 'browser-artifacts',
+    label: 'Browser artifacts',
+    description:
+      'Now part of Station, so it stays on. Browser annotation, recording and network diagnostics.',
+  },
+  {
+    id: 'device-developer-loop',
+    label: 'Device developer loop',
+    description:
+      'Now part of Station, so it stays on. App logs, Device clips and agent-open auto-float.',
+  },
+  {
+    id: 'device-lab',
+    label: 'Device lab',
+    description:
+      'Now part of Station, so it stays on. Reserve disposable devices from the Device pane.',
+  },
+  {
+    id: 'context-cache-inspector',
+    label: 'Context and cache inspector',
+    description:
+      'Now part of Station, so it stays on. See Station Agent context and cache measurements in Usage.',
+  },
+  {
+    id: 'context-compaction',
+    label: 'Context compaction',
+    description:
+      'Now part of Station, so it stays on. Compact a Station Agent chat from Usage or with /compact.',
+  },
+].map((entry) => ({ ...entry, enabled: true, graduated: true }) as const);
+
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */
 export function createFeaturePreviewRoutes(
   previews: FeaturePreviewRegistry,
   logger: Logger,
   {
     hostSettings = false,
+    personalHost = false,
     coordinatorNotes = false,
     externalSessionHistory,
     chatLogRequests,
+    desktopNearbyDiscovery,
   }: {
     hostSettings?: boolean;
+    /** Not a shared tenant: this Station serves the Browser and Device panes. */
+    personalHost?: boolean;
     /** This Station keeps coordinator notes (not hosted, durable store). */
     coordinatorNotes?: boolean;
     /**
@@ -183,6 +286,8 @@ export function createFeaturePreviewRoutes(
      * never offer; Settings shows the setting only beside this entry.
      */
     chatLogRequests?: () => Promise<boolean>;
+    /** Reads the saved `desktopNearbyDiscovery` setting (default off). */
+    desktopNearbyDiscovery?: () => Promise<boolean>;
   } = {},
 ) {
   const app = new Hono();
@@ -226,6 +331,8 @@ export function createFeaturePreviewRoutes(
   const compatibilityEntries = [
     ...TRANSITIONAL_PREVIEWS,
     ...RETIRED_PREVIEWS,
+    ...GRADUATED_PREVIEWS,
+    ...(personalHost ? PERSONAL_HOST_GRADUATED_PREVIEWS : []),
     ...(hostSettings
       ? [
           {
@@ -254,36 +361,34 @@ export function createFeaturePreviewRoutes(
       : []),
   ];
   previews.bind({
-    id: 'hidden-warnings',
-    label: 'Hide warnings until they change',
-    description:
-      'Hide allowance warnings on this device until their condition changes. Show them again from Notifications settings.',
-  });
-  const desktopNearby = previews.bind({
-    id: 'desktop-nearby',
-    label: 'Desktop Nearby discovery',
-    description:
-      'Allow a connected Windows or macOS desktop app to browse local-network Station advertisements for a bounded foreground request. Results still require explicit pairing.',
-  });
-  previews.bind({
     id: 'permissions-preview',
     label: 'Preview approval modes',
     description: 'See which saved approval mode a new chat would start with.',
   });
 
-  app.get('/desktop-nearby/admission', (c) => {
+  // The desktop app's admission check, at the path desktop apps released
+  // while this was the `desktop-nearby` preview still call. It now reads the
+  // `desktopNearbyDiscovery` setting; off, unset or unreadable refuses.
+  app.get('/desktop-nearby/admission', async (c) => {
+    let enabled = false;
     try {
-      requireFeaturePreview(
-        desktopNearby,
-        'desktop-nearby',
-        'Desktop Nearby discovery',
-      );
-      return c.json({ success: true, data: { enabled: true } });
+      enabled = (await desktopNearbyDiscovery?.()) === true;
     } catch (error) {
-      if (error instanceof FeaturePreviewDisabledError)
-        return c.json(error.refusal, 404);
-      throw error;
+      logger.warn('Failed to read the Desktop Nearby discovery setting', {
+        error,
+      });
     }
+    return enabled
+      ? c.json({ success: true, data: { enabled: true } })
+      : c.json(
+          {
+            success: false,
+            code: 'desktop_nearby_off',
+            error:
+              'Turn on Desktop Nearby discovery in Settings → Host options on this Station.',
+          },
+          404,
+        );
   });
 
   app.get('/', async (c) => {

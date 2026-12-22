@@ -12,7 +12,6 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { PageFrame } from '../components/page-frame';
 import type { AgentData } from '../contexts/AgentsContext';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
@@ -201,20 +200,18 @@ test('restores a hidden refresh warning when the retained Agents read changes', 
   state.query.isError = true;
   state.query.isSuccess = false;
   const ui = () => (
-    <HiddenWarningsPreviewContext.Provider value={true}>
-      <AuthorityPersistenceContext.Provider
-        value={{
-          status: 'verified',
-          namespace: 'agents-warning-test',
-          observation: null,
-        }}
-      >
-        <PageFrame spec={{ title: 'Agents' }} routeIdentity="agents">
-          <AgentsListPage agents={[writer]} onNew={vi.fn()} onCopy={vi.fn()} />
-        </PageFrame>
-        <HiddenWarnings />
-      </AuthorityPersistenceContext.Provider>
-    </HiddenWarningsPreviewContext.Provider>
+    <AuthorityPersistenceContext.Provider
+      value={{
+        status: 'verified',
+        namespace: 'agents-warning-test',
+        observation: null,
+      }}
+    >
+      <PageFrame spec={{ title: 'Agents' }} routeIdentity="agents">
+        <AgentsListPage agents={[writer]} onNew={vi.fn()} onCopy={vi.fn()} />
+      </PageFrame>
+      <HiddenWarnings />
+    </AuthorityPersistenceContext.Provider>
   );
   const { rerender } = render(ui());
   fireEvent.click(

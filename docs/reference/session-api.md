@@ -2835,8 +2835,8 @@ The optional `failure` carries the terminal error's classified `kind` and any
 provider-supplied ISO `retryAfter` instant. The readable reason stays in
 `body`. Older hosts can omit all three new fields.
 
-With **Attention snooze** (`attention-snooze`) enabled in **Settings → Advanced →
-Feature previews**:
+Attention snooze (formerly the `attention-snooze` Feature Preview) adds two
+routes. A projection composed without a snooze store answers both with 404.
 
 - `POST /api/attention/:id/snooze` accepts `{until: string}` and returns
   `{success: true, data: {snoozedUntil: string}}` with status 200. `until` must

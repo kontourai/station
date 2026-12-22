@@ -38,6 +38,8 @@ export const RETIRED_PREVIEW_SETTINGS = [
     previewId: 'isolated-github-repairs',
   },
   { settingKey: 'pinnedLocalHost', previewId: 'pinned-local-host' },
+  { settingKey: 'conversationRetention', previewId: 'conversation-retention' },
+  { settingKey: 'desktopNearbyDiscovery', previewId: 'desktop-nearby' },
 ] as const;
 
 export type RetiredPreviewSettingKey =

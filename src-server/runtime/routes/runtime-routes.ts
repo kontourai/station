@@ -2360,7 +2360,6 @@ export function configureRuntimeRoutes(
     | undefined;
   let deviceLoopEnabled = () => false;
   let accessProposals: DeviceAccessProposals | undefined;
-  let accessProposalsEnabled = () => false;
   let deviceHostRegistry: DeviceHostRegistry | undefined;
   let remoteDeviceHosts: RemoteDeviceHostServices | undefined;
   let browserProjectAuthorizer: BrowserProjectAuthorizer | undefined;
@@ -4262,6 +4261,10 @@ export function configureRuntimeRoutes(
     '/api/feature-previews',
     createFeaturePreviewRoutes(context.featurePreviews, context.logger, {
       hostSettings,
+      // The Browser and Device panes' host: never a shared tenant.
+      personalHost:
+        hostedTenantRegistry === undefined &&
+        !isHostedTenantExecutionRequired(),
       coordinatorNotes:
         servesCoordinatorSession({
           hosted: hostedTenantRegistry !== undefined,
@@ -4273,6 +4276,9 @@ export function configureRuntimeRoutes(
         : async () =>
             (await context.configLoader.loadAppConfig())
               .chatServerLogApproval === true,
+      desktopNearbyDiscovery: async () =>
+        (await context.configLoader.loadAppConfig()).desktopNearbyDiscovery ===
+        true,
     }),
   );
   // #2144 slice 5: the agent-facing settings deep-link registry. Its own
@@ -5050,25 +5056,21 @@ export function configureRuntimeRoutes(
   const boards = new BoardStore(
     join(context.configLoader.getProjectHomeDir(), 'boards'),
   );
-  const retentionPreview = isHostedTenantExecutionRequired()
-    ? undefined
-    : context.featurePreviews.bind({
-        id: 'conversation-retention',
-        label: 'Conversation database retention',
-        description:
-          'Move older settled conversations to local archive storage. Database compaction can briefly increase disk activity.',
-      });
-  if (retentionPreview && context.timers && context.orchestrationEventStore) {
+  // The `conversationRetention` setting (default off; it replaced the
+  // `conversation-retention` preview on 2026-12-21), read before every pass.
+  if (
+    !isHostedTenantExecutionRequired() &&
+    context.timers &&
+    context.orchestrationEventStore
+  ) {
     const store = context.orchestrationEventStore;
     store.onClosing(
       startConversationRetention({
         store,
         path: store.databasePath,
         enabled: () =>
-          retentionPreview.select({
-            enabled: () => true,
-            disabled: () => false,
-          }),
+          (context.getLiveAppConfig?.() ?? context.appConfig)
+            .conversationRetention === true,
         idle: () =>
           context.orchestrationService.isConversationMaintenanceIdle(),
         runtimeBlocker: () => {
@@ -5914,19 +5916,10 @@ export function configureRuntimeRoutes(
   // never a shared tenant: neither is mounted on a hosted deployment.
   const isPersonalHost =
     !hostedTenantRegistry && !isHostedTenantExecutionRequired();
-  const browserExperiencePreview = isPersonalHost
-    ? context.featurePreviews.bind({
-        id: 'browser-experience',
-        label: 'Browser experience',
-        description:
-          'Try Browser zoom and appearance, Device commands, and visible agent actions in both panes.',
-      })
-    : undefined;
-  const browserExperienceEnabled = () =>
-    browserExperiencePreview?.select({
-      enabled: () => true,
-      disabled: () => false,
-    }) === true;
+  // Browser zoom and appearance, Device commands and visible agent actions
+  // (graduated from the `browser-experience` preview on 2026-12-21): served
+  // wherever the Browser pane is, on a personal host.
+  const browserExperienceEnabled = () => isPersonalHost;
   const mediaTools = context.mediaTools;
   const localMediaPreviews = isPersonalHost
     ? bindLocalMediaPreviews(context.featurePreviews)
@@ -6034,20 +6027,9 @@ export function configureRuntimeRoutes(
   // Mobile devices (#1969 snapshots, #1970 live sessions, toolchain and
   // shares): personal operator hosts only, never a shared tenant.
   if (isPersonalHost) {
-    const labPreview = context.featurePreviews.bind({
-      id: 'device-lab',
-      label: 'Device lab',
-      description:
-        'Reserve disposable devices and use approved provider accounts from the Device pane. Remote runs can incur charges.',
-    });
-    const deviceLoopPreview = context.featurePreviews.bind({
-      id: 'device-developer-loop',
-      label: 'Device developer loop',
-      description:
-        'Try app diagnostics and Task evidence for simulators and emulators.',
-    });
-    deviceLoopEnabled = () =>
-      deviceLoopPreview.select({ enabled: () => true, disabled: () => false });
+    // App-filtered logs, Device clips and agent-open auto-float (graduated
+    // from the `device-developer-loop` preview on 2026-12-21).
+    deviceLoopEnabled = () => true;
     // The device helper address resolves through the settings registry —
     // this Station's stored config, then the STATION_MOBILE_DEVICE_HUB_URL
     // environment variable — instead of a direct env read, so the Settings
@@ -6099,14 +6081,6 @@ export function configureRuntimeRoutes(
         : {}),
     });
     deviceToolchainService = devices;
-    const accessPreview = context.featurePreviews.bind({
-      id: 'device-access-chat-approval',
-      label: 'Device access requests in chat',
-      description:
-        'Let agents ask the Station operator to allow device control.',
-    });
-    accessProposalsEnabled = () =>
-      accessPreview.select({ enabled: () => true, disabled: () => false });
     // D12: devices belong to the operator; admins/owners of a Project use
     // only the devices the operator shared with it. The membership authority
     // is declared further down; these closures read it per request.
@@ -6295,7 +6269,8 @@ export function configureRuntimeRoutes(
       const sessions = deviceSessions;
       deviceLab = new DeviceLab(
         context.configLoader.getProjectHomeDir(),
-        () => labPreview.select({ enabled: () => true, disabled: () => false }),
+        // Graduated from the `device-lab` preview on 2026-12-21.
+        () => true,
         labDriver(deviceHost, sessions, !configuredDeviceHubUrl),
         (id) => context.projectService.listProjects().some((p) => p.id === id),
       );
@@ -6341,7 +6316,6 @@ export function configureRuntimeRoutes(
           deviceLoopEnabled,
           agentAccessEnabled: () => devices.agentAccessEnabled(),
           accessProposals,
-          accessProposalsEnabled,
           isInternalRequest: isStationInternalRequest,
           resolveCaller: (request) =>
             resolveStationControlCallerForRequest(
@@ -11441,17 +11415,9 @@ export function configureRuntimeRoutes(
     const authorizeBrowserProject =
       createBrowserProjectAuthorizer(browserAccess);
     browserProjectAuthorizer = authorizeBrowserProject;
-    const browserArtifactsPreview = context.featurePreviews.bind({
-      id: 'browser-artifacts',
-      label: 'Browser artifacts',
-      description:
-        'Try Browser annotations, recording and network diagnostics.',
-    });
-    const browserArtifactsEnabled = () =>
-      browserArtifactsPreview.select({
-        enabled: () => true,
-        disabled: () => false,
-      });
+    // Annotation, chat attachment, recording and network diagnostics
+    // (graduated from the `browser-artifacts` preview on 2026-12-21).
+    const browserArtifactsEnabled = () => true;
     const recordingLimiter = new RecordingLimiter();
     browserService = createBrowserService({
       stationHome: context.configLoader.getProjectHomeDir(),
@@ -11819,7 +11785,7 @@ export function configureRuntimeRoutes(
       createDeviceToolchainRoutes({
         ...(deviceLab ? { lab: deviceLab } : {}),
         service: deviceToolchainService!,
-        ...(accessProposals ? { accessProposals, accessProposalsEnabled } : {}),
+        ...(accessProposals ? { accessProposals } : {}),
         access: deviceShareAccess!,
         shares: deviceShareStore!,
         ...(deviceHostRegistry
@@ -12948,20 +12914,11 @@ export function configureRuntimeRoutes(
   // The person's own custom appearance. Station-control requests resolve to
   // the session's recorded owner, so an agent proposes into its person's
   // document; the route refuses agents every step but read and propose.
-  const appearanceStudioPreview = context.featurePreviews.bind({
-    id: 'appearance-studio',
-    label: 'Appearance studio',
-    description:
-      'Adjust panel opacity, rounding and text size, save and share themes, and preview agent proposals in chat. Backgrounds are available in Appearance. Accepted themes remain when this is turned off.',
-  });
   context.app.route(
     '/api/me',
     createCustomAppearanceRoutes({
-      studioEnabled: () =>
-        appearanceStudioPreview.select({
-          enabled: () => true,
-          disabled: () => false,
-        }),
+      // Graduated from the `appearance-studio` preview on 2026-12-21.
+      studioEnabled: () => true,
       resolveDelegatedAppearanceOwner: (request) =>
         connectedAccountOwnerIdForTurnAccount(
           resolveStationControlCallerForRequest(
@@ -13856,11 +13813,11 @@ export function configureRuntimeRoutes(
       id: 'settle-when-done',
       label: 'Settle when merged',
       description:
-        'Settles a chat of the Station operator’s when the last of its linked pull requests is seen to merge. Only pull requests Station already checks for that chat’s agent feedback, and only a merge Station saw happen. Self-hosted Stations only. Needs Open and Settled inbox.',
+        'Settles a chat of the Station operator’s when the last of its linked pull requests is seen to merge. Only pull requests Station already checks for that chat’s agent feedback, and only a merge Station saw happen. Self-hosted Stations only.',
     });
   /**
-   * Both previews on, on a self-hosted Station: one read of the preview
-   * file for both answers, made at every use. Throws when it cannot be read.
+   * Settle when merged on, on a self-hosted Station: one read of the preview
+   * file, made at every use. Throws when it cannot be read.
    */
   const settleWhenMergedEnabled = () =>
     hostedTenantRegistry === undefined &&
@@ -16450,17 +16407,10 @@ export function configureRuntimeRoutes(
         ),
     }),
   );
-  const conversationResolutionPreview = context.featurePreviews.bind({
-    id: 'conversation-resolution',
-    label: 'Open and Settled inbox',
-    description:
-      'Keep conversations open until you settle them. Resolution syncs across your devices; no provider work.',
-  });
   context.app.route(
     '/api/conversations',
     createConversationWorkStateRoutes({
       store: conversationWorkStateStore,
-      preview: conversationResolutionPreview,
       authorityFor: conversationReadAuthorityForRequest,
       isOwnerDevice: ownerDevicePredicate(() =>
         context.environmentSecurityService.devicePairing.listDevices(),

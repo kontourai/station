@@ -1092,13 +1092,14 @@ frames, microphone capture, and persistence still require runtime acceptance.
 Windows and macOS register the same `station-discovery` IPC provider and shared candidate
 panel. Their shared Rust browser uses `mdns-sd` 0.22.0, with private/link-local IPv4
 interfaces, a five-second foreground scan, exact scan-ID cancellation, bounded
-results and confirmed daemon shutdown. The native host obtains `desktop-nearby`
-preview admission only from the selected host-authorized Station's exact origin;
+results and confirmed daemon shutdown. The native host obtains Desktop Nearby
+discovery admission (the `desktopNearbyDiscovery` setting, formerly the
+`desktop-nearby` preview) only from the selected host-authorized Station's exact origin;
 redirects are disabled and its credential never goes to an advertisement.
-Both `prepare` and `discover` fail closed while the default-off preview is
-disabled or unavailable. The UI asks `prepare` only to decide visibility, each
+Both `prepare` and `discover` fail closed while the default-off setting is
+off or unavailable. The UI asks `prepare` only to decide visibility, each
 time Connect a Station or the Stations dialog opens; the journey checks that
-Nearby Stations is absent before the preview is enabled and appears after the
+Nearby Stations is absent before the setting is turned on and appears after the
 dialog is reopened. Each operation rechecks it; turning it off does not
 retroactively extend or authorize another scan. HTTPS TXT publication remains a
 different preview and untrusted hints never authorize pairing or selection.

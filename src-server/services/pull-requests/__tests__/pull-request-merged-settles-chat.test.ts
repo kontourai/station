@@ -85,22 +85,16 @@ type ForgeState = 'OPEN' | 'MERGED' | 'CLOSED';
 
 async function setup(options: { hook?: 'wired' | 'absent' } = {}) {
   const directory = temp('merged-settles-chat-');
-  // The registry the runtime uses, with the two previews bound as there.
+  // The registry the runtime uses, with the preview bound as there.
   const registry = new FeaturePreviewRegistry(
     directory,
     createLogger({ name: 'merged-settles-chat', level: 'error' }),
   );
   registry.bind({
-    id: 'conversation-resolution',
-    label: 'Open and Settled inbox',
-    description: 'Keep conversations open until you settle them.',
-  });
-  registry.bind({
     id: 'settle-when-done',
     label: 'Settle when merged',
     description: 'Settles a chat when its pull requests are seen to merge.',
   });
-  await registry.setEnabled('conversation-resolution', true);
   await registry.setEnabled('settle-when-done', true);
   const feedback = new PullRequestFeedbackStore(
     join(directory, 'pull-request-feedback.sqlite'),

@@ -9,12 +9,10 @@ import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
-import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { FileConversationAcknowledgementStore } from '../../../services/orchestration/conversation-acknowledgement-store.js';
 import { PluginLifecycleProposalService } from '../../../services/plugins/plugin-lifecycle-proposals.js';
 import { AttentionProjectionService } from '../../../services/projects/attention-projection.js';
 import { FileAttentionSnoozeStore } from '../../../services/projects/attention-snooze-store.js';
-import { createLogger } from '../../../utils/logger.js';
 import { createAttentionRoutes } from '../attention.js';
 
 describe('Attention Routes', () => {
@@ -135,18 +133,8 @@ describe('attention snooze HTTP routes with real projection and persistence', ()
   const tempDir = trackTempDirs();
   const now = Date.parse('2026-10-28T12:00:00.000Z');
   const until = new Date(now + 3_600_000).toISOString();
-  async function fixture(enabled = true) {
+  async function fixture(snoozing = true) {
     const home = tempDir('attention-snooze-http-');
-    const registry = new FeaturePreviewRegistry(
-      home,
-      createLogger({ name: 'snooze-http' }),
-    );
-    const preview = registry.bind({
-      id: 'attention-snooze',
-      label: 'Attention snooze',
-      description: 'Test',
-    });
-    if (enabled) await registry.setEnabled('attention-snooze', true);
     const projection = new AttentionProjectionService(
       { list: () => [] } as never,
       { listSessionReadModel: async () => [] } as never,
@@ -164,7 +152,9 @@ describe('attention snooze HTTP routes with real projection and persistence', ()
       undefined,
       undefined,
       undefined,
-      { store: new FileAttentionSnoozeStore(home), preview, now: () => now },
+      snoozing
+        ? { store: new FileAttentionSnoozeStore(home), now: () => now }
+        : undefined,
     );
     const app = new Hono();
     app.route(
@@ -185,7 +175,6 @@ describe('attention snooze HTTP routes with real projection and persistence', ()
       app,
       path,
       id,
-      registry,
       home,
       version: initial.data.items[0].updatedAt,
     };
@@ -323,8 +312,8 @@ describe('attention snooze HTTP routes with real projection and persistence', ()
     ).toBe(400);
   });
 
-  test('the off preview refuses both mutations and changes live after composition', async () => {
-    const { app, path, registry, home } = await fixture(false);
+  test('a projection composed without a snooze store refuses both mutations', async () => {
+    const { app, path, home } = await fixture(false);
     for (const method of ['POST', 'DELETE']) {
       const response = await app.request(path, {
         method,
@@ -332,23 +321,12 @@ describe('attention snooze HTTP routes with real projection and persistence', ()
         body: method === 'POST' ? JSON.stringify({ until }) : undefined,
       });
       expect(response.status).toBe(404);
-      expect(await json(response)).toMatchObject({
+      expect(await json(response)).toEqual({
         success: false,
-        code: 'feature_preview_disabled',
-        previewId: 'attention-snooze',
+        error: 'Snooze is not available on this Station.',
       });
     }
     expect(existsSync(join(home, 'attention-snoozes.json'))).toBe(false);
-    await registry.setEnabled('attention-snooze', true);
-    expect(
-      (
-        await app.request(path, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ until }),
-        })
-      ).status,
-    ).toBe(200);
   });
 });
 
@@ -362,16 +340,6 @@ describe('revision-bound Inbox completion and viewer counts', () => {
     const version = '2026-11-16T09:00:00.000Z';
     const now = Date.parse(version);
     const later = '2026-11-16T10:00:00.000Z';
-    const registry = new FeaturePreviewRegistry(
-      home,
-      createLogger({ name: 'inbox-count' }),
-    );
-    const preview = registry.bind({
-      id: 'attention-snooze',
-      label: 'Attention snooze',
-      description: 'Hold a request.',
-    });
-    await registry.setEnabled('attention-snooze', true);
     const plugins = new PluginLifecycleProposalService(home);
     await plugins.propose({
       kind: 'update',
@@ -451,7 +419,7 @@ describe('revision-bound Inbox completion and viewer counts', () => {
       undefined,
       plugins,
       undefined,
-      { store: new FileAttentionSnoozeStore(home), preview, now: () => now },
+      { store: new FileAttentionSnoozeStore(home), now: () => now },
     );
     const app = createAttentionRoutes(projection, {
       readAuthorityForRequest: (request) =>

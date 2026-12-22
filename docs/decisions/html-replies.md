@@ -464,7 +464,7 @@ Connections, Projects, plugins, schedules or credentials.
 | `list_active_work` | Read | Running and recent Sessions in the caller's Project. |
 | `get_session_digest` | Read | One Session's turns, files and pull requests; another Project's or person's reads as absent. |
 | `fork_conversation` | Write | Copies a conversation the caller's scope admits into a new one, only where the caller could start a Session. The source is unchanged. Into another Project the person is asked first. |
-| `settle_conversation` | Write | Moves a conversation in the person's own Open and Settled inbox, or reopens it. Changes nothing in the conversation, is refused while it waits on the person (`conversation_needs_you`), and needs the Open and Settled inbox preview. |
+| `settle_conversation` | Write | Moves a conversation in the person's own Open and Settled inbox, or reopens it. Changes nothing in the conversation, and is refused while it waits on the person (`conversation_needs_you`). |
 | `list_delegation_targets` | Read | Ready Agents and models to delegate to, so a chat does not guess: only Agents available in that Project, with the ones that ask the person first marked. Another Station's targets are not listed (`default-tools-own-project`). |
 | `delegate_task` | Write | Starts a tracked child task on an Agent available in the target Project. The child starts confined to its workspace unless the person gave that chat a standing delegation grant, is recorded under the delegating chat, never acts for the person, and gets no default set itself. Outside the chat's own Project and folder the person is asked first. |
 | `get_task` | Read | Reads a task the owner delegated, on this Station. One on another Station is refused. |

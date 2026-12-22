@@ -23,6 +23,7 @@ import {
   regionSurfacePane,
 } from '../regions/region-surface-panes';
 import './RegionEmptyChooser.css';
+import { graduatedOn } from '../hooks/useGraduatedFeature';
 
 /** The gap between the "+" and the panel it opens, above or below. */
 const GAP = 4;
@@ -296,10 +297,7 @@ export function RegionEmptyChooser({
   const model = useRegionModel();
   const [notice, setNotice] = useState<string | null>(null);
   const previews = useFeaturePreviewsQuery();
-  const devicePreview =
-    previews.data?.some(
-      ({ id, enabled }) => id === 'device-developer-loop' && enabled,
-    ) === true;
+  const devicePreview = graduatedOn(previews.data, 'device-developer-loop');
   const rows = chooserRows(
     model.surfaces,
     model.regions,

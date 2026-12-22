@@ -113,6 +113,11 @@ export function bindConversationTargets(
   return profiles.map(({ target }) => target);
 }
 
+/**
+ * Whether this Station answers its catalog and serves chats to MCP apps.
+ * Station in other apps graduated on 2026-12-21; a Station from before then
+ * still lists its `conversation-mcp` preview, and refuses while it is off.
+ */
 export async function conversationEnabled(base: string, signal: AbortSignal) {
   const previews = await requestJson<Array<{ id: string; enabled: boolean }>>(
     base,
@@ -124,6 +129,6 @@ export async function conversationEnabled(base: string, signal: AbortSignal) {
   );
   return (
     Array.isArray(previews) &&
-    previews.some((p) => p.id === 'conversation-mcp' && p.enabled === true)
+    !previews.some((p) => p.id === 'conversation-mcp' && p.enabled !== true)
   );
 }

@@ -1,7 +1,0 @@
-{
-  "owner": "@briananderson1222",
-  "introducedAt": "2026-12-13",
-  "reviewBy": "2027-01-27",
-  "promotionCriteria": "Verify Device pane reservations, account isolation, paid limits, disabled cleanup and restart recovery on each supported provider before promotion.",
-  "extensions": []
-}

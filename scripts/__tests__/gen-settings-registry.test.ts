@@ -293,6 +293,8 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'device-setup': 'station',
   'device-hosts': 'station',
   'computer-access': 'station',
+  'conversation-retention': 'station',
+  'desktop-nearby-discovery': 'station',
   'default-approval-mode': 'station',
   'registry-url': 'station',
   'distribution-profile': 'station',

@@ -302,7 +302,7 @@ type an address when discovery is unavailable or finds nothing.
 
 The Windows and macOS desktop apps can also **Find nearby Stations** when the
 selected Station has **Desktop Nearby discovery** turned on under
-**Settings → Advanced → Feature previews**. It is off by default; without it,
+**Settings → Host options**. It is off by default; without it,
 the desktop app does not show the option and keeps QR and address entry. After
 turning it on, reopen the Stations dialog. On macOS, allow Station when the
 system asks for local network access.
@@ -1018,8 +1018,7 @@ rest under **Agent**, **Continue elsewhere** and **View**. On a phone each
 group opens from its own row. **Continue elsewhere** offers **New chat from
 here** once the chat has an answer, and Project chats can offer **Turn into
 Task** there.
-With **Open and Settled inbox** enabled, **Mark done** moves the chat to
-Settled and **Reopen** brings it back. **Mark done** is not offered while the
+**Mark done** moves the chat to Settled and **Reopen** brings it back. **Mark done** is not offered while the
 chat is working or waiting on you.
 
 In **Work**, choose **Whole chat** or **Latest answer**. Select a produced
@@ -1400,8 +1399,8 @@ while the toast is shown; a **Mark done** on several selected rows has one
 Undo for all of them. After the toast has gone, search the chat list for the
 conversation, find it under **Marked done** in the results, and choose
 **Reopen** from its menu.
-Without the Open and Settled inbox preview, Mark done is saved on this
-browser/device, like Snooze. A changed status, a
+On a Station released before December 21, 2026 with the Open and Settled
+inbox preview off, Mark done is saved on this browser/device, like Snooze. A changed status, a
 changed attention kind, or newer activity outside a running turn brings the
 conversation back; streaming progress during the same running turn does not.
 A turn the engine opens on its own, such as its reply when background work
@@ -1410,8 +1409,8 @@ Hidden **Third-party** sessions stay hidden through external updates until you
 reopen them or bring them into Station.
 
 To bring a chat back early, open **Recent work → Snoozed** on Home and
-choose **Wake**, or choose **Wake now** in Chats. With **Open and Settled
-inbox** on, the change follows your Station chat across devices. An approval,
+choose **Wake**, or choose **Wake now** in Chats. The change follows your
+Station chat across devices. An approval,
 question, failure or stop also wakes the chat. If you lose connection, your
 choice takes effect here and syncs when you reconnect. A newer choice on
 Station wins.
@@ -1433,8 +1432,7 @@ send, **Discard draft** clears that text; its toast offers **Undo** (or
 A slash command that runs, such as `/help` or `/new`, is not kept as a draft. One
 that does not run (unknown, or refused) stays in the composer to correct.
 
-With **Open and Settled inbox** enabled in Feature previews, unfinished
-conversations stay **Open** after an Agent finishes a turn. Choose **Mark
+Unfinished conversations stay **Open** after an Agent finishes a turn. Choose **Mark
 done** when the conversation's work is done, or **Reopen** to bring it back. Closed
 Tasks follow their existing close-on-merge setting; standalone linked PRs do
 not settle a conversation automatically, unless the
@@ -1531,8 +1529,7 @@ Questions, approvals, transcript, artifacts and Stop keep their ordinary
 conversation controls when switching modes. Declared outputs are expectations;
 actual results appear when the Agent produces them.
 
-With **Adaptive skill questions** enabled in Settings → Advanced → Feature
-previews, Guided and Alongside chat show eligible questions one at a time.
+Guided and Alongside chat show eligible questions one at a time.
 On a phone, choose **Answer** to open the question. For a group, **Next**
 checks the current answer. **Back** lets you change it. **Review** shows
 the whole editable group. Only **Send** sends the answers. A single question
@@ -2658,7 +2655,7 @@ review an approval when those controls are unavailable.
 
 On a phone, the bell opens a sheet. Use the × to close it. With the Swipe
 actions preview, swipe an update row to reveal its available actions. Use
-**Snooze** with the Attention snooze preview to set work aside until later.
+**Snooze** to set work aside until later.
 
 With **Station Fleet** enabled, look in **Updates** for the outcome of a
 standalone task sent to a paired Station. Open the update to see the result.

@@ -707,7 +707,6 @@ function LiveConversationBody({
   } = connection;
   const visibilityFlags = useSurfaceVisibilityFlags();
   const showContextCache = canShowContextCache(
-    visibilityFlags.has('context-cache-inspector'),
     activeSession,
     activeOrchestrationSession,
     station,
@@ -1854,9 +1853,7 @@ function LiveConversationBody({
       !busyWaitBlocksSend,
     conversationId: conversationKey,
     sessionId: executionThreadId,
-    draftReferences:
-      visibilityFlags.has('draft-references') &&
-      (!station || station.routeKind === 'host'),
+    draftReferences: !station || station.routeKind === 'host',
     station,
     scope: mentionRequestScope,
     inputRef,
@@ -2494,7 +2491,7 @@ function LiveConversationBody({
       {displayedTranscriptMessages.length > 0 && (
         <BoundBrowserActivityProvider
           enabled={visibilityFlags.has('inline-browser-activity')}
-          experienceEnabled={visibilityFlags.has('browser-experience')}
+          experienceEnabled
           apiBase={apiBase}
           requestScope={mentionRequestScope}
           routeKind={station?.routeKind}

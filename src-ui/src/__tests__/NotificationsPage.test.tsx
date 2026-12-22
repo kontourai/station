@@ -63,6 +63,8 @@ let notifications: Notification[];
 let personFeed: Notification[] = [];
 const markPersonRead = vi.fn(async () => 'read');
 let previews: { id: string; enabled: boolean }[];
+/** A Station from before Attention snooze graduated, with it turned off. */
+const OLDER_SNOOZE_OFF = { id: 'attention-snooze', enabled: false };
 let noticeError: Error | undefined;
 let noticesReadable: boolean;
 let noticesLoading: boolean;
@@ -350,7 +352,6 @@ test('the Work map preview stays available when the Inbox has no notifications',
 });
 
 test('tabs All, Needs you and Snoozed replace category chips and dates', () => {
-  previews = [{ id: 'attention-snooze', enabled: true }];
   attention.items = [
     approval('alpha'),
     failed('snoozed', { snoozedUntil: later }),
@@ -375,7 +376,8 @@ test('tabs All, Needs you and Snoozed replace category chips and dates', () => {
   expect(screen.queryByText('Build approval alpha')).toBeNull();
 });
 
-test('Snoozed is unavailable while the preview is off', () => {
+test('Snoozed is unavailable on an older Station with the preview off', () => {
+  previews = [OLDER_SNOOZE_OFF];
   window.history.replaceState({}, '', '/inbox?tab=snoozed');
   mount();
   expect(screen.queryByRole('tab', { name: /Snoozed/ })).toBeNull();
@@ -620,7 +622,6 @@ test.each([false, true])(
   'a linked snoozed row waits for Attention with Updates failed: %s',
   (failedUpdates) => {
     window.history.replaceState({}, '', '/inbox?approval=paused');
-    previews = [{ id: 'attention-snooze', enabled: true }];
     attentionLoading = true;
     if (failedUpdates) {
       noticesReadable = false;
@@ -645,7 +646,6 @@ test.each([false, true])(
 );
 
 test('a snoozed approval link focuses the Snoozed row and keeps Wake now', () => {
-  previews = [{ id: 'attention-snooze', enabled: true }];
   attention.items = [
     { ...approval('unrelated'), snoozedUntil: later },
     snoozedApproval,
@@ -679,7 +679,8 @@ test('a snoozed approval link focuses the Snoozed row and keeps Wake now', () =>
   );
 });
 
-test('a snoozed approval link keeps its stored copy out of All when the preview is off', () => {
+test('a snoozed approval link keeps its stored copy out of All on an older Station with the preview off', () => {
+  previews = [OLDER_SNOOZE_OFF];
   attention.items = [snoozedApproval];
   notifications = [snoozedApprovalCopy, stored()];
   window.history.replaceState({}, '', '/inbox?approval=paused');
@@ -693,7 +694,6 @@ test('a snoozed approval link keeps its stored copy out of All when the preview 
 test.each(['attention', 'notifications'] as const)(
   'a linked snoozed request follows attention alone when %s refreshes first',
   (first) => {
-    previews = [{ id: 'attention-snooze', enabled: true }];
     attention.items = [snoozedApproval];
     notifications = [snoozedApprovalCopy, stored()];
     window.history.replaceState({}, '', '/inbox?approval=paused');
@@ -745,7 +745,6 @@ test('Updates hide a projected request after attention drops it while its stored
 });
 
 test('a request that arrives after its unavailable link keeps the selected Snoozed tab', () => {
-  previews = [{ id: 'attention-snooze', enabled: true }];
   window.history.replaceState({}, '', '/inbox?tab=snoozed&approval=paused');
   const view = mount();
   expect(
@@ -770,7 +769,6 @@ test('a request that arrives after its unavailable link keeps the selected Snooz
 
 test('clearing resolved activity leaves Wake now governed by the attention projection', async () => {
   const writes = matrixServer();
-  previews = [{ id: 'attention-snooze', enabled: true }];
   attention.items = [snoozedApproval];
   notifications = [{ ...snoozedApprovalCopy, status: 'expired' }, stored()];
   window.history.replaceState({}, '', '/inbox?tab=snoozed&approval=paused');
@@ -799,7 +797,6 @@ test('clearing resolved activity leaves Wake now governed by the attention proje
 });
 
 test('a late approval does not change the tab during an unrelated partial read', () => {
-  previews = [{ id: 'attention-snooze', enabled: true }];
   attention.items = [snoozedApproval];
   attention.unavailableSources = [
     { source: 'gate-reviews', reason: 'Review sessions unreadable' },
@@ -913,7 +910,6 @@ test('a pairing approval keeps both rows with receipts before either read change
 
 test('a snoozed decision receipt keeps its Open chat link in place of Wake now', async () => {
   matrixServer();
-  previews = [{ id: 'attention-snooze', enabled: true }];
   const row = { ...approval('paused'), requestReference: lifecycleReference };
   attention = { items: [row], pendingCount: 1 };
   const view = mount();
@@ -1368,7 +1364,6 @@ test.each(invariantCases)(
         ...(legacy ? {} : { requestInstanceId: key }),
       };
       attention = { items: [live], pendingCount: 1, needsYouCount: 1 };
-      previews = [{ id: 'attention-snooze', enabled: true }];
       const view = mount(true);
       const page = within(
         document.querySelector('.notifications-page') as HTMLElement,
@@ -1700,7 +1695,6 @@ test('an accepted pairing decision reaches the bell after the page card unmounts
     accept = resolve;
   });
   const writes = matrixServer(hold);
-  previews = [{ id: 'attention-snooze', enabled: true }];
   const pairing = matrixRequests.find(
     ({ label }) => label === 'device pairing',
   );
@@ -1838,7 +1832,6 @@ test('a cached absence cannot retire a decision accepted after that attention re
 test('a cold live approval link focuses its visible row when startup releases focus', () => {
   startupActive = true;
   attention.items = [snoozedApproval, approval('live')];
-  previews = [{ id: 'attention-snooze', enabled: true }];
   window.history.replaceState(
     {},
     '',
@@ -2178,7 +2171,6 @@ test.each(
 )(
   'a link to a $status approval reports unavailability on $tab during a partial read ($partial)',
   ({ status, tab, partial }) => {
-    previews = [{ id: 'attention-snooze', enabled: true }];
     window.history.replaceState({}, '', `/inbox?approval=settled&tab=${tab}`);
     notifications = [
       stored({
@@ -2663,7 +2655,7 @@ describe('Notification inbox preview', () => {
     ['wide', false],
     ['phone', true],
   ])(
-    'the %s inbox detail snoozes the selected attention item only while Attention snooze is on',
+    'the %s inbox detail snoozes the selected attention item unless an older Station has Attention snooze off',
     async (_, phone) => {
       vi.stubGlobal('matchMedia', (query: string) => ({
         matches: phone,
@@ -2672,6 +2664,7 @@ describe('Notification inbox preview', () => {
         removeEventListener: () => {},
       }));
       const writes = matrixServer();
+      previews = [...previews, OLDER_SNOOZE_OFF];
       const view = mount();
       const detail = () =>
         within(screen.getByRole('region', { name: 'Notification details' }));
@@ -2685,7 +2678,8 @@ describe('Notification inbox preview', () => {
       expect(writes).toEqual([]);
       fireEvent.click(menu());
 
-      previews = [...previews, { id: 'attention-snooze', enabled: true }];
+      // The Station upgrades: its catalog no longer lists the preview.
+      previews = previews.filter((preview) => preview !== OLDER_SNOOZE_OFF);
       view.refresh();
       fireEvent.click(menu());
       fireEvent.click(screen.getByRole('menuitem', snoozeOption));
@@ -2741,6 +2735,8 @@ describe('Notification inbox preview', () => {
   });
 
   test('a failed activity read keeps attention actionable and a missing link never selects another decision', () => {
+    // Without snooze the row's only menu action needs the activity read.
+    previews = [...previews, OLDER_SNOOZE_OFF];
     noticeError = new TypeError('Failed to fetch');
     window.history.replaceState({}, '', '/inbox?pairing=gone');
     const view = mount();

@@ -1223,11 +1223,7 @@ export default function CommandPalette({
   );
 
   if (!open) return null;
-  if (
-    surfaceVisibilityFlags.has('global-find') &&
-    !connectedSearch &&
-    !messagesOnly
-  )
+  if (!connectedSearch && !messagesOnly)
     return (
       <WorkspaceSearchBoundary
         key={JSON.stringify([

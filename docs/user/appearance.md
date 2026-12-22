@@ -106,8 +106,8 @@ Terminal views keep their own font.
 
 An agent can propose a custom appearance, for example "make the sidebar
 quieter and round the buttons". It cannot apply one. The proposal appears
-under **Proposed** on the Appearance page. With the **Appearance studio**
-Feature Preview enabled, the proposing tool also shows a card in the chat.
+under **Proposed** on the Appearance page. The proposing tool also shows a
+card in the chat.
 Choose **Preview** there to try it without leaving the conversation. The card
 is tied to that exact proposal and Session; replaced or settled proposals
 lose their actions. Relayed and other-Station conversations require switching
@@ -163,10 +163,8 @@ then off in that tab until you turn it back on from the Appearance page.
 
 ## Appearance studio
 
-Turn on **Appearance studio** in **Settings → This Station → Feature previews**
-for panel opacity, corner rounding, text size, saved themes and portable
-theme files. It starts off. Your accepted look stays in place if you turn
-the preview off. You can still change the background.
+Appearance studio offers panel opacity, corner rounding, text size, saved
+themes and portable theme files. You can still change only the background.
 
 In **Appearance → Custom**, choose **New theme** or **Edit current theme**.
 Choose a background and adjust **Landscape strength** or the image controls.

@@ -433,6 +433,16 @@
       "type": "boolean",
       "description": "Follow Claude Code and Codex conversations found on this machine whose folder belongs to no project, listed under No project in Activity. Default on; hosted Stations never follow them."
     },
+    "conversationRetention": {
+      "type": "boolean",
+      "default": false,
+      "description": "Move older settled runtime conversations into a local SQLite archive while the Station is idle. Default off. Replaced the conversation-retention Feature Preview."
+    },
+    "desktopNearbyDiscovery": {
+      "type": "boolean",
+      "default": false,
+      "description": "Let a connected Windows or macOS desktop app browse local-network Station advertisements for a bounded foreground request. Default off. Replaced the desktop-nearby Feature Preview."
+    },
     "knowledgeStores": {
       "type": "boolean",
       "description": "Register the K2 KnowledgeStoreProvider seam alongside the namespace-based knowledge path. Default off."

@@ -1,7 +1,6 @@
 import { useSkillExperienceSessionQuery } from '@kontourai/station-sdk';
 import type { ReactNode } from 'react';
 import { chatBelongsToStation } from '../../connections/station-state';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import type { ChatSession } from '../../types';
 import { SkillQuestionContext } from '../chat/ChatInteractionContexts';
 import { LazyBoundary } from '../LazyBoundary';
@@ -31,7 +30,6 @@ function SessionWorkspace({
   session: ChatSession;
   children: ReactNode;
 }) {
-  const enabled = useSurfaceVisibilityFlags().has('adaptive-skill-questions');
   const threadId = chatBelongsToStation(session)
     ? (session.currentSessionId ?? session.conversationId)
     : undefined;
@@ -47,7 +45,6 @@ function SessionWorkspace({
       .defaultMode ??
     'guided';
   const guided =
-    enabled &&
     mode !== 'chat' &&
     !draft &&
     !session.skillExperienceDraftInvalid &&

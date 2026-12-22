@@ -4149,7 +4149,7 @@ function appsLibraryScreens(details = false): Screen[] {
               return route.fulfill({
                 json: {
                   success: true,
-                  data: [{ id: 'apps-library', enabled: true }],
+                  data: [],
                 },
               });
             }),

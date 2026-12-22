@@ -349,20 +349,20 @@ not mean every deployment mounts or admits it.
 
 ## Personal conversation resolution
 
-The default-off **Open and Settled inbox** (`conversation-resolution`) Feature
-Preview adds `GET /api/conversations/work-state` and
+**Open and Settled inbox** (formerly the `conversation-resolution` Feature
+Preview) adds `GET /api/conversations/work-state` and
 `PUT /api/conversations/:id/work-state`. Both inherit `orchestration:read`
 transport admission and require a current person/owner-device identity.
 The GET returns `{success:true,data:{settled:{[conversationId]:timestamp}}}`
 with private, no-store caching. The PUT accepts `{settled:boolean}`,
-rechecks conversation read admission, current authority and the preview before
+rechecks conversation read admission and current authority before
 persisting, and returns `{success:true}`. Read admission is the conversation read rule
 (every Session of the conversation is readable by the caller), or a
 conversation that resolves to open; a conversation the inventory lists but
 that no longer opens is therefore still settled. Invalid input returns 400;
 missing person or stale authority returns 403; an unreadable conversation
-returns 404. A disabled preview returns 404 with
-`code:feature_preview_disabled` and a Settings link. Settling
+returns 404. A Station released before December 21, 2026 with the preview
+off returns 404 with `code:feature_preview_disabled` and a Settings link. Settling
 (`{settled:true}`) a conversation whose current Session waits on the person
 (the status ladder's **Needs you**: an open approval or question this Station
 can still answer, or a block) returns 409 with `code:conversation_needs_you`
@@ -385,13 +385,12 @@ snooze records.
 The GET also returns `hidden:{[sessionThreadId]:timestamp}`: third-party
 Sessions the person hid from their inbox. `PUT /api/conversations/:id/inbox-hidden`
 accepts exactly `{hidden:boolean}` for a Session thread id, under the same
-preview, person and current-authority checks; it rechecks Session read
+person and current-authority checks; it rechecks Session read
 admission and returns 404 for an unreadable Session. A host without `hidden` in
 its GET cannot hide Sessions. Deleting a conversation removes every person's
 settled and hidden record for it.
 
-With the `settle-when-done` Feature Preview and `conversation-resolution`
-both on, on a self-hosted Station, the GET also returns
+With the `settle-when-done` Feature Preview on, on a self-hosted Station, the GET also returns
 `autoSettled:{[conversationId]:timestamp}`: when the Station settled each
 conversation because its pull requests merged. That settlement stands while
 the value equals the conversation's `settled` time. The Station settles a
@@ -4264,12 +4263,13 @@ Every route but GET and the proposal refuses a request that may be an agent's
 (403 `custom_appearance_person_only`). A stale revision, or a report or keep
 for a proposal that is no longer pending, is 409 `custom_appearance_changed`.
 An invalid appearance is 400 `invalid_custom_appearance` with `violations`
-(shape, colour, role, CSS and contrast). Bodies over 160 KiB (1.5 MiB for personal saves or with Appearance studio enabled) are 413, and a
+(shape, colour, role, CSS and contrast). Bodies over 160 KiB (1.5 MiB for personal saves and Appearance studio) are 413, and a
 change that would take the stored document over 16 MiB is 413
 `custom_appearance_store_full`. The render report's `stripped` list holds one
 `{where: "(sheet)", what: "*"}` entry when the browser refused the whole sheet.
 
-Appearance studio (`appearance-studio`) adds the following person-only routes:
+Appearance studio (formerly the `appearance-studio` Feature Preview) adds the
+following person-only routes:
 
 | Method | Path | Body / result |
 | --- | --- | --- |
@@ -9721,8 +9721,8 @@ event examined; when `limit` stops it, the last row returned. `more` is `true`
 while the record has events past the returned cursor: ask again at once.
 
 **Archived events.** The feed covers the events still in the live record.
-Station's retention (itself behind the `conversation-retention` Feature
-Preview) moves a conversation's events to an archive only when the whole
+Station's retention (behind the default-off `conversationRetention` setting,
+which replaced the `conversation-retention` Feature Preview) moves a conversation's events to an archive only when the whole
 conversation has had no activity for the retention period
 (`STATION_CONVERSATION_RETENTION_DAYS`, 30 days by default, never less than
 one day). A milestone whose Session was archived before you read it is not
@@ -11736,8 +11736,9 @@ reachability or that the review was addressed. Tags and blobs remain claims.
 resolve to the exact current passing evaluation. A passing gate linked only
 to another Task stays claimed. Receipt references remain claims.
 
-Browser artifact routes on personal hosts require the `browser-artifacts`
-feature preview and Browser view authority:
+Browser artifact routes on personal hosts require Browser view authority
+(they graduated from the `browser-artifacts` Feature Preview on December 21,
+2026):
 
 - `POST /api/browser/sessions/:browserSessionId/pick` takes target viewport
   coordinates `{x, y, generation, screenshot?}`. It returns element metadata
@@ -11847,7 +11848,7 @@ re-derives a bound operator caller each time. Owners:
 
 ### Device lab
 
-On a personal host, the **Device lab** preview offers
+On a personal host, **Device lab** (formerly a Feature Preview) offers
 `GET /api/mobile-devices/toolchain/lab?projectSlug=...` for account labels,
 remaining minutes, queue positions and reservations. Each slot can include
 `usage.dailyMinutes` and `usage.projects` with today's requested minutes by
@@ -11875,7 +11876,7 @@ with `slot` and `reservation` returns a no-store binary AVCC stream for
 Simlock and Expo iOS. Scope it to the reserving Project. The host rechecks
 authority during streaming and ends access on revocation or expiry.
 The AWS launch response contains a sensitive interactive URL.
-See [provider requirements](browser-and-devices.md#device-lab-preview).
+See [provider requirements](browser-and-devices.md#device-lab).
 
 ### Private operational outcomes
 

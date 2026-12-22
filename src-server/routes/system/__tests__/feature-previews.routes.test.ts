@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -56,31 +56,49 @@ afterEach(() => {
 });
 
 describe('feature preview routes', () => {
-  test('admits desktop browsing only for the live enabled preview and refuses unreadable state', async () => {
+  test('admits desktop browsing only while the live setting is on, and refuses it unset or unreadable', async () => {
     const registry = registryWithConsumer();
-    const app = createFeaturePreviewRoutes(registry, logger);
-    const admission = () => app.request('/desktop-nearby/admission');
-    const disabled = await admission();
-    expect(disabled.status).toBe(404);
-    expect(await disabled.json()).toMatchObject({
-      code: 'feature_preview_disabled',
-      previewId: 'desktop-nearby',
+    let setting: boolean | undefined | Error;
+    const app = createFeaturePreviewRoutes(registry, logger, {
+      desktopNearbyDiscovery: async () => {
+        if (setting instanceof Error) throw setting;
+        return setting === true;
+      },
     });
-    await registry.setEnabled('desktop-nearby', true);
+    const admission = () => app.request('/desktop-nearby/admission');
+    const refused = {
+      success: false,
+      code: 'desktop_nearby_off',
+      error:
+        'Turn on Desktop Nearby discovery in Settings → Host options on this Station.',
+    };
+    // Default off: a new install never admits browsing.
+    const unset = await admission();
+    expect(unset.status).toBe(404);
+    expect(await unset.json()).toEqual(refused);
+    setting = true;
     const enabled = await admission();
     expect(enabled.status).toBe(200);
     expect(await enabled.json()).toEqual({
       success: true,
       data: { enabled: true },
     });
-    await registry.setEnabled('desktop-nearby', false);
+    setting = false;
     expect((await admission()).status).toBe(404);
-    await registry.setEnabled('desktop-nearby', true);
-    writeFileSync(
-      join(directories.at(-1)!, 'config', 'feature-previews.json'),
-      '{broken',
+    setting = new Error('unreadable app.json');
+    expect((await admission()).status).toBe(404);
+    // A composition that reads no setting refuses too.
+    expect(
+      (
+        await createFeaturePreviewRoutes(registry, logger).request(
+          '/desktop-nearby/admission',
+        )
+      ).status,
+    ).toBe(404);
+    // The retired preview is no longer a switch.
+    await expect(registry.setEnabled('desktop-nearby', true)).rejects.toThrow(
+      'is not currently offered',
     );
-    expect((await admission()).status).toBe(404);
   });
 
   test('a client from before Guided engine setup graduated still finds its preview on, and cannot change it', async () => {
@@ -256,6 +274,58 @@ describe('feature preview routes', () => {
     ]);
   });
 
+  test('previews retired on 2026-12-21 read as on for older clients, cannot be changed, and Browser and Device entries appear only on a personal host', async () => {
+    const registry = registryWithConsumer();
+    const read = async (personalHost: boolean) =>
+      (
+        (await (
+          await createFeaturePreviewRoutes(registry, logger, {
+            personalHost,
+          }).request('/')
+        ).json()) as {
+          data: { id: string; enabled: boolean; graduated?: boolean }[];
+        }
+      ).data;
+    const everywhere = [
+      'draft-references',
+      'adaptive-skill-questions',
+      'global-find',
+      'conversation-mcp',
+      'apps-library',
+      'hidden-warnings',
+      'attention-snooze',
+      'conversation-resolution',
+      'appearance-studio',
+    ];
+    const personal = [
+      'browser-experience',
+      'browser-artifacts',
+      'device-developer-loop',
+      'device-lab',
+      'context-cache-inspector',
+      'context-compaction',
+    ];
+    const hosted = await read(false);
+    for (const id of everywhere)
+      expect(hosted).toContainEqual(
+        expect.objectContaining({ id, enabled: true, graduated: true }),
+      );
+    for (const id of personal)
+      expect(hosted.some((entry) => entry.id === id)).toBe(false);
+    const own = await read(true);
+    for (const id of [...everywhere, ...personal]) {
+      expect(own).toContainEqual(
+        expect.objectContaining({ id, enabled: true, graduated: true }),
+      );
+      await expect(registry.setEnabled(id, false)).rejects.toThrow(
+        'is not currently offered',
+      );
+    }
+    const offered = registry.list().map((preview) => preview.id);
+    for (const id of [...everywhere, ...personal])
+      expect(offered).not.toContain(id);
+  });
+
   test('serializes the bound catalog and persists a server-side toggle', async () => {
     const registry = registryWithConsumer();
     const app = createFeaturePreviewRoutes(registry, logger);
@@ -319,7 +389,11 @@ describe('feature preview routes', () => {
       success: true,
       data: expect.arrayContaining([
         expect.objectContaining({ id: 'real-consumer', enabled: false }),
-        expect.objectContaining({ id: 'hidden-warnings', enabled: false }),
+        expect.objectContaining({
+          id: 'hidden-warnings',
+          enabled: true,
+          graduated: true,
+        }),
       ]),
     });
     expect(catalog).not.toMatchObject({

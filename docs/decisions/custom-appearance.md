@@ -377,12 +377,13 @@ Upgrades leave the file absent. The personal store uses River valley at
 write lock. A saved null or a document without a background keeps the
 workspace plain. If the marker is unavailable the default stays plain.
 
-A person can save a background with a standard or custom theme. The
-off-by-default `appearance-studio` preview adds style controls, saved themes
-and portable files. It gates adding or changing panel opacity, radius or
-font size, visual proposals and their acceptance, and library operations.
-The store checks those writes under the mutation lock. Disabling the
-preview preserves the accepted look. A person can keep or remove existing
+A person can save a background with a standard or custom theme. Appearance
+studio adds style controls, saved themes and portable files: panel opacity,
+radius and font size, visual proposals and their acceptance, and library
+operations. It graduated from the `appearance-studio` Feature Preview on
+December 21, 2026. The store checks those writes under the mutation lock.
+On a Station from before then, disabling the preview preserves the accepted
+look. A person can keep or remove existing
 style values while switching backgrounds.
 
 The optional `visual.landscape` stores strength from 0.05 to 1. It excludes

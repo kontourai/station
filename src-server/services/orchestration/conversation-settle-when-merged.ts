@@ -14,9 +14,9 @@
  *   was linked, nor one whose record was dropped and made again, settles a
  *   chat later.
  * - The preview's value at the evaluation decides. The poller notes a merge
- *   whatever the previews say. `evaluate` runs once, at the end of the poll
- *   that first stored the merge, after its deliveries, and reads the two
- *   previews once. With one off the list is dropped and nothing is kept, so
+ *   whatever the preview says. `evaluate` runs once, at the end of the poll
+ *   that first stored the merge, after its deliveries, and reads the
+ *   preview once. With it off the list is dropped and nothing is kept, so
  *   that merge is never acted on later, also not after the preview is
  *   turned on. A preview switched between the stored merge and this read
  *   counts as what it is at this read.
@@ -34,7 +34,8 @@
  * - No read, timer or record of its own. It reads what the poller stored
  *   and writes the settled record, once per chat.
  * - Only the Station operator's own chats, on a self-hosted Station, while
- *   both previews are on.
+ *   the Settle when merged preview is on. Open and Settled inbox graduated
+ *   on 2026-12-21.
  *
  * A Station that stops, or a poll that fails, between the poller's write and
  * this decision loses that settle: the chat stays open.
@@ -44,9 +45,8 @@ import type { FeaturePreviewRegistry } from '../feature-previews/feature-preview
 import type { ConversationWorkStateStore } from './conversation-work-state-store.js';
 
 /**
- * Whether Settle when merged and Open and Settled inbox are both on, from
- * one read of the preview file: both answers come from the same snapshot.
- * A preview that is not registered (Settle when merged on a hosted Station)
+ * Whether Settle when merged is on, from one read of the preview file. A
+ * preview that is not registered (Settle when merged on a hosted Station)
  * is off. Throws when the file cannot be read.
  */
 export function settleWhenMergedPreviewsOn(
@@ -58,12 +58,12 @@ export function settleWhenMergedPreviewsOn(
       .filter((preview) => preview.enabled)
       .map((preview) => preview.id),
   );
-  return on.has('settle-when-done') && on.has('conversation-resolution');
+  return on.has('settle-when-done');
 }
 
 interface SettleWhenMergedPorts {
   /**
-   * Both previews on, on a self-hosted Station
+   * Settle when merged on, on a self-hosted Station
    * (`settleWhenMergedPreviewsOn`): one read of the preview file. Called
    * once per `evaluate`, and never when there is nothing to evaluate.
    */

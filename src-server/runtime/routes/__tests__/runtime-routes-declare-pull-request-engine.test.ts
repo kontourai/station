@@ -1172,7 +1172,6 @@ describe('an external engine declares a pull request: the Task shows it, a merge
       agent: 'codex',
       ...(options.owner ? { owner: options.owner } : {}),
     });
-    await e.featurePreviews.setEnabled('conversation-resolution', true);
     await e.featurePreviews.setEnabled('pull-request-agent-feedback', true);
     if (options.settlePreview !== false)
       await e.featurePreviews.setEnabled('settle-when-done', true);
@@ -1282,20 +1281,5 @@ describe('an external engine declares a pull request: the Task shows it, a merge
     expect(existsSync(join(e.homeDir, 'conversation-work-state.json'))).toBe(
       false,
     );
-  });
-
-  test('with Open and Settled inbox off nothing settles and the read is refused as before', async () => {
-    const e = await linkedChat();
-    await e.tick(2);
-    await e.featurePreviews.setEnabled('conversation-resolution', false);
-    e.states['kontourai/station#7'] = 'MERGED';
-    e.states['kontourai/station#8'] = 'MERGED';
-    await e.tick(2);
-    expect(existsSync(join(e.homeDir, 'conversation-work-state.json'))).toBe(
-      false,
-    );
-    const read = await e.asOperator('GET', '/api/conversations/work-state');
-    expect(read.status).toBe(404);
-    expect(read.json.code).toBe('feature_preview_disabled');
   });
 });

@@ -147,28 +147,10 @@ export class FeaturePreviewRegistry {
         'Send from the chat dock and keep a fresh draft open with the same setup.',
     });
     this.rememberConsumer({
-      id: 'draft-references',
-      label: 'Draft references',
-      description:
-        'Add Task context, visual replies and Browser notes to drafts. Save selected references to Task memory.',
-    });
-    this.rememberConsumer({
-      id: 'adaptive-skill-questions',
-      label: 'Adaptive skill questions',
-      description:
-        'Answer one visual skill question at a time and review grouped answers before sending.',
-    });
-    this.rememberConsumer({
       id: 'task-capabilities',
       label: 'Task capabilities',
       description:
         'Inspect Project tool setup and follow Task work to its artifacts and receipts.',
-    });
-    this.rememberConsumer({
-      id: 'global-find',
-      label: 'Global find',
-      description:
-        'Search Tasks, messages and commands together from the header or a Project.',
     });
     this.rememberConsumer({
       id: 'station-voice',
@@ -194,12 +176,6 @@ export class FeaturePreviewRegistry {
       description:
         'Review a Task’s audience, see room members, inspect Agents and invite a team without starting work.',
     });
-    this.rememberConsumer({
-      id: 'conversation-mcp',
-      label: 'Station in other apps',
-      description:
-        'Connect local MCP apps to chats. Apps with control can start work and spend provider credits.',
-    });
     this.stationFleet = this.bind({
       id: 'station-fleet-dashboard',
       label: 'Station Fleet',
@@ -223,12 +199,6 @@ export class FeaturePreviewRegistry {
       label: 'Pull request workspace',
       description:
         'Review pull requests beside the list, inspect checks, and link pull requests opened from a chat.',
-    });
-    this.rememberConsumer({
-      id: 'apps-library',
-      label: 'Apps library',
-      description:
-        'Browse, search and personalize your Boards in an app launcher.',
     });
     this.rememberConsumer({
       id: 'native-attention-badge',

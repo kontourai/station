@@ -5,7 +5,6 @@ import { afterEach, expect, test } from 'vitest';
 import { AuthorityPersistenceContext } from '../../../contexts/AuthorityPersistenceContext';
 import { HiddenWarnings } from '../../../views/settings/HiddenWarnings';
 import { HideableHeldReadNote } from '../HideableHeldReadNote';
-import { HiddenWarningsPreviewContext } from '../hidden-warnings';
 
 afterEach(() => {
   cleanup();
@@ -16,22 +15,20 @@ test('a held-read warning returns for a different failure and clears after recov
   const label = 'List could not be refreshed';
   const id = 'held-list';
   const ui = (reason: string, failed = true) => (
-    <HiddenWarningsPreviewContext.Provider value={true}>
-      <AuthorityPersistenceContext.Provider
-        value={{
-          status: 'verified',
-          namespace: 'held-read-test',
-          observation: null,
-        }}
-      >
-        <HideableHeldReadNote
-          since={1000}
-          failed={failed}
-          warning={{ id, label, facts: [reason] }}
-        />
-        <HiddenWarnings />
-      </AuthorityPersistenceContext.Provider>
-    </HiddenWarningsPreviewContext.Provider>
+    <AuthorityPersistenceContext.Provider
+      value={{
+        status: 'verified',
+        namespace: 'held-read-test',
+        observation: null,
+      }}
+    >
+      <HideableHeldReadNote
+        since={1000}
+        failed={failed}
+        warning={{ id, label, facts: [reason] }}
+      />
+      <HiddenWarnings />
+    </AuthorityPersistenceContext.Provider>
   );
   const { rerender } = render(ui('Could not reach Station'));
   const hide = { name: 'Hide until it changes' };

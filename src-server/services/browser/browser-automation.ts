@@ -1828,14 +1828,10 @@ export class BrowserAutomation {
     limit = 100,
   ) {
     if (!this.deps.networkPreviewEnabled?.())
-      return {
-        ok: false as const,
-        code: 'feature_preview_disabled' as const,
-        message: 'Enable Browser artifacts in Feature previews.',
-        previewId: 'browser-artifacts',
-        settingsPath:
-          '/settings?view=feature-previews&highlight=feature-previews',
-      };
+      return refuse(
+        'not-permitted',
+        'Browser network diagnostics are not available here.',
+      );
     if (!this.deps.settings.evaluateAllowed(authority.projectId)) {
       const owned = this.select(authority, browserSessionId);
       return 'ok' in owned
@@ -1866,7 +1862,7 @@ export class BrowserAutomation {
       if (!this.deps.networkPreviewEnabled?.())
         return refuse(
           'not-permitted',
-          'Browser artifacts preview is disabled.',
+          'Browser network diagnostics are not available here.',
         );
       if (!this.deps.settings.evaluateAllowed(authority.projectId))
         return refuse('not-permitted', EVALUATE_NOT_PERMITTED, {

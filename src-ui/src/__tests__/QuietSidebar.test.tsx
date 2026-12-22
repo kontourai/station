@@ -474,7 +474,6 @@ describe('the quiet sidebar', () => {
 
   test('the collapsed rail keeps Home, Automations, project initials, app icons, Discover, Customize with its dot and Settings', async () => {
     deviceSettingsStore.set('projectSidebarCollapsed', true);
-    state.previews = [{ id: 'apps-library', enabled: true }];
     state.engines = [
       engine('codex', 'Codex', {
         status: 'error',
@@ -558,8 +557,7 @@ describe('the quiet sidebar', () => {
     trigger.remove();
   });
 
-  test('the Apps library preview, while it exists, adds its launcher above the apps and leaves Discover where it is', async () => {
-    state.previews = [{ id: 'apps-library', enabled: true }];
+  test('the Your apps launcher sits above the apps and leaves Discover where it is', async () => {
     state.boards = [{ id: 'b1', slug: 'daily-brief', name: 'Daily brief' }];
     renderSidebar();
     const browse = await screen.findByRole('button', { name: 'Your apps' });
@@ -574,14 +572,7 @@ describe('the quiet sidebar', () => {
     ).toBeTruthy();
   });
 
-  test('without the Apps library preview there is no launcher, only Discover', async () => {
-    renderSidebar();
-    await screen.findByRole('button', { name: 'Discover' });
-    expect(screen.queryByRole('button', { name: 'Your apps' })).toBeNull();
-  });
-
   test('closing Apps after New Board returns focus to the Your apps launcher', async () => {
-    state.previews = [{ id: 'apps-library', enabled: true }];
     renderSidebar();
     const browse = await screen.findByRole('button', { name: 'Your apps' });
     (await settingsRow()).focus();

@@ -216,8 +216,8 @@ owner's private POSIX file adapter; hosted and Windows hosts do not offer it.
 
 ## Compact without rewriting history
 
-The context-compaction preview offers a manual action and `/compact` only when
-Station owns that operation. Declared native and ACP commands take precedence.
+Station offers a manual compaction action and `/compact` only when it owns
+that operation. Declared native and ACP commands take precedence.
 Engine-owned compaction stays attributed to its engine.
 
 For a Task-bound conversation, **Refresh Task context** reads the current bounded
@@ -240,7 +240,8 @@ billing totals cannot supply that evidence. Unsupported or unknown combinations
 stay unavailable. Safe-turn admission, coalescing and retained backoff prevent
 repeated summary attempts on the turn's critical path.
 
-Turning the preview off holds a request that has not started generating a
+On a Station released before December 21, 2026, turning the Context
+compaction preview off holds a request that has not started generating a
 summary and refuses a policy change still in progress. A boundary already
 reserved still applies at the next cold start.
 
@@ -254,17 +255,16 @@ reuse cached input.
 
 ### Fold completed tool work
 
-Enable **Tool folding** in **Settings → Advanced → Feature previews** to
-shorten Station Agent prompts on VoltAgent. On a later turn, a completed client
+Tool folding shortens Station Agent prompts on VoltAgent. On a later turn, a completed client
 tool call and its result become a one-line status summary. Authored messages,
 assistant replies, and the full transcript stay intact. Active tool exchanges
 still reach the model in full. Folding makes no model call and works alongside
-summary compaction. Changing the switch affects the next turn.
+summary compaction.
 
 ### Inspect context and cache
 
-Enable **Context and cache inspector** on a personal Station and open the
-Usage tab from the context meter in a Station Agent chat. **Context and cache**
+On a personal Station, open the Usage tab from the context meter in a
+Station Agent chat. **Context and cache**
 refreshes while Usage is open and shows the latest observed model step for the current turn. The token
 breakdown estimates prompt parts independently of the provider's token count.
 Delegated work counts delegation tool content included in the prompt. The

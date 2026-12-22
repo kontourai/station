@@ -474,7 +474,7 @@ export const STATION_CONTROL_TOOL_POLICY = {
     personOnly: 'never',
     routes: [post('/api/conversations/:id/agent-title')],
   },
-  // The person's own Open and Settled inbox: the same route and preview the
+  // The person's own Open and Settled inbox: the same route the
   // inbox row uses, recorded for the person this session acts for.
   settle_conversation: {
     assurance: 'any',

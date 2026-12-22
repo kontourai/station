@@ -36,7 +36,6 @@ function setup(defaultTools: boolean) {
         ),
       isOwnerDevice: () => false,
       current: () => true,
-      preview: { select: (branches) => branches.enabled() },
       ...(defaultTools
         ? {
             defaultToolsCaller: () => CALLER,

@@ -417,10 +417,10 @@ storage. Retry constructs a fresh Orchestration reader; old wrappers and old
 async authorizers remain stopped and cannot borrow its worker. No broad provider
 shutdown or source replacement is inferred from a failed search cleanup.
 
-**Exact-message inspector (#1436).** The Global find preview combines local work results with
+**Exact-message inspector (#1436).** Global find combines local work results with
 the shell’s command registry. Connected message search remains an explicit
-choice. With the preview off, the command palette offers local Workspace
-search as a separate mode. A lazy read-only inspector consumes
+choice. The chat picker's message search still opens local Workspace search
+as a separate mode. A lazy read-only inspector consumes
 `POST /api/search/read-message` through the public SDK with captured authority.
 The same isolated transcript owner selects prompt/output text from the exact
 canonical event, bounded in SQL before JavaScript materialization. Search-index
@@ -1085,7 +1085,7 @@ generation (agent-capable requests read it only under `browserEvaluate`), and
 the registry's `captureScreenshot` serves the pane's screenshot, one capture
 in flight per session.
 
-The default-off Browser artifacts preview also binds `browser-network-log.ts`,
+Browser artifacts also bind `browser-network-log.ts`,
 which retains bounded, redacted request metadata in memory per generation.
 `browser-pick.ts` inspects a viewport point in an isolated world and captures
 an optional target PNG crop after checking page identity. The Browser pane's
@@ -1128,8 +1128,8 @@ view/input/control decisions; absent authority fails closed.
 **Agent feedback.** Device automation publishes accepted tap/swipe geometry in
 the producer's shown-pixel input space, including rotation, and publishes
 non-spatial keyboard/app activity without input text, URLs or app identifiers.
-Both require the Browser experience preview and the current surface/control
-fence. The hub retains at most twelve events per kind of feedback. The existing
+Both require a personal host (Browser experience, formerly a Feature Preview)
+and the current surface/control fence. The hub retains at most twelve events per kind of feedback. The existing
 frames route negotiates `agentActions=2` for activity plus geometry; version 1
 keeps its old geometry-only payload. A viewer falls back to version 1 only when
 the host returns HTTP 400 with `invalid-request` and either names
@@ -1443,7 +1443,7 @@ content in docked Boards and promoted Project Layouts. Legacy Layout tabs are
 retained. Live sections read scoped Task, attention, recent-work and Project
 queries; the Board persists configuration rather than copies of their records.
 
-The preview-gated [Apps library](../../../src-ui/src/views/apps/AppsLibrary.tsx)
+The [Apps library](../../../src-ui/src/views/apps/AppsLibrary.tsx)
 is a discovery and metadata surface over the existing personal-layout queries
 and mutations. The sidebar owns its entry and canonical Board navigation;
 [details editing](../../../src-ui/src/views/apps/AppDetailsDialog.tsx) sends only

@@ -78,7 +78,7 @@ async function installShell(
   await mockChatShell(page);
   await installMockOrchestrationSse(page);
   const reads = new Map<string, unknown>([
-    ['/api/feature-previews', [{ id: 'browser-experience', enabled: true }]],
+    ['/api/feature-previews', []],
     [
       '/api/browser/projects/default/access',
       {

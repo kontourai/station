@@ -136,7 +136,6 @@ test('the actual compaction route confirms only fresh launchable capacity for th
     sessionTaskAccess: async () => ({ kind: 'no-task' }),
   })!;
   cleanups.push(() => runtime.close());
-  await previews.setEnabled('context-compaction', true);
   const measured: ModelGenerationObservation = {
     source: 'voltagent-step',
     invocation: {
@@ -181,9 +180,9 @@ test('the actual compaction route confirms only fresh launchable capacity for th
   listLaunchableModelInventory.mockClear();
   const disabled = await inspect();
   expect(disabled.status).toBe(404);
-  expect(await disabled.json()).toMatchObject({
-    code: 'feature_preview_disabled',
-    previewId: 'context-cache-inspector',
+  expect(await disabled.json()).toEqual({
+    success: false,
+    error: 'The context inspector is not available here.',
   });
   expect(listLaunchableModelInventory).not.toHaveBeenCalled();
   inspector = true;
@@ -431,7 +430,6 @@ test.each([false, true])(
         }) as never,
     })!;
     cleanups.push(() => runtime.close());
-    await previews.setEnabled('context-compaction', true);
     const placement = store.sessionTurnBoundaryAuthority().claim(session, now);
     expect(placement.kind).toBe('owner');
     const held = await app.request(

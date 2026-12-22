@@ -47,7 +47,7 @@ remains separate from these availability states.
 | Clipboard images (`clipboard-image`) | unsupported (the room composer uses `navigator.clipboard.read()` on a touch browser) | enabled on mobile; unsupported on desktop | `station-media-intake` reads the system clipboard for the room composer’s **Paste image** action. Reply and start composers use Attach or textarea paste events. |
 | Pairing deep link | unsupported | enabled | Release schemes are `station-stable` and `station-nightly`; isolated development configuration uses a generated `station-dev-<suffix>` scheme. The pairing route accepts only `pair?linkVersion=1&clientChannel=<channel>&payload=station-pairing:v1:...`, opens Join for explicit confirmation, and never navigates or fetches a supplied URL. |
 | Native relay link delivery | unsupported | iOS source path; other targets unsupported | Separate `station-relay-<channel>` associations deliver public routing metadata and an opaque pending handle. Build enablement and compilation do not qualify installed cold/warm delivery. |
-| Nearby Station discovery | unsupported | iOS and Android 14+; Windows and macOS desktop behind `desktop-nearby` Feature Preview | Fixed `_station._tcp.local.` DNS-SD browsing returns untrusted private host/port hints. Earlier Android versions and Linux desktop retain QR/manual entry. Bounded foreground scans require the existing access review; compilation and physical behavior require separate verification. |
+| Nearby Station discovery | unsupported | iOS and Android 14+; Windows and macOS desktop behind the default-off `desktopNearbyDiscovery` setting | Fixed `_station._tcp.local.` DNS-SD browsing returns untrusted private host/port hints. Earlier Android versions and Linux desktop retain QR/manual entry. Bounded foreground scans require the existing access review; compilation and physical behavior require separate verification. |
 | Fold geometry | CSS Viewport Segments where the engine has them | iOS 27.1+ (`station-fold`); Android and desktop use the web path | Read-only hinge geometry and posture for foldable displays. Safari 27.1 gates viewport segments and posture behind experimental flags. The iOS shell reads the hinge directly. See [Fold geometry](#fold-geometry). |
 | Compile-target report | unsupported | enabled | Rust reports target and Station-enabled state. |
 | Haptics | unsupported | enabled on mobile compile targets; unsupported on desktop | Official `tauri-plugin-haptics` (#178). Selection/impact/notification kinds only; preference `hapticsEnabled` (default on). |
@@ -222,7 +222,8 @@ appearing, or the iOS edit menu; those need device evidence.
 The [native adapter](../../src-ui/src/platform/native/connectionDiscovery.ts)
 registers only after the trusted platform profile establishes a mobile, Windows
 or macOS Tauri host. Desktop independently checks the selected authorized controller's
-default-off `desktop-nearby` preview before preparing or browsing; the entry
+default-off `desktopNearbyDiscovery` setting (formerly the `desktop-nearby`
+preview) before preparing or browsing; the entry
 point is offered only after a visibility check (native `prepare`, which opens no
 sockets) admits it when the hosting surface opens or the selected Station changes. Its shared
 Windows/macOS [native browser](../../src-desktop/plugins/station-discovery/src/desktop.rs)

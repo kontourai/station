@@ -358,12 +358,11 @@ conversations. Check `hasMore` even on an empty filtered page and pass
 `source: "runtime"` and `source: "store"`, then deduplicate by conversation ID.
 Keep the same Agent, source and inbox filter on each page. The default
 listing returns a single compatibility page. Device-local snoozes and filters
-do not affect this result. Filtering requires the **Open and Settled inbox** preview.
+do not affect this result.
 
 `settle_conversation` takes a `conversationId` and `settled` (`true` settles,
 `false` reopens) and writes the Session owner's own inbox record through the
-person's route, so it needs the **Open and Settled inbox** preview (refused with
-`feature_preview_disabled` otherwise) and a conversation the owner can read
+person's route, so it needs a conversation the owner can read
 (another person's reads as not found). An agent settles only when the person
 asks. The person's next message, a question, a failure or a stop reopens it.
 A conversation that is waiting on the person's answer or approval is refused

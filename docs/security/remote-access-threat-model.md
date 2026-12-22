@@ -81,7 +81,8 @@ not scan subnets. Native iOS and Android 14+ use the
 system service browser, with bounded foreground scans and cancellation.
 Windows and macOS desktop use the native DNS-SD provider only after the selected, already-authorized
 Station admits preparation and browsing under the separate, default-off
-`desktop-nearby` Feature Preview. Admission checks that controller's exact origin;
+`desktopNearbyDiscovery` setting (formerly the `desktop-nearby` Feature
+Preview). Admission checks that controller's exact origin;
 an advertisement never supplies credential authority. Disabling or unavailable
 admission starts no scan, while QR and address entry remain available. The
 foreground browse and shutdown are bounded; unconfirmed shutdown blocks another
@@ -919,7 +920,7 @@ attachment includes a screenshot and app logs, so Task readers can see those
 contents. A lost response after installation or Task publication may leave the
 effect unconfirmed; the caller must inspect the device or Task before retrying.
 
-The default-off Browser artifacts preview admits element picking only from a
+Browser artifacts admit element picking only from a
 current person with Browser view authority. Requests that may originate from
 an Agent are refused, even when page evaluation is enabled. A pick can expose
 element attributes and computed styles beyond visible pixels, so sharing its

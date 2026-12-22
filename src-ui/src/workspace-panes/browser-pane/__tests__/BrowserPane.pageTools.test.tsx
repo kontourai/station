@@ -28,16 +28,10 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { LiveSurfaceControlState } from '../../../live-surface/LiveSurfaceCanvas';
 
 const artifactFixture = vi.hoisted(() => ({
-  enabled: false,
-  experience: false,
   attach: vi.fn(async (_files: File[]) => {}),
 }));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () =>
-    new Set([
-      ...(artifactFixture.enabled ? ['browser-artifacts'] : []),
-      ...(artifactFixture.experience ? ['browser-experience'] : []),
-    ]),
+  useSurfaceVisibilityFlags: () => new Set(),
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
@@ -194,14 +188,10 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   controlHolder.state = null;
-  artifactFixture.enabled = false;
-  artifactFixture.experience = false;
   artifactFixture.attach.mockClear();
 });
 
 test('artifact and experience controls are available together', async () => {
-  artifactFixture.enabled = true;
-  artifactFixture.experience = true;
   renderPane({
     'GET /api/browser/projects/alpha/access': ok({
       projectId: 'p-alpha',
@@ -515,7 +505,6 @@ describe('the console drawer', () => {
 
 describe('screenshots', () => {
   test('the menu starts a recording and the recording bar stops it', async () => {
-    artifactFixture.enabled = true;
     controlHolder.state = control();
     let state: 'recording' | 'encoding' = 'recording';
     const path = `/api/browser/sessions/${SESSION}/recordings`;
@@ -544,7 +533,6 @@ describe('screenshots', () => {
     expect(await screen.findByText('Finishing recording…')).toBeTruthy();
   });
   test('marks screenshot page provenance as untrusted in the attachment metadata', async () => {
-    artifactFixture.enabled = true;
     controlHolder.state = control();
     Object.assign(URL, {
       createObjectURL: vi.fn(() => 'blob:shot'),
@@ -579,7 +567,6 @@ describe('screenshots', () => {
     });
   });
   test('refuses attaching a screenshot after its browser generation changes', async () => {
-    artifactFixture.enabled = true;
     controlHolder.state = control();
     let generation = 1;
     Object.assign(URL, {
@@ -747,6 +734,7 @@ describe('the toolbar', () => {
       'Viewport: Desktop',
       'Rotate viewport',
       'Console',
+      'Network',
       'Reload without cache',
       'Stop loading',
       'Sessions',

@@ -1496,16 +1496,10 @@ test.each(['operator', 'read-only', 'unknown', 'other-station'] as const)(
   },
 );
 
-test.each([
-  { inline: false, experience: false },
-  { inline: false, experience: true },
-  { inline: true, experience: false },
-  { inline: true, experience: true },
-])(
-  'the transcript passes the live inline ($inline) and Browser experience ($experience) switches to its browser activity',
-  async ({ inline, experience }) => {
+test.each([false, true])(
+  'the transcript passes the live inline (%s) switch to its browser activity, which always offers Browser experience',
+  async (inline) => {
     if (inline) flags.add('inline-browser-activity');
-    if (experience) flags.add('browser-experience');
     vi.stubGlobal(
       'fetch',
       vi.fn<typeof fetch>(async (input) =>
@@ -1519,7 +1513,7 @@ test.each([
       defaultOptions: { queries: { retry: false } },
     });
     clients.push(client);
-    const tree = () => (
+    render(
       <QueryClientProvider client={client}>
         <PreviewProvider>
           <Harness
@@ -1531,22 +1525,13 @@ test.each([
             }}
           />
         </PreviewProvider>
-      </QueryClientProvider>
+      </QueryClientProvider>,
     );
-    const view = render(tree());
     await waitFor(() =>
       expect(browserActivity.props.at(-1)).toEqual({
         enabled: inline,
-        experienceEnabled: experience,
+        experienceEnabled: true,
       }),
     );
-    // Switching Browser experience while the chat is open reaches the owner.
-    if (experience) flags.delete('browser-experience');
-    else flags.add('browser-experience');
-    view.rerender(tree());
-    expect(browserActivity.props.at(-1)).toEqual({
-      enabled: inline,
-      experienceEnabled: !experience,
-    });
   },
 );

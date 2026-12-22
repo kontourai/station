@@ -38,6 +38,11 @@ vi.mock('../../../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 vi.mock('../../../hooks/useActiveStationName', () => ({
   useActiveStationName: () => undefined,
 }));
+vi.mock('../../../hooks/useGraduatedFeature', () => ({
+  // An older Station lists the preview; `false` is its saved off choice.
+  useGraduatedFeature: (id: string) =>
+    id !== 'conversation-resolution' || host.settlementEnabled,
+}));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () =>
     new Set(host.settlementEnabled ? ['conversation-resolution'] : []),

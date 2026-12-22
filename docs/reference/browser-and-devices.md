@@ -456,8 +456,7 @@ internal principal, an Agent-tool marker, a delegation device) reads it only
 where the Project allows **Let agents run JavaScript in this Project's pages**;
 otherwise it is refused `403`. Agents have no console tool.
 
-With the **Browser artifacts** Feature Preview enabled, the **Network**
-drawer shows requests for the current browser generation, starting when the
+The **Network** drawer shows requests for the current browser generation, starting when the
 drawer or agent tool first reads it. Filter it to failed requests or XHR and
 Fetch requests. Station keeps at most 500 entries
 in memory and discards them when capture stops. It records request method,
@@ -497,7 +496,7 @@ and, where the viewer's clipboard accepts PNGs, **Copy image**. With Browser
 artifacts enabled, **Attach to chat** adds it and its provenance through the same
 intake path.
 
-With **Browser artifacts** enabled, **Capture → Record** starts a
+**Capture → Record** starts a
 silent Browser clip. The indicator stays visible while capturing; **Stop
 recording** finishes it, and **Save clip** downloads a WebM. Capture also stops
 at 30 seconds, 300 frames or 64 MiB of raw JPEGs and encodes the frames captured so far. A first frame over the byte limit is refused. The encoded
@@ -626,9 +625,10 @@ handoff, annotations/recordings, document preview and connection admission remai
 separate acceptance work under #90. The epic must remain open until its remaining
 behavior and platform receipts exist.
 
-### Browser experience preview
+### Browser experience
 
-The preview also enables Device commands and visible agent action feedback.
+Browser experience (formerly a Feature Preview) also offers Device commands and
+visible agent action feedback on a personal host.
 Accepted taps and swipes use the same shown-pixel viewport as device input,
 including rotation. Keyboard and app actions use brief status messages with no
 typed text, key values, app IDs or URLs. Neither an accepted input packet nor a
@@ -637,12 +637,11 @@ status messages expire after 2.5 seconds and do not replay after reconnection.
 The frame query `agentActions=2` requests both bounded streams (twelve events
 each). Version 1 remains geometry-only for older viewers. New viewers fall back
 to version 1 on a typed refusal of the newer action query; other failures keep
-their normal denied, unavailable or reconnecting behavior. Turning the preview
-off suppresses both streams. Reduced motion disables the tap animation.
+their normal denied, unavailable or reconnecting behavior. Reduced motion disables the tap animation.
 
-Enable **Browser experience** in Feature Previews to try per-tab zoom, page appearance, the Float over chat button, Browser shortcuts, and the agent action overlay. Appearance uses the same browser emulation operation as the agent color-scheme tool. The driver chip opens recent session actions. Screenshot to chat is a separate action that attaches to the active chat for the same Project. Mod+Shift+S opens the screenshot view, including with the preview off or focus in the live page. See [keyboard shortcuts](../guides/keyboard-shortcuts.md#browser-shortcuts). Find in page is not currently supported on the streamed host.
+Browser experience offers per-tab zoom, page appearance, the Float over chat button, Browser shortcuts, and the agent action overlay. A Station released before December 21, 2026 offers them only while its **Browser experience** Feature Preview is on. Appearance uses the same browser emulation operation as the agent color-scheme tool. The driver chip opens recent session actions. Screenshot to chat is a separate action that attaches to the active chat for the same Project. Mod+Shift+S opens the screenshot view, including with focus in the live page. See [keyboard shortcuts](../guides/keyboard-shortcuts.md#browser-shortcuts). Find in page is not currently supported on the streamed host.
 
-A current device paired by the operator can view Browser sessions and agent reveals within its granted scope. With Browser artifacts enabled, viewing includes element picking, which reads attributes and selected computed styles; Station redacts the attribute excerpt. It also includes bounded, redacted network metadata without request or response headers or bodies. The Browser access response identifies this standing as `operator-device`, separately from `operator` and `project-admin`. Viewing does not grant drive authority; an operator or Project administrator must have the separate authority and scope needed to control a session. A stale credential or missing Project standing is reported in the pane.
+A current device paired by the operator can view Browser sessions and agent reveals within its granted scope. Viewing includes element picking, which reads attributes and selected computed styles; Station redacts the attribute excerpt. It also includes bounded, redacted network metadata without request or response headers or bodies. The Browser access response identifies this standing as `operator-device`, separately from `operator` and `project-admin`. Viewing does not grant drive authority; an operator or Project administrator must have the separate authority and scope needed to control a session. A stale credential or missing Project standing is reported in the pane.
 
 ## Devices
 
@@ -658,7 +657,7 @@ This guide describes current code, replacing the earlier capture-only slice of
 remote-host and release qualification require their own receipts. A visible
 screen alone does not identify the foreground application or its build.
 
-### Device lab preview
+### Device lab
 
 [Reserve a fresh device](../guides/mobile-device-workspace.md#reserve-a-fresh-device)
 from the local Device pane on a personal Station. Each pool or account
@@ -898,8 +897,7 @@ and cannot be supplied in tool arguments. See the
 When device tools return `agent-access-disabled`, they point to
 `request_device_agent_access` and the Settings link for Device setup (that
 row shows only with **Developer tools** turned on). On
-personal hosts with the **Device access requests in chat** preview enabled,
-a bound Session can use that tool to create an operator decision in its
+personal hosts, a bound Session can use that tool to create an operator decision in its
 chat. Approval enables access and starts installing the displayed
 `agent-device` version from npm. Use the proposal ID to check for
 `approved`, `declined`, or `expired`. An approved proposal can also carry
@@ -1002,7 +1000,7 @@ device idle timeout to a Browser pane.
 
 ### Install and inspect an app
 
-With **Device developer loop** enabled, **⋯ → Apps** accepts an iOS
+**⋯ → Apps** accepts an iOS
 simulator `.app` under the Project workspace, a ZIP containing one `.app`, or
 an Android APK upload or Project-relative path. The workspace root and each
 path component must be free of symlinks; use the canonical Project path (on
@@ -1038,7 +1036,7 @@ selected app's bounded log sample, screenshot, device identity, available instal
 receipt and session history. If the app has stopped, the bundle records that state instead of refusing the capture. Log samples pass through secret redaction, but the screenshot and logs may still contain private data.
 If publication cannot be confirmed, check the Task before retrying.
 
-With the preview on and a chat floater available, closing the Device tab or
+With a chat floater available, closing the Device tab or
 hiding its visible region requests a host-qualified float. Choosing **Close**
 in the Device menu explicitly dismisses the view.
 The floater still checks current access and session availability.
@@ -1077,7 +1075,7 @@ gate-evaluation verifier; missing or unverifiable evidence says **claimed**.
 The gate reference must name the same capture and commit. Thumbnail bytes come
 through the Task-authorized capture-content route.
 
-With **Device developer loop** and **Walkthroughs** enabled, use **Record to
+With **Walkthroughs** enabled, use **Record to
 Task** (**Capture → Record to Task**) in the Device pane to select a Task and start a clip.
 Stop it with the recording control; Station also stops at 30 seconds. The clip is saved in Task
 Review with the host and device and the app observed at the start. A rotated
@@ -1086,7 +1084,7 @@ the last image cached when recording began; that image may predate the clip.
 An agent with a Task-bound Session can
 use `device_record_to_task` with a duration of up to 30 seconds.
 
-With **Device developer loop** enabled, **⋯ → Logs** can sample logs for
+**⋯ → Logs** can sample logs for
 one running app ID. Start or pause the sample and filter the displayed output
 by text or level. iOS reads the last five seconds; Android reads up to the last
 1,000 logcat lines for the app PID. Station retains at most 1,000 lines and
@@ -1216,7 +1214,7 @@ authorization/recovery and usability evidence beyond fixture and synthesized-spe
 
 ### Record a Task clip
 
-With Device developer loop and Walkthroughs enabled, a person can record a
+With Walkthroughs enabled, a person can record a
 Device clip from the Device pane, and a Task-bound agent can use
 `device_record_to_task`. The clip records its host, device and app observed at
 the start. The agent holds the input lease through recording and publication;

@@ -1199,11 +1199,13 @@ disabled engine, and reports a failed handshake with a sanitized diagnostic.
 
 #### Local conversation server
 
-Enable **Station in other apps** under **Settings → Advanced → Feature previews**.
 Open **Station → Devices with access → Use Station in another app (MCP)**.
 The setup panel uses the connected loopback or HTTPS address
 and generates stdio arguments or a JSON configuration. Give each app its own
-connection name. The app must be able to launch a Station CLI with this preview.
+connection name. The app must be able to launch a Station CLI that includes
+this server. A Station released before December 21, 2026 lists **Station in
+other apps** as a Feature Preview; there, the server refuses calls while that
+preview is off.
 For example, for a Station listening on port 3242, run this once and approve
 the matching number in Station.
 
@@ -1779,8 +1781,9 @@ scope; a person's fork is not.
 
 `settle` and `reopen` are the inbox's **Mark done** and **Reopen**: they move
 a conversation between **Open** and **Settled** in your own inbox
-(`PUT /api/conversations/:id/work-state`, SDK `setConversationWorkState`) and
-need the **Open and Settled inbox** Feature Preview. Your next message, a
+(`PUT /api/conversations/:id/work-state`, SDK `setConversationWorkState`). A
+Station released before December 21, 2026 needs its **Open and Settled inbox**
+Feature Preview on. Your next message, a
 question, a failure or a stop reopens it on its own. Any conversation you can
 read can be settled, including one that no longer opens. A conversation that
 is waiting on your answer or approval is refused (`conversation_needs_you`)

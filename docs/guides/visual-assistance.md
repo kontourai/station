@@ -9,7 +9,7 @@ The model can differ from the Agent in your chat.
 
 On an interactive [Browser](browser-workspace.md) or
 [Device](mobile-device-workspace.md) view, choose **Ask → Share live view**.
-Browser also needs **Browser artifacts**. Keep clicking, scrolling or typing.
+Keep clicking, scrolling or typing.
 Try “What changed when I saved?” or “Where do I go next?”
 
 - Type and press the up arrow to send. For dictation, tap the microphone,

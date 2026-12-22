@@ -28,7 +28,6 @@ const fixture = vi.hoisted(() => ({
   stats: null as ConversationStatsResponse | null,
   models: [] as { id: string; name: string; type: string; config: object }[],
   savedHost: false,
-  compactionPreview: false,
 }));
 vi.mock('@kontourai/station-sdk', async (load) => ({
   ...(await load<typeof import('@kontourai/station-sdk')>()),
@@ -63,15 +62,13 @@ vi.mock('../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => scope,
 }));
 vi.mock('../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () =>
-    new Set(fixture.compactionPreview ? ['context-compaction'] : []),
+  useSurfaceVisibilityFlags: () => new Set(),
 }));
 
 beforeEach(() => {
   fixture.stats = null;
   fixture.models = [];
   fixture.savedHost = false;
-  fixture.compactionPreview = false;
 });
 afterEach(() => setClientCredentialResolver(undefined));
 
@@ -112,17 +109,15 @@ function serve(transport: (url: URL, method?: string) => Response) {
   return read;
 }
 
-test('context inspection honors the current execution, preview, host and replay boundaries', () => {
+test('context inspection honors the current execution, host and replay boundaries', () => {
   const chat = { orchestrationProvider: 'station-agent' };
   const relay = { routeKind: 'relay' } as const;
   const replay = { sourceThreadId: 'previous', tapeEventCount: 2 };
-  expect(canShowContextCache(false, chat)).toBe(false);
-  expect(canShowContextCache(true, chat, { provider: 'claude' })).toBe(false);
-  expect(canShowContextCache(true, chat, null, relay)).toBe(false);
-  expect(canShowContextCache(true, { ...chat, replay })).toBe(false);
+  expect(canShowContextCache(chat, { provider: 'claude' })).toBe(false);
+  expect(canShowContextCache(chat, null, relay)).toBe(false);
+  expect(canShowContextCache({ ...chat, replay })).toBe(false);
   expect(
     canShowContextCache(
-      true,
       {},
       { provider: 'station-agent' },
       { routeKind: 'host' },
@@ -163,7 +158,6 @@ test('Usage loads the memory breakdown for the selected chat and retries a faile
     apiBase: scope.apiBase,
     scope,
     poll: false,
-    cachePreview: true,
     chat: {
       id: 'chat',
       conversationId: 'chat/a',
@@ -300,97 +294,87 @@ test.each([false, true])(
   },
 );
 
-test.each([false, true])(
-  'pay-per-use groups context and gates compaction (preview = %s)',
-  async (enabled) => {
-    fixture.compactionPreview = enabled;
-    fixture.models = [
-      {
-        id: 'bedrock-work',
-        name: 'Amazon Bedrock · Work',
-        type: 'bedrock',
-        config: {},
+test('pay-per-use groups context and offers compaction', async () => {
+  fixture.models = [
+    {
+      id: 'bedrock-work',
+      name: 'Amazon Bedrock · Work',
+      type: 'bedrock',
+      config: {},
+    },
+  ];
+  fixture.stats = {
+    modelId: 'sonnet',
+    turns: 2,
+    toolCalls: 3,
+    inputTokens: 80,
+    outputTokens: 20,
+    totalTokens: 100,
+    contextWindowPercentage: 23,
+    systemPromptTokens: 35,
+    mcpServerTokens: 25,
+    userMessageTokens: 55,
+    assistantMessageTokens: 30,
+    contextFilesTokens: 5,
+    modelStats: {
+      sonnet: {
+        turns: 2,
+        toolCalls: 3,
+        inputTokens: 80,
+        outputTokens: 20,
+        totalTokens: 100,
       },
-    ];
-    fixture.stats = {
-      modelId: 'sonnet',
-      turns: 2,
-      toolCalls: 3,
-      inputTokens: 80,
-      outputTokens: 20,
-      totalTokens: 100,
-      contextWindowPercentage: 23,
-      systemPromptTokens: 35,
-      mcpServerTokens: 25,
-      userMessageTokens: 55,
-      assistantMessageTokens: 30,
-      contextFilesTokens: 5,
-      modelStats: {
-        sonnet: {
-          turns: 2,
-          toolCalls: 3,
-          inputTokens: 80,
-          outputTokens: 20,
-          totalTokens: 100,
-        },
+    },
+    estimatedCost: 0.96,
+    measurement: { source: 'station-memory' },
+  };
+  const read = serve((url, method) => {
+    expect(url.pathname).toBe(
+      '/api/orchestration/conversations/chat/compaction',
+    );
+    if (method === 'POST')
+      return Response.json(
+        { success: false, error: 'Provider diagnostic 1234' },
+        { status: 500 },
+      );
+    return Response.json({
+      success: true,
+      data: {
+        threshold: 80,
+        autoEnabled: true,
+        state: 'ready',
+        currentSessionId: 'child',
       },
-      estimatedCost: 0.96,
-      measurement: { source: 'station-memory' },
-    };
-    const read = serve((url, method) => {
-      expect(url.pathname).toBe(
-        '/api/orchestration/conversations/chat/compaction',
-      );
-      if (method === 'POST')
-        return Response.json(
-          { success: false, error: 'Provider diagnostic 1234' },
-          { status: 500 },
-        );
-      return Response.json({
-        success: true,
-        data: {
-          threshold: 80,
-          autoEnabled: true,
-          state: 'ready',
-          currentSessionId: 'child',
-        },
-      });
     });
-    mount({
-      account: { kind: 'model', id: 'bedrock-work' },
-      modelLabel: { id: 'sonnet', name: 'Claude Sonnet' },
-    });
-    expect(screen.getByText('23% full')).toBeTruthy();
-    expect(
-      screen
-        .getByRole('meter', { name: 'Instructions and tools' })
-        .getAttribute('value'),
-    ).toBe('60');
-    expect(screen.getByText('Amazon Bedrock · Work')).toBeTruthy();
-    expect(screen.getByText('Pay per use. No allowance to show.')).toBeTruthy();
-    expect(await screen.findByText('$0.9600 est.')).toBeTruthy();
-    expect(
-      screen.getByText('Reused from cache').nextElementSibling?.textContent,
-    ).toBe('Not reported');
-    expect(screen.getByText('All on Claude Sonnet')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'This chat' })).toBeNull();
-    if (enabled) {
-      fireEvent.click(
-        await screen.findByRole('button', { name: 'Compact now…' }),
-      );
-      expect(screen.getByText('Auto-compact at 80% · Settings')).toBeTruthy();
-      const dialog = within(
-        screen.getByRole('dialog', { name: 'Compact context now?' }),
-      );
-      fireEvent.click(dialog.getByRole('button', { name: 'Compact context' }));
-      expect(await dialog.findByText('Try again in a moment.')).toBeTruthy();
-      expect(dialog.queryByText('Provider diagnostic 1234')).toBeNull();
-    } else {
-      expect(screen.queryByText('Compact now…')).toBeNull();
-      expect(read).not.toHaveBeenCalled();
-    }
-  },
-);
+  });
+  mount({
+    account: { kind: 'model', id: 'bedrock-work' },
+    modelLabel: { id: 'sonnet', name: 'Claude Sonnet' },
+  });
+  expect(screen.getByText('23% full')).toBeTruthy();
+  expect(
+    screen
+      .getByRole('meter', { name: 'Instructions and tools' })
+      .getAttribute('value'),
+  ).toBe('60');
+  expect(screen.getByText('Amazon Bedrock · Work')).toBeTruthy();
+  expect(screen.getByText('Pay per use. No allowance to show.')).toBeTruthy();
+  expect(await screen.findByText('$0.9600 est.')).toBeTruthy();
+  expect(
+    screen.getByText('Reused from cache').nextElementSibling?.textContent,
+  ).toBe('Not reported');
+  expect(screen.getByText('All on Claude Sonnet')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'This chat' })).toBeNull();
+  fireEvent.click(await screen.findByRole('button', { name: 'Compact now…' }));
+  expect(screen.getByText('Auto-compact at 80% · Settings')).toBeTruthy();
+  const dialog = within(
+    screen.getByRole('dialog', { name: 'Compact context now?' }),
+  );
+  fireEvent.click(dialog.getByRole('button', { name: 'Compact context' }));
+  expect(await dialog.findByText('Try again in a moment.')).toBeTruthy();
+  expect(dialog.queryByText('Provider diagnostic 1234')).toBeNull();
+  expect(read).toHaveBeenCalled();
+});
 
 test('sparse usage keeps measured counts and derives lower-bound tool outcomes from inventory rows', async () => {
   fixture.stats = {
