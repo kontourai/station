@@ -262,7 +262,10 @@ test.describe('Existing shared model policy', () => {
               .getByRole('heading', { level: 1 })
               .locator('[data-brand-key="codex"] svg'),
           ).toBeVisible();
-          const hint = page.locator('#ae-credential-profile-empty');
+          const hint = page.getByText(
+            "No separate accounts yet. Add them on the engine's page in Customize › Engines.",
+            { exact: true },
+          );
           await expect(hint).toBeVisible();
           // Wallpaper is an image. Only an opaque backing makes the
           // shared contrast helper's background calculation meaningful.
