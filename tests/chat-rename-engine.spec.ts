@@ -92,7 +92,9 @@ test('a person renames a chat an engine runs, and the name stays', async ({
       await dock.getByRole('button', { name: 'More', exact: true }).click();
       await page.getByRole('menuitem', { name: 'Rename', exact: true }).click();
       const dialog = page.getByRole('dialog', { name: 'Rename chat' });
-      await dialog.getByRole('textbox', { name: 'Chat name' }).fill(name);
+      const field = dialog.getByRole('textbox', { name: 'Chat name' });
+      await expect(field).toBeFocused();
+      await field.fill(name);
       await dialog.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(dialog).toHaveCount(0);
     };

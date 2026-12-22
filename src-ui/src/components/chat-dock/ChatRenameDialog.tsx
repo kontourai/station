@@ -35,6 +35,7 @@ export function ChatRenameDialog({
       title="Rename chat"
       closeLabel="Close rename chat"
       initialFocusRef={input}
+      initialFocusPolicy="desktop"
       returnFocusTarget={returnFocusTarget}
       onClose={onClose}
       footer={
