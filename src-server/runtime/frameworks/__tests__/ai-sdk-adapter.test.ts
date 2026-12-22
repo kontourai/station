@@ -8,6 +8,7 @@ import type { LanguageModelV3StreamPart } from '@ai-sdk/provider';
 import { jsonSchema, type UIMessage } from 'ai';
 import { MockLanguageModelV3 } from 'ai/test';
 import { describe, expect, test, vi } from 'vitest';
+import { z } from 'zod';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
 import { stationDenial } from '../../agents/denial-message.js';
@@ -646,6 +647,47 @@ describe('the tool schema', () => {
     expect(chunks.find((chunk) => chunk.type === 'tool-call')).toMatchObject({
       input: { value: 1 },
     });
+  });
+
+  test('a JSON schema produced by z.toJSONSchema is offered as JSON, not converted as Zod', async () => {
+    // Zod 4 leaves a `~standard` property on the JSON schema it returns, as
+    // the station-knowledge tools' parameters carry.
+    const parameters = z.toJSONSchema(z.object({ query: z.string() }));
+    expect('~standard' in parameters).toBe(true);
+    const model = scriptedModel([textStep('Done.')]);
+    const agent = await tempAgent(model, {
+      tools: [
+        {
+          name: 'search',
+          description: 'Search',
+          parameters,
+          execute: async () => 'ok',
+        },
+      ],
+      hooks: { beforeToolCall: async () => true },
+    });
+    const result = await agent.streamText('Go.');
+    await drain(result.fullStream);
+    expect(await result.text).toBe('Done.');
+    const offered = JSON.stringify(model.doStreamCalls[0]?.tools);
+    expect(offered).toContain('"query"');
+  });
+
+  test('a Zod schema passes through as Zod', async () => {
+    const model = scriptedModel([textStep('Done.')]);
+    const agent = await tempAgent(model, {
+      tools: [
+        {
+          name: 'typed',
+          description: 'Typed',
+          parameters: z.object({ count: z.number() }),
+          execute: async () => 'ok',
+        },
+      ],
+      hooks: { beforeToolCall: async () => true },
+    });
+    await drain((await agent.streamText('Go.')).fullStream);
+    expect(JSON.stringify(model.doStreamCalls[0]?.tools)).toContain('"count"');
   });
 
   test('an AI SDK schema passes through without a purpose field', async () => {

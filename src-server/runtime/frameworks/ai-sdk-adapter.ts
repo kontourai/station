@@ -310,11 +310,17 @@ function toolInputSchema(tool: ITool): {
       schema: jsonSchema({ type: 'object', properties: {} }),
       purposeEnabled: false,
     };
+  // Only a real schema object is handed to the SDK as one: an AI SDK schema,
+  // or a Zod schema (`_zod` in Zod 4, `_def` in Zod 3). A `~standard`
+  // property alone does not make one: Zod 4's `z.toJSONSchema` returns a
+  // plain JSON schema that still carries it (the station-knowledge tools),
+  // and the SDK would then try to convert it as Zod. Everything else is a
+  // JSON schema, as the VoltAgent engine treats it.
   const raw =
     isRecord(parameters) &&
-    !('~standard' in parameters) &&
+    !(Symbol.for('vercel.ai.schema') in parameters) &&
     !('_zod' in parameters) &&
-    !(Symbol.for('vercel.ai.schema') in parameters);
+    !('_def' in parameters);
   if (!raw)
     return {
       schema: asSchema(parameters as FlexibleSchema<unknown>),
