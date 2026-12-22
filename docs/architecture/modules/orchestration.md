@@ -1060,8 +1060,8 @@ stored bytes, out-of-line content included), after authorization, and a history
 past the fork read bound is refused before any payload loads. The copy keeps messages whole within its
 2 MB bound and only their text past it.
 A fork request may mark the fork as a side chat of its source
-(`relation: 'side-chat'`, behind the `side-chats` Feature Preview, on a
-person's own request, into the source's own Project): the saved context and the
+(`relation: 'side-chat'`, on a person's own request, into the source's own
+Project): the saved context and the
 fork provenance carry the marker, and nothing is appended to the source's
 stream. A request naming another Project is refused 409
 (`sideChatOtherProject`) after the source has been read and authorized.
@@ -1074,16 +1074,14 @@ source lists at most 50 side chats, counted from the column inside the
 reservation, so no snapshot can free a place. Rows saved by earlier development
 builds, before the column, read as ordinary forks and are not migrated (nothing
 has shipped). The conversation list rows and the
-conversation point read return the marker beside fork provenance only while the
-preview is on (`gateSideChatMarker`); `read_conversation` and every other read
-never carry it. With the preview off the gate asks the store not to look at side
-chats (`includeSideChats: false`), so those two reads run `main`'s statements
-and a side chat has no fork facts in them. The read-marker version source asks
-for no side chats whatever the preview says (a version uses no fork fact), as do
+conversation point read return the marker beside fork provenance;
+`read_conversation` and every other read never carry it. The read-marker
+version source asks the store not to look at side chats
+(`includeSideChats: false`; a version uses no fork fact), as do
 the legacy fork lookup and the legacy replay-seed check; the nested-side-chat
 refusal asks for them, and `read_conversation` (the reference read) takes the
 store's default, which includes them, so it names a side chat's parent and branch
-turn with the preview on or off, without the marker or `sourceSessionId`. The
+turn, without the marker or `sourceSessionId`. The
 saved title is an ordinary fork's
 (`Fork of …`). A source's
 ordinary facts are listed in stream order whether or not it has side chats; the

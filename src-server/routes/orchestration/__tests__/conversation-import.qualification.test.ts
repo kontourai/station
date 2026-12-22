@@ -171,11 +171,12 @@ describe('a conversation imported from a paired Station', () => {
       undefined,
       () => sender ?? undefined,
       undefined,
-      undefined,
-      () => true,
-      options.checkpointEnabled
-        ? { select: (branches) => branches.enabled() }
-        : undefined,
+      {
+        isRequestPrincipalCurrent: () => true,
+        checkpointPreview: options.checkpointEnabled
+          ? { select: (branches) => branches.enabled() }
+          : undefined,
+      },
     );
     const host = new Hono();
     if (options.stationControl) {

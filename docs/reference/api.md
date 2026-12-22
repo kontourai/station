@@ -4544,10 +4544,10 @@ source has been read as the caller. A side chat is an ordinary fork with that ma
 the side chat itself: nothing is appended to the source's stream, so the
 source's events, history time and archive state stay as they were, and its
 `forkedTo` list is read from its side chats' records. The marker is accepted
-only while the `side-chats` Feature Preview is on and only on a person's own
-request: off, that request is refused 404 with `feature_preview_disabled` before
-anything is read or saved, and an agent credential that sends it is refused 403
-`conversation_fork_caller_unresolved`; a fork without the marker is unaffected
+only on a person's own request: an agent credential that sends it is refused 403
+`conversation_fork_caller_unresolved`. A Station released before side chats
+graduated on 2026-12-21 also refuses it 404 with `feature_preview_disabled`
+while its `side-chats` Feature Preview is off; a fork without the marker is unaffected
 for every caller. A source that is itself a side chat is refused 409
 `conversation_fork_side_chat_of_side_chat`, after the source has been read as the
 caller; a conversation with 50 side chats refuses the next 409

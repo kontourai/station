@@ -16385,14 +16385,6 @@ export function configureRuntimeRoutes(
   );
   if (nativeForkStoredReadMount?.kind === 'unavailable')
     context.logger.warn('Native fork stored-read mount unavailable');
-  // #5865: a fork that asks to be a side chat selects this at the fork route.
-  // An ordinary fork never reads it.
-  const sideChatsPreview = context.featurePreviews.bind({
-    id: 'side-chats',
-    label: 'Side chats',
-    description:
-      'Open a side chat from a chat. It is an empty fork that opens in place of the first, listed under it, and re-reads that chat on its first message.',
-  });
   context.app.route(
     '/agents',
     createConversationRoutes(
@@ -16451,11 +16443,12 @@ export function configureRuntimeRoutes(
         context.environmentSecurityService.identifyDevice(credential),
       ),
       isCurrentConversationPerson,
-      sideChatsPreview,
-      isRequestPrincipalCurrent,
-      peerChatPreview,
-      automationChatHold,
-      delegationTargets,
+      {
+        isRequestPrincipalCurrent,
+        checkpointPreview: peerChatPreview,
+        automationChatHold,
+        delegationTargets,
+      },
     ),
   );
   // The bytes behind a transcript's attachment chips. Separate from
@@ -16772,7 +16765,6 @@ export function configureRuntimeRoutes(
           }),
         );
       },
-      sideChatsPreview,
       // The automation a dedicated chat belongs to, under the same job read
       // rule the scheduler's own routes hold to. A hosted Station has no
       // conversation targets (see `conversationAutomations`).

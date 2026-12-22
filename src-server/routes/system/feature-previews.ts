@@ -1,4 +1,7 @@
-import { EXTERNAL_SESSION_HISTORY_PREVIEW } from '@kontourai/station-contracts/orchestration';
+import {
+  EXTERNAL_SESSION_HISTORY_PREVIEW,
+  SIDE_CHATS_PREVIEW,
+} from '@kontourai/station-contracts/orchestration';
 import { Hono } from 'hono';
 import {
   FeaturePreviewDisabledError,
@@ -83,6 +86,12 @@ const GRADUATED_PREVIEWS = [
     label: 'Settings overview',
     description:
       'Now part of Station, so it stays on. Settings opens to an overview of your account, this device and your Stations.',
+  },
+  {
+    id: SIDE_CHATS_PREVIEW,
+    label: 'Side chats',
+    description:
+      'Now part of Station, so it stays on. Open a side chat from a chat’s More menu.',
   },
 ].map((entry) => ({ ...entry, enabled: true, graduated: true }) as const);
 

@@ -1,8 +1,7 @@
 /**
- * #5865 (the Side chats preview): a read-marker summary for an agent
- * conversation builds its versions from an inventory page, and a version uses no
- * fork fact. It must not look at side chats, whatever the preview says, while
- * the conversation inventory itself looks at them only with the preview on.
+ * #5865 (Side chats): a read-marker summary for an agent conversation builds
+ * its versions from an inventory page, and a version uses no fork fact. It must
+ * not look at side chats, while the conversation inventory itself does.
  *
  * Real seam: a real event store and orchestration service behind the real
  * `/api/read-markers/summary` and `/api/conversations` routes, with a statement
@@ -55,7 +54,7 @@ beforeEach(() => {
   dir = makeTempDir('read-marker-side-chat-');
 });
 
-function boot(previewOn: boolean) {
+function boot() {
   const eventStore = new EventStore(join(dir, 'orchestration.sqlite'));
   const service = new OrchestrationService({
     adapterRegistry: { register() {}, get: () => undefined, list: () => [] },
@@ -108,16 +107,11 @@ function boot(previewOn: boolean) {
       () => 'unused',
       acknowledgements,
       authorityFor,
-      // The fork fact reader, behind the preview gate the route applies.
+      // The fork fact reader.
       service as never,
       undefined,
       undefined,
       readMarkers,
-      undefined,
-      undefined,
-      {
-        select: ({ enabled, disabled }) => (previewOn ? enabled() : disabled()),
-      },
     ),
   );
   return { eventStore, app, service };
@@ -196,9 +190,9 @@ function seedParentAndSideChat(eventStore: EventStore) {
   );
 }
 
-describe.each([false, true])('with the Side chats preview %s', (previewOn) => {
-  test('a read-marker summary for an agent conversation prepares no side chat statement; the inventory prepares one only with the preview on', async () => {
-    const station = boot(previewOn);
+describe('side chat statements', () => {
+  test('a read-marker summary for an agent conversation prepares no side chat statement; the inventory prepares one', async () => {
+    const station = boot();
     seedParentAndSideChat(station.eventStore);
     const statements: string[] = [];
     const original = DatabaseSync.prototype.prepare;
@@ -227,11 +221,11 @@ describe.each([false, true])('with the Side chats preview %s', (previewOn) => {
       statements.length = 0;
       const inventory = await station.app.request('/api/conversations');
       expect(inventory.status).toBe(200);
-      // The inventory itself looks at side chats exactly when the preview is on.
+      // The inventory itself looks at side chats.
       expect(
         statements.some((sql) => sql.includes(SIDE_STATEMENT)),
         'the inventory read of side chats',
-      ).toBe(previewOn);
+      ).toBe(true);
     } finally {
       record.mockRestore();
       await station.service.shutdown();

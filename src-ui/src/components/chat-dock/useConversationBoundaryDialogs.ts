@@ -174,10 +174,6 @@ export function useConversationBoundaryDialogs({
     };
     return forkGenerationRef.current;
   };
-  /** Stops a fork that asked to be a side chat, wherever it has got to. */
-  const retireMarkedFork = useCallback(() => {
-    if (forkIntentRef.current?.relation) cancelFork();
-  }, [cancelFork]);
   const moveForkIntentToLiveView = (view: ForkSourceView) => {
     if (forkIntentRef.current) forkIntentRef.current.view = view;
   };
@@ -344,7 +340,6 @@ export function useConversationBoundaryDialogs({
     forkAbortRef,
     forkGenerationRef,
     cancelFork,
-    retireMarkedFork,
     beginForkIntent,
     isForkIntentCurrent,
     moveForkIntentToLiveView,

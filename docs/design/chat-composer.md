@@ -1726,20 +1726,20 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    and of the phone's Actions sheet. On desktop the menu appears once the chat's
    open read answers; while that read is out the composer holds its 44px slot, so
    the controls beside it do not move when it arrives.
-   With both `side-chats` and `chat-workspace` enabled, the shared chat header
+   With `chat-workspace` enabled, the shared chat header
    lists **Open a side chat** in its menu's **Continue elsewhere** group, with
    **Re-reads this chat** as its hint. A chat with no finished reply has nothing
    for a side chat to re-read, so the header leaves the row out until there is
    one (`buildChatActions`); any other reason it cannot run, such as an
    automation chat, keeps the row, disabled. The leading slot shows the side
    chat's **Back to …** link. With
-   only `side-chats` enabled, `SideChatMenuRow` renders the action in the
+   `chat-workspace` off, `SideChatMenuRow` renders the action in the
    composer menu. The desktop header and the phone's Actions sheet provide the
    return action. Both headers use `SideChatBackLink` when they display that
    link. A side chat is an ordinary fork with a marker and takes no
    question: the row calls the same fork action **Fork from here** uses and opens
    an empty side chat. One function, `sideChatMenuRow`, decides whether the row
-   is offered (the preview is on, the chat is one a person can fork, and it is
+   is offered (the chat is one a person can fork, and it is
    not itself a side chat), and nothing else offers a side chat. A side chat
    command (`/side`) and an **Add to chat** action are not part of this
    surface: they belong to the shared composer's submission boundary and come

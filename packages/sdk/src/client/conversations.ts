@@ -155,8 +155,9 @@ export interface ForkConversationOptions extends ClientRequestOptions {
   targetProjectSlug?: string;
   idempotencyKey?: string;
   /**
-   * `side-chat` records the fork as a side chat of its source. A host offers
-   * it only while its Side chats preview is on, and refuses it otherwise.
+   * `side-chat` records the fork as a side chat of its source, on a person's
+   * own request. A host from before side chats graduated on 2026-12-21 also
+   * refuses it while its Side chats preview is off.
    */
   relation?: ConversationForkRelation;
 }

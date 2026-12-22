@@ -46,11 +46,6 @@ interface ConversationHistoryProps {
   projects: Array<{ slug: string; name: string }>;
   /** Explicit dock scope. Null keeps History global. */
   projectScope?: { slug: string; name: string } | null;
-  /**
-   * The Side chats preview is on, as the dock read it: a side chat is listed
-   * on its parent's row instead of as a row of its own.
-   */
-  sideChats?: boolean;
   onTitleUpdate: (sessionId: string, newTitle: string) => void;
   onDelete: (sessionId: string) => void;
   onSelect: (sessionId: string) => void;
@@ -65,7 +60,6 @@ export function ConversationHistory({
   agents,
   projects,
   projectScope,
-  sideChats: sideChatsEnabled = false,
   onTitleUpdate,
   onDelete,
   onSelect,
@@ -132,12 +126,9 @@ export function ConversationHistory({
       )
     : conversations;
   // A side chat is listed on its parent's row, not as a row of its own.
-  const visibleConversations = sideChatsEnabled
-    ? withoutListedSideChats(scopedConversations)
-    : scopedConversations;
+  const visibleConversations = withoutListedSideChats(scopedConversations);
   // Clear all works from the scoped inventory, before any side chat is folded
-  // under its chat: an unsent side chat is an editable conversation, exactly as
-  // its row would be with the preview off.
+  // under its chat: an unsent side chat is an editable conversation.
   const mutableConversations = scopedConversations.filter(
     (conversation) => conversation.mutable !== false,
   );
@@ -289,7 +280,6 @@ export function ConversationHistory({
               resolveConversationTitle={(conversationId) =>
                 conversationsById.get(conversationId)?.title
               }
-              sideChats={sideChatsEnabled}
               resolveSideChatTitle={(conversationId) =>
                 scopedById.get(conversationId)?.title
               }

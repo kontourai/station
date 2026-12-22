@@ -1056,16 +1056,14 @@ current engine.
 
 ### Open a side chat
 
-With the **Side chats** [Feature Preview](settings.md#feature-previews) on, you
-can ask about the work in a chat without adding to that chat. With **Chat
+You can ask about the work in a chat without adding to that chat. With **Chat
 workspace** enabled, choose **Open a side chat** in the chat header's **More**
 menu under **Continue elsewhere**; the row appears once the chat has a finished
 reply. The composer's **+** menu offers the action when **Chat workspace** is
 off. Station opens an empty side chat with
 the same Agent, in the same Project (a side chat never goes to another
 Project), and you ask your question there. There is no slash
-command for it yet: typing `/side` is handled exactly as it is with the preview
-off.
+command for it yet.
 
 A side chat is a fork of the chat at its last finished reply, made the way
 **Fork from here** makes one, so it knows what that chat said up to then. It is
@@ -1102,14 +1100,11 @@ To delete a side chat with nothing sent in it, choose the **×** beside its
 entry under **Side chats** in History. It asks the same question and deletes the
 same way as the **×** on any History row; the chat it was asked from is not
 changed, and its entry leaves the list. **Clear all** in History deletes such a
-side chat with the rest, as it would with the preview off. Once something has
+side chat with the rest. Once something has
 been sent in a side chat it has run, and no chat that has run can be deleted, so
 its entry has no **×**, as the row of a fork that has run has none. What someone
 who reads a side chat can see of its chat is what a reader of any fork can see of
-its source. Turning the preview off keeps a side chat's **Fork of …** title but
-lists it as an ordinary chat: Station's lists show no line saying which chat it
-came from, and its chat does not list it. Turning the preview on brings both
-back; none is deleted.
+its source.
 
 Some engines can also forget part of a chat in place. Where the running engine
 says it can (Kiro's agent service, Grok Build), your message's actions include **Rewind
