@@ -124,6 +124,7 @@ import { ExternalSessionHistorySettings } from './settings/ExternalSessionHistor
 import { FeaturePreviewsSection } from './settings/FeaturePreviewsSection';
 import { KeyboardShortcutsSection } from './settings/KeyboardShortcutsSection';
 import { KnowledgeStoreSection } from './settings/KnowledgeStoreSection';
+import { MessageContextSettings } from './settings/MessageContextSettings';
 import { ModelPickerPreferencesRow } from './settings/ModelPickerPreferencesRow';
 import { OfflineReadingSection } from './settings/OfflineReadingSection';
 import { OpenAppearanceButton } from './settings/OpenAppearanceButton';
@@ -2058,6 +2059,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   />
                 }
               />
+              <MessageContextSettings />
             </Section>
           )}
 

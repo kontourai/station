@@ -45,7 +45,7 @@ Use Settings search or the command palette to jump to **Accounts and sign-in**,
 **What usage sharing includes**, **Skill shortcuts**, or **Model picker preferences**.
 The usage disclosure lists what the Station reports for each sharing choice.
 
-Use **Settings → Chat and voice → Show estimated costs** to control estimated amounts
+Use **Settings → Chat → Show estimated costs** to control estimated amounts
 on this device. The **Estimated costs** link under **This device** on the
 Settings overview opens the same switch. Monitoring → Usage, engine account
 activity, Profile insights, and Project Usage share that setting. Estimated
@@ -58,7 +58,7 @@ Inbox with the preview on or off.
 
 Settled replies show the model, cost and duration when the engine supplies them.
 With the Chat workspace preview enabled, choose **Customize** from a reply’s
-**More answer actions** menu or from **Settings → Chat and voice → Reply signature**.
+**More answer actions** menu or from **Settings → Chat → Reply signature**.
 Turn model, cost, duration, tokens and settle time on or off for this device.
 
 **Skill shortcuts** shows the saved bindings for command skills. Open a context
@@ -770,8 +770,8 @@ removed, or kept for a stated reason
 | `device-access-chat-approval` | Device access requests in chat | Lets an agent ask the Station operator in chat to allow agent control of simulators and emulators. | Approval enables agent device control and installs the pinned agent-device version from npm. Requests expire after ten minutes. |
 | `device-lab` | Device lab | Lets Projects reserve disposable devices and use approved provider accounts from the Device pane. | Local devices use disk space and memory. Remote runs can incur charges. Turning it off cancels reservations and keeps cleanup available. |
 | `device-developer-loop` | Device developer loop | Enables app-filtered logs, Device clips and agent-open auto-float. | Device clips also require Walkthroughs; logs and recordings may contain private information. |
-| `station-voice` | Station Voice | Adds Talk to eligible chats, reply playback, voice previews and speech management in Customize → Providers. | Audio or reply text may leave the device. Calls can submit messages and use the chat’s normal allowance. Automatic sending requires a choice on each call. |
-| `local-speech` | Local speech | Offers Station (local) in Voice → Speech-to-text: record a message, then transcribe it on this Station. | One-time consented tool/model download; English batch dictation only; microphone permission; shares one recognizer and a bounded wait queue with Walkthroughs. |
+| `station-voice` | Station Voice | Adds Talk to eligible chats, reply playback, voice previews and direct speech servers in Customize → Providers. | Audio or reply text may leave the device. Calls can submit messages and use the chat’s normal allowance. Automatic sending requires a choice on each call. |
+| `local-speech` | Local speech | Offers this Station under Voice → Dictation: record a message, then transcribe it on this Station. Shows its speech tools and downloads. | One-time consented tool/model download; English batch dictation only; microphone permission; shares one recognizer and a bounded wait queue with Walkthroughs. |
 | `stale-project-checkout` | Stale checkout warning | Warns in a Project's Workspace settings, and in `get_project` for agents, when the Project's checkout is far behind its upstream branch. | Reads local git refs (cached for ten seconds); never fetches or updates the checkout. |
 | `github-task-updates` | GitHub Task updates | In **Task → Details → Written to the issue**, review a comment, link, completed summary or status label change before sending it to the verified GitHub issue. | Off by default on personal Stations. Uses the host’s GitHub CLI account and GitHub API requests. Anyone who can read the issue can see the posted content. Turning this off stops new requests and leaves past updates in place. |
 | `tracker-issues` | Jira and Linear | [Connect a Jira Cloud project or Linear team](getting-started.md#connect-jira-cloud-or-linear), import issues into Project Tasks and review changes on the Task. | Off by default on personal Stations. Starts read-only. Turning it off leaves credentials in the host keyring. Disconnect first to remove them. |
@@ -1236,15 +1236,18 @@ audit and cleanup remain available. See [setup and recovery](https://github.com/
 
 Turning a preview on affects everyone who uses this Station.
 
-**Settings → Chat and voice → Voice** shows the providers available for this Station and this
-device. If a saved choice disappears after a Station switch or a failed
-capability check, choose another service to resume. Station keeps your selection and does not redirect speech to another provider.
+**Settings → Voice** has three parts. **Dictation** chooses who hears you.
+**Read aloud** chooses who speaks replies. Each has its own **Off**. **Talk**
+says what a voice conversation needs. A saved service that is missing stays
+named as unavailable. Station does not redirect speech to another provider.
 
-For **Local speech**, choose **Station (local)** in **Settings → Chat and voice →
-Speech-to-text** after enabling the preview. Click the composer microphone to
-record and click again to stop; final text appears after transcription. On a phone with **Station Voice** on, the microphone opens a menu first: choose **Dictate**. With the **Station Voice** preview also enabled, the operator can check and
-download missing tools in **Customize → Providers → Speech services**.
-The command `station media-tools download --yes` also works.
+To use **Local speech**, turn on the preview, press the composer microphone and
+choose the named Station in **Set up dictation**. The operator can download
+missing tools there, in **Settings → Voice**, or in **Customize → Providers →
+Speech services**. Press **Record**, then the microphone again to stop. The
+words appear in your draft and are not sent. On a phone with **Station Voice**
+on, the microphone opens a menu first: choose **Dictate**. The command
+`station media-tools download --yes` also works.
 Disabling the preview removes the provider when the UI observes the change and
 cancels pending client dictation. See [local speech](https://github.com/kontourai/station/blob/main/docs/guides/local-speech.md)
 for requirements, limits and error recovery.

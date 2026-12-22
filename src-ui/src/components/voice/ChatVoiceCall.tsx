@@ -31,6 +31,7 @@ import {
   microphoneNeedsSecureConnection,
   SecureConnectionGate,
 } from './secureConnection';
+import { speechRecipient } from './speechRecipient';
 import { useCallKeys } from './useCallKeys';
 import { useCallPosition, useComposerClearance } from './useCallPosition';
 import { useVoiceCallFold } from './voiceCallEntry';
@@ -152,7 +153,11 @@ function CallPanel({
   close: () => void;
   composer: RefObject<HTMLElement | null>;
 }) {
-  const { activeSTT, activeTTS } = useVoiceProviderContext();
+  const {
+    activeSTT,
+    activeTTS,
+    stationName = 'this Station',
+  } = useVoiceProviderContext();
   const token = useRef(Symbol('voice-call')).current;
   const stt = useSTT(token);
   const tts = useTTS(agent.slug, token);
@@ -576,12 +581,10 @@ function CallPanel({
       {phase === 'setup' && !needs && (
         <>
           <p>
-            {activeSTT?.name ?? 'No input'} → {activeTTS?.name ?? 'No playback'}
+            {activeSTT && speechRecipient(activeSTT, stationName).hears}{' '}
+            {activeTTS && speechRecipient(activeTTS, stationName).reads}
           </p>
-          <p>
-            Speech services may process audio and replies online. Sent messages
-            stay in this chat.
-          </p>
+          <p>Sent messages stay in this chat.</p>
           <Checkbox checked={auto} onChange={setAuto}>
             Send speech automatically and listen after replies
           </Checkbox>

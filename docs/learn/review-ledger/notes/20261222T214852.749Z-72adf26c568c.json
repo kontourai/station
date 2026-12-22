@@ -1,0 +1,7 @@
+{
+  "revision": "06dbf7e6419bd558cec190ba0e202a52c115c465",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed Suggested next prompt against usePromptSuggestion after a live Claude Code run. A next step in the assistant's voice now falls back to the engine prediction or shows nothing; insert, one-tap send and dismissal are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/hooks/orchestration/promptSuggestions.ts"]}
+  ]
+}
