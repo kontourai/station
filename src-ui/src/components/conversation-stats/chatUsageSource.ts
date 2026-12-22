@@ -7,6 +7,8 @@ import { displayProvider } from '../../utils/sessionDisplay';
 import { subscriptionName } from '../../views/providers/provider-rows';
 import type { ChatUsageAccountBinding } from './ChatUsageAccount';
 
+import { canShowContextCache } from './canShowContextCache';
+
 export function chatUsageSource({
   chat,
   session,
@@ -75,10 +77,6 @@ export function chatUsageSource({
       engine?.name ?? (session ? displayProvider(session) : undefined),
     modelLabel,
     poll,
-    showContextCache:
-      cachePreview &&
-      chat.providerId === 'station-agent' &&
-      !chat.replay &&
-      (!station || station.routeKind === 'host'),
+    showContextCache: canShowContextCache(cachePreview, chat, session, station),
   };
 }

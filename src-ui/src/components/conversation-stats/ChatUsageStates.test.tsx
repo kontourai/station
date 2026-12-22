@@ -20,6 +20,7 @@ import {
 import { installNotificationOpener } from '../../lib/notificationStationOpen';
 import { conversationConnection } from '../conversation/__tests__/fixtures';
 import { ChatDetailsUsage, SharedChatUsage } from './ContextPercentage';
+import { canShowContextCache } from './canShowContextCache';
 import { chatUsageSource } from './chatUsageSource';
 
 const scope = {
@@ -115,6 +116,24 @@ function serve(transport: (url: URL, method?: string) => Response) {
   return read;
 }
 
+test('context inspection honors the current execution, preview, host and replay boundaries', () => {
+  const chat = { orchestrationProvider: 'station-agent' };
+  const relay = { routeKind: 'relay' } as const;
+  const replay = { sourceThreadId: 'previous', tapeEventCount: 2 };
+  expect(canShowContextCache(false, chat)).toBe(false);
+  expect(canShowContextCache(true, chat, { provider: 'claude' })).toBe(false);
+  expect(canShowContextCache(true, chat, null, relay)).toBe(false);
+  expect(canShowContextCache(true, { ...chat, replay })).toBe(false);
+  expect(
+    canShowContextCache(
+      true,
+      {},
+      { provider: 'station-agent' },
+      { routeKind: 'host' },
+    ),
+  ).toBe(true);
+});
+
 test('Usage loads the memory breakdown for the selected chat and retries a failed read', async () => {
   let available = false;
   const read = serve((url, method) => {
@@ -144,7 +163,32 @@ test('Usage loads the memory breakdown for the selected chat and retries a faile
       },
     });
   });
-  mount({ conversationId: 'chat/a', showContextCache: true });
+  const source = chatUsageSource({
+    apiBase: scope.apiBase,
+    scope,
+    poll: false,
+    cachePreview: true,
+    chat: {
+      id: 'chat',
+      conversationId: 'chat/a',
+      agentSlug: agentId('writer'),
+      agentName: 'Writer',
+      title: 'Draft',
+      status: 'idle',
+      source: 'manual',
+      messages: [],
+      input: '',
+      inputHistory: [],
+      attachments: [],
+      queuedMessages: [],
+      createdAt: 0,
+      updatedAt: 0,
+      providerId: 'local-model',
+      orchestrationProvider: 'station-agent',
+    },
+  });
+  if (!source) throw new Error('Expected usage for the selected conversation');
+  mount(source);
   await screen.findByText('Could not read context and cache');
   available = true;
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
