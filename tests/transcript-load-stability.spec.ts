@@ -561,10 +561,19 @@ for (const { device, width, narrowWidth, repeats, scrolls } of [
       if (scrolls) {
         expect(after.scrollHeight).toBeGreaterThan(after.clientHeight);
         expect(after.overflowY).toBe('auto');
+        const draftTop = () => draft.evaluate((textarea) => textarea.scrollTop);
+        await draft.evaluate((textarea) => {
+          textarea.scrollTop = textarea.scrollHeight;
+        });
+        const end = await draftTop();
         await draft.press('PageUp');
-        await expect
-          .poll(() => draft.evaluate((textarea) => textarea.scrollTop))
-          .toBe(0);
+        await expect.poll(draftTop).toBeLessThan(end);
+        // Fonts wrap the draft onto a different number of lines on each
+        // platform, so the top can be more than one page away.
+        const pages = Math.ceil(after.scrollHeight / after.clientHeight);
+        for (let press = 0; press < pages && (await draftTop()) > 0; press += 1)
+          await draft.press('PageUp');
+        await expect.poll(draftTop).toBe(0);
         await draft.press('PageDown');
         await expect
           .poll(() => draft.evaluate((textarea) => textarea.scrollTop))
