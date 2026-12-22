@@ -1,0 +1,7 @@
+{
+  "revision": "166a11a4727d3b0a99309e2146ab519513da512f",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"#6859: checked the new Steer sentences (between tool calls, three seconds after Claude reports the call running, later calls of the same message) against claude-steer-background.ts, its adapter tests and one live Claude 2.1.346 command and subagent run.","inputs":["docs/reference/session-api.md","src-server/providers/adapters/claude-steer-background.ts"]}
+  ]
+}
