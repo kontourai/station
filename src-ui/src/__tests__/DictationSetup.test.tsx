@@ -43,7 +43,7 @@ const at = vi.hoisted(() => ({
 }));
 const base = () => `http://station-${at.id}`;
 /** The chat the one mounted reply composer is showing. */
-const chat = { id: 'one', disabled: false };
+const chat = { id: 'one', disabled: false, hidden: false };
 
 vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<object>()),
@@ -184,16 +184,41 @@ function Reply() {
     />
   );
 }
+type StartProps = ComponentProps<typeof StartComposer>;
 function Start() {
   const [prompt, setPrompt] = useState('');
   const voice = useStartDictation((text) =>
     setPrompt((current) => appendDictation(current, text)),
   );
+  return <StartWith prompt={prompt} onPromptChange={setPrompt} voice={voice} />;
+}
+/** Home's form: the mic's chunk owns the dictation. */
+function HomeStart() {
+  const [prompt, setPrompt] = useState('');
+  const latest = useRef('');
+  latest.current = prompt;
+  return (
+    <StartWith
+      prompt={prompt}
+      onPromptChange={setPrompt}
+      voice={{
+        readDraft: () => latest.current,
+        onDraft: setPrompt,
+        hidden: chat.hidden,
+      }}
+    />
+  );
+}
+function StartWith({
+  prompt,
+  onPromptChange,
+  voice,
+}: Pick<StartProps, 'prompt' | 'onPromptChange' | 'voice'>) {
   return (
     <StartComposer
       layout="draft"
       prompt={prompt}
-      onPromptChange={setPrompt}
+      onPromptChange={onPromptChange}
       agent={
         {
           status: 'loading',
@@ -256,6 +281,7 @@ beforeEach(() => {
   at.local = true;
   chat.id = 'one';
   chat.disabled = false;
+  chat.hidden = false;
   connect('a');
   status = () => tools();
   transcribe = async () => words('hello there');
@@ -309,6 +335,7 @@ afterEach(() => {
 describe.each([
   ['an existing chat', Reply],
   ['a new chat', Start],
+  ['Home', HomeStart],
 ])('first use from %s', (_name, Composer) => {
   test('setup, one consented download, Record, then editable words that are not sent', async () => {
     status = () => tools(['speech-model']);
@@ -560,8 +587,11 @@ describe('a press still waiting on the Station', () => {
     expect(microphone).not.toHaveBeenCalled();
   });
 
-  test('is dropped when a new chat starts without it', async () => {
-    const view = await pressAndHold(Start);
+  test.each([
+    ['a new chat', Start],
+    ['Home', HomeStart],
+  ])('is dropped when %s starts without it', async (_name, Composer) => {
+    const view = await pressAndHold(Composer);
     fireEvent.submit(screen.getByRole('form', { name: 'Start work' }));
     expect(send).toHaveBeenCalledTimes(1);
     expect(await mic('Dictate message')).toBeTruthy();
@@ -575,6 +605,48 @@ describe('a press still waiting on the Station', () => {
     view.update();
     await view.answerReady();
     await waitFor(() => expect(microphone).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('Home, whose mic owns its dictation', () => {
+  test('a recording outlives Start and a composer opened over it, then lands in the draft', async () => {
+    choose(boundTo('a'));
+    const view = app(HomeStart);
+    await record();
+    fireEvent.submit(screen.getByRole('form', { name: 'Start work' }));
+    chat.hidden = true;
+    view.update();
+    await waitFor(() => expect(screen.queryByTestId('voice-orb')).toBeNull());
+    expect(stopTrack).not.toHaveBeenCalled();
+    chat.hidden = false;
+    view.update();
+    await mic('Discard recording');
+    fireEvent.change(draft(), { target: { value: 'Typed since' } });
+    fireEvent.click(await mic('Dictate message'));
+    await waitFor(() => expect(draft().value).toBe('Typed since hello there'));
+    expect(microphone).toHaveBeenCalledTimes(1);
+  });
+
+  test('a refused microphone is explained, and the next recording clears it', async () => {
+    choose(boundTo('a'));
+    app(HomeStart);
+    microphone.mockRejectedValueOnce(
+      new DOMException('Permission denied', 'NotAllowedError'),
+    );
+    fireEvent.click(await mic('Dictate message'));
+    expect((await screen.findByRole('alert')).textContent).toBeTruthy();
+    await record();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  test('leaving Home releases the microphone and uploads nothing', async () => {
+    choose(boundTo('a'));
+    const view = app(HomeStart);
+    await record();
+    view.unmount();
+    expect(stopTrack).toHaveBeenCalled();
+    await act(async () => {});
+    expect(requests('/api/transcription')).toHaveLength(0);
   });
 });
 

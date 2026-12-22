@@ -59,10 +59,6 @@ import {
   useStartStationChoice,
 } from '../chat-start/StartStationControl';
 import { useAgentEnable } from '../chat-start/useAgentEnable';
-import {
-  appendDictation,
-  useStartDictation,
-} from '../chat-start/useStartDictation';
 import { storedProjectIcon } from '../icons/ProjectIcon';
 import {
   GLOBAL_CONTEXT,
@@ -373,9 +369,6 @@ export function HomeStartComposer({
     );
     setAutopilot((current) => (current === autopilot ? undefined : current));
   };
-  const startVoice = useStartDictation((text) =>
-    setPrompt(appendDictation(promptRef.current, text)),
-  );
   const held = useSyncExternalStore(
     draftStore.subscribe,
     draftStore.snapshot,
@@ -1037,11 +1030,15 @@ export function HomeStartComposer({
             ),
         }}
         voice={
-          composerHidden
-            ? undefined
-            : startVoice && !projectSlug && !homePainted
-              ? 'pending'
-              : startVoice
+          projectSlug || homePainted
+            ? {
+                readDraft: () => promptRef.current,
+                onDraft: setPrompt,
+                hidden: composerHidden,
+              }
+            : composerHidden
+              ? undefined
+              : 'pending'
         }
         onStart={() => {
           if (onShapeTask) {

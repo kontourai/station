@@ -45,6 +45,7 @@ import './StartComposer.css';
 
 const loadVoiceOrb = () =>
   import('../voice/VoiceOrb').then(({ VoiceOrb }) => ({ default: VoiceOrb }));
+const loadStartDictation = () => import('./StartDictation');
 const pendingMic = <Skeleton variant="circle" width="44px" height="44px" />;
 const WORKSPACE_LABELS: Record<WorkspaceIsolationMode, string> = {
   shared: 'Current checkout',
@@ -106,6 +107,17 @@ export interface StartComposerVoice {
   onStop: () => void;
   /** Discards a recording without adding its words. */
   onCancel?: () => void;
+}
+
+/**
+ * Dictation the mic's own chunk runs, for a surface whose first paint should
+ * not wait for it. Words are appended to the draft as it reads on arrival.
+ */
+export interface StartComposerDictation {
+  readDraft: () => string;
+  onDraft: (next: string) => void;
+  /** Keeps a recording under way while another composer has the screen. */
+  hidden?: boolean;
 }
 
 // The chat composer's picker list (FileAttachmentInput): images, including
@@ -422,7 +434,7 @@ export function StartComposer({
   note?: ReactNode;
   /** Attach, paste or drop files for the first message. */
   files?: StartComposerFiles;
-  voice?: StartComposerVoice | 'pending';
+  voice?: StartComposerVoice | StartComposerDictation | 'pending';
   /** Feedback and setup that belong to this draft. */
   children?: ReactNode;
 }) {
@@ -444,6 +456,11 @@ export function StartComposer({
   };
   const [fileError, setFileError] = useState<string | null>(null);
   const [starts, setStarts] = useState(0);
+  const [dictationError, setDictationError] = useState<string>();
+  const ownVoice =
+    voice && voice !== 'pending' && 'state' in voice ? voice : undefined;
+  const voiceError =
+    ownVoice?.state === 'error' ? ownVoice.error : dictationError;
   const drop = useChatPaneFileDrop({
     rootRef,
     enabled: !!files && !pending,
@@ -770,9 +787,9 @@ export function StartComposer({
             {fileError}
           </p>
         )}
-        {voice !== 'pending' && voice?.state === 'error' && voice.error && (
+        {voiceError && (
           <p className="start-composer__alert" role="alert">
-            {voice.error}
+            {voiceError}
           </p>
         )}
         {startUnavailableReason && (
@@ -794,19 +811,30 @@ export function StartComposer({
                   disabledReason={pendingReasonId}
                 />
               )}
-              {voice === 'pending'
-                ? pendingMic
-                : voice && (
-                    <LazyBoundary
-                      // A press still checking the Station was for the draft
-                      // that just started, not the next one here.
-                      key={starts}
-                      load={loadVoiceOrb}
-                      shareAcrossMounts
-                      pending={pendingMic}
-                      componentProps={voice}
-                    />
-                  )}
+              {voice === 'pending' && pendingMic}
+              {ownVoice && (
+                <LazyBoundary
+                  // A press still checking the Station was for the draft
+                  // that just started, not the next one here.
+                  key={starts}
+                  load={loadVoiceOrb}
+                  shareAcrossMounts
+                  pending={pendingMic}
+                  componentProps={ownVoice}
+                />
+              )}
+              {voice && voice !== 'pending' && 'onDraft' in voice && (
+                <LazyBoundary
+                  load={loadStartDictation}
+                  shareAcrossMounts
+                  pending={pendingMic}
+                  componentProps={{
+                    ...voice,
+                    starts,
+                    onError: setDictationError,
+                  }}
+                />
+              )}
               {!promptReadOnly &&
                 overflowActions &&
                 overflowActions.length > 0 && (
