@@ -3,7 +3,7 @@ import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { BANNER_IDS, bannerStore } from '../../contexts/banner-store';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
-import { BundledServiceBanner } from '../BundledServiceBanner';
+import BundledServiceBanner from '../BundledServiceBanner';
 
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock('../../platform/native/tauriInvoke', () => ({ invokeTauri: invoke }));

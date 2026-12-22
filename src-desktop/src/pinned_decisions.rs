@@ -797,7 +797,7 @@ pub(crate) fn confirmation_for(
                 CutoverIntent::Retire => Confirmation {
                     title: "Retire the old local sign-in".into(),
                     message: format!(
-                        "Retire the old local sign-in for this Station? This cannot be undone.\n\nStation: {station}\n\n• Station apps and CLIs that signed in the old way stop working. Update them, then connect each again through the private connection.\n• Browser tabs signed in before now must sign in again.\n• Connection requests waiting now are denied.\n• Turning the private connection off later does not bring the old sign-in back."
+                        "Retire the old local sign-in for this Station? This cannot be undone.\n\nStation: {station}\n\n• Station apps and CLIs that signed in the old way stop working. Older CLIs report only “authentication_required”. To fix it, update Station there, then connect again.\n• Browser tabs signed in before now must sign in again.\n• Connection requests waiting now are denied.\n• Turning the private connection off later does not bring the old sign-in back."
                     ),
                     confirm_label: "Retire old sign-in",
                     cutover: Some(CutoverIntent::Retire),
@@ -1594,7 +1594,13 @@ mod tests {
         let confirmation = shown.borrow().clone().unwrap();
         assert_eq!(confirmation.cutover, Some(CutoverIntent::Retire));
         let message = confirmation.message;
-        for expected in ["cannot be undone", "Update them", "sign in again", "denied"] {
+        for expected in [
+            "cannot be undone",
+            "“authentication_required”",
+            "update Station there, then connect again",
+            "sign in again",
+            "denied",
+        ] {
             assert!(message.contains(expected), "{expected}: {message}");
         }
         assert_eq!(state(&fixture), CutoverState::Active);
