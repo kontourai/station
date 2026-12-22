@@ -1,0 +1,7 @@
+{
+  "revision": "0f0a724f3fe02ca6b8809d458b4d9982b3e1c98c",
+
+  "notes": [
+    {"path":"docs/reference/connect.md","note":"Reviewed the removal notice with LocalUiSessionGate, the published device platform and the Connect access-recovery reference. Only the subject of the notice changes to the shared browser, computer or device wording. The local browser still needs a fresh sign-in link or code. The access contract, onboarding, context ownership, glossary and linked Task tracker plans and decisions are unchanged.","inputs":["src-ui/src/components/GuidedConnect.tsx"]}
+  ]
+}

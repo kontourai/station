@@ -31,9 +31,8 @@ vi.mock('../platform/PlatformProfileContext', () => ({
 
 let breadcrumb: {
   projectSlug?: string;
-  layoutSlug?: string;
   section?: string;
-  sectionRoot?: unknown;
+  view?: unknown;
 } | null = null;
 
 vi.mock('../components/header/useHeaderViewModel', () => ({
@@ -134,7 +133,10 @@ describe('Header chrome accessibility', () => {
   );
 
   test('a section breadcrumb with a route behind it is a keyboard link', async () => {
-    breadcrumb = { section: 'Agents', sectionRoot: { type: 'agents' } };
+    breadcrumb = {
+      section: 'Agents',
+      view: { type: 'agent-edit', slug: 'a1' },
+    };
     render(<Header onNavigate={onNavigate} />);
 
     const crumb = await screen.findByRole('link', { name: 'Agents' });
@@ -157,7 +159,7 @@ describe('Header chrome accessibility', () => {
 });
 
 test('the header names the Project and opens its Overview by slug', async () => {
-  breadcrumb = { projectSlug: 'demo', layoutSlug: 'tasks' };
+  breadcrumb = { projectSlug: 'demo' };
   render(<Header onNavigate={onNavigate} />);
   fireEvent.click(await screen.findByRole('link', { name: 'Demo Project' }));
   expect(onNavigate).toHaveBeenLastCalledWith({

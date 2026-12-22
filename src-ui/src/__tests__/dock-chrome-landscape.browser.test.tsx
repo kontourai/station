@@ -1853,3 +1853,32 @@ test.each([
   },
   120_000,
 );
+
+test('centering a desktop row uses the visible space above the inline chat', async () => {
+  const { browser, page, errors } = await open(1440, 844, 'light');
+  try {
+    await setDock(page, { state: 'half', height: 380 });
+    const row = page.getByTestId('row-7');
+    await row.evaluate((node) =>
+      node.scrollIntoView({ block: 'center', behavior: 'instant' }),
+    );
+    const bounds = await row.evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      const top = document
+        .querySelector('.app-toolbar')!
+        .getBoundingClientRect().bottom;
+      const bottom = document
+        .querySelector('#chat-dock')!
+        .getBoundingClientRect().top;
+      return {
+        above: rect.top - top,
+        below: bottom - rect.bottom,
+      };
+    });
+    expect(bounds.above).toBeGreaterThan(0);
+    expect(Math.abs(bounds.above - bounds.below)).toBeLessThanOrEqual(2);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60_000);

@@ -42,6 +42,7 @@ import {
 } from '../../../utils/internal-api-token.js';
 import { createLogger } from '../../../utils/logger.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 vi.mock('../runtime-route-support.js', () => {
   const runtimeSupportStub = new Proxy({}, { get: () => () => undefined });
@@ -173,7 +174,7 @@ describe('live surface routes in the runtime composition', () => {
           reconcile: () => ({ kind: 'available', interrupted: [] }),
         }),
       }),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       projectService: {
         listProjects: () => [{ id: 'alpha', slug: 'alpha' }],
         getProject: () => ({}),

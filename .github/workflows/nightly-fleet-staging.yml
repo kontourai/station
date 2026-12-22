@@ -13,7 +13,7 @@ jobs:
   fleet-plan:
     name: Plan portable staging
     if: ${{ github.ref == 'refs/heads/main' && inputs.source_sha == github.sha }}
-    runs-on: ubuntu-22.04
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 30
     outputs:
       source_sha: ${{ steps.source.outputs.sha }}

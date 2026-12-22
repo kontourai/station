@@ -24,7 +24,7 @@ name: "PR: Portable archives"
 # Repository policy routes pull requests through pull_request_target (see
 # scripts/actionlint-gate.mjs). Candidate code therefore runs only from an
 # explicit head-repository/head-SHA checkout that persists no credentials,
-# on ephemeral GitHub-hosted runners, under a read-only token.
+# on ephemeral hosted runners, under a read-only token.
 
 # The trusted delivery planner owns affected PR routing in
 # scripts/pr-delivery-paths.json. Scheduled qualification and publication
@@ -74,13 +74,13 @@ jobs:
           - runner: ubuntu-22.04-arm
             target: linux-arm64
             format: tar.gz
-          - runner: macos-15
+          - runner: ${{ vars.STATION_CI_RUNNERS == 'github' && 'macos-15' || 'blacksmith-6vcpu-macos-15' }}
             target: darwin-arm64
             format: tar.gz
           - runner: macos-15-intel
             target: darwin-x64
             format: tar.gz
-          - runner: windows-latest
+          - runner: ${{ vars.STATION_CI_RUNNERS == 'github' && 'windows-latest' || 'blacksmith-4vcpu-windows-2025' }}
             target: win32-x64
             format: zip
     runs-on: ${{ matrix.runner }}
