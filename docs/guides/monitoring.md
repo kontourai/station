@@ -936,7 +936,7 @@ grouping, engine split, project filter and chart or table choice as a tab on
 this device. Each person has separate tabs for each Station, and re-pairing
 preserves them.
 
-With **Station Fleet** enabled, open **Delegated runs** in Profile, the
+Open **Delegated runs** in Profile, the
 Account preview’s Usage page or Monitoring → Usage. Choose **Group by** to
 compare Stations, outcomes or start dates (UTC). **Runs on** filters to one
 destination. Each task you can read on the connected Station counts once per

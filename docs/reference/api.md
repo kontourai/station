@@ -1102,7 +1102,7 @@ sentence may be reworded.
 
 ### Scoped recall
 
-With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
+With [Scoped recall](../guides/knowledge.md#scoped-recall-preview),
 `POST /api/knowledge/index/search` accepts a query and up to 100 distinct
 file root IDs in `rootIds` for a pinned search. Send matching registration
 IDs in the same order. A changed or inaccessible selection returns 409
@@ -1138,13 +1138,14 @@ limited to an unavailable folder returns 503. See [live folder limits](../guides
 
 `POST /api/knowledge/roots/:rootId/records` accepts `expectedRegistrationId`.
 A mismatch or a registry unable to pin that registration returns 409 before
-creation. Older hosts may ignore the field. Check preview availability
-before relying on this behavior.
+creation. Older hosts may ignore the field. A host from before December 21,
+2026 honors it only while its Scoped recall preview is on.
 
-## Private memory preview
+<a id="private-memory-preview"></a>
 
-With the default-off `private-memory` Feature Preview enabled on a personal
-Station, `POST /api/knowledge/memory/root` lets the host operator register their
+## Private memory
+
+On a personal Station, `POST /api/knowledge/memory/root` lets the host operator register their
 author-private memory root. `POST /api/knowledge/memory/proposals` takes
 `{requestKey, candidate, evidence}` and stages a Corpus create proposal; the
 body is limited to 1 MiB. Matching retries return the same proposal ID, while
@@ -1160,11 +1161,10 @@ and value 1–2,000. A new topic can create the private root. Success returns
 competing correction returns 409. Approval requires a separate decision.
 
 For chat preferences, `GET /api/knowledge/memory/chat-modes` returns
-`data.modes` on supported personal hosts. With the preview on, the owner
-can read or update `/api/knowledge/memory/chats/:conversationId` with
+`data.modes` on supported personal hosts. The owner can read or update `/api/knowledge/memory/chats/:conversationId` with
 `GET` or `PUT`. Send `{mode}` and read `data.mode`. The values are
-`normal`, `read-only` and `temporary`. A missing route or disabled preview
-returns 404. Access to another person's chat is refused.
+`normal`, `read-only` and `temporary`. A missing route, a hosted Station, or
+a host from before December 21, 2026 whose preview is off returns 404. Access to another person's chat is refused.
 
 A chat a person starts gets [Station's default tools](../guides/self-configuring-agent.md#station-tools-in-your-own-chats).
 To start one without them, add `"stationTools": "none"` to the foreground
@@ -1229,8 +1229,8 @@ delivery-time recheck, advertised by the `privateMemoryReview` handshake flag
   and `lineages` with one row per change, each naming its run.
 
 Unknown identity, hosted access, Project membership and delegation do not grant
-memory access. With the preview off, direct memory requests return the standard
-`feature_preview_disabled` 404. Erasure is not exposed by these routes. See
+memory access. A hosted Station answers direct memory requests with 404.
+Erasure is not exposed by these routes. See
 [Private memory](../guides/knowledge.md#private-memory-preview).
 
 ## Project knowledge source identity
@@ -1338,7 +1338,7 @@ read leaves for accessible Projects. Source registration, host-path validation
 and member HTTP mutations remain refused. Pairing transport grants alone do not
 supply Project membership or permission to name a host directory.
 
-With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
+With [Scoped recall](../guides/knowledge.md#scoped-recall-preview),
 `GET /api/knowledge/roots/:rootId/graph?expectedRegistrationId=…` reads one
 registered default, Obsidian Kit or live Markdown source. A mismatched
 registration returns 409. Access is checked again before delivery. The
@@ -5609,7 +5609,7 @@ other thrown check failures return 400.
 
 ## Station Fleet placement
 
-The personal **Station Fleet** preview exposes owner controls for placement, offers and capacity. The
+On a personal Station, **Station Fleet** gives the owner controls for placement, offers and capacity. The
 [comparison route](../../src-server/routes/projects/fleet-placement-routes.ts)
 accepts `POST /api/project-contributions/placement` with `projectSlug`,
 `localProjectId`, `portableProjectId`, `resourceId`, `agentId`, optional
@@ -9049,7 +9049,7 @@ its own sample time/age. Older hosts omit `resources`. A missing CPU probe still
 returns 503; unknown CPU load is never fabricated as zero. These observations
 do not grant execution authority or influence admission.
 
-With **Station Fleet** enabled, the personal Station operator can also receive
+The personal Station operator can also receive
 `data.resources.storage` with `totalBytes` and `availableBytes` on the volume
 containing the Station home. Available space excludes blocks reserved from the
 Station process. A slow or failed probe omits the field. The response includes
@@ -11221,7 +11221,7 @@ For incoming delegation grants, `GET /api/pairing/devices` includes
 rechecks the caller on `DELETE /api/pairing/devices/:deviceId` and requires
 a fresh passkey assertion for operator sessions.
 
-With the Station Fleet preview enabled, an `access:manage` caller can use
+An `access:manage` caller can use
 `GET /api/environments/peers/readiness?environmentId=<id>&updatedAt=<timestamp>`
 with the two values from a saved peer. The sending Station checks the public
 handshake at that saved address without sending credentials. The response

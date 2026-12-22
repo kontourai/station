@@ -1,13 +1,11 @@
 import { statfs } from 'node:fs/promises';
 import type { HostResourceSnapshot } from '@kontourai/station-contracts/system-status';
-import type { FeaturePreviewSelector } from '../feature-previews/feature-preview-registry.js';
 
 type Storage = HostResourceSnapshot['storage'];
 
 /** One outstanding filesystem call per Station, even if a mount stalls. */
 export function createStationStorageProbe(
   home: string,
-  preview: FeaturePreviewSelector,
   read: (path: string) => Promise<{
     blocks: number;
     bavail: number;
@@ -15,8 +13,6 @@ export function createStationStorageProbe(
   }> = statfs,
 ) {
   let pending: Promise<Storage> | undefined;
-  const enabled = () =>
-    preview.select({ enabled: () => true, disabled: () => false });
   async function observe(): Promise<Storage> {
     try {
       const { blocks, bavail, bsize } = await read(home);
@@ -38,7 +34,6 @@ export function createStationStorageProbe(
     }
   }
   return async (): Promise<Storage> => {
-    if (!enabled()) return undefined;
     pending ??= observe().finally(() => {
       pending = undefined;
     });
@@ -50,7 +45,7 @@ export function createStationStorageProbe(
           timer = setTimeout(() => resolve(undefined), 500);
         }),
       ]);
-      return enabled() ? result : undefined;
+      return result;
     } finally {
       clearTimeout(timer);
     }

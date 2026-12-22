@@ -1187,7 +1187,6 @@ const CONSUMED_FLAGS: Record<
       projectIdForSlug: () => undefined,
       personMayView: () => true,
       personViewsEveryProject: () => true,
-      preview: { select: (branches) => branches.enabled() },
     });
     return (await routes.request('/activity')).status === 200;
   },
@@ -1250,9 +1249,6 @@ const CONSUMED_FLAGS: Record<
       pluginsDir: join(home, 'plugins'),
       projectHomeDir: home,
       agentEngineChoice: {
-        preview: {
-          select: ({ enabled }: { enabled: () => unknown }) => enabled(),
-        } as never,
         describe: async () => ({
           defaultConnectionId: null,
           connectionIds: ['codex'],

@@ -2898,10 +2898,11 @@ station knowledge docs delete <project> <docId> [--namespace=<id>] [--api-base=<
 station knowledge docs clear <project> [--namespace=<id>] [--api-base=<url>]
 ```
 
-With Scoped recall enabled, [snapshot](../guides/knowledge.md#copy-one-item-from-another-system)
+[snapshot](../guides/knowledge.md#copy-one-item-from-another-system)
 saves a local text copy using the CLI machine’s credentials. It never
-registers the folder or synchronizes subsequent access changes. The
-Station target supplies the preview setting. The output path is local
+registers the folder or synchronizes subsequent access changes. A Station
+target from before December 21, 2026 must have its Scoped recall preview on.
+The output path is local
 even when the target is remote.
 
 ### `auth`

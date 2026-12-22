@@ -165,8 +165,7 @@ export async function pairedRoomHosts(witnessed = false) {
     credential: paired.credential,
     scope: 'home:transfer',
   });
-  let now = Date.now(),
-    enabled = true;
+  let now = Date.now();
   let failure:
     | 'standby-offline'
     | 'witness-offline'
@@ -231,12 +230,7 @@ export async function pairedRoomHosts(witnessed = false) {
     return response;
   };
   function start(host: typeof a) {
-    const runtime = startRoomHost(
-      host,
-      fetcher,
-      () => now,
-      () => enabled,
-    );
+    const runtime = startRoomHost(host, fetcher, () => now);
     dispose.push(runtime.close);
     return runtime;
   }
@@ -346,9 +340,6 @@ export async function pairedRoomHosts(witnessed = false) {
     restartTarget: () => {
       target.close();
       target = start(b);
-    },
-    disable: () => {
-      enabled = false;
     },
     revoke: () =>
       b.security.devicePairing.revokeDevice(

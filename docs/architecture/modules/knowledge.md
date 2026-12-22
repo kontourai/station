@@ -109,7 +109,7 @@ mutate the root through the Knowledge routes.
 Project Task learning and automatic Project tool discovery exclude it.
 Existing roots without the policy retain their prior access rules.
 
-The default-off Private memory preview registers a per-owner `corpus-private-memory`
+On a personal Station, Private memory registers a per-owner `corpus-private-memory`
 root through the same registry. Its adapter validates the exact private
 registration on each access and exposes ordinary record reads only. Owners
 can propose a memory or correction through the memory route.
@@ -217,8 +217,7 @@ is reported as unknown and replaced on its next write. The search route checks r
 access, re-reads each record, returns an excerpt only while the record's current body
 still contains it, refills withheld hits from further down the ranking (up to 1,000), and
 reports readable stale roots and withheld records beside the results.
-Scoped recall excludes retired and expired records. With the preview off, an
-unchanged retired record can still appear in indexed results.
+Scoped recall excludes retired and expired records.
 
 **Follow the code.** [Index
 implementation](../../../src-server/knowledge-index/sqlite-vec-index-provider.ts), [HTTP

@@ -103,15 +103,13 @@ describe('Session Goal HTTP admission', () => {
     expect(f.read).toHaveBeenCalledWith('exact');
   });
 
-  test('withholds a read when authority or the preview changes during owner I/O', async () => {
-    for (const change of ['revoke', 'disable'] as const) {
-      const f = fixture();
-      f.read.mockImplementationOnce(async () => {
-        f[change]();
-        return { state: 'unsupported' };
-      });
-      expect((await f.app.request('/sessions/exact/goal')).status).toBe(404);
-    }
+  test('withholds a read when authority changes during owner I/O', async () => {
+    const f = fixture();
+    f.read.mockImplementationOnce(async () => {
+      f.revoke();
+      return { state: 'unsupported' };
+    });
+    expect((await f.app.request('/sessions/exact/goal')).status).toBe(404);
   });
 
   test.each([

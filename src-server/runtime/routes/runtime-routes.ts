@@ -638,7 +638,7 @@ import { createKnowledgeStoreRoutes } from '../../routes/knowledge/knowledge-sto
 import {
   createMemoryRoutes,
   isMemoryRootId,
-  MEMORY_PREVIEW_DISABLED,
+  MEMORY_UNAVAILABLE,
 } from '../../routes/knowledge/memory-routes.js';
 import { createNeo4jGraphRoutes } from '../../routes/knowledge/neo4j-graph-routes.js';
 import { createStationControlCallerRoutes } from '../../routes/mcp/station-control-caller-route.js';
@@ -3702,7 +3702,6 @@ export function configureRuntimeRoutes(
       ),
       {
         peers: peerCredentialStore,
-        preview: context.featurePreviews.stationFleet,
       },
     ),
   );
@@ -4439,10 +4438,7 @@ export function configureRuntimeRoutes(
       {
         ...createRuntimeSystemRouteDeps(context),
         stationStorage: hostSettings
-          ? createStationStorageProbe(
-              context.configLoader.getProjectHomeDir(),
-              context.featurePreviews.stationFleet,
-            )
+          ? createStationStorageProbe(context.configLoader.getProjectHomeDir())
           : undefined,
         workload: {
           hostSettings,
@@ -8406,7 +8402,6 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/home-authority/rooms',
     createHomeTransferRoomRoutes({
-      preview: context.featurePreviews.stationFleet,
       security: context.environmentSecurityService,
       roomRuntime: projectTaskRoomRuntime,
     }),
@@ -11853,17 +11848,9 @@ export function configureRuntimeRoutes(
     createProjectContributionRoutes(receiverContributionServiceFor(), {
       capacity: () =>
         hostSettings
-          ? context.featurePreviews.stationFleet.select({
-              enabled: () => context.orchestrationEventStore?.runnerCapacity,
-              disabled: () => undefined,
-            })
+          ? context.orchestrationEventStore?.runnerCapacity
           : undefined,
-      reviewEnabled: () =>
-        !hostedTenantRegistry &&
-        context.featurePreviews.stationFleet.select({
-          enabled: () => true,
-          disabled: () => false,
-        }),
+      reviewEnabled: () => !hostedTenantRegistry,
       canManage: canManageProjectContribution,
       canQuery: (request) => {
         return delegationContributionQueryAuthorized(request, {
@@ -12357,12 +12344,7 @@ export function configureRuntimeRoutes(
     return false;
   };
   const fleetPlacement: Parameters<typeof createFleetPlacementRoutes>[0] = {
-    enabled: () =>
-      !hostedTenantRegistry &&
-      context.featurePreviews.stationFleet.select({
-        enabled: () => true,
-        disabled: () => false,
-      }),
+    enabled: () => !hostedTenantRegistry,
     owner: canManageProjectContribution,
     matches: (input) => {
       try {
@@ -12516,7 +12498,6 @@ export function configureRuntimeRoutes(
     manifests: contributionResolution.manifests as ProjectManifestStore,
     peers: peerCredentialStore,
     security: context.environmentSecurityService,
-    preview: context.featurePreviews.stationFleet,
   };
   const manualMirror =
     personalRoom && mirrorPath
@@ -12524,11 +12505,7 @@ export function configureRuntimeRoutes(
       : undefined;
   const managedMirror =
     personalRoom && !mirrorPath
-      ? createRoomStandbySetup({
-          ...mirrorDependencies,
-          generation: () =>
-            context.featurePreviews.generation('station-fleet-dashboard'),
-        })
+      ? createRoomStandbySetup(mirrorDependencies)
       : undefined;
   if (manualMirror)
     context.app.route('/', createProjectRoomContinuityRoutes(manualMirror));
@@ -14267,7 +14244,6 @@ export function configureRuntimeRoutes(
       store: peerCredentialStore,
       readiness: peerReadiness,
       current: isRequestPrincipalCurrent,
-      preview: context.featurePreviews.stationFleet,
     }),
   );
   // station#1123 slice 2: outbound peer-credential admin routes. Gated to
@@ -15288,34 +15264,18 @@ export function configureRuntimeRoutes(
     if (authority) knowledgeReadAuthorities.set(c.req.raw, authority);
     await next();
   });
-  const scopedRecall = context.featurePreviews.bind({
-    id: 'scoped-recall',
-    label: 'Scoped recall',
-    description:
-      'Limit agent Knowledge tools to the current Project or personal stores. Search local records without embeddings.',
-  });
-  const scopedRecallEnabled = () =>
-    scopedRecall.select({ enabled: () => true, disabled: () => false }) ===
-    true;
+  // Scoped recall graduated on 2026-12-21: agent Knowledge tools are always
+  // limited to the current Project or personal stores, and Markdown folders
+  // are always offered.
   context.knowledgeStoreProvider.registerAdapter(
     createMarkdownFolderDescriptor(
       context.configLoader.getProjectHomeDir(),
-      scopedRecallEnabled,
+      () => true,
     ),
   );
-  const privateMemoryPreview = isPersonalHost
-    ? context.featurePreviews.bind({
-        id: 'private-memory',
-        label: 'Private memory',
-        description:
-          'Private memory you can check and search. New chats start with what you confirmed. No erasure yet.',
-      })
-    : undefined;
-  const memoryEnabled = () =>
-    privateMemoryPreview?.select({
-      enabled: () => true,
-      disabled: () => false,
-    }) === true;
+  // Private memory graduated on 2026-12-21; hosted Stations still do not
+  // offer it.
+  const memoryEnabled = () => isPersonalHost;
   // A room execution can share a person’s principal without sharing their
   // audience. Its durable binding also applies after an engine change.
   const boundRoomProject = (id: string) =>
@@ -15407,7 +15367,7 @@ export function configureRuntimeRoutes(
     s3Sources: (project) =>
       projectS3SourcesEnabled() ? projectS3Sources.list(project) : [],
     store: () => context.orchestrationEventStore?.delegationResultStore(),
-    enabled: scopedRecallEnabled,
+    enabled: () => true,
   });
   memoryBriefProvider = createMemoryBriefProvider({
     ...memoryAccessDeps,
@@ -15421,7 +15381,7 @@ export function configureRuntimeRoutes(
     next: () => Promise<void>,
   ) => {
     if (!memoryEnabled() && isMemoryRootId(c.req.param('rootId')))
-      return c.json(MEMORY_PREVIEW_DISABLED, 404);
+      return c.json(MEMORY_UNAVAILABLE, 404);
     await next();
   };
   context.app.use('/api/knowledge/roots/:rootId', memoryRootPreviewGuard);
@@ -15504,17 +15464,12 @@ export function configureRuntimeRoutes(
   ) => {
     const authority = stationControlRequestAuthority(request);
     if (!authority || authority.kind === 'server') return true;
-    const scoped = scopedRecallEnabled();
-    if (authority.kind !== 'caller') return !scoped;
+    if (authority.kind !== 'caller') return false;
     const { delegated, shared } = toolScope(
       request,
       authority.caller.sessionId,
     );
     if (shared && shared.projectId !== projectId) return false;
-    if (!scoped) {
-      if (delegated) return false;
-      if (!shared) return true;
-    }
     if (delegated && registration && !registration.registrationId) return false;
     const caller = resolveStationControlCallerForRequest(
       request,
@@ -15546,8 +15501,6 @@ export function configureRuntimeRoutes(
   ): Promise<boolean> => {
     if (
       !root ||
-      (root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID &&
-        !scopedRecallEnabled()) ||
       !inRecallScope(
         request,
         root.scope.kind === 'project' ? (root.projectId ?? '') : undefined,
@@ -15741,7 +15694,6 @@ export function configureRuntimeRoutes(
       mayReadHitRoot: (request, root) =>
         mayUseKnowledgeRoot(request, root, 'view'),
       guardReadResponse: guardKnowledgeReadResponse,
-      scopedRecallEnabled,
       indexProvider: knowledgeIndexProvider,
       dataDir: context.configLoader.getProjectHomeDir(),
       getEmbedder: () => context.resolveEmbeddingProvider(),
@@ -15753,7 +15705,6 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/knowledge',
     createKnowledgeStoreRoutes({
-      scopedRecallEnabled,
       store: context.knowledgeStoreProvider,
       dataDir: context.configLoader.getProjectHomeDir(),
       projectIdForSlug: (slug) => {
@@ -15960,7 +15911,6 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/knowledge',
     createKnowledgeRecordRoutes({
-      scopedRecallEnabled,
       store: context.knowledgeStoreProvider,
       guardReadResponse: guardKnowledgeReadResponse,
       mayUseRoot: async (request, rootId, action) =>

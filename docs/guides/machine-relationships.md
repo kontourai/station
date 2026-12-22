@@ -66,8 +66,7 @@ to the access you grant. Station never stores the other device's private
 key material. Revocation prevents future credential use; it does not undo
 already-completed effects or prove an active remote job was cancelled.
 
-With **Station Fleet** enabled in **Settings → Advanced → Feature previews**,
-choose **Manage fleet** in the Station menu or the **Runs on** list.
+Choose **Manage fleet** in the Station menu or the **Runs on** list.
 Under **Add Station**, follow the arrow from the device or Station you want to use.
 
 - **Open another Station** lets you switch from this device to a saved Station.

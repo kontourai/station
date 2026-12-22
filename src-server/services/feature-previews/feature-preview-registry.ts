@@ -112,7 +112,6 @@ export class FeaturePreviewRegistry {
   readonly chatWorkspace: FeaturePreviewSelector;
   readonly pullRequestWorkspace: FeaturePreviewSelector;
   readonly taskInboxActions: FeaturePreviewSelector;
-  readonly stationFleet: FeaturePreviewSelector;
   private readonly consumers = new Map<string, FeaturePreviewDefinition>();
   private readonly graduatedEntries = new Map<
     string,
@@ -205,12 +204,6 @@ export class FeaturePreviewRegistry {
       label: 'Station in other apps',
       description:
         'Connect local MCP apps to chats. Apps with control can start work and spend provider credits.',
-    });
-    this.stationFleet = this.bind({
-      id: 'station-fleet-dashboard',
-      label: 'Station Fleet',
-      description:
-        'Compare connected Stations for Project tasks. Set how many incoming tasks can run at once or pause new work.',
     });
     this.rememberConsumer({
       id: 'navigation-history',
