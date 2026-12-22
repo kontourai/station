@@ -1096,23 +1096,19 @@
     ],
     "notifications-for-you-dark-desktop": [
       "src-ui/src/pages/NotificationsPage.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.css"
+      "src-ui/src/components/notifications/PersonMentionsSection.tsx"
     ],
     "notifications-for-you-dark-mobile": [
       "src-ui/src/pages/NotificationsPage.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.css"
+      "src-ui/src/components/notifications/PersonMentionsSection.tsx"
     ],
     "notifications-for-you-light-desktop": [
       "src-ui/src/pages/NotificationsPage.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.css"
+      "src-ui/src/components/notifications/PersonMentionsSection.tsx"
     ],
     "notifications-for-you-light-mobile": [
       "src-ui/src/pages/NotificationsPage.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.css"
+      "src-ui/src/components/notifications/PersonMentionsSection.tsx"
     ],
     "room-keyboard-dark-desktop": [
       "src-ui/src/views/project-page/ProjectRoom.tsx"

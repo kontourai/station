@@ -23,6 +23,7 @@ import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -47,6 +48,10 @@ import {
   SETTINGS_CATALOG,
   SETTINGS_SECTIONS,
 } from '../views/settings/settings-catalog';
+import {
+  SETTINGS_PAGES,
+  settingsSectionsForView,
+} from '../views/settings/settings-pages';
 import { RESETTABLE_STATION_SETTING_KEYS } from '../views/settings/station-reset';
 import { visibleCatalogIds } from './helpers/settings-catalog-visibility';
 
@@ -124,6 +129,29 @@ vi.mock(
     }),
   }),
 );
+/**
+ * Settings opens to the Overview, and each real page mounts only its own
+ * sections. Row tests here edit rows from several pages in one draft, so they
+ * open a test-only page that mounts every section through the same page body.
+ * The catalog guards below walk the real pages instead.
+ */
+const EVERY_SECTION_VIEW = 'every-section';
+vi.mock('../views/settings/settings-pages', async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import('../views/settings/settings-pages')>();
+  const sections = original.SETTINGS_PAGES.flatMap((page) => page.sections);
+  return {
+    ...original,
+    SETTINGS_PAGES: [
+      ...original.SETTINGS_PAGES,
+      { id: 'every-section', title: 'Every section', sections },
+    ],
+    settingsSectionsForView: (view: string) =>
+      view === 'every-section'
+        ? sections
+        : original.settingsSectionsForView(view),
+  };
+});
 // The memory review panel has its own tests; this catalog test does not render it.
 vi.mock('../views/settings/MemoryReview', () => ({ MemoryReview: () => null }));
 vi.mock('../views/settings/DeviceHostsPanel', () => ({
@@ -173,7 +201,6 @@ vi.mock('@kontourai/station-connect', () => ({
   requestedScopeTokens: (scope: string) => scope.split(' ').filter(Boolean),
 }));
 let storagePreviewEnabled = false;
-let overviewPreviewEnabled = false;
 let legacyBudgetDisabled = false;
 let settingsObservation: AuthorityObservation | null = null;
 let activeOverviewUrl = 'http://station.test';
@@ -476,12 +503,6 @@ vi.mock('@kontourai/station-sdk', async () => {
           label: 'Probe preview',
           description: 'An engine-offered preview.',
           enabled: false,
-        },
-        {
-          id: 'settings-overview',
-          label: 'Settings overview',
-          description: 'Show the overview',
-          enabled: overviewPreviewEnabled,
         },
         // A host that serves Third-party history as a setting.
         // A personal Station lists Log requests in chat as graduated, which
@@ -1005,7 +1026,6 @@ const saveRetry = () =>
 describe('settings catalog completeness', () => {
   beforeEach(() => {
     storagePreviewEnabled = false;
-    overviewPreviewEnabled = false;
     projectSharingPreviewEnabled = false;
     deviceSetupScope = null;
     settingsObservation = {
@@ -1057,7 +1077,7 @@ describe('settings catalog completeness', () => {
     setDeviceSetting.mockClear();
     resetDeviceSetting.mockClear();
     resetDeviceSettings.mockClear();
-    window.history.replaceState({}, '', '/settings?view=overview');
+    window.history.replaceState({}, '', `/settings?view=${EVERY_SECTION_VIEW}`);
     workloadCleanup.current = {
       pending: [],
       abandoned: [],
@@ -1123,7 +1143,6 @@ describe('settings catalog completeness', () => {
   ] as const)(
     'shows the Station row without URL.parse for %s',
     async (url, host) => {
-      overviewPreviewEnabled = true;
       activeOverviewUrl = url;
       window.history.replaceState({}, '', '/settings');
       class WebViewURL extends URL {}
@@ -1143,7 +1162,6 @@ describe('settings catalog completeness', () => {
   );
 
   test('the Settings landing groups cards by scope and opens their owning pages', async () => {
-    overviewPreviewEnabled = true;
     settingsObservation = {
       schemaVersion: 'station.authority-observation/v1',
       environmentId: 'local-station',
@@ -1283,79 +1301,74 @@ describe('settings catalog completeness', () => {
     }
   });
 
-  test.each([true, false])(
-    'a Member can explore permission settings but cannot edit them with Overview %s',
-    async (overviewEnabled) => {
-      overviewPreviewEnabled = overviewEnabled;
-      pluginVisibilityRefused = true;
-      settingsObservation = {
-        schemaVersion: 'station.authority-observation/v1',
-        environmentId: 'local-station',
-        principal: { kind: 'human', id: 'human:account:member' },
-        grant: {
-          kind: 'device',
-          deviceId: 'paired-device',
-          grantedScopes: ['config:read'],
-        },
-      };
-      configSnapshot = {
-        config: {
-          ...INITIAL_CONFIG,
-          defaultApprovalMode: 'ask',
-          approvalGuardian: { enabled: true },
-        },
-        dataUpdatedAt: 2,
-      };
-      window.history.replaceState({}, '', '/settings?view=permissions');
-      await renderSettings();
-      const approval = await screen.findByRole<HTMLSelectElement>('combobox', {
-        name: 'Default approval mode',
-      });
-      expect(approval.value).toBe('ask');
-      expect(approval.matches(':disabled')).toBe(true);
-      const info = screen.getByRole('button', { name: 'More about This chat' });
-      expect(info.matches(':disabled')).toBe(false);
-      fireEvent.click(info);
-      expect(screen.getByRole('tooltip').textContent).toContain(
-        'picked in the composer',
-      );
-      expect(
-        screen
-          .getByRole('link', { name: 'Permissions and safety' })
-          .getAttribute('aria-current'),
-      ).toBe('location');
-      expect(
-        screen
-          .getByRole('combobox', { name: 'Preview engine' })
-          .matches(':disabled'),
-      ).toBe(false);
-      expect(
-        (
-          await screen.findByRole('combobox', { name: 'Guardian mode' })
-        ).matches(':disabled'),
-      ).toBe(true);
-      const guardianInfo = screen.getByRole('button', {
-        name: 'More about Approval guardian',
-      });
-      expect(guardianInfo.matches(':disabled')).toBe(false);
-      fireEvent.click(guardianInfo);
-      expect(
-        screen
-          .getAllByRole('tooltip')
-          .some((tip) => tip.textContent?.includes('Judges each call')),
-      ).toBe(true);
-      expect(
-        screen.getByText(
-          'Members can view Station settings. Owners can change them.',
-        ),
-      ).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-      expect(updateConfig).not.toHaveBeenCalled();
-    },
-  );
+  test('a Member can explore permission settings but cannot edit them', async () => {
+    pluginVisibilityRefused = true;
+    settingsObservation = {
+      schemaVersion: 'station.authority-observation/v1',
+      environmentId: 'local-station',
+      principal: { kind: 'human', id: 'human:account:member' },
+      grant: {
+        kind: 'device',
+        deviceId: 'paired-device',
+        grantedScopes: ['config:read'],
+      },
+    };
+    configSnapshot = {
+      config: {
+        ...INITIAL_CONFIG,
+        defaultApprovalMode: 'ask',
+        approvalGuardian: { enabled: true },
+      },
+      dataUpdatedAt: 2,
+    };
+    window.history.replaceState({}, '', '/settings?view=permissions');
+    await renderSettings();
+    const approval = await screen.findByRole<HTMLSelectElement>('combobox', {
+      name: 'Default approval mode',
+    });
+    expect(approval.value).toBe('ask');
+    expect(approval.matches(':disabled')).toBe(true);
+    const info = screen.getByRole('button', { name: 'More about This chat' });
+    expect(info.matches(':disabled')).toBe(false);
+    fireEvent.click(info);
+    expect(screen.getByRole('tooltip').textContent).toContain(
+      'picked in the composer',
+    );
+    expect(
+      screen
+        .getByRole('link', { name: 'Permissions and safety' })
+        .getAttribute('aria-current'),
+    ).toBe('location');
+    expect(
+      screen
+        .getByRole('combobox', { name: 'Preview engine' })
+        .matches(':disabled'),
+    ).toBe(false);
+    expect(
+      (await screen.findByRole('combobox', { name: 'Guardian mode' })).matches(
+        ':disabled',
+      ),
+    ).toBe(true);
+    const guardianInfo = screen.getByRole('button', {
+      name: 'More about Approval guardian',
+    });
+    expect(guardianInfo.matches(':disabled')).toBe(false);
+    fireEvent.click(guardianInfo);
+    expect(
+      screen
+        .getAllByRole('tooltip')
+        .some((tip) => tip.textContent?.includes('Judges each call')),
+    ).toBe(true);
+    expect(
+      screen.getByText(
+        'Members can view Station settings. Owners can change them.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(updateConfig).not.toHaveBeenCalled();
+  });
 
   test('saved Stations use their own verified access when listed in Overview', async () => {
-    overviewPreviewEnabled = true;
     const remote: SavedConnection = {
       profileVersion: 4,
       id: 'shared',
@@ -1423,6 +1436,7 @@ describe('settings catalog completeness', () => {
         });
       },
     }));
+    window.history.replaceState({}, '', '/settings?view=overview');
     try {
       await renderSettings();
       expect(await screen.findByText('Member')).toBeTruthy();
@@ -1509,13 +1523,14 @@ describe('settings catalog completeness', () => {
 
   async function renderedCatalogIds(): Promise<string[]> {
     const { container } = await renderSettings();
-    if (projectSharingPreviewEnabled) {
+    const view = new URLSearchParams(window.location.search).get('view') ?? '';
+    const sections = settingsSectionsForView(view);
+    if (projectSharingPreviewEnabled && sections.includes('system')) {
       await screen.findByRole('switch', {
         name: 'Project sharing with local accounts',
       });
     }
-    const view = new URLSearchParams(window.location.search).get('view');
-    if (view === 'overview' || view === 'telemetry') {
+    if (sections.includes('telemetry')) {
       await screen.findByRole('group', { name: 'Usage sharing' });
       const advanced = container.querySelector(
         '[data-catalog-id="usage-telemetry"] > details',
@@ -1527,6 +1542,22 @@ describe('settings catalog completeness', () => {
     return [
       ...container.querySelectorAll<HTMLElement>('[data-catalog-id]'),
     ].map((node) => node.dataset.catalogId!);
+  }
+
+  /**
+   * The guard: open every real Settings page in turn, as a person would from
+   * the navigation, and collect what each one renders.
+   */
+  async function renderedCatalogIdsOnEveryPage(): Promise<string[]> {
+    const rendered: string[] = [];
+    const views: readonly string[] = SETTINGS_PAGES.map(({ id }) => id);
+    for (const view of views) {
+      if (view === EVERY_SECTION_VIEW) continue;
+      window.history.replaceState({}, '', `/settings?view=${view}`);
+      rendered.push(...(await renderedCatalogIds()));
+      cleanup();
+    }
+    return rendered;
   }
 
   function expectExactCatalog(rendered: string[], expected: string[]) {
@@ -1758,7 +1789,7 @@ describe('settings catalog completeness', () => {
 
   test('the rendered desktop Settings view and catalog enumerate the same exact ids', async () => {
     enableProjectSharingSetting();
-    const rendered = await renderedCatalogIds();
+    const rendered = await renderedCatalogIdsOnEveryPage();
     const expected = visibleCatalogIds({
       isMobile: false,
       isDesktop,
@@ -2089,7 +2120,7 @@ describe('settings catalog completeness', () => {
   test('the rendered mobile Settings view and catalog enumerate the same exact ids', async () => {
     isMobile = true;
     enableProjectSharingSetting();
-    const rendered = await renderedCatalogIds();
+    const rendered = await renderedCatalogIdsOnEveryPage();
     const expected = visibleCatalogIds({
       isMobile: true,
       isDesktop,
@@ -2627,15 +2658,18 @@ describe('settings catalog completeness', () => {
     );
   });
 
-  test('an unknown ?view= falls back to General and strips itself', async () => {
+  test('an unknown ?view= falls back to the Overview and strips itself', async () => {
     window.history.replaceState({}, '', '/settings?view=not-a-section');
-    const rendered = await renderedCatalogIds();
-    expectExactCatalog(
-      rendered,
-      SETTINGS_CATALOG.filter((entry) =>
-        ['account-preferences', 'agent-runs'].includes(entry.section),
-      ).map((entry) => entry.id),
-    );
+    const { container } = await renderSettings();
+    expect(
+      await screen.findByRole('region', { name: 'This device' }),
+    ).toBeTruthy();
+    expect(container.querySelector('#section-agent-runs')).toBeNull();
+    expect(
+      screen
+        .getByRole('link', { name: 'Overview' })
+        .getAttribute('aria-current'),
+    ).toBe('location');
     expect(window.location.search).toBe('');
   });
 
@@ -3038,14 +3072,14 @@ describe('settings catalog completeness', () => {
     window.history.replaceState({}, '', '/settings?view=agent-defaults');
     const { container } = await renderSettings();
 
-    // Every section renders, which IS the overview — not the one section the
-    // stale link named. `useSectionNavigation` also drops the unresolvable
-    // `view` from the URL (it preserves any other query state), so nothing is
-    // left saying the reader asked for somewhere else.
-    await waitFor(() =>
-      expect(container.querySelector('#section-agent-runs')).toBeTruthy(),
-    );
-    expect(container.querySelector('#section-appearance')).toBeNull();
+    // The Overview, not the one section the stale link named.
+    // `useSectionNavigation` also drops the unresolvable `view` from the URL
+    // (it preserves any other query state), so nothing is left saying the
+    // reader asked for somewhere else.
+    expect(
+      await screen.findByRole('region', { name: 'This device' }),
+    ).toBeTruthy();
+    expect(container.querySelector('#section-agent-runs')).toBeNull();
     await waitFor(() => expect(window.location.search).toBe(''));
     // No announcement: nothing failed from the reader's point of view, and
     // that silence is exactly what makes this a soft break rather than an
@@ -3065,10 +3099,22 @@ describe('settings catalog completeness', () => {
     ).toContain('experimental feature opt-ins');
   });
 
-  test('opens General by default and switches topics without leaving Settings', async () => {
+  test('opens the Overview by default and switches topics without leaving Settings', async () => {
     window.history.replaceState({}, '', '/settings');
     const { container } = await renderSettings();
-    expect(container.querySelector('#section-agent-runs')).toBeTruthy();
+    expect(
+      await screen.findByRole('region', { name: 'This device' }),
+    ).toBeTruthy();
+    expect(container.querySelector('#section-agent-runs')).toBeNull();
+    expect(
+      screen
+        .getByRole('link', { name: 'Overview' })
+        .getAttribute('aria-current'),
+    ).toBe('location');
+    fireEvent.click(screen.getByRole('link', { name: 'General' }));
+    await waitFor(() =>
+      expect(container.querySelector('#section-agent-runs')).toBeTruthy(),
+    );
     expect(container.querySelector('#section-permissions')).toBeNull();
     expect(container.querySelector('#section-system')).toBeNull();
     expect(
@@ -3164,7 +3210,6 @@ describe('settings catalog completeness', () => {
   );
 
   test('keeps the Settings filter focused while a result editor loads', async () => {
-    overviewPreviewEnabled = true;
     configSnapshot = {
       config: { ...INITIAL_CONFIG, approvalGuardian: { enabled: true } },
       dataUpdatedAt: 1,
@@ -3287,10 +3332,9 @@ describe('settings catalog completeness', () => {
       ),
     );
     await waitFor(() => expect(window.location.search).toBe(''));
-    // Overview: every section on screen, rather than the reader stranded on
-    // the one the dead `view` named.
+    // Sections on screen, rather than the reader stranded on the one the
+    // dead `view` named.
     expect(container.querySelector('#section-agent-runs')).toBeTruthy();
-    expect(container.querySelector('#section-permissions')).toBeNull();
   });
 
   // #2144 slice 4 renamed these, and nothing asserted them — so the rename was
@@ -3301,7 +3345,7 @@ describe('settings catalog completeness', () => {
   // name something other than a storage location: `Control` is an authority
   // relationship and `Knowledge` is a topic.
   test('each scope group is a landmark named for what it holds', async () => {
-    window.history.replaceState({}, '', '/settings?view=overview');
+    window.history.replaceState({}, '', `/settings?view=${EVERY_SECTION_VIEW}`);
     const { container } = await renderSettings();
 
     await waitFor(() =>
@@ -4062,7 +4106,7 @@ describe('settings catalog completeness', () => {
   );
 
   test('discarding an optional reason does not attach it to an imported tier change', async () => {
-    window.history.replaceState({}, '', '/settings?view=overview');
+    window.history.replaceState({}, '', `/settings?view=${EVERY_SECTION_VIEW}`);
     configSnapshot = {
       config: {
         ...INITIAL_CONFIG,
@@ -5235,7 +5279,9 @@ describe('settings catalog completeness', () => {
       };
       await renderSettings();
       await waitFor(() =>
-        expect(document.activeElement?.id).toBe('section-overview'),
+        expect(document.activeElement?.id).toBe(
+          `section-${EVERY_SECTION_VIEW}`,
+        ),
       );
 
       selectAtlas();

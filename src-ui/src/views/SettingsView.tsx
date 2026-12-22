@@ -308,10 +308,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const { apiBase: currentApiBase } = useApiBase();
   const { observation } = useAuthorityPersistence();
   const previews = useFeaturePreviewsQuery();
-  const overviewEnabled =
-    previews.data?.some(
-      ({ id, enabled }) => id === 'settings-overview' && enabled,
-    ) === true;
   // Older hosts refuse the System sharing row while their former
   // `project-sharing-setting` preview is off. Drop this check when those
   // hosts age out.
@@ -465,15 +461,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [highlightAnnouncement, setHighlightAnnouncement] = useState('');
   const { activeSection, hrefForSection, navigateToSection } =
-    useSectionNavigation(
-      ALL_SETTINGS_VIEWS,
-      overviewEnabled ? 'overview' : 'general',
-      {
-        queryKey: 'view',
-        legacyQueryKey: 'section',
-        clearHighlightOnNavigate: true,
-      },
-    );
+    useSectionNavigation(ALL_SETTINGS_VIEWS, 'overview', {
+      queryKey: 'view',
+      legacyQueryKey: 'section',
+      clearHighlightOnNavigate: true,
+    });
   // Keyed on the objects: a search key or an unrelated state write
   // re-renders the page without serializing either config again.
   const configJson = useMemo(() => JSON.stringify(config), [config]);
@@ -1232,10 +1224,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   };
 
   const showOverview =
-    overviewEnabled &&
-    activeSection === 'overview' &&
-    !searchQuery.trim() &&
-    !highlightRequest.id;
+    activeSection === 'overview' && !searchQuery.trim() && !highlightRequest.id;
   // Reuse the same filter input across Overview, loading, and results.
   const renderSettingsFrame = (body: ReactNode, controls?: ReactNode) => (
     <>
@@ -1258,7 +1247,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         )}
         <div className="section-nav-rail">
           <SettingsSectionNav
-            overviewEnabled={overviewEnabled}
             searchRef={searchRef}
             searchQuery={searchQuery}
             onSearchChange={(query) => {
@@ -2222,7 +2210,6 @@ export function settingsSectionNavItems(
 }
 
 function SettingsSectionNav({
-  overviewEnabled,
   activeSection,
   hrefForSection,
   navigateToSection,
@@ -2230,7 +2217,6 @@ function SettingsSectionNav({
   searchQuery,
   onSearchChange,
 }: {
-  overviewEnabled: boolean;
   activeSection: string;
   hrefForSection: (section: string) => string;
   navigateToSection: (section: string) => void;
@@ -2238,14 +2224,10 @@ function SettingsSectionNav({
   searchQuery: string;
   onSearchChange: (query: string) => void;
 }) {
-  const items = settingsSectionNavItems(hrefForSection);
-  if (overviewEnabled) {
-    items.unshift({
-      key: 'overview',
-      label: 'Overview',
-      href: hrefForSection('overview'),
-    });
-  }
+  const items = [
+    { key: 'overview', label: 'Overview', href: hrefForSection('overview') },
+    ...settingsSectionNavItems(hrefForSection),
+  ];
   const activePage =
     SETTINGS_PAGES.find((page) => page.id === activeSection) ??
     settingsPageForSection(activeSection);

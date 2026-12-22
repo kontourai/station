@@ -16,7 +16,7 @@ import { describe, expect, test } from 'vitest';
 import {
   EMPTY_NOTIFICATION_HISTORY_FILTERS,
   filterNotificationHistory,
-} from '../../pages/notificationHistoryFilters';
+} from '../../pages/previewHistoryFilters';
 import {
   attentionCountLabel,
   countPendingAttention,

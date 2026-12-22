@@ -67,8 +67,8 @@ Clearing recents keeps the other preferences. Model picker preferences sync
 when account preferences are available. If previous choices are saved on this
 device, review them through **Import previous preferences**.
 
-With the **Settings overview** preview enabled, Settings groups account
-preferences, device preferences, and the Stations you can reach. Use **Open
+Settings opens to **Overview**, which groups account preferences, device
+preferences, and the Stations you can reach. Use **Open
 account** or **Open layout and panes** to open the group's main settings page.
 Each individual setting still links to its own editor. Station rows show device
 names and token trends when those reads are available.
@@ -1140,27 +1140,21 @@ download missing tools in **Customize → Providers → Speech services**.
 The command `station media-tools download --yes` also works. See [local speech](https://github.com/kontourai/station/blob/main/docs/guides/local-speech.md)
 for requirements, limits and error recovery.
 
+## Work sent to other Stations
+
+The **Inbox** shows the outcome of standalone tasks sent to another Station.
+**Monitoring → Usage → Delegated runs** compares work by Station, outcome or
+day.
+
 ## Feature previews
-
-**Paired Station chats** lets New Chat use another paired Station. Choose its
-Project. The header shows the Station name. Full access, folder selection,
-mentions, offline copies and local integrations are unavailable over relay.
-Turning it off keeps text and drafts visible and stops remote chat operations.
-Older held chats require confirmed **Reconnect chat** before continuing. See
-[starting a chat](getting-started.md#start-your-first-chat).
-
-**Inbox → Updates** shows the outcome of
-standalone tasks sent to another Station. **Monitoring → Usage → Delegated runs**
-compares work by Station, outcome or day.
 
 Feature previews are features that are still being evaluated. Each one has a
 switch, a name and a description of what turning it on does. A preview is listed
 only when this Station's build can run it; if none is, the section says
 "No previews are currently offered". Previews start off unless noted below.
 
-With **Settings overview** on, search by name or description and choose
-**Enabled only** to check which previews are on. Filtering leaves every
-switch unchanged.
+Search by name or description and choose **Enabled only** to check which
+previews are on. Filtering leaves every switch unchanged.
 
 Each preview has a review date by which it is promoted to ordinary behavior,
 removed, or kept for a stated reason
@@ -1168,11 +1162,7 @@ removed, or kept for a stated reason
 
 | ID | Name | What turning it on does | Notable cost/risk |
 | --- | --- | --- | --- |
-| `settings-overview` | Settings overview | Opens Settings to current account and device values and saved Stations. Station rows show the default mode, devices with access, and seven days of reported token usage when those reads are available. Open a Station to see its settings. Members have read-only Station controls. | Off by default. Checks access to saved Stations while the overview is open. Settings links and account preferences keep their existing permissions and storage. |
-| `notification-inbox` | Notification inbox | Opens the Inbox with a list and details, starting with Needs attention. Group the list by Project and review bursts of in-app alerts together. | Set alert frequency in Settings → Notifications and choose System, Reduced or Expressive in Appearance → Layout and motion → Motion. Turning the preview off restores the sectioned page and original alert stack. |
 | `chat-workspace` | Chat workspace | Use the Chats toggle in the dock or open Chats from the sidebar. Wide docks show a resizable Chats column. On a foldable that reports a hinge, open a diff beside Chat in Book or maximize Chat to write below the transcript in Laptop. Open flat to return to the usual layout. Narrow docks show the list in place of the conversation. On phones, swipe a chat row left for Snooze and Mark done. Open Details for the overview, Setup, Usage, and Delegated work. Choose **Customize** in the overview to show, hide, or reorder its sections. The composer’s Agent and model control includes the model picker and the Agent handoff for changing engines in the same chat. | **Jump to a turn…** also links to the first new message, replies and files in loaded turns. First-new positions last for this window. Patch review marks stay on this device. The Chats column width, chat list status filter and Details section visibility and order are saved on this device. Checks starts hidden. **Restore device defaults** returns the filter to **All statuses**. **Switch agent** shows which context carries over to the next engine. With Parallel worktree changes also enabled, you can leave saved comments on a turn patch and attach them to a message. |
-| `paired-station-chats` | Paired Station chats | Starts text chats on a paired Station from New Chat, with that Station’s Project picker, transcript, replies and approvals. | Personal hosts only. Uses the destination’s providers and credits. Off disables reads and new operations; saved tabs and unconfirmed messages remain. Existing remote Tasks keep their separate flow. |
-| `side-chats` | Side chats | Adds **Open a side chat** to the chat header's **More** menu, under **Continue elsewhere**, when **Chat workspace** is on and the chat has a finished reply. With **Chat workspace** off, use the composer's **+** menu. The side chat is an empty fork of the chat, opens in its place with a link back, and is nested under that chat in History ([details](getting-started.md#open-a-side-chat)). | A side chat's first message re-reads the text of the chat it was asked from (a very long chat in part), which costs about as much as that chat's history. Turning it off hides the entry points and lists side chats as ordinary chats, with nothing saying which chat they came from; none is deleted. |
 
 Turning a preview on affects everyone who uses this Station.
 

@@ -1,8 +1,8 @@
 # Settings deep links
 
 On phones, the **Settings section** picker lists topics; computers show the
-same topics in a navigation rail. Both stay within Settings. General is the
-default. The **Settings overview** Feature Preview opens Overview first.
+same topics in a navigation rail. Both stay within Settings. Overview is the
+default, and an unknown `view` opens it too.
 Customize opens management destinations from its labelled row above
 Settings at the bottom of the sidebar, which is an icon on the collapsed rail
 and sits at the bottom of the phone drawer. Route changes still use the

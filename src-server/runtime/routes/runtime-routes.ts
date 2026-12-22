@@ -3775,25 +3775,16 @@ export function configureRuntimeRoutes(
   // These are the only unauthenticated HTTP routes. Register them before the
   // fail-closed middleware so a future business mount cannot accidentally
   // inherit public access from a broad path prefix.
-  const peerChatPreview = hostedTenantRegistry
-    ? undefined
-    : context.featurePreviews.bind({
-        id: 'paired-station-chats',
-        label: 'Paired Station chats',
-        description:
-          'Start and continue chats on paired Stations. Messages use the selected Station’s providers and credits.',
-      });
+  // Chats on paired Stations are served by personal Stations, never hosted
+  // ones. The handshake advertises them, and their routes refuse, from this.
+  const pairedStationChats = !hostedTenantRegistry;
   const sharedProjectRooms = Boolean(
     context.projectMembership || context.deploymentAuthentication,
   );
   configureRuntimePublicRoutes(
     context.app,
     context.environmentSecurityService,
-    () =>
-      peerChatPreview?.select({
-        enabled: () => true,
-        disabled: () => false,
-      }) === true,
+    () => pairedStationChats,
     sharedProjectRooms,
   );
   // Shared between the public local-grant route below and the authenticated
@@ -4271,6 +4262,7 @@ export function configureRuntimeRoutes(
       personalHost:
         hostedTenantRegistry === undefined &&
         !isHostedTenantExecutionRequired(),
+      pairedStationChats,
       coordinatorNotes:
         servesCoordinatorSession({
           hosted: hostedTenantRegistry !== undefined,
@@ -14120,9 +14112,7 @@ export function configureRuntimeRoutes(
       remote: remoteStations,
       current: isRequestPrincipalCurrent,
       owner: isBoundRuntimeOwner,
-      preview: peerChatPreview,
-      previewGeneration: () =>
-        context.featurePreviews.generation('paired-station-chats'),
+      served: pairedStationChats,
       handoff: {
         readPatch: async (c, input) => {
           const current = () => {
@@ -16071,14 +16061,6 @@ export function configureRuntimeRoutes(
   );
   if (nativeForkStoredReadMount?.kind === 'unavailable')
     context.logger.warn('Native fork stored-read mount unavailable');
-  // #5865: a fork that asks to be a side chat selects this at the fork route.
-  // An ordinary fork never reads it.
-  const sideChatsPreview = context.featurePreviews.bind({
-    id: 'side-chats',
-    label: 'Side chats',
-    description:
-      'Open a side chat from a chat. It is an empty fork that opens in place of the first, listed under it, and re-reads that chat on its first message.',
-  });
   context.app.route(
     '/agents',
     createConversationRoutes(
@@ -16137,11 +16119,12 @@ export function configureRuntimeRoutes(
         context.environmentSecurityService.identifyDevice(credential),
       ),
       isCurrentConversationPerson,
-      sideChatsPreview,
-      isRequestPrincipalCurrent,
-      peerChatPreview,
-      automationChatHold,
-      delegationTargets,
+      {
+        isRequestPrincipalCurrent,
+        pairedStationCheckpoints: pairedStationChats,
+        automationChatHold,
+        delegationTargets,
+      },
     ),
   );
   // The bytes behind a transcript's attachment chips. Separate from
@@ -16450,7 +16433,6 @@ export function configureRuntimeRoutes(
           }),
         );
       },
-      sideChatsPreview,
       // The automation a dedicated chat belongs to, under the same job read
       // rule the scheduler's own routes hold to. A hosted Station has no
       // conversation targets (see `conversationAutomations`).

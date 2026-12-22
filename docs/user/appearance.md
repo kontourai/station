@@ -67,8 +67,7 @@ are saved on this device.
   - Dialogs, sheets and menus fade in and out, and pop-up notifications slide
     in. Closing never makes you wait: the dialog is gone at once, and you can
     keep working while its fading image disappears.
-  - With the **Notification inbox** preview enabled, arriving alerts get a
-    spring and a success checkmark gets a fading ring.
+  - Arriving alerts get a spring and a success checkmark gets a fading ring.
 - **Answer width**: **Narrow**, **Wide** (the default) or **Full** sets how
   wide replies are in chat.
 

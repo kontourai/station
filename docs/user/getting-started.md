@@ -754,9 +754,13 @@ your draft.
 When another Station is available, **Runs on <Station>** opens **Where this work
 runs**. **Online** means the expected Station answered. A greyed-out Station
 shows why you can’t choose it. Choose a Station, then its Agent and model
-in **Run settings**. With **Paired Station chats** enabled in Settings → Advanced → Feature previews, choose a Project
-from that Station’s own list, or **start without a project**. **Start** opens a
+in **Run settings**. On a personal Station, choose a Project from the paired
+Station’s own list, or **start without a project**. **Start** opens a
 chat tab that reads and replies to the conversation on the chosen Station.
+Messages use that Station’s providers and credits. Full access, folder
+selection, mentions, offline copies and local integrations are unavailable over
+relay. Older held chats require a confirmed **Reconnect chat** before
+continuing.
 A monitor icon and the Station name appear in the header. Replies, files,
 Stop and approval answers use that Station. A refused message offers **Retry**
 and **Edit**. If delivery is uncertain, use **Check** before sending a
@@ -791,7 +795,7 @@ chat**; confirm the Station before continuing.
 Choose the destination’s Project explicitly; Station does not match Projects
 between computers by name. Remote Tasks keep their separate execution consent.
 
-With **Paired Station chats** off, or for SSH destinations, **Start** opens
+On a hosted Station, or for SSH destinations, **Start** opens
 **Run on a Station**. Review the destination and Project, then choose
 **Run task**. Use **Open task** in the confirmation to follow the results
 from the sending Station. Your existing chat stays on its original Station.
@@ -1110,16 +1114,14 @@ current engine.
 
 ### Open a side chat
 
-With the **Side chats** [Feature Preview](settings.md#feature-previews) on, you
-can ask about the work in a chat without adding to that chat. With **Chat
+You can ask about the work in a chat without adding to that chat. With **Chat
 workspace** enabled, choose **Open a side chat** in the chat header's **More**
 menu under **Continue elsewhere**; the row appears once the chat has a finished
 reply. The composer's **+** menu offers the action when **Chat workspace** is
 off. Station opens an empty side chat with
 the same Agent, in the same Project (a side chat never goes to another
 Project), and you ask your question there. There is no slash
-command for it yet: typing `/side` is handled exactly as it is with the preview
-off.
+command for it yet.
 
 A side chat is a fork of the chat at its last finished reply, made the way
 **Fork from here** makes one, so it knows what that chat said up to then. It is
@@ -1156,14 +1158,11 @@ To delete a side chat with nothing sent in it, choose the **×** beside its
 entry under **Side chats** in History. It asks the same question and deletes the
 same way as the **×** on any History row; the chat it was asked from is not
 changed, and its entry leaves the list. **Clear all** in History deletes such a
-side chat with the rest, as it would with the preview off. Once something has
+side chat with the rest. Once something has
 been sent in a side chat it has run, and no chat that has run can be deleted, so
 its entry has no **×**, as the row of a fork that has run has none. What someone
 who reads a side chat can see of its chat is what a reader of any fork can see of
-its source. Turning the preview off keeps a side chat's **Fork of …** title but
-lists it as an ordinary chat: Station's lists show no line saying which chat it
-came from, and its chat does not list it. Turning the preview on brings both
-back; none is deleted.
+its source.
 
 Some engines can also forget part of a chat in place. Where the running engine
 says it can (Kiro's agent service, Grok Build), your message's actions include **Rewind
@@ -1370,7 +1369,7 @@ list with the saved status filter.
 In **Chats**, look for the monitor icon and Station name to see where remote
 work runs. A lock by the Station name marks a read-only task record.
 A checkmark means the task finished. **Task output** shows the replies returned
-to the sending Station. With **Paired Station chats** enabled and permission
+to the sending Station. On a personal Station, with permission
 to read the conversation, **Task conversation** shows the transcript and
 **Details**. To reply, open the original chat with a sign-in that can continue
 it. The task keeps its original outcome. If a task needs a decision, its
@@ -2652,9 +2651,15 @@ promotion or retirement action.
 
 Open the bell to see the work that needs you and the latest updates. The badge
 counts pending decisions you can see on this Station. Choose **Open inbox** for
-the full list. Filter by Project or search, and switch between **All**,
-**Needs you** and **Snoozed**. The Snoozed tab appears when the Attention
-snooze preview is on.
+the full list.
+
+Inbox opens on **Needs attention**. Select a row to review it beside the list.
+On a phone, use **Back to list** to return. **All** includes your mentions and
+activity. Search, or choose **Filters** to narrow the list by Project,
+category or date. Choose **Group by Project** to keep related rows together.
+Opening a mention in its room marks it read. With the Attention snooze preview
+on, snoozed requests and updates are listed under **Snoozed** below the list,
+each with **Wake now**.
 
 For an approval that Station can verify, the row shows the command before
 **Allow once**. Expand a clipped command with **Show all** before allowing it.
@@ -2664,14 +2669,7 @@ declined. **Open chat** takes you to requests requiring fuller review. A
 confirmed answer stays in place in the list until it refreshes. Answer a local
 question by writing in its row.
 
-With **Notification inbox** enabled in **Settings → Advanced → Feature previews**,
-Inbox opens on **Needs attention**. Select a row to review it beside
-the list. On a phone, use **Back to list** to return. **All** includes your
-mentions and activity. Choose **Group by Project** to keep related rows
-together. Opening a mention in its room marks it read.
-
-With this preview, choose **Settings → Notifications → Show alerts** on each
-device. **Important only** keeps requests and failures. **Quiet** keeps
+Choose **Settings → Notifications → Show alerts** on each device. **Important only** keeps requests and failures. **Quiet** keeps
 approvals and Undo. Sound settings are separate. Choose **Try an alert** to
 see the default animation. Use **Change motion settings** to reduce motion
 throughout Station or choose **Expressive** for a more playful success
@@ -2688,8 +2686,8 @@ how many times the chat failed. For a usage or rate limit, it shows the reset
 time when the provider reports one. **Mark done** clears the related failure
 notifications together.
 
-Use **Mark all done** on the Inbox’s Updates group or **Mark updates done** on
-the bell’s visible updates. You can also mark a single update done from its
+Use **Mark all done** in the Inbox’s **Needs attention** list or **Mark updates
+done** on the bell’s visible updates. You can also mark a single update done from its
 row menu. **Undo** or **⌘Z** cancels a completion while its notice is open.
 Reloading, closing the tab, or changing Stations or accounts during the hold
 cancels the write. A failed chat and its matching failed turn share a row,
@@ -2705,7 +2703,7 @@ On a phone, the bell opens a sheet. Use the × to close it. With the Swipe
 actions preview, swipe an update row to reveal its available actions. Use
 **Snooze** to set work aside until later.
 
-Look in **Updates** for the outcome of a
+Look in the Inbox for the outcome of a
 standalone task sent to a paired Station. Open the update to see the result.
 A subtask that reports back to its parent stays with that conversation.
 

@@ -602,8 +602,6 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
         .graduated()
         .find((p) => p.id === 'github-automation-new-items')?.enabled,
     ).toBe(previewOn);
-    if (options.peer)
-      await featurePreviews.setEnabled('paired-station-chats', true);
     const request = (path: string, body?: unknown, caller?: CallerName) =>
       app.request(
         path,

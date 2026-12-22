@@ -1,5 +1,6 @@
 import {
   EXTERNAL_SESSION_HISTORY_PREVIEW,
+  SIDE_CHATS_PREVIEW,
   STAGED_CONVERSATION_HANDOFF_PREVIEW,
 } from '@kontourai/station-contracts/orchestration';
 import { PROJECT_CHECKOUT_FRESHNESS_PREVIEW_ID } from '@kontourai/station-contracts/project-checkout-freshness';
@@ -399,6 +400,24 @@ const GRADUATED_PREVIEWS: readonly {
     description:
       'Now part of chats and Settings › Chat and voice. This switch can no longer be changed.',
   },
+  {
+    id: 'settings-overview',
+    label: 'Settings overview',
+    description:
+      'Now part of Station, so it stays on. Settings opens to an overview of your account, this device and your Stations.',
+  },
+  {
+    id: 'notification-inbox',
+    label: 'Notification inbox',
+    description:
+      'Now part of Station, so it stays on. Review requests beside the list and group notifications by Project.',
+  },
+  {
+    id: SIDE_CHATS_PREVIEW,
+    label: 'Side chats',
+    description:
+      'Now part of Station, so it stays on. Open a side chat from a chat’s More menu.',
+  },
 ];
 
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */
@@ -409,6 +428,7 @@ export function createFeaturePreviewRoutes(
     hostSettings = false,
     personalHost = false,
     coordinatorNotes = false,
+    pairedStationChats = false,
     externalSessionHistory,
     chatLogRequests,
     desktopNearbyDiscovery,
@@ -418,6 +438,8 @@ export function createFeaturePreviewRoutes(
     personalHost?: boolean;
     /** This Station keeps coordinator notes (not hosted, durable store). */
     coordinatorNotes?: boolean;
+    /** This Station serves chats on paired Stations (not hosted). */
+    pairedStationChats?: boolean;
     /**
      * Third-party history graduated to a setting on 2026-12-18. Older
      * clients open History's third-party browser only while this preview
@@ -485,6 +507,21 @@ export function createFeaturePreviewRoutes(
       enabled: true,
       graduated: true as const,
     })),
+    // Clients, including today's, offer chats on paired Stations only while
+    // this entry reads as on, so it is listed only where the routes serve
+    // them.
+    ...(pairedStationChats
+      ? [
+          {
+            id: 'paired-station-chats',
+            label: 'Paired Station chats',
+            description:
+              'Now part of Station, so it stays on. Start and continue chats on paired Stations from New chat.',
+            enabled: true,
+            graduated: true,
+          },
+        ]
+      : []),
     ...(hostSettings
       ? [
           {

@@ -125,12 +125,6 @@ export class FeaturePreviewRegistry {
     homeDir: string,
     private readonly logger: Logger,
   ) {
-    this.rememberConsumer({
-      id: 'notification-inbox',
-      label: 'Notification inbox',
-      description:
-        'Review requests beside the list, see mentions and group notifications by Project.',
-    });
     this.chatWorkspace = this.bind({
       id: 'chat-workspace',
       label: 'Chat workspace',

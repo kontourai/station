@@ -58,7 +58,7 @@ The capture-timing contract is tracked in
 
 ## Share a patch with a paired Station
 
-With **Paired Station chats** enabled, choose
+On a personal Station, choose
 a paired destination for the chat and select **Review last turn’s patch**.
 Check the diff for sensitive content, then select **Include patch as context**
 to send it with the chat. Leave it unchecked to send just the conversation.

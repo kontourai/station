@@ -745,8 +745,7 @@ Sessions and credentials stay local. Accounts and actors retain their original i
 
 ### Follow a room on this device
 
-Save a direct sign-in to the standby and enable **Paired Station chats** on
-the source. Setup records the destination slug. For manual enrollment with
+Save a direct sign-in to the standby from a personal source Station. Setup records the destination slug. For manual enrollment with
 different slugs, set `targetSlug` in the source file. Open the full room and
 select **Follow move** (**Follow takeover** for automatic failover). While
 that room stays open, Station checks the saved destination every 15 seconds. It

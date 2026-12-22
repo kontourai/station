@@ -761,19 +761,18 @@ the package root exports it (it resolves the Station itself; the React-free
 `/client` entry's version takes a leading `apiBase`), accepts
 `options.relation: 'side-chat'` to record the fork as a side chat of
 its source, and its result then carries `relation`. A host accepts the marker
-only while its `side-chats` Feature Preview is on and only on a person's own
-request, and refuses it otherwise (an older host refuses the unknown field), so
-gate on the preview before sending it. A side chat of a side chat and a 51st on
+only on a person's own request. A host from before side chats graduated on
+2026-12-21 also refuses it while its `side-chats` Feature Preview is off (its
+catalog lists that preview as off), and an older host refuses the unknown
+field. A side chat of a side chat and a 51st on
 one conversation are refused with
 `CONVERSATION_FORK_REFUSAL_CODES.sideChatOfSideChat` and `.sideChatLimit`, and
 a side chat into another Project than its source's with `.sideChatOtherProject`.
 `fetchConversationById(conversationId, apiBase?)` returns the conversation's
 `forkProvenance`, so a client can ask what a conversation is and which chat it
 came from. The marker comes back as `relation` on a conversation list row and in
-the conversation point read, and only while the preview is on; with it off a
-side chat has no fork facts in either read, and its source lists none.
-`read_conversation` and every other read never carry the marker (its provenance
-still names a side chat's parent with the preview off). A side chat's
+the conversation point read. `read_conversation` and every other read never
+carry the marker (its provenance still names a side chat's parent). A side chat's
 fact, in a list or a point read, carries the turn it branched from
 (`branchPointTurnId`) but not the answering Session (`sourceSessionId`); no
 reader of a side chat's fact uses it, and an inventory read never loads a fork's
@@ -2948,8 +2947,8 @@ launcher; the foreground thread-execution path has no portable admission
 in this slice, so a non-portable Project workspace resolved onto a paired
 Station is refused rather than run as an unrelated same-slug Project, and
 the thread-default environment picker preserves — but no longer newly
-offers — paired-Station selections. The separate `paired-station-chats` preview
-starts a fresh foreground conversation with an explicitly selected receiver
+offers — paired-Station selections. Paired Station chats (personal hosts)
+start a fresh foreground conversation with an explicitly selected receiver
 Project; it does not interpret a source workspace as portable execution authority.
 
 Delegated task snapshots and inventory items can report `stalled` while the

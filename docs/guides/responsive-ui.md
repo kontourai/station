@@ -405,8 +405,7 @@ terminal/editor caller instead of assuming a CSS declaration proves this.
 A browser tab keeps pinch zoom. The installed app (the native iOS or Android
 shell, or a home-screen web app) locks page zoom through
 `platform/installedAppZoom.ts`. Transient toasts dismiss with a sideways touch
-swipe. With the Notification inbox preview, swiping an Undo notice minimizes
-it for the rest of the Undo window. An approval card in the approval queue
+swipe. Swiping an Undo notice minimizes it for the rest of the Undo window. An approval card in the approval queue
 also dismisses with a sideways swipe, or its ×, while no decision on it is in
 flight; the request stays open in its chat. Its body opens that chat: when the
 phone Chats list covers the chat it names, the list closes and the request's

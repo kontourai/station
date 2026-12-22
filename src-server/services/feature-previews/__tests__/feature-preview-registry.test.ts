@@ -80,12 +80,10 @@ describe('FeaturePreviewRegistry', () => {
     const registry = new FeaturePreviewRegistry(home(), logger);
 
     expect(registry.list()).toEqual([
-      expect.objectContaining({ id: 'notification-inbox', enabled: false }),
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
     ]);
     const probe = bindProbe(registry);
     expect(registry.list()).toEqual([
-      expect.objectContaining({ id: 'notification-inbox', enabled: false }),
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
       expect.objectContaining({ id: 'probe', enabled: false }),
     ]);
@@ -167,7 +165,6 @@ describe('FeaturePreviewRegistry', () => {
     );
 
     expect(registry.list()).toEqual([
-      expect.objectContaining({ id: 'notification-inbox', enabled: false }),
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
     ]);
     await expect(registry.setEnabled('orphaned', false)).rejects.toBeInstanceOf(

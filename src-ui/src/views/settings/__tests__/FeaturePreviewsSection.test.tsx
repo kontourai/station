@@ -191,8 +191,8 @@ describe('FeaturePreviewsSection', () => {
     state.query.error = null;
     state.query.data = [
       {
-        id: 'settings-overview',
-        label: 'Settings overview',
+        id: 'chat-workspace',
+        label: 'Chat workspace',
         description: 'See your account.',
         enabled: true,
       },
@@ -240,10 +240,6 @@ describe('FeaturePreviewsSection', () => {
     expect(screen.getAllByRole('switch')).toHaveLength(3);
     expect(state.query.refetch).not.toHaveBeenCalled();
     expect(state.mutate).not.toHaveBeenCalled();
-    state.query.data[0]!.enabled = false;
-    act(() => state.refresh?.());
-    expect(screen.queryByRole('searchbox')).toBeNull();
-    expect(screen.getAllByRole('switch')).toHaveLength(3);
   });
 
   test('retains the save outcome when the last matching preview is disabled', async () => {
@@ -256,8 +252,8 @@ describe('FeaturePreviewsSection', () => {
     };
     state.query.data = [
       {
-        id: 'settings-overview',
-        label: 'Settings overview',
+        id: 'chat-workspace',
+        label: 'Chat workspace',
         description: 'Account.',
         enabled: true,
       },

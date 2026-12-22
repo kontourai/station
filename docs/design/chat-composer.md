@@ -680,15 +680,16 @@ launcher and the server refuse what is not allowed. It only chooses the destinat
 closes the list, and another Station continues into that Station's Engine &
 model picker, because a remote route needs a verified engine there. **Start**
 then opens the task launcher with the message, Project, Agent and selection
-when Paired Station chats is off or the destination uses SSH,
+when this Station is hosted or the destination uses SSH,
 retaining portable Project/resource admission and the explicit no-fallback
 refusals; **Run task** starts a task and does not place or migrate a
 foreground chat on a peer. Once the task is accepted the composer closes
 and the dock shows **Task started on <Station>.** The dock and the start
 composer share one **Open task** action. It opens the sender’s Activity
 record for a peer and the local child Session for a local run. If a remote
-dispatch returns no sender record, the confirmation has no link. With
-Paired Station chats off, a peer record shows read-only task output through
+dispatch returns no sender record, the confirmation has no link. Where
+paired chats are not served (a hosted Station, or an older one with Paired
+Station chats off), a peer record shows read-only task output through
 the sender’s authorized events API. **Connect a Station for this task** keeps the
 task draft, chosen Station and Project resource while setup opens; returning
 refreshes discovery and still requires an explicit **Run task** action.
@@ -709,10 +710,12 @@ existing chat-only path.
 
 ### Paired Station foreground chats
 
-The `paired-station-chats` Feature Preview is off by default and offered only
-on personal hosts. [Peer chat routes](../../src-server/routes/environments/peer-chat-routes.ts)
-own its server branch. Every read and write rechecks the preview and source
-request authority. The existing `access:manage` peer-family boundary and the
+Paired Station chats graduated from a Feature Preview on 2026-12-21. Personal
+hosts serve them; hosted Stations do not, and their handshake withholds
+`peerChatTunnelV1`. The catalog keeps a graduated `paired-station-chats` entry,
+listed only where they are served, which clients read as "this host serves
+paired chats". [Peer chat routes](../../src-server/routes/environments/peer-chat-routes.ts)
+own its server branch. Every read and write rechecks source request authority. The existing `access:manage` peer-family boundary and the
 agent-origin refusal prevent a delegated agent from using another Station’s
 saved credential for an onward hop. The enumerated mutations in the shared
 [tunnel policy](../../src-server/routes/environments/peer-chat-policy.ts) admit
@@ -1724,20 +1727,20 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    and of the phone's Actions sheet. On desktop the menu appears once the chat's
    open read answers; while that read is out the composer holds its 44px slot, so
    the controls beside it do not move when it arrives.
-   With both `side-chats` and `chat-workspace` enabled, the shared chat header
+   With `chat-workspace` enabled, the shared chat header
    lists **Open a side chat** in its menu's **Continue elsewhere** group, with
    **Re-reads this chat** as its hint. A chat with no finished reply has nothing
    for a side chat to re-read, so the header leaves the row out until there is
    one (`buildChatActions`); any other reason it cannot run, such as an
    automation chat, keeps the row, disabled. The leading slot shows the side
    chat's **Back to …** link. With
-   only `side-chats` enabled, `SideChatMenuRow` renders the action in the
+   `chat-workspace` off, `SideChatMenuRow` renders the action in the
    composer menu. The desktop header and the phone's Actions sheet provide the
    return action. Both headers use `SideChatBackLink` when they display that
    link. A side chat is an ordinary fork with a marker and takes no
    question: the row calls the same fork action **Fork from here** uses and opens
    an empty side chat. One function, `sideChatMenuRow`, decides whether the row
-   is offered (the preview is on, the chat is one a person can fork, and it is
+   is offered (the chat is one a person can fork, and it is
    not itself a side chat), and nothing else offers a side chat. A side chat
    command (`/side`) and an **Add to chat** action are not part of this
    surface: they belong to the shared composer's submission boundary and come

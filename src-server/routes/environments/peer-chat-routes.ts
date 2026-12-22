@@ -88,10 +88,10 @@ async function readPeerHandshake(
 export function createPeerChatRoutes(deps: {
   peers: Pick<PeerCredentialStore, 'get'>;
   remote: RemoteStationForwarder;
-  preview?: FeaturePreviewSelector;
+  /** This Station serves chats on paired Stations (personal Stations only). */
+  served: boolean;
   current: (request: Request) => boolean;
   owner: (request: Request) => boolean;
-  previewGeneration?: () => number;
   /** Continuing a conversation on a paired Station; absent, the route is not served. */
   handoff?: {
     readPatch?: (
@@ -141,10 +141,6 @@ export function createPeerChatRoutes(deps: {
     );
   }
 
-  const previewEnabled = () =>
-    deps.preview?.select({ enabled: () => true, disabled: () => false }) ===
-    true;
-
   /**
    * #machine-handoff: the source half of continuing a conversation on a
    * paired Station. This Station reads the history the caller may read,
@@ -159,14 +155,13 @@ export function createPeerChatRoutes(deps: {
     handoff: NonNullable<typeof deps.handoff>,
   ) {
     const request = c.req.raw;
-    const previewGeneration = deps.previewGeneration?.();
     if (
       requestMayBeAnAgent(request) ||
       !deps.current(request) ||
       !deps.owner(request)
     )
       return c.json({ success: false, error: 'Forbidden' }, 403);
-    if (!previewEnabled()) return previewDisabled(c);
+    if (!deps.served) return notServed(c);
     const bounded = await readBoundedRequestBody(request, 16 * 1024);
     let parsedBody: unknown;
     try {
@@ -191,8 +186,6 @@ export function createPeerChatRoutes(deps: {
       return (
         deps.current(request) &&
         deps.owner(request) &&
-        previewEnabled() &&
-        deps.previewGeneration?.() === previewGeneration &&
         !request.signal.aborted &&
         now?.environmentId === id &&
         now.apiBase === peer.apiBase &&
@@ -374,8 +367,7 @@ export function createPeerChatRoutes(deps: {
         return c.json(
           {
             success: false,
-            error:
-              'Update the paired Station and enable Paired Station chats there to include patches.',
+            error: 'Update the paired Station to include patches.',
           },
           409,
         );
@@ -522,16 +514,11 @@ export function createPeerChatRoutes(deps: {
     }
   }
 
-  function previewDisabled(c: Context) {
+  function notServed(c: Context) {
     return c.json(
       {
         success: false,
-        error:
-          'Enable Paired Station chats in Settings → Advanced → Feature previews.',
-        code: 'feature_preview_disabled',
-        previewId: 'paired-station-chats',
-        settingsPath:
-          '/settings?view=feature-previews&highlight=feature-previews',
+        error: 'This Station does not serve chats on paired Stations.',
       },
       404,
     );
@@ -539,14 +526,13 @@ export function createPeerChatRoutes(deps: {
 
   async function handle(c: Context) {
     const request = c.req.raw;
-    const previewGeneration = deps.previewGeneration?.();
     if (
       requestMayBeAnAgent(request) ||
       !deps.current(request) ||
       !deps.owner(request)
     )
       return c.json({ success: false, error: 'Forbidden' }, 403);
-    if (!previewEnabled()) return previewDisabled(c);
+    if (!deps.served) return notServed(c);
     const url = new URL(request.url);
     const descriptor = url.pathname.endsWith('/chat-connection');
     const operation = descriptor
@@ -602,8 +588,6 @@ export function createPeerChatRoutes(deps: {
         return (
           deps.current(request) &&
           deps.owner(request) &&
-          previewEnabled() &&
-          deps.previewGeneration?.() === previewGeneration &&
           !request.signal.aborted &&
           now?.environmentId === id &&
           now.apiBase === peer.apiBase &&

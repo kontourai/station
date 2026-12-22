@@ -75,10 +75,7 @@ import {
 import '../chat/TaskShaping.css';
 import './ChatDockDeepLinkOpening.css';
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
-import {
-  CONVERSATION_FORK_REFUSAL_CODES,
-  SIDE_CHATS_PREVIEW,
-} from '@kontourai/station-contracts/orchestration';
+import { CONVERSATION_FORK_REFUSAL_CODES } from '@kontourai/station-contracts/orchestration';
 import { EXECUTION_MODE } from '@kontourai/station-contracts/tool';
 import type { WorkspacePaneInstance } from '@kontourai/station-contracts/workspace-pane';
 import {
@@ -1656,7 +1653,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
 
   // #3042/#3043: the inbox rows' status facts, derived beside `taskItems`
   // (never carried on them).
-  const sideChatsEnabled = previewFlags.has(SIDE_CHATS_PREVIEW);
   const severalStartLifetime = useRef<AbortController | null>(null);
   useLayoutEffect(() => {
     if (!requestAuthority) return;
@@ -1678,8 +1674,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   );
   // The side chat actions are defined with the fork actions, far below the
   // composer and the menu that offer them.
-  // The live value of the preview, for work that began under an older render.
-  const sideChatsEnabledRef = useRef(sideChatsEnabled);
   const sideChatActionsRef = useRef<{
     start: () => string | undefined;
     openParent: () => void;
@@ -1823,8 +1817,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // not a record of chats made in this tab. Until it answers the relation is
   // unknown, and the chat has neither a way back nor a side chat row.
   const sideChatRelation = useSideChatRelation({
-    enabled: sideChatsEnabled && hostConversation,
-    previewOn: sideChatsEnabled,
+    enabled: hostConversation,
     apiBase,
     conversationId: activeSession?.conversationId,
   });
@@ -1897,7 +1890,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     forkAbortRef,
     forkGenerationRef,
     cancelFork,
-    retireMarkedFork,
     beginForkIntent,
     isForkIntentCurrent,
     moveForkIntentToLiveView,
@@ -2841,10 +2833,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const transcriptSnapshotRef = useRef<ConversationTranscriptSnapshot | null>(
     null,
   );
-  useEffect(() => {
-    if (chatWorkspace && sideChatsEnabled)
-      void refetchInventory({ cancelRefetch: false });
-  }, [chatWorkspace, refetchInventory, sideChatsEnabled]);
   const [renameTrigger, setRenameTrigger] = useState<HTMLElement | null>(null);
   // #5869: a new Task from a held chat would carry its content into another
   // Task; so would saving it to a Project.
@@ -3140,7 +3128,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       }
     : undefined;
   const sideChatMenuOffer = sideChatMenuRow({
-    previewOn: sideChatsEnabled,
     canFork: conversationCanMutate,
     ...(automationHeldReason ? { heldReason: automationHeldReason } : {}),
     relation: sideChatRelation.state,
@@ -5947,13 +5934,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     choice?: ForkAgentChoice,
   ) => {
     if (!isForkIntentCurrent()) return;
-    // A request that asks to be a side chat is not made once the preview is
-    // off, which is also how a dialog left open for it cannot retry it. The
-    // live value is read, not the one this call was created with.
-    if (source.relation && !sideChatsEnabledRef.current) {
-      cancelFork();
-      return;
-    }
     const generation = ++forkGenerationRef.current;
     const controller = new AbortController();
     forkAbortRef.current = controller;
@@ -5979,10 +5959,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         },
         async (idempotencyKey) => {
           // The last look before the request leaves.
-          if (
-            source.relation &&
-            (!sideChatsEnabledRef.current || !isForkIntentCurrent())
-          ) {
+          if (source.relation && !isForkIntentCurrent()) {
             cancelFork();
             throw new DOMException('Fork superseded', 'AbortError');
           }
@@ -6001,12 +5978,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             },
           );
           // Superseded: throw rather than finish, so the key is kept and a
-          // later attempt to this Agent replays the fork Station created. A
-          // marked fork is also superseded by the preview being turned off.
+          // later attempt to this Agent replays the fork Station created.
           if (
             generation !== forkGenerationRef.current ||
-            !isForkIntentCurrent() ||
-            (source.relation && !sideChatsEnabledRef.current)
+            !isForkIntentCurrent()
           )
             throw new DOMException('Fork superseded', 'AbortError');
           const open = await openConversation(
@@ -6024,8 +5999,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 // entry: settle first.
                 if (
                   !isForkIntentCurrent() ||
-                  generation !== forkGenerationRef.current ||
-                  (source.relation && !sideChatsEnabledRef.current)
+                  generation !== forkGenerationRef.current
                 )
                   return false;
                 selectForkDestination();
@@ -6192,8 +6166,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
    * Returns why it cannot start, in a few words, or nothing once it has.
    */
   const startSideChat = (): string | undefined => {
-    if (!sideChatsEnabled || !activeSession || !hostConversation)
-      return SIDE_CHAT_NOT_HERE;
+    if (!activeSession || !hostConversation) return SIDE_CHAT_NOT_HERE;
     if (sideChatRelation.state === 'side-chat') return SIDE_CHAT_NESTED;
     if (sideChatRelation.state === 'unknown') return SIDE_CHAT_NOT_HERE;
     if (!activeSession.conversationId) return SIDE_CHAT_NEEDS_REPLY;
@@ -6260,14 +6233,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     if (opened === 'unavailable')
       showToast('That chat could not be opened.', 'error');
   };
-
-  // Turning the preview off retires a fork that asked to be a side chat. The
-  // intent carries the relation from the moment it begins, so this also
-  // reaches one still waiting on its imports, before a dialog or a request.
-  useLayoutEffect(() => {
-    sideChatsEnabledRef.current = sideChatsEnabled;
-    if (!sideChatsEnabled) retireMarkedFork();
-  }, [sideChatsEnabled, retireMarkedFork]);
 
   useLayoutEffect(() => {
     sideChatActionsRef.current = {
@@ -6655,7 +6620,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           componentProps={{
             ...desktopInboxPanelProps,
             status: workspaceStatus,
-            sideChatInventory: sideChatsEnabled ? inventoryById : undefined,
+            sideChatInventory: inventoryById,
             paletteId,
             paletteOpen,
             anchor: paletteAnchor,
@@ -7997,7 +7962,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                       composerAgentTriggerRef
                                     }
                                     isHistoryOpen={isHistoryOpen}
-                                    sideChatsEnabled={sideChatsEnabled}
                                     onCloseHistory={closeHistory}
                                     onToggleStatsPanel={openChatUsage}
                                     onTitleUpdate={handleTitleUpdate}
@@ -8342,7 +8306,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   sessions,
                   showChatSettings,
                   showSessionPicker,
-                  sideChatsEnabled,
                   chatFontSize,
                   defaultFontSize,
                   autoHideEnabled,

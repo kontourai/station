@@ -2318,12 +2318,6 @@ export class StationRuntime {
             'Now part of Settings → Diagnostics. Daily size samples are a setting in Host options. This switch can no longer be changed.',
           enabled: () => true,
         });
-      this.featurePreviews.bind({
-        id: 'settings-overview',
-        label: 'Settings overview',
-        description:
-          'Open Settings to an overview of your account, this device, and the Stations you can reach.',
-      });
       // #6048: the Wi-Fi listener stays closed until a personal Station has
       // settled the retired `lan-listener` preview's choice; a hosted
       // runtime never releases it.

@@ -3467,7 +3467,7 @@ describe('Global Conversation Routes', () => {
       },
     ] as never[];
     const inventoryWith = (
-      owners: Parameters<typeof createGlobalConversationRoutes>[15],
+      owners: Parameters<typeof createGlobalConversationRoutes>[14],
     ) =>
       createGlobalConversationRoutes(
         new Map(),
@@ -3482,7 +3482,6 @@ describe('Global Conversation Routes', () => {
             .mockResolvedValue({ items, hasMore: false }),
         },
         () => 'bound-user',
-        undefined,
         undefined,
         undefined,
         undefined,
@@ -5328,11 +5327,7 @@ describe('a chat an automation rule started (#5869)', () => {
       undefined,
       undefined,
       () => true,
-      { select: ({ enabled }: { enabled: () => boolean }) => enabled() } as any,
-      undefined,
-      // No checkpoint preview; the held chat reader is last.
-      undefined,
-      hold,
+      { automationChatHold: hold },
     );
     return { app, eventStore, createTargetConversation, source };
   }

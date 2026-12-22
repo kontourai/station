@@ -49,7 +49,8 @@ function fixture(
     readSourceError?: Error;
     isCurrent?: () => boolean;
     owner?: boolean;
-    preview?: boolean;
+    /** This Station serves paired chats; false is a hosted Station. */
+    served?: boolean;
     /** Conversations an automation rule started that are held. */
     held?: readonly string[];
   } = {},
@@ -90,10 +91,7 @@ function fixture(
     }),
     current: () => true,
     owner: () => options.owner !== false,
-    preview: {
-      select: (branches) =>
-        options.preview === false ? branches.disabled() : branches.enabled(),
-    },
+    served: options.served !== false,
     handoff: {
       readSource,
       automationChatHold: {
@@ -397,11 +395,11 @@ describe('continuing a conversation on a paired Station (source side)', () => {
     expect(unreadable.fetch).not.toHaveBeenCalled();
   });
 
-  test('refuses a non-owner and a disabled preview before reading anything', async () => {
+  test('refuses a non-owner, and a Station that does not serve paired chats, before reading anything', async () => {
     const notOwner = fixture({ owner: false });
     expect((await notOwner.call()).status).toBe(403);
     expect(notOwner.readSource).not.toHaveBeenCalled();
-    const off = fixture({ preview: false });
+    const off = fixture({ served: false });
     expect((await off.call()).status).toBe(404);
     expect(off.readSource).not.toHaveBeenCalled();
     expect(off.fetch).not.toHaveBeenCalled();

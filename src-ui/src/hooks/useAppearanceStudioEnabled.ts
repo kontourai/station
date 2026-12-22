@@ -20,11 +20,6 @@ export function useAppearancePreviews(
   return {
     // Graduated on 2026-12-21; an older Station may list its preview off.
     studioEnabled: current && graduatedOn(query.data, 'appearance-studio'),
-    notificationInboxEnabled:
-      current &&
-      query.data?.some(
-        (preview) => preview.id === 'notification-inbox' && preview.enabled,
-      ) === true,
   };
 }
 

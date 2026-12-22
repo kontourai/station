@@ -127,21 +127,7 @@ test.describe('Inbox with persisted Station updates', () => {
     expect(before.ok()).toBe(true);
     const original = (await before.json()).data.values;
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/inbox');
-    await expect(attentionRegion(page).getByText(APPROVAL_TITLE)).toBeVisible();
-    await expect(updatesRegion(page).getByText(UPDATE_TITLE)).toBeVisible();
-    await capture('inbox-before-1440.png');
-    await page.goto('/settings?view=feature-previews');
-    const toggle = page.getByRole('switch', {
-      name: 'Enable Notification inbox',
-      exact: true,
-    });
-    await expect(toggle).not.toBeChecked();
     try {
-      await toggle.click();
-      await expect(toggle).toBeChecked();
-      await page.reload();
-      await expect(toggle).toBeChecked();
       await page.goto('/settings?view=notifications');
       const alerts = page.getByRole('combobox', { name: 'Show alerts' });
       await expect(alerts).toHaveValue('all');
@@ -327,22 +313,14 @@ test.describe('Inbox with persisted Station updates', () => {
         await page.setViewportSize({ width: 1440, height: 900 });
       }
     } finally {
-      const off = await authenticatedRequest.put(
-        `${API}/api/feature-previews/notification-inbox`,
-        { data: { enabled: false } },
-      );
       const restored = await authenticatedRequest.patch(preferences, {
         data: {
           theme: original.theme ?? null,
           motion: original.motion ?? null,
         },
       });
-      expect(off.ok()).toBe(true);
       expect(restored.ok()).toBe(true);
     }
-    await page.goto('/inbox');
-    await expect(attentionRegion(page).getByText(APPROVAL_TITLE)).toBeVisible();
-    await expect(updatesRegion(page).getByText(UPDATE_TITLE)).toBeVisible();
   });
 
   test('Mark all done leaves server-side approval state and the bell count intact', async ({
