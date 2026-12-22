@@ -1,6 +1,7 @@
 import { WORKSPACE_BASIS_PANE_DESCRIPTOR } from '@kontourai/station-basis-pane/workspace-basis-pane';
 import { ConnectionsProvider } from '@kontourai/station-connect';
 import { WORKSPACE_FILE_PREVIEW_PANE_DESCRIPTOR } from '@kontourai/station-contracts/workspace-file-preview';
+import { parseWorkspacePaneDescriptor } from '@kontourai/station-contracts/workspace-pane';
 /** @vitest-environment jsdom */
 
 import {
@@ -66,6 +67,14 @@ const comingSoon: WorkspacePaneAvailabilityCatalogEntry = {
     action: { type: 'learn-more', code: 'view-rollout' },
   },
 };
+
+// A plugin may declare a pane that uses a built-in renderer.
+const pluginPaneUsingFilePreviewRenderer = parseWorkspacePaneDescriptor({
+  ...WORKSPACE_FILE_PREVIEW_PANE_DESCRIPTOR,
+  id: 'pane:plugin%3Aacme:docs:preview',
+  name: 'Acme Preview',
+  provenance: { origin: 'plugin', pluginId: 'acme' },
+})!;
 
 describe('WorkspacePaneAvailabilityList', () => {
   test('opens a compact Add row and keeps setup actions separate', () => {
@@ -167,6 +176,11 @@ describe('WorkspacePaneAvailabilityList', () => {
       'Open Basis from an answer or a Task.',
     ],
     [available.descriptor, 'Details', 'This pane can’t be opened here.'],
+    [
+      pluginPaneUsingFilePreviewRenderer,
+      'Details',
+      'This pane can’t be opened here.',
+    ],
   ] as const)(
     'explains %s without offering to open a missing instance',
     (descriptor, label, reason) => {
