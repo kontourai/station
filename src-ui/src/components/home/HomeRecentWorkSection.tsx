@@ -46,8 +46,8 @@ const loadHomeRepeatedTasks = () =>
     default: module.HomeRepeatedTasks,
   }));
 
-const SETTLED_PAGE_SIZE = 3;
-/** Rows a live or finished lane shows before "Show more". */
+const SETTLED_PAGE_SIZE = 5;
+/** Rows a lane shows before "Show more". */
 const LANE_PREVIEW_ROWS = 3;
 
 /** Shows a lane's other rows, and moves focus off the button that leaves. */
@@ -159,7 +159,7 @@ function useHomeWorkController(lanes: HomeWorkLanes): HomeWorkController {
   );
   const [shelfExpanded, setShelfExpanded] = useState(false);
   const [settledVisibleCount, setSettledVisibleCount] =
-    useState(SETTLED_PAGE_SIZE);
+    useState(LANE_PREVIEW_ROWS);
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
   // A sheet belongs to a row that is on screen. A row that leaves the
   // rendered lanes (snoozed, discarded, paged out) clears it, so the sheet

@@ -2106,10 +2106,10 @@ describe('HomeView lane wiring (review finding: snooze/shelf/settled-tail intera
       const earlier = screen.getByRole('region', {
         name: 'Earlier in Station',
       });
-      for (let index = 1; index <= 5; index += 1) {
+      for (let index = 1; index <= 3; index += 1) {
         expect(within(earlier).getByText(`Completed ${index}`)).toBeTruthy();
       }
-      expect(within(earlier).queryByText('Completed 6')).toBeNull();
+      expect(within(earlier).queryByText('Completed 4')).toBeNull();
       expect(within(earlier).queryByText('Completed 7')).toBeNull();
 
       fireEvent.click(

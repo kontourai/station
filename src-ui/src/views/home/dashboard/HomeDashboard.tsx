@@ -373,7 +373,8 @@ function Figure({
         {detail}
         {note && (
           <>
-            <span className="home-dash__figure-dot"> · </span>
+            {' '}
+            <span className="home-dash__figure-dot">·</span>{' '}
             <span className="home-dash__figure-note">{note}</span>
           </>
         )}
