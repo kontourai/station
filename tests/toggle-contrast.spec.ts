@@ -505,19 +505,24 @@ test.describe('shared Toggle track contrast (#2441)', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const theme of THEMES) {
       await mount(page, theme);
-      const sw = page.getByRole('switch', {
-        name: "Let agents run JavaScript in this Project's pages",
-      });
+      const sw = page.getByRole('switch', { name: BROWSER_PANE_SWITCH });
       const word = page
         .getByRole('region', { name: 'Agent JavaScript' })
         .locator('.station-toggle__state');
       await expect(word).toHaveText('Off');
       await expect(word).toHaveAttribute('aria-hidden', 'true');
+      await sw.scrollIntoViewIfNeeded();
+      await expect(sw).not.toBeChecked();
+      expect(await hitAreaReach(sw)).toEqual([true, true, true, true]);
       await sw.click();
       await expect(sw).toHaveAttribute('aria-checked', 'true');
       await expect(word).toHaveText('On');
       const box = await sw.boundingBox();
       expect(box, 'switch is laid out').not.toBeNull();
+      const stateBox = await word.boundingBox();
+      expect(stateBox, 'the state word sits beside the track').not.toBeNull();
+      expect(stateBox!.x).toBeGreaterThanOrEqual(box!.x + box!.width);
+      expect(stateBox!.x + stateBox!.width).toBeLessThanOrEqual(390);
       expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
       expect(
         await hitAreaReach(sw),
