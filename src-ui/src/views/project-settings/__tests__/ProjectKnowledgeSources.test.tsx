@@ -504,3 +504,20 @@ test.each([
   );
   expect(screen.queryByRole('button', { name: 'Create library' })).toBeNull();
 });
+
+test('an empty Project tells a read-only viewer who can add a library', () => {
+  state.roots = [];
+  state.manage = false;
+  render(
+    <ProjectKnowledgeSources
+      slug="acme"
+      projectId="project-acme"
+      authority={authority}
+    />,
+  );
+  expect(screen.getByText('No knowledge libraries yet')).toBeTruthy();
+  expect(
+    screen.getByText('The Station operator can create or connect one.'),
+  ).toBeTruthy();
+  expect(screen.queryByText(/You can read connected libraries/)).toBeNull();
+});

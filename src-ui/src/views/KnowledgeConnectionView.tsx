@@ -28,7 +28,10 @@ import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { modelProviderDisplayLabel } from '../utils/modelProviderDisplay';
 import { plural } from '../utils/plural';
 import { relativeTimeAgoFromIso } from '../utils/relativeTime';
-import { describeStationFailure } from '../utils/stationFailure';
+import {
+  describeStationFailure,
+  describeWriteFailure,
+} from '../utils/stationFailure';
 import {
   findModelConnectionById,
   getKnowledgeInventory,
@@ -88,7 +91,15 @@ export function KnowledgeConnectionView() {
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const advancedId = useId();
   const [dataDir, setDataDir] = useState<string | null>(null);
-  const savedDataDir = (vectorDb?.config.dataDir as string | undefined) ?? '';
+  // A finished save is the saved directory until the connections are read again.
+  const [justSaved, setJustSaved] = useState<{
+    dataDir: string;
+    readAt: number;
+  } | null>(null);
+  const savedDataDir =
+    justSaved && justSaved.readAt === connectionsQuery.dataUpdatedAt
+      ? justSaved.dataDir
+      : ((vectorDb?.config.dataDir as string | undefined) ?? '');
   const editingDataDir = dataDir ?? savedDataDir;
   const dirty = editingDataDir !== savedDataDir;
 
@@ -102,11 +113,15 @@ export function KnowledgeConnectionView() {
   const testIsCurrent = !dirty && testedDataDir === savedDataDir;
 
   const saveMutation = useSaveModelConnectionMutation({
-    // Text typed while the save was running is a newer draft: keep it.
-    onSuccess: (_saved, { connection }) =>
-      setDataDir((draft) =>
-        draft === connection.config.dataDir ? null : draft,
-      ),
+    onSuccess: (_saved, { connection }) => {
+      const saved = connection.config.dataDir as string;
+      setJustSaved({
+        dataDir: saved,
+        readAt: connectionsQuery.dataUpdatedAt,
+      });
+      // Text typed while the save was running is a newer draft: keep it.
+      setDataDir((draft) => (draft === saved ? null : draft));
+    },
   });
 
   const testMutation = useTestVectorDbConnectionMutation({
@@ -369,7 +384,10 @@ export function KnowledgeConnectionView() {
                         className="editor-input"
                         type="text"
                         value={editingDataDir}
-                        onChange={(e) => setDataDir(e.target.value)}
+                        onChange={(e) => {
+                          setDataDir(e.target.value);
+                          if (saveMutation.isError) saveMutation.reset();
+                        }}
                       />
                     </div>
                     <div className="knowledge-view__actions">
@@ -435,9 +453,10 @@ export function KnowledgeConnectionView() {
                       <ErrorState
                         variant="compact"
                         title="Couldn't save the data directory"
-                        description={
-                          describeStationFailure(saveMutation.error).body
-                        }
+                        description={describeWriteFailure(
+                          saveMutation.error,
+                          'save the data directory',
+                        )}
                       />
                     )}
                   </div>

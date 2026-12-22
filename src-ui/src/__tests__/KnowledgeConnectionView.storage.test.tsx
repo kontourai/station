@@ -38,6 +38,8 @@ let writes: Array<{
   body?: typeof store;
   answer(status: number, body: unknown): Promise<void>;
 }>;
+/** Set to hold the connections read that follows a save. */
+let holdReads: Array<() => void> | undefined;
 let client: QueryClient;
 
 const json = (status: number, body: unknown) =>
@@ -60,6 +62,7 @@ beforeEach(async () => {
     lastCheckedAt: null,
   } as typeof store;
   writes = [];
+  holdReads = undefined;
   _setApiBase(authority.apiBase);
   setClientCredentialResolver(() => ({
     origin: authority.apiBase,
@@ -84,7 +87,12 @@ beforeEach(async () => {
           : path === '/api/knowledge/status'
             ? { vectorDb: store, embedding: null, stats: null }
             : [];
-      return Promise.resolve(json(200, { success: true, data }));
+      const reply = json(200, { success: true, data });
+      if (path === '/api/connections' && holdReads)
+        return new Promise<Response>((resolve) =>
+          holdReads!.push(() => resolve(reply)),
+        );
+      return Promise.resolve(reply);
     }),
   );
   client = new QueryClient({
@@ -164,11 +172,16 @@ test('a test answered after the directory changed is not shown for the new one',
 test('a refused save says so, keeps the draft and can be saved again', async () => {
   edit('/data/next');
   press('Save');
-  await (await sent(1)).answer(500, { success: false, error: 'disk refused' });
-  expect((await screen.findByRole('alert')).textContent).toContain(
-    "Couldn't save the data directory",
-  );
+  await (await sent(1)).answer(403, { success: false, error: 'forbidden' });
+  const alert = (await screen.findByRole('alert')).textContent;
+  expect(alert).toContain("Couldn't save the data directory");
+  expect(alert).toContain('refused to save the data directory');
   expect(directory().value).toBe('/data/next');
+
+  // A different draft has not failed yet.
+  edit(SAVED);
+  expect(screen.queryByRole('alert')).toBeNull();
+  edit('/data/next');
 
   press('Save');
   const retry = await sent(2);
@@ -193,4 +206,25 @@ test('text typed while a save runs stays as an unsaved draft', async () => {
   expect(save.body!.config.dataDir).toBe('/data/first');
   expect(directory().value).toBe('/data/second');
   expect(testButton().disabled).toBe(true);
+});
+
+test('the saved directory stays put while the connections are read again', async () => {
+  edit('/data/next');
+  press('Save');
+  const save = await sent(1);
+  store = save.body!;
+  holdReads = [];
+  await save.answer(200, { success: true, data: store });
+  await waitFor(() => expect(holdReads!.length).toBeGreaterThan(0));
+  expect(directory().value).toBe('/data/next');
+
+  // A test here checks the new directory, and says so before and after the read.
+  press('Test connection');
+  await (await sent(2)).answer(200, healthy);
+  expect(await screen.findByText('Healthy')).toBeTruthy();
+  await act(async () => {
+    for (const release of holdReads!) release();
+  });
+  expect(directory().value).toBe('/data/next');
+  expect(screen.getByText('Healthy')).toBeTruthy();
 });

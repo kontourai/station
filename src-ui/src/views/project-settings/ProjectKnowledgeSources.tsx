@@ -67,6 +67,11 @@ export function ProjectKnowledgeSources({
     !checkingPermissions &&
     !capabilities.isError &&
     capabilities.data?.canManageSources === true;
+  // Confirmed, unlike `!canManage`, which is also true while anything reloads.
+  const readOnly =
+    !checkingPermissions &&
+    !capabilities.isError &&
+    capabilities.data?.canManageSources !== true;
   const create = useCreateKnowledgeRootMutation(authority);
   const attach = useAttachKnowledgeRootProjectMutation(authority);
   const validate = useValidateKnowledgeRootMutation(authority);
@@ -249,13 +254,17 @@ export function ProjectKnowledgeSources({
                 );
               })}
             </ul>
-          ) : canManage ? (
+          ) : (
             <Empty
               variant="compact"
               label="No knowledge libraries yet"
-              description="Create one to import documents, or connect one you already have."
+              description={
+                readOnly
+                  ? 'The Station operator can create or connect one.'
+                  : 'Create one to import documents, or connect one you already have.'
+              }
             />
-          ) : null}
+          )}
           {canCreate && (
             <div className="project-sources__actions">
               <Button
@@ -396,7 +405,7 @@ export function ProjectKnowledgeSources({
               </div>
             </details>
           )}
-          {!canManage && !checkingPermissions && !capabilities.isError && (
+          {readOnly && projectRoots.length > 0 && (
             <p className="page-section__description">
               You can read connected libraries. The Station operator manages
               them.

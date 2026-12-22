@@ -275,3 +275,35 @@ test('Retry keeps keyboard focus through another failure and then recovery', asy
   expect(retry.textContent).toBe('Refresh libraries');
   expect(screen.queryByText("Couldn't load knowledge libraries")).toBeNull();
 });
+
+test('creating a library moves focus from the withdrawn button to its confirmation', async () => {
+  let roots: unknown[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method !== 'POST')
+        return new Response(JSON.stringify({ success: true, data: roots }));
+      roots = [root];
+      return new Response(JSON.stringify({ success: true, data: root }));
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <ProjectKnowledgeSources
+        slug="acme"
+        projectId="project-acme"
+        authority={authority}
+      />
+    </QueryClientProvider>,
+  );
+  const create = await screen.findByRole('button', { name: 'Create library' });
+  create.focus();
+  fireEvent.click(create);
+  const notice = await screen.findByText('Created Notes.');
+  await waitFor(() => expect(create.isConnected).toBe(false));
+  expect(document.activeElement).toBe(notice);
+});
