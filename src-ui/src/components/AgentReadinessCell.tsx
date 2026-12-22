@@ -33,8 +33,8 @@ export type ReadinessAgent = Pick<
   | 'unavailableFix'
   | 'enable'
   | 'engineDisplayName'
-  | 'name'
->;
+> &
+  Partial<Pick<AgentData, 'name'>>;
 
 /**
  * The server owns the reason; this maps that reason to its one repair route,

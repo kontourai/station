@@ -210,8 +210,8 @@ export function resolveNewChatAgentUnavailability(
     | 'unavailableReason'
     | 'unavailableFix'
     | 'engineDisplayName'
-    | 'name'
-  >,
+  > &
+    Partial<Pick<AgentData, 'name'>>,
 ): NewChatAgentUnavailability | undefined {
   if (agent.available !== false) return undefined;
   const description =

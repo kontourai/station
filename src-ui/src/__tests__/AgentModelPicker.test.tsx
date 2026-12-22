@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import {
   cleanup,
   fireEvent,
@@ -251,8 +252,8 @@ test('an engine that only needs enabling is described plainly in the picker', ()
         available: false,
         unavailableReason: "Agent 'codex' has no authored Agent definition.",
         unavailableFix: { kind: 'engine-disabled' },
-        enable: { engineConnectionId: 'codex' },
-      } as AgentModelEntry,
+        enable: { engineConnectionId: engineConnectionId('codex') },
+      },
     ],
   });
   expect(

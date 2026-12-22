@@ -72,8 +72,8 @@ type RunnabilityAgent = Pick<
   | 'enable'
   | 'execution'
   | 'engineDisplayName'
-  | 'name'
->;
+> &
+  Partial<Pick<AgentData, 'name'>>;
 
 /**
  * What a screen says about an Agent that can't start. The server's sentence
@@ -86,7 +86,7 @@ export function agentUnavailableReason(
 ): string | undefined {
   if (agent.available !== false) return undefined;
   return agent.enable && agent.unavailableFix?.kind === 'engine-disabled'
-    ? `${agent.engineDisplayName ?? agent.name} isn't turned on for chats yet. Enable it to start chatting.`
+    ? `${agent.engineDisplayName ?? agent.name ?? 'This engine'} isn't turned on for chats yet. Enable it to start chatting.`
     : agent.unavailableReason;
 }
 
