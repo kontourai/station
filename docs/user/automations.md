@@ -28,8 +28,8 @@ when it ran, and has no Pause or Resume; **Run now** still runs it again), or
 hours late, so it never ran. A
 row can carry a flag: **Last 2 runs didn't work**, or **Paused itself after 5
 runs that didn't work** when Station turned it off. "Didn't work" covers runs
-that failed and runs whose outcome Station cannot tell. Open **⋯** on a row
-for **Run now**, **Pause** or **Resume**, **Edit**, **Duplicate** and
+that failed and runs whose outcome Station cannot tell. Open **⋯** on a row,
+or right-click it, for **Run now**, **Pause** or **Resume**, **Edit**, **Duplicate** and
 **Delete**; if one of them fails, the page says so. Automations that share a
 name each show **Created** and the date, so you can tell them apart. Select
 the name, or a run in **Next 7 days**, to open the automation's own page.

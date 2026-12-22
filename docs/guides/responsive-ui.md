@@ -738,15 +738,39 @@ success.
 ### Context menus and holds
 
 A right-click, the keyboard's context-menu key, or a touch hold on an item opens
-the menu that item already has. It adds no item actions that are not reachable
-another way. An item with a `⋯` opens that same menu through the
-`handleRef` on [`ActionOverflowMenu`](../../src-ui/src/components/ActionOverflowMenu.tsx)
-(pull request rows; chat messages through their own `⋯` menus in
-[`TurnActionsMenu`](../../src-ui/src/components/chat/TurnActionsMenu.tsx)).
-An item with no `⋯`, such as a file in the tree, opens a
-[`ContextMenu`](../../src-ui/src/components/ContextMenu.tsx) at the pointer, on
-the layer above whatever hosts the item. A phone inbox row's hold opens its
-Details sheet.
+the menu that item already has, at the pointer. It adds no item actions that are
+not reachable another way. There are three ways to wire it:
+
+- **The item has a `⋯`.** Give
+  [`ActionOverflowMenu`](../../src-ui/src/components/ActionOverflowMenu.tsx) a
+  `handleRef` and call its `open(point)` from the gesture: automations, pull
+  request rows, the Task title, the chat's name in the dock. The keyboard has no
+  point, so the menu opens at the `⋯`; closing returns focus there. Chat
+  messages open their own `⋯` menus
+  ([`TurnActionsMenu`](../../src-ui/src/components/chat/TurnActionsMenu.tsx)).
+- **The item has no `⋯` to open.** `useItemContextMenu` in
+  [`ContextMenu`](../../src-ui/src/components/ContextMenu.tsx) takes the item's
+  actions and returns the gesture and the menu: Task cards, agents, Inbox
+  messages. The keyboard opens it under what is focused, and focus returns there.
+  Pass no actions when the item only opens; the platform then keeps the gesture.
+- **The item places its own menu**, such as an inbox row or a file in the tree:
+  render `ContextMenu` at the point.
+
+An item's menu may repeat an action from the item's own page. Your own agent
+offers its page's Chat, Duplicate and Delete, and a Task card offers the Task
+header's moves and Copy link. Reuse the action's owner, so its limits and its
+confirmation come with it: Task moves are `taskStatusMoves` and
+`useTaskStatusMove`. A finished chat on Home takes Mark done, Rename and Snooze
+from `useFinishedChatActions`, on mouse-sized rows only. A phone inbox row's
+hold opens its Details sheet.
+
+A menu opened at a point closes on Escape, an outside press or scrolling. A
+right-click elsewhere closes it and opens that item's menu instead.
+
+macOS raises no `contextmenu` for the menu key or Shift+F10.
+[`ContextMenuKey`](../../src-ui/src/components/ContextMenuKey.tsx) raises one on
+the focused element there, once for the app, so an item needs no key handler of
+its own. A field and the terminal keep the key.
 
 Wire the gesture with
 [`useContextMenuGesture`](../../src-ui/src/hooks/useContextMenuGesture.ts).
@@ -761,18 +785,19 @@ surface's own. The platform's own long-press `contextmenu` for the same hold
 is refused to the platform. On the item or its `⋯` menu's backdrop it reopens
 the menu, which Chromium's long-press can close by moving focus. Opens must be
 idempotent. Set `touchHold: false` on mostly
-selectable text: chat messages open their menu only on a mouse right-click,
-because a held finger there selects text. `useLongPress` is a different
-gesture: one control whose click it owns, plus a second act behind a hold.
+selectable text: chat messages and Inbox messages open their menu only on a
+mouse right-click, because a held finger there selects text. `useLongPress` is a
+different gesture: one control whose click it owns, plus a second act behind a
+hold.
 
 [`wantsNativeContextMenu`](../../src-ui/src/lib/native-context-menu.ts) leaves
 three cases to the platform: Shift held on a mouse right-click (`button === 2`),
 a text-entry field, and a press on selected text. The terminal opens its own
 menu (Copy, Paste, Add to chat) and the guard leaves a menu it already
 answered alone. Because the Shift case requires
-the right mouse button, Shift+F10 is meant to open Station's menu. That rests on
-keyboard-raised events reporting `button: 0`, which jsdom tests assume and no
-desktop WebView run has confirmed. In the Tauri apps,
+the right mouse button, Shift+F10 opens Station's menu. On macOS that was
+checked in Chromium; elsewhere it rests on keyboard-raised events reporting
+`button: 0`, which jsdom tests assume and no desktop WebView run has confirmed. In the Tauri apps,
 [`NativeContextMenuGuard`](../../src-ui/src/components/NativeContextMenuGuard.tsx)
 refuses every other right-click that no control claimed. Without it the
 WebView would offer Reload and, in nightly and dev builds, Inspect Element.
@@ -780,7 +805,9 @@ Shift+right-click is the deliberate route to the inspector. A link to another
 origin gets the guard's one menu of its own: Open link (a click on the link, so
 it routes the way a left-click does) and Copy link. A browser tab keeps the
 browser's own menu. The behavior is covered in jsdom by the
-`*.contextMenu.test.tsx` suites, `NativeContextMenuGuard.test.tsx`, and the hold
+`*.contextMenu.test.tsx` suites, `itemContextMenu.test.tsx`,
+`rowContextMenus.test.tsx`, `homeFinishedChats.test.tsx`,
+`ContextMenuKey.test.tsx`, `NativeContextMenuGuard.test.tsx`, and the hold
 cases in `FileTreePanel.test.tsx` and `InboxRow.test.tsx`, and was rendered in
 Chromium. It has not been verified in WKWebView or WebView2, or on an iOS or
 Android device.
