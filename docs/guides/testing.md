@@ -2213,8 +2213,8 @@ select only the application source being qualified.
 `.github/workflows/gallery-pr-check.yml` runs the same capture and exact diff
 on admitted ready pull requests, in the same container (#2428, #3342).
 One job could no longer finish the capture: on 2026-12-22 a full Gallery of 628
-screens took 51 to 58 minutes of a 60-minute job, and five of seven runs were
-cancelled without a verdict. The capture is therefore split into jobs:
+screens took 51 to 58 minutes of a 60-minute job, and five of the seven runs
+examined were cancelled without a verdict. The capture is therefore split into jobs:
 
 - **Plan the Gallery capture** selects the screens and splits them.
 - **Gallery capture shard N** photographs one part, in parallel with the others.
@@ -2223,8 +2223,8 @@ cancelled without a verdict. The capture is therefore split into jobs:
 
 [`scripts/gallery-shards.mjs`](../../scripts/gallery-shards.mjs), read from the
 base commit, owns the split. It depends only on the set of screens: one shard
-for up to 400 screens, so a targeted capture uses one, and another for each 400
-after that, so today's full Gallery uses two. On the file times of two hosted
+for up to 400 screens, which covers most targeted captures, and another for each
+400 after that, so today's full Gallery uses two and one of 801 would use three. On the file times of two hosted
 captures, each half is 25 to 26 minutes of screens. All `project-*` screens
 share a shard because the capture compares those photographs with each other and
 skips a pair it only half captured. No hosted sharded run had been timed when
@@ -2240,9 +2240,9 @@ without a failing screen (a crash or a test-level assertion) is never excused by
 `main`, even when another shard's failing screen is.
 
 Four slots, assigned by PR number modulo four, limit how many PRs capture at
-once. Each shard number has its own FIFO group in a slot, so one PR holds up to
-two capture runners for a full Gallery and one for a targeted one, and all PRs
-together at most eight. Another PR in that slot waits, shard by shard. A shard
+once. Each shard number has its own FIFO group in a slot, so one PR holds as many
+capture runners as it has shards. At today's two, all PRs together hold at most
+eight. Another PR in that slot waits, shard by shard. A shard
 holds only its own group and waits for nothing while it runs, so shards cannot
 block or cancel each other. Planning and the verdict hold one runner each,
 before and after the shards, and take no slot. Newer events on the same
