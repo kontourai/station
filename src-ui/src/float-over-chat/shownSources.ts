@@ -161,6 +161,7 @@ function useViewerClaim(
 function useOnScreen(
   key: string | null,
   ref: RefObject<Element | null>,
+  immersive = false,
 ): boolean {
   const [observation, setObservation] = useState<{
     key: string | null;
@@ -170,7 +171,10 @@ function useOnScreen(
     visible: false,
   });
   useEffect(() => {
-    if (!key) return;
+    // In full screen the canvas fills the viewport. Its original card can
+    // scroll away as the transcript grows. Keep the last observation for
+    // this source until the canvas returns to the card.
+    if (!key || immersive) return;
     const element = ref.current;
     if (!element || typeof IntersectionObserver === 'undefined') {
       setObservation({ key, visible: true });
@@ -182,7 +186,7 @@ function useOnScreen(
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [ref, key]);
+  }, [ref, key, immersive]);
   return key !== null && observation.key === key && observation.visible;
 }
 
@@ -199,8 +203,9 @@ export function usePaneSourceVisibility(
 export function useInlineSourceVisibility(
   key: string | null,
   ref: RefObject<Element | null>,
+  immersive = false,
 ): { visible: boolean; paneShown: boolean; onScreen: boolean } {
-  const onScreen = useOnScreen(key, ref);
+  const onScreen = useOnScreen(key, ref, immersive);
   const claim = useViewerClaim(key, 'inline', onScreen);
   return { ...claim, onScreen };
 }

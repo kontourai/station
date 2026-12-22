@@ -1234,15 +1234,11 @@ export class StationAgentAdapter implements ProviderAdapterShape {
       record.activeTurnId = undefined;
       record.activeController = undefined;
       record.activeOrigin = undefined;
+      this.updateSession(
+        record,
+        snapshot.state === 'blocked' ? 'error' : 'ready',
+      );
     }
-    this.updateSession(
-      record,
-      snapshot.state === 'completed'
-        ? 'ready'
-        : snapshot.state === 'cancelled'
-          ? 'ready'
-          : 'error',
-    );
     this.durableStreams.delete(this.durableKey(threadId, turnId));
   }
 

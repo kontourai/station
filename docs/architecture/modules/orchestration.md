@@ -40,8 +40,11 @@ waits for the original agent and Session, claims only a proven-dead owner, then
 re-enters the actual framework loop. Completed tapes replay, unsafe interrupted
 tools surface indeterminate results, and uncertain model dispatch never resends
 automatically. [Foreground handoff](../../../src-server/runtime/agents/durable-agent-lifecycle.ts)
-retains delivery and cleanup across disconnect; explicit Stop cancels. Stable
-frame and invocation identities let publication reconcile after settlement.
+retains delivery and cleanup across disconnect. Explicit Stop requests
+cancellation. If the relay closes first, the runtime owner publishes the
+abort after the journal confirms cancellation. The receipt belongs to the
+original invocation, so a later turn can keep running. Stable event identities
+prevent duplicate receipts when the relay also observes settlement.
 
 The native conformance suite is
 `src-server/runtime/agents/__tests__/durable-agent-conformance.test.ts`; the
