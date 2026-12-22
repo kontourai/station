@@ -148,6 +148,11 @@ and Hono 4.13.26. No exception was added.
 
 These notes describe imports and configuration, not a reproduced exploit.
 
+A twelfth alert, for [sanitize-html](https://github.com/advisories/GHSA-8g6g-w2rq-xcmc),
+opened later that day. The lockfile now selects 2.18.2. Corpus uses it to clean
+rendered Markdown and does not allow SVG or animation tags, so its settings
+removed the advisory's payload in 2.18.1 as well.
+
 Better Auth 1.7.16 also tightens session revocation, account linking and
 trusted-origin matching. Its [local patch](../../patches/better-auth-1.7.16.patch)
 moved with it and still limits startup discovery to one five-second window.
