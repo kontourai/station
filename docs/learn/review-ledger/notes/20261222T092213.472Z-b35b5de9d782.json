@@ -1,0 +1,15 @@
+{
+  "revision": "95b88c2d1cb4b4731c301390b30f6b2017ce13fd",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Links to the remote access threat model for its access rules. The added SSH entry paragraph covers interactive launches over SSH and changes nothing this page relies on.","inputs":["docs/design/automations.md","docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Links to the shared Task agent request section of the API reference. Only the Station Fleet placement section gained a paragraph.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Links to the terminal socket section of the API reference. Only the Station Fleet placement section gained a paragraph.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Points application authors to the API and SDK references. The new optional launch field needs no change to an existing integration or to the evidence this table asks for.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Requires public type changes to be documented in the SDK reference. The new optional field is documented there, and no export changed.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}
