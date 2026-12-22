@@ -784,9 +784,11 @@ writes the model: a tab click is `selectPane`; close is `removePane`, which
 UNPLACES the surface (it is in no region afterwards, the state `main`'s
 displacement already produces, so its chord, its toolbar row and
 `showSurface` all place it afresh; hiding — the visibility control — hides
-every pane of the region, which is a different thing); a reorder (Alt+Left
-/ Alt+Right on a tab, or a pointer drag over a neighbour) writes `panes`;
-the placement grab moves the whole region (`moveRegionPanes`: every pane,
+every pane of the region, which is a different thing). Alt+Left or Alt+Right
+on a tab moves it one place, and dragging it over a neighbour also updates
+`panes`. At either end, a key that would move the tab past the edge leaves
+it in place and prevents Back or Forward navigation.
+The placement grab moves the whole region (`moveRegionPanes`: every pane,
 in order, with the selection). Close renders only with two or more tabs;
 the strip renders only with two or more panes (a one-pane region's bar is
 the pane's toolbar, which #1064 decided is worth more than the pane's own
@@ -838,20 +840,32 @@ kind, each bound to the DOCK'S ACTIVE PROJECT (`chatDockProjectSlug`, else the
 route's active project) through `REGION_SURFACE_PANES`' instance factory: a
 docked coding pane is the project's, not a layout's (`needsLayout` is "has a
 layout binding", the `ChatPane` rule; the working directory falls back from
-the layout's to the project's; a layout-less Files pane keeps a file click out
-of `setLayout`, and a docked Files pane cannot open a preview until #2049 — a
-click selects the row only, because File Preview is no region surface and the
-region host refuses its occurrence; superseded: a docked Files pane now opens
-the file as a related preview in a dock region, see
-[pane relationships](pane-relationships.md)). A project switch re-binds a mounted pane
-through the host's authority fingerprint (the instance's `boundContext` is
-part of it). With no active project the placed pane keeps its tab and its
-record and the region shows "Choose a project for this dock"; while that
-project read is still in flight the region shows the pane's loading skeleton
-instead, and the mount-time reconcile is deferred rather than run on a pane
-set derived from it (a region whose selected pane the dock already supplies
-still mounts its host on the pending-time document, and the deferred
-reconcile restores the full set once the read settles). The "+" was not
+the layout's to the project's).
+
+The Project pane picker uses the Coding layout when one exists. Without
+one, the built-in Files entry can open the Project's folder in the dock
+after the layout read settles and the Project binding matches. This leaves
+hidden views alone. A direct Files URL still requires its layout identity.
+Docked and direct Files each reuse a [related preview](pane-relationships.md).
+When the preview replaces the docked tree, **Up to Files** restores the row
+from that tree's transient preview. A direct route keeps the tree mounted
+and records its canonical pane path. On a phone, Up closes the preview over
+that route without opening a second tree in the dock. In a layout stack the
+host owns the preview and restores the row when the tree remounts.
+
+Switching Projects rebinds a mounted pane through the host's authority
+fingerprint, which includes the instance's `boundContext`. While the Project
+loads, the dock shows a skeleton for a pane that needs it. A selected pane
+that is already available can mount immediately. The host waits to reconcile
+an incomplete set of panes until the Project read settles.
+
+With no active Project, the pane keeps its tab and says “Choose a project for
+this dock”. Open a Project to supply the binding. If a saved preview belongs
+to another Project or its state is missing, reopen it from its Project or
+chat. **Remove this pane** remains available even when there is only one
+pane. A renderer that fails to load also offers **Retry**.
+
+The "+" was not
 offered without a project (until #2154, whose chooser lists a projectless
 dock's coding rows disabled with the reason). The "+" lives in the region bar's actions
 cluster beside maximize, outside the mobile layout, and renders for a one-pane region;
@@ -987,8 +1001,10 @@ always returns to Chat. Since the pane workspace contract a kept related
 preview is the exception to the minted tab's removal (`retainLayerPane`): Keep,
 or beginning an edit, makes the layer's pane an ordinary tab of Chat's region,
 so Back, "‹ Chat" and a later replacement leave it placed. The control uses
-the verified relation's captured opener label, including conversations,
-Files, routes and plugin panes; without a verified relation it says Chat
+the verified relation's captured opener label for conversations, routes and
+plugin panes. A preview replacing docked Files says **Back** because it
+leaves both layers. **Up to Files** returns to the tree. Without a verified
+relation the control says Chat
 ([pane relationships](pane-relationships.md)). A related pane's Up to its
 conversation leaves the layer through the same guarded close, then selects the
 conversation, so its guard is asked once and Cancel changes nothing. An exact
