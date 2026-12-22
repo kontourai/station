@@ -767,7 +767,9 @@ export async function createLocalAccountProvider(
     ): Promise<Response> {
       if (!features.memberPasskeys?.())
         return Response.json(
-          settingDisabledRefusal('memberPasskeys', 'Member passkeys', { section: 'Advanced → Host options' }),
+          settingDisabledRefusal('memberPasskeys', 'Member passkeys', {
+            section: 'Advanced → Host options',
+          }),
           { status: 404 },
         );
       return passkeys.handle(path, request, {

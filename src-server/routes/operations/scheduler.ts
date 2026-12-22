@@ -759,7 +759,15 @@ export function createSchedulerRoutes(
           approval?.revert();
           return c.json(
             {
-              ...settingDisabledRefusal('projectSchedules', 'Project schedules', { section: 'Agent runs', view: 'agent-runs', highlight: 'project-schedules' }),
+              ...settingDisabledRefusal(
+                'projectSchedules',
+                'Project schedules',
+                {
+                  section: 'Agent runs',
+                  view: 'agent-runs',
+                  highlight: 'project-schedules',
+                },
+              ),
               persisted: false,
             },
             404,

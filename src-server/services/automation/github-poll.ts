@@ -238,7 +238,15 @@ export function githubNewItemsEnabled(
   );
 }
 
-export const GITHUB_NEW_ITEMS_REFUSAL = settingDisabledRefusal('githubAutomationObservations', 'GitHub automation observations', { section: 'Agent runs', view: 'agent-runs', highlight: 'github-automation-observations' });
+export const GITHUB_NEW_ITEMS_REFUSAL = settingDisabledRefusal(
+  'githubAutomationObservations',
+  'GitHub automation observations',
+  {
+    section: 'Agent runs',
+    view: 'agent-runs',
+    highlight: 'github-automation-observations',
+  },
+);
 
 export class GitHubNewItemsDisabled extends Error {
   constructor() {

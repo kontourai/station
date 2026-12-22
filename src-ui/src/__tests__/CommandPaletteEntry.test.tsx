@@ -213,11 +213,6 @@ async function renderShell(chatWorkspace = false) {
   });
 }
 
-const _sectionLabels = () =>
-  Array.from(
-    document.querySelectorAll('.command-palette__group-label'),
-    (node) => node.textContent,
-  );
 /** Row labels drawn under one group heading, in order. */
 const groupRows = (label: string) => {
   const heading = Array.from(
@@ -229,12 +224,6 @@ const groupRows = (label: string) => {
       option.querySelector('.command-palette__option-label')?.textContent ?? '',
   );
 };
-const _highlighted = () =>
-  document.getElementById(
-    screen
-      .getByRole('combobox', { name: 'Search' })
-      .getAttribute('aria-activedescendant') ?? '',
-  )?.textContent;
 
 beforeEach(() => {
   isMobileMock = false;

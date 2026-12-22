@@ -63,7 +63,15 @@ export function createIsolatedRepairRoutes(options: {
       /\/(revoke|cancel|followup|resolve|archive|enable)$/.test(c.req.path);
     if (!maintenance && !options.controller.enabled())
       return c.json(
-        settingDisabledRefusal('isolatedGitHubRepairs', 'Isolated GitHub repairs', { section: 'Agent runs', view: 'agent-runs', highlight: 'isolated-github-repairs' }),
+        settingDisabledRefusal(
+          'isolatedGitHubRepairs',
+          'Isolated GitHub repairs',
+          {
+            section: 'Agent runs',
+            view: 'agent-runs',
+            highlight: 'isolated-github-repairs',
+          },
+        ),
         404,
       );
     await next();

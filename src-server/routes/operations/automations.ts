@@ -422,7 +422,15 @@ export function createAutomationRoutes(
     true;
   const previewDisabled = (c: Context) =>
     c.json(
-      settingDisabledRefusal('githubAutomationObservations', 'GitHub automation observations', { section: 'Agent runs', view: 'agent-runs', highlight: 'github-automation-observations' }),
+      settingDisabledRefusal(
+        'githubAutomationObservations',
+        'GitHub automation observations',
+        {
+          section: 'Agent runs',
+          view: 'agent-runs',
+          highlight: 'github-automation-observations',
+        },
+      ),
       404,
     );
   const body = async (request: Request): Promise<unknown> => {

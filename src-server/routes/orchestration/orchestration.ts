@@ -177,7 +177,6 @@ import {
   stationControlRequestCurrent,
 } from '../../security/station-control-request-authority.js';
 import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   approvalEventForViewer,
   approvalMessagesForViewer,

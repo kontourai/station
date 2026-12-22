@@ -150,7 +150,10 @@ describe('Private memory keeps a saved "off" out of new chats', () => {
     booleanSettingSwitch(configLoader, 'privateMemoryBrief').enabled();
 
   test('a new home, or a saved "on", sends the brief and writes nothing', async () => {
-    for (const saved of [{}, { 'private-memory': true }]) {
+    for (const saved of [{}, { 'private-memory': true }] as Record<
+      string,
+      boolean
+    >[]) {
       const { dir, configLoader } = await home(saved);
       await lift(dir, configLoader);
       expect(stored(dir)).toEqual({});

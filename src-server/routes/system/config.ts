@@ -1508,7 +1508,11 @@ export function createConfigRoutes(
             accepted.trustedConsentOrigin !== current.trustedConsentOrigin
           ) {
             if (routePublicationsEnabled?.() !== true)
-              throw new SettingDisabledError('dynamicRoutePublications', 'Dynamic HTTPS routes', { section: 'Advanced → Host options' });
+              throw new SettingDisabledError(
+                'dynamicRoutePublications',
+                'Dynamic HTTPS routes',
+                { section: 'Advanced → Host options' },
+              );
             if (typeof accepted.trustedConsentOrigin !== 'string')
               throw new Error(
                 'Approval origin must be an HTTPS DNS origin or empty for automatic discovery.',

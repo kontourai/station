@@ -55,8 +55,7 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
   }),
 }));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () =>
-    new Set<string>(),
+  useSurfaceVisibilityFlags: () => new Set<string>(),
 }));
 const canvasState = vi.hoisted(() => ({
   immersive: undefined as ((immersive: boolean) => void) | undefined,

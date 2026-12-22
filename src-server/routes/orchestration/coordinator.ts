@@ -95,7 +95,11 @@ export function createCoordinatorRoutes(deps: CoordinatorRoutesDeps): Hono {
     true;
   const disabled = (c: Context) =>
     c.json(
-      settingDisabledRefusal('coordinatorChat', 'Coordinator chat', { section: 'Agent runs', view: 'agent-runs', highlight: 'coordinator-chat' }),
+      settingDisabledRefusal('coordinatorChat', 'Coordinator chat', {
+        section: 'Agent runs',
+        view: 'agent-runs',
+        highlight: 'coordinator-chat',
+      }),
       404,
       NO_STORE,
     );

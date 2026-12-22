@@ -63,11 +63,9 @@ export function createLocalV1GatewayRoutes(
     }
     if (!enabled())
       return c.json(
-        settingDisabledRefusal(
-          'localV1Gateway',
-          'Local API gateway',
-          'Advanced → Host options',
-        ),
+        settingDisabledRefusal('localV1Gateway', 'Local API gateway', {
+          section: 'Advanced → Host options',
+        }),
         404,
       );
     return run();
