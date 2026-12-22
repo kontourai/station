@@ -290,7 +290,12 @@ export function ActionOverflowMenu({
   sheetClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
-  if (disabled && open) setOpen(false);
+  // With no menu left to show, close it, so rows coming back do not reopen it.
+  if (
+    open &&
+    (disabled || !actions.length || (inlineSingle && actions.length === 1))
+  )
+    setOpen(false);
   // The one folded group a sheet shows open. A sheet opens with every group
   // folded, so it never opens longer than its first screen.
   const [unfolded, setUnfolded] = useState<string | null>(null);
@@ -422,6 +427,17 @@ export function ActionOverflowMenu({
     );
   }, []);
 
+  /**
+   * Rows come and go under an open menu (a card takes some, another chat
+   * finishes). The menu is placed again rather than closed: closing took the
+   * row away from a press already aimed at it. A menu lists a folded group's
+   * rows, so they count.
+   */
+  const rowCount = actions.reduce(
+    (count, row) => count + (row.folded?.length ?? 1),
+    0,
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a changed row count invalidates the measured menu height.
   useLayoutEffect(() => {
     if (!open || sheet) return;
     placeMenu();
@@ -452,21 +468,7 @@ export function ActionOverflowMenu({
       window.removeEventListener('resize', schedule);
       window.removeEventListener('scroll', onScroll, true);
     };
-  }, [open, sheet, placeMenu]);
-
-  /**
-   * A row-count change invalidates the menu position and can replace the
-   * overflow trigger with an inline action. A menu lists a folded group's
-   * rows, so they count there; a sheet has no position to lose, and a row
-   * arriving inside a group does not close it.
-   */
-  const rowCount = sheet
-    ? actions.length
-    : actions.reduce((count, row) => count + (row.folded?.length ?? 1), 0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a changed row count invalidates the measured menu height.
-  useEffect(() => {
-    setOpen(false);
-  }, [rowCount]);
+  }, [open, sheet, placeMenu, rowCount]);
 
   useImperativeHandle(
     handleRef,
