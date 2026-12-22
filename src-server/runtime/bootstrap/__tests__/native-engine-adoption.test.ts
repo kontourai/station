@@ -735,30 +735,38 @@ describe('adoptDetectedNativeEngines (#1575)', () => {
     expect(registry.engineConnections).toEqual([]);
   });
 
-  it('reports the screenshot containment as suppressed, not absent (#1815)', async () => {
-    const loader = createLoader();
-    const detect = vi.fn(async () => true);
+  it.each([
+    containedScreenshotEnv.STATION_INSTANCE_ID,
+    // A clean install must look the same on a host that has engines.
+    'e2e-first-run-mes5x00-abc123',
+    'e2e-starter-clean-install-mes5x00-abc123',
+  ])(
+    'reports the containment of %s as suppressed, not absent (#1815)',
+    async (instance) => {
+      const loader = createLoader();
+      const detect = vi.fn(async () => true);
 
-    const summary = await adoptDetectedNativeEngines({
-      configLoader: loader,
-      logger: silentLogger,
-      detect,
-      delaysMs: [0],
-      env: containedScreenshotEnv,
-    });
+      const summary = await adoptDetectedNativeEngines({
+        configLoader: loader,
+        logger: silentLogger,
+        detect,
+        delaysMs: [0],
+        env: { ...containedScreenshotEnv, STATION_INSTANCE_ID: instance },
+      });
 
-    // Zero probes were made, so an absence would be a claim about a host
-    // nothing looked at — and this path made it for all three candidates.
-    expect(detect).not.toHaveBeenCalled();
-    expect(summary.outcomes).toEqual({
-      claude: 'suppressed',
-      codex: 'suppressed',
-      muse: 'suppressed',
-    });
-    // The containment itself is unchanged: nothing was adopted.
-    const registry = await loadOrCreateAgentRegistry(loader);
-    expect(registry.engineConnections).toEqual([]);
-  });
+      // Zero probes were made, so an absence would be a claim about a host
+      // nothing looked at — and this path made it for all three candidates.
+      expect(detect).not.toHaveBeenCalled();
+      expect(summary.outcomes).toEqual({
+        claude: 'suppressed',
+        codex: 'suppressed',
+        muse: 'suppressed',
+      });
+      // The containment itself is unchanged: nothing was adopted.
+      const registry = await loadOrCreateAgentRegistry(loader);
+      expect(registry.engineConnections).toEqual([]);
+    },
+  );
 
   // archive#875: the suppression request is inert unless the whole
   // containment conjunction holds, so a persistent or non-screenshot runtime

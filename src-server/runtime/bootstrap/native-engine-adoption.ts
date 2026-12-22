@@ -72,33 +72,35 @@ export interface PreviewNativeEngineCandidate {
   allowed: () => boolean;
 }
 
-/** Gallery-only request to keep native host CLIs out of screenshot fixtures. */
+/** E2E request to keep the host's native CLIs out of suites that need a bare Station. */
 export const SUPPRESS_NATIVE_ENGINE_ADOPTION_ENV =
   'STATION_E2E_SUPPRESS_NATIVE_ENGINE_ADOPTION';
 
 /**
- * The runner-owned instance namespace for the screenshot suite.
+ * The runner-owned instance namespaces for the screenshot and clean-install
+ * suites. A clean install must look the same on a host that has engines.
  *
  * CROSS-FILE COUPLE — this pattern must match `scripts/run-e2e-suite.mjs`'s
  * `e2e-${suite}-${Date.now()}-${base36}` minting. As with the contained Muse
  * provider override, a mismatch fails safe by making the request inert.
  */
-const SCREENSHOT_E2E_INSTANCE = /^e2e-screenshot-[a-z0-9]+-[a-z0-9]+$/;
+const BARE_HOST_E2E_INSTANCE =
+  /^e2e-(?:screenshot|first-run|starter-clean-install)-[a-z0-9]+-[a-z0-9]+$/;
 
 /**
- * Keep the gallery determinism request inert outside its disposable E2E home.
+ * Keep the request inert outside a disposable E2E home.
  *
  * The explicit value alone is never authority. The conjunction mirrors the
  * containment shape used by `museProviderOverrideContained`: the CLI-spawned
  * server must carry both `--temp-home` provenance and the runner-minted
- * screenshot instance id. Directly launched dotenv servers retain the same
+ * instance id. Directly launched dotenv servers retain the same
  * documented residual as that seam because neither marker is attested there.
  */
 function nativeEngineAdoptionSuppressed(env: NodeJS.ProcessEnv): boolean {
   return (
     env[SUPPRESS_NATIVE_ENGINE_ADOPTION_ENV] === '1' &&
     env.STATION_HOME_SOURCE === '--temp-home' &&
-    SCREENSHOT_E2E_INSTANCE.test(env.STATION_INSTANCE_ID ?? '')
+    BARE_HOST_E2E_INSTANCE.test(env.STATION_INSTANCE_ID ?? '')
   );
 }
 
@@ -262,8 +264,8 @@ export async function adoptDetectedNativeEngines(
         { error: errorMessage(error) },
       );
   }
-  // #875: a screenshot runtime must not persist whatever native CLIs happen
-  // to exist on its capture host. Keep the ordinary Station Agent setup above
+  // #875: a screenshot or clean-install runtime must not persist whatever
+  // native CLIs happen to exist on its host. Keep the ordinary Station Agent setup above
   // intact, but close the adoption window before any host probe can run.
   if (nativeEngineAdoptionSuppressed(deps.env ?? process.env)) {
     for (const candidate of candidates) {
