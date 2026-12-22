@@ -845,40 +845,58 @@ export function planNoteCompaction(root, parsed) {
   return { archive, archived, after };
 }
 
+function listWorkingLedgerCandidates(root, pathspecs = [REVIEW_LEDGER_DIR]) {
+  return [
+    ...new Set(
+      git(root, [
+        'ls-files',
+        '--cached',
+        '--others',
+        '--exclude-standard',
+        '-z',
+        '--',
+        ...pathspecs,
+      ])
+        .toString('utf8')
+        .split('\0')
+        .filter(Boolean),
+    ),
+  ];
+}
+
 /** Working-tree ledger files, tracked or not yet added. */
 export function listReviewLedgerFiles(root) {
   const reader = createLearningSourceReader(root);
-  return git(root, [
-    'ls-files',
-    '--cached',
-    '--others',
-    '--exclude-standard',
-    '-z',
-    '--',
-    REVIEW_LEDGER_DIR,
-  ])
-    .toString('utf8')
-    .split('\0')
-    .filter(Boolean)
-    .filter((file, index, all) => all.indexOf(file) === index)
-    .filter((file) => reader.exists(file));
+  return listWorkingLedgerCandidates(root).filter((file) =>
+    reader.exists(file),
+  );
 }
 
 /**
  * The raw ledger files and capture manifest in a working tree, parsed.
+ * `includeNotes: false` reads only the index and record files for callers
+ * (such as dependency impact) that never consult notes or capture metadata.
  * @param {string} root
+ * @param {{ includeNotes?: boolean }} [options]
  */
-export function readReviewFiles(root) {
+export function readReviewFiles(root, { includeNotes = true } = {}) {
   const reader = createLearningSourceReader(root);
-  const text = new Map(
-    listReviewLedgerFiles(root).map((file) => [
-      file,
-      reader.read(file).toString('utf8'),
-    ]),
-  );
-  const mediaText = reader.exists(LEARNING_MEDIA_MANIFEST)
-    ? reader.read(LEARNING_MEDIA_MANIFEST).toString('utf8')
-    : undefined;
+  const candidates = includeNotes
+    ? listWorkingLedgerCandidates(root)
+    : listWorkingLedgerCandidates(root, [REVIEW_LEDGER_INDEX, RECORDS]);
+  const text = new Map();
+  for (const file of candidates) {
+    try {
+      text.set(file, reader.read(file).toString('utf8'));
+    } catch (error) {
+      if (error?.code === 'ENOENT') continue;
+      throw error;
+    }
+  }
+  const mediaText =
+    includeNotes && reader.exists(LEARNING_MEDIA_MANIFEST)
+      ? reader.read(LEARNING_MEDIA_MANIFEST).toString('utf8')
+      : undefined;
   return {
     parsed: parseReviewLedgerFiles(text),
     manifest: mediaText === undefined ? undefined : JSON.parse(mediaText),
@@ -888,9 +906,13 @@ export function readReviewFiles(root) {
 /**
  * The compiled ledger and capture manifest of a working tree.
  * @param {string} root
+ * @param {{ history?: boolean, includeNotes?: boolean }} [options]
  */
-export function readReviewState(root, { history = true } = {}) {
-  const { parsed, manifest } = readReviewFiles(root);
+export function readReviewState(
+  root,
+  { history = true, includeNotes = true } = {},
+) {
+  const { parsed, manifest } = readReviewFiles(root, { includeNotes });
   const state = compileReviewState(parsed, manifest);
   return history ? withReviewHistory(root, state) : state;
 }
