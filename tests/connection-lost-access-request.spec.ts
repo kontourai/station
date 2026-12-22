@@ -1,9 +1,14 @@
+import { copyFileSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import type { AuthorityObservation } from '@kontourai/station-contracts/authority-observation';
 import type { BrowserContext, Page } from '@playwright/test';
 import {
   type AuthenticatedE2ERequest,
   expect,
   test,
 } from './helpers/authenticated-request';
+import { contrastRatio, paintLuminance } from './helpers/color-contrast';
+import { withOfferedPreviews } from './helpers/offered-previews';
 
 /**
  * The per-row `Request access to <name>` affordance, on the device it is FOR
@@ -114,6 +119,8 @@ async function pairContext(
 async function seedConnection(context: BrowserContext, baseURL: string) {
   await context.addInitScript(
     (profile) => {
+      if (sessionStorage.getItem(profile.id)) return;
+      sessionStorage.setItem(profile.id, 'seeded');
       localStorage.setItem(
         'station-connect-connections',
         JSON.stringify([
@@ -139,6 +146,20 @@ function protectedRouteStatus(page: Page) {
   return page.evaluate(() =>
     fetch('/api/projects').then((response) => response.status),
   );
+}
+
+async function expectLimitedSession(page: Page, revokedId: string) {
+  const response = await page.request.get('/api/auth/authority');
+  expect(response.status()).toBe(200);
+  const { grant }: AuthorityObservation = await response.json();
+  if (grant.kind !== 'device') throw new Error('Expected a Device grant');
+  expect(grant.deviceId).not.toBe(revokedId);
+  expect(grant.grantedScopes).toContain('orchestration:read');
+  expect(grant.grantedScopes).not.toContain('access:manage');
+  expect(grant.grantedScopes).not.toContain('terminal:operate');
+  expect(await protectedRouteStatus(page)).toBe(200);
+  expect((await page.request.get('/api/terminal/history')).status()).toBe(403);
+  return grant.deviceId;
 }
 
 /**
@@ -169,9 +190,33 @@ async function openConnectionsFromLostAccessBanner(page: Page) {
   return dialog;
 }
 
+/** Record response codes and read families only. Never retain credentials. */
+function observeLoss(page: Page) {
+  const refusals: number[] = [];
+  const automaticReads: string[] = [];
+  page.on('response', (response) => {
+    if ([401, 429].includes(response.status()))
+      refusals.push(response.status());
+  });
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (
+      refusals.includes(401) &&
+      [
+        '/api/boot',
+        '/api/settings/managed-policy',
+        '/api/system/status',
+      ].includes(path)
+    ) {
+      automaticReads.push(path);
+    }
+  });
+  return { refusals, automaticReads };
+}
+
 test.describe('a paired connection that lost access (station#3850)', () => {
   for (const [label, viewport, mobile] of [
-    ['desktop', { width: 1280, height: 800 }, false],
+    ['desktop', { width: 1440, height: 900 }, false],
     ['390', { width: 390, height: 844 }, true],
   ] as const) {
     const journey = !mobile;
@@ -221,6 +266,20 @@ test.describe('a paired connection that lost access (station#3850)', () => {
           'a connection whose credential still works must not be offered a request',
         ).toHaveCount(0);
 
+        // A toolbar can appear while the protected Home is still loading.
+        const composer = page.getByRole('form', {
+          name: 'Start work',
+          includeHidden: true,
+        });
+        await expect(page.getByTestId('app-toolbar-connection')).toBeVisible();
+        await expect(composer).toBeVisible();
+        const prompt = composer.getByRole('textbox', {
+          name: 'What would you like done?',
+        });
+        await expect(prompt).toBeEditable();
+        await prompt.click();
+        await expect(prompt).toBeFocused();
+
         // PREMISE 2 — the revoke lands, read from the SERVER's own record.
         // Deliberately not by polling a protected route until it 401s: the
         // auth-failure limiter answers 429 after a handful of refusals, and
@@ -228,6 +287,7 @@ test.describe('a paired connection that lost access (station#3850)', () => {
         // lost access (only a 401 reaches `reportUnauthorized`). Measured: a
         // 30s poll here turned every later refusal into 429 and the banner
         // never appeared.
+        const { refusals, automaticReads } = observeLoss(page);
         const revoked = await authenticatedRequest.delete(
           `/api/pairing/devices/${deviceId}`,
         );
@@ -244,7 +304,47 @@ test.describe('a paired connection that lost access (station#3850)', () => {
           'the revoked device must be recorded as revoked, not merely forgotten',
         ).toEqual(expect.any(Number));
 
-        // The shell stays up and says so.
+        // Keep recovery mounted, but stop the protected workspace after refusal.
+        await expect(
+          page.getByRole('heading', { name: 'Station access required' }),
+        ).toBeVisible({ timeout: 120_000 });
+        await expect(page.getByTestId('app-toolbar-connection')).toHaveCount(0);
+        await expect(composer).toHaveCount(0);
+        expect(automaticReads).toEqual([]);
+        expect(await protectedRouteStatus(page)).toBe(401);
+        const notice = page
+          .getByRole('status')
+          .filter({ hasText: CONNECTION_LABEL });
+        const reviewStation = notice.getByRole('button', {
+          name: 'Review Station',
+        });
+        await expect(reviewStation).toBeVisible();
+        // The refused workspace has no account appearance. Exercise the
+        // device palette without writing anything to the refused account.
+        for (const theme of ['dark', 'light'] as const) {
+          await page.emulateMedia({ colorScheme: theme });
+          await page.evaluate((value) => {
+            document.documentElement.dataset.theme = value;
+          }, theme);
+          const name = `lost-access-${viewport.width}-${theme}.png`;
+          const directory = process.env.STATION_UI_REVIEW_SCREENSHOT_DIR;
+          await page.screenshot({
+            path: testInfo.outputPath(name),
+            animations: 'disabled',
+          });
+          if (directory) {
+            mkdirSync(directory, { recursive: true });
+            copyFileSync(testInfo.outputPath(name), join(directory, name));
+          }
+          expect((await paintLuminance(notice)) > 0.5).toBe(theme === 'light');
+          expect(await contrastRatio(notice)).toBeGreaterThanOrEqual(4.5);
+          expect(await contrastRatio(reviewStation)).toBeGreaterThanOrEqual(
+            4.5,
+          );
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth),
+          ).toBeLessThanOrEqual(viewport.width);
+        }
         const dialog = await openConnectionsFromLostAccessBanner(page);
         const rowRequest = dialog.getByRole('button', {
           name: REQUEST_ACCESS_ROW,
@@ -266,6 +366,7 @@ test.describe('a paired connection that lost access (station#3850)', () => {
           path: testInfo.outputPath(`lost-access-row-${label}.png`),
         });
 
+        expect(refusals).not.toContain(429);
         if (!journey) {
           // The 390 variant proves the SURFACE, not the state machine again.
           // That is not timidity about mobile: the public access-request
@@ -322,10 +423,8 @@ test.describe('a paired connection that lost access (station#3850)', () => {
         await rowRequest.click();
         const retried = await requestAccessFromPanel(page, deviceName);
 
-        // APPROVE. Access is back when the device holds a session again and
-        // the shell stops saying it does not — asserted from the connection
-        // record and the banner, never by re-probing a protected route, whose
-        // refusals share a budget with the app's own.
+        // APPROVE a smaller grant. The new session must honor the owner's
+        // choice on the next protected requests and across a real reload.
         await approvingPage.goto(
           new URL(
             `/station/devices?request=${encodeURIComponent(retried.requestId)}`,
@@ -342,6 +441,10 @@ test.describe('a paired connection that lost access (station#3850)', () => {
         await expect(
           approvingPage.getByRole('dialog', { name: 'Starting Station' }),
         ).toBeHidden();
+        await review.getByText('Limit access', { exact: true }).click();
+        const terminal = review.getByRole('checkbox', { name: /^Terminal\b/ });
+        await expect(terminal).toBeChecked();
+        await terminal.uncheck();
         await entry.fill(retried.matchNumber);
         await expect(entry).toHaveValue(retried.matchNumber);
         await review
@@ -363,6 +466,10 @@ test.describe('a paired connection that lost access (station#3850)', () => {
             },
           )
           .toBe('device-session');
+        await expect(page.getByTestId('app-toolbar-connection')).toBeVisible({
+          timeout: 30_000,
+        });
+        expect(refusals).not.toContain(429);
         await expect(
           page.getByTestId('app-toolbar-connection'),
           'the toolbar must stop reporting lost access after approval',
@@ -370,12 +477,141 @@ test.describe('a paired connection that lost access (station#3850)', () => {
         await page.screenshot({
           path: testInfo.outputPath(`lost-access-restored-${label}.png`),
         });
+        const replacement = await expectLimitedSession(page, deviceId);
+        await page.reload();
+        await expect(composer).toBeVisible();
+        expect(await expectLimitedSession(page, deviceId)).toBe(replacement);
+        expect(refusals).not.toContain(429);
+        await test.step('previews leave reduced access in force and cancelling setup keeps sharing off', async () => {
+          await checkSharingAccess(authenticatedRequest, approvingPage, page);
+          expect(await expectLimitedSession(page, deviceId)).toBe(replacement);
+        });
       } finally {
         await context.close();
       }
     });
   }
+
+  // The two mounted journeys use four of the five public requests per
+  // minute. This last lease covers revocation during startup, before Home
+  // is ready. Requests already in flight can exhaust the same host budget.
+  test('loses access during initial load without restarting protected reads', async ({
+    browser,
+    baseURL,
+    authenticatedRequest,
+  }) => {
+    if (!baseURL) throw new Error('Playwright baseURL is required');
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      storageState: { cookies: [], origins: [] },
+    });
+    try {
+      await seedConnection(context, baseURL);
+      const { deviceId } = await pairContext(
+        context,
+        baseURL,
+        authenticatedRequest,
+        'Starting browser',
+      );
+      const page = await context.newPage();
+      const observed = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/api/auth/authority' &&
+          response.status() === 200,
+      );
+      await page.goto(baseURL, { waitUntil: 'commit' });
+      await observed;
+      const composer = page.getByRole('form', {
+        name: 'Start work',
+        includeHidden: true,
+      });
+      expect(
+        await composer.count(),
+        'revoke during startup, before the composer mounts',
+      ).toBe(0);
+      const { refusals, automaticReads } = observeLoss(page);
+      const revoked = await authenticatedRequest.delete(
+        `/api/pairing/devices/${deviceId}`,
+      );
+      expect(revoked.status()).toBe(200);
+      await expect(
+        page.getByRole('heading', { name: 'Station access required' }),
+      ).toBeVisible({ timeout: 30_000 });
+      expect(refusals).toContain(401);
+      await expect(composer).toHaveCount(0);
+      await expect(page.getByTestId('app-toolbar-connection')).toHaveCount(0);
+      const dialog = await openConnectionsFromLostAccessBanner(page);
+      await expect(
+        dialog.getByRole('button', { name: REQUEST_ACCESS_ROW }),
+      ).toBeVisible();
+      // Recovery must stay usable without another speculative boot. A 429
+      // from a concurrent startup read is never proof of revocation.
+      expect(automaticReads).toEqual([]);
+      console.log('Initial-load responses', {
+        refused: refusals.filter((status) => status === 401).length,
+        throttled: refusals.filter((status) => status === 429).length,
+        automaticReads: automaticReads.length,
+      });
+    } finally {
+      await context.close();
+    }
+  });
 });
+
+async function checkSharingAccess(
+  authenticatedRequest: AuthenticatedE2ERequest,
+  page: Page,
+  limited: Page,
+) {
+  const path = '/api/operator/account-sharing';
+  const off = await authenticatedRequest.get(path);
+  expect(off.status()).toBe(404);
+  expect(await off.json()).toMatchObject({ code: 'feature_preview_disabled' });
+  await withOfferedPreviews(authenticatedRequest, page, async () => {
+    // The host launcher's cookie carries owner standing. The newly paired
+    // browser has only the selected permissions, even with previews enabled.
+    const device = await page.request.get('/api/auth/authority');
+    expect(device.status()).toBe(200);
+    expect(await device.json()).toMatchObject({ grant: { kind: 'device' } });
+    expect((await page.request.get(path)).status()).toBe(200);
+    expect((await limited.request.get(path)).status()).toBe(403);
+
+    const changes: string[] = [];
+    page.on('request', (request) => {
+      if (
+        new URL(request.url()).pathname === path &&
+        request.method() !== 'GET'
+      )
+        changes.push(request.method());
+    });
+    await page.goto('/settings?view=system&highlight=local-accounts');
+    const sharing = page.getByRole('switch', {
+      name: 'Project sharing with local accounts',
+    });
+    await expect(sharing).toBeVisible();
+    await expect(sharing).not.toBeChecked();
+    await sharing.click();
+    const addresses = page.getByRole('group', { name: 'Sign-in address' });
+    await expect(addresses).toBeVisible();
+    await page
+      .locator('.account-sharing')
+      .getByRole('button', { name: 'Cancel' })
+      .click();
+    await expect(addresses).toHaveCount(0);
+    await expect(sharing).not.toBeChecked();
+    await page.reload();
+    await expect(sharing).toBeVisible();
+    await expect(sharing).not.toBeChecked();
+    expect(changes).toEqual([]);
+    const current = await authenticatedRequest.get(path);
+    expect(current.status()).toBe(200);
+    expect(await current.json()).toMatchObject({
+      data: { active: { localAccounts: false } },
+    });
+  });
+}
 
 /**
  * Submits the request from the panel the row opened, and returns the id the

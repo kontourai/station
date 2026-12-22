@@ -291,12 +291,18 @@ describe.each(DEVICES)('shared primitives on a $name', (device) => {
       for (const [key, title] of [
         ['one', 'Microphone unavailable'],
         ['two', LONG_TITLE],
+        ['token', `Revoke token “${'scheduledprojectreporting'.repeat(4)}”?`],
       ] as const) {
         await show('dialog', { title });
         await shot(`dialog-${key}-${device.width}-${mode}`);
         const header = await box('.station-dialog__header');
         const heading = await box('.station-dialog__title');
         const button = await box(`.station-dialog__header ${close}`);
+        const overflow = await page
+          .getByRole('heading', { name: title, exact: true })
+          .evaluate((element) => element.scrollWidth - element.clientWidth);
+        expect(overflow, `${key} title ${where}`).toBeLessThanOrEqual(1);
+        expect(heading.right, where).toBeLessThan(button.left);
         if (key === 'two')
           expect(heading.height, where).toBeGreaterThan(heading.fontSize * 2);
         expect(
