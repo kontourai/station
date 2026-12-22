@@ -47,8 +47,15 @@ export function InspectorLineage({
   label,
   lineage,
   history,
+  elsewhere = false,
 }: {
   label: string;
+  /**
+   * Details lists delegated work under Delegated and engine history under
+   * Usage; its Lineage keeps only what those cannot show (parent, side
+   * chats, model switches).
+   */
+  elsewhere?: boolean;
   lineage?: {
     parent?: string;
     children: readonly string[];
@@ -58,9 +65,11 @@ export function InspectorLineage({
   history: ReturnType<typeof useChatInspectorLineage>;
 }) {
   const events = history.data?.events;
-  const work = [...foldTranscriptChildren(events).values()].filter(
-    ({ item }) => childWorkKindOf(item) === 'agent',
-  );
+  const work = elsewhere
+    ? []
+    : [...foldTranscriptChildren(events).values()].filter(
+        ({ item }) => childWorkKindOf(item) === 'agent',
+      );
   const turns = new Map<string, string>();
   const modelSwitches =
     events?.flatMap(({ event }) => {
@@ -74,8 +83,9 @@ export function InspectorLineage({
         : [];
     }) ?? [];
   const hasSessions =
-    (history.data?.sessionLineage?.length ?? 0) > 1 ||
-    !!history.data?.handoffs?.length;
+    !elsewhere &&
+    ((history.data?.sessionLineage?.length ?? 0) > 1 ||
+      !!history.data?.handoffs?.length);
 
   if (
     !history.isLoading &&
@@ -103,7 +113,7 @@ export function InspectorLineage({
           </Button>
         </div>
       )}
-      <EngineHistory history={history} />
+      {!elsewhere && <EngineHistory history={history} />}
       <ul className="chat-inspector__list">
         {modelSwitches.map(({ before, model, event }) => (
           <li key={event.eventId}>

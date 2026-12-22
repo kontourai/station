@@ -483,6 +483,7 @@ export function ChatInspectorDetails({
               label={detailLabels[id]}
               lineage={data.lineage}
               history={history}
+              elsewhere={!customize}
             />
           ) : (
             <section key={id} aria-label={detailLabels[id]}>

@@ -5706,7 +5706,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     ) : undefined;
   const detailsModel = activeSession
     ? {
-        redesigned: chatWorkspace,
+        // One Details for everyone (owner, 2026-12-22): the short-opening
+        // scroll with or without Chat workspace. Only the copy actions'
+        // home depends on the preview: its menus carry them.
+        redesigned: true,
+        copyInMenu: chatWorkspace,
+        onOpenWork: () => openDetailsAt({ section: 'work' }),
         canMutate: conversationCanMutate,
         // The Usage route opens Details at Usage, which is a section of it.
         target:
@@ -5742,7 +5747,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             pending={<SkeletonBlock label="Loading chat usage" />}
           />
         ),
-        setup: chatWorkspace && (
+        setup: (
           <LazyBoundary
             load={loadChatDetailsSetup}
             surface={{ id: 'chat-details-setup', label: 'chat setup' }}
@@ -5779,12 +5784,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     openReplyModelPicker();
                   }
                 : undefined,
-              onSwitch: switchAgent
-                ? () => {
-                    setIsSessionContextSheetOpen(false);
-                    switchAgent.onSelect();
-                  }
-                : undefined,
+              // Switch agent stays behind Chat workspace.
+              onSwitch:
+                chatWorkspace && switchAgent
+                  ? () => {
+                      setIsSessionContextSheetOpen(false);
+                      switchAgent.onSelect();
+                    }
+                  : undefined,
               stationName: conversationConnection?.stationName,
               workingDir: sessionContextCardProps?.workspace.directory,
               folderName: sessionContextCardProps?.workspace.projectName,
@@ -5816,11 +5823,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             }
             componentProps={{
               sessionId: activeSession.currentSessionId,
-              // Linked pull requests join Produced only where the redesigned
-              // sheet drops the classic Pull requests row: listed once.
-              conversationId: chatWorkspace
-                ? (sessionContextConversationId ?? undefined)
-                : undefined,
+              // Linked pull requests are listed once, under Work's Checks
+              // with their CI state, so Produced does not join them.
               messages: activeSession.messages,
               readTranscript: () => {
                 const snapshot = transcriptSnapshotRef.current;
@@ -5857,19 +5861,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         ),
       }
     : undefined;
-  // Without the preview, the sheet keeps its classic rows and gains only the
-  // homes of what retired in every layout: Usage (the stats modal), Work (the
-  // inventory reader) and the Session goal (the Chat settings panel).
-  const previewDetails =
-    detailsModel && !chatWorkspace
-      ? {
-          canMutate: detailsModel.canMutate,
-          target: detailsModel.target,
-          goalSessionId: detailsModel.goalSessionId,
-          usage: detailsModel.usage,
-          work: detailsModel.work,
-        }
-      : detailsModel;
+  const previewDetails = detailsModel;
   // What the inspector's Details blocks read from, for the dock's Details
   // and /chats alike; building it reads nothing.
   const activeFork =
@@ -6002,7 +5994,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const detailsBlocks = (
     cardProps: SessionContextCardProps | null | undefined,
   ) =>
-    chatWorkspace && chatInspectorData && cardProps
+    chatInspectorData && cardProps
       ? {
           // Each folded section's one figure, read only once Details is
           // open; the account's name and week follow Usage's own gates.

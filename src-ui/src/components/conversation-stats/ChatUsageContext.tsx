@@ -50,6 +50,13 @@ export function ChatContextMeter({
       ].sort((a, b) => (b.value ?? -1) - (a.value ?? -1))
     : [];
   const max = Math.max(1, ...entries.map(({ value }) => value ?? 0));
+  const known = entries.filter(
+    (entry): entry is { label: string; value: number } =>
+      entry.value !== undefined && entry.value > 0,
+  );
+  const unreported = entries
+    .filter(({ value }) => value === undefined)
+    .map(({ label }) => label);
   return (
     <section className="conversation-usage" aria-label="Context">
       <div className="chat-details-usage__context">
@@ -92,22 +99,25 @@ export function ChatContextMeter({
             <p>{engineName} compacts it on its own.</p>
           )}
       </div>
-      {entries.some(({ value }) => value !== undefined) && (
+      {/* Only what is known gets a row: an empty part or a missing one says
+          nothing beside a bar, so the unreported ones share one line. */}
+      {known.length > 0 && (
         <>
           <h4>What fills it · estimate</h4>
           <dl className="chat-usage-context__parts">
-            {entries.map(({ label, value }) => (
+            {known.map(({ label, value }) => (
               <div key={label}>
                 <dt>{label}</dt>
                 <dd>
                   <span>{formatMeasuredTokens(value)}</span>
-                  {value !== undefined && (
-                    <meter min={0} max={max} value={value} aria-label={label} />
-                  )}
+                  <meter min={0} max={max} value={value} aria-label={label} />
                 </dd>
               </div>
             ))}
           </dl>
+          {unreported.length > 0 && (
+            <p>Not reported: {unreported.join(', ')}</p>
+          )}
         </>
       )}
       {station && compaction && (

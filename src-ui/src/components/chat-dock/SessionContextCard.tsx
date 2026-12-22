@@ -101,6 +101,10 @@ export interface SessionContextCardProps {
     overview?: ReactNode;
     /** A folded section's main figure, so nobody opens it to learn if it matters. */
     summaries?: Partial<Record<'setup' | 'usage' | 'work', ReactNode>>;
+    /** Whether the chat's menus carry the copy actions (Chat workspace). */
+    copyInMenu?: boolean;
+    /** Chat inventory's row opens Work, where the inventory lives. */
+    onOpenWork?: () => void;
     /** Details' show, hide and reorder control, after its last section. */
     customize?: ReactNode;
     runningWork?: ReactNode;
@@ -611,7 +615,7 @@ export function SessionContextRows({
           wrap={wrap}
         />
       ) : null}
-      {!details?.redesigned && copyActions?.length ? (
+      {!details?.copyInMenu && copyActions?.length ? (
         <div className="session-context-card__footer">
           {copyActions?.map((action) => (
             <button
@@ -663,6 +667,37 @@ export function SessionContextRows({
         )}
       </div>
       {details.now}
+      {details.redesigned && (
+        // What main's card listed first stays one look away: background
+        // tasks and the chat's inventory each keep a row of their own.
+        <ul className="session-context-card__rows">
+          <Row
+            label="Background tasks"
+            onSelect={run(onOpenBackgroundTasks)}
+            actionHint="Open background tasks"
+          >
+            <span className="session-context-card__secondary">
+              {backgroundTasksRunning > 0
+                ? `${backgroundTasksRunning} running${backgroundTasksLimited ? ' shown' : ''}`
+                : 'None running'}
+              {pendingMessages > 0
+                ? ` · ${pendingMessages} pending message${pendingMessages === 1 ? '' : 's'}`
+                : ''}
+            </span>
+          </Row>
+          {details.onOpenWork && (
+            <Row
+              label="Chat inventory"
+              onSelect={run(details.onOpenWork)}
+              actionHint="Open in Work"
+            >
+              <span className="session-context-card__secondary">
+                What this chat produced, used and changed
+              </span>
+            </Row>
+          )}
+        </ul>
+      )}
       <DetailsSection
         section="setup"
         target={details.target}

@@ -396,3 +396,36 @@
   inline-size: 6ch;
   block-size: 1lh;
 }
+
+/* Lists keep their markers inside Details' one edge. */
+.session-context-card:has(> [data-chat-details-section]) .chat-inspector__list {
+  padding-inline-start: 0;
+  list-style-position: inside;
+}
+
+/* One rhythm in the dock's sheet and in /chats: beside a chat, Details
+   drops the inspector's section gaps and rules and spaces as the sheet. */
+.chat-inspector__details.session-context-card:has(
+  > [data-chat-details-section]
+) {
+  gap: 0;
+}
+
+.chat-inspector__details.session-context-card:has(> [data-chat-details-section])
+  > section
+  + section {
+  border-block-start: 0;
+  padding-block-start: 0;
+}
+
+/* Customize closes the scroll, set apart from Work. */
+.session-context-card:has(> [data-chat-details-section])
+  > [data-chat-details-section="work"]
+  + * {
+  margin-block-start: var(--k-space-4);
+}
+
+/* A popover shorter than its content scrolls to its last row. */
+.chat-details-sheet > .session-context-card--sheet {
+  min-block-size: 0;
+}

@@ -58,24 +58,29 @@ export function ChatInspectorUsage({
       {total && (
         <div className="chat-inspector__usage">
           <p>This chat and delegated work</p>
-          <dl className="chat-inspector__facts">
-            <div>
-              <dt>Tokens</dt>
-              <dd>
-                {total.tokens.totalTokens?.toLocaleString() ?? 'Not reported'}
-              </dd>
-            </div>
-            <div>
-              <dt>Cost</dt>
-              <dd>{cost ?? 'Not reported'}</dd>
-            </div>
-            {(!total.tokens.complete || !total.cost.complete) && (
+          {total.tokens.totalTokens === undefined && !cost ? (
+            // Two "Not reported" rows say less than one line.
+            <p>Tokens and cost not reported</p>
+          ) : (
+            <dl className="chat-inspector__facts">
               <div>
-                <dt>Coverage</dt>
-                <dd>{total.partialReasons.join(' · ') || 'Partial'}</dd>
+                <dt>Tokens</dt>
+                <dd>
+                  {total.tokens.totalTokens?.toLocaleString() ?? 'Not reported'}
+                </dd>
               </div>
-            )}
-          </dl>
+              <div>
+                <dt>Cost</dt>
+                <dd>{cost ?? 'Not reported'}</dd>
+              </div>
+              {(!total.tokens.complete || !total.cost.complete) && (
+                <div>
+                  <dt>Coverage</dt>
+                  <dd>{total.partialReasons.join(' · ') || 'Partial'}</dd>
+                </div>
+              )}
+            </dl>
+          )}
         </div>
       )}
       {weekly && (

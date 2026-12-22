@@ -240,14 +240,19 @@ export function ChatDetailsUsageSummary() {
   return tokens ? <>{formatTokenCount(tokens)} tokens</> : null;
 }
 
-/** Work: failing checks first, then running work, then its pull requests. */
+/**
+ * Work: failing checks first, then background tasks still running, then
+ * its pull requests.
+ */
 export function ChatDetailsWorkSummary({ data, details }: BlocksProps) {
   // Linked changes are read only for this Station's own chat.
   const { links } = useConversationPullRequestLinks(
     data.accountScope ? data.conversationId : '',
   );
   if (data.accountScope && links.isLoading) return <SummaryPending />;
-  const rows = links.isError ? [] : (links.data?.links ?? []);
+  // A failed read says so on the folded line, as the section does inside.
+  if (links.isError) return <>Couldn’t read checks</>;
+  const rows = links.data?.links ?? [];
   const failing = rows.filter(
     (link) => linkedPullRequestChecks(link) === 'failing',
   ).length;
@@ -259,7 +264,13 @@ export function ChatDetailsWorkSummary({ data, details }: BlocksProps) {
           : `Checks failing on ${failing} pull requests`}
       </>
     );
-  if (details.status?.tone === 'active') return <>Running</>;
+  const running = details.backgroundTasksRunning;
+  if (running > 0)
+    return (
+      <>
+        {running} background {running === 1 ? 'task' : 'tasks'} running
+      </>
+    );
   return rows.length ? (
     <>
       {rows.length} {rows.length === 1 ? 'pull request' : 'pull requests'}
