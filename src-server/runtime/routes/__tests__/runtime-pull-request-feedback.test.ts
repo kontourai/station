@@ -64,14 +64,8 @@ function setup(
   const runtime = composePullRequestFeedbackRuntime({
     homeDir,
     hosted: false,
-    featurePreviews: {
-      bind: () => ({
-        select: (branches: {
-          enabled: () => unknown;
-          disabled: () => unknown;
-        }) => (preview.on ? branches.enabled() : branches.disabled()),
-      }),
-    } as never,
+    agentFeedbackEnabled: () => preview.on,
+    featurePreviews: { keepGraduated: () => {} },
     eventStore: world.store,
     inbox: world.inbox,
     orchestration: world.service,

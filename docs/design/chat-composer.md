@@ -2542,7 +2542,7 @@ snoozing, dismissal and deletion. A closed Task is Settled; automatic Task closu
 continues to follow its existing close-on-merge setting. Linked pull requests
 alone do not automatically settle standalone conversations.
 
-**Settle when merged (preview).** With the `settle-when-done` Feature Preview and Open and Settled inbox both
+**Settle when merged.** With the `pullRequestAgentFeedback` setting and Open and Settled inbox both
 on, on a self-hosted Station, a chat of the Station operator's is settled
 when the Station's own pull request poller sees a pull request it checks for
 that chat merge, if every pull request linked to the chat is then recorded
@@ -2690,7 +2690,7 @@ chat switches to the original Station after normal navigation checks.
 Project-scoped History stays on its own Station. This is a live view. It
 neither merges histories nor changes the owner of a conversation.
 
-With the Pull request agent feedback preview enabled, the inbox also shows
+With the Pull request agent feedback setting on, the inbox also shows
 linked pull request chips and observed worktree diff counts. The PR chip opens
 the selected pull request beside Chat. If several are linked, it opens a chooser.
 The pull request picker below search and scope filters or sorts Chats by observed state.

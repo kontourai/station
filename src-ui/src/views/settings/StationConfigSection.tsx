@@ -108,6 +108,10 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'usageLimitAutoResume',
     'claudeArtifactsEnabled',
     'chatHostImages',
+    // Served on personal Stations only: SettingsView drops each one the host
+    // does not list as a graduated preview entry.
+    'pullRequestAgentFeedback',
+    'taskTrackerFollowUps',
     'reviewGuidesEnabled',
     'reviewGuideModel',
     'reviewGuideInstructions',

@@ -183,7 +183,7 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
       () => new Promise<void>((resolve) => server.close(() => resolve())),
     );
     const port = await listening;
-    const enabledPreviews = new Set(['pull-request-agent-feedback']);
+    const enabledPreviews = new Set<string>();
     const bindPreview = (definition: { id: string }) => ({
       select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
         enabledPreviews.has(definition.id)
@@ -196,6 +196,8 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
         // configureRuntimeRoutes subscribes to preview changes at setup.
         subscribe: () => () => {},
         generation: () => 0,
+        // and keeps graduated previews' entries for older clients.
+        keepGraduated: () => {},
         bind: bindPreview,
       },
       projectSharedTasks: undefined,
@@ -208,6 +210,8 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
       configLoader: {
         getProjectHomeDir: () => homeDir,
         loadAppConfig: () => ({}),
+        // Pull request agent feedback is a setting, read synchronously.
+        readAppConfigSync: () => ({ pullRequestAgentFeedback: true }),
       },
       logger: { debug() {}, info() {}, warn() {}, error() {} },
       activeAgents: new Map(),

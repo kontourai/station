@@ -173,6 +173,9 @@ const STATION_SAFETY_KEYS = [
   // storage that every device of the chat can fetch.
   'chatHostImages',
   'chatServerLogApproval',
+  // Background GitHub reads with the host's gh login that can wake agents.
+  'pullRequestAgentFeedback',
+  'taskTrackerFollowUps',
 ] satisfies readonly (keyof AppConfig)[];
 
 /**

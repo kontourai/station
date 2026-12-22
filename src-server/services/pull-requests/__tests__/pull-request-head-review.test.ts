@@ -1015,32 +1015,19 @@ describe('the switches keep "Review each new head"', () => {
 });
 
 describe('the head review routes', () => {
-  it('answer 404 while the head review preview is off, and only to a person', async () => {
+  it('answer 404 while agent feedback is off, and only to a person', async () => {
     const homeDir = tempDir('pr-head-review-runtime-');
     const world = station();
     expect((await world.send('first', 'open the pull request')).status).toBe(
       200,
     );
-    const previews = { feedback: true, headReview: false };
+    const setting = { agentFeedback: false };
     const access = { person: true };
     const runtime = composePullRequestFeedbackRuntime({
       homeDir,
       hosted: false,
-      featurePreviews: {
-        bind: (definition: { id: string }) => ({
-          select: (branches: {
-            enabled: () => unknown;
-            disabled: () => unknown;
-          }) =>
-            (
-              definition.id === 'pull-request-head-review'
-                ? previews.headReview
-                : previews.feedback
-            )
-              ? branches.enabled()
-              : branches.disabled(),
-        }),
-      } as never,
+      agentFeedbackEnabled: () => setting.agentFeedback,
+      featurePreviews: { keepGraduated: () => {} },
       eventStore: world.store,
       inbox: world.inbox,
       orchestration: world.service,
@@ -1087,7 +1074,7 @@ describe('the head review routes', () => {
       );
     const reviews = reviewModule();
     // Not composed until the review module is bound.
-    previews.headReview = true;
+    setting.agentFeedback = true;
     expect((await again()).status).toBe(404);
     runtime.bindHeadReview({
       reviews: reviews.module,
@@ -1113,9 +1100,9 @@ describe('the head review routes', () => {
     expect(((await refused.json()) as { code?: string }).code).toBe(
       'pull_request_head_review_not_started',
     );
-    previews.headReview = false;
+    setting.agentFeedback = false;
     expect((await again()).status).toBe(404);
-    previews.headReview = true;
+    setting.agentFeedback = true;
     access.person = false;
     expect((await again()).status).toBe(404);
     expect(reviews.run).not.toHaveBeenCalled();

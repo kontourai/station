@@ -7,7 +7,10 @@ import {
   FeaturePreviewRegistry,
   featurePreviewStatePath,
 } from '../feature-preview-registry.js';
-import { liftChatServerLogApprovalChoice } from '../retired-preview-choices.js';
+import {
+  liftChatServerLogApprovalChoice,
+  liftDecember21PreviewChoices,
+} from '../retired-preview-choices.js';
 
 vi.mock(
   '@kontourai/station-shared/lifecycle-events',
@@ -126,4 +129,88 @@ test('a setting the operator already saved is kept when the marker write was int
     'lifted',
   );
   expect(storedSetting(home)).toBe(false);
+});
+
+/** A home whose older build saved these choices through their previews. */
+async function homeWithSavedDecemberPreviews(
+  choices: Record<string, boolean>,
+) {
+  const home = makeTempDir('station-retired-december-');
+  const olderBuild = new FeaturePreviewRegistry(home, logger);
+  for (const [id, enabled] of Object.entries(choices)) {
+    olderBuild.bind({ id, label: id, description: id });
+    await olderBuild.setEnabled(id, enabled);
+  }
+  const configLoader = new ConfigLoader({ projectHomeDir: home });
+  loaders.push(configLoader);
+  return { home, configLoader };
+}
+
+const storedSettings = (home: string) => {
+  const path = join(home, 'config', 'app.json');
+  if (!existsSync(path)) return {};
+  const { pullRequestAgentFeedback, taskTrackerFollowUps } = JSON.parse(
+    readFileSync(path, 'utf-8'),
+  );
+  return { pullRequestAgentFeedback, taskTrackerFollowUps };
+};
+
+test('December 21: a saved "on" turns each setting on once, and Reset Station settings does not bring it back', async () => {
+  const { home, configLoader } = await homeWithSavedDecemberPreviews({
+    'pull-request-agent-feedback': true,
+    'task-tracker-follow-ups': true,
+  });
+
+  expect(await liftDecember21PreviewChoices(home, configLoader)).toEqual({
+    'pull-request-agent-feedback': 'lifted',
+    'task-tracker-follow-ups': 'lifted',
+  });
+  expect(storedSettings(home)).toEqual({
+    pullRequestAgentFeedback: true,
+    taskTrackerFollowUps: true,
+  });
+  const saved = JSON.parse(readFileSync(featurePreviewStatePath(home), 'utf-8'));
+  expect(saved['pull-request-agent-feedback']).toEqual({
+    enabled: true,
+    migratedTo: 'pullRequestAgentFeedback',
+  });
+
+  await configLoader.updateAppConfig({
+    pullRequestAgentFeedback: undefined,
+    taskTrackerFollowUps: undefined,
+  });
+  expect(await liftDecember21PreviewChoices(home, configLoader)).toEqual({
+    'pull-request-agent-feedback': 'already-lifted',
+    'task-tracker-follow-ups': 'already-lifted',
+  });
+  expect(storedSettings(home)).toEqual({
+    pullRequestAgentFeedback: undefined,
+    taskTrackerFollowUps: undefined,
+  });
+});
+
+test('December 21: a saved "off", or no saved choice, leaves each setting off', async () => {
+  const { home, configLoader } = await homeWithSavedDecemberPreviews({
+    'pull-request-agent-feedback': false,
+  });
+
+  expect(await liftDecember21PreviewChoices(home, configLoader)).toEqual({
+    'pull-request-agent-feedback': 'unset',
+    'task-tracker-follow-ups': 'unset',
+  });
+  expect(storedSettings(home)).toEqual({});
+});
+
+test('December 21: a setting the operator already chose is never changed', async () => {
+  const { home, configLoader } = await homeWithSavedDecemberPreviews({
+    'task-tracker-follow-ups': true,
+  });
+  await configLoader.updateAppConfig({ taskTrackerFollowUps: false });
+
+  expect(
+    (await liftDecember21PreviewChoices(home, configLoader))[
+      'task-tracker-follow-ups'
+    ],
+  ).toBe('lifted');
+  expect(storedSettings(home).taskTrackerFollowUps).toBe(false);
 });

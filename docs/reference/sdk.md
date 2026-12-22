@@ -2572,8 +2572,8 @@ personal Tasks and authorized indexed messages. Hosted Task reads are restricted
 until a tenant-owned Task store is composed.
 
 Include `session` in `filters.kinds` to search for chats by linked pull request.
-The `station.linked-pull-requests` source requires **Pull request agent feedback**
-on a personal Station. It checks up to 500 recent history rows and returns up
+The `station.linked-pull-requests` source requires the **Pull request agent
+feedback** setting on a personal Station. It checks up to 500 recent history rows and returns up
 to eight chats. A partial source means the search or result window was limited.
 For these results the `station-resource` intent's `resourceId` is the conversation
 ID. Use `resolveConversationOpen` from `@kontourai/station-sdk/conversation-open`
@@ -7692,8 +7692,9 @@ defaults (the write sends only the two switches, so a stored third is kept);
 branch from the chat for good. A 409 naming
 another chat is read with `pullRequestFeedbackOwnerOf`. Gate the calls on
 `readPullRequestFeedbackCapability` (the `pullRequestFeedback` flag) and the
-`pull-request-agent-feedback` Feature Preview; the routes answer 404 while the
-preview is off. The [client](../../packages/sdk/src/client/pull-request-feedback.ts)
+`pull-request-agent-feedback` catalog entry, which reads as the
+`pullRequestAgentFeedback` setting (an older Station lists its preview
+choice); the routes answer 404 while it is off. The [client](../../packages/sdk/src/client/pull-request-feedback.ts)
 calls the [routes](../../src-server/routes/pull-requests/pull-request-feedback.ts).
 
 `getPullRequestFeedbackByPullRequest(apiBase, identity)` reads one pull
@@ -7702,7 +7703,7 @@ refuses an answer about another pull request. An owner the reader may not
 read is `{ readable: false }`, and a 409 about such a chat reads through
 `pullRequestFeedbackOwnerOf` as `{}` (no id, no title).
 
-With the `pull-request-head-review` preview on, `reviewPullRequestHeadAgain`
+While the `pull-request-head-review` entry reads as on, `reviewPullRequestHeadAgain`
 runs Station's review of the pull request's current head again and
 `sendPullRequestHeadReviewFindings` sends that review's required findings to
 the agent. `pullRequestHeadReviewRefusal(error)` reads either one's refusal
@@ -8692,9 +8693,9 @@ Pass a future time in epoch milliseconds within 30 days, or `null` to wake.
 Send the last `snoozeSnapshot` as `snapshot` and the chat's revision as
 `expectedRevision`, defaulting to zero for a missing entry. On 409, refresh and use the newer state.
 `ConversationWorkState.autoSettled` is, per chat, when the host settled it
-because its pull requests merged (the `settle-when-done` preview); that
-settlement stands while the value equals the chat's `settled` time. It is
-absent with the preview off.
+because its pull requests merged (Settle when merged, part of the
+`pullRequestAgentFeedback` setting); that settlement stands while the value
+equals the chat's `settled` time. It is absent with it off.
 
 `getConversationTurnDirectory` reads paginated, indexed turn metadata from the
 existing Session digest under `session-cli-reads`; it returns `null` when that

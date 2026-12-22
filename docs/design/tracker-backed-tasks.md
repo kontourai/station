@@ -38,8 +38,9 @@ polls and nothing wakes.
 
 ## Tracker follow-ups
 
-With the **Task tracker follow-ups** Feature Preview on (off by default; not
-offered in hosted mode), the built-in scheduler's minute tick reads the
+With the `taskTrackerFollowUps` setting (**Task tracker follow-ups**) on (off
+by default; not offered in hosted mode; it replaced a Feature Preview on
+2026-12-21), the built-in scheduler's minute tick reads the
 followed GitHub items of each eligible Task, at most once every five minutes
 per Task and ten Tasks per tick, oldest poll first. There is no timer, daemon
 or webhook of its own. The tick starts the follow-up poll on its own single

@@ -5,8 +5,9 @@
  * and each Task is due again `TASK_FOLLOW_UP_INTERVAL_MS` after its last
  * recorded poll, so a restart neither polls early nor forgets a Task.
  *
- * Off unless the `task-tracker-follow-ups` Feature Preview is on; with it
- * off a poll reads nothing and starts no gh process.
+ * Off unless the `taskTrackerFollowUps` setting is on (it replaced the
+ * `task-tracker-follow-ups` Feature Preview on 2026-12-21); with it off a
+ * poll reads nothing and starts no gh process.
  *
  * Its own single flight (`tick`), not the scheduler's: the scheduler's
  * `automationPoller` runs automation observation, actions and repairs in one
@@ -56,10 +57,6 @@ import {
 import { errorMessage } from '../../utils/error-message.js';
 import type { Logger } from '../../utils/logger.js';
 import type {
-  FeaturePreviewRegistry,
-  FeaturePreviewSelector,
-} from '../feature-previews/feature-preview-registry.js';
-import type {
   FollowUpItem,
   FollowUpStream,
   GitHubFollowUpReader,
@@ -74,7 +71,6 @@ import {
   type TaskFollowUpWake,
 } from './task-follow-up-wake.js';
 
-export const TASK_FOLLOW_UP_PREVIEW_ID = 'task-tracker-follow-ups';
 const TASK_FOLLOW_UP_INTERVAL_MS = 5 * 60 * 1000;
 const TASK_FOLLOW_UP_ENDED_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 /** Tasks polled per tick; the rest wait, oldest poll first. */
@@ -92,8 +88,12 @@ export interface TaskFollowUpPollSummary {
 }
 
 export interface TaskFollowUpPollerOptions {
-  preview: FeaturePreviewSelector;
-  /** Opened lazily: nothing is created while the preview is off. */
+  /**
+   * The `taskTrackerFollowUps` setting, read now. Throws when it cannot be
+   * read, which reads as off.
+   */
+  enabled(): boolean;
+  /** Opened lazily: nothing is created while the setting is off. */
   store: () => TaskFollowUpStore | undefined;
   tasks: {
     listTasks(): TaskRecord[];
@@ -176,12 +176,13 @@ export class TaskFollowUpPoller {
 
   constructor(private readonly options: TaskFollowUpPollerOptions) {}
 
-  /** The preview's live choice. */
-  previewEnabled(): boolean {
-    return this.options.preview.select({
-      enabled: () => true,
-      disabled: () => false,
-    });
+  /** The setting's live choice; one that cannot be read is off. */
+  enabled(): boolean {
+    try {
+      return this.options.enabled();
+    } catch {
+      return false;
+    }
   }
 
   /** Start a poll on its own single flight; never waits for it. */
@@ -216,11 +217,7 @@ export class TaskFollowUpPoller {
     now: number;
     signal: AbortSignal;
   }): Promise<TaskFollowUpPollSummary> {
-    const enabled = this.options.preview.select({
-      enabled: () => true,
-      disabled: () => false,
-    });
-    if (!enabled) return { outcome: 'disabled', tasks: [] };
+    if (!this.enabled()) return { outcome: 'disabled', tasks: [] };
     if (input.now < this.backoffUntil)
       return { outcome: 'backing-off', tasks: [] };
     const deadline = AbortSignal.timeout(
@@ -390,19 +387,10 @@ export class TaskFollowUpPoller {
 }
 
 export function composeTaskFollowUpPoller(
-  featurePreviews: FeaturePreviewRegistry,
   hosted: boolean,
-  options: Omit<TaskFollowUpPollerOptions, 'preview'>,
+  options: TaskFollowUpPollerOptions,
 ): TaskFollowUpPoller | undefined {
   // Hosted tenants have no host gh login of their own to read with.
   if (hosted) return undefined;
-  const preview = featurePreviews.bind({
-    // A literal, as docs:feature-previews:check reads it; the tests pin it
-    // equal to TASK_FOLLOW_UP_PREVIEW_ID.
-    id: 'task-tracker-follow-ups',
-    label: 'Task tracker follow-ups',
-    description:
-      'Every few minutes, read new comments, reviews and check results on the GitHub items of tracker-backed Tasks, and show them in the Task brief. Uses the host gh login and GitHub API requests.',
-  });
-  return new TaskFollowUpPoller({ ...options, preview });
+  return new TaskFollowUpPoller(options);
 }

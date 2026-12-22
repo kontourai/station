@@ -145,7 +145,10 @@ import {
   StationSettingFields,
   settingsStationAccess,
 } from './settings/SettingsStationAccess';
-import { StationConfigSection } from './settings/StationConfigSection';
+import {
+  STATION_SETTING_KEYS_BY_SECTION,
+  StationConfigSection,
+} from './settings/StationConfigSection';
 import { StationRoutesSection } from './settings/StationRoutesSection';
 import { StorageReportPanel } from './settings/StorageReport';
 import { SystemSection } from './settings/SystemSection';
@@ -308,6 +311,18 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     previews.data?.some(
       ({ id, enabled }) => id === 'settings-overview' && enabled,
     ) === true;
+  // Each GitHub follow-up setting appears only where the host serves it,
+  // which it says by listing the graduated entry of the preview it replaced.
+  const servedGraduated = (id: string) =>
+    previews.data?.some((entry) => entry.id === id && entry.graduated) ===
+    true;
+  const agentRunKeys = STATION_SETTING_KEYS_BY_SECTION['agent-runs'].filter(
+    (key) =>
+      (key !== 'pullRequestAgentFeedback' ||
+        servedGraduated('pull-request-agent-feedback')) &&
+      (key !== 'taskTrackerFollowUps' ||
+        servedGraduated('task-tracker-follow-ups')),
+  );
   // The System sharing row renders only while its Feature Preview is on.
   const projectSharingSetting =
     previews.data?.some(
@@ -1760,6 +1775,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             whether it is checkpointed. */}
                 <StationConfigSection
                   section="agent-runs"
+                  settingKeys={agentRunKeys}
                   embedded
                   config={config}
                   provenance={provenance}

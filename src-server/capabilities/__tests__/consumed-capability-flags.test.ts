@@ -937,11 +937,8 @@ const CONSUMED_FLAGS: Record<
     const runtime = composePullRequestFeedbackRuntime({
       homeDir: makeTempDir('pr-feedback-flag-'),
       hosted,
-      featurePreviews: {
-        bind: () => ({
-          select: (branches: { enabled: () => unknown }) => branches.enabled(),
-        }),
-      } as never,
+      agentFeedbackEnabled: () => true,
+      featurePreviews: { keepGraduated: () => {} },
       eventStore: world.store,
       inbox: world.inbox,
       orchestration: world.service,

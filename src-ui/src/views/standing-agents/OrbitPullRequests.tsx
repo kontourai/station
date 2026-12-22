@@ -133,7 +133,7 @@ const oneLine = (value: string) =>
 
 /**
  * The failing checks Station holds for this exact head. They come from the
- * agent feedback read, so they are absent while that preview is off, the
+ * agent feedback read, so they are absent while that setting is off, the
  * reader may not read the owning chat, or the head has moved since.
  */
 function failingCheckNames(

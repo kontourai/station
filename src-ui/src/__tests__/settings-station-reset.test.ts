@@ -198,6 +198,8 @@ describe('buildStationResetPlan', () => {
       'usageLimitAutoResume',
       'claudeArtifactsEnabled',
       'chatHostImages',
+      'pullRequestAgentFeedback',
+      'taskTrackerFollowUps',
       'reviewGuidesEnabled',
       'reviewGuideModel',
       'reviewGuideInstructions',

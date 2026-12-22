@@ -75,6 +75,9 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'claudeArtifactsEnabled',
   // Graduated from the chat-host-images preview.
   'chatHostImages',
+  // Became settings when their previews retired on 2026-12-21.
+  'pullRequestAgentFeedback',
+  'taskTrackerFollowUps',
   // #3386: whether Activity follows conversations outside every project.
   'attachedSessionsOutsideProjects',
   'reviewGuidesEnabled',
@@ -513,6 +516,27 @@ test('#2144 slice 6: a stored value is what the row shows', () => {
       }) as HTMLSelectElement
     ).value,
   ).toBe('never');
+});
+
+test.each([
+  ['Pull request agent feedback', 'pullRequestAgentFeedback'],
+  ['Task tracker follow-ups', 'taskTrackerFollowUps'],
+] as const)('%s is an off-by-default switch in Agent runs', (name, key) => {
+  const onChange = vi.fn();
+  render(
+    <StationConfigSection
+      containerScope="station"
+      section="agent-runs"
+      config={{}}
+      onChange={onChange}
+    />,
+  );
+  const toggle = screen.getByRole('switch', { name });
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  fireEvent.click(toggle);
+  expect(onChange).toHaveBeenCalledWith(
+    expect.objectContaining({ [key]: true }),
+  );
 });
 
 test('log requests in chat is an off-by-default switch that says the access you grant a chat is separate', () => {

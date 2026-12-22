@@ -13,13 +13,12 @@
  *   reopens stays open, and neither a pull request recorded merged before it
  *   was linked, nor one whose record was dropped and made again, settles a
  *   chat later.
- * - The preview's value at the evaluation decides. The poller notes a merge
- *   whatever the previews say. `evaluate` runs once, at the end of the poll
- *   that first stored the merge, after its deliveries, and reads the two
- *   previews once. With one off the list is dropped and nothing is kept, so
- *   that merge is never acted on later, also not after the preview is
- *   turned on. A preview switched between the stored merge and this read
- *   counts as what it is at this read.
+ * - The choices at the evaluation decide. The poller notes a merge whatever
+ *   they say. `evaluate` runs once, at the end of the poll that first stored
+ *   the merge, after its deliveries, and reads them once. With one off the
+ *   list is dropped and nothing is kept, so that merge is never acted on
+ *   later, also not after it is turned on. A choice changed between the
+ *   stored merge and this read counts as what it is at this read.
  * - The poller names the chat: the one that held the pull request's claim at
  *   the moment it stored the change, read then and not when the forge read
  *   began. Only that chat is looked at here. A chat linked to the pull
@@ -34,7 +33,9 @@
  * - No read, timer or record of its own. It reads what the poller stored
  *   and writes the settled record, once per chat.
  * - Only the Station operator's own chats, on a self-hosted Station, while
- *   both previews are on.
+ *   the `pullRequestAgentFeedback` setting and Open and Settled inbox are
+ *   on. Settle when merged was its own preview until 2026-12-21; it now
+ *   rides on agent feedback, whose poll it reads.
  *
  * A Station that stops, or a poll that fails, between the poller's write and
  * this decision loses that settle: the chat stays open.
@@ -44,28 +45,24 @@ import type { FeaturePreviewRegistry } from '../feature-previews/feature-preview
 import type { ConversationWorkStateStore } from './conversation-work-state-store.js';
 
 /**
- * Whether Settle when merged and Open and Settled inbox are both on, from
- * one read of the preview file: both answers come from the same snapshot.
- * A preview that is not registered (Settle when merged on a hosted Station)
- * is off. Throws when the file cannot be read.
+ * Whether Open and Settled inbox is on. It is a preview: once it is no
+ * longer offered (graduated), settling reads it as on. Throws when the
+ * preview file cannot be read.
  */
-export function settleWhenMergedPreviewsOn(
+export function openSettledInboxOn(
   registry: Pick<FeaturePreviewRegistry, 'list'>,
 ): boolean {
-  const on = new Set(
-    registry
-      .list()
-      .filter((preview) => preview.enabled)
-      .map((preview) => preview.id),
-  );
-  return on.has('settle-when-done') && on.has('conversation-resolution');
+  const resolution = registry
+    .list()
+    .find((preview) => preview.id === 'conversation-resolution');
+  return resolution === undefined || resolution.enabled;
 }
 
 interface SettleWhenMergedPorts {
   /**
-   * Both previews on, on a self-hosted Station
-   * (`settleWhenMergedPreviewsOn`): one read of the preview file. Called
-   * once per `evaluate`, and never when there is nothing to evaluate.
+   * Agent feedback and Open and Settled inbox on, on a self-hosted Station
+   * (`openSettledInboxOn`). Called once per `evaluate`, and never when there
+   * is nothing to evaluate.
    */
   enabled(): boolean;
   /** The record key the operator's settled chats are kept under. */

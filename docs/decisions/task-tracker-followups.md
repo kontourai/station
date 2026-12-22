@@ -26,7 +26,9 @@ The owner approved the following behavior in [#4508](https://github.com/kontoura
 [#4556](https://github.com/kontourai/station/pull/4556) implements all five
 decisions behind the `task-tracker-follow-ups` preview: polling, durable
 per-Task observations, the Task brief's "Tracker follow-ups" section, and the
-lead wake. Choices the decision left open:
+lead wake. On 2026-12-21 the owner retired the preview into the
+default-off `taskTrackerFollowUps` setting; a saved choice of on carried
+over. Choices the decision left open:
 
 - An ended Task's end time was its `updatedAt`, since a Task record kept no
   end time. Since #4554 it is `TaskRecord.endedAt`; `updatedAt` stands in only

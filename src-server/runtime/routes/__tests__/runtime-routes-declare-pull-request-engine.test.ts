@@ -419,6 +419,8 @@ describe('an external engine declares a pull request: the Task shows it, a merge
       level: 'error',
     });
     const featurePreviews = new FeaturePreviewRegistry(homeDir, logger);
+    /** The stored app config the runtime reads synchronously. */
+    const appSettings: { pullRequestAgentFeedback?: boolean } = {};
     if (options.search) orchestration.initialize();
     const runtimeSearch = options.search
       ? createRuntimeSearch({
@@ -444,6 +446,7 @@ describe('an external engine declares a pull request: the Task shows it, a merge
       configLoader: {
         getProjectHomeDir: () => homeDir,
         loadAppConfig: () => ({}),
+        readAppConfigSync: () => appSettings,
       },
       logger,
       activeAgents: new Map(),
@@ -634,6 +637,7 @@ describe('an external engine declares a pull request: the Task shows it, a merge
     return {
       homeDir,
       featurePreviews,
+      appSettings,
       tool,
       asVisitor,
       setSessionCwd,
@@ -674,7 +678,7 @@ describe('an external engine declares a pull request: the Task shows it, a merge
       state: 'restricted',
       results: [],
     });
-    await e.featurePreviews.setEnabled('pull-request-agent-feedback', true);
+    e.appSettings.pullRequestAgentFeedback = true;
     const response = await search();
     expect(response.status).toBe(200);
     expect(response.json.data).toMatchObject({
@@ -698,7 +702,7 @@ describe('an external engine declares a pull request: the Task shows it, a merge
 
   test('Search batches stored titles, ignores stale ones and does not schedule forge refreshes', async () => {
     const e = await setup({ search: true, agent: 'codex' });
-    await e.featurePreviews.setEnabled('pull-request-agent-feedback', true);
+    e.appSettings.pullRequestAgentFeedback = true;
     const links = new ConversationPullRequestLinkStore(e.homeDir);
     const store = new PullRequestFeedbackStore(
       pullRequestFeedbackStorePath(e.homeDir),
@@ -1162,20 +1166,18 @@ describe('an external engine declares a pull request: the Task shows it, a merge
 
   /**
    * An idle chat of the operator's with two linked pull requests, both
-   * claimed for agent feedback so the poller reads them, and the previews
-   * as given. Nothing here asks a forge for anything but the poller's tick.
+   * claimed for agent feedback so the poller reads them, and the
+   * `pullRequestAgentFeedback` setting and Open and Settled inbox on. Nothing here asks a forge for anything but the poller's tick.
    */
   async function linkedChat(
-    options: { settlePreview?: boolean; idle?: boolean; owner?: string } = {},
+    options: { idle?: boolean; owner?: string } = {},
   ) {
     const e = await setup({
       agent: 'codex',
       ...(options.owner ? { owner: options.owner } : {}),
     });
     await e.featurePreviews.setEnabled('conversation-resolution', true);
-    await e.featurePreviews.setEnabled('pull-request-agent-feedback', true);
-    if (options.settlePreview !== false)
-      await e.featurePreviews.setEnabled('settle-when-done', true);
+    e.appSettings.pullRequestAgentFeedback = true;
     e.states['kontourai/station#7'] = 'OPEN';
     e.states['kontourai/station#8'] = 'OPEN';
     // Linked by the person, as the link route's own store writes it.
@@ -1259,7 +1261,6 @@ describe('an external engine declares a pull request: the Task shows it, a merge
   });
 
   test.each([
-    ['the settle preview off', { settlePreview: false }],
     ['a turn still running', { idle: false }],
     [
       'the chat recorded to another person',
@@ -1276,8 +1277,14 @@ describe('an external engine declares a pull request: the Task shows it, a merge
     expect(existsSync(join(e.homeDir, 'conversation-work-state.json'))).toBe(
       false,
     );
-    // Turned on afterwards, those merges are not seen a second time.
-    await e.featurePreviews.setEnabled('settle-when-done', true);
+  });
+
+  test('with the agent feedback setting turned off, the same merges settle nothing', async () => {
+    const e = await linkedChat();
+    await e.tick(2);
+    e.appSettings.pullRequestAgentFeedback = false;
+    e.states['kontourai/station#7'] = 'MERGED';
+    e.states['kontourai/station#8'] = 'MERGED';
     await e.tick(2);
     expect(existsSync(join(e.homeDir, 'conversation-work-state.json'))).toBe(
       false,

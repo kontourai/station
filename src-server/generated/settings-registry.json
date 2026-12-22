@@ -719,6 +719,24 @@
       "configKey": "chatHostImages"
     },
     {
+      "id": "pull-request-agent-feedback",
+      "label": "Pull request agent feedback",
+      "help": "Station checks pull requests chats and Tasks keep, and can tell their agents what needs fixing.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=pull-request-agent-feedback",
+      "configKey": "pullRequestAgentFeedback"
+    },
+    {
+      "id": "task-tracker-follow-ups",
+      "label": "Task tracker follow-ups",
+      "help": "Station records new GitHub comments, reviews and checks in tracker-backed Task briefs.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=task-tracker-follow-ups",
+      "configKey": "taskTrackerFollowUps"
+    },
+    {
       "id": "review-guides",
       "label": "Review guides",
       "help": "Allow AI-written tours of pull requests on this server.",

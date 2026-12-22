@@ -589,6 +589,8 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         // configureRuntimeRoutes subscribes to preview changes at setup.
         subscribe: () => () => {},
         generation: () => 0,
+        // and keeps graduated previews' entries for older clients.
+        keepGraduated: () => {},
         bind: (definition: { id: string }) => ({
           select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
             (

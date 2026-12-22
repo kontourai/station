@@ -445,6 +445,16 @@
       "default": false,
       "description": "Turn on Claude Code's Artifact tool (publishes pages to claude.ai; needs a claude.ai subscription login) for Claude sessions started afterwards. Default off."
     },
+    "pullRequestAgentFeedback": {
+      "type": "boolean",
+      "default": false,
+      "description": "On a personal Station, check the pull requests chats and Tasks keep with the host's gh login, show their status, and let a person turn on agent feedback and head reviews for them. Default off. Replaced the pull-request-agent-feedback, pull-request-head-review and settle-when-done Feature Previews."
+    },
+    "taskTrackerFollowUps": {
+      "type": "boolean",
+      "default": false,
+      "description": "On a personal Station, read new comments, reviews and check results on tracker-backed Tasks' GitHub items every five minutes with the host's gh login, and wake the Task's lead. Default off. Replaced the task-tracker-follow-ups Feature Preview."
+    },
     "chatHostImages": {
       "type": "boolean",
       "default": true,

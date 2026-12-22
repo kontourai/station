@@ -392,7 +392,7 @@ admission and returns 404 for an unreadable Session. A host without `hidden` in
 its GET cannot hide Sessions. Deleting a conversation removes every person's
 settled and hidden record for it.
 
-With the `settle-when-done` Feature Preview and `conversation-resolution`
+With the `pullRequestAgentFeedback` setting and `conversation-resolution`
 both on, on a self-hosted Station, the GET also returns
 `autoSettled:{[conversationId]:timestamp}`: when the Station settled each
 conversation because its pull requests merged. That settlement stands while
@@ -1681,7 +1681,7 @@ read, each read from its provider at its exact identity:
 readiness?, mergeability, sourceBranch, headSha?}` or `{state: "unavailable" |
 "unsupported", reason}`. A current fact carries `feedback: {state, headSha,
 at?}` (`watching`, `waiting-on-checks`, `sent`, `fixing` or `paused`) only
-while the `pull-request-agent-feedback` preview is on and the requester may
+while the `pullRequestAgentFeedback` setting is on and the requester may
 read the chat that gets that pull request's feedback. It is per Task:
 `fixing` only when that chat is the Task's own run and its open turn is a
 failing-checks feedback message. `readiness` is `clean`, `blocked`, `checks-not-passing`,
@@ -2958,9 +2958,11 @@ the [route](../../src-server/routes/pull-requests/pull-request-routes.ts) and
 
 ### Pull request agent feedback
 
-Behind the `pull-request-agent-feedback` Feature Preview (every route answers
-404 while it is off) and the `pullRequestFeedback` capability flag, which a
-hosted Station withdraws:
+Behind the `pullRequestAgentFeedback` setting (every route answers 404 while
+it is off; it replaced the `pull-request-agent-feedback`,
+`pull-request-head-review` and `settle-when-done` Feature Previews on
+2026-12-21, whose catalog entries now read as the setting) and the
+`pullRequestFeedback` capability flag, which a hosted Station withdraws:
 
 - `GET /api/pull-request-feedback/conversations/:conversationId` lists each
   pull request linked to or kept on the chat with its owner, switches, status
@@ -2996,8 +2998,7 @@ hosted Station withdraws:
   and `sentChecks`, the failing checks sent about that head. 400 for a
   malformed identity.
 - A `PUT` whose `settings` leave out `reviewEachHead` keeps the value the
-  chat stored; while the `pull-request-head-review` preview is off the
-  field is ignored. Behind that preview as well, both reads add
+  chat stored. Both reads add
   `headReview` (`PullRequestHeadReview`): Station's newest review of one of
   the pull request's heads, whether it is the `current` head's, its state,
   required findings first, and the message that carried them; and

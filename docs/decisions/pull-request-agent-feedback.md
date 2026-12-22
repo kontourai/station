@@ -22,9 +22,13 @@ evidence:
 When a pull request owned by a Station chat gets failing checks, unresolved
 review threads or a merge conflict, Station sends that chat's agent one short,
 deduplicated, bounded message, and holds it while the agent works, waits on a
-person or has stopped. Everything is behind the `pull-request-agent-feedback`
-Feature Preview (off by default) and the `pullRequestFeedback` capability
-flag. Hosted Stations do not offer it, and GitLab reads as `unsupported`.
+person or has stopped. Everything is behind the `pullRequestAgentFeedback`
+setting (off by default) and the `pullRequestFeedback` capability flag. On
+2026-12-21 the owner retired the `pull-request-agent-feedback`,
+`pull-request-head-review` and `settle-when-done` Feature Previews into that
+one setting; head review and settling now ride on it, and the per-pull
+request switches still decide what is sent. The decisions below say
+"preview" where they were taken. Hosted Stations do not offer it, and GitLab reads as `unsupported`.
 
 ## Decisions
 

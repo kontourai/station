@@ -252,7 +252,7 @@ there.
 
 A Task can **watch the pull requests** kept on it, when its Project's
 **Pull requests** setting is on or the Task's own **Watch pull requests** is
-(behind the Pull request agent feedback Feature Preview). Station then wakes
+(with [Pull request agent feedback](settings.md#pull-request-agent-feedback) on). Station then wakes
 the Task's agent when CI fails or a reviewer writes, never on a timer of the
 agent's own, and each failure or comment wakes it once. The Task's **Pull
 request watch** panel shows each pull request as Watching, Fixing, or **Ready

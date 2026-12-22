@@ -12,7 +12,7 @@ or runtime qualification is claimed.
 
 ## The question
 
-With the **Task tracker follow-ups** preview on, Station keeps recording
+With the **Task tracker follow-ups** setting on, Station keeps recording
 comments, reviews and check runs on an ended Task's followed GitHub items for
 14 days and shows them in the Task brief. Nothing acts on them. When a
 reviewer asks for one more change after the Task is `done`, a person has two

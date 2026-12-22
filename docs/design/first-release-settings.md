@@ -161,7 +161,7 @@ On a phone: As the previous screen.
 | Project schedules (inside Automations) | Hide for the first release | Owned by Projects. Stays off and hidden for the first release. Automations already supports editing and deleting these jobs. The form has no project picker, and failed runs have no Task link. |
 | Coordinator chat | Keep | Stays visible. Sub-options: project supervision, and Coordinator in #general (owned by Projects). The working picture graduated into it on 2026-12-18. |
 | Private memory | Keep | Stays visible, with its cost stated. |
-| Pull request agent feedback | Keep | Stays visible. Sub-option: Pull request head review. |
+| Pull request agent feedback | Setting, off by default | Became the `pullRequestAgentFeedback` setting in Agent runs on 2026-12-21 by owner decision (@briananderson1222), with Pull request head review and Settle when merged. A saved preview choice of on carries over. |
 | Cloud coding agents (Remote task engines) | Keep | Stays visible, with its cost stated. |
 | GitHub Copilot engine | Keep | Stays visible. |
 | OpenCode native engine | Keep | Stays visible. |
@@ -192,7 +192,7 @@ On a phone: As the previous screen.
 | Stage chat Agent changes | Graduated | Graduated 2026-12-21 by owner decision (@briananderson1222). Switch agent stages the change for the next message. |
 | Session reads from the station CLI | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Stale checkout warning | Graduated | Graduated 2026-12-21 by owner decision (@briananderson1222). Workspace settings and `get_project` always report a stale checkout. |
-| Task tracker follow-ups | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
+| Task tracker follow-ups | Setting, off by default | Became the `taskTrackerFollowUps` setting in Agent runs on 2026-12-21 by owner decision (@briananderson1222). A saved preview choice of on carries over. |
 | GitHub automation observations | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | GitHub automation Tasks | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Isolated GitHub repairs | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |

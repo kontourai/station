@@ -855,18 +855,19 @@ export function configureRuntimeSupportServices(
     undefined,
     context.projectService,
   );
-  // #4508: Task tracker follow-ups ride the same tick, behind their own
-  // Feature Preview; the store is the runtime's, shared with Task briefs.
+  // #4508: Task tracker follow-ups ride the same tick, behind the
+  // `taskTrackerFollowUps` setting (default off), read at each poll and
+  // wake; the store is the runtime's, shared with Task briefs.
   const taskFollowUps = context.taskFollowUps;
   // The lead wake (decision 2) needs the durable event store's lead reader
   // and the conversation inbox; without them follow-ups are recorded only.
   const followUpEventStore = context.orchestrationEventStore;
   let taskFollowUpWake: TaskFollowUpWake | undefined;
   const taskFollowUpPoller = taskFollowUps
-    ? composeTaskFollowUpPoller(
-        context.featurePreviews,
-        isHostedTenantExecutionRequired(),
-        {
+    ? composeTaskFollowUpPoller(isHostedTenantExecutionRequired(), {
+          enabled: () =>
+            context.configLoader.readAppConfigSync().taskTrackerFollowUps ===
+            true,
           store: () => taskFollowUps.forWrite(),
           tasks: context.taskGraphService,
           reader: new GhGitHubFollowUpReader(),
@@ -875,10 +876,20 @@ export function configureRuntimeSupportServices(
         },
       )
     : undefined;
+  // Graduated 2026-12-21 into the setting. Settings shows the setting only
+  // beside this entry, which mirrors it where the poller is composed.
+  if (taskFollowUpPoller)
+    context.featurePreviews.keepGraduated({
+      id: 'task-tracker-follow-ups',
+      label: 'Task tracker follow-ups',
+      description:
+        'Now a Station setting in Settings → Agent runs. This switch can no longer be changed.',
+      enabled: () => taskFollowUpPoller.enabled(),
+    });
   if (taskFollowUps && taskFollowUpPoller && followUpEventStore)
     taskFollowUpWake = new TaskFollowUpWake({
       store: () => taskFollowUps.forRead(),
-      enabled: () => taskFollowUpPoller.previewEnabled(),
+      enabled: () => taskFollowUpPoller.enabled(),
       readTask: (taskId) => context.taskGraphService.readTaskView(taskId),
       readLead: createTaskLeadReader({
         eventStore: followUpEventStore,

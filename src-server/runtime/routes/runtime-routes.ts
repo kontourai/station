@@ -1041,7 +1041,7 @@ import {
 import { startConversationRetention } from '../../services/orchestration/conversation-retention-job.js';
 import {
   createSettleWhenMerged,
-  settleWhenMergedPreviewsOn,
+  openSettledInboxOn,
 } from '../../services/orchestration/conversation-settle-when-merged.js';
 import { ConversationWorkStateStore } from '../../services/orchestration/conversation-work-state-store.js';
 import {
@@ -2154,6 +2154,12 @@ export function configureRuntimeRoutes(
     | Pick<TaskFollowUpWake, 'placementRefusal'>
     | undefined;
   let pullRequestFeedback: ReturnType<typeof composePullRequestFeedbackRuntime>;
+  /**
+   * The `pullRequestAgentFeedback` setting (default off), read from the
+   * stored app config at each use. Throws when it cannot be read.
+   */
+  const pullRequestAgentFeedbackOn = () =>
+    context.configLoader.readAppConfigSync().pullRequestAgentFeedback === true;
   // #5869: one reader for every route that would copy a chat elsewhere or
   // give it to another chat's Agent, and for the narrow read that keeps the
   // chat's menus to what it allows. Composed first, so every route sees it.
@@ -13842,23 +13848,33 @@ export function configureRuntimeRoutes(
   // #5105: a chat of the Station operator's is settled at the moment the
   // pull request poller first records one of its linked pull requests as
   // merged, if every one of them is then recorded merged
-  // (`conversation-settle-when-merged.ts`). The preview is the opt-in:
-  // there is no setting. It makes no read of its own and owns no timer.
-  // Not registered on a hosted Station, where it would do nothing.
-  if (hostedTenantRegistry === undefined)
-    context.featurePreviews.bind({
-      id: 'settle-when-done',
-      label: 'Settle when merged',
-      description:
-        'Settles a chat of the Station operator’s when the last of its linked pull requests is seen to merge. Only pull requests Station already checks for that chat’s agent feedback, and only a merge Station saw happen. Self-hosted Stations only. Needs Open and Settled inbox.',
-    });
+  // (`conversation-settle-when-merged.ts`). It rides on the
+  // `pullRequestAgentFeedback` setting, whose poll it reads; it makes no
+  // read of its own and owns no timer. Nothing settles on a hosted Station.
   /**
-   * Both previews on, on a self-hosted Station: one read of the preview
-   * file for both answers, made at every use. Throws when it cannot be read.
+   * Agent feedback and Open and Settled inbox on, on a self-hosted Station,
+   * read at every use. Throws when either cannot be read.
    */
   const settleWhenMergedEnabled = () =>
     hostedTenantRegistry === undefined &&
-    settleWhenMergedPreviewsOn(context.featurePreviews);
+    openSettledInboxOn(context.featurePreviews) &&
+    pullRequestAgentFeedbackOn();
+  // Graduated 2026-12-21: clients from before then show automatic settles
+  // only while this entry reads as on.
+  if (hostedTenantRegistry === undefined)
+    context.featurePreviews.keepGraduated({
+      id: 'settle-when-done',
+      label: 'Settle when merged',
+      description:
+        'Now part of Pull request agent feedback in Settings → Agent runs. This switch can no longer be changed.',
+      enabled: () => {
+        try {
+          return settleWhenMergedEnabled();
+        } catch {
+          return false;
+        }
+      },
+    });
   const settleSessionReaders = context.orchestrationEventStore
     ? createFeedbackSessionReaders({
         eventStore: context.orchestrationEventStore,
@@ -14035,11 +14051,12 @@ export function configureRuntimeRoutes(
     coordination: delegationResults,
     homeDir: context.configLoader.getProjectHomeDir(),
     hosted: hostedTenantRegistry !== undefined,
+    agentFeedbackEnabled: pullRequestAgentFeedbackOn,
     featurePreviews: context.featurePreviews,
     eventStore: context.orchestrationEventStore,
     inbox: threadInbox,
     // #5105: the poller calls this after a poll's deliveries, and only
-    // when that poll saw a pull request merge. The previews are read then,
+    // when that poll saw a pull request merge. The choices are read then,
     // once, inside `evaluate`; never during a read.
     onMerged: (reports) => settleWhenMerged.evaluate(reports),
     orchestration: context.orchestrationService,

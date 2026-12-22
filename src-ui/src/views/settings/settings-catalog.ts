@@ -946,6 +946,20 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['image', 'screenshot', 'picture', 'reply', 'temporary folder'],
   },
   {
+    id: 'pull-request-agent-feedback',
+    title: 'Pull request agent feedback',
+    section: 'agent-runs',
+    configKeys: ['pullRequestAgentFeedback'],
+    keywords: ['github', 'checks', 'review', 'merge', 'head review', 'settle'],
+  },
+  {
+    id: 'task-tracker-follow-ups',
+    title: 'Task tracker follow-ups',
+    section: 'agent-runs',
+    configKeys: ['taskTrackerFollowUps'],
+    keywords: ['github', 'issue', 'comments', 'tracker', 'lead'],
+  },
+  {
     id: 'review-guides',
     title: 'Review guides',
     section: 'agent-runs',

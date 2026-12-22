@@ -253,7 +253,10 @@ import {
   FeaturePreviewRegistry,
   type FeaturePreviewSelector,
 } from '../../services/feature-previews/feature-preview-registry.js';
-import { liftChatServerLogApprovalChoice } from '../../services/feature-previews/retired-preview-choices.js';
+import {
+  liftChatServerLogApprovalChoice,
+  liftDecember21PreviewChoices,
+} from '../../services/feature-previews/retired-preview-choices.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { OperatorPasskeyEnrollmentService } from '../../services/identity/operator-passkey-enrollment.js';
 import { LazyOperatorPasskeyRegistry } from '../../services/identity/operator-passkey-registry.js';
@@ -5463,6 +5466,18 @@ export class StationRuntime {
             ).catch((error: unknown) => {
               this.logger.warn(
                 'Could not carry the server log approval preview choice into its setting.',
+                { error },
+              );
+            });
+            // Pull request agent feedback and Task tracker follow-ups became
+            // off-by-default settings on 2026-12-21. An unreadable preview
+            // file leaves them off.
+            await liftDecember21PreviewChoices(
+              projectHomeDir,
+              this.configLoader,
+            ).catch((error: unknown) => {
+              this.logger.warn(
+                'Could not carry retired preview choices into their settings.',
                 { error },
               );
             });

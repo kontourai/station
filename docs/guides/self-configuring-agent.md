@@ -673,8 +673,8 @@ only on its own chat and the chats it delegated to
   the calling Session. Use the subscription for coordination across turns
   and keep `schedule_wake_up` as a long fallback heartbeat.
 - `watch_pull_request_status` watches a pull request already linked to a
-  readable Session in the caller's Project. With Pull request agent feedback
-  enabled on a personal Station, pass the source `sessionId` and an
+  readable Session in the caller's Project. With the Pull request agent
+  feedback setting on, on a personal Station, pass the source `sessionId` and an
   unambiguous linked PR number as `ref`. The parent owns the wait. A child
   reports the URL, head, checks and reviews to its parent.
   - Finish pushes, then choose `until`. Use `checks` for required checks

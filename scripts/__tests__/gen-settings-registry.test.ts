@@ -262,6 +262,8 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'chat-return-behavior': 'device',
   'chat-server-log-approval': 'station',
   'chat-host-images': 'station',
+  'pull-request-agent-feedback': 'station',
+  'task-tracker-follow-ups': 'station',
   'reply-signature': 'device',
   'chat-title-model': 'station',
   'terminal-history': 'station',

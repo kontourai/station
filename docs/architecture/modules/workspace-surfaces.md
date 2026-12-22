@@ -288,7 +288,7 @@ unbounded fan-out, or a second command-palette registry.
 **Linked pull requests.** A request explicitly including `session` in
 `filters.kinds` also selects `station.linked-pull-requests`. The device preview
 requests it in Search and Project search. The host requires personal mode and
-the Pull request agent feedback preview. The provider reads up to 500 recent
+the `pullRequestAgentFeedback` setting. The provider reads up to 500 recent
 owner-scoped history rows in process, excludes remote environments, applies
 the Project filter and checks access to the whole conversation before one
 batch of linked observations. It reads existing snapshots without scheduling

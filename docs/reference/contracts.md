@@ -2470,7 +2470,7 @@ reason. `PullRequest.headSha` and `baseSha` carry exact revisions when the
 provider supplies them. `pullRequestWording` names a link's number by
 provider: a GitLab merge request reads `!42`, any other pull request `#42`.
 
-With the Pull request agent feedback preview enabled, conversation
+With the `pullRequestAgentFeedback` setting on, conversation
 inventory pages carry optional linked observations and local workspace
 observations. Workspace diff counts name their observed base and time.
 Task pull request facts can also carry readable linked observations from
@@ -2484,7 +2484,7 @@ delivery history a chat reads, and pure helpers (the canonical lowercase
 identity key, the settings parser, the failing-conclusion set).
 `pullRequestFeedbackActive(settings, headReview)` is true for a sending
 switch, or for `reviewEachHead` (Station's review of each new head) while
-the `pull-request-head-review` preview is on. The newest review reads as
+head review is offered (wherever agent feedback is on). The newest review reads as
 `PullRequestHeadReview` (`headReview` on both views, with `current`), why
 the observed head has none yet as `PullRequestHeadReviewWaiting`
 (`headReviewWaiting`), and its required findings go as a `review-findings`

@@ -48,3 +48,72 @@ export async function liftChatServerLogApprovalChoice(
   });
   return entry.enabled ? 'lifted' : 'unset';
 }
+
+/** An `AppConfig` key holding a plain on/off choice. */
+type BooleanSettingKey = {
+  [K in keyof AppConfig]-?: NonNullable<AppConfig[K]> extends boolean
+    ? K
+    : never;
+}[keyof AppConfig];
+
+/**
+ * The previews retired on 2026-12-21 (owner decision) whose behavior became
+ * an off-by-default setting. Head review and Settle when merged rode on agent
+ * feedback, so they need no choice of their own.
+ */
+const DECEMBER_21_PREVIEW_SETTINGS: readonly {
+  previewId: string;
+  settingKey: BooleanSettingKey;
+}[] = [
+  {
+    previewId: 'pull-request-agent-feedback',
+    settingKey: 'pullRequestAgentFeedback',
+  },
+  { previewId: 'task-tracker-follow-ups', settingKey: 'taskTrackerFollowUps' },
+];
+
+/**
+ * Carries each retired preview's saved choice into its setting, as
+ * {@link liftChatServerLogApprovalChoice} does for one: a saved "on" sets an
+ * unset key to `true`, then the entry is marked `migratedTo`, so clearing
+ * the setting later (Reset Station settings) does not bring it back. A saved
+ * "off", or no saved choice, leaves the key unset (off). Returns the
+ * outcome per preview.
+ */
+export async function liftDecember21PreviewChoices(
+  homeDir: string,
+  configLoader: {
+    mutateAppConfig(
+      mutate: (current: Readonly<AppConfig>) => Partial<AppConfig>,
+    ): Promise<AppConfig>;
+  },
+  lifts = DECEMBER_21_PREVIEW_SETTINGS,
+): Promise<Record<string, 'lifted' | 'unset' | 'already-lifted'>> {
+  const store = featurePreviewStateStore(homeDir);
+  const outcomes: Record<string, 'lifted' | 'unset' | 'already-lifted'> = {};
+  for (const { previewId, settingKey } of lifts) {
+    const entry = store.read()[previewId];
+    if (!entry) {
+      outcomes[previewId] = 'unset';
+      continue;
+    }
+    if (entry.migratedTo === settingKey) {
+      outcomes[previewId] = 'already-lifted';
+      continue;
+    }
+    // Written before the marker: a failure between the two writes repeats
+    // this step at the next start, which finds the setting already set.
+    if (entry.enabled)
+      await configLoader.mutateAppConfig(
+        (current): Partial<AppConfig> =>
+          current[settingKey] === undefined ? { [settingKey]: true } : {},
+      );
+    await store.mutate(previewId, (current) => {
+      const saved = current[previewId];
+      if (saved) current[previewId] = { ...saved, migratedTo: settingKey };
+      return current;
+    });
+    outcomes[previewId] = entry.enabled ? 'lifted' : 'unset';
+  }
+  return outcomes;
+}

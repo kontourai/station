@@ -689,6 +689,32 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: true,
   }),
   defineSetting({
+    key: 'pullRequestAgentFeedback',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Pull request agent feedback',
+    help: 'Station checks pull requests chats and Tasks keep, and can tell their agents what needs fixing.',
+    // Replaced the `pull-request-agent-feedback`, `pull-request-head-review`
+    // and `settle-when-done` previews. Read at each use
+    // (runtime-pull-request-feedback.ts `enabled`) through the synchronous
+    // app config; absent is off.
+    description:
+      'Checks GitHub every few minutes with this Station’s gh login. Messages and head reviews can use model credits. Off by default.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'taskTrackerFollowUps',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Task tracker follow-ups',
+    help: 'Station records new GitHub comments, reviews and checks in tracker-backed Task briefs.',
+    // Replaced the `task-tracker-follow-ups` preview. Read on each poll and
+    // each lead wake (task-follow-up-poller.ts); absent is off.
+    description:
+      'Reads GitHub every five minutes with this Station’s gh login, and can wake the Task’s lead. Off by default.',
+    defaultValue: false,
+  }),
+  defineSetting({
     key: 'distributionProfile',
     scope: 'station',
     descriptor: { kind: 'composite' },

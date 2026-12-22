@@ -799,7 +799,7 @@ holds the Project's context. To change where new Agent work starts, open the
 workspace controls under Project settings. A local folder is execution
 configuration rather than the Project's identity.
 
-With the **Pull request agent feedback** preview on, Chats shows a chip
+With [Pull request agent feedback](settings.md#pull-request-agent-feedback) on, Chats shows a chip
 for known linked pull requests. Select it to open a pull request beside Chat.
 Use the pull request status picker to find chats with failing checks, awaiting
 review, ready to land or merged pull requests. The Task page and Tasks view show the state of kept pull requests on their own chips. The
@@ -1418,8 +1418,8 @@ With **Open and Settled inbox** enabled in Feature previews, unfinished
 conversations stay **Open** after an Agent finishes a turn. Choose **Mark
 done** when the conversation's work is done, or **Reopen** to bring it back. Closed
 Tasks follow their existing close-on-merge setting; standalone linked PRs do
-not settle a conversation automatically, unless the
-[Settle when merged](settings.md#settle-when-merged) preview is on. Sending a message reopens a settled
+not settle a conversation automatically, unless
+[Settle when merged](settings.md#settle-when-merged) is on. Sending a message reopens a settled
 conversation, as does a question, a failure or a stop; the end of a settled
 conversation shows when you settled it and a **Reopen**. Settlement syncs across your devices
 and is separate from deletion. **Working** holds running and
@@ -1952,8 +1952,8 @@ You can attach it or prepare a draft. Add the issue details yourself.
 To import the issue itself, [connect Jira Cloud or Linear](#connect-jira-cloud-or-linear)
 and use **Trackers**.
 
-Import leaves GitHub unchanged. The separate **Task tracker follow-ups**
-preview can bring new comments and check results into the Task brief.
+Import leaves GitHub unchanged. The separate
+[Task tracker follow-ups](settings.md#task-tracker-follow-ups) setting can bring new comments and check results into the Task brief.
 For multiple proposed Tasks, the [Project coordinator](settings.md#coordinator-in-general)
 can also review a list of work with you in `#general`.
 

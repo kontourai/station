@@ -292,7 +292,8 @@ export default function WorkFollowUp({ slug, task }: WorkScope) {
       )}
       {!map.data.feedbackEnabled && items.some((i) => i.pulls.length > 0) && (
         <p>
-          For PR status, enable Pull request agent feedback in Feature previews.
+          For PR status, turn on Pull request agent feedback in Settings → Agent
+          runs.
         </p>
       )}
       <SplitPaneCompanion

@@ -139,9 +139,10 @@ build their own context.
 
 #### Settle when merged
 
-There is no setting for this: the **Settle when merged** preview is the
-switch, together with **Open and Settled inbox**. With both on, on a Station
-you host yourself, Station settles a chat of the Station operator's when it
+Settle when merged is part of
+[Pull request agent feedback](#pull-request-agent-feedback). With that
+setting and **Open and Settled inbox** both on, on a Station you host
+yourself, Station settles a chat of the Station operator's when it
 sees the last of the chat's linked pull requests merge. The end of the chat
 then reads "Settled 2h ago when its pull requests merged" with **Reopen**.
 
@@ -157,10 +158,10 @@ then reads "Settled 2h ago when its pull requests merged" with **Reopen**.
   at least once before it merged. A pull request that was already merged the
   first time Station checked it does not settle a chat.
 - Station acts on a merge once, in the check that first sees it. At the end
-  of that check, after any feedback is delivered, it looks at the previews
+  of that check, after any feedback is delivered, it looks at both choices
   once. If one is off at that moment the merge is never acted on later, also
-  not after you turn the preview on. A preview you switch in those few
-  seconds counts as whatever it is when Station looks.
+  not after you turn it on. A choice you switch in those few seconds counts
+  as whatever it is when Station looks.
 - Only a chat that is quiet at that moment: no turn running or queued,
   nothing waiting for you, no delegated work outstanding, and a last turn
   that did not fail. A chat that was busy then is not settled later.
@@ -169,10 +170,10 @@ then reads "Settled 2h ago when its pull requests merged" with **Reopen**.
   pull requests merges later.
 - If Station restarts at the moment it sees the merge, the chat stays open.
 - Your other devices show the settle the next time they read your inbox.
-- With the preview switched off, a chat Station settled keeps its settled
+- With either switched off, a chat Station settled keeps its settled
   record and reads "Settled 2h ago" like any other.
 
-The preview is not offered on a hosted Station, and linked issues are not
+A hosted Station settles nothing this way, and linked issues are not
 considered.
 
 ## Let people sign in to your Station
@@ -535,6 +536,63 @@ and Azure DevOps remain usable as Git repositories; native pull-request
 integration is not implemented. For self-managed GitLab, set the comma-separated hostname list `STATION_GITLAB_HOSTS` on the Station host and sign in with `glab` for each instance.
 A readable checkout is also needed for Station's review of each new head.
 
+## Pull request agent feedback
+
+On a personal Station, **Settings → Agent runs → Pull request agent
+feedback** lets Station check the pull requests a chat or Task keeps, with
+the host's `gh` login every few minutes, and show their status in Chats and
+on Tasks. It is off by default, and only the Station operator can change it.
+Hosted Stations don't show it. Large check lists can take several requests.
+
+With it on, turn agent delivery on for a pull request from its ⋯ in a chat's
+Details, or once for a Project in **Pull requests**. Station then sends the
+chat's agent one message when the pull request has failing checks,
+unresolved review threads, a merge conflict or a merge queue removal. It
+waits while the agent works or waits on you, and pauses after 3 rounds on one
+push. Tasks can also watch the pull requests they keep (Project settings →
+**Pull requests**, or **Watch pull requests** on a Task). A watching Task
+gets a set number of fix attempts, then waits for you. Its agent may not
+merge, arm auto-merge or force-push, and asks you before changing CI
+configuration.
+
+**Review each new head** on a pull request runs Station's independent review
+once on each new head and sends its required findings to the agent. Reviews
+use reviewer agents, so provider charges may apply. Station runs at most one
+review per Project at a time and 10 per day. A review reads the Project's
+checkout and never fetches.
+
+With **Open and Settled inbox** on, Station also settles a chat when the last
+of its linked pull requests merges. See [Settle when merged](#settle-when-merged).
+
+Turning the setting off stops checks, messages and reviews. Recorded
+deliveries and settled chats stay. This setting replaced the **Pull request
+agent feedback**, **Pull request head review** and **Settle when merged**
+previews on December 21, 2026. A Station that had agent feedback on starts
+with the setting on.
+
+## Task tracker follow-ups
+
+On a personal Station, **Settings → Agent runs → Task tracker follow-ups**
+reads new comments, reviews and check results every five minutes on the
+GitHub items of tracker-backed Tasks: the issue and the pull requests a person
+kept on the Task. Station shows them in the Task brief, labeled member, bot,
+other or CI. It uses the host's `gh` login and GitHub API requests. It is off
+by default, and only the Station operator can change it. Hosted Stations
+don't show it.
+
+A member's comment or review, or a failing check, sends the Task's lead agent
+one message. The message waits for the lead's running turn, or starts a turn
+when it is idle. Bots and other authors never send one. Comments made with
+the GitHub account Station's `gh` uses never send one either, because agents
+post with it. On a single-user Station your own GitHub comments are recorded
+but do not wake the lead, so steer it in Station instead. If that account
+cannot be determined, only failing checks send one.
+
+Turning it off stops polling and waking; recorded follow-ups stay in the
+brief. This setting replaced the **Task tracker follow-ups** preview on
+December 21, 2026. A Station that had the preview on starts with the setting
+on.
+
 ## Workload memory budgets
 
 On a personal Station, the owner can turn on **Developer tools** in
@@ -642,7 +700,6 @@ removed, or kept for a stated reason
 | `settings-overview` | Settings overview | Opens Settings to current account and device values and saved Stations. Station rows show the default mode, devices with access, and seven days of reported token usage when those reads are available. Open a Station to see its settings. Members have read-only Station controls. | Off by default. Checks access to saved Stations while the overview is open. Settings links and account preferences keep their existing permissions and storage. |
 | `conversation-resolution` | Open and Settled inbox | Keeps conversations Open until explicitly settled. Task closure follows the existing Task close-on-merge setting. | Settlements and chat snoozes sync across devices. Turning it off keeps saved choices, restores turn-based grouping and uses local snoozes. No provider cost. |
 | `hidden-warnings` | Hide warnings until they change | Adds **Hide until it changes** to supported warnings. | Choices apply to this Station and signed-in person on this device. |
-| `settle-when-done` | Settle when merged | Settles a chat of the Station operator's when Station sees the last of its linked pull requests merge. See [Settle when merged](#settle-when-merged). | Needs Open and Settled inbox. Self-hosted Stations only; not offered on a hosted Station. Only pull requests Station already checks for agent feedback, one chat per pull request, and no extra forge requests. Off by default; turning it off settles nothing more and keeps what was settled. No model cost. |
 | `appearance-studio` | Appearance studio | Adds panel, corner and text controls, saved themes, portable theme files and inline chat proposal previews. Backgrounds are always available in Appearance. | Off by default. Themes and images are stored per person on this Station. Disabling hides the new actions and retains the accepted appearance; approvals pause custom styling. |
 | `notification-inbox` | Notification inbox | Opens the Inbox with a list and details, starting with Needs attention. Group the list by Project and review bursts of in-app alerts together. | Set alert frequency in Settings → Notifications and choose System, Reduced or Expressive in Appearance → Layout and motion → Motion. Turning the preview off restores the sectioned page and original alert stack. |
 | `attention-snooze` | Attention snooze | Lets the attention API temporarily hide any inbox item until a chosen time, up to 30 days. A newer source version resurfaces immediately. | Local per-user state only; no provider cost or background jobs. Off by default; disabling keeps saved snoozes but omits their effect while off. |
@@ -679,11 +736,8 @@ removed, or kept for a stated reason
 | `open-factory-inspection` | Open Factory inspection | Adds a **Factory** section to Project settings that shows what the Project's `factory.yaml` declares: workers, workflow, triggers, evaluation and requested access. See [Open Factory](#open-factory). | Reads the checkout only when the Project's operator asks; never runs, fetches or writes anything. Personal Stations only. |
 | `open-factory-runs` | Open Factory runs | Adds **Factory runs** to Project settings and a run panel to its Task: check, review, grant and launch a rehearsal of a supported Blueprint on Station's read-only host, and answer its human gates in person. See [Factory runs](#factory-runs-rehearsal). | No model runs and no stage prompt is carried out; the host reads git objects only and makes no network calls. Creates one Task per launch. Operator in person, personal Stations only. Turning it off keeps reading, cancel and revoke. |
 | `github-issue-import` | GitHub issue import | In a local Project’s Tasks, browse open GitHub issues, add one to the backlog or prepare an interview in chat. | Off by default on personal Stations. Uses the host’s GitHub CLI login. Sending a draft can spend model credits. Turning it off leaves existing Tasks and links in place. |
-| `task-tracker-follow-ups` | Task tracker follow-ups | Every five minutes, reads new comments, reviews and check results on the GitHub items of tracker-backed Tasks (the issue and pull requests a person kept on the Task) and shows them in the Task brief, labeled member, bot, other or CI. A member's comment or review, or a failing check, sends the Task's lead agent one message. | Uses the host's `gh` login and GitHub API requests. Off by default, personal Stations only. The message waits for the lead's running turn, or starts a turn when it is idle; bots and other authors never send one. Comments made with the same GitHub account Station's `gh` uses never send one either, because agents post with it: on a single-user Station your own GitHub comments are recorded but do not wake the lead, so steer it in Station instead. If that account cannot be determined, only failing checks send one. Turning it off stops polling and waking; recorded follow-ups stay in the brief. |
 | `work-follow-up` | Work map | Trace Tasks, chats, PRs and tracker references from Notifications, Project overview or Task overview. Keep private follow-ups. Graph shows direct links. Chat History adds Outline and Timing. | Personal Station owner only. Off by default. Optional alerts and one daily summary use the Station scheduler. Dates and summary times use UTC. Turning the preview off stops notices and retains saved reminders. PR observations require Pull request agent feedback. |
-| `pull-request-agent-feedback` | Pull request agent feedback | Sends a chat's agent one message when a pull request it owns has failing checks, unresolved review threads, a merge conflict or a merge queue removal. Also shows linked pull request status in Chats and on Tasks. Turn agent delivery on per pull request from the pull request's ⋯ in a chat's Details, or once for a Project in **Pull requests**. Tasks can also watch the pull requests they keep (Project settings → **Pull requests**, or **Watch pull requests** on a Task). | Uses the host's `gh` login to check GitHub every few minutes. Large check lists can require multiple requests. Off by default, personal Stations only. Waits while the agent works or waits on you; pauses after 3 rounds on one push. A watching Task gets a set number of fix attempts, then waits for you; its agent may not merge, arm auto-merge or force-push, and asks you before changing CI configuration. |
 | `pull-request-references` | Pull request references | In a chat reply, type `#` to pick a pull request from this chat's links or the repository's recent ones, search by title or type a number. The draft shows a chip; the sent message links it. Station offers to link the pull request to the chat. [Reference a pull request](getting-started.md#reference-a-pull-request). | Off by default. Opening the menu and each search read the repository through the host's `gh` or `glab` login; answers are reused for 30 seconds. |
-| `pull-request-head-review` | Pull request head review | Runs Station's independent review once on each new head of a pull request a chat owns, and sends its required findings to the agent. Turn it on per pull request with "Review each new head". | Needs Pull request agent feedback. Uses reviewer agents (provider charges may apply); at most one review per Project at a time and 10 per day. Reviews the Project's checkout and never fetches. Pull requests already set to review resume when you turn this on. |
 | `github-automation-observations` | GitHub automation observations | Observes configured GitHub workflow runs without starting agents. | Uses GitHub API requests and bounded private delivery storage. Off by default; management configuration is separate. Turning it off stops new observation effects and discards in-flight results; existing history remains. |
 | `github-automation-new-items` | GitHub new issue and pull request triggers | Watches for new issues and pull requests on GitHub automation sources with matching rules. | Off by default. Uses GitHub API requests and needs GitHub automation observations. GitHub automation Tasks lets live rules start Tasks. A rule that accepts outside contributors starts a Task with approval required. |
 | `adaptive-skill-questions` | Adaptive skill questions | [Answer visual skill questions](getting-started.md#prepare-a-visual-skill) one at a time in Guided or Alongside chat. | Grouped questions add a review step before sending. |
@@ -1198,7 +1252,7 @@ checks on open pull requests and `+N` for additional links). A merged or
 closed request keeps its final state even if its last checks failed. Hover the
 icon for the title, repository and state.
 
-With **Pull request agent feedback** enabled on the Station, search Chats by
+With [Pull request agent feedback](#pull-request-agent-feedback) on, search Chats by
 number (`5593`, `#5593` or `!5593`), `owner/repo#5593`, GitHub or GitLab URL,
 or words from the title in any order. The matching link appears first. The
 Chats filter searches loaded rows. **Search** and **Search Project** also
