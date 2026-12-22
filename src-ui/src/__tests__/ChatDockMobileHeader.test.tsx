@@ -650,6 +650,16 @@ describe('a chat an Automation owns', () => {
       screen.getByTitle('Automation: Stale pull requests').textContent,
     ).toContain('Automation');
   });
+  test('a chat an automation rule holds says so before the agent, where a narrow header keeps it', () => {
+    renderHeader({
+      automationHeldReason: 'Its work stays here.',
+      agentIdentity: { name: 'Station Assistant', slug: 'station-assistant' },
+    });
+    const eyebrow = document.querySelector('.chat-dock__mobile-eyebrow');
+    expect(eyebrow?.textContent).toContain(
+      'Automation chat: Its work stays here. · Station Assistant',
+    );
+  });
   test('a chat no Automation owns says nothing about one', () => {
     renderHeader({
       agentIdentity: { name: 'Station Assistant', slug: 'station-assistant' },

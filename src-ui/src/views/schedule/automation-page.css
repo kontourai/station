@@ -34,9 +34,10 @@
   min-width: 0;
 }
 
+/* No width cap: beside the page's column it gets no spare room, and stacked
+   under it the card must reach the same edge. */
 .automation-page__who {
   flex: 1 1 22rem;
-  max-width: 22rem;
 }
 
 .automation-page__when {

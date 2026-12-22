@@ -946,6 +946,12 @@ for (const viewport of [
       (await detailForecast.textContent())?.split(' · ') ?? [];
     expect(detailTimes).toHaveLength(3);
     expect(detailTimes.every((time) => time.includes('9:00 AM'))).toBe(true);
+    if (viewport.width === 390) {
+      // Stacked under the page's column, Who runs it reaches the same edge.
+      const column = await page.locator('.automation-page__main').boundingBox();
+      const who = await page.locator('.automation-page__who').boundingBox();
+      expect(who?.width).toBeCloseTo(column?.width ?? 0, 0);
+    }
     await captureSchedule(testInfo, 'automation-page', page.getByRole('main'));
     await page.goto('/automations');
     await expect(page.getByTestId('job-row-daily-report')).toBeVisible();

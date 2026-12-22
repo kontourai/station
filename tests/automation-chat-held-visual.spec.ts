@@ -325,6 +325,27 @@ test.describe('a held automation chat, as it looks (#5869)', () => {
                   hasText: 'Automation chat',
                 });
           if (chat.held) await expect(chip.first()).toBeVisible();
+          if (chat.held && view.width < 768)
+            // The line ellipsizes, so the words must fit before its edge.
+            expect(
+              await chip.first().evaluate((line) => {
+                const walker = document.createTreeWalker(
+                  line,
+                  NodeFilter.SHOW_TEXT,
+                );
+                while (walker.nextNode()) {
+                  if (walker.currentNode.textContent !== 'Automation chat')
+                    continue;
+                  const words = document.createRange();
+                  words.selectNodeContents(walker.currentNode);
+                  return (
+                    words.getBoundingClientRect().right <=
+                    line.getBoundingClientRect().right
+                  );
+                }
+                return false;
+              }),
+            ).toBe(true);
           else await expect(chip).toHaveCount(0);
           await shot(page, testInfo, `${tag}-${kind}-header`);
           // The dock's More menu.
@@ -442,11 +463,21 @@ test.describe('a held automation chat, as it looks (#5869)', () => {
               .filter({ visible: true })
               .last();
             await expect(sheet).toBeVisible();
-            if (chat.held)
+            if (chat.held) {
+              const reason = sheet.locator('.turn-footer__withheld-reason');
+              await expect(reason).toHaveText(AUTOMATION_CHAT_HELD_REASON);
+              // Refused rows look refused: the reason's muted colour.
+              const muted = await reason.evaluate(
+                (el) => getComputedStyle(el).color,
+              );
+              const refused = sheet.locator('.turn-footer__withheld-item');
+              expect(await refused.count()).toBeGreaterThan(0);
+              for (const row of await refused.all())
+                await expect(row).toHaveCSS('color', muted);
               await expect(
-                sheet.locator('.turn-footer__withheld-reason'),
-              ).toHaveText(AUTOMATION_CHAT_HELD_REASON);
-            else
+                sheet.getByRole('button', { name: 'Provenance' }),
+              ).not.toHaveCSS('color', muted);
+            } else
               await expect(sheet).not.toContainText(
                 AUTOMATION_CHAT_HELD_REASON,
               );
