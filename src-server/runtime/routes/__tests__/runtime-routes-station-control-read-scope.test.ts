@@ -649,7 +649,6 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       eventBus,
       monitoringEvents,
       knowledge,
-      featurePreviews,
       store,
       orchestration,
       home,
@@ -978,6 +977,37 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
   };
   const NO_OWNER: Caller = { session: 'no-record', channel: 'sdk-in-process' };
   const C_BEARER: Caller = { session: 'c-agent', channel: 'url-token' };
+  /**
+   * B's agent on each channel, in a Session recorded in `b-project`: Scoped
+   * recall (graduated 2026-12-21) lets an agent read a Project store only
+   * from a Session recorded in that Project.
+   */
+  const B_PROJECT_CALLERS: Record<string, Caller> = {
+    'bound B': { session: 'b-project-agent', channel: 'sdk-in-process' },
+    'delegated-custody B': {
+      session: 'b-project-agent',
+      channel: 'http-header-token',
+    },
+    'bearer-exposed B': { session: 'b-project-agent', channel: 'url-token' },
+  };
+  function recordBProjectSession(
+    store: EventStore,
+    bProject: { id: string; slug: string },
+  ) {
+    store.appendEvent({
+      eventId: 'b-project-agent:start',
+      threadId: 'b-project-agent',
+      sessionId: 'b-project-agent',
+      provider: 'claude',
+      method: 'session.started',
+      createdAt: NOW,
+      metadata: {
+        userId: B,
+        projectSlug: bProject.slug,
+        localProjectId: bProject.id,
+      },
+    });
+  }
 
   async function asOperatorUi(base: string, path: string): Promise<any> {
     const response = await fetch(`${base}${path}`, {
@@ -987,7 +1017,7 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
   }
 
   test('only the owner controls chat memory and new proposals honor the chat setting', async () => {
-    const { base, featurePreviews, home } = await setup();
+    const { base, home } = await setup();
     vi.stubEnv('STATION_HOME', home);
     closers.push(() => {
       vi.unstubAllEnvs();
@@ -1002,11 +1032,6 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
         headers,
         ...(mode ? { method: 'PUT', body: JSON.stringify({ mode }) } : {}),
       });
-    expect((await chat('a-chat')).status).toBe(404);
-    expect((await fetch(base + path + '/chat-modes', { headers })).status).toBe(
-      404,
-    );
-    await featurePreviews.setEnabled('private-memory', true);
     expect(await asOperatorUi(base, path + '/chat-modes')).toMatchObject({
       data: { modes: ['normal', 'read-only', 'temporary'] },
     });
@@ -1054,9 +1079,6 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
         })
       ).success,
     ).not.toBe(true);
-    await featurePreviews.setEnabled('private-memory', false);
-    expect((await chat('a-chat', 'normal')).status).toBe(404);
-    await featurePreviews.setEnabled('private-memory', true);
     expect(await (await chat('a-chat')).json()).toMatchObject({
       data: { mode: 'temporary' },
     });
@@ -2095,7 +2117,7 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
   }
 
   test('an agent reads a live Project folder only while the preview, registration and audience still match', async () => {
-    const { base, store, featurePreviews, aProject } = await setup(
+    const { base, store, aProject } = await setup(
       false,
       undefined,
       undefined,
@@ -2152,9 +2174,6 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       (await asOperatorUi(base, '/api/knowledge/adapters')).data.map(
         (item: { id: string }) => item.id,
       );
-    expect(await adapters()).not.toContain('markdown-folder');
-    expect((await register()).status).toBe(400);
-    await featurePreviews.setEnabled('scoped-recall', true);
     expect(await adapters()).toContain('markdown-folder');
     const checked = await check();
     expect((await register()).status).toBe(409);
@@ -2206,9 +2225,6 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       data: [],
     });
     expect((await personal('get_knowledge_record', ref)).success).toBe(false);
-    await featurePreviews.setEnabled('scoped-recall', false);
-    expect((await call('get_knowledge_record', ref)).success).toBe(false);
-    await featurePreviews.setEnabled('scoped-recall', true);
     expect(
       (
         await post('/' + encodeURIComponent(root.id) + '/disconnect', {
@@ -2259,13 +2275,12 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
   }
 
   test('binding a personal home during a Knowledge read withholds the record until unbound', async () => {
-    const { base, home, knowledge, featurePreviews } = await setup(
+    const { base, home, knowledge } = await setup(
       false,
       undefined,
       undefined,
       true,
     );
-    await featurePreviews.setEnabled('private-memory', true);
     const id = 'a-agent';
     const bind = await channelBinding(home, id, null);
     const call = nativeKnowledgeCaller(base, id, A);
@@ -2300,8 +2315,12 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
   test.each(['Task room', 'Project room', 'channel-bound Standing Agent'])(
     'a %s only sees its recorded Project, even before Scoped recall is enabled',
     async (kind) => {
-      const { base, store, aProject, aTask, featurePreviews, home } =
-        await setup(false, undefined, undefined, true);
+      const { base, store, aProject, aTask, home } = await setup(
+        false,
+        undefined,
+        undefined,
+        true,
+      );
       vi.stubEnv('STATION_HOME', home);
       closers.push(() => {
         vi.unstubAllEnvs();
@@ -2372,17 +2391,13 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       });
       const room = nativeKnowledgeCaller(base, sessionId, A);
       const direct = nativeKnowledgeCaller(base, 'a-agent', A);
-      await featurePreviews.setEnabled('private-memory', true);
       expect((await direct('list_knowledge_roots', {})).data).toContainEqual(
         expect.objectContaining({ displayName: 'OPERATOR-PERSONAL-NOTE' }),
       );
-      for (const enabled of [false, true]) {
-        await featurePreviews.setEnabled('scoped-recall', enabled);
-        expect(await room('list_knowledge_roots', {})).toMatchObject({
-          success: true,
-          data: [{ displayName: 'A-PROJECT-NOTE' }],
-        });
-      }
+      expect(await room('list_knowledge_roots', {})).toMatchObject({
+        success: true,
+        data: [{ displayName: 'A-PROJECT-NOTE' }],
+      });
       const headers = {
         authorization: 'Bearer ' + OPERATOR_CREDENTIAL,
         'content-type': 'application/json',
@@ -2418,17 +2433,8 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
   );
 
   test('delegated Knowledge uses the child’s verified Project and withholds results after disconnect', async () => {
-    const {
-      base,
-      store,
-      aProject,
-      featurePreviews,
-      knowledge,
-      home,
-      eventBus,
-      orchestration,
-    } = await setup(false, undefined, undefined, true);
-    await featurePreviews.setEnabled('scoped-recall', true);
+    const { base, store, aProject, knowledge, home, eventBus, orchestration } =
+      await setup(false, undefined, undefined, true);
     const roots = await knowledge.listRoots();
     const personal = roots.find((root) => root.scope.kind === 'personal')!;
     const project = roots.find((root) => root.projectId === aProject.id)!;
@@ -2529,10 +2535,6 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       success: false,
       error: 'Delegated result is unavailable.',
     });
-    await featurePreviews.setEnabled('scoped-recall', false);
-    expect((await inspect('/events')).success).toBe(false);
-    expect((await call('list_knowledge_roots', {})).data).toEqual([]);
-    await featurePreviews.setEnabled('scoped-recall', true);
     const dispatch = vi.spyOn(orchestration, 'dispatchWithReceipt');
     await knowledge.removeRoot(project.id, project);
     const replacement = await knowledge.createRoot({
@@ -2586,9 +2588,12 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
   });
 
   test('native Knowledge can retrieve the current Project through MCP without exposing matching personal or sibling records', async () => {
-    const { base, store, aProject, aTask, featurePreviews, knowledge } =
-      await setup(false, undefined, undefined, true);
-    await featurePreviews.setEnabled('scoped-recall', true);
+    const { base, store, aProject, aTask, knowledge } = await setup(
+      false,
+      undefined,
+      undefined,
+      true,
+    );
     const sessionId = 'project-recall';
     store.appendEvent({
       eventId: `${sessionId}:start`,
@@ -2675,8 +2680,9 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
   });
 
   test('native Knowledge reads its owner’s store through the real MCP route and refuses capture on member ingress', async () => {
-    const { base, knowledge } = await setup();
-    const call = nativeKnowledgeCaller(base, 'b-agent', B);
+    const { base, knowledge, store, bProject } = await setup();
+    recordBProjectSession(store, bProject);
+    const call = nativeKnowledgeCaller(base, 'b-project-agent', B);
     const roots = await call('list_knowledge_roots', {});
     expect(roots.success).toBe(true);
     expect(roots.data).toEqual([
@@ -2770,14 +2776,15 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
   });
 
   test('Knowledge member ingress reads its owner’s store and refuses all record writes', async () => {
-    const { knowledge } = await setup();
+    const { knowledge, store, bProject } = await setup();
+    recordBProjectSession(store, bProject);
     const allRoots = await knowledge.listRoots();
     const own = allRoots.find((root) => root.displayName === 'B-PROJECT-NOTE')!;
     const other = allRoots.find(
       (root) => root.displayName === 'A-PROJECT-NOTE',
     )!;
     const personal = allRoots.find((root) => root.scope.kind === 'personal')!;
-    for (const caller of Object.values(B_CALLERS)) {
+    for (const caller of Object.values(B_PROJECT_CALLERS)) {
       const visible = await asTool(caller, '/api/knowledge/roots');
       expect(visible.data.map((root: { id: string }) => root.id)).toEqual([
         own.id,
@@ -2838,19 +2845,12 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
   });
 
   test('local recall finds a fresh capture through mounted agent routes without an embedder or rebuild', async () => {
-    const { featurePreviews, home, knowledge } = await setup(
-      false,
-      undefined,
-      undefined,
-      true,
-    );
+    const { home, knowledge } = await setup(false, undefined, undefined, true);
     const search = () =>
       asTool(BOUND_OPERATOR, '/api/knowledge/index/search', {
         method: 'POST',
         body: JSON.stringify({ query: 'RELEASE-887' }),
       });
-    expect((await search()).success).toBe(false);
-    await featurePreviews.setEnabled('scoped-recall', true);
     const personal = (await knowledge.listRoots()).find(
       (root) => root.scope.kind === 'personal',
     )!;
@@ -2888,7 +2888,7 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
   });
 
   test('scoped recall confines all three operator agent channels to the recorded Project, including explicit reads and writes', async () => {
-    const { featurePreviews, store, knowledge, aProject, base } = await setup();
+    const { store, knowledge, aProject, base } = await setup();
     const roots = await knowledge.listRoots();
     const own = roots.find((root) => root.projectId === aProject.id)!;
     const other = roots.find(
@@ -2915,8 +2915,6 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     const list = '/api/knowledge/roots';
     const path = `${list}/${encodeURIComponent(other.id)}/records`;
     const scoped = { session: 'a-scoped', channel: 'sdk-in-process' } as const;
-    expect((await asTool(scoped, list)).data).toHaveLength(3);
-    await featurePreviews.setEnabled('scoped-recall', true);
     expect((await asOperatorUi(base, list)).data).toHaveLength(3);
     expect(
       (await asTool({ ...scoped, session: 'a-legacy' }, list)).data,
@@ -2962,12 +2960,11 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     expect(
       await (await knowledge.adapterFor(other.id)).listByType('raw'),
     ).toEqual(otherRecords);
-    await featurePreviews.setEnabled('scoped-recall', false);
-    expect((await asTool(scoped, list)).data).toHaveLength(3);
   });
 
   test('search_knowledge: B’s agent finds only roots B may read; the personal store is the operator’s', async () => {
-    const { base } = await setup();
+    const { base, store, bProject } = await setup();
+    recordBProjectSession(store, bProject);
     // Station's indexer builds the one shared index from every root.
     const rebuilt = await fetch(`${base}/api/knowledge/index/rebuild`, {
       method: 'POST',
@@ -2988,24 +2985,19 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
         .map((hit) => hit.title)
         .sort();
     };
-    for (const [label, caller] of Object.entries(B_CALLERS))
+    for (const [label, caller] of Object.entries(B_PROJECT_CALLERS))
       expect([label, await titles(caller)]).toEqual([
         label,
         ['B-PROJECT-NOTE'],
       ]);
-    // C is not an account: every Project root, as in its own requests; not
-    // the operator's personal store.
-    expect(await titles(C_BEARER)).toEqual([
-      'A-PROJECT-NOTE',
-      'B-PROJECT-NOTE',
-    ]);
-    const everything = [
-      'A-PROJECT-NOTE',
-      'B-PROJECT-NOTE',
+    // Scoped recall: a Session recorded in no Project reaches only personal
+    // stores. C is not an account, so it has none and never reaches the
+    // operator's; the operator's own agents find only the personal store.
+    expect(await titles(C_BEARER)).toEqual([]);
+    expect(await titles(DELEGATED_OPERATOR)).toEqual([
       'OPERATOR-PERSONAL-NOTE',
-    ];
-    expect(await titles(DELEGATED_OPERATOR)).toEqual(everything);
-    expect(await titles(BOUND_OPERATOR)).toEqual(everything);
+    ]);
+    expect(await titles(BOUND_OPERATOR)).toEqual(['OPERATOR-PERSONAL-NOTE']);
   });
 
   test('list_plugins: B’s callers see the plugins B was granted, never the rest', async () => {

@@ -98,7 +98,6 @@ new text. Keep the original key and digest until the outcome is known.
 
 ## Session Goals
 
-While the default-off **Session goals** Feature Preview is enabled,
 `GET /api/orchestration/sessions/:threadId/goal` reads the exact live Session's
 capability and observed Goal. It uses Session read authority and never starts
 or resumes an engine. A missing live engine is unavailable; an adapter without
@@ -124,8 +123,7 @@ until Muse states it again.
 Results distinguish applied, refused, unsupported and indeterminate. A timeout
 after invocation is indeterminate; pending native acknowledgement blocks another
 mutation. Refresh is observation, not permission to retry an uncertain write.
-Goal completion never mutates Task or workflow status. Turning the preview off
-refuses all subsequent Goal requests; ordinary Session controls remain available.
+Goal completion never mutates Task or workflow status.
 
 ## Engine continuity and rewind
 
@@ -1100,7 +1098,7 @@ sentence may be reworded.
 
 ### Scoped recall
 
-With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
+With [Scoped recall](../guides/knowledge.md#scoped-recall-preview),
 `POST /api/knowledge/index/search` accepts a query and up to 100 distinct
 file root IDs in `rootIds` for a pinned search. Send matching registration
 IDs in the same order. A changed or inaccessible selection returns 409
@@ -1136,13 +1134,14 @@ limited to an unavailable folder returns 503. See [live folder limits](../guides
 
 `POST /api/knowledge/roots/:rootId/records` accepts `expectedRegistrationId`.
 A mismatch or a registry unable to pin that registration returns 409 before
-creation. Older hosts may ignore the field. Check preview availability
-before relying on this behavior.
+creation. Older hosts may ignore the field. A host from before December 21,
+2026 honors it only while its Scoped recall preview is on.
 
-## Private memory preview
+<a id="private-memory-preview"></a>
 
-With the default-off `private-memory` Feature Preview enabled on a personal
-Station, `POST /api/knowledge/memory/root` lets the host operator register their
+## Private memory
+
+On a personal Station, `POST /api/knowledge/memory/root` lets the host operator register their
 author-private memory root. `POST /api/knowledge/memory/proposals` takes
 `{requestKey, candidate, evidence}` and stages a Corpus create proposal; the
 body is limited to 1 MiB. Matching retries return the same proposal ID, while
@@ -1158,11 +1157,10 @@ and value 1–2,000. A new topic can create the private root. Success returns
 competing correction returns 409. Approval requires a separate decision.
 
 For chat preferences, `GET /api/knowledge/memory/chat-modes` returns
-`data.modes` on supported personal hosts. With the preview on, the owner
-can read or update `/api/knowledge/memory/chats/:conversationId` with
+`data.modes` on supported personal hosts. The owner can read or update `/api/knowledge/memory/chats/:conversationId` with
 `GET` or `PUT`. Send `{mode}` and read `data.mode`. The values are
-`normal`, `read-only` and `temporary`. A missing route or disabled preview
-returns 404. Access to another person's chat is refused.
+`normal`, `read-only` and `temporary`. A missing route, a hosted Station, or
+a host from before December 21, 2026 whose preview is off returns 404. Access to another person's chat is refused.
 
 A chat a person starts gets [Station's default tools](../guides/self-configuring-agent.md#station-tools-in-your-own-chats).
 To start one without them, add `"stationTools": "none"` to the foreground
@@ -1227,8 +1225,8 @@ delivery-time recheck, advertised by the `privateMemoryReview` handshake flag
   and `lineages` with one row per change, each naming its run.
 
 Unknown identity, hosted access, Project membership and delegation do not grant
-memory access. With the preview off, direct memory requests return the standard
-`feature_preview_disabled` 404. Erasure is not exposed by these routes. See
+memory access. A hosted Station answers direct memory requests with 404.
+Erasure is not exposed by these routes. See
 [Private memory](../guides/knowledge.md#private-memory-preview).
 
 ## Project knowledge source identity
@@ -1336,7 +1334,7 @@ read leaves for accessible Projects. Source registration, host-path validation
 and member HTTP mutations remain refused. Pairing transport grants alone do not
 supply Project membership or permission to name a host directory.
 
-With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
+With [Scoped recall](../guides/knowledge.md#scoped-recall-preview),
 `GET /api/knowledge/roots/:rootId/graph?expectedRegistrationId=…` reads one
 registered default, Obsidian Kit or live Markdown source. A mismatched
 registration returns 409. Access is checked again before delivery. The
@@ -5613,7 +5611,7 @@ other thrown check failures return 400.
 
 ## Station Fleet placement
 
-The personal **Station Fleet** preview exposes owner controls for placement, offers and capacity. The
+On a personal Station, **Station Fleet** gives the owner controls for placement, offers and capacity. The
 [comparison route](../../src-server/routes/projects/fleet-placement-routes.ts)
 accepts `POST /api/project-contributions/placement` with `projectSlug`,
 `localProjectId`, `portableProjectId`, `resourceId`, `agentId`, optional
@@ -6043,14 +6041,12 @@ totals and coverage without a continuation.
 `localOnly=1` excludes configured peer Stations. The normal response is
 `{success: true, data: {window, rows, coverage, receipts, nextCursor?}}`.
 
-The `usage-by-agent` Feature Preview adds `groupBy=agent`, which reads this
-Station only. Attributed receipts and rows carry the public `agentId`. Receipts
+`groupBy=agent` reads this Station only. Attributed receipts and rows carry the public `agentId`. Receipts
 can also carry the recorded `agentName`.
 Rows use the current registry name when available, then the latest recorded name
 among the included receipts, then the Agent ID. The `agent:unattributed` row
 is labeled **Unattributed**. Agent rows retain reported and estimated cost buckets
-separately. When the preview is off, this grouping returns 404 with
-`code: 'feature_preview_disabled'`. This grouping omits `aggregateReceipts`
+separately. This grouping omits `aggregateReceipts`
 from the response.
 
 The local aggregate selects at most 500 usage observations independently from
@@ -7438,8 +7434,7 @@ acting as a person. A successful response has `success: true` and the
 `standingAgentTemplates`. Each row identifies its owning `pluginId` and
 local declaration `id`. The route sends `Cache-Control: no-store` and checks
 current installation, validation, and digest-bound grants on each request.
-Grant data that cannot be read returns 503. With the preview off, the route
-returns 404 with `code: "feature_preview_disabled"`. Discovery carries no
+Grant data that cannot be read returns 503. Discovery carries no
 execution authority. See [operational source declarations](../guides/plugins.md#operational-source-declarations).
 
 ### Plugin Command Effects
@@ -7754,9 +7749,8 @@ fake revisions or reuse a preview after its source changes; use the
 [SDK install flow](sdk.md).
 
 Optional `agentEngines` maps a contributed Agent's slug to the engine
-connection it runs on (`null`: Station's own engine). It applies while the
-`plugin-agent-engine-choice` Feature Preview is on, and only to an Agent the
-preview marked with `engine: { defaultConnectionId }`: one whose definition
+connection it runs on (`null`: Station's own engine). It applies only to an
+Agent the preview marked with `engine: { defaultConnectionId }`: one whose definition
 names no engine and that has no engine choice recorded. Such an Agent without
 an entry gets `defaultConnectionId`, the engine Station's default Agent uses;
 when that is `null` it stays on Station's engine as before. A connection id
@@ -7864,8 +7858,7 @@ and 503 `plugin-trust-records-unavailable`. A registry update answers registry
 refusals as install does too, such as 409 `agent-catalog-ambiguous` or 503
 `agent-catalog-unavailable`.
 
-The update takes no engine choice. With the `plugin-agent-engine-choice`
-Feature Preview on, it gives an Agent that the new version adds, and whose
+The update takes no engine choice. It gives an Agent that the new version adds, and whose
 definition names no engine, the engine Station's default Agent uses, recorded
 as at [install](#install-plugin). Agents the previous version declared are left
 as they were, and a recorded engine choice is never replaced.
@@ -8316,8 +8309,7 @@ Install trust refusals keep the direct install's status and `code` (409
 `plugin-trust-records-unavailable`); this route's text is in `message`. The same
 holds when `POST /api/registry/agents/install` resolves a plugin.
 
-Optional `agentEngines` works as on [install](#install-plugin): with the
-`plugin-agent-engine-choice` Feature Preview on, it picks the engine for each
+Optional `agentEngines` works as on [install](#install-plugin): it picks the engine for each
 contributed Agent the preview (`POST /api/plugins/preview` with `registryId`)
 marked with `engine`, and an Agent without an entry gets `defaultConnectionId`.
 An unknown connection id returns 400 with the reason in `message` before
@@ -9066,7 +9058,7 @@ its own sample time/age. Older hosts omit `resources`. A missing CPU probe still
 returns 503; unknown CPU load is never fabricated as zero. These observations
 do not grant execution authority or influence admission.
 
-With **Station Fleet** enabled, the personal Station operator can also receive
+The personal Station operator can also receive
 `data.resources.storage` with `totalBytes` and `availableBytes` on the volume
 containing the Station home. Available space excludes blocks reserved from the
 Station process. A slow or failed probe omits the field. The response includes
@@ -9596,9 +9588,7 @@ station-control caller, a copied internal token, Station's own server code) gets
 itself answers `person_credential_required`. The agent-only leaves above keep
 refusing a person with `station_control_caller_required`. The leaves inherit
 `orchestration:read`, and the handshake advertises them as
-`capabilities.sessionPersonReads`. While the `session-cli-reads` Feature
-Preview is off, each answers `404` `feature_preview_disabled` with `previewId`
-and `settingsPath`.
+`capabilities.sessionPersonReads`.
 
 Reads are owner-scoped. A Session in a Project is visible only while the
 person holds that Project's `view` action, and a Session in the global space is
@@ -9821,10 +9811,10 @@ person's rename stays `PATCH /agents/:slug/conversations/:id`, which stamps
 `GET /api/diagnostics/storage` returns `{ success: true, data: StorageReport }`
 for the operator or a current, bound Station Control caller acting for the
 operator on a personal Station. Station Control exposes the same read as
-`storage_report`. The **Database storage report** preview defaults to off.
-The disabled response is HTTP 404 with `code: "feature_preview_disabled"`,
-`previewId: "storage-report"` and the settings link. Callers without operator
-authority receive HTTP 403.
+`storage_report`. Hosted Stations do not serve it. Callers without operator
+authority receive HTTP 403. A Station from before December 21, 2026 answers
+HTTP 404 with `code: "feature_preview_disabled"` while its Database storage
+report preview is off.
 
 The report includes `sampledAt` in Unix milliseconds, `inventoryComplete`,
 `stores` and `largestSessions`. Inventory walks the Station home for regular
@@ -9853,10 +9843,11 @@ means the estimate is unavailable.
 size with the sample on the UTC date one or seven days earlier. Growth is
 null when the matching sample is absent and can be negative after storage
 shrinks. The Station records up to eight daily samples under
-`data/storage-report/` while the preview is enabled. Station checks for a
-missing sample after startup and hourly thereafter. Turning the preview off
-skips future samples and keeps the existing history. A sample whose scan is
-running when the preview is turned off is not saved. The only warnings are
+`data/storage-report/` while the `storageSizeSamples` setting is on (off by
+default). Station checks for a missing sample after startup and hourly
+thereafter. Turning the setting off skips future samples and keeps the
+existing history. A sample whose scan is running when the setting is turned
+off is not saved. The only warnings are
 `size` above 2 GiB and `daily_growth` above 500 MiB over the daily comparison.
 
 The store inventory includes `data/orchestration.sqlite.archive.sqlite` when
@@ -10639,7 +10630,7 @@ may be an agent's is refused with 403 `remote-task-not-granted`.
 
 | Status and `code` | When |
 | --- | --- |
-| 404 `feature_preview_disabled` | The `remote-task-engines` preview is off. The answer also carries `previewId` and `settingsPath`. |
+| 404 `feature_preview_disabled` | A Station from before 2026-12-21 whose `remote-task-engines` preview is off. The answer also carries `previewId` and `settingsPath`. |
 | 403 `remote-task-policy-refused` | The managed policy does not name the vendor. |
 | 403 `remote-task-acknowledgement-required` | No current acknowledgement for the connection's vendor. |
 | 409 `remote-task-credential-missing` | No token is set. |
@@ -11241,7 +11232,7 @@ For incoming delegation grants, `GET /api/pairing/devices` includes
 rechecks the caller on `DELETE /api/pairing/devices/:deviceId` and requires
 a fresh passkey assertion for operator sessions.
 
-With the Station Fleet preview enabled, an `access:manage` caller can use
+An `access:manage` caller can use
 `GET /api/environments/peers/readiness?environmentId=<id>&updatedAt=<timestamp>`
 with the two values from a saved peer. The sending Station checks the public
 handshake at that saved address without sending credentials. The response
@@ -12021,9 +12012,8 @@ retained state instead of creating another publication attempt.
 
 ## Portable setup bundles
 
-Personal Station operator API behind **Portable setup bundles**. The routes
-require a current operator principal and return the standard
-`feature_preview_disabled` 404 while the preview is off.
+Personal Station operator API. The routes require a current operator
+principal. Hosted Stations do not serve them.
 
 | Method and path | JSON request | Response data |
 | --- | --- | --- |

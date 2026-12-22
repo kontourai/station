@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Hono } from 'hono';
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
@@ -9,11 +9,6 @@ import {
   securityAuditLogPath,
 } from '../../../security/security-audit-log.js';
 import { UnattendedGrantStore } from '../../../services/agents/unattended-grant-store.js';
-import {
-  FeaturePreviewRegistry,
-  featurePreviewStatePath,
-} from '../../../services/feature-previews/feature-preview-registry.js';
-import { createLogger } from '../../../utils/logger.js';
 import { createSecurityPostureRoutes } from '../security-posture.js';
 
 const makeTempDir = trackTempDirs();
@@ -23,13 +18,8 @@ async function createApp(
   options?: {
     asOperator?: boolean;
     currentPrincipal?: boolean;
-    enable?: boolean;
   },
 ) {
-  const previews = new FeaturePreviewRegistry(
-    home,
-    createLogger({ name: 'security-preview-test', level: 'error' }),
-  );
   const auditLog = new SecurityAuditLog(home);
   const unattendedGrantStore = new UnattendedGrantStore(
     home,
@@ -37,11 +27,6 @@ async function createApp(
     auditLog,
   );
   const routes = createSecurityPostureRoutes({
-    preview: previews.bind({
-      id: 'security-posture',
-      label: 'Security posture and audit',
-      description: 'Inspect security posture and audit events.',
-    }),
     auditLog,
     unattendedGrantStore,
     getApprovalGuardianState: () => ({ enabled: true, mode: 'enforce' }),
@@ -62,51 +47,10 @@ async function createApp(
     });
     app.route('/api/security', routes);
   }
-  if (options?.enable !== false)
-    await previews.setEnabled('security-posture', true);
-  return { app, auditLog, unattendedGrantStore, previews };
+  return { app, auditLog, unattendedGrantStore };
 }
 
 describe('security posture and audit routes', () => {
-  test.each(['/posture', '/audit/verify', '/audit/events'])(
-    '%s requires a live preview choice, without disabling grant auditing',
-    async (path) => {
-      const home = makeTempDir('station-security-preview-');
-      const { app, auditLog, unattendedGrantStore, previews } = await createApp(
-        home,
-        { enable: false },
-      );
-      const verify = vi.spyOn(auditLog, 'verifyChain');
-      const read = vi.spyOn(auditLog, 'readRecentEvents');
-      const list = vi.spyOn(unattendedGrantStore, 'listGrants');
-      const request = () => app.request(`/api/security${path}`);
-      const disabled = await request();
-      expect(disabled.status).toBe(404);
-      expect(await disabled.json()).toMatchObject({
-        success: false,
-        code: 'feature_preview_disabled',
-        previewId: 'security-posture',
-        settingsPath:
-          '/settings?view=feature-previews&highlight=feature-previews',
-      });
-      expect(verify).not.toHaveBeenCalled();
-      expect(read).not.toHaveBeenCalled();
-      expect(list).not.toHaveBeenCalled();
-      await unattendedGrantStore.grantTool('job', 'read_file', 'operator');
-      expect(auditLog.verifyChain()).toMatchObject({
-        valid: true,
-        eventCount: 2,
-      });
-      await previews.setEnabled('security-posture', true);
-      expect((await request()).status).toBe(200);
-      await previews.setEnabled('security-posture', false);
-      expect((await request()).status).toBe(404);
-      await previews.setEnabled('security-posture', true);
-      writeFileSync(featurePreviewStatePath(home), '{');
-      expect((await request()).status).toBe(404);
-    },
-  );
-
   test('refuses non-operator (internal/agent) and stale-principal callers with 403', async () => {
     const home = makeTempDir('station-sec-route-auth-');
     const nonOp = await createApp(home, { asOperator: false });

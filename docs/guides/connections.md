@@ -3618,10 +3618,13 @@ journey remain later slices. The reference records the exact loopback predicate,
 Serve suspension, HTTPS ingress requirements, quotas and raw-forwarding/cookie
 residuals; it is not a deployment or end-to-end compatibility qualification.
 
-## Provider failover preview
+<a id="provider-failover-preview"></a>
 
-Enable **Provider failover** in **Settings → Advanced → Feature previews**.
-To configure the order as the Station operator, update
+## Provider failover
+
+On a personal Station, failover follows an order the Station operator sets.
+Until you set one, no request goes to another connection. To configure the
+order as the Station operator, update
 `modelConnectionFallbacks` through `PUT /config/app`. Each key is a
 primary Model Connection ID and each value is its ordered list of up to
 eight existing Model Connection IDs. Set a default model and complete the
@@ -3636,10 +3639,12 @@ can appear in one list.
 }
 ```
 
-The preview applies to authorized Station agent model calls over the AI SDK
+Failover applies to authorized Station agent model calls over the AI SDK
 provider path. An explicit HTTP 429, 503, or 529 during model dispatch can
 advance to the next enabled connection. Credential errors, uncertain
 transport failures, and errors after a stream is accepted end that request.
 Each accepted fallback records the connection, provider, and model in the
-Session’s runtime events. Disabling the preview stops the next fallback
-attempt and leaves the saved order available for later use.
+Session’s runtime events. Set an empty object to stop failing over. A
+Station whose Provider failover preview was not on when it upgraded on
+December 21, 2026 cleared its saved order once, so failover only starts after
+you set an order again.

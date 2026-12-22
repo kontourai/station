@@ -803,7 +803,6 @@ export function configureRuntimeSupportServices(
       resolveChatTitle,
       peerTasks: {
         store: context.orchestrationEventStore,
-        preview: context.featurePreviews.stationFleet,
       },
       readFinishedAlertHold,
       onReplayedDelivery: (notification) =>

@@ -25,8 +25,6 @@ async function fixture() {
   const { a, b, configureAuthenticatedApp, listen, pair, dispose } =
     await roomSetupHosts();
   let now = Date.now(),
-    enabled = true,
-    generation = 0,
     installs = 0,
     loseAck = false;
   let offline = false,
@@ -77,10 +75,6 @@ async function fixture() {
         rooms: runtime.store,
         now: () => now,
         fetcher,
-        generation: () => generation,
-        preview: {
-          select: (arms) => (enabled ? arms.enabled() : arms.disabled()),
-        },
       });
     let manager = create();
     dispose.push(() => manager.close());
@@ -218,10 +212,6 @@ async function fixture() {
     allow,
     check,
     grant,
-    toggle() {
-      enabled = !enabled;
-      generation++;
-    },
     advance(ms: number) {
       now += ms;
     },
@@ -305,9 +295,6 @@ describe('operator room standby setup', () => {
       peers: [],
     });
     expect((await f.source.request(f.check)).status).toBe(409);
-    f.toggle();
-    expect((await f.target.request()).status).toBe(404);
-    f.toggle();
     expect((await f.target.request(f.allow, f.grant.credential)).status).toBe(
       403,
     );
@@ -344,10 +331,6 @@ describe('operator room standby setup', () => {
     expect(
       (await f.source.request({ kind: 'start', ticket: next.ticket })).status,
     ).toBe(409);
-    expect(await f.target.view()).toMatchObject({ phase: 'choose' });
-    await f.target.view(f.allow);
-    f.toggle();
-    f.toggle();
     expect(await f.target.view()).toMatchObject({ phase: 'choose' });
     expect(f.source.installed()).toBe(false);
     expect(f.target.installed()).toBe(false);

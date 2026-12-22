@@ -4827,7 +4827,6 @@ describe('project guest administration over the production composition', () => {
       'Memory private',
     );
     vi.stubEnv('STATION_HOME', h.homeDir);
-    await h.featurePreviews.setEnabled('private-memory', true);
     const created = await h.request(
       '/api/knowledge/memory/root',
       h.operatorHeaders({ method: 'POST' }),

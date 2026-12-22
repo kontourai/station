@@ -10,7 +10,6 @@ import { z } from 'zod/v3';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createNotificationRoutes } from '../../../routes/operations/notifications.js';
 import { createLogger } from '../../../utils/logger.js';
-import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { NotificationService } from '../../notifications/notification-service.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import { EventStore } from '../../orchestration/event-store.js';
@@ -186,16 +185,15 @@ test('a local needs_input item carries no environment and keeps its chat link (c
   expect(item?.openHref).toBe(`/projects/campfit?chat=${threadId}&dock=open`);
 });
 
-test('peer finishes notify only readers of the sending Station’s receipt, once, with Fleet enabled', async () => {
+test('peer finishes notify only readers of the sending Station’s receipt, once', async () => {
   const { service, home, store, bus } = fixture();
   const logger = createLogger({ name: 'peer-finish', level: 'error' });
-  const previews = new FeaturePreviewRegistry(home, logger);
   const notifications = new NotificationService(bus, home, 999_999);
   await notifications.start();
   cleanups.push(() => notifications.shutdown());
   cleanups.push(
     wireTurnCompletionNotifications(bus, service, notifications, logger, {
-      peerTasks: { store, preview: previews.stationFleet },
+      peerTasks: { store },
     }),
   );
   const api = createNotificationRoutes(notifications, {
@@ -234,12 +232,6 @@ test('peer finishes notify only readers of the sending Station’s receipt, once
         }),
     };
   };
-  const old = start('old');
-  old.observe('completed');
-  await notifications.drainAsyncDispatch();
-  expect(await inbox('owner')).toEqual([]);
-  await previews.setEnabled('station-fleet-dashboard', true);
-  old.observe('completed');
   start('subtask', 'parent').observe('completed');
   const run = start('remote-conversation');
   run.observe('running');

@@ -161,7 +161,7 @@ describe('feature preview routes', () => {
     expect(await toggle.json()).toMatchObject({ persisted: false });
   });
 
-  test('older clients can find the budget editor only on hosts that offer it', async () => {
+  test('older clients can find the budget editor and private memory only on hosts that offer them', async () => {
     const registry = registryWithConsumer();
     const app = createFeaturePreviewRoutes(registry, logger, {
       hostSettings: true,
@@ -182,6 +182,9 @@ describe('feature preview routes', () => {
     );
     expect(budget).toMatchObject({ enabled: true, graduated: true });
     expect(budget?.transitional).not.toBe(true);
+    expect(
+      catalog.data.find((entry) => entry.id === 'private-memory'),
+    ).toMatchObject({ enabled: true, graduated: true });
     const hosted = createFeaturePreviewRoutes(registry, logger);
     const hostedResponse = await hosted.request('/');
     // An error body would also lack the entry, so prove this is a real catalog.
@@ -191,6 +194,9 @@ describe('feature preview routes', () => {
     expect(hostedCatalog.data.length).toBeGreaterThan(0);
     expect(hostedCatalog.data).not.toContainEqual(
       expect.objectContaining({ id: 'workload-budget-settings' }),
+    );
+    expect(hostedCatalog.data).not.toContainEqual(
+      expect.objectContaining({ id: 'private-memory' }),
     );
     const toggled = await app.request('/workload-budget-settings', {
       method: 'PUT',
@@ -341,9 +347,6 @@ describe('feature preview routes', () => {
         id: string;
       }[];
     };
-    expect(catalog.data).toContainEqual(
-      expect.objectContaining({ id: 'permissions-preview', enabled: false }),
-    );
     expect(catalog.data).toContainEqual({
       id: 'chat-workspace',
       label: 'Chat workspace',
@@ -370,6 +373,13 @@ describe('feature preview routes', () => {
       ['project-sharing-setting', true],
       ['project-coordination', true],
       ['ops-cockpit', true],
+      ['permissions-preview', true],
+      ['usage-views', true],
+      ['usage-by-agent', true],
+      ['usage-status-capsule', true],
+      ['session-goals', true],
+      ['scoped-recall', true],
+      ['station-fleet-dashboard', true],
     ]);
     expect(
       catalog.data

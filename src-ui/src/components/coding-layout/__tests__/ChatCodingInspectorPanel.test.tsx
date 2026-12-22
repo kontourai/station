@@ -129,7 +129,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   getJson: vi.fn(),
   useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'session-goals', enabled: true }],
+    data: [],
   }),
   useCodingDiffQuery: (location?: {
     projectSlug: string;

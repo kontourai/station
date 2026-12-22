@@ -122,8 +122,7 @@ relay invites that name it, and devices, people and other Stations are on the
 **Station** page (`/station`). "Connection"
 stays the word for a configured model service, engine or tool server.
 **Knowledge** shows the search model, what is indexed and when, and where
-to set up sources. With **Scoped recall** on, you can also search a source
-or add a note to your personal store. **Project knowledge** is chosen in each project; **Your
+to set up sources. You can also search a source or add a note to your personal store. **Project knowledge** is chosen in each project; **Your
 knowledge** is your own notes and memories, managed in Settings. Where the index
 is stored sits behind Advanced. "Knowledge infrastructure" and "My knowledge
 store" are retired names.

@@ -68,7 +68,7 @@ export function TaskConnectionsSection(props: Props) {
               ? 'Owner access required'
               : "Couldn't verify task access"
           }
-          description="Sign in as the owner and enable the Station Fleet preview."
+          description="Sign in as the owner of this Station."
           action={<Button onClick={() => void owner.refetch()}>Retry</Button>}
         />
       ) : missing ? (

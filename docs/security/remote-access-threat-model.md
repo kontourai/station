@@ -399,7 +399,7 @@ per-caller session reader. Registry/path management and HTTP member writes
 remain denied. No additional index, migration or host-path capability follows
 from this read allowlist.
 
-The default-off Private memory preview uses an author-private root. The
+Private memory, offered on personal Stations only, uses an author-private root. The
 operator creates proposals through its explicit endpoint; pending proposals are
 not records or search inputs. Project membership and delegation do not grant
 access. The owner or an approved personal-account device may read under the
@@ -1709,7 +1709,7 @@ attempt. A managed machine's engine policy decides which installers may run.
 Remote task engines ([the decision](../decisions/remote-task-engines.md)) are a
 different trust boundary: the work runs on the vendor's machines, so prompts
 and repository code leave the host, and confinement and approval do not apply
-there. The `/remote-task-engines` routes are behind a Feature Preview, the
+there. The `/remote-task-engines` routes are behind the
 managed policy's `limits.engines.remoteTasks` (off on a managed machine unless
 it names the vendor), and a per-connection acknowledgement that names the
 vendor. Reads are `orchestration:read` and changes `orchestration:operate`.

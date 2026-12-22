@@ -405,8 +405,7 @@ after **Unlock**, and the next update of the plugin replaces it, as the lock
 banner says. To keep such changes, duplicate the Agent as your own. See
 [the overrides](../../src-server/domain/plugin-agent-operator-overrides.ts).
 
-With the `plugin-agent-engine-choice` Feature Preview on, installing a plugin
-records this choice for each of its Agents whose definition names no engine:
+Installing a plugin records this choice for each of its Agents whose definition names no engine:
 the engine Station's own Agent uses, or another one picked in the install
 preview. Installs from a source (Plugins) and from a registry (Apps › Discover)
 both show the picker. A plugin update gives that default to each Agent the new

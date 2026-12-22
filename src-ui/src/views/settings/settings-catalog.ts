@@ -748,6 +748,11 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'host-runtime',
     keywords: ['passkey', 'webauthn', 'sign in', 'accounts', 'members'],
     configKeys: ['memberPasskeys'],
+    id: 'storage-size-samples',
+    title: 'Daily database size samples',
+    section: 'host-runtime',
+    keywords: ['storage', 'database', 'size', 'growth', 'diagnostics'],
+    configKeys: ['storageSizeSamples'],
   },
   // ── Sources (#2182) ─────────────────────────────────────────────────────
   // Where this Station gets agents, skills, plugins and layouts from. All
@@ -1095,6 +1100,11 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'agent-runs',
     keywords: ['fleet', 'probe', 'peer model', 'contributed model'],
     configKeys: ['fleetConsumerProbes'],
+    id: 'plugin-tool-gateway',
+    title: 'Plugin tools for external engines',
+    section: 'agent-runs',
+    keywords: ['plugin', 'gateway', 'codex', 'opencode', 'acp', 'tools'],
+    configKeys: ['pluginToolGateway'],
   },
   // ── Chat (#2144 decision 2) ──────────────────────────────────────────────
   // These two MOVED here from 'appearance'. Their ids are unchanged, so every

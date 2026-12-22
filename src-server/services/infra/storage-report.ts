@@ -171,7 +171,8 @@ export function createStorageReport(homeDir: string) {
     /**
      * Saves today's size sample unless one exists. `enabled` is read before
      * the scan and again before the write, so a sample started while the
-     * preview was on saves nothing once it is turned off.
+     * `storageSizeSamples` setting was on saves nothing once it is turned
+     * off.
      */
     sample(enabled: () => boolean = () => true) {
       activeSample ??= sampleDaily(enabled).finally(() => {
@@ -192,19 +193,15 @@ type StorageReportService = ReturnType<typeof createStorageReport>;
 
 /**
  * The daily sampler: one minute after start, then hourly. Each tick and each
- * write selects the preview's current choice, so an off preview starts no
- * scan and saves no sample, including after a restart. Returns the tick the
+ * write reads the `storageSizeSamples` setting, so with it off no scan starts
+ * and no sample is saved, including after a restart. Returns the tick the
  * timers run.
  */
 export function scheduleStorageSamples(
-  preview: {
-    select<T>(branches: { enabled: () => T; disabled: () => T }): T;
-  },
+  enabled: () => boolean,
   storage: Pick<StorageReportService, 'sample'>,
   timers: NodeJS.Timeout[],
 ): () => void {
-  const enabled = () =>
-    preview.select({ enabled: () => true, disabled: () => false });
   const tick = () => {
     if (enabled()) void storage.sample(enabled).catch(() => undefined);
   };

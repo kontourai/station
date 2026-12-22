@@ -19,13 +19,9 @@ const scope = {
   authorityKey: 'allowance-owner',
   isCurrent: () => true,
 };
-const state = vi.hoisted(() => ({ enabled: true }));
 
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'usage-status-capsule', enabled: state.enabled }],
-  }),
   useEngineConnectionsQuery: () => ({
     isSuccess: true,
     data: [
@@ -132,8 +128,8 @@ function mountHeaderUsage(usedPercent: number) {
       </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>
   );
-  const { rerender } = render(tree());
-  return { transport, resetsAt, refreshPreview: () => rerender(tree()) };
+  render(tree());
+  return { transport, resetsAt };
 }
 
 test.each([
@@ -144,7 +140,6 @@ test.each([
 ] as const)(
   'the header warns only below 10%% left (%s%% used)',
   async (used, left, warns) => {
-    state.enabled = true;
     const { resetsAt } = mountHeaderUsage(used);
     fireEvent.click(
       await screen.findByRole('button', { name: 'Station menu' }),
@@ -183,22 +178,3 @@ test.each([
     );
   },
 );
-
-test('turning off the preview removes the usage entry and its allowance reads', async () => {
-  state.enabled = false;
-  const { transport, refreshPreview } = mountHeaderUsage(50);
-  expect(screen.queryByRole('button', { name: 'Usage' })).toBeNull();
-  expect(transport).not.toHaveBeenCalled();
-  state.enabled = true;
-  refreshPreview();
-  fireEvent.click(await screen.findByRole('button', { name: 'Station menu' }));
-  expect(
-    await screen.findByRole('meter', { name: 'Weekly limit: 50% left' }),
-  ).toBeTruthy();
-  state.enabled = false;
-  refreshPreview();
-  expect(
-    screen.queryByRole('region', { name: 'Provider allowances' }),
-  ).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Usage' })).toBeNull();
-});

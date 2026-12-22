@@ -173,7 +173,7 @@ describe('privacy inventory', () => {
     );
   });
 
-  test('declares the owner-linked private-memory preview and its pending exclusion', () => {
+  test('declares owner-linked private memory and its pending exclusion', () => {
     const policy = renderPrivacyPolicy();
     expect(policy).toContain(
       '| `private-memory` | Other User Content | true | false | App Functionality |',

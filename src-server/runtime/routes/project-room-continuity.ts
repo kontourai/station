@@ -8,7 +8,6 @@ import { parseProjectPortableIdentity } from '../../domain/project-identity-reco
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { currentHomeTransferDevice } from '../../security/home-transfer-request.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { PeerCredentialStore } from '../../services/peers/peer-credential-store.js';
 import type { ProjectManifestStore } from '../../services/projects/project-manifest-store.js';
 import {
@@ -45,11 +44,10 @@ export function createProjectRoomContinuity(deps: {
   manifests: Pick<ProjectManifestStore, 'readRecord'>;
   rooms: ProjectRoomStore;
   peers: Pick<PeerCredentialStore, 'get'>;
-  preview: FeaturePreviewSelector;
   now?: () => number;
   fetcher?: typeof fetch;
 }) {
-  const { home, path, security, rooms, preview, now = Date.now } = deps;
+  const { home, path, security, rooms, now = Date.now } = deps;
   const config = readMirrorDeployment(home, path);
   // A passive copy must never enter the automatic promotion protocol.
   if ('slug' in config && config.manualMove) unavailable();
@@ -60,8 +58,7 @@ export function createProjectRoomContinuity(deps: {
   const enabled = () =>
     !closed &&
     security.devicePairing.environmentId() === stationId &&
-    !isHostedTenantExecutionRequired() &&
-    preview.select({ enabled: () => true, disabled: () => false });
+    !isHostedTenantExecutionRequired();
   const operator = (request: Request) => {
     const principal = getRuntimeAuthenticatedRequestPrincipal(request);
     return (

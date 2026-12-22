@@ -174,7 +174,6 @@ vi.mock('@kontourai/station-connect', () => ({
 }));
 let storagePreviewEnabled = false;
 let overviewPreviewEnabled = false;
-let permissionsPreviewEnabled = false;
 let legacyBudgetDisabled = false;
 let settingsObservation: AuthorityObservation | null = null;
 let activeOverviewUrl = 'http://station.test';
@@ -509,16 +508,6 @@ vi.mock('@kontourai/station-sdk', async () => {
               },
             ]
           : []),
-        ...(permissionsPreviewEnabled
-          ? [
-              {
-                id: 'permissions-preview',
-                label: 'Preview approval modes',
-                description: 'Try an example.',
-                enabled: true,
-              },
-            ]
-          : []),
         // A current host no longer lists the retired sharing preview; an
         // older one lists it off and refuses the sharing route.
         ...(projectSharingPreviewEnabled
@@ -531,16 +520,22 @@ vi.mock('@kontourai/station-sdk', async () => {
                 enabled: false,
               },
             ]),
-        ...(storagePreviewEnabled
-          ? [
-              {
-                id: 'storage-report',
-                label: 'Database storage report',
-                description: 'Show database sizes.',
-                enabled: true,
-              },
-            ]
-          : []),
+        // Graduated entries a personal Station lists: Settings shows the
+        // settings that replaced these previews only beside them.
+        {
+          id: 'storage-report',
+          label: 'Database storage report',
+          description: 'Show database sizes.',
+          enabled: storagePreviewEnabled,
+          graduated: true,
+        },
+        {
+          id: 'plugin-tool-gateway',
+          label: 'Plugin tools for external engines',
+          description: 'Now a setting.',
+          enabled: false,
+          graduated: true,
+        },
       ],
       refetch: vi.fn(),
     }),
@@ -931,7 +926,6 @@ describe('settings catalog completeness', () => {
   beforeEach(() => {
     storagePreviewEnabled = false;
     overviewPreviewEnabled = false;
-    permissionsPreviewEnabled = false;
     projectSharingPreviewEnabled = false;
     deviceSetupScope = null;
     settingsObservation = {
@@ -1213,7 +1207,6 @@ describe('settings catalog completeness', () => {
     'a Member can explore permission settings but cannot edit them with Overview %s',
     async (overviewEnabled) => {
       overviewPreviewEnabled = overviewEnabled;
-      permissionsPreviewEnabled = true;
       pluginVisibilityRefused = true;
       settingsObservation = {
         schemaVersion: 'station.authority-observation/v1',

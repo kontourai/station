@@ -698,8 +698,8 @@ Editing the task message updates the originating draft, so Cancel retains
 those edits. A successful launch clears only the text submitted; newly typed
 text stays. Remote task submission and Escape do not submit or dismiss the
 underlying foreground composer. Before the Station reads answer, the
-control is plain text. With the **Station Fleet** preview enabled, the
-chooser opens even with only the current Station. **Manage fleet** opens
+control is plain text. The chooser opens even with only the current
+Station. **Manage fleet** opens
 **Fleet** with a **Return to New Chat** action that restores the draft.
 The Station menu uses the same handoff for a visible Home draft once its
 Project is known. If an open chat hides Home, Station keeps the draft text
@@ -2372,7 +2372,7 @@ orchestration command union is broader than the public `/commands` schema:
 | --- | --- |
 | Start/send through an authored Agent, including an external-engine binding | `POST /api/orchestration/chat` with `target` and `message` |
 | Set private memory before starting | `POST /api/orchestration/chat/with-private-memory` with `initialChatMemoryMode` set to `read-only` or `temporary` |
-| Change private memory in a recorded chat | `GET` or `PUT /api/knowledge/memory/chats/:conversationId` with the [Private memory preview](../reference/api.md#private-memory-preview) |
+| Change private memory in a recorded chat | `GET` or `PUT /api/knowledge/memory/chats/:conversationId` through [Private memory](../reference/api.md#private-memory-preview) |
 | Continue an existing conversation | `POST /api/orchestration/chat/:conversationId/continue` with `message`; the persisted binding owns execution identity |
 | Request model/options for a turn | `target.model.override` / `target.model.options` on `/chat`, or a `model` object on `/continue`; support is engine-specific |
 | Respond to permission request | `POST /api/orchestration/commands` with `type:'respondToRequest'`, `threadId`, `requestId`, and `decision` (an `acceptForSession` may add the typed `sessionGrantScope:'server'` for the Station browser, `'rule'` for suggested Bash command prefixes, or `'all'` for every later request in the session; allowing a request whose content was stored out of line also needs `viewedContentDigest`, see [Session API](../reference/session-api.md)) |
@@ -2685,8 +2685,7 @@ failed read offers Retry, disabled while the re-read runs. Full-size cards in th
 column. Status and one time align on the right. Hover or keyboard focus exposes
 the desktop row's ⋯ menu. A touch row keeps the agent named beside its mark.
 
-With **Station Fleet** enabled, global History offers other Stations this
-device can open. Select a saved sign-in to browse its recent chats. The
+Global History offers other Stations this device can open. Select a saved sign-in to browse its recent chats. The
 [chooser](../../src-ui/src/components/chat/StationHistoryChooser.tsx)
 checks that [exact connection](../../src-ui/src/connections/history-profile.ts)
 and its current permissions. It never borrows a task connection. Selecting a

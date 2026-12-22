@@ -1403,7 +1403,7 @@ The offer body requires `portableProjectId`, the receiver's `localProjectId`,
 `resourceId`, `enabled`, and `expected` (the previous offer, or `null` when absent).
 A stale offer update is a conflict, never an overwrite.
 
-With the **Station Fleet** preview enabled, the sending owner can open
+The sending owner can open
 **Project settings → Task connections**. Choose **Prepare project** if
 needed, then **Copy setup** or **Download**. The setup can name private
 repositories. Transfer it only to a trusted receiving owner. It carries the

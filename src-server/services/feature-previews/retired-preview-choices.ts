@@ -145,6 +145,37 @@ export function settleRetiredLanListenerChoice(
 }
 
 /**
+ * Provider failover (`provider-failover`) graduated on 2026-12-21: the
+ * operator's own `modelConnectionFallbacks` list is now its opt-in. The
+ * preview kept that list unused while it was off, so a home without a saved
+ * "on" clears a saved list once: graduating never starts sending requests
+ * to a fallback the preview kept idle. A saved "on" keeps the list.
+ */
+export function settleRetiredFailoverChoice(
+  homeDir: string,
+  configLoader: {
+    mutateAppConfig(
+      mutate: (current: Readonly<AppConfig>) => Partial<AppConfig>,
+    ): Promise<AppConfig>;
+  },
+): Promise<'settled' | 'already-settled'> {
+  return settleRetiredPreviewChoice(
+    homeDir,
+    'provider-failover',
+    'graduated',
+    async (saved) => {
+      if (saved !== true)
+        await configLoader.mutateAppConfig((current) =>
+          current.modelConnectionFallbacks &&
+          Object.keys(current.modelConnectionFallbacks).length > 0
+            ? { modelConnectionFallbacks: {} }
+            : {},
+        );
+    },
+  );
+}
+
+/**
  * Previews retired into default-off settings on 2026-12-21, each with the
  * setting that carries its saved choice ({@link liftRetiredPreviewChoice}).
  */
@@ -156,6 +187,8 @@ export const RETIRED_PREVIEW_SETTINGS = [
   ['dynamic-route-publications', 'dynamicRoutePublications'],
   ['local-v1-gateway', 'localV1Gateway'],
   ['member-passkeys', 'memberPasskeys'],
+  ['plugin-tool-gateway', 'pluginToolGateway'],
+  ['storage-report', 'storageSizeSamples'],
 ] as const satisfies readonly (readonly [string, RetiredPreviewSettingKey])[];
 
 /** Boolean app settings that replaced a retired Feature Preview. */

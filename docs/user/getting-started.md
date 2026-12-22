@@ -1326,7 +1326,7 @@ to read the conversation, **Task conversation** shows the transcript and
 it. The task keeps its original outcome. If a task needs a decision, its
 approval or question has separate permissions.
 
-With **Station Fleet** enabled, open **Monitoring → Usage → Delegated runs**.
+Open **Monitoring → Usage → Delegated runs**.
 Choose **Runs on** to filter by Station or **Group by** to compare Stations,
 outcomes or days. A task counts once even if you continue it. Check the Station
 that ran it for token and cost details.
@@ -2655,7 +2655,7 @@ On a phone, the bell opens a sheet. Use the × to close it. With the Swipe
 actions preview, swipe an update row to reveal its available actions. Use
 **Snooze** to set work aside until later.
 
-With **Station Fleet** enabled, look in **Updates** for the outcome of a
+Look in **Updates** for the outcome of a
 standalone task sent to a paired Station. Open the update to see the result.
 A subtask that reports back to its parent stays with that conversation.
 

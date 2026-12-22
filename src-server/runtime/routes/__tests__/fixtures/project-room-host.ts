@@ -5,10 +5,7 @@ import { createProjectRoomRuntime } from '../../../../services/projects/project-
 import { createProjectRoomAccess } from '../../project-room-access.js';
 import { createProjectRoomContinuity } from '../../project-room-continuity.js';
 
-type Host = Omit<
-  Parameters<typeof createProjectRoomContinuity>[0],
-  'rooms' | 'preview'
-> & {
+type Host = Omit<Parameters<typeof createProjectRoomContinuity>[0], 'rooms'> & {
   id: string;
   project: { id: string; slug: string };
 };
@@ -16,7 +13,6 @@ export function startRoomHost(
   host: Host,
   fetcher: typeof fetch,
   now: () => number,
-  enabled: () => boolean,
 ) {
   const owner = humanPrincipal('fixture', 'owner', 'Asha');
   const runtime = createProjectRoomRuntime(host.home);
@@ -25,10 +21,6 @@ export function startRoomHost(
     rooms: runtime.store,
     now,
     fetcher,
-    preview: {
-      select: (branches) =>
-        enabled() ? branches.enabled() : branches.disabled(),
-    },
   });
   const access = createProjectRoomAccess({
     ...host,

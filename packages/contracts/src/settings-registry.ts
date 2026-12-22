@@ -676,6 +676,27 @@ export const APP_SETTINGS_REGISTRY = [
     // station-runtime.ts). Replaced the `pinned-local-host` Feature Preview.
     description:
       'Adds an encrypted listener that accepts connections from this computer only, for the Station app and CLI. Off by default. Uses one more local port. Once turned on, turning it off blocks new sign-ins through station open.',
+    key: 'pluginToolGateway',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Plugin tools for external engines',
+    help: 'Codex, OpenCode, Claude and compatible ACP engines can call an installed Agent’s approved plugin tools.',
+    // Read at each gateway resolution and call (station-runtime.ts
+    // `pluginGatewayEnabled`).
+    description:
+      'Let an installed Agent use its plugin’s tools approved for unattended use from Codex, OpenCode, Claude and compatible ACP engines. Off by default: tools can run plugin code or contact outside services. A change applies to new Sessions; turning it off blocks further calls.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'storageSizeSamples',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Daily database size samples',
+    help: 'Station records database sizes once a day so the storage report can show growth.',
+    // Read at each hourly sampler tick and before each write
+    // (services/infra/storage-report.ts `scheduleStorageSamples`).
+    description:
+      'Record this Station’s database sizes once a day so Diagnostics can show growth. Off by default: each sample scans the databases in the background and can briefly increase disk activity. The storage report itself is always available.',
     defaultValue: false,
   }),
   defineSetting({
@@ -1051,7 +1072,7 @@ export const APP_SETTINGS_REGISTRY = [
     label: 'Provider fallback order',
     help: 'Choose the providers to try after a retryable refusal.',
     description:
-      'Ordered fallback providers for each primary provider in the Provider failover preview.',
+      'Ordered fallback providers for each primary provider, tried after a retryable refusal.',
     userFacing: false,
   }),
   defineSetting({

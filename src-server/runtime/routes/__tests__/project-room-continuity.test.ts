@@ -117,8 +117,6 @@ describe('Project room continuity over paired Station HTTP', () => {
     f.advance();
     await expect(f.target.mirror.tick()).rejects.toBeDefined();
     await expect(f.source.append(post('no access'))).rejects.toBeDefined();
-    f.disable();
-    await expect(f.source.append(post('off'))).rejects.toBeDefined();
     await expect(f.target.open()).rejects.toBeDefined();
     expect(await f.source.history()).toEqual([]);
   });

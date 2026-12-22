@@ -117,6 +117,9 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'dynamicRoutePublications',
   'localV1Gateway',
   'memberPasskeys',
+  // Retired Feature Previews that became settings on 2026-12-21.
+  'pluginToolGateway',
+  'storageSizeSamples',
 ] as const;
 
 test('#2182: the split renders every key the one card used to, and no other', () => {

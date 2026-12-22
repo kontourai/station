@@ -112,7 +112,6 @@ export class FeaturePreviewRegistry {
   readonly chatWorkspace: FeaturePreviewSelector;
   readonly pullRequestWorkspace: FeaturePreviewSelector;
   readonly taskInboxActions: FeaturePreviewSelector;
-  readonly stationFleet: FeaturePreviewSelector;
   private readonly consumers = new Map<string, FeaturePreviewDefinition>();
   private readonly graduatedEntries = new Map<
     string,
@@ -176,12 +175,6 @@ export class FeaturePreviewRegistry {
       description:
         'Review a Task’s audience, see room members, inspect Agents and invite a team without starting work.',
     });
-    this.stationFleet = this.bind({
-      id: 'station-fleet-dashboard',
-      label: 'Station Fleet',
-      description:
-        'Compare connected Stations for Project tasks. Set how many incoming tasks can run at once or pause new work.',
-    });
     this.rememberConsumer({
       id: 'navigation-history',
       label: 'Back and Forward',
@@ -232,11 +225,6 @@ export class FeaturePreviewRegistry {
       label: 'Prompt links',
       description:
         'Open a new chat draft from a link, and copy a link to a draft. You read the draft and press Start.',
-    });
-    this.rememberConsumer({
-      id: 'usage-views',
-      label: 'Usage views',
-      description: 'Chart recorded usage and save custom views on this device.',
     });
     this.state = featurePreviewStateStore(homeDir);
   }

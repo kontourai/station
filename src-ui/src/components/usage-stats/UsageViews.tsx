@@ -1,6 +1,6 @@
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { UsageRollupRow } from '@kontourai/station-contracts/usage-rollup';
-import { useApiQuery, useFeaturePreviewsQuery } from '@kontourai/station-sdk';
+import { useApiQuery } from '@kontourai/station-sdk';
 import {
   fetchUsageRollup,
   useUsageRollupQuery,
@@ -51,18 +51,12 @@ export function UsageViews() {
   const personOnStation = observation
     ? `v1|env=${encodeURIComponent(observation.environmentId)}|principal=${encodeURIComponent(observation.principal.kind)}:${encodeURIComponent(observation.principal.id)}`
     : undefined;
-  const previews = useFeaturePreviewsQuery();
-  const agentEnabled =
-    previews.data?.some(
-      (preview) => preview.id === 'usage-by-agent' && preview.enabled,
-    ) ?? false;
   if (!scope?.isCurrent())
     return <Empty label="Connect to this Station to view usage." />;
   return (
     <StationUsageViews
       key={JSON.stringify([scope.apiBase, scope.authorityKey, personOnStation])}
       scope={scope}
-      agentEnabled={agentEnabled}
       personOnStation={personOnStation}
     />
   );
@@ -70,11 +64,9 @@ export function UsageViews() {
 
 function StationUsageViews({
   scope,
-  agentEnabled,
   personOnStation,
 }: {
   scope: Scope;
-  agentEnabled: boolean;
   personOnStation?: string;
 }) {
   const tabId = useId();
@@ -90,16 +82,7 @@ function StationUsageViews({
   const [name, setName] = useState('');
   const [saveError, setSaveError] = useState(false);
   const [creating, setCreating] = useState(false);
-  // An Agent tab, even one whose grouping was edited, and an Agent-grouped
-  // draft fall back to By day while the preview is off. The choice returns
-  // when it is on again.
-  const agentHidden =
-    !agentEnabled &&
-    (draft.groupBy === 'agent' ||
-      selected === 'agent' ||
-      saved.some((view) => view.id === selected && view.groupBy === 'agent'));
-  const active =
-    agentHidden || (!fleet && selected === 'delegated') ? 'day' : selected;
+  const active = !fleet && selected === 'delegated' ? 'day' : selected;
   const delegated = active === 'delegated';
   const activeSaved = saved.find((view) => view.id === active);
   const config =
@@ -112,16 +95,13 @@ function StationUsageViews({
               ? ('tokens' as const)
               : draft.measure,
         };
-  const allowedGroups = (Object.keys(groupLabels) as UsageGroup[]).filter(
-    (group) => group !== 'agent' || agentEnabled,
-  );
+  const allowedGroups = Object.keys(groupLabels) as UsageGroup[];
   const tabs = [
-    ...usagePresets
-      .filter((group) => group !== 'agent' || agentEnabled)
-      .map((key) => ({ key, label: `By ${groupLabels[key].toLowerCase()}` })),
-    ...saved
-      .filter((view) => view.groupBy !== 'agent' || agentEnabled)
-      .map((view) => ({ key: view.id, label: view.name })),
+    ...usagePresets.map((key) => ({
+      key,
+      label: `By ${groupLabels[key].toLowerCase()}`,
+    })),
+    ...saved.map((view) => ({ key: view.id, label: view.name })),
     ...(creating && active === 'new'
       ? [{ key: 'new', label: 'New view' }]
       : []),

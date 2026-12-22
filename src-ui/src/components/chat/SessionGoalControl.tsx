@@ -8,7 +8,6 @@ import {
 } from '@kontourai/station-sdk/session-goals';
 import { useId, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { StatusChip } from '../StatusChip';
@@ -47,9 +46,8 @@ export function SessionGoalControl({
   sessionId: string;
   inInspector?: boolean;
 }) {
-  const flags = useSurfaceVisibilityFlags();
   const scope = useHostRequestAuthorityScope();
-  if (!scope || !flags.has('session-goals') || !sessionId) return null;
+  if (!scope || !sessionId) return null;
   return (
     <GoalSurface
       key={`${scope.apiBase}:${scope.authorityKey}:${sessionId}`}

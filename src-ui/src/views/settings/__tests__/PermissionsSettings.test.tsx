@@ -11,7 +11,6 @@ import { NavigationProvider } from '../../../contexts/NavigationContext';
 import { PermissionsSettings } from '../PermissionsSettings';
 
 const fixture = vi.hoisted(() => ({
-  preview: true,
   codexPreview: false,
   chatLogRequests: undefined as
     | undefined
@@ -71,7 +70,6 @@ vi.mock('@kontourai/station-sdk', async (load) => ({
   useEngineConnectionsQuery: () => ({ data: fixture.engines }),
   useFeaturePreviewsQuery: () => ({
     data: [
-      { id: 'permissions-preview', enabled: fixture.preview },
       { id: 'codex-bound-browser-device-tools', enabled: fixture.codexPreview },
       ...(fixture.chatLogRequests ? [fixture.chatLogRequests] : []),
     ],
@@ -142,7 +140,6 @@ async function setup({ withComposer = false, readOnly = false } = {}) {
 }
 
 beforeEach(() => {
-  fixture.preview = true;
   fixture.codexPreview = false;
   fixture.chatLogRequests = undefined;
   fixture.projectError = false;
@@ -281,11 +278,7 @@ test('a failed Project read leaves the Preview unresolved and retryable', async 
 });
 
 test('agent rule coverage follows the bound adapter, including custom connection ids', async () => {
-  fixture.preview = false;
   await setup();
-  expect(
-    screen.queryByRole('combobox', { name: 'Preview project' }),
-  ).toBeNull();
   expect(fixture.projectRead).not.toHaveBeenCalled();
   const rules = screen.getByText('Rules by agent').closest('details')!;
   rules.open = true;
@@ -341,7 +334,6 @@ test.each([false, true])(
 );
 
 test('a Member with previews off sees no empty grant headings', async () => {
-  fixture.preview = false;
   await setup({ readOnly: true });
   const safety = within(screen.getByLabelText('Safety status'));
   expect(safety.getByText('Approval guardian')).toBeTruthy();

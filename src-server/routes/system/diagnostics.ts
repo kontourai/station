@@ -20,11 +20,6 @@ import {
   stationControlRequestAuthority,
   stationControlRequestCurrent,
 } from '../../security/station-control-request-authority.js';
-import {
-  FeaturePreviewDisabledError,
-  requireFeaturePreview,
-} from '../../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { DiagnosticsService } from '../../services/infra/diagnostics-service.js';
 import {
   MAX_SERVER_LOG_QUERY_LIMIT,
@@ -52,7 +47,6 @@ export function createDiagnosticsRoutes(
   logReader: ServerLogReader,
   access?: {
     storage?: {
-      preview: FeaturePreviewSelector;
       report: ReturnType<typeof createStorageReport>['report'];
     };
     agentGrant?: (sessionId: string) => boolean;
@@ -98,11 +92,6 @@ export function createDiagnosticsRoutes(
           403,
         );
       try {
-        requireFeaturePreview(
-          storage.preview,
-          'storage-report',
-          'Database storage report',
-        );
         const data = await storage.report();
         if (
           authority?.kind === 'caller' &&
@@ -114,9 +103,7 @@ export function createDiagnosticsRoutes(
           );
         c.header('Cache-Control', 'no-store');
         return c.json({ success: true, data });
-      } catch (error) {
-        if (error instanceof FeaturePreviewDisabledError)
-          return c.json(error.refusal, 404);
+      } catch {
         return c.json(
           { success: false, error: 'Database storage could not be read.' },
           500,

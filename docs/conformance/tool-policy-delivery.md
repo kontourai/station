@@ -432,7 +432,7 @@ This is an MCP tool-selection probe for Station, Claude and Codex. The separate
 `nativeToolPolicy` cell always renders unverified; an MCP selection pass cannot
 verify native-tool disabling or the pre-tool blocking/grant chain. The ACP passthrough probe cannot carry restricted MCP
 selection and reports that probe unsupported. The separate
-[plugin tool gateway](../guides/plugins.md) preview filters the catalog in
+[plugin tool gateway](../guides/plugins.md) setting filters the catalog in
 Station before an HTTP-capable engine can list it. Unsupported skills and missing
 passing evidence are not promoted to delivered. Cleanup failure remains a failed
 result, and an unreachable third-party dependency is skipped with a reason.

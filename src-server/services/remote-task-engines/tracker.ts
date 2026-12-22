@@ -12,8 +12,8 @@
  * - Cadence: `nextRemoteTaskPollDelay`. Success polls after the interval; a
  *   failure doubles the delay up to the connection's `maxBackoffMs`; a rate
  *   limit waits at least as long as the vendor asked.
- * - Retried: only refusals that resolve on their own (the preview or the
- *   policy turned off, a rate limit, an unreachable vendor). Anything else
+ * - Retried: only refusals that resolve on their own (the policy turned
+ *   off, a rate limit, an unreachable vendor). Anything else
  *   (no acknowledgement or credential, a connection that is gone, a store or
  *   vendor answer Station cannot handle, or an unexpected error) stops
  *   polling the task until a client touches it again.
@@ -23,7 +23,6 @@ import {
   REMOTE_TASK_POLLING_DEFAULT,
 } from '@kontourai/station-contracts/remote-task-engine';
 import type { Logger } from '../../utils/logger.js';
-import { FeaturePreviewDisabledError } from '../feature-previews/feature-preview-refusal.js';
 import { RemoteTaskError } from './remote-task-error.js';
 import type { RemoteTaskEngineService } from './service.js';
 
@@ -159,11 +158,7 @@ export class RemoteTaskTracker {
         next = nextRemoteTaskPollDelay(polling, entry.delayMs, { kind: 'ok' });
     } catch (error) {
       const code = error instanceof RemoteTaskError ? error.code : undefined;
-      if (
-        error instanceof FeaturePreviewDisabledError ||
-        code === 'remote-task-policy-refused'
-      )
-        next = polling.maxBackoffMs;
+      if (code === 'remote-task-policy-refused') next = polling.maxBackoffMs;
       else if (code === 'remote-task-rate-limited')
         next = nextRemoteTaskPollDelay(polling, entry.delayMs, {
           kind: 'rate-limited',
@@ -179,11 +174,7 @@ export class RemoteTaskTracker {
       else failedHard = true;
       this.#options.logger.warn('Remote task poll failed', {
         connectionId,
-        code:
-          code ??
-          (error instanceof FeaturePreviewDisabledError
-            ? 'feature_preview_disabled'
-            : 'unexpected'),
+        code: code ?? 'unexpected',
         retryInMs: next ?? null,
       });
     }

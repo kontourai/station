@@ -11,7 +11,6 @@ import { createPersonalHomeAuthorityDatabase } from '../../../runtime/bootstrap/
 import { configureRuntimeHttp } from '../../../runtime/bootstrap/runtime-http.js';
 import { prepareContinuityDirectory } from '../../../security/continuity-storage.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
-import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import type { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import {
@@ -116,11 +115,6 @@ async function createRemoteHome(
   const root = temporaryRoot('station-remote-home-');
   const security = new EnvironmentSecurityService({ homeDir: root });
   const identity = await security.initialize();
-  const previews = new FeaturePreviewRegistry(
-    root,
-    createLogger({ name: 'replica-test', level: 'error' }),
-  );
-  previews.setEnabled('station-fleet-dashboard', true);
   const graph = new TaskGraphService(root, {
     projectService: {
       getProject: (slug) => ({
@@ -188,7 +182,6 @@ async function createRemoteHome(
     '/api/home-authority/rooms',
     createHomeTransferRoomRoutes({
       security,
-      preview: previews.stationFleet,
       roomRuntime: {
         transferRoomReplica: (input) => runtime.transferRoomReplica(input),
         inspectTransferRoom: (input) => runtime.inspectTransferRoom(input),
@@ -234,7 +227,6 @@ async function createRemoteHome(
     reopenedGraph: () => new TaskGraphService(root),
     operatorHistory,
     working: () => store.createProjectTaskRoomWorkingState(),
-    previews,
     async closeStorage() {
       if (!open) return;
       await runtime.close();
@@ -376,7 +368,6 @@ describe('Task transfer with an external controller', () => {
       '/api/home-authority',
       createHomeAuthorityRoutes(controllerSecurity, openAuthorityDatabase, {
         peers,
-        preview: source.previews.stationFleet,
         transferReplica: (peer, input) =>
           transferHomeRoomReplica(peer, input, fetchRemote),
         probe: (peer, input) => probeHomeTransferRoom(peer, input, fetchRemote),
@@ -517,10 +508,6 @@ describe('Task transfer with an external controller', () => {
           sourceParticipant.credential,
           {},
         );
-      source.previews.setEnabled('station-fleet-dashboard', false);
-      expect((await replicate()).status).toBe(404);
-      expect((await activate()).status).toBe(404);
-      source.previews.setEnabled('station-fleet-dashboard', true);
       expect(
         (
           await authorize(

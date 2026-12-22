@@ -1,6 +1,4 @@
 import { Hono } from 'hono';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { PeerCredentialStore } from '../../services/peers/peer-credential-store.js';
 import type { PeerReadinessService } from '../../services/peers/peer-readiness-service.js';
 
@@ -9,7 +7,6 @@ export function createPeerReadinessRoutes(deps: {
   store: Pick<PeerCredentialStore, 'list'>;
   readiness: Pick<PeerReadinessService, 'checkNow'>;
   current: (request: Request) => boolean;
-  preview: FeaturePreviewSelector;
 }) {
   const app = new Hono();
   app.get('/readiness', async (c) => {
@@ -17,14 +14,6 @@ export function createPeerReadinessRoutes(deps: {
     const refusal = () => {
       if (!deps.current(c.req.raw))
         return c.json({ success: false, error: 'Forbidden' }, 403);
-      if (!deps.preview.select({ enabled: () => true, disabled: () => false }))
-        return c.json(
-          new FeaturePreviewDisabledError(
-            'station-fleet-dashboard',
-            'Station Fleet',
-          ).refusal,
-          404,
-        );
     };
     const denied = refusal();
     if (denied) return denied;

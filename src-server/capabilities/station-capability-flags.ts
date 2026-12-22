@@ -154,10 +154,7 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   coordinatorSession: true,
   // #3427: the person-facing Session reads under
   // `/api/orchestration/session-reads` (`station sessions wait|digest`,
-  // `station activity`). A STATIC protocol fact about this build: whether
-  // the reads answer is the `session-cli-reads` Feature Preview's, which
-  // refuses with its own typed answer, so an older host's 404 and an off
-  // preview stay distinguishable.
+  // `station activity`). Served in every deployment mode.
   sessionPersonReads: true,
   // #4470: POST /api/diagnostics/troubleshoot/prepare
   // (src-server/routes/system/diagnostics.ts) and the station-control
@@ -209,8 +206,7 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   // #5995: POST /api/plugins/install (src-server/routes/plugins/
   // plugin-install-routes.ts) accepts `agentEngines`. An older host strips the
   // field and installs on its own default, so a client offers the engine
-  // choice only on this flag. Whether the choice applies is the
-  // `plugin-agent-engine-choice` Feature Preview's. Served in every mode.
+  // choice only on this flag. Served in every mode.
   pluginAgentEngines: true,
   // #6085: POST /api/registry/plugins/install (src-server/routes/plugins/
   // registry.ts) accepts the same `agentEngines`. A separate flag because a

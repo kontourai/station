@@ -159,8 +159,7 @@ describe('knowledge-index routes', () => {
       });
       expect(response.status).toBe(404);
       expect(await response.json()).toMatchObject({
-        code: 'feature_preview_disabled',
-        previewId: 'private-memory',
+        error: 'This Station does not offer private memory.',
       });
       expect(getEmbedder).not.toHaveBeenCalled();
     },
@@ -193,14 +192,12 @@ describe('knowledge-index routes', () => {
       id: 'release-check',
       body: 'A different string',
     });
-    let enabled = false;
     const getEmbedder = vi.fn(() => embedder);
     const app = createKnowledgeIndexRoutes({
       store: actual,
       indexProvider,
       dataDir,
       getEmbedder,
-      scopedRecallEnabled: () => enabled,
     });
     const search = (registrationId = root.registrationId) =>
       app.request('/index/search', {
@@ -211,8 +208,6 @@ describe('knowledge-index routes', () => {
           localRegistrationId: registrationId,
         }),
       });
-    expect((await search()).status).toBe(404);
-    enabled = true;
     expect((await search('changed')).status).toBe(409);
     const result = await search();
     expect(result.status).toBe(200);
@@ -311,7 +306,6 @@ describe('knowledge-index routes', () => {
       store: actual,
       indexProvider,
       dataDir,
-      scopedRecallEnabled: () => true,
       getEmbedder: () => null,
     });
     const search = async (query: string) => {
@@ -444,7 +438,6 @@ describe('knowledge-index routes', () => {
       indexProvider,
       dataDir,
       getEmbedder: () => currentModel,
-      scopedRecallEnabled: () => true,
       mayReadHitRoot: (_, root) => allowed || root.id !== second.id,
       guardReadResponse: (_, roots, response) =>
         guardProjectResponse(
@@ -588,10 +581,7 @@ describe('knowledge-index routes', () => {
 
   test('live folder search stays local, combines with authorized indexed hits and reports unreadable files', async () => {
     const actual = new KnowledgeStoreProvider(new FileStorageAdapter(dataDir));
-    let enabled = true;
-    actual.registerAdapter(
-      createMarkdownFolderDescriptor(dataDir, () => enabled),
-    );
+    actual.registerAdapter(createMarkdownFolderDescriptor(dataDir, () => true));
     const path = join(storeDir, 'manuals');
     mkdirSync(path);
     writeFileSync(join(path, 'Guide.md'), 'Private copy of release steps');
@@ -623,7 +613,6 @@ describe('knowledge-index routes', () => {
       store: actual,
       indexProvider,
       dataDir,
-      scopedRecallEnabled: () => enabled,
       mayReadHitRoot: (_, root) => allowed || root.id !== folder.id,
       guardReadResponse: (_, roots, response) =>
         guardProjectResponse(
@@ -662,17 +651,7 @@ describe('knowledge-index routes', () => {
       data: [{ rootId: folder.id, title: 'Guide.md' }],
       index: { mode: 'local', incompleteRoots: [folder.id] },
     });
-    enabled = false;
-    expect(await (await search(only)).json()).toMatchObject({
-      success: true,
-      data: [],
-    });
-    expect(
-      (await search({ ...only, localRegistrationId: folder.registrationId }))
-        .status,
-    ).toBe(404);
     expect(embed).not.toHaveBeenCalled();
-    enabled = true;
     expect(await (await post('/index/rebuild', {})).json()).toMatchObject({
       data: { roots: [{ rootId: kit.id, status: 'ok' }] },
     });
@@ -759,7 +738,6 @@ describe('knowledge-index routes', () => {
       expires_at: '2020-01-01T00:00:00Z',
     });
     let permitted = true;
-    let enabled = false;
     let connected = true;
     const app = createKnowledgeIndexRoutes({
       store,
@@ -767,7 +745,6 @@ describe('knowledge-index routes', () => {
       dataDir,
       getEmbedder: () => (connected ? embedder : null),
       mayReadHitRoot: () => permitted,
-      scopedRecallEnabled: () => enabled,
       guardReadResponse: async (_, roots, response) => {
         expect(roots).toMatchObject([
           { id: root.id, registrationId: root.registrationId },
@@ -786,8 +763,6 @@ describe('knowledge-index routes', () => {
         }),
       });
     const embed = vi.spyOn(embedder, 'embed');
-    expect((await search()).status).toBe(404);
-    enabled = true;
     expect((await search({ rootIds: [] })).status).toBe(400);
     expect(
       (await search({ localRegistrationId: root.registrationId })).status,
@@ -1822,7 +1797,7 @@ describe('knowledge-index routes', () => {
       );
     });
 
-    test('returns 400 with no embedder configured (honest NO_EMBEDDER_ERROR, same as rebuild/migrate)', async () => {
+    test('with no embedder configured, searches local records instead of refusing', async () => {
       const app = routesApp(null);
       const res = await app.request('/index/search', {
         method: 'POST',
@@ -1831,14 +1806,10 @@ describe('knowledge-index routes', () => {
       });
       const body = await readJson<{
         success: boolean;
-        code: string;
-        error: string;
+        index: { mode: string };
       }>(res);
-      expect(res.status).toBe(400);
-      expect(body.success).toBe(false);
-      // #5915: callers branch on the stable code; the sentence may change.
-      expect(body.code).toBe('no_embedding_provider');
-      expect(body.error).toMatch(/embedding provider/i);
+      expect(res.status).toBe(200);
+      expect(body).toMatchObject({ success: true, index: { mode: 'local' } });
     });
 
     test('returns 400 for a missing/empty query', async () => {
@@ -2068,13 +2039,11 @@ describe('knowledge-index routes', () => {
       const query = 'Personal roadmap';
       await addRecord(root.id, 'Roadmap', query);
       const getEmbedder = vi.fn(() => embedder);
-      let scoped = false;
       const app = createKnowledgeIndexRoutes({
         store,
         indexProvider,
         dataDir,
         getEmbedder,
-        scopedRecallEnabled: () => scoped,
       });
       await rebuild(app, root.id);
       expect((await search(app, query)).data).toHaveLength(1);
@@ -2084,17 +2053,13 @@ describe('knowledge-index routes', () => {
           method: 'POST',
           body: JSON.stringify({ query, rootIds: [], ...options }),
         });
-      for (const enabled of [false, true]) {
-        scoped = enabled;
-        expect(await (await request()).json()).toMatchObject({
-          success: true,
-          data: [],
-        });
-        expect(
-          (await request({ indexedRegistrationId: root.registrationId }))
-            .status,
-        ).toBe(enabled ? 400 : 404);
-      }
+      expect(await (await request()).json()).toMatchObject({
+        success: true,
+        data: [],
+      });
+      expect(
+        (await request({ indexedRegistrationId: root.registrationId })).status,
+      ).toBe(400);
       expect(getEmbedder).not.toHaveBeenCalled();
     });
 

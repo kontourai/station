@@ -4,10 +4,8 @@ import {
   isLeafScopeDeclared,
   requiredPairingScope,
 } from '../../../security/pairing-route-scopes.js';
-import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { PeerCredentialStore } from '../../../services/peers/peer-credential-store.js';
 import { PeerReadinessService } from '../../../services/peers/peer-readiness-service.js';
-import { createLogger } from '../../../utils/logger.js';
 import { createPeerCredentialRoutes } from '../peer-credential-routes.js';
 import { createPeerReadinessRoutes } from '../peer-readiness-routes.js';
 
@@ -16,12 +14,6 @@ const temp = trackTempDirs();
 async function setup() {
   const home = temp('station-fleet-check-');
   const store = new PeerCredentialStore(home);
-  const previews = new FeaturePreviewRegistry(
-    home,
-    createLogger({ name: 'fleet-check-test', level: 'error' }),
-  );
-  const enable = (on = true) =>
-    previews.setEnabled('station-fleet-dashboard', on);
   const peer = await store.upsert({
     apiBase: 'https://studio.test',
     environmentId: 'studio',
@@ -43,7 +35,6 @@ async function setup() {
     store,
     readiness,
     current: () => state.current,
-    preview: previews.stationFleet,
   });
   const list = createPeerCredentialRoutes(
     store,
@@ -63,21 +54,14 @@ async function setup() {
         Cookie: 'source-cookie=secret',
       },
     });
-  return { store, peer, fetch, state, enable, query, check, list, readiness };
+  return { store, peer, fetch, state, query, check, list, readiness };
 }
 
-test('Fleet uses the existing peer inventory permission and refuses a disabled preview before probing', async () => {
+test('Fleet uses the existing peer inventory permission and refuses a stale caller before probing', async () => {
   const path = '/api/environments/peers/readiness';
   expect(isLeafScopeDeclared('GET', path)).toBe(true);
   expect(requiredPairingScope('GET', path)).toBe('access:manage');
   const f = await setup();
-  const disabled = await f.check();
-  expect(disabled.status).toBe(404);
-  expect(await disabled.json()).toMatchObject({
-    code: 'feature_preview_disabled',
-    previewId: 'station-fleet-dashboard',
-  });
-  await f.enable();
   f.state.current = false;
   expect((await f.check()).status).toBe(403);
   expect(f.fetch).not.toHaveBeenCalled();
@@ -85,7 +69,6 @@ test('Fleet uses the existing peer inventory permission and refuses a disabled p
 
 test('Check connection bypasses a warm positive answer and corrects the inventory without sending credentials', async () => {
   const f = await setup();
-  await f.enable();
   expect((await f.readiness.probe(f.peer)).status).toBe('online');
   f.state.identity = 'other';
   const response = await f.check();
@@ -121,7 +104,6 @@ test('Check connection bypasses a warm positive answer and corrects the inventor
 
 test('checks only the observed, saved peer and accepts no caller address', async () => {
   const f = await setup();
-  await f.enable();
   f.query.append('apiBase', 'https://caller.example');
   expect((await f.check()).status).toBe(400);
   f.query.delete('apiBase');
@@ -134,17 +116,14 @@ test('checks only the observed, saved peer and accepts no caller address', async
 
 test.each([
   ['removed', 409],
-  ['disabled', 404],
   ['revoked', 403],
 ] as const)(
   'a peer answer is withheld after the connection or access is %s',
   async (change, status) => {
     const f = await setup();
-    await f.enable();
     f.fetch.mockImplementationOnce(async () => {
       if (change === 'removed') await f.store.remove(f.peer.environmentId);
       if (change === 'revoked') f.state.current = false;
-      if (change === 'disabled') await f.enable(false);
       return Response.json({ schemaVersion: 1, environmentId: 'studio' });
     });
     const response = await f.check();
@@ -156,7 +135,6 @@ test.each([
 
 test('a busy sender distinguishes a saturated probe pool from an offline peer', async () => {
   const f = await setup();
-  await f.enable();
   let release!: () => void;
   const hold = new Promise<void>((resolve) => {
     release = resolve;

@@ -79,7 +79,6 @@ import { projectKnowledgePersistenceError } from './knowledge-persistence-errors
 
 interface KnowledgeRecordRouteDeps {
   store: KnowledgeStoreProvider;
-  scopedRecallEnabled?: () => boolean;
   guardReadResponse?: (
     request: Request,
     roots: readonly KnowledgeStoreRoot[],
@@ -464,12 +463,7 @@ export function createKnowledgeRecordRoutes(deps: KnowledgeRecordRouteDeps) {
       const pin = c.req.query('expectedRegistrationId');
       if (pin !== undefined) {
         const root = requestRoots.get(c.req.raw);
-        if (
-          !deps.scopedRecallEnabled?.() ||
-          !root ||
-          !canReadDirectly(root) ||
-          !deps.store.withRootRevision
-        )
+        if (!root || !canReadDirectly(root) || !deps.store.withRootRevision)
           return c.json(
             { success: false, error: 'Graph unavailable for this source.' },
             404,
@@ -482,11 +476,6 @@ export function createKnowledgeRecordRoutes(deps: KnowledgeRecordRouteDeps) {
         const graph = await deps.store.withRootRevision(root, (adapter) =>
           sourceGraph(adapter, root.adapterId, c.req.raw.signal),
         );
-        if (!deps.scopedRecallEnabled())
-          return c.json(
-            { success: false, error: 'Scoped recall is no longer available.' },
-            403,
-          );
         return c.json({
           success: true,
           data: { ...graph, registrationId: pin },

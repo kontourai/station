@@ -1563,12 +1563,10 @@ station sessions transcript <session-id> [--around=<message-id>|--cursor=<cursor
 station sessions search <query...> [--continuation=<token>] [--json]
 ```
 
-`wait` and `digest` need the **Session reads from the station CLI** Feature
-Preview (`session-cli-reads`, Settings → Advanced → Feature previews). While
-it is off they exit non-zero with the preview's own message. A Station that
-predates these reads is reported as one that needs updating, not as a missing
-Session. `transcript` and `search` use routes that already served people, so
-they need no preview.
+A Station that predates `wait` and `digest` is reported as one that needs
+updating, not as a missing Session. A Station from before December 21, 2026
+whose Session reads preview is off answers with that preview's own message,
+and the command exits non-zero.
 
 The extra actions are under `sessions` rather than a new `session` verb, so
 one verb owns Session reads. `read` already means the per-Agent read
@@ -1655,8 +1653,7 @@ station activity [--project=<slug>] [--active-within=<minutes>] [--limit=<n>] [-
 
 Each row has the Session id, status word, whether a turn is running, its
 Project, title, worktree branch or folder, and any active work claims.
-Sessions on another Station or SSH Environment are never listed. It needs the
-same `session-cli-reads` Feature Preview as `sessions wait`.
+Sessions on another Station or SSH Environment are never listed.
 
 ### `milestones`
 
@@ -2386,17 +2383,16 @@ station approvals respond runtime-thread req-1 accept
 
 ### `security`
 
-Enable **Security posture and audit** in **Settings → Advanced → Feature
-previews** on the target Station. Only the operator can use these commands
+Only the operator can use these commands
 and their HTTP endpoints (`GET /api/security/posture`,
 `GET /api/security/audit/verify`, and `GET /api/security/audit/events`).
 Each read verifies the full local HMAC-SHA256 audit chain. Older hosts
 without these routes report that the commands are unsupported. Update the
 host or choose a compatible Station.
 
-The preview controls reads only. Station still records unattended grant
-changes when it is off. If Station cannot persist the audit intent, it
-refuses the grant with HTTP 503. An audit failure never blocks revocation.
+Station records unattended grant changes whether or not anyone reads them.
+If Station cannot persist the audit intent, it refuses the grant with HTTP
+503. An audit failure never blocks revocation.
 
 ```
 station security posture [--json] [--api-base=<url>]
@@ -2701,8 +2697,7 @@ alone does not turn the live stream into a historical query.
 
 ### `setup-bundle`
 
-On a personal Station, enable **Portable setup bundles** under **Settings →
-Advanced → Feature previews** and use the Station operator's authenticated CLI
+On a personal Station, use the Station operator's authenticated CLI
 profile. Export names the records to include. List each selection as a
 comma-separated set of slugs or Skill names.
 
@@ -2905,10 +2900,11 @@ station knowledge docs delete <project> <docId> [--namespace=<id>] [--api-base=<
 station knowledge docs clear <project> [--namespace=<id>] [--api-base=<url>]
 ```
 
-With Scoped recall enabled, [snapshot](../guides/knowledge.md#copy-one-item-from-another-system)
+[snapshot](../guides/knowledge.md#copy-one-item-from-another-system)
 saves a local text copy using the CLI machine’s credentials. It never
-registers the folder or synchronizes subsequent access changes. The
-Station target supplies the preview setting. The output path is local
+registers the folder or synchronizes subsequent access changes. A Station
+target from before December 21, 2026 must have its Scoped recall preview on.
+The output path is local
 even when the target is remote.
 
 ### `auth`

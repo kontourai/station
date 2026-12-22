@@ -4,8 +4,7 @@
  * does (#5995): the registry install takes the preview's pick or the engine
  * Station's default Agent uses; an update gives that default to an Agent it
  * adds, and leaves Agents that were already installed, and any recorded
- * choice (#5996), as they were. Behind the `plugin-agent-engine-choice`
- * Feature Preview.
+ * choice (#5996), as they were.
  *
  * Real pieces: the preview, registry install and update routes as the
  * runtime composes them, the real install transaction, a real Git pull for
@@ -24,7 +23,6 @@ import {
   clearAll,
   registerPluginRegistryProvider,
 } from '../../../providers/registries/registry.js';
-import type { FeaturePreviewSelector } from '../../../services/feature-previews/feature-preview-registry.js';
 import { PluginVisibilityService } from '../../../services/plugins/plugin-visibility-service.js';
 import { createPluginRoutes } from '../plugins.js';
 import { createRegistryRoutes } from '../registry.js';
@@ -81,19 +79,14 @@ function harness() {
   mkdirSync(join(home, 'plugins'), { recursive: true });
   mkdirSync(join(home, 'agents'), { recursive: true });
   const source = join(home, 'source-demo');
-  const state = { previewOn: true };
+  // `null`: no engine is set up, so an install leaves the Agent on
+  // Station's own engine and records no choice.
+  const state: { defaultConnectionId: string | null } = {
+    defaultConnectionId: 'claude',
+  };
   const agentEngineChoice = {
-    preview: {
-      select: ({
-        enabled,
-        disabled,
-      }: {
-        enabled: () => unknown;
-        disabled: () => unknown;
-      }) => (state.previewOn ? enabled() : disabled()),
-    } as unknown as FeaturePreviewSelector,
     describe: async () => ({
-      defaultConnectionId: 'claude' as never,
+      defaultConnectionId: state.defaultConnectionId as never,
       connectionIds: ['claude', 'codex'],
     }),
   };
@@ -238,39 +231,20 @@ test('a registry install keeps an engine choice already recorded for the Agent',
   expect(await h.engineOf('drops')).toBe('codex');
 });
 
-test('with the preview off, a registry install chooses nothing', async () => {
-  const h = harness();
-  h.state.previewOn = false;
-  h.listInRegistry(['drops']);
-  expect(
-    (await h.registryInstall({ agentEngines: { drops: 'codex' } })).status,
-  ).toBe(200);
-  expect(await h.engineOf('drops')).toBeUndefined();
-});
-
 test('an update gives an Agent it adds the default engine and leaves installed Agents and recorded choices alone', async () => {
   const h = harness();
-  // Installed before the preview was on: neither Agent has a choice.
-  h.state.previewOn = false;
+  // Installed while no engine was set up: neither Agent has a choice.
+  h.state.defaultConnectionId = null;
   await h.installFromGit(['kept', 'chosen']);
   // The person picked Codex for `chosen` under Agents.
   writePluginAgentEngineOverride(h.home, 'chosen', 'demo', {
     execution: { agentConnectionId: 'codex' as never },
   });
-  h.state.previewOn = true;
+  h.state.defaultConnectionId = 'claude';
   const updated = await h.update(['kept', 'chosen', 'added']);
   expect(updated.status, JSON.stringify(updated.body)).toBe(200);
   expect(await h.engineOf('added')).toBe('claude');
   expect(await h.engineOf('chosen')).toBe('codex');
   // Already installed without a choice: the update does not move it.
   expect(await h.engineOf('kept')).toBeUndefined();
-});
-
-test('with the preview off, an update chooses nothing for an Agent it adds', async () => {
-  const h = harness();
-  h.state.previewOn = false;
-  await h.installFromGit(['kept']);
-  const updated = await h.update(['kept', 'added']);
-  expect(updated.status, JSON.stringify(updated.body)).toBe(200);
-  expect(await h.engineOf('added')).toBeUndefined();
 });

@@ -358,7 +358,7 @@
           "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
         }
       },
-      "description": "Operator-configured list of fallback Model Connection IDs for each primary connection. Station tries them in order when the Provider failover preview is enabled."
+      "description": "Operator-configured list of fallback Model Connection IDs for each primary connection. Station tries them in order after an explicit availability refusal on a personal Station."
     },
     "defaultLLMProvider": {
       "type": "string",
@@ -455,6 +455,16 @@
       "type": "boolean",
       "default": false,
       "description": "Invited people with Station accounts can create an account, sign in and recover with a passkey. Default off. Replaced the member-passkeys Feature Preview."
+    },
+    "pluginToolGateway": {
+      "type": "boolean",
+      "default": false,
+      "description": "Codex, OpenCode, Claude and compatible ACP engines can call an installed Agent's plugin tools approved for unattended use. Default off. Replaced the plugin-tool-gateway Feature Preview."
+    },
+    "storageSizeSamples": {
+      "type": "boolean",
+      "default": false,
+      "description": "Record database sizes once a day for the storage report's growth figures. Default off. Replaced the storage-report Feature Preview's daily sampler."
     },
     "mcpUiHost": {
       "type": "boolean",

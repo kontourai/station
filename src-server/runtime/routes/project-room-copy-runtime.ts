@@ -19,7 +19,6 @@ interface Access {
   operator(request: Request): boolean;
   personal(request: Request): boolean;
   currentDevice(): boolean;
-  generation(): number;
 }
 
 // A paired copy has no vote in local writes. In particular, a slow or sleeping
@@ -65,12 +64,10 @@ export function createRoomCopyRuntime(
     closed = false,
     failed = false;
   function guard() {
-    const generation = access.generation();
     return () => {
       if (
         closed ||
         !access.enabled() ||
-        access.generation() !== generation ||
         (!source && !access.currentDevice()) ||
         storage.getProject(slug).id !== localProjectId ||
         parseProjectPortableIdentity(manifests.readRecord(slug)).id !==

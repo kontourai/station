@@ -260,6 +260,7 @@ import {
   liftRetiredPreviewChoices,
   RETIRED_PREVIEW_SETTINGS,
   retiredPreviewSetting,
+  settleRetiredFailoverChoice,
   settleRetiredLanListenerChoice,
   settleRetiredPreviewChoice,
 } from '../../services/feature-previews/retired-preview-choices.js';
@@ -1485,12 +1486,29 @@ export class StationRuntime {
   /** archive#1398 — see {@link StationRuntime.fleetProbes}. */
   private fleetProbeService: FleetProbeService | undefined;
   private readonly featurePreviews: FeaturePreviewRegistry;
-  private pluginGatewayPreview?: FeaturePreviewSelector;
+  /** Set only on a personal Station without Station accounts. */
+  private servesPluginToolGateway = false;
+  private pluginGatewaySeen = { value: false, epoch: 0 };
+  /** The `pluginToolGateway` setting (was a Feature Preview), read now. */
   private readonly pluginGatewayEnabled = () =>
-    this.pluginGatewayPreview?.select({
-      enabled: () => true,
-      disabled: () => false,
-    }) === true;
+    this.servesPluginToolGateway &&
+    retiredPreviewSetting(
+      () => this.configLoader.readAppConfigSync(),
+      'pluginToolGateway',
+    )();
+  /**
+   * Advances whenever a read finds the setting changed, so a gateway
+   * resolved before a change is retired even if the setting is back on.
+   */
+  private pluginGatewayEpoch(): number {
+    const value = this.pluginGatewayEnabled();
+    if (value !== this.pluginGatewaySeen.value)
+      this.pluginGatewaySeen = {
+        value,
+        epoch: this.pluginGatewaySeen.epoch + 1,
+      };
+    return this.pluginGatewaySeen.epoch;
+  }
   private readonly pluginGatewaySource = async (slug: string, id: string) => {
     if (
       !this.pluginGatewayEnabled() ||
@@ -1504,7 +1522,7 @@ export class StationRuntime {
       );
     const owner = marker();
     if (!owner?.generation) return undefined;
-    const preview = this.featurePreviews.generation('plugin-tool-gateway');
+    const preview = this.pluginGatewayEpoch();
     const origin = (await this.configLoader.listIntegrations()).find(
       (t) => t.id === id,
     )?.origin;
@@ -1522,7 +1540,7 @@ export class StationRuntime {
       !contributed ||
       definition.id !== id ||
       marker()?.generation !== owner.generation ||
-      this.featurePreviews.generation('plugin-tool-gateway') !== preview ||
+      this.pluginGatewayEpoch() !== preview ||
       !this.pluginGatewayEnabled()
     )
       return undefined;
@@ -1557,14 +1575,10 @@ export class StationRuntime {
   private reviewedTariffConfiguration:
     | ReviewedTariffConfigurationService
     | undefined;
-  private reviewedTariffsPreview: FeaturePreviewSelector | undefined;
-  private readonly reviewedTariffsEnabled = () =>
-    this.reviewedTariffsPreview?.select({
-      enabled: () => true,
-      disabled: () => false,
-    }) ?? false;
+  /** Personal Stations serve reviewed tariff sources; hosted ones do not. */
+  private reviewedTariffsServed = false;
   private readonly getReviewedTariffConfiguration = () => {
-    if (!this.reviewedTariffsEnabled()) return undefined;
+    if (!this.reviewedTariffsServed) return undefined;
     try {
       return (this.reviewedTariffConfiguration ??=
         new ReviewedTariffConfigurationService(
@@ -1575,12 +1589,9 @@ export class StationRuntime {
     }
   };
   /** Bound during composition, then selected at the fleet-routing branch. */
-  private providerFailoverPreview?: FeaturePreviewSelector;
-  private readonly providerFailoverEnabled = () =>
-    this.providerFailoverPreview?.select({
-      enabled: () => true,
-      disabled: () => false,
-    }) === true;
+  /** Personal Stations serve provider failover; hosted ones do not. */
+  private servesProviderFailover = false;
+  private readonly providerFailoverEnabled = () => this.servesProviderFailover;
   /** Chat images from the host (`AppConfig.chatHostImages`), graduated. */
   private chatHostImages!: ChatHostImagesSetting;
   /** #4303: the `memberPasskeys` setting, read on every passkey request. */
@@ -2307,12 +2318,19 @@ export class StationRuntime {
         projectHomeDir,
         this.logger,
       );
-      this.featurePreviews.bind({
-        id: 'usage-status-capsule',
-        label: 'Usage status in the header',
-        description:
-          'See reported subscription limits and reset times from the header. Station refreshes the readings while the app is open.',
-      });
+      // Database storage report graduated on 2026-12-21; its daily sampler
+      // became the default-off `storageSizeSamples` setting. December
+      // clients show the Diagnostics report only while this entry reads as
+      // on, and Settings shows the sampler setting only beside it. Hosted
+      // Stations offer no storage report.
+      if (!isHostedTenantExecutionRequired())
+        this.featurePreviews.keepGraduated({
+          id: 'storage-report',
+          label: 'Database storage report',
+          description:
+            'Now part of Settings → Diagnostics. Daily size samples are a setting in Host options. This switch can no longer be changed.',
+          enabled: () => true,
+        });
       this.featurePreviews.bind({
         id: 'settings-overview',
         label: 'Settings overview',
@@ -2331,12 +2349,16 @@ export class StationRuntime {
           !this.localAccountConfiguration &&
           !this.authenticationConfiguration
         ) {
-          this.pluginGatewayPreview = this.featurePreviews.bind({
-            id: 'plugin-tool-gateway',
-            label: 'Plugin tools for external engines',
-            description:
-              'Let external engines call installed plugin tools approved for unattended use through Station. Calls can run plugin code or contact outside services.',
-          });
+          this.servesPluginToolGateway = true;
+          keepRetiredPreviewSetting(
+            this.featurePreviews,
+            {
+              id: 'plugin-tool-gateway',
+              label: 'Plugin tools for external engines',
+              settingsPlace: 'Agent runs',
+            },
+            this.pluginGatewayEnabled,
+          );
         }
         this.localV1GatewayEnabled = retiredPreviewSetting(
           () => this.configLoader.readAppConfigSync(),
@@ -2404,24 +2426,14 @@ export class StationRuntime {
         this.hostReachability = true;
         this.personalLanListeners = true;
         this.composePinnedLocalHost();
-        this.reviewedTariffsPreview = this.featurePreviews.bind({
-          id: 'reviewed-usage-tariffs',
-          label: 'Reviewed tariff sources',
-          description:
-            'Review exact published price observations separately from engine costs and account billing.',
-        });
+        this.reviewedTariffsServed = true;
       }
       this.composeFleetConsumerProbesSetting();
       if (
         !isHostedTenantExecutionRequired() &&
         !loadHostedTenantRegistryFromEnvironment()
       ) {
-        this.providerFailoverPreview = this.featurePreviews.bind({
-          id: 'provider-failover',
-          label: 'Provider failover',
-          description:
-            'Try another Model Connection after an explicit availability refusal. The next connection receives the request and may incur charges.',
-        });
+        this.servesProviderFailover = true;
       }
       this.composeChatHostImagesSetting();
       this.composeMemberPasskeysSetting();
@@ -2491,12 +2503,6 @@ export class StationRuntime {
         journal:
           this.orchestrationEventStore.createPackageMcpAdmissionJournal(),
         recovery: this.pluginBrowserRecovery,
-        preview: this.featurePreviews.bind({
-          id: 'plugin-operational-contributions',
-          label: 'Plugin operational contributions',
-          description:
-            'Discover consented Automation triggers and Orbit agent templates, and enable consented Chat-App transports supplied by this host.',
-        }),
       });
       this.chatApps = this.pluginOperationalContributions.createChatAppCore(
         options.chatChannelAdapters,
@@ -5513,6 +5519,18 @@ export class StationRuntime {
                 ),
             );
             await this.liftRetiredPreviewSettings(projectHomeDir);
+            // Provider failover graduated on 2026-12-21. Its preview being
+            // off kept saved fallbacks unused, so they are cleared once.
+            if (this.servesProviderFailover)
+              await settleRetiredFailoverChoice(
+                projectHomeDir,
+                this.configLoader,
+              ).catch((error: unknown) => {
+                this.logger.warn(
+                  'Could not settle the provider failover preview choice.',
+                  { error },
+                );
+              });
           },
           startHealthChecks: () => this.startHealthChecks(),
           // archive#208: assign appConfig/framework/modelCatalog as soon as they're
@@ -6549,7 +6567,7 @@ export class StationRuntime {
       projectWorkingConfiguration: this.projectWorkingConfiguration,
       learningReview: this.learningReview,
       getReviewedTariffConfiguration: this.getReviewedTariffConfiguration,
-      reviewedTariffsEnabled: this.reviewedTariffsEnabled,
+      reviewedTariffsServed: () => this.reviewedTariffsServed,
       mediaTools: localMedia.mediaTools,
       walkthroughImportDependencies: {
         resolver: localMedia.mediaTools,

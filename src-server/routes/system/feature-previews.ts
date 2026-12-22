@@ -253,6 +253,54 @@ const PERSONAL_HOST_GRADUATED_PREVIEWS = [
   },
 ].map((entry) => ({ ...entry, enabled: true, graduated: true }) as const);
 
+/** Graduated on 2026-12-21 (eng-2 lane); merged into one catalog below. */
+const RETIRED_PREVIEWS_ENG2 = [
+  {
+    id: 'permissions-preview',
+    label: 'Preview approval modes',
+    description:
+      'Now part of Settings → Permissions and safety. This switch can no longer be changed.',
+  },
+  {
+    id: 'usage-views',
+    label: 'Usage views',
+    description:
+      'Now part of Monitoring → Usage. This switch can no longer be changed.',
+  },
+  {
+    id: 'usage-by-agent',
+    label: 'Usage by agent',
+    description:
+      'Now part of Monitoring → Usage. This switch can no longer be changed.',
+  },
+  {
+    id: 'usage-status-capsule',
+    label: 'Usage status in the header',
+    description:
+      'Now part of the header. This switch can no longer be changed.',
+  },
+  {
+    id: 'session-goals',
+    label: 'Session goals',
+    description:
+      'Now part of Chat settings. This switch can no longer be changed.',
+  },
+  // Clients read these as "this host serves it": Knowledge sources and
+  // `station knowledge snapshot` for scoped recall, the Station menu, Fleet
+  // page and Project task placement for Station Fleet.
+  {
+    id: 'scoped-recall',
+    label: 'Scoped recall',
+    description: 'Now part of Knowledge. This switch can no longer be changed.',
+  },
+  {
+    id: 'station-fleet-dashboard',
+    label: 'Station Fleet',
+    description:
+      'Now part of the Station menu. This switch can no longer be changed.',
+  },
+].map((entry) => ({ ...entry, enabled: true, graduated: true as const }));
+
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */
 export function createFeaturePreviewRoutes(
   previews: FeaturePreviewRegistry,
@@ -333,6 +381,7 @@ export function createFeaturePreviewRoutes(
     ...RETIRED_PREVIEWS,
     ...GRADUATED_PREVIEWS,
     ...(personalHost ? PERSONAL_HOST_GRADUATED_PREVIEWS : []),
+    ...RETIRED_PREVIEWS_ENG2,
     ...(hostSettings
       ? [
           {
@@ -340,6 +389,16 @@ export function createFeaturePreviewRoutes(
             label: 'Workload budget settings',
             description:
               'Now part of Host options. This switch can no longer be changed.',
+            enabled: true,
+            graduated: true,
+          },
+          // Graduated 2026-12-21. Clients show private memory controls only
+          // while this entry reads as on; hosted Stations do not offer it.
+          {
+            id: 'private-memory',
+            label: 'Private memory',
+            description:
+              'Now part of Your knowledge and chat start options. This switch can no longer be changed.',
             enabled: true,
             graduated: true,
           },
@@ -360,11 +419,6 @@ export function createFeaturePreviewRoutes(
         ]
       : []),
   ];
-  previews.bind({
-    id: 'permissions-preview',
-    label: 'Preview approval modes',
-    description: 'See which saved approval mode a new chat would start with.',
-  });
 
   // The desktop app's admission check, at the path desktop apps released
   // while this was the `desktop-nearby` preview still call. It now reads the

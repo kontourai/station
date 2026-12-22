@@ -82,6 +82,7 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'dynamicRoutePublications',
     'localV1Gateway',
     'memberPasskeys',
+    'storageSizeSamples',
   ],
   // Where this Station gets agents, skills, plugins and layouts.
   sources: [
@@ -130,6 +131,7 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'durableStationAgent',
     'peerDelegationRecovery',
     'fleetConsumerProbes',
+    'pluginToolGateway',
   ],
   // The Station default this device's chat-font-size slider falls back to.
   chat: ['defaultChatFontSize', 'titleModel'],
@@ -154,6 +156,8 @@ export const RETIRED_PREVIEW_SETTINGS = {
   dynamicRoutePublications: 'dynamic-route-publications',
   localV1Gateway: 'local-v1-gateway',
   memberPasskeys: 'member-passkeys',
+  pluginToolGateway: 'plugin-tool-gateway',
+  storageSizeSamples: 'storage-report',
 } as const satisfies Partial<Record<keyof AppConfig, string>>;
 
 /** A section's keys, without a retired-preview setting this host does not serve. */

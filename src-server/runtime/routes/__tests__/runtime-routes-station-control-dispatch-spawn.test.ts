@@ -761,8 +761,6 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     );
     closers.push(() => result.projectRoomRuntime.close());
     await result.kitLifecycleReady;
-    if (options.privateMemories && !options.hosted)
-      await featurePreviews.setEnabled('private-memory', true);
     let resolvePort!: (port: number) => void;
     const listening = new Promise<number>((resolve) => {
       resolvePort = resolve;
@@ -1034,14 +1032,11 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
   test('a hosted composer dispatch cannot deliver the verified owner’s private root', async () => {
     const login = 'owner@example.test';
     const ownerId = `human:tailscale-serve:${login}`;
-    const { base, adapter, featurePreviews, eventStore } = await setup({
+    const { base, adapter, eventStore } = await setup({
       privateMemories: [privateNote(ownerId)],
       memoryOwner: ownerId,
       hosted: true,
     });
-    expect(
-      featurePreviews.list().some(({ id }) => id === 'private-memory'),
-    ).toBe(false);
     const request = DISPATCH['POST /chat']();
     const response = await post(
       base,
@@ -1096,7 +1091,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
         };
       },
     };
-    const { base, eventStore, featurePreviews } = await setup({
+    const { base, eventStore } = await setup({
       runtimeAgent,
       privateMemories: [
         claim({
@@ -1211,9 +1206,6 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       expect(result.status, body).toBe(200);
       expect(observed.has(label), body).toBe(true);
     };
-    await featurePreviews.setEnabled('private-memory', false);
-    await chat('pitfall-owner', 'preview-off');
-    await featurePreviews.setEnabled('private-memory', true);
     await chat('pitfall-owner', 'first-match');
     await chat('pitfall-owner', 'repeat');
     await chat('pitfall-stranger', 'other-owner');
@@ -1231,7 +1223,6 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       );
     }
     expect(Object.fromEntries(observed)).toEqual({
-      'preview-off': false,
       'first-match': true,
       repeat: false,
       'other-owner': false,

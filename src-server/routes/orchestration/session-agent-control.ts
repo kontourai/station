@@ -98,10 +98,7 @@ import {
   resolveActorPrincipal,
   resolveDispatchActor,
 } from './orchestration.js';
-import {
-  refuseNonPersonRequest,
-  sessionPersonReadsDisabled,
-} from './session-project-activity.js';
+import { refuseNonPersonRequest } from './session-project-activity.js';
 
 /** The longest JSON a send can be: every character escaped to six bytes. */
 const SEND_BODY_MAX_BYTES = CHAT_INPUT_MAX_CHARS * 6 + 4096;
@@ -1266,9 +1263,6 @@ export interface SessionPersonWaitDeps
   waiter: SessionTurnWaiter;
   /** The person's Project rule: whether `userId` may see this Session. */
   personSeesSession(userId: string, sessionId: string): boolean;
-  preview: {
-    select<T>(branches: { enabled: () => T; disabled: () => T }): T;
-  };
 }
 
 /**
@@ -1277,34 +1271,29 @@ export interface SessionPersonWaitDeps
  * leaf), holds the Session to the person's owner read and their Project
  * `view` rule, and reports a turn a Station restart cut off as
  * `interruptedTurn` (ending a `turn-settled` wait) so it never reads as
- * settled or as a silent idle. Gated by the `session-cli-reads` preview.
+ * settled or as a silent idle.
  */
 export function createSessionPersonWaitRoutes(deps: SessionPersonWaitDeps) {
   const app = new Hono();
   app.get('/:sessionId/wait', async (c) => {
     const refused = refuseNonPersonRequest(c);
     if (refused) return refused;
-    return deps.preview.select({
-      disabled: async () => sessionPersonReadsDisabled(c),
-      enabled: async () => {
-        const userId = resolveActorPrincipal(deps, c).userId;
-        return answerWait(c, {
-          waiter: deps.waiter,
-          readAuthority: sessionReadAuthorityFromRequest(
-            userId,
-            getTenantRequestContext(c.req.raw),
-            deps.hostedTenantRegistry,
-          ),
-          orchestrationService: deps.orchestrationService,
-          eventStore: deps.eventStore,
-          // A person's waits share one slot count, apart from any Session's.
-          waiterKey: `person:${userId}`,
-          capacityMessage:
-            'You already have the most Session waits Station allows at once. Let one finish, then wait again.',
-          admits: (sessionId) => deps.personSeesSession(userId, sessionId),
-          reportInterrupted: true,
-        });
-      },
+    const userId = resolveActorPrincipal(deps, c).userId;
+    return answerWait(c, {
+      waiter: deps.waiter,
+      readAuthority: sessionReadAuthorityFromRequest(
+        userId,
+        getTenantRequestContext(c.req.raw),
+        deps.hostedTenantRegistry,
+      ),
+      orchestrationService: deps.orchestrationService,
+      eventStore: deps.eventStore,
+      // A person's waits share one slot count, apart from any Session's.
+      waiterKey: `person:${userId}`,
+      capacityMessage:
+        'You already have the most Session waits Station allows at once. Let one finish, then wait again.',
+      admits: (sessionId) => deps.personSeesSession(userId, sessionId),
+      reportInterrupted: true,
     });
   });
   return app;

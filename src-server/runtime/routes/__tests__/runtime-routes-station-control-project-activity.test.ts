@@ -138,9 +138,6 @@ const PROJECT_1_SESSIONS = [
 
 const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 
-/** Whether the `session-cli-reads` Feature Preview is on (read per request). */
-let personReadsPreviewOn = true;
-
 describe('station-control Project activity, digest and read anchor (#3413)', () => {
   const closers: Array<() => Promise<void> | void> = [];
 
@@ -148,7 +145,6 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
     vi.restoreAllMocks();
     __resetStationControlMcpTokensForTests();
     __resetStationControlStdioEntryForTests();
-    personReadsPreviewOn = true;
     delete process.env.STATION_API_BASE;
     for (const close of closers.splice(0)) await close();
   });
@@ -590,7 +586,7 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         keepGraduated: () => {},
         bind: () => ({
           select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
-            personReadsPreviewOn ? branches.enabled() : branches.disabled(),
+            branches.enabled(),
         }),
       },
       orchestrationEventStore: store,
@@ -2803,20 +2799,6 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       // The control: the scope really is unreadable, not merely global.
       expect(ids(agent.body)).toContain('a-global');
       expect(ids(agent.body)).not.toContain('a-gone');
-    });
-
-    test('off, the preview refuses both leaves with its typed answer', async () => {
-      const { personRequest } = await setup();
-      personReadsPreviewOn = false;
-      for (const path of [`${PERSON}/activity`, `${PERSON}/a-peer/digest`]) {
-        const refused = await personRequest(path);
-        expect([path, refused.status, refused.body.code]).toEqual([
-          path,
-          404,
-          'feature_preview_disabled',
-        ]);
-        expect(refused.body.previewId).toBe('session-cli-reads');
-      }
     });
   });
   describe('the milestone feed (#5868)', () => {
