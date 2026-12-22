@@ -1,0 +1,267 @@
+{
+  "revision": "7ac2e19cb71031ade89acf1beac8efeecb3b4586",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Removed the settings-overview, notification-inbox, paired-station-chats and side-chats rows; Overview and the preview filters are described as ordinary behavior, paired chat details moved to Getting started, and the fleet outcome sentence names the Inbox. Checked against SettingsView, FeaturePreviewsSection and the catalog route.","inputs":["docs/user/settings.md","src-server/routes/system/feature-previews.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/feature-previews/__tests__/feature-preview-registry.test.ts","src-server/services/feature-previews/feature-preview-registry.ts","src-ui/src/views/settings/FeaturePreviewsSection.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Inbox section rewritten for the graduated inbox (Needs attention, All, Filters with Project, Group by Project, Snoozed below the list, Mark all done); side chats and paired chats lose their preview wording, with relay limits and credits kept. Checked against NotificationInbox, NotificationsPage, ChatDock and the peer chat routes.","inputs":["docs/user/getting-started.md","src-server/routes/chat/conversations.ts","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/notifications/PersonMentionsSection.tsx","src-ui/src/pages/NotificationInbox.tsx","src-ui/src/pages/NotificationsPage.tsx","tests/notifications-attention.spec.ts"]},
+
+    {"path":"docs/user/appearance.md","note":"Alert spring and checkmark ring no longer need a preview; checked against NotificationContainer.","inputs":["docs/user/appearance.md","src-ui/src/__tests__/AppearancePage.test.tsx","src-ui/src/hooks/useAppearanceStudioEnabled.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Patch sharing needs Parallel worktree changes on a personal Station; checked against the handoff route's patch preview and served flag.","inputs":["docs/user/workspace-checkpoints.md"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Overview is the default and an unknown view opens it; checked against SettingsView and the completeness test.","inputs":["docs/reference/settings-deep-links.md"]},
+
+    {"path":"docs/reference/api.md","note":"Side chat marker accepted on a person's own request, older hosts refuse while their preview is off; peer tunnel and handoff are personal-host only and hosted answers 404. Checked against conversations.ts and peer-chat-routes.ts.","inputs":["docs/reference/api.md","src-server/capabilities/__tests__/consumed-capability-flags.test.ts","src-server/routes/chat/conversations.ts","src-server/routes/environments/__tests__/peer-conversation-handoff.routes.test.ts","src-server/routes/environments/peer-chat-routes.ts","src-server/runtime/__tests__/peer-chat-tunnel-boundary.test.ts","src-server/runtime/bootstrap/station-runtime.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Side chat relation and marker described without a preview; paired chats described as personal-host. Checked against the SDK client and the routes.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/conversations.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Side chat recording described without a preview; read_conversation still names the parent without the marker. Checked against conversations.ts.","inputs":["docs/reference/session-api.md","docs/guides/self-configuring-agent.md","src-server/routes/orchestration/__tests__/conversation-fork.qualification.test.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Side chat marker paragraph no longer describes gateSideChatMarker; the read-marker version source still asks for no side chats. Checked against conversations.ts and the read-marker test.","inputs":["docs/architecture/modules/orchestration.md","src-server/routes/orchestration/__tests__/conversation-import.qualification.test.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Side chat menu placement follows chat-workspace only; paired chats described as graduated and personal-host, with the catalog entry clients read. Checked against ChatDock and the feature preview route.","inputs":["docs/design/chat-composer.md","packages/contracts/src/orchestration.ts","src-server/routes/environments/__tests__/peer-chat-routes.test.ts","src-server/routes/environments/peer-chat-routes.ts","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockContentArea.tsx","src-ui/src/components/chat/ConversationHistory.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Paired chats are personal-only and graduated; clients stop non-host operations where the entry is absent or off. Checked against StationConnectionsContext and the catalog route.","inputs":["docs/design/station-connection.md","src-server/routes/environments/peer-chat-routes.ts","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Peer task transcript depends on paired chats being served rather than a preview. Checked against the catalog route.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Overview is the default and opens the Overview; alert celebration no longer needs a preview. Checked against SettingsView and NotificationContainer.","inputs":["docs/design/settings-architecture.md","docs/reference/settings-deep-links.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"The toast plan applies without a preview. Checked against NotificationContainer and toast-plan.ts.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/NotificationContainer.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Alert motion follows the Motion choice without a preview. Checked against NotificationContainer.","inputs":["docs/design/motion.md"]},
+
+    {"path":"docs/glossary.md","note":"Side chat entry drops the preview clause. Checked against conversations.ts.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Following a room needs a direct sign-in from a personal source Station; no preview to enable. Checked against the catalog route's personal-only entry.","inputs":["docs/guides/home-transfer-controller.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Paired chat availability described as personal Station versus hosted. Checked against peer-chat-routes.ts and runtime composition.","inputs":["docs/guides/machine-relationships.md","src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Undo swipe minimizes without a preview. Checked against NotificationContainer.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Peer results are read-only on a hosted Station. Checked against the catalog route.","inputs":["docs/guides/self-configuring-agent.md","packages/contracts/src/orchestration.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Expressive alert feedback no longer needs a preview. Checked against NotificationContainer.","inputs":["docs/guides/theming.md"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Chat-3 retirements removed only the settings-overview bind from this file. Searched this document for that preview id and for the bind; its claims do not describe it and still hold.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Side chats graduated: the dock no longer reads the side-chats preview, so the side chat menu row, the back link, History nesting and the marked-fork request no longer depend on it. Searched this document for the side-chats preview and side chat behavior; its claims do not depend on the removed flag.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Side chats graduated: the dock no longer reads the side-chats preview, so the side chat menu row, the back link, History nesting and the marked-fork request no longer depend on it. Searched this document for the side-chats preview and side chat behavior; its claims do not depend on the removed flag.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Side chats graduated: the dock no longer reads the side-chats preview, so the side chat menu row, the back link, History nesting and the marked-fork request no longer depend on it. Searched this document for the side-chats preview and side chat behavior; its claims do not depend on the removed flag.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Side chats graduated: the dock no longer reads the side-chats preview, so the side chat menu row, the back link, History nesting and the marked-fork request no longer depend on it. Searched this document for the side-chats preview and side chat behavior; its claims do not depend on the removed flag.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Side chats graduated: the dock no longer reads the side-chats preview, so the side chat menu row, the back link, History nesting and the marked-fork request no longer depend on it. Searched this document for the side-chats preview and side chat behavior; its claims do not depend on the removed flag.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Side chats graduated: the dock no longer reads the side-chats preview, so the side chat menu row, the back link, History nesting and the marked-fork request no longer depend on it. Searched this document for the side-chats preview and side chat behavior; its claims do not depend on the removed flag.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Side chats graduated: the dock no longer reads the side-chats preview, so the side chat menu row, the back link, History nesting and the marked-fork request no longer depend on it. Searched this document for the side-chats preview and side chat behavior; its claims do not depend on the removed flag.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Side chats graduated: the dock no longer reads the side-chats preview, so the side chat menu row, the back link, History nesting and the marked-fork request no longer depend on it. Searched this document for the side-chats preview and side chat behavior; its claims do not depend on the removed flag.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Side chats graduated: the dock no longer reads the side-chats preview, so the side chat menu row, the back link, History nesting and the marked-fork request no longer depend on it. Searched this document for the side-chats preview and side chat behavior; its claims do not depend on the removed flag.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Side chats graduated: the dock no longer reads the side-chats preview, so the side chat menu row, the back link, History nesting and the marked-fork request no longer depend on it. Searched this document for the side-chats preview and side chat behavior; its claims do not depend on the removed flag.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Side chats graduated: the dock no longer reads the side-chats preview, so the side chat menu row, the back link, History nesting and the marked-fork request no longer depend on it. Searched this document for the side-chats preview and side chat behavior; its claims do not depend on the removed flag.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Side chats graduated: the dock no longer reads the side-chats preview, so the side chat menu row, the back link, History nesting and the marked-fork request no longer depend on it. Searched this document for the side-chats preview and side chat behavior; its claims do not depend on the removed flag.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"The registry no longer remembers notification-inbox as a UI-only consumer; it is a graduated catalog entry in the feature preview route instead. Searched this document for notification-inbox; nothing it says depends on that consumer.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The registry no longer remembers notification-inbox as a UI-only consumer; it is a graduated catalog entry in the feature preview route instead. Searched this document for notification-inbox; nothing it says depends on that consumer.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The registry no longer remembers notification-inbox as a UI-only consumer; it is a graduated catalog entry in the feature preview route instead. Searched this document for notification-inbox; nothing it says depends on that consumer.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"The registry no longer remembers notification-inbox as a UI-only consumer; it is a graduated catalog entry in the feature preview route instead. Searched this document for notification-inbox; nothing it says depends on that consumer.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The registry no longer remembers notification-inbox as a UI-only consumer; it is a graduated catalog entry in the feature preview route instead. Searched this document for notification-inbox; nothing it says depends on that consumer.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The registry no longer remembers notification-inbox as a UI-only consumer; it is a graduated catalog entry in the feature preview route instead. Searched this document for notification-inbox; nothing it says depends on that consumer.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Paired Station chats graduated: the peer chat, tunnel and handoff routes take a plain served flag (personal Stations only) in place of the preview selector and its generation fence; a Station that does not serve them refuses 404 before any peer read. Owner, current-principal, agent-origin and credential checks are unchanged. Checked this document's claims about these routes against that.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Paired Station chats graduated: the peer chat, tunnel and handoff routes take a plain served flag (personal Stations only) in place of the preview selector and its generation fence; a Station that does not serve them refuses 404 before any peer read. Owner, current-principal, agent-origin and credential checks are unchanged. Checked this document's claims about these routes against that.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Paired Station chats graduated: the peer chat, tunnel and handoff routes take a plain served flag (personal Stations only) in place of the preview selector and its generation fence; a Station that does not serve them refuses 404 before any peer read. Owner, current-principal, agent-origin and credential checks are unchanged. Checked this document's claims about these routes against that.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Paired Station chats graduated: the peer chat, tunnel and handoff routes take a plain served flag (personal Stations only) in place of the preview selector and its generation fence; a Station that does not serve them refuses 404 before any peer read. Owner, current-principal, agent-origin and credential checks are unchanged. Checked this document's claims about these routes against that.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Paired Station chats graduated: the peer chat, tunnel and handoff routes take a plain served flag (personal Stations only) in place of the preview selector and its generation fence; a Station that does not serve them refuses 404 before any peer read. Owner, current-principal, agent-origin and credential checks are unchanged. Checked this document's claims about these routes against that.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Paired Station chats graduated: the peer chat, tunnel and handoff routes take a plain served flag (personal Stations only) in place of the preview selector and its generation fence; a Station that does not serve them refuses 404 before any peer read. Owner, current-principal, agent-origin and credential checks are unchanged. Checked this document's claims about these routes against that.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Settings overview graduated: Settings opens to Overview by default, an unknown view opens it, and the navigation always lists Overview first. Checked this document's Settings claims against that; none describes the old General default except where it was edited.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Settings overview graduated: Settings opens to Overview by default, an unknown view opens it, and the navigation always lists Overview first. Checked this document's Settings claims against that; none describes the old General default except where it was edited.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Settings overview graduated: Settings opens to Overview by default, an unknown view opens it, and the navigation always lists Overview first. Checked this document's Settings claims against that; none describes the old General default except where it was edited.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Settings overview graduated: Settings opens to Overview by default, an unknown view opens it, and the navigation always lists Overview first. Checked this document's Settings claims against that; none describes the old General default except where it was edited.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Settings overview graduated: Settings opens to Overview by default, an unknown view opens it, and the navigation always lists Overview first. Checked this document's Settings claims against that; none describes the old General default except where it was edited.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Settings overview graduated: Settings opens to Overview by default, an unknown view opens it, and the navigation always lists Overview first. Checked this document's Settings claims against that; none describes the old General default except where it was edited.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Only doc comments changed: SIDE_CHATS_PREVIEW is now the retired preview's id kept for the graduated catalog entry, and the side chat marker comment describes it as always present on list and point reads. No shape or export changed.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only doc comments changed: SIDE_CHATS_PREVIEW is now the retired preview's id kept for the graduated catalog entry, and the side chat marker comment describes it as always present on list and point reads. No shape or export changed.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Only doc comments changed: SIDE_CHATS_PREVIEW is now the retired preview's id kept for the graduated catalog entry, and the side chat marker comment describes it as always present on list and point reads. No shape or export changed.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Only doc comments changed: SIDE_CHATS_PREVIEW is now the retired preview's id kept for the graduated catalog entry, and the side chat marker comment describes it as always present on list and point reads. No shape or export changed.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only doc comments changed: SIDE_CHATS_PREVIEW is now the retired preview's id kept for the graduated catalog entry, and the side chat marker comment describes it as always present on list and point reads. No shape or export changed.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The catalog lists graduated entries for settings-overview, notification-inbox and side-chats everywhere, and for paired-station-chats only where paired chats are served; none can be changed. Checked this document's catalog claims against that.","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"The catalog lists graduated entries for settings-overview, notification-inbox and side-chats everywhere, and for paired-station-chats only where paired chats are served; none can be changed. Checked this document's catalog claims against that.","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The catalog lists graduated entries for settings-overview, notification-inbox and side-chats everywhere, and for paired-station-chats only where paired chats are served; none can be changed. Checked this document's catalog claims against that.","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"examples/rich-skill-experience/README.md","note":"The catalog lists graduated entries for settings-overview, notification-inbox and side-chats everywhere, and for paired-station-chats only where paired chats are served; none can be changed. Checked this document's catalog claims against that.","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Notification inbox graduated: the Inbox page is always the list-and-detail inbox, with Snoozed listed below it and Recent app messages after; the sectioned page with All, Needs you and Snoozed tabs is gone. Checked this document's Inbox claims against that.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Notification inbox graduated: the Inbox page is always the list-and-detail inbox, with Snoozed listed below it and Recent app messages after; the sectioned page with All, Needs you and Snoozed tabs is gone. Checked this document's Inbox claims against that.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Notification inbox graduated: the Inbox page is always the list-and-detail inbox, with Snoozed listed below it and Recent app messages after; the sectioned page with All, Needs you and Snoozed tabs is gone. Checked this document's Inbox claims against that.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Notification inbox graduated: the Inbox page is always the list-and-detail inbox, with Snoozed listed below it and Recent app messages after; the sectioned page with All, Needs you and Snoozed tabs is gone. Checked this document's Inbox claims against that.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Notification inbox graduated: the Inbox page is always the list-and-detail inbox, with Snoozed listed below it and Recent app messages after; the sectioned page with All, Needs you and Snoozed tabs is gone. Checked this document's Inbox claims against that.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"The toast stack always plans alerts from the device's Show alerts choice and Station delivery preferences; the preview-gated original stack is gone. Checked this document's alert claims against that.","inputs":["src-ui/src/components/notifications/NotificationContainer.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"The toast stack always plans alerts from the device's Show alerts choice and Station delivery preferences; the preview-gated original stack is gone. Checked this document's alert claims against that.","inputs":["src-ui/src/components/notifications/NotificationContainer.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"The fork route accepts the side chat marker without a preview check (person-only, same-Project, nesting and limit checks stay), list and point reads always carry the marker, the import checkpoint is accepted only where paired chats are served, and the later route ports are one options object. Checked this document's claims against that.","inputs":["src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The fork route accepts the side chat marker without a preview check (person-only, same-Project, nesting and limit checks stay), list and point reads always carry the marker, the import checkpoint is accepted only where paired chats are served, and the later route ports are one options object. Checked this document's claims against that.","inputs":["src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Dropped the sideChatsEnabled prop; History always nests side chats. Claims checked.","inputs":["src-ui/src/components/chat-dock/ChatDockContentArea.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Dropped the sideChats prop; History always lists side chats under their parent and Clear all still counts them. Claims checked.","inputs":["src-ui/src/components/chat/ConversationHistory.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Feature previews always shows search and the Enabled only filter, with its framing line; graduated entries stay out of switches and counts. Claims checked.","inputs":["src-ui/src/views/settings/FeaturePreviewsSection.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The inbox gained the old page's Project filter, safe and debounced URL writes, Back and Forward restore, exact-link visibility, update rows in the detail and Mark all done for shown updates. Claims checked against those.","inputs":["src-ui/src/pages/NotificationInbox.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only the old page's For you section component is gone; usePersonMentions, which the inbox's Mentions view uses, is unchanged. Claims checked.","inputs":["src-ui/src/components/notifications/PersonMentionsSection.tsx"]},
+
+    {"path":"docs/user/appearance.md","note":"Dropped the unused notificationInboxEnabled result; studioEnabled is unchanged. Claims checked.","inputs":["src-ui/src/hooks/useAppearanceStudioEnabled.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Doc comment only: the side chat relation is accepted on a person's own request, and only an older host still refuses it while its preview is off. Claims checked.","inputs":["packages/sdk/src/client/conversations.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The fixture no longer passes a side chats preview; preview-off cases became graduated assertions (marker always read, admitted without a preview, ordinary title, deletion, damaged context). Claims citing it still hold.","inputs":["src-server/routes/orchestration/__tests__/conversation-fork.qualification.test.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"The fixture no longer passes a side chats preview; preview-off cases became graduated assertions (marker always read, admitted without a preview, ordinary title, deletion, damaged context). Claims citing it still hold.","inputs":["src-server/routes/orchestration/__tests__/conversation-fork.qualification.test.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The fixture no longer passes a side chats preview; preview-off cases became graduated assertions (marker always read, admitted without a preview, ordinary title, deletion, damaged context). Claims citing it still hold.","inputs":["src-server/routes/orchestration/__tests__/conversation-fork.qualification.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Side chat dock tests run with no preview switch; tests that only turned the preview off or on were removed. Claims citing it still hold.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Side chat dock tests run with no preview switch; tests that only turned the preview off or on were removed. Claims citing it still hold.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Added a public-surface test: through the real composition the handshake advertises paired chats only on a personal host, and each fenced route still refuses a request with no credential. Claims citing it still hold.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-device-pairing-wiring.test.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Added a public-surface test: through the real composition the handshake advertises paired chats only on a personal host, and each fenced route still refuses a request with no credential. Claims citing it still hold.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-device-pairing-wiring.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The tunnel fixture passes served: true; the preview-loss stream cut became a caller-leaves stream cut. Claims citing it still hold.","inputs":["src-server/runtime/__tests__/peer-chat-tunnel-boundary.test.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The tunnel fixture passes served: true; the preview-loss stream cut became a caller-leaves stream cut. Claims citing it still hold.","inputs":["src-server/runtime/__tests__/peer-chat-tunnel-boundary.test.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Added tests for the chat-3 graduated entries and the personal-only paired chats entry. Claims citing it still hold.","inputs":["src-server/routes/system/__tests__/feature-previews.routes.test.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Added tests for the chat-3 graduated entries and the personal-only paired chats entry. Claims citing it still hold.","inputs":["src-server/routes/system/__tests__/feature-previews.routes.test.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"The checkpoint gate is the pairedStationCheckpoints option; a Station without it refuses with a plain 404. Claims citing it still hold.","inputs":["src-server/routes/orchestration/__tests__/conversation-import.qualification.test.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The preview-off case became a not-served case, split from the request authority recheck. Claims citing it still hold.","inputs":["src-server/routes/environments/__tests__/peer-chat-routes.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Peer chat probes pass served: !hosted; expected personal and hosted values are unchanged. Claims citing it still hold.","inputs":["src-server/capabilities/__tests__/consumed-capability-flags.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The disabled-preview case became a not-served case. Claims citing it still hold.","inputs":["src-server/routes/environments/__tests__/peer-conversation-handoff.routes.test.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The exact-id guards open every real Settings page and compare the union with the catalog; row tests use a test-only page that mounts every section. Claims citing it still hold.","inputs":["src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]},
+
+    {"path":"docs/user/appearance.md","note":"Fixture drops notificationInboxEnabled. Claims citing it still hold.","inputs":["src-ui/src/__tests__/AppearancePage.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"notification-inbox left the offered list. Claims citing it still hold.","inputs":["src-server/services/feature-previews/__tests__/feature-preview-registry.test.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The split inbox journey no longer turns the preview on and off. Claims citing it still hold.","inputs":["tests/notifications-attention.spec.ts"]}
+  ]
+}
