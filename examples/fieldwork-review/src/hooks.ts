@@ -77,9 +77,10 @@ export function useOpenReview(
         ),
         { method: 'POST' },
       ),
-    onSuccess: async ({ review }, runId) => {
+    onSuccess: ({ review }, runId) => {
       onSuccess(runId, review.url);
-      await invalidateRuns();
+      // The review is open. A slow run list must not keep it "Opening…".
+      void invalidateRuns();
     },
   });
 }
