@@ -35,7 +35,6 @@ import { useWarningVisibility } from '../notifications/hidden-warnings';
 import {
   type ListRefresh,
   ListRefreshActions,
-  ListRefreshPull,
   ListRefreshStatus,
 } from '../refresh/ListRefresh';
 import { type UpdatingSource, useUpdating } from '../refresh/updatingSource';
@@ -192,7 +191,6 @@ export function HomeRecentWorkSection(props: HomeRecentWorkSectionProps) {
   const locale = useLocale();
   const controller = useHomeWorkController(props.lanes);
   const sectionRef = useRef<HTMLElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
   // A row whose lane changes (or whose lane empties) remounts elsewhere;
   // keep a keyboard user's focus on it. `tabIndex={-1}` is the last-resort
   // fallback target when the row itself is gone.
@@ -226,38 +224,34 @@ export function HomeRecentWorkSection(props: HomeRecentWorkSectionProps) {
           />
         )}
       </div>
-      <div ref={listRef}>
-        <ListRefreshPull surfaceRef={listRef} refresh={props.refresh}>
-          <RemoteReadFailure
-            error={props.remoteReadError}
-            succeeded={props.remoteRead?.succeeded === true}
-          />
-          <RemoteUnavailableNote
-            environments={props.remoteUnavailable}
-            answered={props.remoteRead?.answered === true}
-          />
-          <RemoteAuthenticationRequiredNote
-            environments={props.remoteAuthenticationRequired}
-          />
-          <ReadStatusNote items={props.workItems} />
-          {props.workHeld && (
-            <HideableHeldReadNote
-              since={props.workHeld.since}
-              failed={props.workHeld.failed}
-              warning={{
-                id: 'home-work',
-                label: 'Recent work could not be refreshed',
-                facts: props.workHeld.failedReads ?? [],
-              }}
-              retrying={props.updating}
-              onRefresh={props.onRetry}
-            />
-          )}
-          <RowArrivalScope>
-            <HomeWorkContent {...props} controller={controller} />
-          </RowArrivalScope>
-        </ListRefreshPull>
-      </div>
+      <RemoteReadFailure
+        error={props.remoteReadError}
+        succeeded={props.remoteRead?.succeeded === true}
+      />
+      <RemoteUnavailableNote
+        environments={props.remoteUnavailable}
+        answered={props.remoteRead?.answered === true}
+      />
+      <RemoteAuthenticationRequiredNote
+        environments={props.remoteAuthenticationRequired}
+      />
+      <ReadStatusNote items={props.workItems} />
+      {props.workHeld && (
+        <HideableHeldReadNote
+          since={props.workHeld.since}
+          failed={props.workHeld.failed}
+          warning={{
+            id: 'home-work',
+            label: 'Recent work could not be refreshed',
+            facts: props.workHeld.failedReads ?? [],
+          }}
+          retrying={props.updating}
+          onRefresh={props.onRetry}
+        />
+      )}
+      <RowArrivalScope>
+        <HomeWorkContent {...props} controller={controller} />
+      </RowArrivalScope>
     </section>
   );
 }

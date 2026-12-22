@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { useGitLocationByThreadId } from '../../hooks/useGitLocationByThreadId';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
@@ -8,11 +8,7 @@ import { useLocale } from '../../i18n/LocaleContext';
 import type { useHomeViewModel } from '../../views/home/useHomeViewModel';
 import type { HomeWorkLanes } from '../../views/home/useHomeWorkLanes';
 import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
-import {
-  ListRefreshActions,
-  ListRefreshPull,
-  ListRefreshStatus,
-} from '../refresh/ListRefresh';
+import { ListRefreshActions, ListRefreshStatus } from '../refresh/ListRefresh';
 import { renderHomeWorkRow } from './HomeWorkRow';
 
 type HomeViewModel = ReturnType<typeof useHomeViewModel>;
@@ -48,7 +44,6 @@ export default function HomeContinueCard({
   const projectAccentBySlug = useProjectAccents();
   const projectNames = useProjectNames();
   const projectIconBySlug = useProjectIcons();
-  const listRef = useRef<HTMLDivElement>(null);
   const refresh = offerRefresh ? model.refreshWork : undefined;
   const primary = model.primaryWorkItem;
   if (!primary) return null;
@@ -82,48 +77,44 @@ export default function HomeContinueCard({
           />
         )}
       </div>
-      <div ref={listRef}>
-        <ListRefreshPull surfaceRef={listRef} refresh={refresh}>
-          {/* Recent work is not drawn, so Continue carries the held note: the
-              header's status says no failure of its own. */}
-          {refresh && model.workHeld && (
-            <HideableHeldReadNote
-              since={model.workHeld.since}
-              failed={model.workHeld.failed}
-              warning={{
-                id: 'home-work',
-                label: 'Recent work could not be refreshed',
-                facts: model.workHeld.failedReads ?? [],
-              }}
-              retrying={model.workUpdating}
-              onRefresh={model.retryWork}
-            />
-          )}
-          <ul className="home-view__task-list home-view__continue-list">
-            {renderHomeWorkRow({
-              task: { ...primary, stableId: `continue:${primary.id}` },
-              isWoken: false,
-              agents: model.agents,
-              onOpen: (item) =>
-                model.continueWork(item.id === primary.id ? primary : item),
-              context: {
-                now: Date.now(),
-                workFacts: model.workFacts,
-                childrenById,
-                expandedFamilies,
-                setExpandedFamilies,
-                detailsFor,
-                setDetailsFor,
-                chrome: coarsePointer ? 'touch' : 'hover',
-                gitLocationByThreadId,
-                projectAccentBySlug,
-                projectIconBySlug,
-                projectNames,
-              },
-            })}
-          </ul>
-        </ListRefreshPull>
-      </div>
+      {/* Recent work is not drawn, so Continue carries the held note: the
+          header's status says no failure of its own. */}
+      {refresh && model.workHeld && (
+        <HideableHeldReadNote
+          since={model.workHeld.since}
+          failed={model.workHeld.failed}
+          warning={{
+            id: 'home-work',
+            label: 'Recent work could not be refreshed',
+            facts: model.workHeld.failedReads ?? [],
+          }}
+          retrying={model.workUpdating}
+          onRefresh={model.retryWork}
+        />
+      )}
+      <ul className="home-view__task-list home-view__continue-list">
+        {renderHomeWorkRow({
+          task: { ...primary, stableId: `continue:${primary.id}` },
+          isWoken: false,
+          agents: model.agents,
+          onOpen: (item) =>
+            model.continueWork(item.id === primary.id ? primary : item),
+          context: {
+            now: Date.now(),
+            workFacts: model.workFacts,
+            childrenById,
+            expandedFamilies,
+            setExpandedFamilies,
+            detailsFor,
+            setDetailsFor,
+            chrome: coarsePointer ? 'touch' : 'hover',
+            gitLocationByThreadId,
+            projectAccentBySlug,
+            projectIconBySlug,
+            projectNames,
+          },
+        })}
+      </ul>
     </section>
   );
 }
