@@ -98,7 +98,9 @@
 
     "src-ui/src/components/voice/useDictationEntry.ts",
 
-    "src-ui/src/__tests__/DictationSetup.test.tsx"
+    "src-ui/src/__tests__/DictationSetup.test.tsx",
+
+    "src-ui/src/__tests__/VoiceFeaturesSection.test.tsx"
   ],
 
   "checks": [
