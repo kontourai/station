@@ -41,14 +41,6 @@
   background: var(--k-line-strong);
 }
 
-.chat-dock-inbox[data-compact] .chat-dock-inbox__toolbar {
-  flex-wrap: wrap;
-}
-
-.chat-dock-inbox[data-compact] .chat-dock-inbox__toolbar > .control {
-  flex-basis: 100%;
-}
-
 @keyframes chat-dock-inbox-enter {
   from {
     opacity: 0;
@@ -259,22 +251,22 @@
   color: var(--k-action);
 }
 
-/* In the toolbar, beside search: a compact picker that yields to search. */
+/* Let long project names shrink before the action buttons do. */
 .chat-dock-inbox__scope--inline {
+  position: relative;
   flex: 0 1 auto;
-  max-width: 38%;
+  min-width: 0;
+  max-width: 10em;
   padding: 0;
   border: 0;
 }
 .chat-dock-inbox__scope--inline select {
   width: 100%;
+  padding-inline-start: var(--k-space-2);
   text-overflow: ellipsis;
 }
 
 /* On the scope picker: work the scope hides that needs the person. */
-.chat-dock-inbox__scope--inline {
-  position: relative;
-}
 .chat-dock-inbox__scope-badge {
   position: absolute;
   top: calc(var(--k-space-1) * -1);
@@ -314,12 +306,22 @@
 }
 
 .chat-dock-inbox__toolbar {
-  padding: var(--k-space-3);
+  flex-wrap: wrap;
+  padding: var(--k-space-3) var(--k-space-2);
   border-bottom: 1px solid var(--k-line);
 }
-.chat-dock-inbox__toolbar:has(> .chat-dock-inbox__pr-filter) {
-  flex-wrap: wrap;
+
+/* Keep room for the placeholder. The tools wrap together below search. */
+.filter-toolbar.chat-dock-inbox__toolbar > .control {
+  flex-basis: 11em;
 }
+.chat-dock-inbox__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  max-inline-size: 100%;
+}
+
 .chat-dock-inbox__toolbar > .chat-dock-inbox__pr-filter {
   flex: 1 0 100%;
   min-block-size: var(--touch-target-min, 0px);
@@ -334,17 +336,19 @@
 .chat-dock-inbox__group--collapsed + .chat-dock-inbox__group--collapsed {
   margin-block-start: 0;
 }
-.chat-dock-inbox__toolbar > button {
+/* New chat sits inside a tooltip trigger. Keep both icon targets full size. */
+.chat-dock-inbox__tools :is(.new-chat-action, .action-overflow__trigger) {
   min-inline-size: 44px;
   min-block-size: 44px;
 }
 /* The refresh glyph has its own slot, held while idle, so the search field is
    the same width whether the list is refreshing or not. */
-.chat-dock-inbox__toolbar > .list-refresh__status {
+.chat-dock-inbox__tools > .list-refresh__status {
+  flex: none;
   justify-content: center;
   inline-size: var(--st-icon-sm);
 }
-.chat-dock-inbox__toolbar > .list-refresh__status:empty {
+.chat-dock-inbox__tools > .list-refresh__status:empty {
   display: flex;
 }
 

@@ -1,0 +1,7 @@
+{
+  "revision": "649406ae5ff868be1a2a979fdb706d501c0e06ad",
+
+  "notes": [
+    {"path":"docs/guides/feature-previews.md","note":"Added the preview budget section and the stricter admission rule: a preview only for unhardened work whose off state protects the operator; at most 15 offered, and above that a change may not offer more than its merge base with origin/main. Checked against scripts/feature-preview-docs-check.mjs budgetCheck and its four budget tests; replaced the retired warning above 50.","inputs":["docs/guides/feature-previews.md","scripts/__tests__/feature-preview-docs-check.test.ts","scripts/feature-preview-docs-check.mjs"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "649406ae5ff868be1a2a979fdb706d501c0e06ad",
+
+  "notes": [
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Re-reviewed after feature-previews.md gained the preview budget and admission rule. The desktop and campaign claims cite unchanged sections; existing previews are unaffected by the budget.","inputs":["docs/decisions/desktop-host-lifecycle.md","docs/guides/feature-previews.md"]}
+  ]
+}
