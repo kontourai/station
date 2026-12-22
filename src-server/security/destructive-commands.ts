@@ -344,6 +344,8 @@ function unfilteredFind(
   const starts: string[] = [];
   while (index < args.length && !/^[-(!]/.test(args[index]!))
     starts.push(args[index++]!);
+  // GNU `find` starts where it runs when no folder is named.
+  if (starts.length === 0) starts.push('.');
   let deletes = false;
   for (; index < args.length; index += 1) {
     const arg = args[index]!;
@@ -354,6 +356,13 @@ function unfilteredFind(
       return { starts, deletes, runs: end < 0 ? rest : rest.slice(0, end) };
     } else if (
       FIND_MATCH_ALL[arg]?.includes(plainWord(args[index + 1] ?? '')) ||
+      // `-type l` and the like leave files and folders alone.
+      (arg === '-type' &&
+        FIND.fileTypes.some((type) =>
+          plainWord(args[index + 1] ?? '')
+            .split(',')
+            .includes(type),
+        )) ||
       FIND.neutralOptions.includes(arg)
     )
       index += 1;
@@ -424,12 +433,49 @@ function withVariables(word: string, variables: Map<string, string[]>) {
     : [word];
 }
 
+/** The text `xargs` replaces with its input: `-I {}`, `-I{}`, `-0I {}`. */
+function replacedToken(options: readonly string[]): string | undefined {
+  for (const [index, option] of options.map(plainWord).entries()) {
+    const given = /^-[0oprtx]*I(.*)$/.exec(option);
+    if (given) return given[1] || plainWord(options[index + 1] ?? '');
+    const bare = /^(?:-i|--replace(?:=|$))(.*)$/.exec(option);
+    if (bare) return bare[1] || '{}';
+  }
+  return undefined;
+}
+
+/** `export D=/`: the assignments these commands carry. */
+const DECLARES = /^(?:export|local|readonly|declare|typeset)$/;
+function assignments(words: readonly string[]): readonly string[] | undefined {
+  const start = words.findIndex((word) => !KEYWORDS.has(word));
+  const own = start < 0 ? [] : words.slice(start);
+  const set = DECLARES.test(own[0] ?? '')
+    ? own.slice(1).filter((word) => !word.startsWith('-'))
+    : own;
+  return set.length > 0 && set.every(isAssignment) ? set : undefined;
+}
+
 /** What a command prints, where its words say so. */
 function printed(words: readonly string[], variables: Map<string, string[]>) {
   const run = launched(words);
   if (!run || !('program' in run)) return undefined;
-  if (run.program === 'echo' || run.program === 'printf')
+  if (run.program === 'echo')
     return { words: run.args.filter((arg) => !/^-/.test(arg)) };
+  if (run.program === 'printf') {
+    const [format = '', ...rest] = run.args.filter((arg) => arg !== '--');
+    const parts = format.split(/%[sbq]/);
+    // The format repeats until its arguments are used up.
+    const takes = parts.length - 1;
+    const rounds = takes > 0 ? Math.max(1, Math.ceil(rest.length / takes)) : 1;
+    const words = Array.from({ length: rounds }, (_, round) =>
+      parts
+        .map((part, at) =>
+          at < takes ? part + (rest[round * takes + at] ?? '') : part,
+        )
+        .join(''),
+    );
+    return { words: [words.join('').replace(/\\n/g, '\n')] };
+  }
   if (run.program !== 'find') return undefined;
   const found = unfilteredFind(
     run.args.flatMap((arg) => withVariables(arg, variables)),
@@ -494,16 +540,21 @@ function inspectCommand(
     const read = launcherOptions('xargs', XARGS, args, 0);
     const given = input();
     if (!read || !given) return undefined;
-    const option = args.slice(0, read.index).find((arg) => /^-I/.test(arg));
-    const token = option && (option.slice(2) || args[args.indexOf('-I') + 1]);
+    const token = replacedToken(args.slice(0, read.index));
     const command = args.slice(read.index);
     const filled = token
       ? command.flatMap((word) =>
-          word.includes(token)
-            ? given.words.map((value) => word.replaceAll(token, value))
+          // Compared as the program receives them: either may be quoted.
+          plainWord(word).includes(token)
+            ? given.words.map((value) =>
+                plainWord(word).replaceAll(token, () => value),
+              )
             : [word],
         )
-      : [...command, ...given.words];
+      : [
+          ...command,
+          ...given.words.flatMap((value) => value.split(/\s+/)).filter(Boolean),
+        ];
     return nested(
       [{ kind: 'command', words: filled }],
       'everyFile' in given ? { everyFile: true } : {},
@@ -561,8 +612,8 @@ function inspect(
     const { words } = step;
     if (words[0] === 'for' && words[2] === 'in') {
       variables.set(words[1]!, words.slice(3));
-    } else if (words.every(isAssignment)) {
-      for (const word of words)
+    } else if (assignments(words)) {
+      for (const word of assignments(words)!)
         variables.set(
           ASSIGNMENT.exec(word)![1]!,
           withVariables(word.slice(word.indexOf('=') + 1), variables),

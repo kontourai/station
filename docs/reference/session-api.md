@@ -1331,7 +1331,8 @@ not offered. The inbox offers it as the
 `acceptForSessionRule` action.
 
 A Claude request whose payload carries `claudeWorkspaceRules: true` asks
-whether a project's settings file may allow tools without asking
+whether a project's settings file, skill, command or subagent may allow tools
+without asking
 ([held allow rules](../conformance/tool-policy-delivery.md#a-workspaces-claude-allow-rules-are-held-until-a-person-approves-the-file-6861)).
 Only the Station's owner can accept it, typing in a Station app. Any other
 `accept` is refused with `request_verification_unavailable` and the request

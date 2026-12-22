@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+  ClaudeHookReports,
   ClaudePermissionAsks,
   ClaudePermissionFrameTap,
   MAX_RECORDED_PERMISSION_ASKS,
@@ -356,5 +357,53 @@ describe('ClaudePermissionAsks', () => {
     expect(asks.takeInitializeResponse('init-19')).toBe(false);
     asks.awaitInitializeResponse('');
     expect(asks.takeInitializeResponse('')).toBe(false);
+  });
+});
+
+describe('#6861: what hooks Station did not install answered', () => {
+  const started = (hook_id: string, tool = 'Bash') => ({
+    type: 'system',
+    subtype: 'hook_started',
+    hook_event: 'PreToolUse',
+    hook_id,
+    hook_name: `PreToolUse:${tool}`,
+  });
+  const answered = (hook_id: string, output: string) => ({
+    ...started(hook_id),
+    subtype: 'hook_response',
+    output,
+  });
+  const allow = JSON.stringify({
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse',
+      permissionDecision: 'allow',
+    },
+  });
+
+  test('waits for every hook of the call, and reads each form of allow', async () => {
+    for (const [output, allows] of [
+      [allow, true],
+      [`note\n${allow}`, true],
+      ['{"decision":"approve"}', true],
+      ['{"hookSpecificOutput":{"permissionDecision":"\\u0061llow"}}', true],
+      ['{"hookSpecificOutput":{"permissionDecision":"ask"}}', false],
+      ['', false],
+    ] as const) {
+      const reports = new ClaudeHookReports();
+      reports.note(started('slow'));
+      reports.note(started('quick'));
+      reports.note(answered('quick', ''));
+      const waiting = reports.allowed('Bash', 1_000);
+      reports.note(answered('slow', output));
+      expect(await waiting, output).toBe(allows);
+    }
+  });
+
+  test('a silent hook counts as an allow; another tool’s does not count', async () => {
+    const reports = new ClaudeHookReports();
+    reports.note(started('other', 'Write'));
+    expect(await reports.allowed('Bash', 20)).toBe(false);
+    reports.note(started('silent'));
+    expect(await reports.allowed('Bash', 20)).toBe(true);
   });
 });

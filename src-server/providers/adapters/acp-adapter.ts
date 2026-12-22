@@ -5,6 +5,8 @@ import {
   PROVIDER_TURN_TRIGGER,
   type ProviderRuntimeErrorEvent,
 } from '@kontourai/station-contracts/runtime-events';
+import { commandOfToolCall } from '../../security/destructive-commands.js';
+import type { DestructiveRequestGuard } from '../../security/destructive-request-guard.js';
 import {
   assertEngineAllowedByManagedPolicy,
   managedEngineLaunch,
@@ -639,6 +641,8 @@ export function acpEngineExitEndsLaunch(input: {
 }
 
 export interface AcpAdapterOptions {
+  /** #256: refuses a home or root wipe before any mode or grant answers. */
+  guardCommand?: DestructiveRequestGuard;
   /**
    * The engine id this adapter's sessions and events carry. `acp` (the
    * default) for the registered ACP adapter; an engine that runs one of its
@@ -5113,6 +5117,17 @@ export class AcpAdapter implements ProviderAdapterShape {
           ? kiroPermissionRefusal(outcome, params, reason)
           : { outcome };
       };
+      // #256: here, and not only in the staged policy below, which runs for a
+      // session with an Agent and a tool the engine named.
+      const guarded = this.options.guardCommand?.({
+        threadId: record.session.threadId,
+        ...(record.agent?.slug ? { agentSlug: record.agent.slug } : {}),
+        toolName: toolName ?? params.toolCall?.title ?? 'tool',
+        command: commandOfToolCall(rawInput),
+        cwd,
+        ...(record.delegation?.denyApprovals ? { denyApprovals: true } : {}),
+      });
+      if (guarded?.decision === 'refuse') return decline(guarded.reason);
       // #2933: a tool-level grant (`tools.autoApprove`, matched by name)
       // covers plain calls to the tool, never a plan exit. ACP marks a mode
       // switch such as leaving plan mode with the `switch_mode` tool kind;
@@ -5131,6 +5146,7 @@ export class AcpAdapter implements ProviderAdapterShape {
         record.approvalFloor === 'confined' &&
         isOpenCodeEditShaped(params.toolCall?.kind, params.toolCall?.rawInput);
       let needsPerson =
+        (guarded?.decision === 'ask' && record.approvalMode !== 'never') ||
         kiro?.explicit === true ||
         toolRequestNeedsPerson(toolName, toolKind) ||
         (governedEdit &&
@@ -5209,6 +5225,7 @@ export class AcpAdapter implements ProviderAdapterShape {
           },
           {
             interaction: 'external',
+            cwd,
             ...(workspaceRead ? { engineWorkspaceRead: true } : {}),
             // ACP names are reported by the external process. Keep the raw
             // name authoritative so reserved-name grants remain fail-closed.

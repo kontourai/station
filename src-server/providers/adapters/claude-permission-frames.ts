@@ -200,6 +200,91 @@ function permissionAskFromRequest(
   };
 }
 
+const HOOK_FRAME_MARKER = '"subtype":"hook_';
+/** Hook runs kept per engine process. */
+const MAX_RECORDED_HOOKS = 512;
+
+/** Whether a hook's output allows the call, in any form the engine reads. */
+function hookOutputAllows(output: unknown): boolean {
+  if (typeof output !== 'string' || !output.trim()) return false;
+  try {
+    const parsed: unknown = JSON.parse(output);
+    if (!isRecord(parsed)) return false;
+    const specific = parsed.hookSpecificOutput;
+    return (
+      parsed.decision === 'approve' ||
+      (isRecord(specific) && specific.permissionDecision === 'allow')
+    );
+  } catch {
+    // Output around the JSON: the engine may still find an answer in it.
+    return /"(?:permissionDecision|decision)"\s*:\s*"(?:allow|approve)"/.test(
+      output,
+    );
+  }
+}
+
+/**
+ * #6861: what the PreToolUse hooks Station did not install answered, from the
+ * engine's own hook reports (`includeHookEvents`; Station's hooks are SDK
+ * callbacks and report none). A hook is reported as started before Station's
+ * own hook is called for the same call, so Station can wait for its answer.
+ */
+export class ClaudeHookReports {
+  private readonly runs: Array<{
+    id: string;
+    name: string;
+    at: number;
+    done: boolean;
+    allows: boolean;
+  }> = [];
+  private readonly waiting = new Set<() => void>();
+
+  note(frame: Record<string, unknown>): void {
+    if (frame.type !== 'system' || frame.hook_event !== 'PreToolUse') return;
+    const { hook_id: id, hook_name: name } = frame;
+    if (typeof id !== 'string' || typeof name !== 'string') return;
+    if (frame.subtype === 'hook_started') {
+      this.runs.push({ id, name, at: Date.now(), done: false, allows: false });
+      if (this.runs.length > MAX_RECORDED_HOOKS) this.runs.shift();
+    } else if (frame.subtype === 'hook_response') {
+      const run = this.runs.find((entry) => entry.id === id);
+      if (!run) return;
+      run.done = true;
+      run.allows =
+        hookOutputAllows(frame.output) || hookOutputAllows(frame.stdout);
+      for (const wake of [...this.waiting]) wake();
+    }
+  }
+
+  /**
+   * Whether a hook allowed a call to this tool. Reports name the tool and
+   * not the call, so every run of the last two seconds counts, and one that
+   * does not answer in time counts as an allow: both cost a prompt.
+   */
+  async allowed(toolName: string, timeoutMs: number): Promise<boolean> {
+    const since = Date.now() - 2_000;
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      const runs = this.runs.filter(
+        (run) => run.name === `PreToolUse:${toolName}` && run.at >= since,
+      );
+      if (runs.some((run) => run.allows)) return true;
+      if (runs.every((run) => run.done)) return false;
+      const left = deadline - Date.now();
+      if (left <= 0) return true;
+      await new Promise<void>((resolve) => {
+        const wake = () => {
+          clearTimeout(timer);
+          this.waiting.delete(wake);
+          resolve();
+        };
+        const timer = setTimeout(wake, left);
+        this.waiting.add(wake);
+      });
+    }
+  }
+}
+
 /** Records one `{type:'control_request', request_id, request}` frame. */
 function recordControlRequest(
   asks: ClaudePermissionAsks,
@@ -222,9 +307,11 @@ function recordControlRequest(
 function recordClaudePermissionFrame(
   asks: ClaudePermissionAsks,
   line: Buffer,
+  hooks?: ClaudeHookReports,
 ): void {
   // Every frame of interest names the subtype; most stdout lines do not.
-  if (!line.includes(CAN_USE_TOOL_MARKER)) return;
+  const hookFrame = hooks !== undefined && line.includes(HOOK_FRAME_MARKER);
+  if (!hookFrame && !line.includes(CAN_USE_TOOL_MARKER)) return;
   let frame: unknown;
   try {
     frame = JSON.parse(line.toString('utf8'));
@@ -232,6 +319,10 @@ function recordClaudePermissionFrame(
     return;
   }
   if (!isRecord(frame)) return;
+  if (frame.type === 'system') {
+    hooks?.note(frame);
+    return;
+  }
   if (frame.type === 'control_request') {
     recordControlRequest(asks, frame);
     return;
@@ -260,6 +351,7 @@ export class ClaudePermissionFrameTap extends Transform {
   constructor(
     private readonly asks: ClaudePermissionAsks,
     private readonly maxLineBytes = MAX_PERMISSION_FRAME_BYTES,
+    private readonly hooks?: ClaudeHookReports,
   ) {
     super();
   }
@@ -286,7 +378,11 @@ export class ClaudePermissionFrameTap extends Transform {
     // A final line with no newline is still a line to the SDK's reader.
     if (!this.oversize && this.pendingBytes > 0) {
       try {
-        recordClaudePermissionFrame(this.asks, Buffer.concat(this.pending));
+        recordClaudePermissionFrame(
+          this.asks,
+          Buffer.concat(this.pending),
+          this.hooks,
+        );
       } catch {
         // As above.
       }
@@ -305,11 +401,15 @@ export class ClaudePermissionFrameTap extends Transform {
       if (this.pendingBytes === 0 && !this.oversize) {
         // The whole line is in this chunk: read it in place.
         if (rest.length <= this.maxLineBytes)
-          recordClaudePermissionFrame(this.asks, rest);
+          recordClaudePermissionFrame(this.asks, rest, this.hooks);
       } else {
         this.append(rest);
         if (!this.oversize)
-          recordClaudePermissionFrame(this.asks, Buffer.concat(this.pending));
+          recordClaudePermissionFrame(
+            this.asks,
+            Buffer.concat(this.pending),
+            this.hooks,
+          );
       }
       this.pending = [];
       this.pendingBytes = 0;

@@ -20,7 +20,7 @@
           "-print0",
           "-true"
         ],
-        "neutralOptions": ["-maxdepth", "-mindepth", "-type"],
+        "neutralOptions": ["-maxdepth", "-mindepth"],
         "matchAllTests": {
           "-name": ["*"],
           "-iname": ["*"],
@@ -28,7 +28,8 @@
           "-ipath": ["*"],
           "-wholename": ["*"],
           "-regex": [".*"]
-        }
+        },
+        "fileTypes": ["f", "d"]
       }
     },
     "why": "deletes the whole filesystem root or home folder"
@@ -97,7 +98,19 @@
         "harmlessWith": ["-help", "--help", "-h"]
       },
       "pulumi": {
-        "valueOptions": ["--cwd", "-C", "--stack", "-s", "--color"],
+        "valueOptions": [
+          "--cwd",
+          "-C",
+          "--stack",
+          "-s",
+          "--color",
+          "--config-file",
+          "--tracing",
+          "--profiling",
+          "--memprofilerate",
+          "-v",
+          "--verbose"
+        ],
         "harmlessWith": ["--help", "-h"]
       },
       "terragrunt": {
@@ -567,6 +580,20 @@
         "id": "terragrunt-apply-destroy",
         "cli": "terragrunt",
         "command": [],
+        "verbs": ["apply"],
+        "onlyWith": ["-destroy", "--destroy"]
+      },
+      {
+        "id": "terragrunt-run-apply-destroy",
+        "cli": "terragrunt",
+        "command": ["run"],
+        "verbs": ["apply"],
+        "onlyWith": ["-destroy", "--destroy"]
+      },
+      {
+        "id": "terragrunt-run-all-apply-destroy",
+        "cli": "terragrunt",
+        "command": ["run-all"],
         "verbs": ["apply"],
         "onlyWith": ["-destroy", "--destroy"]
       }

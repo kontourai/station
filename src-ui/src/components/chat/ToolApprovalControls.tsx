@@ -121,7 +121,12 @@ function WorkspaceRulesNotice({
   return (
     <p className="tool-call__approval-loading">
       {owner
-        ? 'Allowing this file lets it skip approvals in every chat in this project, until the file changes.'
+        ? `Allowing this file lets it skip approvals in every chat in this project, until the file changes.${
+            (toolCall.args as { hooksThatCanAllow?: unknown } | undefined)
+              ?.hooksThatCanAllow
+              ? ' Its hooks can allow tools. The scripts they name are checked for changes, but not files those scripts load.'
+              : ''
+          }`
         : 'Only this Station’s owner can allow this file. Choose Keep asking to answer each call yourself.'}
     </p>
   );

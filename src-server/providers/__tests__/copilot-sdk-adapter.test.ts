@@ -10,6 +10,7 @@
  * reaches a Copilot service. The working directory is a real temporary
  * directory, so the symlink cases exercise real `realpath` resolution.
  */
+
 import {
   mkdirSync,
   readFileSync,
@@ -28,6 +29,7 @@ import type { ProviderRuntimeEvent } from '@kontourai/station-contracts/runtime-
 import { foldUsageEvents } from '@kontourai/station-shared/usage-fold';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
+import { destructiveRequestGuard } from '../../security/destructive-request-guard.js';
 import { startRecoveredOrchestrationSession } from '../../services/orchestration/orchestration-session-state.js';
 import { composeAmbientTurnText } from '../../utils/ambient-context.js';
 import { SessionStartRefusedError } from '../adapter-shape.js';
@@ -110,6 +112,7 @@ function harness(
     env?: NodeJS.ProcessEnv;
     clientFactory?: (launch: CopilotSdkLaunch) => Promise<CopilotSdkClientPort>;
     binaryPath?: string;
+    guardCommand?: ReturnType<typeof destructiveRequestGuard>;
   } = {},
 ) {
   const preview = previewSwitch(options.enabled ?? true);
@@ -133,6 +136,7 @@ function harness(
     },
     newId: () => `id-${++id}`,
     interruptSettleMs: 20,
+    ...(options.guardCommand ? { guardCommand: options.guardCommand } : {}),
   });
   const events: ProviderRuntimeEvent[] = [];
   const pump = (async () => {
@@ -1953,5 +1957,48 @@ describe('Copilot SDK adapter: registration', () => {
     expect(registration![1].split(',').map((entry) => entry.trim())).toContain(
       'copilotSdkAdapter',
     );
+  });
+});
+
+// #256. Strings only: the fake runtime runs nothing.
+describe('destructive commands the Copilot runtime asks about', () => {
+  const guardCommand = destructiveRequestGuard(() => '/nonexistent/station');
+  const asks = (fullCommandText: string): PermissionRequest => ({
+    ...shell,
+    fullCommandText,
+  });
+
+  test('a home wipe is refused under full access, and other commands run', async () => {
+    const h = harness({ guardCommand });
+    const session = await start(h, {
+      confinement: 'host',
+      modelOptions: { approvalMode: 'never' },
+    });
+    await sendAndEcho(h, session, 'go', {
+      modelOptions: { approvalMode: 'never' },
+      confinement: 'host',
+    });
+    expect(await session.ask(asks('sudo rm -rf ~'))).toEqual({
+      kind: 'reject',
+    });
+    expect(await session.ask(asks('rm -rf ./build'))).toEqual({
+      kind: 'approve-once',
+    });
+    await h.settle();
+    expect(opened(h)).toEqual([]);
+    expect(h.events).toContainEqual(
+      expect.objectContaining({
+        method: 'runtime.warning',
+        code: 'destructive-command-refused',
+      }),
+    );
+  });
+
+  test('a cloud delete asks a person in Ask', async () => {
+    const h = harness({ guardCommand });
+    const { session } = await startedTurn(h);
+    void session.ask(asks('terraform destroy'));
+    await h.settle();
+    expect(opened(h)).toHaveLength(1);
   });
 });

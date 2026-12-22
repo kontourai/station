@@ -7,6 +7,10 @@ import {
   SecurityAuditLog,
   securityAuditLogPath,
 } from '../../../security/security-audit-log.js';
+import {
+  createNativeExecutionWorkspace,
+  runWithNativeExecutionWorkspace,
+} from '../../conversation/native-execution-workspace.js';
 import { createAgentHooks } from '../agent-hooks.js';
 import { createStagedPreToolPolicyEvaluator } from '../pre-tool-policy.js';
 
@@ -133,6 +137,14 @@ describe('the staged policy and destructive commands', () => {
     expect(
       await hooks.beforeToolCall!(call('rm -rf ./build', 'bash'), invocation),
     ).toBe(true);
+    // The folder its shell starts in says what `.` is.
+    const from = (folder: string) =>
+      runWithNativeExecutionWorkspace(
+        createNativeExecutionWorkspace(folder),
+        () => hooks.beforeToolCall!(call('rm -rf .', 'bash'), invocation),
+      );
+    expect(await from(homedir())).toMatchObject({ allowed: false });
+    expect(await from(home)).toBe(true);
     await vi.waitFor(() =>
       expect(new SecurityAuditLog(home).readRecentEvents()).toMatchObject([
         {
@@ -141,6 +153,7 @@ describe('the staged policy and destructive commands', () => {
           subject: 'conversation:chat-1',
           detail: expect.stringContaining('command=rm -rf ~ [REDACTED]'),
         },
+        { detail: expect.stringContaining('command=rm -rf .') },
       ]),
     );
     // Neither the refused command's token nor its neighbours' secrets.

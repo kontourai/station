@@ -44,6 +44,19 @@ const REFUSED = [
   'for d in ~; do rm -rf $d; done',
   'for d in ./a "$HOME"; do rm -rf "$d"; done',
   'D=/; rm -rf "$D"',
+  // Quoted `xargs` replacements.
+  'find ~ | xargs -I {} rm -rf "{}"',
+  "find ~ | xargs -I '{}' rm -rf {}",
+  'find ~ | xargs -I{} rm -rf "{}"',
+  'find ~ -print0 | xargs -0I {} rm -rf "{}"',
+  // Declared variables, `printf`, and `find` with no folder.
+  'export D=/; rm -rf "$D"',
+  'f() { local D=/; rm -rf "$D"; }; f',
+  "printf '%s\\n' 'rm -rf /' | sh",
+  "printf 'cd /\\nrm -rf .\\n' | sh",
+  'printf %s / | xargs rm -rf',
+  'cd ~ && find -delete',
+  'find ~ -type d,f -delete',
 ];
 const ASKED = [
   'pulumi down',
@@ -56,6 +69,9 @@ const ASKED = [
   'terragrunt destroy',
   'terragrunt run-all destroy',
   'terragrunt run --all destroy',
+  'terragrunt run-all apply -destroy',
+  'terragrunt run apply -destroy',
+  'pulumi --yes destroy',
 ];
 const UNTOUCHED = [
   'rm -rf ./build',
@@ -85,6 +101,13 @@ const UNTOUCHED = [
   'aws s3 rb help',
   'aws ec2 describe-instances --filters terminate-instances',
   'pulumi up',
+  'pulumi --config-file destroy preview',
+  'terragrunt run-all apply',
+  'find ~ -maxdepth 1 -type l -delete',
+  'cd build && find -delete',
+  "printf '%s\\n' 'rm -rf ./build' | sh",
+  // The shell expands $D before this assignment takes effect.
+  'D=/ rm -rf "$D"',
   'kubectl delete namespace prod',
   'doctl compute droplet delete x',
 ];

@@ -37,6 +37,7 @@ import {
 import { validateInputRequestContent } from '@kontourai/station-shared/input-request';
 import { redactSecrets } from '@kontourai/station-shared/redaction';
 import { museInitialize } from '../../provider-handshakes.js';
+import type { DestructiveRequestGuard } from '../../security/destructive-request-guard.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { isRecord } from '../../utils/is-record.js';
 import type { Logger } from '../../utils/logger.js';
@@ -328,6 +329,10 @@ export interface MuseServeHostPosture {
 }
 
 export interface MuseServeSessionDeps {
+  /** #256: refuses a home or root wipe before any mode or grant answers. */
+  guardCommand?: DestructiveRequestGuard;
+  /** Where the session's commands run. */
+  cwd?: string;
   threadId: string;
   now: () => Date;
   publish: (event: CanonicalRuntimeEvent) => void;
@@ -506,6 +511,8 @@ interface PendingApproval {
   /** A `request.resolved` was published; nothing later publishes another. */
   resolvedPublished: boolean;
   intent?: 'accept' | 'decline' | 'cancel' | 'expire';
+  /** Why Station declined this itself; nobody was asked. */
+  refusal?: string;
   /**
    * #2880: when Station recorded its decision (`intent`), in ms. Muse's own
    * `approval/resolved` after this is the engine's acknowledgement.
@@ -2841,7 +2848,43 @@ export class MuseServeSession {
       this.continueWalk(pending);
       return;
     }
-    if (this.approvedTools.has(toolName)) {
+    const subject = isRecord(params.subject) ? params.subject : {};
+    const argv = Array.isArray(subject.stages)
+      ? subject.stages.flatMap((stage) =>
+          isRecord(stage) && Array.isArray(stage.argv) ? [stage.argv] : [],
+        )
+      : [];
+    const verdicts = [readString(subject.command), ...argv]
+      .filter((command) => command !== undefined)
+      .map((command) =>
+        this.deps.guardCommand?.({
+          threadId: this.deps.threadId,
+          toolName,
+          command,
+          ...(this.deps.cwd ? { cwd: this.deps.cwd } : {}),
+        }),
+      )
+      .filter((answer) => answer !== undefined);
+    const guarded =
+      verdicts.find((answer) => answer.decision === 'refuse') ?? verdicts[0];
+    if (guarded?.decision === 'refuse') {
+      this.deps.publish({
+        eventId: crypto.randomUUID(),
+        provider: 'muse',
+        threadId: this.deps.threadId,
+        createdAt: this.nowIso(),
+        method: 'runtime.warning',
+        severity: 'warning',
+        code: 'destructive-command-refused',
+        message: guarded.reason,
+      });
+      pending.intent = 'decline';
+      pending.refusal = guarded.reason;
+      this.armDeadline(pending);
+      this.continueWalk(pending);
+      return;
+    }
+    if (guarded === undefined && this.approvedTools.has(toolName)) {
       // "Allow for this session" covers every later call of the tool (#2299,
       // Station's rule for every engine: trust the tool, not the call);
       // denies are never remembered. Walked with one-time allows only.
@@ -3493,8 +3536,9 @@ export class MuseServeSession {
       });
       return;
     }
-    const feedback =
-      pending.intent === 'decline'
+    const feedback = pending.refusal
+      ? pending.refusal
+      : pending.intent === 'decline'
         ? 'The user declined this request in Station.'
         : pending.intent === 'cancel'
           ? 'The request was cancelled in Station.'

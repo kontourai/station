@@ -36,6 +36,8 @@ import {
 import { toolDenials } from '../../telemetry/metrics.js';
 import { findModelPricing } from '../../utils/pricing.js';
 import { currentMcpPromptOrigin } from '../conversation/authorized-turn-correlation.js';
+import { currentNativeExecutionWorkspace } from '../conversation/native-execution-workspace.js';
+import { currentNativeForegroundRelay } from '../conversation/native-foreground-invocation.js';
 import {
   buildConversationStatsUpdate,
   calculateUsageCost,
@@ -134,6 +136,13 @@ export interface AgentHooksDeps {
  * InjectableStream only exists during that request. The legacy mutable slot
  * remains for non-stream callers and focused hook tests.
  */
+/** Where the engine's own shell starts, as its bash tool resolves it. */
+function nativeCommandFolder(): string {
+  const workspace =
+    currentNativeExecutionWorkspace() ?? currentNativeForegroundRelay();
+  return workspace?.workspaceRoot ?? process.cwd();
+}
+
 export function createAgentHooks(deps: AgentHooksDeps): IAgentHooks & {
   requestApproval?: (
     tool: ToolCallContext,
@@ -306,6 +315,7 @@ export function createAgentHooks(deps: AgentHooksDeps): IAgentHooks & {
       const decision = await evaluatePreToolPolicy(tool, invocation, {
         interaction: 'managed',
         hasInteractiveApproval: !!requester,
+        cwd: nativeCommandFolder(),
       });
       if (decision.behavior === 'allow') return true;
       if (decision.behavior === 'deny') return decision.denial;

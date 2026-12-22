@@ -531,6 +531,8 @@ import {
 import type { AccountSharingRuntimeState } from '../../routes/system/account-sharing-routes.js';
 import { getCachedUser } from '../../routes/system/auth.js';
 import { destructiveRefusalRecorder } from '../../security/destructive-refusal-record.js';
+import { destructiveRequestGuard } from '../../security/destructive-request-guard.js';
+import { managedCeilingRefuses } from '../../security/managed-approval-ceiling.js';
 import { SecurityAuditLog } from '../../security/security-audit-log.js';
 import { runAsStationServer } from '../../security/station-server-scope.js';
 import type { BrowserService } from '../../services/browser/browser-service.js';
@@ -1027,8 +1029,19 @@ export class StationRuntime {
       config.agentConnections?.claude?.config,
     );
   };
+  private readonly turnIsInteractive = (threadId: string) =>
+    this.orchestrationEventStore.latestTurnDispatchOrigin(threadId) ===
+    'interactive';
+  private readonly guardCommand = destructiveRequestGuard(
+    () => this.configLoader.getProjectHomeDir(),
+    (threadId) =>
+      this.turnIsInteractive(threadId) &&
+      (managedCeilingRefuses('never') ||
+        this.orchestrationService?.isAutopilotActiveFor(threadId) !== true),
+  );
   private claudeAdapter = new ClaudeAdapter({
     stationHome: () => this.configLoader.getProjectHomeDir(),
+    turnIsInteractive: this.turnIsInteractive,
     autopilotActive: (threadId) =>
       this.orchestrationService?.isAutopilotActiveFor(threadId) === true,
     isCoordinatorSession: (threadId) =>
@@ -1156,6 +1169,7 @@ export class StationRuntime {
       selectCredentialFromSettings('codex', settings),
   };
   private codexAdapter = new CodexAdapter({
+    guardCommand: this.guardCommand,
     toolFamiliesEnabled: () => this.codexToolFamiliesEnabled(),
     resolveBoundToolPolicy: (input) =>
       this.resolveExternalPreToolPolicy(input, 'authentic'),
@@ -1333,6 +1347,7 @@ export class StationRuntime {
       revokeStationControlMcpToken(threadId),
   };
   private museAdapter = new MuseAdapter({
+    guardCommand: this.guardCommand,
     ...this.stationDefaultToolsMcp,
     getConnectionLaunch: async () => ({
       binaryPath: (await this.configLoader.loadAppConfig()).agentConnections
@@ -1370,6 +1385,7 @@ export class StationRuntime {
   // every selection takes the disabled branch.
   private copilotSdkPreview: FeaturePreviewSelector | undefined;
   private copilotSdkAdapter = new CopilotSdkAdapter({
+    guardCommand: this.guardCommand,
     ...this.stationDefaultToolsMcp,
     getConnectionLaunch: async () => ({
       binaryPath: (await this.configLoader.loadAppConfig()).agentConnections?.[
@@ -5400,6 +5416,7 @@ export class StationRuntime {
           agentHooksMap: this.agentHooksMap,
           resolveUnattendedGrant: this.resolveUnattendedGrant,
           integrationSecretResolver: this.secretBindingAdministration,
+          guardCommand: this.guardCommand,
           resolveAcpPreToolPolicy: (input) =>
             this.resolveExternalPreToolPolicy(input, 'self-reported'),
           preToolPolicyReplaced: (threadId) =>

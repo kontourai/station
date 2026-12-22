@@ -27,6 +27,7 @@ import {
   toolRequestNeedsPerson,
   toolRequestSessionGrantFromPayload,
 } from '@kontourai/station-shared/tool-request-preview';
+import type { DestructiveRequestGuard } from '../../security/destructive-request-guard.js';
 import {
   assertEngineAllowedByManagedPolicy,
   managedEngineLaunch,
@@ -53,6 +54,7 @@ import {
   settleOpenCodexChildren,
 } from './codex-adapter-child-work.js';
 import {
+  buildApprovalResult,
   codexApprovalOffersSessionWideGrant,
   deriveApprovalToolName,
   extractThreadId,
@@ -216,6 +218,7 @@ export class CodexAdapterTransport {
     private readonly onNotificationError?: (method: string) => void,
     private readonly onSessionExit?: (threadId: string) => void,
     private readonly onStderr?: () => void,
+    private readonly guardCommand?: DestructiveRequestGuard,
   ) {}
 
   streamEvents(options?: {
@@ -1151,9 +1154,39 @@ export class CodexAdapterTransport {
       toolRequestSessionGrantFromPayload(event.payload, event.provider) !==
         'none' &&
       allowOnce !== null;
+    const guarded =
+      toolName === 'shell_exec'
+        ? this.guardCommand?.({
+            threadId: record.externalThreadId,
+            toolName,
+            command: payload.command,
+            ...(record.denyApprovals ? { denyApprovals: true } : {}),
+            ...(typeof payload.cwd === 'string' ? { cwd: payload.cwd } : {}),
+          })
+        : undefined;
+    if (guarded?.decision === 'refuse') {
+      this.sendResponse(
+        record,
+        requestId,
+        buildApprovalResult(request.method, payload, 'decline'),
+      );
+      this.publish({
+        eventId: crypto.randomUUID(),
+        provider: 'codex',
+        threadId: record.externalThreadId,
+        createdAt: this.now().toISOString(),
+        ...(event.turnId ? { turnId: event.turnId } : {}),
+        method: 'runtime.warning',
+        severity: 'warning',
+        code: 'destructive-command-refused',
+        message: guarded.reason,
+      });
+      return;
+    }
     const grantedAutoApproval =
-      (allOffered && record.allGranted) ||
-      (toolName && record.approvedTools.has(toolName))
+      guarded === undefined &&
+      ((allOffered && record.allGranted) ||
+        (toolName && record.approvedTools.has(toolName)))
         ? allowOnce
         : null;
     if (grantedAutoApproval !== null) {

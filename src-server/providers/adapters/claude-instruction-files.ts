@@ -165,6 +165,44 @@ function isEngineDropIn(entry: Dirent): boolean {
   );
 }
 
+/**
+ * Whether a managed settings file Station can read sets the permission mode.
+ * One it cannot read counts as setting it.
+ */
+export function managedSettingsSetMode(
+  managedRoot = claudeManagedSettingsRoot(),
+): boolean {
+  const listed = settingsFiles(managedRoot, managedRoot);
+  if ('reason' in listed) return true;
+  return listed.files
+    .filter(({ tier }) => tier === 'managed')
+    .some(({ path }) => {
+      try {
+        const text = readBounded(path, CLAUDE_USER_SETTINGS_MAX_BYTES);
+        const settings: unknown = text?.trim() ? JSON.parse(text) : {};
+        return (
+          isRecord(settings) &&
+          isRecord(settings.permissions) &&
+          settings.permissions.defaultMode !== undefined
+        );
+      } catch {
+        return true;
+      }
+    });
+}
+
+/** The managed settings files Station can list, for what they allow. */
+export function managedSettingsPaths(
+  managedRoot = claudeManagedSettingsRoot(),
+): string[] {
+  const listed = settingsFiles(managedRoot, managedRoot);
+  return 'reason' in listed
+    ? []
+    : listed.files
+        .filter(({ tier }) => tier === 'managed')
+        .map(({ path }) => path);
+}
+
 /** The settings files to check, drop-ins in the engine's order. */
 function settingsFiles(
   configHome: string,

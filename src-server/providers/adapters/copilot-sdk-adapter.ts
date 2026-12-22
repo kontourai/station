@@ -76,6 +76,7 @@ import type {
   ProviderRuntimeEvent,
 } from '@kontourai/station-contracts/runtime-events';
 import type { Prerequisite } from '@kontourai/station-contracts/tool';
+import type { DestructiveRequestGuard } from '../../security/destructive-request-guard.js';
 import {
   assertEngineAllowedByManagedPolicy,
   managedEngineLaunch,
@@ -198,6 +199,8 @@ const COPILOT_SDK_MODEL_LAUNCH: ModelLaunchCapabilities = {
 type CopilotLogger = Pick<Logger, 'warn' | 'info'>;
 
 interface CopilotSdkAdapterOptions {
+  /** #256: refuses a home or root wipe before any mode or grant answers. */
+  guardCommand?: DestructiveRequestGuard;
   /** The `copilot-sdk-engine` preview; selected at every entry point. */
   preview: FeaturePreviewSelector;
   clientFactory?: CopilotSdkClientFactory;
@@ -1252,8 +1255,28 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
   ): Promise<PermissionRequestResult> | PermissionRequestResult {
     const record = current();
     if (!record || record.ended) return { kind: 'user-not-available' };
+    const guarded =
+      request.kind === 'shell'
+        ? this.options.guardCommand?.({
+            threadId: record.session.threadId,
+            toolName: 'shell',
+            command: request.fullCommandText,
+            ...(record.realCwd ? { cwd: record.realCwd } : {}),
+          })
+        : undefined;
+    if (guarded?.decision === 'refuse') {
+      this.publish(record.session.threadId, record.activeTurn?.turnId, {
+        method: 'runtime.warning',
+        severity: 'warning',
+        code: 'destructive-command-refused',
+        message: guarded.reason,
+      });
+      return copilotPermissionResult('decline');
+    }
     const managed = copilotManagedApprovalRequired(request, invocation);
     if (
+      // Full access asks nothing; below it only a person answers a delete.
+      (guarded?.decision !== 'ask' || record.mode === 'never') &&
       copilotModeAllows(
         record.mode,
         request,

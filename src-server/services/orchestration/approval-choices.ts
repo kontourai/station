@@ -155,6 +155,19 @@ export function approvalEventForViewer(
     : event;
 }
 
+/** Whether someone who is not in the owner's own chat has an answer to give. */
+export function answerableOutsideOwnerChat(
+  event: CanonicalRuntimeEvent,
+): boolean {
+  if (event.method !== 'request.opened') return true;
+  const shown = approvalChoicesForViewer(event, false);
+  return (
+    shown === event ||
+    shown.allowedDecisions?.some((choice) => choice.decision !== 'cancel') ===
+      true
+  );
+}
+
 export function restoreApprovalDecisions(
   event: CanonicalRuntimeEvent,
 ): CanonicalRuntimeEvent {

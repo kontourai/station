@@ -58,6 +58,12 @@ const call = request('call', {
   claudeAsk: { decisionReasonType: 'rule' },
 });
 
+const log = publishApprovalDecisions({
+  ...request('log', { toolName: 'server_log' }),
+  approvalOrigin: 'server-log',
+  allowedDecisions: undefined,
+} as RequestOpenedEvent) as RequestOpenedEvent;
+
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
@@ -133,6 +139,7 @@ async function fixture() {
   });
   store.appendEvent(file);
   store.appendEvent(call);
+  store.appendEvent(log);
   service.initialize();
   await awaitSessionAttachmentSettled(service);
   app.route(
@@ -184,7 +191,14 @@ async function fixture() {
     expect(response.status, text).toBe(200);
     return text.includes('Allow this file');
   };
-  return { answer, offered, answered };
+  const binding = async (who: keyof typeof devices, requestId: string) => {
+    const response = await runtime.call(
+      `${root}/sessions/${threadId}/requests/${requestId}/content-binding`,
+      devices[who].credential,
+    );
+    return { status: response.status, text: await response.text() };
+  };
+  return { answer, binding, offered, answered };
 }
 
 test.each([
@@ -231,3 +245,13 @@ test.each(['member', 'chatOnly'] as const)(
     ]);
   },
 );
+
+test('a member can load the whole question to keep it asking, not a log request', async () => {
+  const f = await fixture();
+  const question = await f.binding('member', 'file');
+  expect(question.status, question.text).toBe(200);
+  expect(question.text).toContain('Keep asking');
+  expect(question.text).not.toContain('Allow this file');
+  expect((await f.binding('member', 'log')).status).toBe(404);
+  expect((await f.binding('owner', 'log')).status).toBe(200);
+});

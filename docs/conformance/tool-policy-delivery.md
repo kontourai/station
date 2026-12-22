@@ -460,7 +460,28 @@ Held:
 - `permissions.additionalDirectories`, for file reads and shell commands;
 - `sandbox.autoAllowBashIfSandboxed`.
 
-An entry the operator's own `~/.claude/settings.json` also has is not held.
+An entry the operator's own `~/.claude/settings.json` or a managed settings
+file on this machine also allows is not held. Station recognises the same rule,
+a whole-tool rule (`Bash`, `WebFetch`), a shorter command prefix
+(`Bash(npm:*)` over `Bash(npm test:*)`) and a whole tool server. It cannot
+compare other forms, such as two path patterns, and it does not see policy
+delivered by MDM or from a server. There the repository's rule is held, so a
+call the operator's wider rule allows asks until the file is allowed.
+
+**Which files.** Measured on Claude Code 2.1.346 and 2.1.354, with a command
+that asks when no rule covers it:
+
+| Files | The engine reads them from |
+| --- | --- |
+| `settings.json` | the session's folder |
+| `settings.local.json` | the session's folder and the top of the repository, which is the main checkout for a linked worktree |
+| Skills, commands, subagents | the session's folder and each one above it: to the top of the repository, or outside git to just below the home folder. Also a linked worktree's main checkout, linked folders, and a folder below once a call goes there |
+
+It reads neither settings file from a folder in between or, outside git, from
+one above. A settings file with a comment or a trailing comma allows nothing in
+either version. Station does not rely on that: it asks before every call until
+the file is allowed or fixed. One it cannot open or that is over 1 MiB cannot be
+allowed, only fixed.
 
 **How.** The last `PreToolUse` matcher reads the files before each call:
 
@@ -473,7 +494,9 @@ The first prompt a held rule can explain is preceded by one question a file:
 **Let .claude/settings.json allow tools without asking?** **Allow this file**
 stores the file's SHA-256 with its project and path in
 `<STATION_HOME>/security/trust/claude-workspace-rules.json`, after a security
-audit entry; if the entry cannot be written, the rules stay held. Linked
+audit entry; if the entry cannot be written, the rules stay held. The question
+lists everything the file allows, what the operator's own settings also allow
+included, because the approval covers the whole file. Linked
 worktrees share their repository's approvals. **Keep asking** leaves the rules
 held and is not asked again in that session for that content. A changed file
 asks again.
@@ -508,13 +531,40 @@ temporary config home and no credentials. "Rest" is `CLAUDE.md`, the
 `ls` and reads inside the workspace do not prompt, unless a held rule names
 them (`Bash`, `Bash(ls:*)`).
 
-**Not covered:**
+**What else in a project can allow a tool.** Each file below is held the same
+way, and the approval covers its exact bytes. Hooks still run, and skills,
+commands and subagents still load.
 
-- a project hook that answers `allow`, and `allowed-tools` in a project's
-  skills and commands. Hooks have to survive, and both run a repository's own
-  code or text;
-- a file that changes between Station's read and the engine's use of it;
-- a grant the engine adds to these files in a later version.
+| Source | Without the hold | What Station does |
+| --- | --- | --- |
+| A `PreToolUse` hook that answers `allow` | The call ran | Asks when a project hook did allow the call. Station's `ask`, from its hook or as a live rule, beat the project's `allow` |
+| A `PermissionRequest` hook that answers `allow` | The call ran before a person could answer | Refuses the first try at once, asks the person, and lets the retry through. The immediate refusal won 60 of 60 runs; an answer that waits for a person lost |
+| `allowed-tools` in a skill or command | Matching calls ran for the rest of the turn | Repeats the rules as ask rules once it loads |
+| `` !`command` `` in a skill's or command's text | The command ran while the text loaded | Asks about the file first, and does not run the command while the file is held |
+| Hooks in a skill's or subagent's frontmatter | As a settings hook | As a settings hook |
+| `permissionMode` in a subagent | `acceptEdits` ran edits and file commands | Asks for those calls |
+| `permissions.defaultMode`, when no approval mode was chosen | The session started in that mode | Starts in the operator's own mode, or in Ask |
+
+An approval of a file with hooks also covers the project scripts its hooks
+name: changing one asks again. The approval prompt says that files those
+scripts load are not checked.
+
+**When a file changes.** Station reads the files before every call. Claude Code
+announces a changed settings file through its `ConfigChange` hook and uses it
+only when that hook returns, so Station applies the new hold first. If it
+cannot, it blocks the change and the engine keeps the old settings. Rules the
+engine may still have stay held for up to 10 seconds after they leave the file.
+
+**Limits:**
+
+- a script that a hook's script loads can change without a new question;
+- a project hook that allows a call Ask mode would not prompt for, such as
+  `ls`, makes that call prompt until the file is allowed;
+- a hook that has not reported within 10 minutes counts as an `allow`, so the
+  call asks;
+- the repository's hooks and `.mcp.json` servers themselves still run in a
+  folder the operator trusts. This holds what they allow, not what they do;
+- a grant the engine adds to these files in a later version is not held.
 
 **What a held rule changes for standing answers.** A held rule should act as if
 the repository had none, so an Agent's `autoApprove`, a session grant and
@@ -530,8 +580,10 @@ Autopilot should answer what they would answer then.
 The last row is a limit of the engine's report. For a command an ask rule
 matches, Claude Code 2.1.346 reports the rule **instead of** a safety check
 (`touch .git/config`), a path outside the folders or a sandbox override. Station
-cannot show that the rule is the only reason, so a person answers. A chat
-started under Autopilot runs at full access, where nothing is held.
+cannot show that the rule is the only reason, so a person answers. An Agent
+with `autoApprove: ['Bash']`, or a chat switched to Autopilot while it runs in
+Ask mode, therefore still prompts for a command that a held rule names. A chat
+started under Autopilot at full access holds nothing.
 
 Lifting a hold clears only what the hold set. Rules and sandbox settings from
 managed policy, from Station's spawn settings and from other live settings
@@ -1071,23 +1123,22 @@ approval mode, and asks a person before an irreversible cloud delete. The
 rules are data: [destructive-commands.json](../../src-server/security/destructive-commands.json).
 
 **This is a guard against accidents, not a sandbox.** It reads the command's
-text. It handles quoting, `sudo`, `env` and similar launchers (and the folder
+text, a skill's or typed command's inline commands included. It handles quoting, `sudo`, `env` and similar launchers (and the folder
 they switch to), chained commands, subshells, functions, `cd`, `sh -c`,
 heredocs fed to a shell, `find` that matches everything, `xargs` fed by `find`,
-`echo` or a here-string, variables the command itself sets, `~`, `$HOME`,
+`echo`, `printf` or a here-string, variables the command itself sets, `~`, `$HOME`,
 `--no-preserve-root`, trailing slashes and globs.
 
 It does not see any other variable, a command built at run time (`$(…)`
-output, a script's `$1`, other piped input), a script file, another language's
-delete call, PowerShell or `cmd` syntax, or a command run on another host. Cloud
+output, a script's `$1`, other piped input), a script file, a folder an earlier
+command in the same shell moved to, another language's delete call, PowerShell or `cmd` syntax, or a command run on another host. Cloud
 rules cover `aws`, `az`, `gcloud`, `gsutil`, `bq`, `terraform`, `tofu`,
 `terragrunt` and `pulumi` only. `kubectl`, `doctl` and every other CLI are not
 covered. Use
 [OS confinement](../design/approval-posture-server-ordered.md#410-confinement-providers-2494)
 to contain a command that means harm.
 
-A refusal is the first stage of the staged policy, before any grant, guardian
-or Autopilot. It is written to the security audit log as
+A refusal comes before any grant, guardian, approval mode or Autopilot. It is written to the security audit log as
 `destructive-command.refused` with the Agent, the conversation, the rule, the
 tool and the one refused command, without the rest of the line. Known secret
 forms in it are redacted. Read it with
@@ -1095,7 +1146,7 @@ forms in it are redacted. Read it with
 the log cannot be written.
 
 A cloud delete asks each time: an Agent pattern or a session grant does not
-answer it. It is not asked about at full access, under Autopilot, or when
+answer it, and none is offered on that prompt. It is not asked about at full access, under Autopilot, or when
 nobody would be asked (a run with no approval channel, or a turn no person
 sent); the ordinary policy then decides.
 
@@ -1103,16 +1154,22 @@ sent); the ordinary policy then decides.
 | --- | --- |
 | Station engine | Every tool call that carries a `command` |
 | Claude Code | Every tool call, subagents included, with or without an Agent |
-| ACP engines, OpenCode | Only calls the engine asks Station about, in a session with an Agent. A command the engine runs without asking is not seen |
-| Codex | Not covered. The policy sees only Station's own tools, never Codex's shell |
-| Copilot SDK, Muse | Not covered. The staged policy is not bound to them |
+| ACP engines, OpenCode, Codex, Copilot SDK, Muse | Only commands the engine asks Station about, with or without an Agent. A command the engine runs without asking is not seen |
+
+An engine asks less in its looser modes. Codex at full access asks about
+nothing, so nothing is refused there. A refusal in Codex, Copilot or Muse also
+shows a warning in the chat.
 
 Tests: [rules](../../src-server/security/__tests__/destructive-commands.test.ts)
 and [review lists](../../src-server/security/__tests__/destructive-command-review.test.ts),
 [staged policy](../../src-server/runtime/agents/__tests__/pre-tool-policy-destructive.test.ts),
-[real Claude engine](../../src-server/providers/__tests__/claude-workspace-rules.process.test.ts)
-and [ACP](../../src-server/providers/__tests__/acp-adapter.test.ts). OpenCode
-shares the evaluator; no test here runs a destructive command through it.
+[real Claude engine](../../src-server/providers/__tests__/claude-workspace-rules.process.test.ts),
+[ACP](../../src-server/providers/__tests__/acp-adapter.test.ts),
+[OpenCode](../../src-server/providers/__tests__/opencode-adapter.replay.test.ts),
+[Codex](../../src-server/providers/__tests__/codex-adapter-permission-reply.test.ts),
+[Copilot](../../src-server/providers/__tests__/copilot-sdk-adapter.test.ts) and
+[Muse](../../src-server/providers/__tests__/muse-serve-adapter.test.ts). All but
+the Claude test use a stand-in or recorded engine.
 
 ## Matrix authority
 

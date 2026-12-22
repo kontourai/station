@@ -20,6 +20,7 @@ import type { MuseAdapter } from '../../providers/adapters/muse-adapter.js';
 import type { OllamaAdapter } from '../../providers/adapters/ollama-adapter.js';
 import type { BedrockModelCatalog } from '../../providers/llm/bedrock-models.js';
 import type { AttachedSessionSource } from '../../providers/sessions/attached-session-source.js';
+import type { DestructiveRequestGuard } from '../../security/destructive-request-guard.js';
 import type { ACPManager } from '../../services/acp/acp-bridge.js';
 import type { SkillService } from '../../services/agents/skill-service.js';
 import type { ApprovalRegistry } from '../../services/approvals/approval-registry.js';
@@ -159,6 +160,7 @@ interface RuntimeInitializationContext {
   agentHooksMap?: Map<string, unknown>;
   resolveUnattendedGrant?: AgentHooksDeps['resolveUnattendedGrant'];
   integrationSecretResolver?: IntegrationSecretResolver;
+  guardCommand?: DestructiveRequestGuard;
   resolveAcpPreToolPolicy?: (
     input: ProviderSessionStartInput,
   ) => Promise<StagedPreToolPolicyEvaluator | undefined>;
@@ -269,6 +271,7 @@ export function createRuntimeInitializationDeps(
     agentHooksMap: context.agentHooksMap,
     resolveUnattendedGrant: context.resolveUnattendedGrant,
     integrationSecretResolver: context.integrationSecretResolver,
+    guardCommand: context.guardCommand,
     resolveAcpPreToolPolicy: context.resolveAcpPreToolPolicy,
     preToolPolicyReplaced: context.preToolPolicyReplaced,
     acpAgentTerminals: context.acpAgentTerminals,

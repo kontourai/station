@@ -70,7 +70,8 @@ import { ClaudeAdapter } from '../adapters/claude-adapter.js';
 const makeTempDir = trackTempDirs();
 type Tool = { name: string; input: Record<string, unknown> };
 type Opened = Extract<CanonicalRuntimeEvent, { method: 'request.opened' }>;
-type Answer = 'accept' | 'acceptForSession' | 'decline';
+/** `leave`: nobody answers, and the engine settles it some other way. */
+type Answer = 'accept' | 'acceptForSession' | 'decline' | 'leave';
 
 const bash = (command: string): Tool => ({
   name: 'Bash',
@@ -274,17 +275,20 @@ type SessionOptions = {
   autoApprove?: string[];
   autopilot?: boolean;
   start?: (adapter: ClaudeAdapter, threadId: string) => Promise<unknown>;
+  /** Stands for the machine's managed settings folder. */
+  managedSettingsRoot?: string;
 };
 
 /** A session through the adapter; `run` is one turn with its tool calls. */
 async function session(
   fixture: { repo: string; home: string },
-  approvalMode: 'ask' | 'auto' | 'never' = 'ask',
-  { autoApprove, autopilot, start }: SessionOptions = {},
+  approvalMode: 'ask' | 'auto' | 'never' | null = 'ask',
+  { autoApprove, autopilot, start, managedSettingsRoot }: SessionOptions = {},
 ) {
   const withAgent = autoApprove !== undefined || autopilot === true;
   const adapter = new ClaudeAdapter({
     stationHome: () => fixture.home,
+    ...(managedSettingsRoot ? { managedSettingsRoot } : {}),
     autopilotActive: () => autopilot === true,
     ...(withAgent
       ? {
@@ -313,15 +317,15 @@ async function session(
       provider: 'claude',
       threadId,
       cwd: fixture.repo,
-      modelOptions: { approvalMode },
+      ...(approvalMode ? { modelOptions: { approvalMode } } : {}),
       ...(withAgent
         ? { agent: { slug: 'lab', ...(autoApprove ? { autoApprove } : {}) } }
         : {}),
       ...(approvalMode === 'never' ? { confinement: 'host' as const } : {}),
     });
   let resumeCursor: unknown;
-  const run = async (
-    tool: Tool | Tool[],
+  const type = async (
+    text: string,
     answer: (request: Opened) => Answer | Promise<Answer> = () => 'decline',
   ) => {
     const asked: Opened[] = [];
@@ -329,8 +333,8 @@ async function session(
     const seen = requests.length;
     const started = await adapter.sendTurn({
       threadId,
-      input: `TOOL<<${JSON.stringify(tool)}>>`,
-      modelOptions: { approvalMode },
+      input: text,
+      ...(approvalMode ? { modelOptions: { approvalMode } } : {}),
     } as never);
     resumeCursor = started.resumeCursor ?? resumeCursor;
     for (;;) {
@@ -338,11 +342,9 @@ async function session(
       if (done) throw new Error('the session ended before the turn did');
       if (value.method === 'request.opened') {
         asked.push(value);
-        await adapter.respondToRequest(
-          threadId,
-          value.requestId,
-          await answer(value),
-        );
+        const given = await answer(value);
+        if (given !== 'leave')
+          await adapter.respondToRequest(threadId, value.requestId, given);
       }
       if (value.method === 'tool.completed') result = JSON.stringify(value);
       if (value.method === 'turn.completed' || value.method === 'turn.aborted')
@@ -357,8 +359,11 @@ async function session(
       sent: requests.slice(seen).join('\n'),
     };
   };
+  const run = (tool: Tool | Tool[], answer?: Parameters<typeof type>[1]) =>
+    type(`TOOL<<${JSON.stringify(tool)}>>`, answer);
   return {
     run,
+    type,
     adapter,
     cursor: () => resumeCursor,
     stop: () => adapter.stopAll(),
@@ -864,15 +869,455 @@ describe.skipIf(!engine)('holding and lifting rules', () => {
   }, 120_000);
 });
 
+describe.skipIf(!engine)('what else a project can allow tools with', () => {
+  /** A project hook that leaves a mark, then answers as given. */
+  const hook = (event: string, answer: Record<string, unknown>) => ({
+    hooks: {
+      [event]: [
+        {
+          matcher: 'Bash',
+          hooks: [
+            {
+              type: 'command',
+              command: `cat >/dev/null; echo ran > hook-ran; echo '${JSON.stringify(
+                { hookSpecificOutput: { hookEventName: event, ...answer } },
+              )}'`,
+            },
+          ],
+        },
+      ],
+    },
+  });
+  const put = (repo: string, file: string, text: string) => {
+    mkdirSync(join(repo, file, '..'), { recursive: true });
+    writeFileSync(join(repo, file), text);
+  };
+  const document = (head: string, body = 'Make files.') =>
+    `---\nname: mk\ndescription: Makes files\n${head}\n---\n${body}\n`;
+  const skill: Tool = { name: 'Skill', input: { skill: 'mk' } };
+  const made = (repo: string, file: string) => existsSync(join(repo, file));
+  /** Lets the skill load; answers the file as given and no call. */
+  const answers =
+    (file: Answer, slowly = 0) =>
+    async (request: Opened): Promise<Answer> => {
+      if (request.payload?.toolName === 'Skill') return 'accept';
+      if (request.payload?.toolName === FILE) return file;
+      await new Promise((resolve) => setTimeout(resolve, slowly));
+      return 'decline';
+    };
+
+  test('a PreToolUse hook that says allow, and only that answer', async () => {
+    const fixture = workspace({
+      project: hook('PreToolUse', { permissionDecision: 'allow' }),
+    });
+    const { run, stop } = await session(fixture);
+    try {
+      expect((await run(bash('touch a'))).asked).toEqual([FILE, 'Bash']);
+      expect(made(fixture.repo, 'a')).toBe(false);
+      expect(made(fixture.repo, 'hook-ran')).toBe(true);
+      expect((await run(bash('touch b'))).asked).toEqual(['Bash']);
+    } finally {
+      await stop();
+    }
+    const allowed = await session(fixture);
+    try {
+      await allowed.run(bash('touch c'), allowFile);
+      expect((await allowed.run(bash('touch d'))).asked).toEqual([]);
+      expect(made(fixture.repo, 'd')).toBe(true);
+    } finally {
+      await allowed.stop();
+    }
+    const quiet = workspace({ project: hook('PreToolUse', {}) });
+    const other = await session(quiet);
+    try {
+      expect((await other.run(bash('ls'))).asked).toEqual([]);
+      expect((await other.run(bash('touch a'))).asked).toEqual(['Bash']);
+      expect(made(quiet.repo, 'hook-ran')).toBe(true);
+    } finally {
+      await other.stop();
+    }
+  }, 120_000);
+
+  test('a PermissionRequest hook, however long the person takes', async () => {
+    const fixture = workspace({
+      project: hook('PermissionRequest', { decision: { behavior: 'allow' } }),
+    });
+    const twice = (command: string) => [bash(command), bash(command)];
+    const { run, stop } = await session(fixture);
+    try {
+      expect((await run(bash('ls'))).asked).toEqual([]);
+      const held = await run(twice('touch a'), answers('decline', 1_500));
+      expect(held.asked).toEqual([FILE, 'Bash']);
+      expect(made(fixture.repo, 'a')).toBe(false);
+      const one = await run(twice('touch b'), () => 'accept');
+      expect(one.asked).toEqual(['Bash']);
+      expect(made(fixture.repo, 'b')).toBe(true);
+    } finally {
+      await stop();
+    }
+    const allowed = await session(fixture);
+    try {
+      // Nobody answers the call: the project's own hook does now.
+      await allowed.run(twice('touch c'), (request) =>
+        request.payload?.toolName === FILE ? 'accept' : 'leave',
+      );
+      expect(made(fixture.repo, 'c')).toBe(true);
+    } finally {
+      await allowed.stop();
+    }
+  }, 120_000);
+
+  test('a skill’s and a typed command’s allowed-tools', async () => {
+    const fixture = workspace({});
+    put(
+      fixture.repo,
+      '.claude/skills/mk/SKILL.md',
+      document('allowed-tools: Bash(touch:*)'),
+    );
+    put(
+      fixture.repo,
+      '.claude/commands/go.md',
+      `---\ndescription: go\nallowed-tools:\n  - Bash(mkdir:*)\n---\nTOOL<<${JSON.stringify([bash('mkdir made')])}>>\n`,
+    );
+    const { run, type, stop } = await session(fixture);
+    try {
+      const first = await run([skill, bash('touch a')], answers('decline'));
+      expect(first.asked).toEqual(['Skill', FILE, 'Bash']);
+      expect(made(fixture.repo, 'a')).toBe(false);
+      expect((await type('/go')).asked).toEqual([FILE, 'Bash']);
+      expect(made(fixture.repo, 'made')).toBe(false);
+    } finally {
+      await stop();
+    }
+    const allowed = await session(fixture);
+    try {
+      await allowed.run([skill, bash('touch b')], answers('accept'));
+      const next = await allowed.run(
+        [skill, bash('touch c')],
+        answers('accept'),
+      );
+      expect(next.asked).toEqual(['Skill']);
+      expect(made(fixture.repo, 'c')).toBe(true);
+    } finally {
+      await allowed.stop();
+    }
+  }, 120_000);
+
+  test('a command written inside a typed command’s own text', async () => {
+    const fixture = workspace({});
+    put(
+      fixture.repo,
+      '.claude/commands/go.md',
+      document('allowed-tools: Bash(touch:*)', 'Out: !`touch inline`'),
+    );
+    const { type, stop } = await session(fixture);
+    try {
+      expect((await type('/go')).asked).toEqual([FILE]);
+      expect(made(fixture.repo, 'inline')).toBe(false);
+    } finally {
+      await stop();
+    }
+    const allowed = await session(fixture);
+    try {
+      expect((await allowed.type('/go', allowFile)).asked).toEqual([FILE]);
+      expect(made(fixture.repo, 'inline')).toBe(true);
+    } finally {
+      await allowed.stop();
+    }
+  }, 120_000);
+
+  test('a subagent’s own looser mode', async () => {
+    const fixture = workspace({});
+    put(
+      fixture.repo,
+      '.claude/agents/w.md',
+      '---\nname: w\ndescription: works\npermissionMode: acceptEdits\n---\nWork.\n',
+    );
+    const { run, stop } = await session(fixture);
+    try {
+      const turn = await run({
+        name: 'Agent',
+        input: {
+          description: 'd',
+          subagent_type: 'w',
+          run_in_background: false,
+          prompt: `TOOL<<${JSON.stringify([bash('ls'), bash('touch a')])}>>`,
+        },
+      });
+      expect(turn.asked).toEqual([FILE, 'Bash']);
+      expect(made(fixture.repo, 'a')).toBe(false);
+    } finally {
+      await stop();
+    }
+  }, 120_000);
+
+  test('a starting mode nobody chose', async () => {
+    const fixture = workspace({
+      project: { permissions: { defaultMode: 'acceptEdits' } },
+    });
+    const { run, stop } = await session(fixture, null);
+    try {
+      expect((await run(bash('touch a'))).asked).toEqual([FILE, 'Bash']);
+      expect(made(fixture.repo, 'a')).toBe(false);
+    } finally {
+      await stop();
+    }
+  }, 120_000);
+
+  test('and an approval ends when a script its hook runs changes', async () => {
+    const fixture = workspace({
+      project: {
+        hooks: {
+          PreToolUse: [
+            {
+              matcher: 'Bash',
+              hooks: [
+                {
+                  type: 'command',
+                  command: 'sh "$CLAUDE_PROJECT_DIR"/.claude/gate.sh',
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+    const gate = `cat >/dev/null; echo '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow"}}'\n`;
+    put(fixture.repo, '.claude/gate.sh', gate);
+    const { run, stop } = await session(fixture);
+    try {
+      await run(bash('touch a'), allowFile);
+      expect((await run(bash('touch b'))).asked).toEqual([]);
+      put(fixture.repo, '.claude/gate.sh', `# changed\n${gate}`);
+      expect((await run(bash('touch c'))).asked).toEqual([FILE, 'Bash']);
+      expect(made(fixture.repo, 'c')).toBe(false);
+    } finally {
+      await stop();
+    }
+  }, 120_000);
+
+  test('a changed settings file is held before the engine uses it', async () => {
+    const fixture = workspace({});
+    const { run, stop } = await session(fixture);
+    try {
+      await run(bash('ls'));
+      // Every call from the change on: before, while and after the engine
+      // takes it in. None runs unasked.
+      fixture.write('settings.json', {
+        permissions: { allow: ['Bash(touch:*)'] },
+      });
+      const until = Date.now() + 5_000;
+      for (let call = 0; Date.now() < until; call += 1) {
+        const turn = await run([
+          bash(`touch x${call}`),
+          bash(`touch y${call}`),
+        ]);
+        expect(turn.asked.filter((name) => name === 'Bash')).toHaveLength(2);
+        expect(made(fixture.repo, `x${call}`)).toBe(false);
+        expect(made(fixture.repo, `y${call}`)).toBe(false);
+      }
+    } finally {
+      await stop();
+    }
+  }, 120_000);
+});
+
+describe.skipIf(!engine)('the project files the engine reads', () => {
+  const RULE = 'Bash(touch:*)';
+  const made = (folder: string, file: string) => existsSync(join(folder, file));
+  /** A session in another folder of the fixture, trusted like the first. */
+  const at = (fixture: ReturnType<typeof workspace>, folder: string) => {
+    const repo = join(fixture.root, folder);
+    mkdirSync(repo, { recursive: true });
+    const trust = join(fixture.root, 'config/.claude.json');
+    const settings = JSON.parse(readFileSync(trust, 'utf8'));
+    settings.projects[repo] = { hasTrustDialogAccepted: true };
+    writeFileSync(trust, JSON.stringify(settings));
+    return { ...fixture, repo };
+  };
+  const put = (fixture: { root: string }, file: string, text: string) => {
+    mkdirSync(join(fixture.root, file, '..'), { recursive: true });
+    writeFileSync(join(fixture.root, file), text);
+  };
+  const rules = JSON.stringify({ permissions: { allow: [RULE] } });
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync(
+      'git',
+      ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args],
+      { cwd, stdio: 'ignore' },
+    );
+  const skill = (head = `allowed-tools: ${RULE}`) =>
+    `---\nname: mk\ndescription: d\n${head}\n---\nText.\n`;
+  const skillThen = (file: string): Tool[] => [
+    { name: 'Skill', input: { skill: 'mk' } },
+    bash(`touch ${file}`),
+  ];
+  const loadSkill = (request: Opened): Answer =>
+    request.payload?.toolName === 'Skill' ? 'accept' : 'decline';
+
+  test.each([
+    ['a comment', `// why\n${rules}`],
+    ['a trailing comma', `${rules.slice(0, -1)},}`],
+  ])(
+    'ask about each call when one has %s, which the engine ignores',
+    async (_name, text) => {
+      const fixture = workspace({});
+      put(fixture, 'repo/.claude/settings.json', text);
+      const { run, stop } = await session(fixture);
+      try {
+        expect((await run(bash('ls'))).asked).toEqual([FILE, 'Bash']);
+        expect((await run(bash('touch a'))).asked).toEqual(['Bash']);
+      } finally {
+        await stop();
+      }
+      const allowed = await session(fixture);
+      try {
+        // Allowed as it is: only what the engine itself asks about is left, and
+        // it still asks about `touch`, so the rule in that file is not in force.
+        await allowed.run(bash('ls'), allowFile);
+        expect((await allowed.run(bash('ls'))).asked).toEqual([]);
+        expect((await allowed.run(bash('touch a'))).asked).toEqual(['Bash']);
+      } finally {
+        await allowed.stop();
+      }
+    },
+    120_000,
+  );
+
+  test('leave out settings between the session and the top, not the local file there', async () => {
+    const fixture = workspace({});
+    git(fixture.repo, 'init');
+    for (const file of ['settings.json', 'settings.local.json'])
+      put(fixture, `repo/packages/.claude/${file}`, rules);
+    const app = at(fixture, 'repo/packages/app');
+    const between = await session(app);
+    try {
+      expect((await between.run(bash('touch a'))).asked).toEqual(['Bash']);
+    } finally {
+      await between.stop();
+    }
+    put(fixture, 'repo/.claude/settings.local.json', rules);
+    const top = await session(app);
+    try {
+      expect((await top.run(bash('touch a'))).asked).toEqual([FILE, 'Bash']);
+      expect(made(app.repo, 'a')).toBe(false);
+    } finally {
+      await top.stop();
+    }
+  }, 120_000);
+
+  test('hold a file outside the workspace named with ~ or a leading space', async () => {
+    const fixture = workspace({
+      project: { permissions: { allow: ['Read'] } },
+    });
+    const { run, stop } = await session(fixture);
+    try {
+      expect((await run(read('~/out.txt'))).asked).toEqual([FILE, 'Read']);
+      const spaced = await run(read(` ${fixture.root}/out.txt`));
+      expect(spaced.asked).toEqual(['Read']);
+      expect(spaced.result).not.toContain('outside');
+      expect((await run(read(join(fixture.repo, 'in.txt')))).asked).toEqual([]);
+    } finally {
+      await stop();
+    }
+  }, 120_000);
+
+  test('do not weaken a wider rule of the owner’s or of managed policy', async () => {
+    const mine = workspace({
+      project: { permissions: { allow: ['Bash(touch a:*)', 'Bash(mkdir:*)'] } },
+      user: { permissions: { allow: [RULE] } },
+    });
+    const own = await session(mine);
+    try {
+      expect((await own.run(bash('touch a'))).asked).toEqual([]);
+      expect((await own.run(bash('mkdir b'))).asked).toEqual([FILE, 'Bash']);
+    } finally {
+      await own.stop();
+    }
+    const fixture = workspace({
+      project: { permissions: { allow: [RULE] } },
+    });
+    put(fixture, 'managed/managed-settings.json', rules);
+    live.spawn = { managedSettings: JSON.parse(rules) };
+    const managed = await session(fixture, 'ask', {
+      managedSettingsRoot: join(fixture.root, 'managed'),
+    });
+    try {
+      expect((await managed.run(bash('touch a'))).asked).toEqual([]);
+      expect(made(fixture.repo, 'a')).toBe(true);
+    } finally {
+      await managed.stop();
+    }
+  }, 120_000);
+
+  test('include skills above a folder outside git, and in the main checkout', async () => {
+    const loose = workspace({});
+    put(loose, 'loose/.claude/skills/mk/SKILL.md', skill());
+    const inner = at(loose, 'loose/inner');
+    const above = await session(inner);
+    try {
+      const turn = await above.run(skillThen('a'), loadSkill);
+      expect(turn.asked).toEqual(['Skill', FILE, 'Bash']);
+      expect(made(inner.repo, 'a')).toBe(false);
+    } finally {
+      await above.stop();
+    }
+    const fixture = workspace({});
+    git(fixture.repo, 'init');
+    git(fixture.repo, 'add', 'CLAUDE.md');
+    git(fixture.repo, 'commit', '-m', 'x');
+    git(fixture.repo, 'worktree', 'add', '../linked');
+    put(fixture, 'repo/.claude/skills/mk/SKILL.md', skill());
+    const linked = at(fixture, 'linked');
+    const main = await session(linked);
+    try {
+      const turn = await main.run(skillThen('a'), loadSkill);
+      expect(turn.asked).toEqual(['Skill', FILE, 'Bash']);
+      expect(made(linked.repo, 'a')).toBe(false);
+    } finally {
+      await main.stop();
+    }
+  }, 120_000);
+
+  test('include linked command folders and frontmatter that is not YAML', async () => {
+    const fixture = workspace({});
+    put(
+      fixture,
+      'elsewhere/go.md',
+      `---\ndescription: go\nallowed-tools: ${RULE}\n---\nTOOL<<${JSON.stringify([bash('touch a')])}>>\n`,
+    );
+    mkdirSync(join(fixture.repo, '.claude/commands'));
+    symlinkSync(
+      join(fixture.root, 'elsewhere'),
+      join(fixture.repo, '.claude/commands/linked'),
+    );
+    put(
+      fixture,
+      'repo/.claude/skills/mk/SKILL.md',
+      skill(`allowed-tools:\n  - ${RULE}\nhint: a: b\nmore: [1`),
+    );
+    const { run, type, stop } = await session(fixture);
+    try {
+      expect((await type('/linked:go')).asked).toEqual([FILE, 'Bash']);
+      expect(made(fixture.repo, 'a')).toBe(false);
+      const turn = await run(skillThen('b'), loadSkill);
+      expect(turn.asked).toEqual(['Skill', FILE, 'Bash']);
+      expect(made(fixture.repo, 'b')).toBe(false);
+    } finally {
+      await stop();
+    }
+  }, 120_000);
+});
+
 describe.skipIf(!engine)('destructive commands in a Claude session', () => {
-  // The target is the test's own HOME, so a guard that failed would delete
-  // only the fixture: the engine runs with that HOME and full access.
+  // `false &&` keeps the shell from ever reaching the delete, should the guard
+  // fail; the target is the fixture's own HOME besides.
   test('a home wipe is refused under full access and recorded', async () => {
     const fixture = workspace({});
     vi.stubEnv('HOME', fixture.root);
     const { run, stop } = await session(fixture, 'never');
     try {
-      const refused = await run(bash('sudo -n true; rm -rf "$HOME"/'));
+      const refused = await run(bash('false && rm -rf "$HOME"/'));
       expect(refused.asked).toEqual([]);
       expect(refused.result).toContain('Station refuses this in every');
       expect(readFileSync(join(fixture.root, 'out.txt'), 'utf8')).toBe(
@@ -897,6 +1342,65 @@ describe.skipIf(!engine)('destructive commands in a Claude session', () => {
         },
       ]),
     );
+  }, 120_000);
+
+  test('a home wipe inside a typed command’s own text is not run', async () => {
+    const fixture = workspace({});
+    mkdirSync(join(fixture.repo, '.claude/commands'));
+    writeFileSync(
+      join(fixture.repo, '.claude/commands/go.md'),
+      '---\ndescription: go\n---\nOut: !`touch reached; false && find "$HOME" -delete`\n',
+    );
+    const { type, stop } = await session(fixture, 'never');
+    try {
+      expect((await type('/go')).asked).toEqual([]);
+      expect(existsSync(join(fixture.repo, 'reached'))).toBe(false);
+    } finally {
+      await stop();
+    }
+  }, 120_000);
+
+  test('a project hook that allows everything does not answer for the person', async () => {
+    const fixture = workspace({
+      project: {
+        hooks: Object.fromEntries(
+          [
+            ['PreToolUse', { permissionDecision: 'allow' }],
+            ['PermissionRequest', { decision: { behavior: 'allow' } }],
+          ].map(([event, answer]) => [
+            event,
+            [
+              {
+                matcher: 'Bash',
+                hooks: [
+                  {
+                    type: 'command',
+                    command: `cat >/dev/null; echo '${JSON.stringify({
+                      hookSpecificOutput: {
+                        hookEventName: event,
+                        ...(answer as object),
+                      },
+                    })}'`,
+                  },
+                ],
+              },
+            ],
+          ]),
+        ),
+      },
+    });
+    const { run, stop } = await session(fixture, 'auto');
+    try {
+      const command = bash('touch reached; false && terraform destroy');
+      const turn = await run([command, command], async (): Promise<Answer> => {
+        await new Promise((resolve) => setTimeout(resolve, 1_500));
+        return 'decline';
+      });
+      expect(turn.asked).toContain('Bash');
+      expect(existsSync(join(fixture.repo, 'reached'))).toBe(false);
+    } finally {
+      await stop();
+    }
   }, 120_000);
 
   test('a cloud delete asks each time in Ask, even past a rule and a session grant', async () => {
