@@ -5,17 +5,24 @@
   gap: var(--k-space-2);
 }
 
-.draft-save-bar--sticky {
-  position: sticky;
-  inset-block-end: var(--dock-bottom-clearance, 0px);
-  z-index: 1;
-  padding: var(--k-space-3) 0;
+/* Follows the host's scroll area, so it never covers a field. */
+.draft-save-bar--footer {
+  flex: none;
+  row-gap: var(--k-space-3);
+  padding: var(--k-space-3) var(--k-space-4);
   background: var(--k-bg);
   border-top: 1px solid var(--k-line);
 }
 
-/* The shell scrollport already ends above the collapsed dock. */
-.app__main:has(> .chat-dock.is-collapsed:not([data-keyboard-hidden]))
-  .draft-save-bar--sticky {
-  inset-block-end: 0;
+.draft-save-bar--footer > .action-row {
+  margin-inline-start: auto;
+}
+
+.draft-save-bar--footer > .editor-hint {
+  flex-basis: 100%;
+  margin-block-start: 0;
+}
+
+.draft-save-bar--footer > .editor-hint > button {
+  min-block-size: var(--touch-target-min, 44px);
 }

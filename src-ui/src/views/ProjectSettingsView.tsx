@@ -20,7 +20,7 @@ import {
   writeProjectPullRequestFeedbackDefaults,
 } from '@kontourai/station-sdk/pull-request-feedback';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   AccountIdentityConflict,
   isAccountIdentityConflict,
@@ -414,6 +414,20 @@ function ProjectSettingsEditor({
     return true;
   }
   const { DiscardModal } = useUnsavedGuard(dirty || write.pending, discard);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const phoneDraft = mobile && dirty;
+  // Starting a draft adds Discard and Save below the fields, even while the bar
+  // still says Saved, and shortens their scroll area. Keep the control that was
+  // just changed in view. A textarea follows its own caret.
+  useLayoutEffect(() => {
+    const focused = document.activeElement;
+    if (
+      phoneDraft &&
+      scrollRef.current?.contains(focused) &&
+      !(focused instanceof HTMLTextAreaElement)
+    )
+      focused?.scrollIntoView?.({ block: 'nearest' });
+  }, [phoneDraft]);
   if (!form) return pending;
   const setField: SetProjectField = (key, value) => {
     if (write.state.kind === 'refused' || write.state.kind === 'saved')
@@ -607,7 +621,7 @@ function ProjectSettingsEditor({
           : () => navigateToSection('general')
       }
       saveBlockedReason={blocked}
-      placement={mobile ? 'sticky' : 'header'}
+      placement={mobile ? 'footer' : 'header'}
     />
   );
   const fields = { slug, form, setField };
@@ -812,17 +826,17 @@ function ProjectSettingsEditor({
         <SectionNavigation {...navigation} />
       )}
       <div className="page-columns__main project-settings__content">
-        {mobile && !list && (
-          <InlineLink
-            to={settingsPath}
-            navigateTo={() => navigateToSection('')}
-            className="project-settings__back"
-          >
-            <span aria-hidden="true">‹ </span>Settings
-          </InlineLink>
-        )}
         {!list && (
-          <>
+          <div ref={scrollRef} className="project-settings__scroll">
+            {mobile && (
+              <InlineLink
+                to={settingsPath}
+                navigateTo={() => navigateToSection('')}
+                className="project-settings__back"
+              >
+                <span aria-hidden="true">‹ </span>Settings
+              </InlineLink>
+            )}
             <div className="project-settings__title">
               <h2 id={headingId} tabIndex={-1}>
                 <CustomizeDetailTitle icon={<SettingsGlyph />} name={title} />
@@ -844,7 +858,7 @@ function ProjectSettingsEditor({
                 {renderSection()}
               </fieldset>
             )}
-          </>
+          </div>
         )}
         {mobile && !unavailable && saveBar}
       </div>
