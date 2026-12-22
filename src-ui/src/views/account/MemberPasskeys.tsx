@@ -1,6 +1,6 @@
 import { runAccountOperation } from '@kontourai/station-sdk/account-authentication';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { PlusGlyph } from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
@@ -20,7 +20,16 @@ interface PasskeyView {
 }
 
 interface RemovalSelection {
-  passkey: PasskeyView;
+  id: string;
+  label: string;
+}
+
+function passkeyDetails(entry: PasskeyView): string {
+  const added = entry.createdAt ? Date.parse(entry.createdAt) : NaN;
+  const date = Number.isFinite(added)
+    ? `Added ${new Date(added).toLocaleString()}`
+    : 'Added date unknown';
+  return entry.synced ? `${date} · Synced` : date;
 }
 
 function readPasskeys(value: unknown): PasskeyView[] {
@@ -53,6 +62,7 @@ export function MemberPasskeys({
   principalId: string;
 }) {
   const client = useQueryClient();
+  const listId = useId();
   const [notice, setNotice] = useState<string>();
   const [error, setError] = useState<string>();
   const [removing, setRemoving] = useState<RemovalSelection>();
@@ -85,7 +95,7 @@ export function MemberPasskeys({
   });
   const remove = useMutation({
     mutationFn: (selection: RemovalSelection) =>
-      runAccountOperation(apiBase, paths.remove!, { id: selection.passkey.id }),
+      runAccountOperation(apiBase, paths.remove!, { id: selection.id }),
     onSuccess: (_data, selection) => {
       if (currentRemoval.current !== selection) return;
       currentRemoval.current = undefined;
@@ -137,34 +147,38 @@ export function MemberPasskeys({
         />
       ) : (
         <ul className="account-entry__passkey-list">
-          {passkeys.data.map((entry) => (
-            <li key={entry.id}>
-              <div>
-                <strong>{entry.name ?? 'Passkey'}</strong>
-                <small>
-                  {entry.createdAt
-                    ? `Added ${new Date(entry.createdAt).toLocaleDateString()}`
-                    : 'Added date unknown'}
-                  {entry.synced ? ' · Synced' : ''}
-                </small>
-              </div>
-              {paths.remove && (
-                <Button
-                  variant="danger"
-                  onClick={() => {
-                    setError(undefined);
-                    setNotice(undefined);
-                    remove.reset();
-                    const selection = { passkey: entry };
-                    currentRemoval.current = selection;
-                    setRemoving(selection);
-                  }}
-                >
-                  Remove
-                </Button>
-              )}
-            </li>
-          ))}
+          {passkeys.data.map((entry, index) => {
+            const rowId = `${listId}-${index}`;
+            const name = entry.name ?? 'Passkey';
+            const details = passkeyDetails(entry);
+            return (
+              <li key={entry.id}>
+                <div>
+                  <strong id={`${rowId}-name`}>{name}</strong>
+                  <small id={`${rowId}-details`}>{details}</small>
+                </div>
+                {paths.remove && (
+                  <Button
+                    variant="danger"
+                    aria-describedby={`${rowId}-name ${rowId}-details`}
+                    onClick={() => {
+                      setError(undefined);
+                      setNotice(undefined);
+                      remove.reset();
+                      const selection = {
+                        id: entry.id,
+                        label: `${name} · ${details}`,
+                      };
+                      currentRemoval.current = selection;
+                      setRemoving(selection);
+                    }}
+                  >
+                    Remove
+                  </Button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       {notice && <p role="status">{notice}</p>}
@@ -172,7 +186,11 @@ export function MemberPasskeys({
       <ConfirmModal
         isOpen={!!removing}
         title="Remove this passkey?"
-        message="It will no longer sign in to this Station. Signed-in sessions stay signed in."
+        message={
+          removing
+            ? `${removing.label}. This passkey will no longer sign in to this Station. Signed-in sessions stay signed in.`
+            : ''
+        }
         confirmLabel="Remove passkey"
         variant="danger"
         role="alertdialog"

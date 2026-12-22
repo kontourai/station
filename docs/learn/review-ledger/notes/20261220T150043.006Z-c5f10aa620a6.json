@@ -1,0 +1,17 @@
+{
+  "revision": "86112eed293555187afdfe0b4c6e23dc6cd140c2",
+
+  "notes": [
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked the observation reconnect handler against the mounted query-isolation test. Verified clients stay mounted, transient errors retry and an explicit 401 stays parked. No change to mutation replay.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/contexts/AuthorityQueryContext.tsx"]},
+
+    {"path":"docs/design/station-routes.md","note":"Checked the shared coordinator and hook. A rejected browser Device session stops automatic probes while preserving the last route outcomes, check time and completed probe count. Explicit retries and re-pair remain available.","inputs":["docs/design/station-routes.md","packages/connect/src/core/ConnectionHealthCoordinator.ts","packages/connect/src/react/useConnectionStatus.ts"]},
+
+    {"path":"docs/glossary.md","note":"The Connect reference now names when polling pauses on an existing Device session. The meanings of Station, Device, route, credential and grant remain unchanged.","inputs":["docs/glossary.md","docs/reference/connect.md"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Traced Limit access in the Devices approval panel and the renewed session checks. The same selected scope, owner decision and explicit match number rules apply. The ordinary operator journey does not stand in for a passkey ceremony.","inputs":["docs/guides/operator-passkeys.md","tests/connection-lost-access-request.spec.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reconciled hook, shared coordinator and authority-query behavior with the recovery reference. The last real check remains visible while rejected-session polling pauses. Manual retry, online and fresh credentials are still supported.","inputs":["docs/reference/connect.md","packages/connect/src/core/ConnectionHealthCoordinator.ts","packages/connect/src/react/useConnectionStatus.ts","src-ui/src/__tests__/authorityQueryIsolation.test.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked durable query identity and startup seeding against authority observation. Reconnect no longer retries an explicit refusal. The verified namespace, quarantine, SDK request scope and fresh observation on activation are unchanged.","inputs":["docs/reference/sdk.md","src-ui/src/contexts/AuthorityQueryContext.tsx"]}
+  ]
+}
