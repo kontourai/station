@@ -161,8 +161,9 @@ export async function profileFiveStreams(page: Page, info: TestInfo) {
     });
     return times;
   });
+  // The header's Details chip is the last of the chat's chrome to mount.
   await expect(
-    page.getByRole('complementary', { name: 'This chat', exact: true }),
+    page.getByRole('button', { name: /^Details(?: — |$)/ }),
   ).toBeVisible();
   await expect
     .poll(() =>

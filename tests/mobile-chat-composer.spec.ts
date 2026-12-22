@@ -3972,7 +3972,7 @@ test('the 320px header reserves title space and exposes secondary actions in its
   ).toBeVisible();
 });
 
-test('desktop chat settings opens the collapsed conversation dock', async ({
+test('desktop Details opens the collapsed conversation dock', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -3989,12 +3989,13 @@ test('desktop chat settings opens the collapsed conversation dock', async ({
   await page.keyboard.press('Escape');
   await dock.getByRole('button', { name: 'Hide Chat', exact: true }).click();
   await expect(dock).toHaveClass(/is-collapsed/);
+  // The retired Chat settings button's place is the Details gear.
   await dock
-    .getByRole('button', { name: 'Chat settings', exact: true })
+    .getByRole('button', { name: 'Open chat details', exact: true })
     .click();
   await expect(dock).not.toHaveClass(/is-collapsed/);
   await expect(
-    page.getByRole('dialog', { name: /chat settings/i }),
+    page.getByRole('dialog', { name: 'Details', exact: true }),
   ).toBeVisible();
 });
 
@@ -4021,8 +4022,10 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, Details
   await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
   await expect(
     page
-      .getByRole('dialog', { name: 'This chat', exact: true })
-      .getByRole('button', { name: 'More in Settings' }),
+      .getByRole('dialog', { name: 'Details', exact: true })
+      .getByRole('link', {
+        name: 'More chat options in Settings › Chat and voice',
+      }),
   ).toBeVisible();
   await page.keyboard.press('Escape');
 
@@ -4113,7 +4116,7 @@ for (const preview of [false, true]) {
     const composer = dock.locator('textarea[placeholder*="Type a message"]');
     await (preview
       ? composer
-      : dock.getByRole('button', { name: 'Chat settings', exact: true })
+      : dock.getByRole('button', { name: 'Open chat details', exact: true })
     ).focus();
     await page.keyboard.press('ControlOrMeta+o');
     const popup = page.getByRole('dialog', { name: 'Open chat' });
@@ -4184,7 +4187,7 @@ test('Chat workspace phone More opens Details from its sheet', async ({
   await expect(details).toHaveText('Details');
   await details.click();
   await expect(
-    page.getByRole('dialog', { name: 'This chat', exact: true }),
+    page.getByRole('dialog', { name: 'Details', exact: true }),
   ).toBeVisible();
 });
 
@@ -4752,7 +4755,7 @@ for (const viewport of [
     // header's overflow sheet, where each is a real menuitem.
     const mobileActions = page.getByRole('menu', { name: 'Chat actions' });
     await expect(mobileActions).toBeVisible();
-    for (const name of ['New chat', 'Chats', 'Chat settings']) {
+    for (const name of ['New chat', 'Chats', /^Details(?: — |$)/]) {
       await expect(mobileActions.getByRole('menuitem', { name })).toBeVisible();
     }
     const mobileActionsBox = await mobileActions.boundingBox();
@@ -4771,15 +4774,15 @@ for (const viewport of [
       dockClassBeforeEscape ?? '',
     );
     await moreActions.click();
+    // The retired Chat settings row is the Details row now.
     await mobileActions
-      .getByRole('menuitem', { name: 'Chat settings', exact: true })
+      .getByRole('menuitem', { name: /^Details(?: — |$)/ })
       .click();
-    const settings = page.getByRole('dialog', {
-      name: 'Chat settings',
-      exact: true,
-    });
+    const settings = page.getByRole('dialog', { name: 'Details', exact: true });
     await expect(settings).toBeVisible();
-    await settings.getByRole('button', { name: 'Done', exact: true }).click();
+    await settings
+      .getByRole('button', { name: 'Close details', exact: true })
+      .click();
     await expect(settings).toBeHidden();
     await expandMobileDock(page);
     await expect(page.locator('.chat-dock')).toHaveClass(/is-maximized/);
