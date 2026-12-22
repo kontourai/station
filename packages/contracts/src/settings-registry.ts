@@ -711,6 +711,18 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: false,
   }),
   defineSetting({
+    key: 'checkScriptsEnabled',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Check scripts',
+    help: 'An automation can run a script on this Station’s computer first, and start its agent only when there is work.',
+    // Read before every use (check-script-composition.ts), so a change
+    // applies to runs already waiting.
+    description:
+      'Scripts run commands with the access of the account Station runs under. Only this Station’s operator, or a device allowed to run commands, can add one. While this is off, automations that have one don’t run. Not available on Windows.',
+    defaultValue: false,
+  }),
+  defineSetting({
     key: 'distributionProfile',
     scope: 'station',
     descriptor: { kind: 'composite' },

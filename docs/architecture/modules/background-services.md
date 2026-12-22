@@ -429,9 +429,9 @@ after `work`, which the next attempt reuses. The script holds the attempt's
 permit and has its own time and output limits. It owns its process group: what
 it leaves running is ended before the run settles, inside the same time limit.
 [The composition](../../../src-server/runtime/routes/check-script-composition.ts)
-binds the `scheduled-check-scripts` preview and picks the folder.
+reads the `checkScriptsEnabled` setting, off by default, and picks the folder.
 
-A job is *held* while the preview is off, on a Windows host, or while an
+A job is *held* while that setting is off or can't be read, on a Windows host, or while an
 imported check waits for review (`checkNeedsReview`). The hold is read before
 the claim, before a check's answer is reused, right before the script is
 spawned and right before the agent starts. `claimDue` leaves a held job

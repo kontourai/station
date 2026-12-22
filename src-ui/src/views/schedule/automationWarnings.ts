@@ -13,8 +13,6 @@ export interface AutomationWarning {
   step: { label: string; path: string } | { label: string; edit: true };
 }
 
-export const CHECK_SCRIPTS_PREVIEW_ID = 'scheduled-check-scripts';
-
 /** Station supplies these itself, so one missing from the list was not removed. */
 const STATION_SERVERS = new Set([
   ...RESERVED_BUILTIN_SERVER_IDS,
@@ -94,12 +92,13 @@ export function toolServerWarnings(
 }
 
 /**
- * Why a job with a check script is held. `previewEnabled` and `supported` are
- * undefined until Station has answered, and then nothing is said.
+ * Why a job with a check script is held. `enabled` (the Station setting) and
+ * `supported` are undefined until Station has answered, and then nothing is
+ * said.
  */
 export function checkScriptWarnings(
   job: Pick<SchedulerJob, 'check' | 'checkNeedsReview'>,
-  previewEnabled: boolean | undefined,
+  enabled: boolean | undefined,
   supported: boolean | undefined,
 ): AutomationWarning[] {
   if (!job.check) return [];
@@ -111,14 +110,14 @@ export function checkScriptWarnings(
         step: { label: 'Edit', edit: true },
       },
     ];
-  if (previewEnabled === false)
+  if (enabled === false)
     return [
       {
         key: 'check-scripts-off',
         words: "Check scripts are turned off, so it won't run",
         step: {
           label: 'Turn on',
-          path: '/settings?view=feature-previews&highlight=feature-previews',
+          path: '/settings?view=agent-runs&highlight=check-scripts',
         },
       },
     ];

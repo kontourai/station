@@ -28,10 +28,9 @@ import {
   spawnCommandProcess,
 } from '../terminal/command-process.js';
 
-export const CHECK_SCRIPTS_PREVIEW = {
-  id: 'scheduled-check-scripts',
-  label: 'Check scripts',
-} as const;
+/** The `checkScriptsEnabled` row in Settings. */
+export const CHECK_SCRIPTS_SETTINGS_PATH =
+  '/settings?view=agent-runs&highlight=check-scripts';
 
 export function checkScriptsSupported(
   platform: NodeJS.Platform = process.platform,
@@ -40,11 +39,12 @@ export function checkScriptsSupported(
 }
 
 /** Why a job with a check script is held: it neither runs nor is dropped. */
-export type CheckScriptHold = 'unsupported' | 'preview-off' | 'needs-review';
+export type CheckScriptHold = 'unsupported' | 'setting-off' | 'needs-review';
 
 const HOLD_WORDS: Record<CheckScriptHold, string> = {
   unsupported: 'Check scripts are not available on a Windows Station.',
-  'preview-off': `Enable ${CHECK_SCRIPTS_PREVIEW.label} in Settings → Advanced → Feature previews to run this automation.`,
+  'setting-off':
+    'The Check scripts setting is off. Turn it on in Settings → General → Agent runs.',
   'needs-review':
     'This automation was imported with a check script. Review the script in Edit and save it to run this automation.',
 };

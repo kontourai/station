@@ -1,6 +1,6 @@
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import {
-  useFeaturePreviewsQuery,
+  useConfigQuery,
   useIntegrationInventoryQuery,
 } from '@kontourai/station-sdk';
 import type { AgentData } from '../../contexts/AgentsContext';
@@ -12,7 +12,6 @@ import { useSchedulerProviders } from '../../hooks/useScheduler';
 import { automationAgentSlug } from './automationRow';
 import {
   type AutomationWarning,
-  CHECK_SCRIPTS_PREVIEW_ID,
   checkScriptWarnings,
   toolServerWarnings,
 } from './automationWarnings';
@@ -37,7 +36,7 @@ const REFRESH = {
  */
 export function useAutomationWarnings() {
   const integrations = useIntegrationInventoryQuery(REFRESH);
-  const previews = useFeaturePreviewsQuery(undefined, REFRESH);
+  const config = useConfigQuery(REFRESH);
   const providers = useSchedulerProviders();
   const inventory = integrations.isError ? undefined : integrations.data;
   const checksSupported = providers.isError
@@ -45,9 +44,10 @@ export function useAutomationWarnings() {
     : providers.data
         ?.find(({ id }) => id === 'built-in')
         ?.capabilities.includes('check-scripts');
-  const checkScripts = previews.isError
-    ? undefined
-    : previews.data?.find(({ id }) => id === CHECK_SCRIPTS_PREVIEW_ID)?.enabled;
+  const checkScripts =
+    config.isError || !config.data
+      ? undefined
+      : config.data.checkScriptsEnabled === true;
   return (
     job: SchedulerJob,
     agents: readonly AgentData[],

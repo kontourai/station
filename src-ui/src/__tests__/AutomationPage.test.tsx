@@ -35,7 +35,7 @@ const state = vi.hoisted(() => ({
   servers: undefined as Array<Record<string, unknown>> | undefined,
   serversFailed: false,
   gaps: undefined as { unreadable: string[]; complete: boolean } | undefined,
-  previews: undefined as Array<Record<string, unknown>> | undefined,
+  config: undefined as Record<string, unknown> | undefined,
   project: undefined as unknown,
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
@@ -44,7 +44,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     data: state.servers && { servers: state.servers, gaps: state.gaps },
     isError: state.serversFailed,
   }),
-  useFeaturePreviewsQuery: () => ({ data: state.previews, isError: false }),
+  useConfigQuery: () => ({ data: state.config, isError: false }),
 }));
 const run = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
 const toggle = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
@@ -230,7 +230,7 @@ beforeEach(() => {
   state.servers = undefined;
   state.serversFailed = false;
   state.gaps = { unreadable: [], complete: true };
-  state.previews = undefined;
+  state.config = undefined;
   state.project = undefined;
   startup.active = false;
   startup.listeners.clear();
@@ -2334,11 +2334,11 @@ describe('before its next run (#6863)', () => {
 describe('check script (#6862)', () => {
   test('shows the script, and says a held one will not run', () => {
     state.jobs = [job({ check: { script: 'exit 42' } })];
-    state.previews = [{ id: 'scheduled-check-scripts', enabled: true }];
+    state.config = { checkScriptsEnabled: true };
     const view = render(<AutomationPage name="digest" />);
     expect(screen.getByText('exit 42')).toBeTruthy();
     expect(screen.queryByText(/Check scripts are turned off/)).toBeNull();
-    state.previews = [{ id: 'scheduled-check-scripts', enabled: false }];
+    state.config = {};
     view.rerender(<AutomationPage name="digest" />);
     expect(screen.getByText(/Check scripts are turned off/)).toBeTruthy();
     providers.capabilities = ['request-key-replay'];
@@ -2361,7 +2361,7 @@ describe('check script (#6862)', () => {
 
   test('an imported script waits for review in the editor', () => {
     state.scope = { apiBase: 'https://station.test', authorityKey: 'a' };
-    state.previews = [{ id: 'scheduled-check-scripts', enabled: true }];
+    state.config = { checkScriptsEnabled: true };
     state.jobs = [
       job({ check: { script: 'exit 42' }, checkNeedsReview: true }),
     ];

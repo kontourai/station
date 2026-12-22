@@ -1,5 +1,5 @@
 /**
- * #6862: where a job's check script runs, and the preview that allows it.
+ * #6862: where a job's check script runs, and the setting that allows it.
  * The folder is the one the job's agent works in, so a script and its agent
  * see the same files.
  */
@@ -7,7 +7,6 @@ import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { automationTargetConversationId } from '@kontourai/station-contracts/scheduler';
 import type { ConfigLoader } from '../../domain/config-loader.js';
-import type { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
 import { prepareNoProjectChatScratch } from '../../services/orchestration/no-project-chat-folder.js';
 import {
   defaultedProjectWorkingDirectory,
@@ -18,18 +17,14 @@ import { checkScriptsSupported } from '../../services/scheduling/check-script.js
 import { expandTilde } from '../../utils/paths.js';
 
 export function composeCheckScripts(context: {
-  featurePreviews: FeaturePreviewRegistry;
   projectService: Pick<ProjectService, 'listProjects' | 'getProject'>;
-  configLoader: Pick<ConfigLoader, 'getProjectHomeDir' | 'loadAppConfig'>;
+  configLoader: Pick<
+    ConfigLoader,
+    'getProjectHomeDir' | 'loadAppConfig' | 'readAppConfigSync'
+  >;
   /** The folder a conversation's current Session recorded, if any. */
   conversationFolder(conversationId: string): string | undefined;
 }): ScheduledCheckScripts {
-  const preview = context.featurePreviews.bind({
-    id: 'scheduled-check-scripts',
-    label: 'Check scripts',
-    description:
-      'Run a script before an automation starts its agent, so quiet runs use no model credits. Scripts run on this computer with your access. Not available on Windows.',
-  });
   const projectFolder = (match: { id?: string; slug?: string }) => {
     const project = context.projectService
       .listProjects()
@@ -47,8 +42,16 @@ export function composeCheckScripts(context: {
   };
   return {
     supported: checkScriptsSupported(),
-    enabled: () =>
-      preview.select({ enabled: () => true, disabled: () => false }),
+    // Settings that cannot be read hold a script rather than run it.
+    enabled() {
+      try {
+        return (
+          context.configLoader.readAppConfigSync().checkScriptsEnabled === true
+        );
+      } catch {
+        return false;
+      }
+    },
     async folderFor(job, reserveConversation) {
       if (job.projectId) return projectFolder({ id: job.projectId });
       // A run without a chat has no folder of its own.

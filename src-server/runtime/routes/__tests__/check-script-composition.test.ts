@@ -1,8 +1,10 @@
 /** #6862: the folder a check script runs in is the one its agent works in. */
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { ConfigLoader } from '../../../domain/config-loader.js';
 import { prepareNoProjectChatScratch } from '../../../services/orchestration/no-project-chat-folder.js';
 import { composeCheckScripts } from '../check-script-composition.js';
 
@@ -10,12 +12,8 @@ const makeTempDir = trackTempDirs();
 
 function setup(noProjectChatFolder?: 'home') {
   const home = makeTempDir('station-check-home-');
+  const loader = new ConfigLoader({ projectHomeDir: home });
   const checkScripts = composeCheckScripts({
-    featurePreviews: {
-      bind: () => ({
-        select: (branches: { enabled: () => unknown }) => branches.enabled(),
-      }),
-    } as never,
     projectService: {
       listProjects: () => [
         { id: 'p1', slug: 'notes' },
@@ -26,6 +24,7 @@ function setup(noProjectChatFolder?: 'home') {
     } as never,
     configLoader: {
       getProjectHomeDir: () => home,
+      readAppConfigSync: () => loader.readAppConfigSync(),
       loadAppConfig: async () => ({ noProjectChatFolder }),
     } as never,
     conversationFolder: (id) => (id === 'chat-1' ? '/work/tree' : undefined),
@@ -33,8 +32,26 @@ function setup(noProjectChatFolder?: 'home') {
   const reserve = vi.fn((): string | undefined => 'conversation:new');
   const folder = (job: Record<string, unknown>) =>
     checkScripts.folderFor(job as never, reserve);
-  return { home, reserve, folder };
+  return { home, reserve, folder, enabled: checkScripts.enabled };
 }
+
+test('scripts are off until the Station setting is saved on, and follow each change', () => {
+  const { home, enabled } = setup();
+  const save = (text: string) => {
+    mkdirSync(join(home, 'config'), { recursive: true });
+    writeFileSync(join(home, 'config', 'app.json'), text);
+  };
+  expect(enabled()).toBe(false);
+  save('{"checkScriptsEnabled":true}');
+  expect(enabled()).toBe(true);
+  save('{"checkScriptsEnabled":false}');
+  expect(enabled()).toBe(false);
+  save('{"checkScriptsEnabled":"true"}');
+  expect(enabled()).toBe(false);
+  // Settings that cannot be read hold a script rather than run it.
+  save('{"checkScriptsEnabled":true');
+  expect(enabled()).toBe(false);
+});
 
 describe('folderFor', () => {
   test('a Project job and a chat in a Project use the Project folder', async () => {

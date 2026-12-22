@@ -24,8 +24,8 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
       isError: false,
     };
   },
-  useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'scheduled-check-scripts', enabled: false }],
+  useConfigQuery: () => ({
+    data: { checkScriptsEnabled: false },
     isError: false,
   }),
 }));

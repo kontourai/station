@@ -200,6 +200,7 @@ describe('buildStationResetPlan', () => {
       'chatHostImages',
       'keepComputerAwake',
       'keepScreenAwake',
+      'checkScriptsEnabled',
       'reviewGuidesEnabled',
       'reviewGuideModel',
       'reviewGuideInstructions',

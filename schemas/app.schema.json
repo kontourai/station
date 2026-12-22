@@ -460,6 +460,11 @@
       "default": false,
       "description": "Keep this Station's screen on while an agent is working, which also keeps the computer awake. macOS only. Default off."
     },
+    "checkScriptsEnabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Let an automation run a script on this Station's computer before its agent, and start the agent only when there is work. While off, an automation that has one does not run. Default off."
+    },
     "agentConnections": {
       "type": "object",
       "description": "Per-agent connection overrides keyed by agent slug.",

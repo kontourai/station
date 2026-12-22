@@ -177,6 +177,8 @@ const STATION_SAFETY_KEYS = [
   // A screen that stays on is one that does not lock itself.
   'keepComputerAwake',
   'keepScreenAwake',
+  // Lets a schedule run commands on the host.
+  'checkScriptsEnabled',
 ] satisfies readonly (keyof AppConfig)[];
 
 /**

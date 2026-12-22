@@ -1387,7 +1387,7 @@ export interface StationCapabilityFlags {
    * The scheduler accepts a job `check` (`SchedulerJobCheck`) and runs it
    * before the agent. An older host drops the field without saying so and
    * would run the agent every time, so a client offers it only with this
-   * flag. Whether it answers is the `scheduled-check-scripts` preview's.
+   * flag. The `checkScriptsEnabled` setting decides whether scripts run.
    */
   scheduledCheckScripts?: boolean;
   /** SSH environment management (`src-server/services/ssh/`, `/api/ssh-environments`). */

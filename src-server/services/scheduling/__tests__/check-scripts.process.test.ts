@@ -219,14 +219,14 @@ describe.skipIf(process.platform === 'win32')('bounds', () => {
 });
 
 describe.skipIf(process.platform === 'win32')('with the scheduler', () => {
-  test('the preview turned off holds the job and refuses Run now; it never runs without its check', async () => {
+  test('the setting turned off holds the job and refuses Run now; it never runs without its check', async () => {
     const { scheduler, invoke, state, add } = setup();
     await add('exit 0', { cron: '* * * * *' });
     state.enabled = false;
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 120_000 });
     scheduler.start();
     await expect(scheduler.runJob('digest')).rejects.toMatchObject({
-      hold: 'preview-off',
+      hold: 'setting-off',
     });
     expect(await scheduler.getJobLogs('digest')).toEqual([]);
     expect(invoke).not.toHaveBeenCalled();
@@ -379,7 +379,7 @@ describe.skipIf(process.platform === 'win32')('retries', () => {
     20_000,
   );
 
-  test('the preview turned off after the check found work stops the agent', async () => {
+  test('the setting turned off after the check found work stops the agent', async () => {
     const cwd = makeTempDir('station-check-cwd-');
     const { scheduler, invoke, add } = setup({
       checkScripts: {
@@ -393,7 +393,7 @@ describe.skipIf(process.platform === 'win32')('retries', () => {
     expect(invoke).not.toHaveBeenCalled();
   });
 
-  test('the preview turned off between tries: a manual run ends without reusing the answer', async () => {
+  test('the setting turned off between tries: a manual run ends without reusing the answer', async () => {
     const { scheduler, invoke, state, add } = setup();
     invoke.mockImplementationOnce(async () => {
       state.enabled = false;
@@ -407,7 +407,7 @@ describe.skipIf(process.platform === 'win32')('retries', () => {
     );
   });
 
-  test('the preview turned off while the folder is found stops the script itself', async () => {
+  test('the setting turned off while the folder is found stops the script itself', async () => {
     const cwd = makeTempDir('station-check-cwd-');
     let on = true;
     const { scheduler, add } = setup({

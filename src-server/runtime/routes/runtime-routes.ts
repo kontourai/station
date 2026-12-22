@@ -9462,7 +9462,6 @@ export function configureRuntimeRoutes(
   const checkScripts = isHostedTenantExecutionRequired()
     ? undefined
     : composeCheckScripts({
-        featurePreviews: context.featurePreviews,
         projectService: context.projectService,
         configLoader: context.configLoader,
         conversationFolder: (id) =>

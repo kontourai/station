@@ -137,8 +137,9 @@ the answer. The switch grants no execution or approval authority.
 
 An ordinary setting that is off by default needs no preview when it only
 switches a host behavior on, such as **Keep computer awake**
-([settings](../user/settings.md#keep-this-computer-awake)). The owner decided
-this for that kind of switch on December 22, 2026.
+([settings](../user/settings.md#keep-this-computer-awake)) or **Check scripts**
+([settings](../user/settings.md#check-scripts)). The owner decided this for
+that kind of switch on December 21, 2026.
 
 ## Gate every entry point
 

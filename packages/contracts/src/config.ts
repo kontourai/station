@@ -325,6 +325,13 @@ export interface AppConfig {
   keepScreenAwake?: boolean;
   /** Runtime-derived, GET only: whether this host can be kept awake. */
   keepAwakeSupported?: boolean;
+  /**
+   * Let a scheduled job run its check script before its agent (#6862).
+   * **Default off.** Scripts run commands on this Station's computer. While it
+   * is off a job that has one is held, never run without its check. Read before
+   * every use. Only the Station operator can change it.
+   */
+  checkScriptsEnabled?: boolean;
   /** Distribution defaults for starter layouts and registry sources. */
   distributionProfile?: DistributionProfileSelection;
   /**

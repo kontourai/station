@@ -199,8 +199,8 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   // #6862: a job `check`, a script run before its agent:
   // src-server/routes/operations/scheduler.ts and
   // src-server/services/scheduling/check-script.ts. An older host drops the
-  // field and runs the agent every time. The `scheduled-check-scripts`
-  // preview refuses with its own code. Hosted deployments withdraw it: see
+  // field and runs the agent every time. While the
+  // `checkScriptsEnabled` setting is off, routes refuse with their own code. Hosted deployments withdraw it: see
   // servesSchedulerRoutes.
   scheduledCheckScripts: true,
   // #5067: the Project Library, `/api/projects/:slug/library…`

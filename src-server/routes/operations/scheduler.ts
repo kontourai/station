@@ -22,7 +22,6 @@ import {
   mayRunCommandsOnHost,
 } from '../../security/coding-authority.js';
 import { grantedPairingScope } from '../../security/pairing-route-scopes.js';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import {
   SchedulerJobConflictError,
   SchedulerJobNotFoundError,
@@ -31,8 +30,9 @@ import {
   SchedulerRequestKeyReusedError,
 } from '../../services/scheduling/builtin-scheduler.js';
 import {
-  CHECK_SCRIPTS_PREVIEW,
+  CHECK_SCRIPTS_SETTINGS_PATH,
   CheckScriptHeldError,
+  type CheckScriptHold,
 } from '../../services/scheduling/check-script.js';
 import { SchedulerStorageUnavailableError } from '../../services/scheduling/scheduler-ledger.js';
 import {
@@ -303,7 +303,7 @@ export function createSchedulerRoutes(
     };
     /**
      * #6862: whether this computer can run check scripts, and whether their
-     * preview is on. Absent: off.
+     * setting is on. Absent: off.
      */
     checkScripts?: Readonly<{ supported: boolean; enabled(): boolean }>;
     /** Absent: every action on a job with a stored target is refused. */
@@ -397,7 +397,7 @@ export function createSchedulerRoutes(
       ? checkScriptHeld(c, new CheckScriptHeldError('unsupported'))
       : options.checkScripts?.enabled()
         ? undefined
-        : checkScriptHeld(c, new CheckScriptHeldError('preview-off')));
+        : checkScriptHeld(c, new CheckScriptHeldError('setting-off')));
   const findJobByName = async (name: string) =>
     (await schedulerService.listJobs()).find((job) => job.name === name);
 
@@ -1159,27 +1159,22 @@ export function createSchedulerRoutes(
   return app;
 }
 
+const CHECK_HOLD_CODES = {
+  unsupported: 'check_scripts_unsupported',
+  'setting-off': 'check_scripts_off',
+  'needs-review': 'check_script_review_required',
+} as const satisfies Record<CheckScriptHold, string>;
+
 /** Why a job with a check script did not start, before anything was stored. */
 function checkScriptHeld(c: Context, { hold, message }: CheckScriptHeldError) {
-  if (hold === 'preview-off')
-    return c.json(
-      {
-        ...new FeaturePreviewDisabledError(
-          CHECK_SCRIPTS_PREVIEW.id,
-          CHECK_SCRIPTS_PREVIEW.label,
-        ).refusal,
-        persisted: false,
-      },
-      404,
-    );
   return c.json(
     {
       success: false,
-      code:
-        hold === 'unsupported'
-          ? 'check_scripts_unsupported'
-          : 'check_script_review_required',
+      code: CHECK_HOLD_CODES[hold],
       error: message,
+      ...(hold === 'setting-off'
+        ? { settingsPath: CHECK_SCRIPTS_SETTINGS_PATH }
+        : {}),
       persisted: false,
     },
     409,

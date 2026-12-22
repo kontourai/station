@@ -63,17 +63,15 @@ const hostCapability = vi.hoisted(() => ({
   conversationTarget: false as boolean | null | undefined,
   /** `schedulerJobDisplayName`; `undefined` is unanswered. */
   displayName: true as boolean | null | undefined,
-  /** `scheduledCheckScripts`, and that preview's switch. */
+  /** `scheduledCheckScripts`, and the Station setting. */
   checkScripts: false as boolean | null | undefined,
-  checkPreview: false,
+  checksOn: false,
 }));
-vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () =>
-    new Set(hostCapability.checkPreview ? ['scheduled-check-scripts'] : []),
-}));
-
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
+  useConfigQuery: () => ({
+    data: { checkScriptsEnabled: hostCapability.checksOn },
+  }),
   useScheduledConversationTargetCapability: () => ({
     data: hostCapability.conversationTarget,
   }),
@@ -1979,7 +1977,7 @@ describe('check script', () => {
     hostCapability.conversationTarget = false;
     hostCapability.displayName = true;
     hostCapability.checkScripts = true;
-    hostCapability.checkPreview = true;
+    hostCapability.checksOn = true;
     agentCatalog.agents = [
       { slug: 'station', name: 'Station' } as EnrichedAgentProjection,
     ];
@@ -1989,9 +1987,9 @@ describe('check script', () => {
     [false, true],
     [null, true],
     [true, false],
-  ])('capability %s with preview %s offers none', (capability, preview) => {
+  ])('capability %s with the setting %s offers none', (capability, setting) => {
     hostCapability.checkScripts = capability;
-    hostCapability.checkPreview = preview;
+    hostCapability.checksOn = setting;
     render(<JobFormModal providers={runs} onClose={vi.fn()} />);
     expect(field()).toBeNull();
   });
@@ -2012,8 +2010,8 @@ describe('check script', () => {
     });
   });
 
-  test('an edit leaves an untouched script alone, and clearing it removes it even with the preview off', () => {
-    hostCapability.checkPreview = false;
+  test('an edit leaves an untouched script alone, and clearing it removes it even with check scripts off', () => {
+    hostCapability.checksOn = false;
     render(<JobFormModal job={saved} providers={runs} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(editMutate.mock.calls[0]![0]).not.toHaveProperty('check');

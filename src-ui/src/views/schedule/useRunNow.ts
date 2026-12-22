@@ -151,7 +151,7 @@ export function useRunNow(
               'request_key_job_mismatch',
               // Who is asking, or a check script Station holds.
               'command-not-granted',
-              'feature_preview_disabled',
+              'check_scripts_off',
               'check_scripts_unsupported',
               'check_script_review_required',
             ].includes(error.code ?? '')

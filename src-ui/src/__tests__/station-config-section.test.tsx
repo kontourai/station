@@ -78,6 +78,8 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   // #6864: whether the host stays awake while agents work.
   'keepComputerAwake',
   'keepScreenAwake',
+  // #6862: whether automations may run check scripts.
+  'checkScriptsEnabled',
   // #3386: whether Activity follows conversations outside every project.
   'attachedSessionsOutsideProjects',
   'reviewGuidesEnabled',

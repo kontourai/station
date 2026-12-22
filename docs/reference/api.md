@@ -4736,7 +4736,8 @@ out, is the
 A verified Station Owner acting in person can use `PUT /config/app` to
 change `defaultApprovalMode`, `approvalGuardian`,
 `defaultWorkspaceIsolation`, `noProjectChatFolder`, `confinedNetwork`,
-`registryTrust`, `mcpUiHost`, `chatHostImages`, `keepComputerAwake` or `keepScreenAwake`. A Member's request to change one of these
+`registryTrust`, `mcpUiHost`, `chatHostImages`, `keepComputerAwake`,
+`keepScreenAwake` or `checkScriptsEnabled`. A Member's request to change one of these
 fields returns 403 `command-not-granted` with `persisted: false`. A patch
 that repeats the currently stored value can save other fields it is
 authorized to change.
@@ -8612,9 +8613,9 @@ operator in person, or a device with `coding:exec`. That includes
 `{enabled: false}` stay open to whoever could use them. A job whose check
 changed after the route read it answers 409.
 
-Setting or running one is also refused when it cannot run: 404
-`feature_preview_disabled` with the `scheduled-check-scripts` Feature Preview
-off, 409 `check_scripts_unsupported` on a Windows host, and 409
+Setting or running one is also refused when it cannot run: 409
+`check_scripts_off` (with `settingsPath`) while the `checkScriptsEnabled`
+setting is off, 409 `check_scripts_unsupported` on a Windows host, and 409
 `check_script_review_required` for a job imported with a check
 (`checkNeedsReview`), which a `PUT` that carries its `check` releases. Every
 refusal here carries `persisted: false`. A stored check outside the limits

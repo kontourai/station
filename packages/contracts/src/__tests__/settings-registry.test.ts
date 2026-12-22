@@ -329,6 +329,9 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // saved choice for the retired preview, is on (startup migrates a
         // saved off choice into the key).
         'chatHostImages',
+        // #6862: confirmed against `composeCheckScripts` (`=== true`): absent
+        // is off.
+        'checkScriptsEnabled',
         // #4769: confirmed against `confinedNetworkPlan`, which reads an
         // absent value as an open network.
         'confinedNetwork',

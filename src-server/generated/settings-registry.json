@@ -737,6 +737,15 @@
       "configKey": "keepScreenAwake"
     },
     {
+      "id": "check-scripts",
+      "label": "Check scripts",
+      "help": "An automation can run a script on this Station’s computer first, and start its agent only when there is work.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=check-scripts",
+      "configKey": "checkScriptsEnabled"
+    },
+    {
       "id": "review-guides",
       "label": "Review guides",
       "help": "Allow AI-written tours of pull requests on this server.",

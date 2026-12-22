@@ -342,7 +342,7 @@ export interface ScheduledProjectHold {
   projectRunsEnabled?(): boolean;
 }
 
-/** Why an attempt that lost its hold on the preview did not start. */
+/** Why an attempt that became held did not start. */
 function heldWords(hold: CheckScriptHold): string {
   return new CheckScriptHeldError(hold).message;
 }
@@ -354,7 +354,7 @@ const CHECK_HOLD_POLL_MS = 5_000;
 export interface ScheduledCheckScripts {
   /** Whether this Station's computer can run one at all. */
   supported: boolean;
-  /** The `scheduled-check-scripts` preview, read before every use. */
+  /** The `checkScriptsEnabled` setting, read before every use. */
   enabled(): boolean;
   /**
    * The folder the job's agent works in. `reserveConversation` answers the
@@ -388,7 +388,7 @@ export interface BuiltinSchedulerOptions {
   conversationRuns?: ScheduledConversationRunner;
   jobRefusal?(job: StoredSchedulerJob): string | undefined;
   /**
-   * Runs jobs' check scripts. Absent, or its preview off: a job with a check
+   * Runs jobs' check scripts. Absent, or the setting off: a job with a check
    * script is held, never run without it.
    */
   checkScripts?: ScheduledCheckScripts;
@@ -1238,7 +1238,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (!job.check) return undefined;
     const scripts = this.options.checkScripts;
     if (scripts && !scripts.supported) return 'unsupported';
-    if (!scripts?.enabled()) return 'preview-off';
+    if (!scripts?.enabled()) return 'setting-off';
     return job.checkNeedsReview ? 'needs-review' : undefined;
   }
 
@@ -1284,7 +1284,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
     const hold = this.checkScriptHold(job);
     if (hold) return checkNotStarted(new CheckScriptHeldError(hold));
     if (receipt.attempt > 1) {
-      // A retry can have waited a long time for the preview.
+      // A retry can have waited a long time for the setting.
       const stored = this.requireRead(this.ledger.list()).find(
         (candidate) => candidate.name === job.name,
       );
@@ -3034,7 +3034,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
     const result = await this.executeJob(receipt);
     if (result.outcome === 'held')
       throw new CheckScriptHeldError(
-        this.checkScriptHold(receipt.job) ?? 'preview-off',
+        this.checkScriptHold(receipt.job) ?? 'setting-off',
       );
     const runId = createScheduleRunId(this.id, receipt.job.name, result.logId);
     if (result.outcome === 'completed') {

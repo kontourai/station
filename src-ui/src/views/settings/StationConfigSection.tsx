@@ -110,6 +110,7 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'chatHostImages',
     'keepComputerAwake',
     'keepScreenAwake',
+    'checkScriptsEnabled',
     'reviewGuidesEnabled',
     'reviewGuideModel',
     'reviewGuideInstructions',

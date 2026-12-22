@@ -174,10 +174,10 @@ or clear it to return to the suggestion. Renaming keeps the existing runs.
 
 ## Check before running
 
-With the **Check scripts** Feature Preview on, an automation can run a small
-script first and start its agent only when there is work, so a quiet run uses
-no model credits. Turn it on in Settings → Advanced → Feature previews, then
-fill in **Check first** in the form.
+An automation can run a small script first and start its agent only when there
+is work, so a quiet run uses no model credits. The Station operator turns on
+[Check scripts](settings.md#check-scripts) in Settings → General → Agent runs.
+Then fill in **Check first** in the form.
 
 The script's exit code decides the run:
 
@@ -228,7 +228,7 @@ automation still can. Scheduled runs go on without anyone being asked again,
 so taking a device's access away does not stop scripts it saved: review your
 automations after you do.
 
-Turning the preview off holds every automation with a script: none runs, a
+Turning **Check scripts** off holds every automation with a script: none runs, a
 waiting retry stays waiting, even after a restart, and **Run now** is refused.
 Its page says so. An automation imported from an older Station's file with a
 script is also held, until someone allowed to run commands opens **Edit**,

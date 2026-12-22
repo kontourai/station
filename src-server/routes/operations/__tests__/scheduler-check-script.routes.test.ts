@@ -20,7 +20,7 @@ type Caller = 'operator' | 'device' | 'device-with-exec' | 'agent';
 
 function setup(
   caller: Caller,
-  { preview = true, supported = true, stored = {} } = {},
+  { on = true, supported = true, stored = {} } = {},
 ) {
   const createJob = vi.fn(async (_opts: unknown) => ({
     output: 'created',
@@ -69,7 +69,7 @@ function setup(
       } as never,
       { error: vi.fn(), info: vi.fn(), debug: vi.fn() } as never,
       {
-        checkScripts: { supported, enabled: () => preview },
+        checkScripts: { supported, enabled: () => on },
         admitAutomationTarget: () => ({
           ok: true,
           createdBy: { userId: 'person' },
@@ -161,7 +161,7 @@ describe('who may set a check script', () => {
   );
 
   test.each(['operator', 'device-with-exec'] as const)(
-    '%s may run, resume and edit it, and remove its check with the preview off',
+    '%s may run, resume and edit it, and remove its check with check scripts off',
     async (caller) => {
       const { send, editJob } = setup(caller, { stored: { check } });
       for (const response of [
@@ -171,7 +171,7 @@ describe('who may set a check script', () => {
       ])
         expect(response.status).toBe(200);
       expect(editJob).toHaveBeenCalledTimes(1);
-      const off = setup(caller, { preview: false, stored: { check } });
+      const off = setup(caller, { on: false, stored: { check } });
       expect(
         (await off.send('PUT', '/jobs/digest', { check: null })).status,
       ).toBe(200);
@@ -221,21 +221,22 @@ test('a job that gained a check since the route read it is not started on that r
   }
 });
 
-test('the preview turned off refuses setting or running one by name, and stores nothing', async () => {
+test('check scripts turned off refuses setting or running one, naming the setting, and stores nothing', async () => {
   const { send, createJob, editJob, runJob } = setup('operator', {
-    preview: false,
+    on: false,
     stored: { check },
   });
-  runJob.mockRejectedValue(new CheckScriptHeldError('preview-off'));
+  runJob.mockRejectedValue(new CheckScriptHeldError('setting-off'));
   for (const response of [
     await send('POST', '/jobs', { ...create, check }),
     await send('PUT', '/jobs/digest', { check }),
     await send('POST', '/jobs/digest/run', {}),
   ]) {
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({
-      code: 'feature_preview_disabled',
-      previewId: 'scheduled-check-scripts',
+      code: 'check_scripts_off',
+      error: expect.stringContaining('Check scripts setting'),
+      settingsPath: '/settings?view=agent-runs&highlight=check-scripts',
       persisted: false,
     });
   }

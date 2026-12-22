@@ -15,6 +15,7 @@ import {
 import {
   SchedulerCheckUnsupportedError,
   StationHttpError,
+  useConfigQuery,
   useScheduledCheckScriptsCapability,
   useScheduledConversationTargetCapability,
   useSchedulerJobDisplayNameCapability,
@@ -31,7 +32,6 @@ import {
   useEditJob,
   useSchedulerJobs,
 } from '../../hooks/useScheduler';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { agentRunsOn } from '../../lib/agentRunsOn';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { ScheduleReadBack } from '../../views/schedule/ScheduleReadBack';
@@ -252,11 +252,11 @@ export function JobFormModal({
           },
         };
       }
-      // Refused for who is asking, or for the preview being off.
+      // Refused for who is asking, or because check scripts are off.
       if (
         error.persisted === false &&
         (error.code === 'command-not-granted' ||
-          error.code === 'feature_preview_disabled' ||
+          error.code === 'check_scripts_off' ||
           error.code === 'check_scripts_unsupported')
       )
         return { said: error.message, retryable: false };
@@ -369,14 +369,12 @@ export function JobFormModal({
   const checkRuns = providers
     .find((provider) => provider.id === 'built-in')
     ?.capabilities?.includes('check-scripts');
-  const checkPreview = useSurfaceVisibilityFlags().has(
-    'scheduled-check-scripts',
-  );
+  const checksOn = useConfigQuery().data?.checkScriptsEnabled === true;
   // One already set stays visible, so it can be read and removed.
   const offersCheck =
     Boolean(job?.check ?? init.check) ||
     (checkAdvertised &&
-      checkPreview &&
+      checksOn &&
       selectedProvider === 'built-in' &&
       !job?.monitor);
   const followsInstructions = !isEdit && !nameTouched;

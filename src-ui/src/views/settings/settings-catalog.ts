@@ -960,6 +960,13 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['sleep', 'display', 'lock', 'computer access'],
   },
   {
+    id: 'check-scripts',
+    title: 'Check scripts',
+    section: 'agent-runs',
+    configKeys: ['checkScriptsEnabled'],
+    keywords: ['automation', 'schedule', 'shell', 'command', 'check first'],
+  },
+  {
     id: 'review-guides',
     title: 'Review guides',
     section: 'agent-runs',
