@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useWorkDone } from '../../components/chat-dock/useWorkDone';
 import {
   useChangeWorkSnooze,
   useWorkSnoozes,
@@ -32,6 +33,12 @@ export interface HomeWorkLanes {
   recentlyFinished: HomeLaneItem[];
   snoozed: HomeLaneItem[];
   settled: HomeLaneItem[];
+  /**
+   * Chats the person marked done, out of the lanes above until they are
+   * reopened. One that is running or needs the person stays in its lane.
+   * Present only when non-empty, like `drafts`.
+   */
+  done?: HomeLaneItem[];
   snoozedUntil: ReadonlyMap<string, number>;
   now: number;
   isWoken: (id: string) => boolean;
@@ -68,6 +75,7 @@ export function useHomeWorkLanes(
   const { namespace } = useAuthorityPersistence();
   const now = useCoarseNow();
   const snoozeMap = useWorkSnoozes(items, now, workFacts);
+  const isDone = useWorkDone(workFacts);
   const changeSnooze = useChangeWorkSnooze();
   const update = (id: string, until: number | null) => {
     const item = items.find((item) => item.id === id);
@@ -106,6 +114,20 @@ export function useHomeWorkLanes(
     snoozedUntil,
   });
 
+  const done: HomeLaneItem[] = [];
+  const notDone = (lane: HomeLaneItem[]) =>
+    lane.filter((item) => {
+      if (!isDone(item)) return true;
+      done.push(item);
+      return false;
+    });
+  const open = {
+    idle: notDone(partition.idle),
+    recentlyFinished: notDone(partition.recentlyFinished),
+    settled: notDone(partition.settled),
+    external: partition.external && notDone(partition.external),
+  };
+
   // "Woke from snooze" pill: any id that was in the snoozed lane last time
   // this hook ran and is not this time (natural lapse or an explicit
   // `wake`) gets a pill for WOKE_PILL_WINDOW_MS.
@@ -132,18 +154,18 @@ export function useHomeWorkLanes(
   orderRef.current = computeStableActiveOrder(orderRef.current, [
     ...partition.needsYou,
     ...partition.running,
-    ...partition.idle,
+    ...open.idle,
   ]);
   const needsYou = orderItemsByKeys(partition.needsYou, orderRef.current);
   const running = orderItemsByKeys(partition.running, orderRef.current);
-  const idle = orderItemsByKeys(partition.idle, orderRef.current);
-  const recentlyFinished = sortSettledTail(partition.recentlyFinished);
+  const idle = orderItemsByKeys(open.idle, orderRef.current);
+  const recentlyFinished = sortSettledTail(open.recentlyFinished);
   const snoozed = sortSnoozedShelf(partition.snoozed, snoozedUntil);
-  const settled = sortSettledTail(partition.settled);
+  const settled = sortSettledTail(open.settled);
 
   return {
     childrenById: partition.childrenById,
-    external: partition.external,
+    external: open.external,
     drafts: partition.drafts,
     needsYou,
     running,
@@ -151,6 +173,7 @@ export function useHomeWorkLanes(
     recentlyFinished,
     snoozed,
     settled,
+    ...(done.length ? { done: sortSettledTail(done) } : {}),
     snoozedUntil,
     now,
     isWoken: (id: string) => wokeAtRef.current.has(id),

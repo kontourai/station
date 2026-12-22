@@ -859,7 +859,7 @@ function ActivityCard({
 }) {
   const stations = useWorkStations();
   // Lanes, not raw work: a snoozed item is out of the lists, so it is out of
-  // the chart as well.
+  // the chart as well. A chat marked done is still where work has been.
   const rows = buildHeatRows(
     [
       ...lanes.needsYou,
@@ -867,6 +867,7 @@ function ActivityCard({
       ...lanes.idle,
       ...lanes.recentlyFinished,
       ...lanes.settled,
+      ...(lanes.done ?? []),
     ],
     lanes.now,
   );

@@ -68,7 +68,7 @@ import {
   openRemoteSessionReader,
   resolveWorkItemOpenAction,
 } from './work-item-open-policy';
-import { hasUnseenDelegationResult } from './work-status';
+import { canContinue } from './work-status';
 
 export type HomeViewNavigation = Extract<
   NavigationView,
@@ -463,14 +463,8 @@ export function useHomeViewModel(onNavigate: (view: NavigationView) => void) {
   };
   return {
     ...data,
-    // #2310 review M3: the "Continue" card must name work. A Draft
-    // has none — nothing was ever sent — and stays reachable in its lane.
-    primaryWorkItem: data.workItems.find(
-      (task) =>
-        task.kind !== 'remote-session' &&
-        task.lifecycleLabel !== 'Draft' &&
-        !hasUnseenDelegationResult(task, data.workFacts?.get(task.id)) &&
-        !data.workFacts?.get(task.id)?.runRootId,
+    primaryWorkItem: data.workItems.find((task) =>
+      canContinue(task, data.workFacts?.get(task.id)),
     ),
     continueWork: useContinueWork(
       onNavigate,

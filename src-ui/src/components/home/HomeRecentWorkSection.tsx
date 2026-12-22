@@ -24,6 +24,9 @@ import type { HomeWorkLanes } from '../../views/home/useHomeWorkLanes';
 import type { WorkFactsById } from '../../views/home/work-facts';
 import { workStatus } from '../../views/home/work-status';
 import { Button } from '../Button';
+import { useInboxDismissActions } from '../chat-dock/inbox-dismissals';
+import { inboxResolutionId } from '../chat-dock/mobile-inbox-selection';
+import { useConversationWorkState } from '../chat-dock/useConversationWorkState';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { ReturnGlyph } from '../icons/Glyph';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
@@ -174,6 +177,7 @@ function useHomeWorkController(lanes: HomeWorkLanes): HomeWorkController {
       ...(lanes.external ?? []),
       ...(lanes.drafts ?? []),
       ...lanes.settled.slice(0, settledVisibleCount),
+      ...(lanes.done ?? []),
     ].some(
       (item) =>
         item.id === detailsFor ||
@@ -579,6 +583,14 @@ function HomeWorkLanesContent({
         />
       ) : null}
       <HomeSnoozedShelf controller={controller} />
+      {controller.lanes.done?.length ? (
+        <HomeDoneLane
+          done={controller.lanes.done}
+          agents={agents}
+          context={context}
+          onOpen={onOpen}
+        />
+      ) : null}
       <HomeSettledTail
         controller={controller}
         agents={agents}
@@ -847,6 +859,59 @@ function HomeRecentlyFinishedLane({
         </button>
       )}
     </section>
+  );
+}
+
+/** Chats marked done, folded: each opens as before, and its menu reopens it. */
+function HomeDoneLane({
+  done,
+  agents,
+  context,
+  onOpen,
+}: {
+  done: HomeLaneItem[];
+  agents: readonly SessionIconAgent[];
+  context: HomeRowContext;
+  onOpen: (task: HomeWorkItem) => void;
+}) {
+  const { settled, supported } = useConversationWorkState();
+  const { restore, settle, notice } = useInboxDismissActions(
+    done,
+    context.workFacts,
+  );
+  // Reopen undoes whichever record marked the chat done, or both.
+  const reopen = (task: HomeLaneItem) => {
+    const id = inboxResolutionId(
+      task,
+      context.workFacts?.get(task.id),
+      supported,
+    );
+    if (id !== undefined && Object.hasOwn(settled, id)) settle(id, false);
+    restore(task);
+  };
+  return (
+    <>
+      <HomeFoldedLane
+        label="Marked done"
+        count={done.length}
+        headingId="home-done-heading"
+      >
+        <ul className="home-view__task-list">
+          {done.map((task) =>
+            renderHomeWorkRow({
+              task,
+              isWoken: false,
+              agents,
+              onOpen,
+              onReopen: reopen,
+              size: 'slim',
+              context,
+            }),
+          )}
+        </ul>
+      </HomeFoldedLane>
+      {notice}
+    </>
   );
 }
 

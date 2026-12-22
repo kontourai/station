@@ -9,6 +9,7 @@ import { useProjectNames } from '../../hooks/useProjectNames';
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
+import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type {
   HomeViewNavigation,
   useHomeViewModel,
@@ -126,7 +127,7 @@ export function HomeActionSection({
           the title does not. The helper lines ("Resume your previous
           workspace", "1 project already available") explained the cards. */}
       {showPrimary && model.primaryWorkItem && (
-        <HomeContinueCard model={model} />
+        <HomeContinueCard model={model} primary={model.primaryWorkItem} />
       )}
       <HomeActionCard
         label="Agents"
@@ -168,12 +169,15 @@ export function HomeActionSection({
  */
 export function HomeContinueCard({
   model,
+  primary,
   id,
   childrenById,
   offerRefresh = false,
 }: {
   offerRefresh?: boolean;
   model: HomeViewModel;
+  /** The newest work the person has not put away. */
+  primary: HomeWorkItem;
   childrenById?: HomeWorkLanes['childrenById'];
   id?: string;
   /**
@@ -192,8 +196,6 @@ export function HomeContinueCard({
   const projectNames = useProjectNames();
   const projectIconBySlug = useProjectIcons();
   const refresh = offerRefresh ? model.refreshWork : undefined;
-  const primary = model.primaryWorkItem;
-  if (!primary) return null;
   return (
     <section
       id={id}

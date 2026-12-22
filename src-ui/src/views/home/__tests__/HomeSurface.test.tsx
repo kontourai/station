@@ -119,6 +119,10 @@ vi.mock('../../../components/InlineLink', () => ({
 
 import { forgetOpener, peekOpener } from '../../../hooks/sectionFocusIntent';
 import { OVERVIEW_PRODUCT_NAME } from '../../../lib/productNames';
+import {
+  dismissInboxItem,
+  restoreInboxItems,
+} from '../../../utils/inbox-dismissal-store';
 import { HomeSurface } from '../HomeSurface';
 
 // The surface name the Activity rename retired (archive#3280), in the
@@ -552,6 +556,40 @@ describe('HomeSurface composition', () => {
     ).toBe(`#${region.id}`);
   });
 
+  test('a chat marked done leaves Continue and the lists, and Reopen brings it back', async () => {
+    const done = item('a', 'Tidy the release notes', 'Station', 2);
+    const next = item('b', 'Audit the ref translation', 'Station', 30);
+    dismissInboxItem(done);
+    try {
+      await renderHome({ workItems: [done, next], primaryWorkItem: done });
+      // The next newest leads the page, not an empty place.
+      expect(
+        within(screen.getByRole('region', { name: 'Continue' })).getByText(
+          'Audit the ref translation',
+        ),
+      ).toBeTruthy();
+      const recent = screen.getByRole('region', { name: 'Recent work' });
+      expect(within(recent).queryByText('Tidy the release notes')).toBeNull();
+      fireEvent.click(
+        within(recent).getByRole('button', { name: /^Marked done/ }),
+      );
+      fireEvent.click(
+        within(recent).getByRole('button', {
+          name: 'Actions for Tidy the release notes',
+        }),
+      );
+      fireEvent.click(screen.getByRole('menuitem', { name: /^Reopen/ }));
+      expect(
+        within(screen.getByRole('region', { name: 'Continue' })).getByText(
+          'Tidy the release notes',
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /^Marked done/ })).toBeNull();
+    } finally {
+      restoreInboxItems([done]);
+    }
+  });
+
   test('several items: Recent work holds the rest and keeps View Activity', async () => {
     const newest = item(
       'a',
@@ -703,7 +741,12 @@ describe('HomeSurface composition', () => {
         item('elsewhere', 'Other project work', 'Forage', 8, 'Running'),
       ],
     });
-    expect(screen.queryByRole('region', { name: 'Continue' })).toBeNull();
+    // The next newest work leads instead.
+    expect(
+      within(screen.getByRole('region', { name: 'Continue' })).getByText(
+        'Visible work',
+      ),
+    ).toBeTruthy();
     expect(screen.queryByText('Snoozed work')).toBeNull();
     // The shelf's own heading carries the count: no second strip of numbers.
     expect(screen.getByRole('button', { name: 'Snoozed · 1' })).toBeTruthy();

@@ -27,6 +27,7 @@ import type { NavigationView } from '../../types';
 import type { HeatRow } from './blocks/activity-bars';
 import type { HomeViewNavigation, useHomeViewModel } from './useHomeViewModel';
 import { useHomeWorkLanes } from './useHomeWorkLanes';
+import { canContinue } from './work-status';
 
 export type HomeViewModel = ReturnType<typeof useHomeViewModel>;
 
@@ -191,12 +192,18 @@ export function HomeSurface({
   // The Continue card shows its item as the full work row; the list beside
   // it leaves that item out rather than show it twice. Counts in the chart
   // still read every item.
-  const continued =
-    !model.actionsLoading &&
-    model.primaryWorkItem &&
-    !lanes.snoozedUntil.has(model.primaryWorkItem.id)
-      ? model.primaryWorkItem.id
-      : undefined;
+  const setAside = ({ id }: { id: string }) =>
+    lanes.snoozedUntil.has(id) || lanes.done?.some((item) => item.id === id);
+  // Work the person put away does not lead the page; the next newest does.
+  const continueItem = model.actionsLoading
+    ? undefined
+    : model.primaryWorkItem && setAside(model.primaryWorkItem)
+      ? model.workItems.find(
+          (item) =>
+            !setAside(item) && canContinue(item, model.workFacts?.get(item.id)),
+        )
+      : model.primaryWorkItem;
+  const continued = continueItem?.id;
   const listedLanes = continued ? withoutItem(lanes, continued) : lanes;
   const recentLanes = { ...listedLanes, needsYou: [] };
   // With Continue holding the only item, Recent work would be a heading
@@ -221,10 +228,12 @@ export function HomeSurface({
       listedLanes.recentlyFinished,
       listedLanes.snoozed,
       listedLanes.settled,
+      listedLanes.done ?? [],
     ].some((items) => items.length > 0);
-  const continueCard = continued ? (
+  const continueCard = continueItem ? (
     <HomeContinueCard
       model={model}
+      primary={continueItem}
       childrenById={lanes.childrenById}
       id={CONTINUE_SECTION_ID}
       offerRefresh={!showRecentWork}

@@ -369,6 +369,19 @@ export function hasUnseenDelegationResult(
 }
 
 /**
+ * Whether work may lead Home as Continue: this Station's own, on its own row,
+ * and started. A draft names no work and stays reachable in its lane (#2310).
+ */
+export function canContinue(item: HomeWorkItem, facts?: WorkFacts): boolean {
+  return (
+    item.kind !== 'remote-session' &&
+    item.lifecycleLabel !== 'Draft' &&
+    !hasUnseenDelegationResult(item, facts) &&
+    !facts?.runRootId
+  );
+}
+
+/**
  * `facts` are the item's `WorkFacts`, derived beside it; without them the
  * line and lane follow the recorded lifecycle.
  */

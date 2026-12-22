@@ -12,6 +12,10 @@ import {
   it,
   vi,
 } from 'vitest';
+import {
+  dismissInboxItem,
+  restoreInboxItems,
+} from '../utils/inbox-dismissal-store';
 import { TERMINAL_LINGER_MS } from '../views/home/home-lane-model';
 import { loadHomeTaskStatus } from '../views/home/home-task-status-loader';
 import {
@@ -61,6 +65,47 @@ describe('useHomeWorkLanes', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('a chat marked done leaves its lane until reopened; one that moves again stays', () => {
+    const idle = item({ id: 'idle', lifecycleLabel: 'Ready', updatedAt: NOW });
+    const ended = item({
+      id: 'ended',
+      lifecycleLabel: 'Completed',
+      updatedAt: NOW,
+    });
+    const busy = item({
+      id: 'busy',
+      lifecycleLabel: 'Running',
+      updatedAt: NOW,
+    });
+    const { result, rerender } = renderHook(
+      ({ items }: { items: HomeWorkItem[] }) => useHomeWorkLanes(items),
+      { initialProps: { items: [idle, ended, busy] } },
+    );
+    expect(result.current.done).toBeUndefined();
+
+    act(() => {
+      for (const one of [idle, ended, busy]) dismissInboxItem(one);
+    });
+    expect(result.current.done?.map(({ id }) => id).sort()).toEqual([
+      'ended',
+      'idle',
+    ]);
+    expect(result.current.idle).toEqual([]);
+    expect(result.current.recentlyFinished).toEqual([]);
+    // Still running: putting it away in the chat list does not make it done.
+    expect(result.current.running.map(({ id }) => id)).toEqual(['busy']);
+
+    act(() => restoreInboxItems([ended]));
+    expect(result.current.recentlyFinished.map(({ id }) => id)).toEqual([
+      'ended',
+    ]);
+
+    // New activity brings a chat back without a Reopen.
+    rerender({ items: [{ ...idle, updatedAt: NOW + 1 }, ended, busy] });
+    expect(result.current.idle.map(({ id }) => id)).toEqual(['idle']);
+    expect(result.current.done).toBeUndefined();
   });
 
   it('AC1: status churn inside a live lane never reorders it', () => {

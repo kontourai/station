@@ -1394,9 +1394,9 @@ finger and snaps open when released. Only one row's actions stay revealed.
 Swiping itself never runs an action. Mark done leaves running work and history intact.
 Choose **Undo** in the toast, or press **⌘Z** / **Ctrl+Z** outside an editor
 while the toast is shown; a **Mark done** on several selected rows has one
-Undo for all of them. After the toast has gone, search the chat list for the
-conversation, find it under **Marked done** in the results, and choose
-**Reopen** from its menu.
+Undo for all of them. After the toast has gone, open **Recent work → Marked
+done** on Home, or search the chat list for the conversation and find it under
+**Marked done** in the results, and choose **Reopen** from its menu.
 Without the Open and Settled inbox preview, Mark done is saved on this
 browser/device, like Snooze. A changed status, a
 changed attention kind, or newer activity outside a running turn brings the
@@ -2463,7 +2463,9 @@ reported** or **Unavailable**, never zero. If only some turns reported usage,
 the figure says how many.
 
 **Needs you** lists the first three; **Show all** opens the rest there.
-**Recent work** shows a few rows of each group. A Station with no work yet has
+**Recent work** shows a few rows of each group. A chat you mark done moves to
+**Marked done** at its end, and a snoozed one to **Snoozed**; **Continue** then
+shows your next newest work. A Station with no work yet has
 none of these. Home keeps unattributed chats visible in its activity chart, so
 its groups are not a count of configured Projects.
 

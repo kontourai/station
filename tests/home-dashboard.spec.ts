@@ -522,6 +522,27 @@ test.describe('chats stay one step from the sidebar', () => {
         palette.getByRole('option', { name: /Approve the invoice/ }),
       ).toHaveCount(0);
       await expect(palette.getByText('Open in dock')).toBeVisible();
+      await page.keyboard.press('Escape');
+
+      // Marked done there, a chat leaves Home's lists; Home can reopen it.
+      const title = 'Check links in the docs';
+      await row(title).hover();
+      await row(title)
+        .getByRole('button', { name: `Actions for ${title}` })
+        .click();
+      await page.getByRole('menuitem', { name: `Mark ${title} done` }).click();
+      await nav.getByRole('button', { name: 'Home', exact: true }).click();
+      const recent = page.getByRole('region', { name: 'Recent work' });
+      const done = recent.getByRole('button', { name: 'Marked done · 1' });
+      await expect(done).toBeVisible();
+      await expect(recent.getByText(title)).toHaveCount(0);
+      await done.click();
+      const kept = recent.getByTestId('inbox-row').filter({ hasText: title });
+      await kept.hover();
+      await kept.getByRole('button', { name: `Actions for ${title}` }).click();
+      await page.getByRole('menuitem', { name: `Reopen ${title}` }).click();
+      await expect(done).toHaveCount(0);
+      await expect(recent.getByText(title)).toBeVisible();
     });
   }
 });
