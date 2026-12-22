@@ -297,9 +297,8 @@ test.describe('New agent — Use a model connection', () => {
       );
       await expect(refusal).toBeVisible();
       await expect(refusal).toBeInViewport();
-      await expect(
-        dialog.getByRole('button', { name: 'Refresh providers' }),
-      ).toBeFocused();
+      // Refresh, or the message around it while providers are still loading.
+      await expect(dialog.locator(':focus')).toContainText('Refresh providers');
       await expect(
         dialog.getByRole('button', { name: 'Add provider' }),
       ).toBeVisible();
@@ -343,6 +342,117 @@ test.describe('New agent — Use a model connection', () => {
     await runModelAgent(page, authenticatedRequest, slug);
   });
 });
+
+for (const { name, viewport } of [
+  { name: 'desktop', viewport: { width: 1440, height: 900 } },
+  { name: 'a phone', viewport: { width: 390, height: 844 } },
+]) {
+  test(`an agent list that is still refreshing after Create settles by itself on ${name}`, async ({
+    page,
+    authenticatedRequest,
+  }) => {
+    test.setTimeout(150_000);
+    await page.setViewportSize(viewport);
+    await suspendProviders(authenticatedRequest);
+    await provisionFixtureConnection(authenticatedRequest);
+    let creates = 0;
+    page.on('request', (request) => {
+      if (
+        request.method() === 'POST' &&
+        new URL(request.url()).pathname === '/agents'
+      )
+        creates += 1;
+    });
+    // Hold live updates, so only the page's own reads can recover it.
+    let resume!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    await page.route(/\/api\/orchestration\/events(?:\?|$)/, async (route) => {
+      await gate;
+      await route.continue();
+    });
+    // Real answers, marked as the server marks them while it is rebuilding.
+    // The Agent's own read keeps saying so: the page must not wait on it.
+    let refreshing = false;
+    let refreshingDetails = 0;
+    await page.route(
+      (url) => /^\/api\/agents\/[^/]+$/.test(url.pathname),
+      async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback();
+        const response = await route.fetch();
+        const body = await response.json();
+        if (!response.ok()) return route.fulfill({ response });
+        refreshingDetails += 1;
+        await route.fulfill({
+          response,
+          json: {
+            ...body,
+            catalogState: 'reconciling',
+            data: {
+              ...body.data,
+              available: false,
+              unavailableReason:
+                'Agent catalog is refreshing after a configuration change; retrying automatically.',
+              unavailableFix: { kind: 'none' },
+            },
+          },
+        });
+      },
+    );
+    let refreshingReads = 0;
+    await page.route(
+      (url) => url.pathname === '/api/agents',
+      async (route) => {
+        if (!refreshing || route.request().method() !== 'GET')
+          return route.fallback();
+        const response = await route.fetch();
+        refreshingReads += 1;
+        await route.fulfill({
+          response,
+          json: { ...(await response.json()), catalogState: 'reconciling' },
+        });
+      },
+    );
+    let slug: string;
+    try {
+      await openModelDraft(page, `Refreshing list ${viewport.width}`);
+      refreshing = true;
+      slug = await createModelAgent(page);
+      await expect.poll(() => refreshingReads).toBeGreaterThan(0);
+      await expect.poll(() => refreshingDetails).toBeGreaterThan(0);
+      await expect
+        .poll(
+          async () => {
+            const { agents, reconciling } =
+              await readAgentCatalogEnvelope(authenticatedRequest);
+            return (
+              !reconciling &&
+              agents.some(
+                (agent) => agent.slug === slug && agent.available !== false,
+              )
+            );
+          },
+          { timeout: 30_000 },
+        )
+        .toBe(true);
+      const title = page.getByRole('heading', { level: 1 });
+      await expect(title).not.toContainText('Ready');
+      await expect(
+        page.getByRole('button', { name: 'Chat', exact: true }),
+      ).toHaveCount(0);
+      await capture(page, 'refreshing');
+      refreshing = false;
+      // No Retry and no reload. The dock reads the same list, so this proves
+      // the journey; the page's own re-read is a view-model test.
+      await expect(title).toContainText('Ready', { timeout: 15_000 });
+    } finally {
+      resume();
+    }
+    await runModelAgent(page, authenticatedRequest, slug, 'refreshed-');
+    expect(creates).toBe(1);
+  });
+}
 
 test('with all previews, a provider outage preserves the draft and recovery sends one saved turn', async ({
   page,

@@ -6,6 +6,7 @@ import {
 import { useReducer } from 'react';
 import { agentRunnability } from '../../components/agent-runnability';
 import { useDegradedQueryState } from '../../hooks/useDegradedQueryState';
+import { useReconcilingCatalogRefresh } from '../../hooks/useNewChatSelectionModel';
 import { canAgentStartChat } from '../../utils/execution';
 
 /** The detail owns edits. Only the live catalog can enable Chat. */
@@ -16,6 +17,12 @@ export function useAgentChatReadiness(
   engines: ReturnType<typeof useEngineConnectionsQuery>,
 ) {
   const [attempt, retry] = useReducer((n: number) => n + 1, 0);
+  // Create opens this page while the list may still be rebuilding.
+  useReconcilingCatalogRefresh(
+    catalog.catalogState,
+    catalog.dataUpdatedAt,
+    catalog.refetch,
+  );
   const agent =
     slug &&
     catalog.isSuccess &&

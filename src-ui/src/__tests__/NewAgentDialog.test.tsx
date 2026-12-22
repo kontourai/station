@@ -37,6 +37,7 @@ const state = vi.hoisted(() => ({
   enrich: vi.fn(),
   providerReady: true,
   providerError: false,
+  providerFetching: false,
   refreshProviders: vi.fn(),
 }));
 
@@ -75,6 +76,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   useModelConnectionsQuery: () => ({
     refetch: state.refreshProviders,
     isError: state.providerError,
+    isFetching: state.providerFetching,
     data: [
       {
         id: 'fixture-provider',
@@ -161,6 +163,7 @@ function mount(path = '/agents/new') {
 beforeEach(() => {
   state.providerReady = true;
   state.providerError = false;
+  state.providerFetching = false;
   state.refreshProviders.mockClear();
   state.enrich.mockReset();
   state.agents = [
@@ -341,6 +344,30 @@ test.each([false, true])(
     expect(state.create).not.toHaveBeenCalled();
   },
 );
+
+test('a refusal takes focus even while providers are still loading', () => {
+  state.providerReady = false;
+  state.providerFetching = true;
+  mount();
+  const dialog = within(screen.getByRole('dialog', { name: 'New agent' }));
+  fireEvent.change(dialog.getByLabelText('Name'), {
+    target: { value: 'Notes' },
+  });
+  fireEvent.click(dialog.getByRole('button', { name: 'Change' }));
+  fireEvent.change(dialog.getByLabelText('Engine'), { target: { value: '' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Done' }));
+  dialog.getByLabelText('Name').focus();
+  fireEvent.click(dialog.getByRole('button', { name: 'Create' }));
+  const refresh = dialog.getByRole('button', { name: /Refresh providers/ });
+  expect(refresh).toHaveProperty('disabled', true);
+  // Focus is what scrolls the message into view, and a disabled button has none.
+  expect(document.activeElement?.contains(refresh)).toBe(true);
+  expect(document.activeElement).not.toBe(document.body);
+  expect(document.activeElement?.contains(dialog.getByLabelText('Name'))).toBe(
+    false,
+  );
+  expect(state.create).not.toHaveBeenCalled();
+});
 
 test("Change opens the Runs on fields with Use the engine's account", () => {
   mount();

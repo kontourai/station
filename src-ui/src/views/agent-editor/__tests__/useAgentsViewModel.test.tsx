@@ -33,6 +33,7 @@ const state = {
   toolsError: undefined as unknown,
   toolsFailureReason: undefined as unknown,
   catalogReconciling: false,
+  catalogUpdatedAt: 1,
   /** The `dirty` the unsaved guard was last rendered with. */
   guardDirty: false,
 };
@@ -99,6 +100,7 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   useAgentsQuery: () => ({
     data: state.agents,
     catalogState: state.catalogReconciling ? 'reconciling' : undefined,
+    dataUpdatedAt: state.catalogUpdatedAt,
     isSuccess: true,
     refetch: refetchCatalog,
   }),
@@ -189,6 +191,7 @@ beforeEach(() => {
   state.toolsError = undefined;
   state.toolsFailureReason = undefined;
   state.catalogReconciling = false;
+  state.catalogUpdatedAt = 1;
   refetchCatalog.mockClear();
   createAgent.mockReset().mockResolvedValue({ data: { slug: 'writer' } });
   updateAgent.mockReset().mockResolvedValue({ data: {} });
@@ -364,6 +367,32 @@ describe('AC5 — a tools read that lands mid-activation is a wait, not an error
       );
     },
   );
+
+  test('a refreshing list is read again until it settles, without Retry', () => {
+    vi.useFakeTimers();
+    state.agents = [agent({ slug: 'writer', engineId: 'station' })];
+    state.selectedId = 'writer';
+    state.detail = state.agents[0];
+    state.detailFetchedAfterMount = true;
+    state.catalogReconciling = true;
+    const view = render();
+    expect(view.result.current.readinessAgent).toBeUndefined();
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(refetchCatalog).toHaveBeenCalledTimes(1);
+
+    // Still refreshing: the next answer arms one more read.
+    state.catalogUpdatedAt = 2;
+    view.rerender();
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(refetchCatalog).toHaveBeenCalledTimes(2);
+
+    state.catalogReconciling = false;
+    state.catalogUpdatedAt = 3;
+    view.rerender();
+    expect(view.result.current.readinessAgent?.slug).toBe('writer');
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(refetchCatalog).toHaveBeenCalledTimes(2);
+  });
 
   test('a stable selected Station row requests its runtime tools', () => {
     state.selectedId = 'writer';

@@ -61,13 +61,17 @@ export function NewAgentDialog({
   const [changing, setChanging] = useState(false);
   const [draftHint, setDraftHint] = useState(false);
   const nameError = validationErrors.name;
+  const refusal = useRef<HTMLDivElement>(null);
   const refreshButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (validationErrors.engine) setChanging(true);
   }, [validationErrors]);
   useEffect(() => {
-    if (changing && validationErrors.engine && error)
-      refreshButton.current?.focus();
+    if (!changing || !validationErrors.engine || !error) return;
+    // Refresh is disabled while providers load and cannot take focus, which is
+    // also what scrolls the refusal into view.
+    const refresh = refreshButton.current;
+    (refresh && !refresh.disabled ? refresh : refusal.current)?.focus();
   }, [changing, validationErrors, error]);
   return (
     <Dialog
@@ -199,25 +203,27 @@ export function NewAgentDialog({
           />
         )}
         {error && (
-          <ErrorState
-            variant="compact"
-            mark="glyph"
-            title={error}
-            action={
-              changing && validationErrors.engine ? (
-                <Button
-                  ref={refreshButton}
-                  onClick={refreshInventory}
-                  disabled={saving || refreshingInventory}
-                  pending={refreshingInventory}
-                >
-                  {runtime.engineKind === 'model'
-                    ? 'Refresh providers'
-                    : 'Refresh engines'}
-                </Button>
-              ) : undefined
-            }
-          />
+          <div ref={refusal} tabIndex={-1}>
+            <ErrorState
+              variant="compact"
+              mark="glyph"
+              title={error}
+              action={
+                changing && validationErrors.engine ? (
+                  <Button
+                    ref={refreshButton}
+                    onClick={refreshInventory}
+                    disabled={saving || refreshingInventory}
+                    pending={refreshingInventory}
+                  >
+                    {runtime.engineKind === 'model'
+                      ? 'Refresh providers'
+                      : 'Refresh engines'}
+                  </Button>
+                ) : undefined
+              }
+            />
+          </div>
         )}
         <fieldset className="agent-create__start editor-field">
           <legend className="editor-label">Start from</legend>
