@@ -454,7 +454,9 @@
 
     "src-ui/src/components/chat/chatMentionCandidates.ts",
 
-    "src-ui/src/components/home/HomeContinueCard.tsx"
+    "src-ui/src/components/home/HomeContinueCard.tsx",
+
+    "src-ui/src/components/OfflineSavedCopies.tsx"
   ],
 
   "checks": [
