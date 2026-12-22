@@ -685,6 +685,11 @@ export function SessionContextRows({
                 : ''}
             </span>
           </Row>
+          {origin ? (
+            <Row label="From">
+              <span className="session-context-card__primary">{origin}</span>
+            </Row>
+          ) : null}
           {details.onOpenWork && (
             <Row
               label="Chat inventory"

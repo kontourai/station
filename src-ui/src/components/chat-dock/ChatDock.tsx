@@ -8179,10 +8179,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     onLatestForkSource={
                                       chatWorkspace ? setLatestFork : undefined
                                     }
+                                    // Details' Work reads the transcript's
+                                    // answers (changed files included) for
+                                    // everyone, not only with the previews
+                                    // that also continue from it.
                                     transcriptSnapshotRef={
-                                      (continueInProjectEnabled ||
-                                        sideChatsEnabled ||
-                                        putInOrbitEnabled) &&
                                       hostConversation
                                         ? transcriptSnapshotRef
                                         : undefined
