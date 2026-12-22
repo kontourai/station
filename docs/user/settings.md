@@ -708,7 +708,7 @@ merged, new issue and pull request triggers, Automation steps) keeps that
 other setting off until you turn it on.
 
 - **Coordinator chat** (**Settings → General → Agent runs**): each person can
-  make one chat their personal agent ([Houston](houston.md)), shown on Home
+  make one chat their personal agent ([Houston](https://github.com/kontourai/station/blob/main/docs/user/houston.md)), shown on Home
   and woken when work they can read needs them, fails or finishes; it also
   keeps opted-in Task supervision. Each wake is a model call. Off keeps each
   chosen chat and its notes; nothing is woken.
