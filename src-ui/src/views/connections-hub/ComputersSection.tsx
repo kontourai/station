@@ -279,9 +279,8 @@ export function ComputersSection() {
           />
         ) : (
           rows.map((row) => {
-            const actionError = row.sshEnvironmentId
-              ? actions.get(row.sshEnvironmentId)?.error
-              : undefined;
+            const actionError =
+              row.sshEnvironmentId && actions.get(row.sshEnvironmentId)?.error;
             const connection = connections.find(
               (candidate) =>
                 candidate.id === row.id.replace(/^paired:/, '') ||
@@ -332,9 +331,11 @@ export function ComputersSection() {
                   </span>
                 )}
                 {actionError && (
-                  <span className="connections-computers__alert" role="alert">
-                    {actionError}
-                  </span>
+                  <ErrorState
+                    variant="compact"
+                    mark="glyph"
+                    title={actionError}
+                  />
                 )}
                 {row.sshEnvironmentId && (
                   <details className="connections-computers__manage">

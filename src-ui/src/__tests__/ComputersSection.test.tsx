@@ -347,6 +347,33 @@ describe('ComputersSection', () => {
     expect(first).toHaveProperty('disabled', false);
   });
 
+  test('only retrying the failed computer clears its connection error', async () => {
+    sshState.data = [
+      sshView(),
+      sshView({ id: 'ssh-env-2', name: 'Build box', hostAlias: 'build-box' }),
+    ];
+    mocks.connect.mockRejectedValueOnce(new Error('Failed to fetch'));
+    render(<ComputersSection />);
+    const [first, second] = screen.getAllByRole('button', { name: 'Connect' });
+    fireEvent.click(first!);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Could not reach Station');
+    expect(alert.closest('.connections-computers__row')).toBe(
+      first!.closest('.connections-computers__row'),
+    );
+    fireEvent.click(second!);
+    await waitFor(() => expect(second).toHaveProperty('disabled', false));
+    expect(screen.getByRole('alert')).toBe(alert);
+    fireEvent.click(first!);
+    await waitFor(() => expect(first).toHaveProperty('disabled', false));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(mocks.connect.mock.calls).toEqual([
+      ['ssh-env-1'],
+      ['ssh-env-2'],
+      ['ssh-env-1'],
+    ]);
+  });
+
   test('a verified folder still explains automatic reconnect after restart', () => {
     sshState.data = [
       sshView({
