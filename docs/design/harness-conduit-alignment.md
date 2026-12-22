@@ -472,8 +472,9 @@ Reuse `claudeCodeCapabilities`, corrected so that:
 `observe` to no output and `modelContext` to `additionalContext`.
 `claudePermissionResult(outcome)` maps to `allow` (echoing the input) or
 `deny` with `message`. Station keeps the stdout frame tap, the guardian-digest
-check, the `updatedPermissions` filtering and the rule that a hook never
-returns `allow`: a hook allow would skip the engine's working-directory check
+check, the `updatedPermissions` filtering and the rule that a hook returns
+`allow` only for a person's own yes to that exact call: a hook allow skips the
+engine's working-directory check
 ([tool-policy delivery](../conformance/tool-policy-delivery.md)).
 
 **`@kontourai/conduit/copilot-sdk`: `copilotSdkCapabilities`,
