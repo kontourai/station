@@ -11855,7 +11855,7 @@ const SCREENS: Screen[] = [
           ).toBeInViewport();
           await expect(
             draft.getByRole('button', {
-              name: /^(Dictate message|Microphone unavailable)$/,
+              name: /^(Dictate message|Set up dictation|Microphone unavailable)$/,
             }),
           ).toBeInViewport();
         },
