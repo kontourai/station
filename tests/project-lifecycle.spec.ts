@@ -667,13 +667,18 @@ test.describe('Project lifecycle', () => {
       .click();
 
     await expect(page).toHaveURL(/\/projects\/git-project$/);
-    const notice = page.getByText('Project created', { exact: true });
-    await expect(notice).toBeVisible();
+    // The Overview's ready card confirms the new Project; no toast covers
+    // the project bar or the aside cards' actions.
+    await expect(
+      page.getByRole('heading', { name: 'Git Project is ready' }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Project created', { exact: true }),
+    ).toHaveCount(0);
     await page
       .locator('.project-frame__bar')
       .getByRole('button', { name: 'Settings', exact: true })
       .click({ trial: true });
-    await expect(notice).toBeVisible();
     expect(applyBodies).toEqual([]);
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);

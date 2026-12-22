@@ -1,0 +1,7 @@
+{
+  "revision": "3b591975a2d7b1c3b808a86a332026308c2c6634",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Added the ComputerAccessService index row pointing at its workspace-surfaces section; other rows unchanged.","inputs":["docs/architecture/module-map.md"]}
+  ]
+}

@@ -1206,10 +1206,13 @@ keeps your draft. For instructions that apply to new sessions, use **Project
 settings → General → Instructions**. Editing an old rules file does not
 update instructions you already copied.
 
-**Migrate this project's existing knowledge** appears when earlier document
-storage contains files. It runs the [migration described above](#the-non-destructive-guarantee),
-keeps the source corpus, and does not cut over or clean it up. An unbound
-migration registration still needs explicit operator attachment before members
+When earlier document storage contains files, expand **Migrate existing
+knowledge** and select **Copy and index**. [Migration](#the-non-destructive-guarantee)
+keeps the original files in place. If an embedding model is missing, enable
+one in **Customize → Providers**. For other failures, check the destination
+library before retrying.
+
+An unbound migration registration still needs explicit operator attachment before members
 or automatic Project tool delivery can use it.
 
 ### Project tools and automatic store detection

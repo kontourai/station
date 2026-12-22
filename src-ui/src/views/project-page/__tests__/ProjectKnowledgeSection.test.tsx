@@ -28,8 +28,7 @@ const refusal = () =>
     { success: false, error: 'private storage detail' },
     { status: 503 },
   );
-const button = (name: string) =>
-  screen.getByRole('button', { name, exact: true });
+const button = (name: string) => screen.getByRole('button', { name });
 const calls = () =>
   request.mock.calls.map(([url, init]) => [
     init?.method ?? 'GET',
@@ -110,6 +109,49 @@ describe('ProjectKnowledgeSection', () => {
   test('the index counts documents and chunks independently', () => {
     renderSection({ knowledgeStatus: { documentCount: 1, totalChunks: 2 } });
     expect(screen.getByText('1 document · 2 chunks')).toBeTruthy();
+  });
+
+  test('opening migration makes no request and retry stays scoped to this Project', async () => {
+    request.mockResolvedValueOnce(refusal()).mockResolvedValueOnce(
+      reply({
+        documentsMigrated: 1,
+        chunksIndexed: 2,
+        namespacesProcessed: ['rules'],
+        namespaceResults: [
+          { projectSlug: 'demo', namespace: 'rules', status: 'ok' },
+        ],
+      }),
+    );
+    renderSection({ docs: [file] });
+    fireEvent.click(screen.getByText('Migrate existing knowledge'));
+    expect(calls()).toEqual([]);
+    fireEvent.click(button('Copy and index'));
+    const guidance = 'Check the destination library before trying again.';
+    expect(await screen.findByText(guidance)).toBeTruthy();
+    fireEvent.click(button('Copy and index'));
+    expect(await screen.findByText('Migrated 1 document.')).toBeTruthy();
+    expect(screen.queryByText(guidance)).toBeNull();
+    expect(calls()).toEqual(
+      Array(2).fill([
+        'POST',
+        '/api/knowledge/migrate',
+        { projectSlug: 'demo' },
+      ]),
+    );
+  });
+
+  test('a missing embedding provider directs the operator to setup before retrying', async () => {
+    request.mockResolvedValueOnce(
+      Response.json(
+        { success: false, code: 'no_embedding_provider', error: 'Unavailable' },
+        { status: 400 },
+      ),
+    );
+    renderSection({ docs: [file] });
+    fireEvent.click(screen.getByText('Migrate existing knowledge'));
+    fireEvent.click(button('Copy and index'));
+    expect(await screen.findByText(/Customize → Providers/)).toBeTruthy();
+    expect(screen.queryByText(/Check the destination library/)).toBeNull();
   });
 
   test('a refused rules read cannot expose an empty editor and Retry loads that document (#771)', async () => {

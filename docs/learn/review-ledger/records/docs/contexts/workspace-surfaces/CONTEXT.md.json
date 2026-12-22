@@ -86,7 +86,11 @@
 
     "src-server/routes/projects/__tests__/coding-worktree-diff-process.test.ts",
 
-    "src-ui/src/__tests__/fixtures/coding-diff-process.ts"
+    "src-ui/src/__tests__/fixtures/coding-diff-process.ts",
+
+    "src-ui/src/components/coding-layout/diff-files.ts",
+
+    "src-ui/src/__tests__/DiffPanel.test.tsx"
   ],
 
   "checks": [

@@ -262,9 +262,9 @@ function ProjectFrameContent({
                 <PlusGlyph />
               </Button>
             )}
-            {!phone && !member && (
+            {!member && (
               <div className="project-frame__search">
-                <ProjectSearch slug={slug} />
+                <ProjectSearch slug={slug} compact={phone} />
               </div>
             )}
             {!phone && showSettings && (
