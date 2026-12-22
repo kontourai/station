@@ -475,6 +475,20 @@ describe('FileTreePanel', () => {
     );
   });
 
+  test('a refused preview explains the failed read without attaching a file', async () => {
+    previewProjectWorkspaceFileMock.mockRejectedValue(
+      new StationHttpError(403, 'private path'),
+    );
+    renderPanel();
+    fireEvent.contextMenu(screen.getByText('app.ts'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add to chat' }));
+    expect((await screen.findByRole('status')).textContent).toBe(
+      "Couldn't add the file to chat. Station refused this device access.",
+    );
+    expect(previewProjectWorkspaceFileMock).toHaveBeenCalledTimes(1);
+    expect(addFileMock).not.toHaveBeenCalled();
+  });
+
   test('an attached file offers Remove from chat and shows a marker', () => {
     attachState.files = [
       { projectSlug: 'project', path: 'src/app.ts', content: 'x' },

@@ -12,6 +12,10 @@ import { useApiBase } from '../../contexts/ApiBaseContext';
 import { copyToClipboard } from '../../lib/clipboard';
 import { stationViewReadQueryOptions } from '../../lib/queryDefaults';
 import { useCodingFilesContext } from '../../providers/context/CodingFilesContextProvider';
+import {
+  describeFailedAction,
+  describeStationFailure,
+} from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { LazyBoundary } from '../LazyBoundary';
 import { ConfirmModal } from '../modals/ConfirmModal';
@@ -33,7 +37,6 @@ import {
 } from '../ContextMenu';
 import { ArrowDownGlyph, ArrowRightGlyph } from '../icons/Glyph';
 import {
-  describeReadFailure,
   describeReadFailureDetail,
   describeWriteFailure,
   Empty,
@@ -292,7 +295,18 @@ export function FileTreePanel({
         );
       }
     } catch (e) {
-      setActionError(describeReadFailure(e));
+      const failure = describeStationFailure(
+        e,
+        undefined,
+        undefined,
+        undefined,
+        {
+          kind: 'read',
+        },
+      );
+      setActionError(
+        describeFailedAction("Couldn't add the file to chat.", failure),
+      );
     }
   };
 
