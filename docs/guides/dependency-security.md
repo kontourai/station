@@ -132,6 +132,32 @@ exception or establish an exploitable Station defect.
   verify tray, notification and keyring behavior on Linux. The reviewed
   Windows, macOS, iOS and Android graphs did not select these three crates.
 
+## Sign-in, parser and HTTP updates (2026-12-22)
+
+Eleven alerts opened on 2026-12-22. The workspace now selects Better Auth
+1.7.16, axios 1.21 or later, es-toolkit 1.53.1 or later, domutils 4.1 or later
+and Hono 4.13.26. No exception was added.
+
+| Advisory | Station's use |
+| --- | --- |
+| [Better Auth phone numbers](https://github.com/advisories/GHSA-q747-mqgr-4gh7) | Station does not enable the phone number plugin. |
+| [axios signal cleanup](https://github.com/advisories/GHSA-6746-99mh-37fc) | Arrives through the SAP AI provider and the VoltAgent CLI. It also needs a separate prototype pollution flaw. |
+| [es-toolkit templates](https://github.com/advisories/GHSA-mc5p-3gj7-h877) | Arrives through Mermaid. Station does not call `template`. |
+| [domutils tree searches](https://github.com/advisories/GHSA-42h4-gpjh-8xhf) and three related advisories | Arrives through the HTML parsers in Traverse and Corpus, which read page content. |
+| [Hono on AWS Lambda](https://github.com/advisories/GHSA-fchq-xxfc-3c5m) | Station does not use the Lambda adapters. |
+
+These notes describe imports and configuration, not a reproduced exploit.
+
+Better Auth 1.7.16 also tightens session revocation, account linking and
+trusted-origin matching. Its [local patch](../../patches/better-auth-1.7.16.patch)
+moved with it and still limits startup discovery to one five-second window.
+
+domutils 3 has no fix. It came only from the htmlparser2 10 that `linkedom`
+declares, so the workspace gives `linkedom` htmlparser2 12 instead. That is
+outside its declared range. The [installed-library test](../../scripts/__tests__/dependency-availability.test.ts)
+covers entities, selectors, script text and nested pages. Remove the override
+when `linkedom` accepts htmlparser2 12.
+
 ## Parser and HTTP stream updates (2026-10)
 
 The workspace selects body-parser 1.20.9 and 2.4.0, undici 6.29.1 and
@@ -147,8 +173,8 @@ refusals, and case-insensitive integrity verification of matching and tampered
 response bytes.
 
 The [HTTP lifecycle controls](../../scripts/__tests__/dependency-http-availability.process.test.ts)
-use disposable children and loopback servers. Both Express dependency lines
-must survive trailing bytes after a compressed frame while preserving another
+use disposable children and loopback servers. Express 5, the only line left
+since #6668 removed the A2A server, must survive trailing bytes after a compressed frame while preserving another
 raw-request consumer. Both undici lines must reject excessive content encodings
 without an orphan-stream crash and enforce EventSource field-count and
 unfinished-line limits after decompression. Each child must exit normally;

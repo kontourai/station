@@ -24,11 +24,7 @@ async function close(server) {
 }
 
 async function body() {
-  const fromCaller =
-    caller === 'a2a-express'
-      ? createRequire(require.resolve('@a2a-js/sdk'))
-      : require;
-  const fromExpress = createRequire(fromCaller.resolve('express'));
+  const fromExpress = createRequire(require.resolve('express'));
   const parser = fromExpress('body-parser');
   const middleware = parser.raw({ type: 'application/octet-stream' });
   const first = Buffer.concat([
