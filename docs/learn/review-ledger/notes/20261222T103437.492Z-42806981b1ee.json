@@ -1,0 +1,7 @@
+{
+  "revision": "5fa304015250eb1abbce596469babe51764a9acf",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"The only input change since the last review is a type annotation in scripts/gallery-shards.mjs; the split, refusals and limits the page describes are unchanged.","inputs":["docs/guides/testing.md","scripts/gallery-shards.mjs"]}
+  ]
+}
