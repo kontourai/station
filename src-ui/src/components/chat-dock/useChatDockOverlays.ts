@@ -57,6 +57,8 @@ export function useChatDockOverlays({
   onReaderIntent,
   hostSessionRef,
   workingParentPending = false,
+  chatMembershipPending = false,
+  heldChildIntentRef,
   newChatScopeRef,
 }: {
   isMobile: boolean;
@@ -73,6 +75,18 @@ export function useChatDockOverlays({
    * has not bound yet.
    */
   workingParentPending?: boolean;
+  /**
+   * The session list `owns` reads has not answered yet. Until it does, a
+   * session the working chat does not own by id may still be an earlier
+   * session of its conversation, so a child request naming one waits.
+   */
+  chatMembershipPending?: boolean;
+  /**
+   * Drops the child request waiting on that list, if one is: the caller
+   * runs it when the reader chooses another chat, so a late answer cannot
+   * open the child over that choice.
+   */
+  heldChildIntentRef?: RefObject<(() => void) | null>;
   /**
    * The Project the open New chat draft was opened for (`''` for none), as
    * the dock last rendered it. Kept draft text belongs to that scope.
@@ -107,12 +121,25 @@ export function useChatDockOverlays({
         !incoming.focus,
     );
     if (opensChild && workingParentPending) return;
-    onReaderIntent();
-    setMobileInboxOpen(false);
     const hostSession = hostSessionRef?.current;
     const reusesWorkingParent = Boolean(
       opensChild && hostSession?.owns(incoming.session),
     );
+    if (
+      opensChild &&
+      hostSession &&
+      !reusesWorkingParent &&
+      chatMembershipPending
+    ) {
+      if (!heldChildIntentRef) return;
+      const { token } = incoming;
+      heldChildIntentRef.current = () => consumeIntent?.('chat', token);
+      return () => {
+        heldChildIntentRef.current = null;
+      };
+    }
+    onReaderIntent();
+    setMobileInboxOpen(false);
     setImportedSessionId(reusesWorkingParent ? null : incoming.session);
     setReaderSurfaceIntent({
       ...incoming,
@@ -125,6 +152,8 @@ export function useChatDockOverlays({
     onReaderIntent,
     hostSessionRef,
     workingParentPending,
+    chatMembershipPending,
+    heldChildIntentRef,
   ]);
   const consumeChildIntent = useCallback(
     (token: number) =>

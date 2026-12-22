@@ -1413,6 +1413,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
 
   const childChatController = useRef<ChildChatController | null>(null);
   const hostSessionRef = useRef<WorkingParent | null>(null);
+  const heldChildIntentRef = useRef<(() => void) | null>(null);
   const readerIntent = useRef(0);
   const pendingReaderOpen = useRef<{ accepted: boolean } | null>(null);
   const cancelReaderOpen = useCallback(() => {
@@ -1428,6 +1429,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   );
   const cancelReaderOpenAndChildren = useCallback(() => {
     cancelReaderOpen();
+    heldChildIntentRef.current?.();
     childChatController.current?.reset();
   }, [cancelReaderOpen]);
   const beginReaderOpen = useCallback(
@@ -1567,6 +1569,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     onReaderIntent: cancelReaderOpenAndChildren,
     hostSessionRef,
     workingParentPending,
+    // A failed read ends the wait too: the request then opens the record.
+    chatMembershipPending: orchestrationSessionsStatus === 'pending',
+    heldChildIntentRef,
     composerMenuTriggerRef,
     setDeviceSetting,
     setShowNewChatModalState,
