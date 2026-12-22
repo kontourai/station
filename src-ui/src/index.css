@@ -138,7 +138,7 @@
 /* The browser's own placeholder grey ignores the theme and falls below 4.5:1
    on most field surfaces. A component rule can still choose its own colour. */
 ::placeholder {
-  color: var(--text-tertiary);
+  color: var(--k-text-muted);
   opacity: 1;
 }
 
