@@ -49,6 +49,7 @@ const sdk = vi.hoisted(() => ({
   usageError: false,
   accountSignedIn: true,
   config: undefined as unknown,
+  configListeners: new Set<() => void>(),
   agents: [] as unknown[],
   agentsLoaded: true,
   catalog: [] as unknown[],
@@ -80,6 +81,7 @@ vi.mock('@kontourai/station-sdk', async () => {
           }
           // What the route does: the stored default is now the chosen one.
           sdk.config = { ...(sdk.config as object), newChatDefault: value };
+          for (const notify of sdk.configListeners) notify();
           setFailed(false);
           if (sdk.holdRecord) sdk.releaseRecord = () => options?.onSuccess?.();
           else options?.onSuccess?.();
@@ -159,9 +161,15 @@ vi.mock('../../../contexts/AgentsContext', () => ({
   useAgents: () => sdk.agents,
   useAgentsLoaded: () => sdk.agentsLoaded,
 }));
-vi.mock('../../../contexts/ConfigContext', () => ({
-  useConfig: () => sdk.config,
-}));
+vi.mock('../../../contexts/ConfigContext', async () => {
+  const { useSyncExternalStore } = await import('react');
+  // Saving invalidates the shared config query for the rows and the chooser.
+  const subscribe = (notify: () => void) => {
+    sdk.configListeners.add(notify);
+    return () => sdk.configListeners.delete(notify);
+  };
+  return { useConfig: () => useSyncExternalStore(subscribe, () => sdk.config) };
+});
 vi.mock('../../engine-sign-in/EngineSignInPanel', () => ({
   EngineSignInPanel: ({ connectionId }: { connectionId: string }) => (
     <div data-testid="sign-in-sheet">Sign-in sheet for {connectionId}</div>
