@@ -409,6 +409,42 @@ describe('#2309 deltas never mint liveness', () => {
     expect(chatOf(client).streamingMessage?.content).toBe('');
   });
 
+  test('#6860 text left after a removal belongs to its own message', async () => {
+    const client = await loadClient();
+    client.applyOrchestrationSnapshot(reloadSnapshot(openActivity(300)));
+    let id = 0;
+    const send = (event: Record<string, unknown>) =>
+      client.handleOrchestrationEvent(API, {
+        eventId: `evt-owner-${id++}`,
+        provider: 'codex',
+        threadId: CONVERSATION,
+        createdAt: '2026-09-22T18:56:10.000Z',
+        turnId: TURN,
+        ...event,
+      } as never);
+    const write = (itemId: string, delta: string) =>
+      send({ method: 'content.text-delta', itemId, delta });
+    write('msg_1', 'First');
+    write('msg_2', 'Second');
+    send({ method: 'content.text-discarded', itemId: 'msg_1' });
+    send({
+      method: 'content.reasoning-delta',
+      itemId: 'thinking',
+      delta: 'Think',
+    });
+    write('msg_1', 'Again');
+    expect(
+      chatOf(client).streamingMessage?.contentParts?.map((part) => [
+        part.type,
+        part.content,
+      ]),
+    ).toEqual([
+      ['text', 'Second'],
+      ['reasoning', 'Think'],
+      ['text', 'Again'],
+    ]);
+  });
+
   test('#6860 many other chats streaming in between do not lose track of the text', async () => {
     const client = await loadClient();
     client.applyOrchestrationSnapshot(reloadSnapshot(openActivity(300)));

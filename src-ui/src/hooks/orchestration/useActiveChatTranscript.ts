@@ -315,6 +315,41 @@ function openTurnInWindow(
 }
 
 /**
+ * #6860: whether these events give the open turn a row, when its
+ * `turn.started` was never read. Asked of the turn's own events since the
+ * last turn ended, not of the rows: a turn that failed or was cut off by a
+ * restart also leaves a row that names no turn and no ending.
+ */
+function openTurnHasRow(
+  events: readonly { event: CanonicalRuntimeEvent }[],
+  threadId: string,
+  openTurnId: string | undefined,
+): boolean {
+  let since: CanonicalRuntimeEvent[] = [];
+  for (const { event } of events) {
+    if (event.threadId !== threadId) continue;
+    const ofOpenTurn =
+      !openTurnId || !event.turnId || event.turnId === openTurnId;
+    if (
+      (event.method === 'turn.started' && event.inputKind !== 'steer') ||
+      (event.method === 'session.state-changed' &&
+        event.interruptedTurnBoundary?.boundaryId) ||
+      (ofOpenTurn &&
+        TURN_TERMINAL_METHODS.includes(event.method) &&
+        !isDeferredRetriableTurnError(event))
+    )
+      since = [];
+    else if (ofOpenTurn) since.push(event);
+  }
+  return (
+    since.length > 0 &&
+    projectRuntimeEventsToMessages(since).some(
+      (message) => message.role === 'assistant',
+    )
+  );
+}
+
+/**
  * #2304: the server's start time for the turn still open at the end of this
  * window. A client that attached to an already-running turn never saw its
  * `turn.started` live, so the bounded read is the only place that start
@@ -1379,26 +1414,27 @@ export function useActiveChatTranscript(
     (serverWindow.catchingUp || liveGap || failedTailWithheld);
   // The live row is hidden for a turn these rows already show. After a
   // catch-up that could not find the turn's start, they still hold what
-  // streamed since, and so does the live row. Without that start the row
-  // names no turn, so it is known by being the last one and unfinished.
-  const lastAnswer =
-    session.openTurnShellSuperseded &&
-    session.orchestrationTurnOpen &&
-    !rowsWithheld
-      ? [...messages]
-          .reverse()
-          .find(
-            (message) =>
-              message.role === 'assistant' &&
-              message.sessionId === projectedOpenThread,
-          )
-      : undefined;
-  const supersededTurnShown =
-    lastAnswer !== undefined &&
-    lastAnswer.turnEnded === undefined &&
-    (lastAnswer.turnId === undefined ||
-      lastAnswer.turnId ===
-        (session.conversationActivity?.openTurn?.turnId ?? session.openTurnId));
+  // streamed since, and so does the live row.
+  const mayShowSupersededTurn = Boolean(
+    enabled &&
+      !replay &&
+      !rowsWithheld &&
+      !openTurnProjected &&
+      session.openTurnShellSuperseded &&
+      session.orchestrationTurnOpen,
+  );
+  const supersededTurnId = serverOpenTurn?.turnId ?? session.openTurnId;
+  const supersededTurnShown = useMemo(
+    () =>
+      mayShowSupersededTurn &&
+      openTurnHasRow(stitchedEvents, projectedOpenThread, supersededTurnId),
+    [
+      mayShowSupersededTurn,
+      stitchedEvents,
+      projectedOpenThread,
+      supersededTurnId,
+    ],
+  );
 
   return {
     ...window,

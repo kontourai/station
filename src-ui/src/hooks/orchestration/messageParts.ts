@@ -86,7 +86,14 @@ export function recordTextItem(
   const unknown = (grown.content?.length ?? 0) - delta.delta.length - known;
   if (unknown > 0) items.push({ itemId: '', length: unknown });
   const { itemId, turnId } = delta;
-  items.push({ itemId, turnId, length: delta.delta.length });
+  const last = items.at(-1);
+  // One entry per stretch, not per delta: this runs for every token.
+  if (last && last.itemId === itemId && last.turnId === turnId)
+    items[items.length - 1] = {
+      ...last,
+      length: last.length + delta.delta.length,
+    };
+  else items.push({ itemId, turnId, length: delta.delta.length });
   textItems.set(grown, items);
 }
 
@@ -111,7 +118,9 @@ export function withoutTextItem(
     if (kept.length === items.length) return [part];
     found = true;
     if (!content) return [];
-    const trimmed = { ...part, content };
+    const { itemId: _removed, ...rest } = part;
+    const first = kept.find((item) => item.itemId)?.itemId;
+    const trimmed = { ...rest, content, ...(first ? { itemId: first } : {}) };
     textItems.set(trimmed, kept);
     return [trimmed];
   });
