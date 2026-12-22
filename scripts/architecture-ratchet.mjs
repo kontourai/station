@@ -127,9 +127,9 @@ function scanAsset(path, text, counts) {
 
 const HELPER_CANDIDATE =
   /\b(?:estimate\w*Tokens|estimateTokenCount|roughTokenCount|countEstimatedTokens|normalize(?:Relative|Absolute|Posix|Windows|Fs|File)?Path|normalizedRelativePath|hash|hashString|sha256(?:Hex)?|hashSha256|fnv1aHash|stableHash|truncate(?:Utf8|Bytes|String|Text|OneLine|Display|JsonString)?)\b/i;
-const UI_SINK_CANDIDATE = /innerHTML|dangerouslySetInnerHTML|\\[ux]/i;
+const UI_SINK_CANDIDATE = /innerHTML|dangerouslySetInnerHTML/i;
 const UI_JSX_CODE = /\.(?:tsx|jsx|[cm]?js)$/;
-const UI_ASSET_URL_CANDIDATE = /\/\/[a-z0-9]|\\[ux]/i;
+const UI_ASSET_URL_CANDIDATE = /\/\/[a-z0-9]/i;
 const UI_JSX_ASSET_ATTR =
   /\b(?:src|srcSet|srcset|poster|data|xlinkHref|href)\s*(?:=|\/[*/])/i;
 const UI_ASSET_FILE = /\.(?:css|scss|html|svg)$/i;
@@ -137,7 +137,8 @@ const UI_ASSET_FILE = /\.(?:css|scss|html|svg)$/i;
 function needsCodeScan(path, text) {
   if (HELPER_CANDIDATE.test(text)) return true;
   if (!path.startsWith('src-ui/')) return false;
-  if (UI_SINK_CANDIDATE.test(text)) return true;
+  // An escape can spell any of these names and URLs.
+  if (text.includes('\\') || UI_SINK_CANDIDATE.test(text)) return true;
   return (
     UI_JSX_CODE.test(path) &&
     UI_ASSET_URL_CANDIDATE.test(text) &&
@@ -175,9 +176,7 @@ function scan(files, read) {
       const text = read(path);
       if (needsCodeScan(path, text)) scanCode(path, text, counts);
     } else if (path.startsWith('src-ui/') && UI_ASSET_FILE.test(path)) {
-      const text = read(path);
-      if (UI_ASSET_URL_CANDIDATE.test(text))
-        scanAsset(path, text, counts.externalAssetUrls);
+      scanAsset(path, read(path), counts.externalAssetUrls);
     }
   }
   return Object.fromEntries(

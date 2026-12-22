@@ -19,6 +19,7 @@ import {
   loadRepoMap,
   loadRepoStandards,
   normalizeRepoPath,
+  resolveEvidenceCheckPlan,
   resolveVeritasPaths,
 } from '@kontourai/veritas/engine';
 import {
@@ -342,6 +343,8 @@ export function veritasGuidanceRules(changedPaths, rootDir = process.cwd()) {
       }),
     ),
   ];
+  // `veritas plan` refuses a check route it cannot resolve; so does this.
+  resolveEvidenceCheckPlan({ files, config, repoStandards, rootDir: root });
   const guidance = new Map();
   for (const filePath of files) {
     for (const rule of buildExplainGuidance({
@@ -413,7 +416,7 @@ export function parseArgs(argv) {
       base = argv[i] ?? '';
     } else if (arg === '--json') {
       json = true;
-    } else if (arg.startsWith('--')) {
+    } else if (arg.startsWith('-')) {
       // A scoping advisor must never absorb a typo'd flag as a path and then
       // answer "nothing applies" about a surface it never looked at.
       throw new Error(

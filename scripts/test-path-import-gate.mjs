@@ -87,13 +87,8 @@ export function isScannedProductFile(repoPath, isIgnored) {
   );
 }
 
-const SPECIFIER_KEYWORD = /\b(?:import|export|require)\b/;
-// A comment or `?.` may sit between the keyword and its parenthesis.
-const DYNAMIC_OR_REQUIRE = /\b(?:import|require)\s*(?:\(|\?\.|\/[*/])/;
-
 /** Every module specifier a file references, with its offset. */
 export function extractModuleSpecifiers(content, fileName = 'module.ts') {
-  if (!SPECIFIER_KEYWORD.test(content)) return [];
   const source = ts.createSourceFile(
     fileName,
     content,
@@ -108,28 +103,6 @@ export function extractModuleSpecifiers(content, fileName = 'module.ts') {
     if (specifier && ts.isStringLiteralLike(specifier))
       found.push({ specifier: specifier.text, index: owner.getStart(source) });
   };
-  if (!DYNAMIC_OR_REQUIRE.test(content)) {
-    const visitTop = (statements) => {
-      for (const node of statements) {
-        if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
-          record(node.moduleSpecifier, node);
-        } else if (
-          ts.isImportEqualsDeclaration(node) &&
-          ts.isExternalModuleReference(node.moduleReference)
-        ) {
-          record(node.moduleReference.expression, node);
-        } else if (
-          ts.isModuleDeclaration(node) &&
-          node.body &&
-          ts.isModuleBlock(node.body)
-        ) {
-          visitTop(node.body.statements);
-        }
-      }
-    };
-    visitTop(source.statements);
-    return found;
-  }
   const visit = (node) => {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
       record(node.moduleSpecifier, node);
@@ -219,9 +192,8 @@ function isFile(absolute) {
   }
 }
 
-const CANDIDATE_SPECIFIER =
-  /(["'`])((?:\.\.?\/|\.\.?(?=["'`?#])|@\/|@shared\/)[^"'`\r\n]*)\1/g;
-const ESCAPED_SPECIFIER_START = /["'`](?:[.@][^"'`\r\n]*)?\\(?:[xu0-7]|\r?\n)/;
+/** A quote that opens a string `lexicalTarget` could accept. */
+const SPECIFIER_START = /["'`](?=\.\.?\/|\.\.?["'`?#]|@\/|@shared\/)/g;
 
 function targetMayBeIgnored(target, isIgnored, targetIgnoredCache) {
   let hit = targetIgnoredCache?.get(target);
@@ -233,9 +205,11 @@ function targetMayBeIgnored(target, isIgnored, targetIgnoredCache) {
 
 /**
  * Sound pre-filter: every module specifier that `lexicalTarget` accepts is a
- * string literal starting with `.`, `..`, `@/`, or `@shared/`. If no such
- * literal in `content` can resolve onto an ignored candidate (and no escape
- * could disguise one), TypeScript AST parsing cannot produce a finding.
+ * string literal starting with `.`, `..`, `@/`, or `@shared/`. Without a
+ * backslash no escape can disguise one, and its text runs to the next quote of
+ * the same kind. Every such opening is tried, wherever it sits, so a stray
+ * quote cannot hide a later one. If none can resolve onto an ignored
+ * candidate, parsing cannot produce a finding.
  */
 function mayImportIgnoredPath(
   repoPath,
@@ -243,14 +217,11 @@ function mayImportIgnoredPath(
   isIgnored,
   targetIgnoredCache,
 ) {
-  if (!SPECIFIER_KEYWORD.test(content)) return false;
-  if (ESCAPED_SPECIFIER_START.test(content)) return true;
-  CANDIDATE_SPECIFIER.lastIndex = 0;
-  let match;
-  while ((match = CANDIDATE_SPECIFIER.exec(content)) !== null) {
-    const specifier = match[2];
-    if (specifier.includes('\\')) return true;
-    const target = lexicalTarget(repoPath, specifier);
+  if (content.includes('\\')) return true;
+  for (const { 0: quote, index } of content.matchAll(SPECIFIER_START)) {
+    const end = content.indexOf(quote, index + 1);
+    if (end === -1) continue;
+    const target = lexicalTarget(repoPath, content.slice(index + 1, end));
     if (
       target !== null &&
       targetMayBeIgnored(target, isIgnored, targetIgnoredCache)

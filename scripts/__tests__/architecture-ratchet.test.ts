@@ -182,6 +182,14 @@ describe('architecture ratchet', () => {
       'src-ui/src/commented.tsx',
       'export const Logo = () => <img src/* why */="https://cdn.example/logo.png" />;\n',
     );
+    f.write(
+      'src-ui/src/identity.ts',
+      'export const o = { "dangerouslySetInner\\HTML": { __html: "" } };\n',
+    );
+    f.write(
+      'src-ui/src/commented.css',
+      'body { background: url(https:///*c*/cdn.example/bg.png); }\n',
+    );
     const result = f.runWithEnv([], { GIT_TRACE: trace });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain(
@@ -193,6 +201,10 @@ describe('architecture ratchet', () => {
     );
     expect(result.stderr).toContain(
       'externalAssetUrls: src-ui/src/commented.tsx https://cdn.example/logo.png',
+    );
+    expect(result.stderr).toContain('htmlSinks: src-ui/src/identity.ts');
+    expect(result.stderr).toContain(
+      'externalAssetUrls: src-ui/src/commented.css https://cdn.example/bg.png',
     );
     expect(readFileSync(trace, 'utf8')).not.toContain('git grep');
   });

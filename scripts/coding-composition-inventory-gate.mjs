@@ -1,5 +1,5 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { relative, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { REQUIRED_CODING_COMPOSITION_CATEGORIES } from './coding-composition-policy.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
@@ -343,7 +343,16 @@ function readOwnedTestProof(root, proofPath, source, cache) {
   let text;
   if (validPath) {
     try {
-      if (statSync(resolve(root, proofPath)).isFile()) text = source(proofPath);
+      // The path as stored on disk: a case-insensitive filesystem or a Windows
+      // separator must not accept a spelling the repository does not have.
+      const stored = relative(
+        realpathSync.native(root),
+        realpathSync.native(resolve(root, proofPath)),
+      )
+        .split(sep)
+        .join('/');
+      if (stored === proofPath && statSync(resolve(root, proofPath)).isFile())
+        text = source(proofPath);
     } catch {
       text = undefined;
     }

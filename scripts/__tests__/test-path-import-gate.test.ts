@@ -249,6 +249,15 @@ describe('gate as a child process', () => {
       'src-ui/src/lib/h.ts': "const m = require/* why */('../__tests__/x');\n",
       'src-ui/src/lib/i.ts':
         "export type X = import/* why */('../__tests__/x').X;\n",
+      'src-ui/src/lib/j.ts': "import x from '..\\/__tests__/x';\n",
+      'src-ui/src/lib/k.ts': "import x from '../__te\\sts__/x';\n",
+      'src-ui/src/lib/l.ts': 'import x from "../__tests__/it\'s-x";\n',
+      'src-ui/src/lib/m.ts': 'const m = import(`../__tests__/x?\nraw`);\n',
+      'src-ui/src/lib/n.ts': "const m = require<any>('../__tests__/x');\n",
+      'src-ui/src/lib/o.ts': "requir\\u0065('../__tests__/x');\n",
+      'src-ui/src/lib/p.ts':
+        "declare namespace A.B { export * from '../__tests__/x'; }\n",
+      'src-ui/src/lib/q.ts': "// don'./t\nimport x from '../__tests__/x';\n",
       'src-ui/src/__tests__/x.ts': 'export const x = 1;\n',
     });
     const { findings } = scanRepository(escapedRoot);
@@ -262,6 +271,14 @@ describe('gate as a child process', () => {
       'src-ui/src/lib/g.ts',
       'src-ui/src/lib/h.ts',
       'src-ui/src/lib/i.ts',
+      'src-ui/src/lib/j.ts',
+      'src-ui/src/lib/k.ts',
+      'src-ui/src/lib/l.ts',
+      'src-ui/src/lib/m.ts',
+      'src-ui/src/lib/n.ts',
+      'src-ui/src/lib/o.ts',
+      'src-ui/src/lib/p.ts',
+      'src-ui/src/lib/q.ts',
     ]);
   });
 

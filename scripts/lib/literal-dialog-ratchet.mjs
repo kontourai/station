@@ -244,7 +244,7 @@ export function checkLiteralDialogs() {
     const source = readFileSync(file, 'utf8');
     if (
       !source.includes('role') ||
-      (!source.includes('dialog') && !/\\(?:[xu0-7]|\r?\n)/.test(source))
+      (!source.includes('dialog') && !source.includes('\\'))
     )
       continue;
     const findings = literalDialogRoles(file, source);

@@ -691,7 +691,8 @@ export async function acquireTypecheckSlot({
             `Slots live in ${dir} (${pool.dirEnv}); raise ${pool.waitEnv} to wait longer, or ${pool.countEnv} if the host has capacity to spare.`,
         );
       }
-      if (lastLogAt === null || now() - lastLogAt >= PROGRESS_LOG_MS) {
+      // Only a full-status tick counted every holder and waiter.
+      if (needFullStatus) {
         lastLogAt = now();
         log(
           `[${pool.tag}] waiting for a ${pool.noun}${forLabel(label)}: ${holders.length}/${slots} held by ${describeHolders(holders)}${queued}. ` +
@@ -700,7 +701,11 @@ export async function acquireTypecheckSlot({
       }
       const backoff =
         ahead >= slots ? Math.min(4, 1 + Math.floor(ahead / slots)) : 1;
-      const effectivePollMs = pollMs * backoff;
+      // A backed-off wait never runs far past the wait limit.
+      const effectivePollMs = Math.min(
+        pollMs * backoff,
+        Math.max(pollMs, waitMs - (now() - startedAt)),
+      );
       await sleep(effectivePollMs / 2 + Math.random() * effectivePollMs);
     }
   } finally {

@@ -259,6 +259,20 @@ describe('gate-for report', () => {
     expect(run.stdout).toBe('');
   });
 
+  it.each(['-h', '-j'])(
+    'refuses the short flag %s the Veritas plan refuses',
+    (flag) => {
+      const run = spawnSync('node', ['scripts/gate-for.mjs', '--json', flag], {
+        encoding: 'utf8',
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      expect(run.status).toBe(2);
+      expect(run.stderr).toContain(flag);
+      expect(run.stdout).toBe('');
+    },
+  );
+
   it('the npm entry point exists and reports on the explicit paths', () => {
     expect(SCRIPTS['gate:for']).toBe('node scripts/gate-for.mjs');
     const { status, plan } = runJson(['docs/guides/testing.md']);

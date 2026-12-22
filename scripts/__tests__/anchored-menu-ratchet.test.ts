@@ -92,3 +92,13 @@ test('skips TypeScript AST parsing when neither createPortal nor Escape appears,
     ),
   ).toEqual({ portals: 0, escape: 1 });
 });
+
+test.each([
+  ['an identity escape', 'if (e.key === "Esc\\ape") close();'],
+  ['a line continuation', 'if (e.key === "Esc\\\nape") close();'],
+])('counts Escape spelled with %s', (_name, source) => {
+  expect(countAnchoredMenuDebt('Feature.tsx', source)).toEqual({
+    portals: 0,
+    escape: 1,
+  });
+});

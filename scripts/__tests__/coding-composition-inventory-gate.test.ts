@@ -59,6 +59,19 @@ describe('Coding workspace composition Stage 0 inventory', () => {
       ).toContain(
         `MCP Apps display-mode mediation names missing test path ${dependency}`,
       );
+      const miscased = owned.replace('owned.test.ts', 'OWNED.test.ts');
+      const miscasedInv = inventory();
+      miscasedInv.mcpApps.displayMode.testProofs.push({
+        path: miscased,
+        anchor: 'owned proof',
+      });
+      expect(
+        auditCodingCompositionInventory(process.cwd(), {
+          inventory: miscasedInv,
+        }),
+      ).toContain(
+        `MCP Apps display-mode mediation names missing test path ${miscased}`,
+      );
       const traversal = `${directory}/../coding-composition-inventory-gate.test.ts`;
       const traversalInv = inventory();
       traversalInv.mcpApps.displayMode.testProofs.push({

@@ -34,7 +34,7 @@ export function countAnchoredMenuDebt(filename, source) {
   if (
     !source.includes('createPortal') &&
     !source.includes('Escape') &&
-    !/\\(?:[xu0-7]|\r?\n)/.test(source)
+    !source.includes('\\')
   ) {
     return { portals: 0, escape: 0 };
   }

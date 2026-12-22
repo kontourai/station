@@ -7,7 +7,7 @@
   "stationBrowserToolListJsonBytes": 11399,
   "stationKnowledgeToolListJsonBytes": 1969,
   "stationDocsToolListJsonBytes": 1216,
-  "stationInstructionsClaudeBytes": 5586,
+  "stationInstructionsClaudeBytes": 5576,
   "stationInstructionsDefaultSetClaudeBytes": 1719,
   "workloadBudgetContextBytes": 352,
   "hostImageInstructionBytes": 123

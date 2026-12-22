@@ -749,4 +749,68 @@ describe('heavy checks that take their own slot (#5080)', () => {
     expect(readdirSync(queueDir)).toHaveLength(19);
     expect(logs[0]).toContain('20 earlier waiter(s) queued');
   });
+
+  test('a status line that comes due mid-tick still names every holder', async () => {
+    const w = workspace();
+    const queueDir = join(w.slotDir, 'queue');
+    mkdirSync(queueDir, { recursive: true, mode: 0o700 });
+    const baseTime = 1_700_000_000_000;
+    for (let i = 0; i < 2; i += 1) {
+      writeFileSync(
+        slotPath(w.slotDir, i),
+        JSON.stringify({
+          pid: 1000 + i,
+          start: `birth-${1000 + i}`,
+          nonce: `slot-${i}`,
+          acquiredAt: baseTime,
+          label: 'holder',
+        }),
+      );
+    }
+    const alive = new Set<number>([1000, 1001]);
+    for (let i = 0; i < 20; i += 1) {
+      const pid = 2000 + i;
+      alive.add(pid);
+      const t = baseTime + i * 10;
+      writeFileSync(
+        join(queueDir, `${String(t).padStart(15, '0')}-waiter-${i}.json`),
+        JSON.stringify({
+          pid,
+          start: `birth-${pid}`,
+          nonce: `waiter-${i}`,
+          acquiredAt: t,
+          label: 'waiter',
+        }),
+      );
+    }
+    let fakeNow = baseTime + 5_000;
+    let birthLookups = 0;
+    const logs: string[] = [];
+    await expect(
+      acquireTypecheckSlot({
+        dir: w.slotDir,
+        slots: 2,
+        fifo: true,
+        waitMs: 120_000,
+        pollMs: 500,
+        pid: 9999,
+        start: 'birth-9999',
+        pidAlive: (pid) => alive.has(pid),
+        lookupBirth: (pid) => {
+          birthLookups += 1;
+          // The 30 s recheck is slow enough to cross the 60 s status line.
+          if (birthLookups === 23) fakeNow += 40_000;
+          return `birth-${pid}`;
+        },
+        now: () => fakeNow,
+        sleep: async (ms) => {
+          fakeNow += Math.round(ms);
+        },
+        log: (msg) => logs.push(msg),
+      }),
+    ).rejects.toThrow(/20 earlier waiter\(s\) queued/);
+
+    expect(logs.length).toBeGreaterThan(1);
+    for (const line of logs) expect(line).toContain('2/2 held by');
+  });
 });

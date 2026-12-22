@@ -79,7 +79,8 @@ function moduleSpecifiers(absolutePath, text) {
       staticSpecs.push(node.moduleSpecifier.text);
     }
   };
-  if (!/\bimport\s*\(/.test(text)) {
+  // A comment may sit between `import` and its parenthesis.
+  if (!/\bimport\s*(?:\(|\/[*/])/.test(text)) {
     for (const statement of source.statements) recordImportOrExport(statement);
     return { staticSpecs, dynamicSpecs };
   }
