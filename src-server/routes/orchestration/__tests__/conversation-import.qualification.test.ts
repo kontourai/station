@@ -173,9 +173,7 @@ describe('a conversation imported from a paired Station', () => {
       undefined,
       {
         isRequestPrincipalCurrent: () => true,
-        checkpointPreview: options.checkpointEnabled
-          ? { select: (branches) => branches.enabled() }
-          : undefined,
+        pairedStationCheckpoints: options.checkpointEnabled === true,
       },
     );
     const host = new Hono();
@@ -396,13 +394,11 @@ describe('a conversation imported from a paired Station', () => {
     const revision = 'b'.repeat(64);
     const digest = checkpointDigest(request, revision, patch);
     request.checkpoint = { digest, patch, revision };
+    // A Station that does not accept checkpoints (a hosted one) refuses it.
     const disabled = await fixture();
     const refused = await disabled.importConversation(request);
     expect(refused.status).toBe(404);
-    expect(await refused.json()).toMatchObject({
-      code: 'feature_preview_disabled',
-      previewId: 'paired-station-chats',
-    });
+    expect(await refused.json()).toMatchObject({ success: false });
     const f = await imported({ checkpointEnabled: true }, request);
     const lookup = {
       version: 1,

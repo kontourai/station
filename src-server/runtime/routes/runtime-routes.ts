@@ -3756,25 +3756,16 @@ export function configureRuntimeRoutes(
   // These are the only unauthenticated HTTP routes. Register them before the
   // fail-closed middleware so a future business mount cannot accidentally
   // inherit public access from a broad path prefix.
-  const peerChatPreview = hostedTenantRegistry
-    ? undefined
-    : context.featurePreviews.bind({
-        id: 'paired-station-chats',
-        label: 'Paired Station chats',
-        description:
-          'Start and continue chats on paired Stations. Messages use the selected Station’s providers and credits.',
-      });
+  // Chats on paired Stations are served by personal Stations, never hosted
+  // ones. The handshake advertises them, and their routes refuse, from this.
+  const pairedStationChats = !hostedTenantRegistry;
   const sharedProjectRooms = Boolean(
     context.projectMembership || context.deploymentAuthentication,
   );
   configureRuntimePublicRoutes(
     context.app,
     context.environmentSecurityService,
-    () =>
-      peerChatPreview?.select({
-        enabled: () => true,
-        disabled: () => false,
-      }) === true,
+    () => pairedStationChats,
     sharedProjectRooms,
   );
   // Shared between the public local-grant route below and the authenticated
@@ -4249,6 +4240,7 @@ export function configureRuntimeRoutes(
     '/api/feature-previews',
     createFeaturePreviewRoutes(context.featurePreviews, context.logger, {
       hostSettings,
+      pairedStationChats,
       coordinatorNotes:
         servesCoordinatorSession({
           hosted: hostedTenantRegistry !== undefined,
@@ -14383,9 +14375,7 @@ export function configureRuntimeRoutes(
       remote: remoteStations,
       current: isRequestPrincipalCurrent,
       owner: isBoundRuntimeOwner,
-      preview: peerChatPreview,
-      previewGeneration: () =>
-        context.featurePreviews.generation('paired-station-chats'),
+      served: pairedStationChats,
       handoff: {
         patchPreview: parallelWorktreePreview,
         readPatch: async (c, input) => {
@@ -16445,7 +16435,7 @@ export function configureRuntimeRoutes(
       isCurrentConversationPerson,
       {
         isRequestPrincipalCurrent,
-        checkpointPreview: peerChatPreview,
+        pairedStationCheckpoints: pairedStationChats,
         automationChatHold,
         delegationTargets,
       },

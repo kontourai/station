@@ -209,17 +209,15 @@ const CONSUMED_FLAGS: Record<
         }),
         current: () => true,
         owner: () => true,
-        preview: hosted
-          ? undefined
-          : { select: (branches) => branches.enabled() },
+        served: !hosted,
       });
       return (await app.request('/receiver/chat-connection')).status === 200;
     } finally {
       fetch.mockRestore();
     }
   },
-  // The source half of a cross-Station handoff serves only where the paired
-  // chat preview is bound, which hosted deployments never bind.
+  // The source half of a cross-Station handoff serves only where paired
+  // chats are served, which hosted deployments never are.
   conversationStationHandoff: async ({ hosted }) => {
     const peer = {
       environmentId: 'receiver',
@@ -270,9 +268,7 @@ const CONSUMED_FLAGS: Record<
         }),
         current: () => true,
         owner: () => true,
-        preview: hosted
-          ? undefined
-          : { select: (branches) => branches.enabled() },
+        served: !hosted,
         handoff: {
           readSource: async () => ({
             isCurrent: () => true,
@@ -318,9 +314,7 @@ const CONSUMED_FLAGS: Record<
       }),
       current: () => true,
       owner: () => true,
-      preview: hosted
-        ? undefined
-        : { select: (branches) => branches.enabled() },
+      served: !hosted,
       handoff: {
         readSource: async () => ({
           agentSlug: 'helper',

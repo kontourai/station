@@ -279,6 +279,73 @@ describe('runtime routes: device pairing security wiring', () => {
     },
   );
 
+  // Paired Station chats graduated on 2026-12-21. The switch only ever decided
+  // what the public handshake advertised; every route it fenced is
+  // authenticated. Graduating keeps "not on hosted Stations" and opens no
+  // public route.
+  test.each(['personal', 'hosted'] as const)(
+    'paired Station chats on the public surface in %s mode: advertised only where served, and their routes still need a credential',
+    async (mode) => {
+      const h = await compose(mode);
+      try {
+        const base = mode === 'hosted' ? 'https://alpha.example.test' : '';
+        const hostedHeaders =
+          mode === 'hosted'
+            ? {
+                host: 'alpha.example.test',
+                [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
+                [INTERNAL_TENANT_HEADER]: 'alpha',
+              }
+            : {};
+        const peer = mode === 'hosted' ? '127.0.0.1' : DEVICE_PEER;
+        const handshake = await h.request(
+          `${base}/.well-known/station/v1`,
+          { headers: hostedHeaders },
+          peer,
+        );
+        expect(handshake.status).toBe(200);
+        const { capabilities } = (await handshake.json()) as {
+          capabilities?: Record<string, boolean>;
+        };
+        expect(capabilities?.peerChatTunnelV1 === true).toBe(
+          mode === 'personal',
+        );
+        expect(capabilities?.conversationStationCheckpoint === true).toBe(
+          mode === 'personal',
+        );
+        // No credential: each route the switch fenced is refused before it
+        // runs, as it was while the switch was off.
+        for (const [path, init] of [
+          ['/api/environments/peers/receiver/chat-connection', {}],
+          [
+            '/api/environments/peers/receiver/chat-api/api/orchestration/events',
+            {},
+          ],
+          [
+            '/api/environments/peers/receiver/conversation-handoffs',
+            { method: 'POST', body: '{}' },
+          ],
+          [
+            '/agents/codex/conversation-imports',
+            { method: 'POST', body: '{}' },
+          ],
+        ] as const) {
+          const refused = await h.request(
+            `${base}${path}`,
+            {
+              ...init,
+              headers: { 'Content-Type': 'application/json', ...hostedHeaders },
+            },
+            peer,
+          );
+          expect(refused.status, path).toBe(401);
+        }
+      } finally {
+        await h.dispose();
+      }
+    },
+  );
+
   test('D10 refuses an IP-only consent origin before StationRuntime can offer sign-in', () => {
     vi.stubEnv('STATION_TRUSTED_CONSENT_ORIGIN', 'https://192.0.2.10:8443');
     const homeDir = makeTempDir('station-ip-consent-');

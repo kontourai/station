@@ -581,13 +581,6 @@ preview was off, or never chosen, starts with everything off.
 
 ## Feature previews
 
-**Paired Station chats** lets New Chat use another paired Station. Choose its
-Project. The header shows the Station name. Full access, folder selection,
-mentions, offline copies and local integrations are unavailable over relay.
-Turning it off keeps text and drafts visible and stops remote chat operations.
-Older held chats require confirmed **Reconnect chat** before continuing. See
-[starting a chat](getting-started.md#start-your-first-chat).
-
 With **Station Fleet** enabled, **Inbox → Updates** shows the outcome of
 standalone tasks sent to another Station. **Monitoring → Usage → Delegated runs**
 compares work by Station, outcome or day.
@@ -723,7 +716,6 @@ removed, or kept for a stated reason
 | `prompt-links` | Prompt links | Opens a new chat draft from a link, and adds **Copy link to this draft** to the start composer’s **⋯** menu. | A link fills the draft; you read it and press **Start**. Turning it off makes Station ignore such links. |
 | `engine-launch-settings` | Engine program and environment | Adds **Program** under Advanced on a Claude Code, Codex, Muse Code or GitHub Copilot SDK page, and write-only **Environment** variables under **Runs through** on a Claude Code or Codex page ([details](#engine-program-and-environment)). | Choosing a program is the preview's: with it off, the controls are hidden and a change to an engine's program is refused from the CLI and API as well, and a program already saved stays in force. Environment variables keep their own rules either way. Changing a program or a code-affecting variable always needs permission to run commands, with the preview on or off. A program that cannot run blocks the engine instead of falling back. |
 | `continue-unattended-after-restart` | Continue unattended work after restart | After a restart, continues Task and delegated work the restart cut off, once, with the restart note, oldest Task first. | Starts an agent turn per interrupted turn on its own; never for your chats, Automations or Tasks that are done, canceled or blocked. Waits for engine-start capacity. |
-| `paired-station-chats` | Paired Station chats | Starts text chats on a paired Station from New Chat, with that Station’s Project picker, transcript, replies and approvals. | Personal hosts only. Uses the destination’s providers and credits. Off disables reads and new operations; saved tabs and unconfirmed messages remain. Existing remote Tasks keep their separate flow. |
 | `delegation-grants` | Delegation grants | Manages operator grants for named delegations. | Grants can give children an additional checkout, network access, or full host access. |
 | `autopilot-mode` | Autopilot mode | Lets the operator arm bounded prompt-free execution for one chat tree or all of their interactive chats and attested spawned work, from **Settings → Security** or the **Autopilot** control in the chat composer. | Personal Stations only. Auto-allows routine approval prompts while keeping workspace confinement active, expires by time or on restart, and can be revoked anytime; automations, other users, managed policy ceilings, enforce-mode guardian denials and hard security blocks still hold. |
 | `security-posture` | Security posture and audit | Lets the operator [inspect live security settings and verified audit events](https://github.com/kontourai/station/blob/main/docs/reference/cli.md#security) with the CLI or HTTP API. | Each read verifies the full local log. Turning this off stops reads and leaves unattended grant auditing and revocation active. |

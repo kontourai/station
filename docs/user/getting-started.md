@@ -750,9 +750,13 @@ your draft.
 When another Station is available, **Runs on <Station>** opens **Where this work
 runs**. **Online** means the expected Station answered. A greyed-out Station
 shows why you can’t choose it. Choose a Station, then its Agent and model
-in **Run settings**. With **Paired Station chats** enabled in Settings → Advanced → Feature previews, choose a Project
-from that Station’s own list, or **start without a project**. **Start** opens a
+in **Run settings**. On a personal Station, choose a Project from the paired
+Station’s own list, or **start without a project**. **Start** opens a
 chat tab that reads and replies to the conversation on the chosen Station.
+Messages use that Station’s providers and credits. Full access, folder
+selection, mentions, offline copies and local integrations are unavailable over
+relay. Older held chats require a confirmed **Reconnect chat** before
+continuing.
 A monitor icon and the Station name appear in the header. Replies, files,
 Stop and approval answers use that Station. A refused message offers **Retry**
 and **Edit**. If delivery is uncertain, use **Check** before sending a
@@ -787,7 +791,7 @@ chat**; confirm the Station before continuing.
 Choose the destination’s Project explicitly; Station does not match Projects
 between computers by name. Remote Tasks keep their separate execution consent.
 
-With **Paired Station chats** off, or for SSH destinations, **Start** opens
+On a hosted Station, or for SSH destinations, **Start** opens
 **Run on a Station**. Review the destination and Project, then choose
 **Run task**. Use **Open task** in the confirmation to follow the results
 from the sending Station. Your existing chat stays on its original Station.
@@ -1311,7 +1315,7 @@ list with the saved status filter.
 In **Chats**, look for the monitor icon and Station name to see where remote
 work runs. A lock by the Station name marks a read-only task record.
 A checkmark means the task finished. **Task output** shows the replies returned
-to the sending Station. With **Paired Station chats** enabled and permission
+to the sending Station. On a personal Station, with permission
 to read the conversation, **Task conversation** shows the transcript and
 **Details**. To reply, open the original chat with a sign-in that can continue
 it. The task keeps its original outcome. If a task needs a decision, its

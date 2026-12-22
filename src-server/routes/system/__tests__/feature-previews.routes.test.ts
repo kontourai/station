@@ -280,6 +280,32 @@ describe('feature preview routes', () => {
     for (const id of retired) expect(offered).not.toContain(id);
   });
 
+  test('Paired Station chats reads as on, and cannot be changed, only where its routes are served', async () => {
+    const registry = registryWithConsumer();
+    const read = async (pairedStationChats: boolean) => {
+      const app = createFeaturePreviewRoutes(registry, logger, {
+        pairedStationChats,
+      });
+      const catalog = (
+        (await (await app.request('/')).json()) as {
+          data: { id: string; enabled: boolean; graduated?: boolean }[];
+        }
+      ).data;
+      const toggled = await app.request('/paired-station-chats', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: false }),
+      });
+      expect(toggled.status).toBe(404);
+      return catalog.filter((entry) => entry.id === 'paired-station-chats');
+    };
+    expect(await read(true)).toEqual([
+      expect.objectContaining({ enabled: true, graduated: true }),
+    ]);
+    // A hosted Station serves no paired chats, so older clients keep hiding them.
+    expect(await read(false)).toEqual([]);
+  });
+
   test('serializes the bound catalog and persists a server-side toggle', async () => {
     const registry = registryWithConsumer();
     const app = createFeaturePreviewRoutes(registry, logger);

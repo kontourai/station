@@ -1352,8 +1352,8 @@ Because **Delegate** is opened from a chat's task context, the sheet identifies
 the new task as a **Child worker of** that chat and sends its session ID as the
 parent linkage. The result is the same resumable task exposed by
 `delegate_task`, not a separate UI-only job. Use **Open task** in the confirmation
-to return to a local Session or the sender’s record of a peer task. With
-**Paired Station chats** off, peer results are read-only. If the remote
+to return to a local Session or the sender’s record of a peer task. On a
+hosted Station, peer results are read-only. If the remote
 connection returns no sender record, follow the task on the receiving Station.
 
 ## Orchestration instructions

@@ -444,7 +444,7 @@ test('the peer chat handler forwards a receiver-filtered event window', async ()
       current: (request) =>
         isRuntimeRequestPrincipalCurrent(request, source.security),
       owner: isBoundRuntimeOwner,
-      preview: { select: (branches) => branches.enabled() },
+      served: true,
     }),
   );
   const owner = source.pair(DEFAULT_GRANT_PAIRING_SCOPE);

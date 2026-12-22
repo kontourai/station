@@ -12,7 +12,7 @@ and repository metadata.
 
 ## Paired Station conversation tunnel
 
-On a personal host with **Paired Station chats** enabled,
+On a personal host,
 `GET /api/environments/peers/:id/chat-connection` returns `{success:true,data}`
 containing version 1, verified `environmentId`, `stationName`, `principalNamespace`,
 receiver `delegationLocalConversationV1` and the source `read`/`operate`/locality
@@ -55,7 +55,8 @@ and [connection design](../design/station-connection.md) for limits and evidence
 `POST /api/environments/peers/:id/conversation-handoffs` takes
 `{idempotencyKey, conversationId, targetAgent, projectSlug?, checkpointDigest?}`
 (`PeerConversationHandoffRequestV1`). Admission matches the tunnel: an owner
-Device or the operator, the preview on, never an agent. The source reads the
+Device or the operator on a personal host, never an agent; a hosted Station
+answers **404**. The source reads the
 conversation's text history with the caller's own authority (the lineage and
 projection an Agent/engine handoff seeds from), bounds it to 400 messages and
 512 KB, newest first, cutting a message over 64 KB with a marker, and sends it

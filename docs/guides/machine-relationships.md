@@ -129,8 +129,8 @@ draft and check again. A lost response is a reason to look up the original
 attempt before retrying.
 
 After a peer accepts the task, choose **Open task** on the sending Station.
-You can also find it again in **Chats** by its task description. With
-**Paired Station chats** off, the task shows the receiving Station, status
+You can also find it again in **Chats** by its task description. On a hosted
+Station, the task shows the receiving Station, status
 and read-only text replies. Long replies can show a partial answer.
 The receiver must still be reachable and allow
 the sender to read the task. To send work back, set up and approve a
@@ -219,8 +219,7 @@ public application, physical-device and release qualification limits.
 
 ### Starting a chat on a paired Station
 
-With the personal-host **Paired Station chats** Feature Preview enabled,
-New Chat can use a paired Station’s ordinary foreground chat API. Choose its
+On a personal Station, New Chat can use a paired Station’s ordinary foreground chat API. Choose its
 Agent & model and explicitly choose a Project from its own list, or No project.
 The source keeps a dock tab; the receiver owns the conversation, providers and
 credits. Replies, Stop and request answers go to that receiver. The bridge uses

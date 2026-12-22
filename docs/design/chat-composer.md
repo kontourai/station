@@ -682,15 +682,16 @@ launcher and the server refuse what is not allowed. It only chooses the destinat
 closes the list, and another Station continues into that Station's Engine &
 model picker, because a remote route needs a verified engine there. **Start**
 then opens the task launcher with the message, Project, Agent and selection
-when Paired Station chats is off or the destination uses SSH,
+when this Station is hosted or the destination uses SSH,
 retaining portable Project/resource admission and the explicit no-fallback
 refusals; **Run task** starts a task and does not place or migrate a
 foreground chat on a peer. Once the task is accepted the composer closes
 and the dock shows **Task started on <Station>.** The dock and the start
 composer share one **Open task** action. It opens the sender’s Activity
 record for a peer and the local child Session for a local run. If a remote
-dispatch returns no sender record, the confirmation has no link. With
-Paired Station chats off, a peer record shows read-only task output through
+dispatch returns no sender record, the confirmation has no link. Where
+paired chats are not served (a hosted Station, or an older one with Paired
+Station chats off), a peer record shows read-only task output through
 the sender’s authorized events API. **Connect a Station for this task** keeps the
 task draft, chosen Station and Project resource while setup opens; returning
 refreshes discovery and still requires an explicit **Run task** action.
@@ -711,10 +712,12 @@ existing chat-only path.
 
 ### Paired Station foreground chats
 
-The `paired-station-chats` Feature Preview is off by default and offered only
-on personal hosts. [Peer chat routes](../../src-server/routes/environments/peer-chat-routes.ts)
-own its server branch. Every read and write rechecks the preview and source
-request authority. The existing `access:manage` peer-family boundary and the
+Paired Station chats graduated from a Feature Preview on 2026-12-21. Personal
+hosts serve them; hosted Stations do not, and their handshake withholds
+`peerChatTunnelV1`. The catalog keeps a graduated `paired-station-chats` entry,
+listed only where they are served, which clients read as "this host serves
+paired chats". [Peer chat routes](../../src-server/routes/environments/peer-chat-routes.ts)
+own its server branch. Every read and write rechecks source request authority. The existing `access:manage` peer-family boundary and the
 agent-origin refusal prevent a delegated agent from using another Station’s
 saved credential for an onward hop. The enumerated mutations in the shared
 [tunnel policy](../../src-server/routes/environments/peer-chat-policy.ts) admit

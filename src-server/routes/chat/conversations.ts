@@ -60,8 +60,6 @@ import {
   runtimeAgentKey,
 } from '../../services/agents/runtime-agent-identity.js';
 import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { actionOperationActorForRequest } from '../../services/operations/action-operation-authority.js';
 import {
   type ActionOperationTrackingService,
@@ -653,7 +651,11 @@ function compareConversationRecency(
 /** The later, optional ports of {@link createConversationRoutes}. */
 type ConversationRouteOptions = {
   isRequestPrincipalCurrent?: (request: Request) => boolean;
-  checkpointPreview?: FeaturePreviewSelector;
+  /**
+   * This Station accepts a reviewed checkpoint with a conversation continued
+   * from a paired Station (personal Stations only). Absent, it is refused.
+   */
+  pairedStationCheckpoints?: boolean;
   /**
    * #5869: a held chat (one an automation rule started) is never forked,
    * as a fork, a side chat or an edit and resend, and its messages are not
@@ -776,7 +778,7 @@ export function createConversationRoutes(
   ) => boolean,
   {
     isRequestPrincipalCurrent,
-    checkpointPreview,
+    pairedStationCheckpoints = false,
     automationChatHold,
     delegationTargets,
   }: ConversationRouteOptions = {},
@@ -992,12 +994,6 @@ export function createConversationRoutes(
     }
   };
 
-  const checkpointEnabled = () =>
-    checkpointPreview?.select({
-      enabled: () => true,
-      disabled: () => false,
-    }) === true;
-
   const finishSavedFork = async (
     c: Context,
     proposed: ConversationForkContextSnapshot,
@@ -1040,7 +1036,8 @@ export function createConversationRoutes(
         async () => {
           if (
             proposed.checkpoint?.digest &&
-            (!checkpointEnabled() || !isRequestPrincipalCurrent?.(c.req.raw))
+            (!pairedStationCheckpoints ||
+              !isRequestPrincipalCurrent?.(c.req.raw))
           )
             throw new ConversationForkContextError(
               'Checkpoint import is unavailable.',
@@ -1755,13 +1752,14 @@ export function createConversationRoutes(
       const body = parsed.data;
       if (
         ('lookupCheckpointDigest' in body || body.checkpoint) &&
-        !checkpointEnabled()
+        !pairedStationCheckpoints
       )
         return c.json(
-          new FeaturePreviewDisabledError(
-            'paired-station-chats',
-            'Paired Station chats',
-          ).refusal,
+          {
+            success: false,
+            error:
+              'This Station does not accept checkpoints from paired Stations.',
+          },
           404,
         );
       let sourceAgent: string;
