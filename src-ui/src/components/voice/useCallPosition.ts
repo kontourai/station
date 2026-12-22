@@ -36,11 +36,15 @@ export function useComposerClearance(
       );
     };
     update();
-    const observer = new ResizeObserver(update);
-    observer.observe(element);
+    // Without a ResizeObserver (jsdom) the window's own resizes still count.
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? undefined
+        : new ResizeObserver(update);
+    observer?.observe(element);
     window.addEventListener('resize', update);
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       window.removeEventListener('resize', update);
     };
   }, [composer, enabled]);
