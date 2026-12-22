@@ -2574,10 +2574,13 @@ that owns the store; remote pairing or an operator API credential alone is not
 enough. Hosted Stations and tenant-scoped requests are not supported by this
 personal-store inspection.
 
-The inspector shows the source text, provenance, and observation time. **Refresh
-source** reads it again. If the store was replaced, access changed, or the source
-cannot be verified, the old content is withheld. Inspection does not repair or
-change the source.
+Open **Exact source and provenance** to see when the record was created,
+updated and read, in your local time. Expand **Exact timestamps and digest**
+to select and copy the original timestamps or the content digest.
+
+**Refresh source** reads the record again. If the store was replaced, access
+changed, or the source cannot be verified, Station withholds the old content.
+Inspection leaves the source unchanged.
 
 A record marked active is not evidence that a learning was activated. This view
 shows source records only; candidate decisions, active learning revisions, and
