@@ -138,11 +138,6 @@
   box-shadow: 0 0 0 3px
     color-mix(in srgb, var(--accent-primary) 12%, transparent);
 }
-.schedule__field input::placeholder,
-.schedule__field textarea::placeholder {
-  color: var(--text-muted);
-  opacity: 0.5;
-}
 
 /* ── Friendly schedule modes ── */
 /* The schedule stacks a choice, its fields and a summary: they need more air

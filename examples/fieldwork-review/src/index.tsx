@@ -3,7 +3,7 @@ import {
   useApiBase,
   useNavigation,
 } from '@kontourai/station-sdk';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Feedback, LaunchCard, ReviewCard, RunsCard } from './components';
 import {
   useCloseReview,
@@ -106,7 +106,9 @@ function useProjectReviewModel(apiBase: string, projectSlug: string) {
     state.setReviewUrl(url);
     setNotice('Review surface opened in the isolated Fieldwork frame.');
   });
-  const close = useCloseReview(context, () => {
+  const closedRunId = useRef<string | null>(null);
+  const close = useCloseReview(context, (runId) => {
+    closedRunId.current = runId;
     state.setOpenedRunId(null);
     state.setReviewUrl(null);
     setNotice(
@@ -114,7 +116,7 @@ function useProjectReviewModel(apiBase: string, projectSlug: string) {
     );
   });
   const output = useReviewedOutput(context, state.selectedRunId);
-  useOpenedRunCleanup(context, state.openedRunId);
+  useOpenedRunCleanup(context, state.openedRunId, closedRunId);
   const selectedRun =
     runs.data?.find((run) => run.id === state.selectedRunId) ?? null;
   const mutationError = launch.error || open.error || close.error;

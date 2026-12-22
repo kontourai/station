@@ -31,7 +31,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { PendingPairingReconciler } from '../components/PendingPairingReconciler';
+import PendingPairingReconciler from '../components/PendingPairingReconciler';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { consumePendingConnectionsModal } from '../lib/connectionModalEvents';
 import { StationPeerSetup } from '../views/station/StationPeerSetup';

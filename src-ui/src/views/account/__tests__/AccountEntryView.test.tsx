@@ -1350,6 +1350,51 @@ describe('member passkeys (#4303)', () => {
     ).toBeNull();
   });
 
+  test('distinguishes an unnamed replacement from the lost passkey added in the same minute', async () => {
+    signedIn = true;
+    const lost = new Date(2026, 9, 1, 12, 30, 10);
+    const replacement = new Date(2026, 9, 1, 12, 30, 50);
+    passkeys = [
+      { id: 'lost', createdAt: lost.toISOString(), synced: false },
+      {
+        id: 'replacement',
+        createdAt: replacement.toISOString(),
+        synced: false,
+      },
+    ];
+    removePasskey = (id) => {
+      passkeys = passkeys.filter((entry) => entry.id !== id);
+      return Response.json({ data: {} });
+    };
+    mount({});
+    const remove = (date: Date) =>
+      screen.findByRole('button', {
+        name: 'Remove',
+        description: `Passkey Added ${date.toLocaleString()}`,
+      });
+    fireEvent.click(await remove(replacement));
+    const first = await screen.findByRole('alertdialog');
+    expect(first.textContent).toContain(replacement.toLocaleString());
+    fireEvent.click(within(first).getByRole('button', { name: 'Cancel' }));
+    expect(passkeyCalls('/passkey/remove')).toEqual([]);
+
+    fireEvent.click(await remove(lost));
+    const second = await screen.findByRole('alertdialog');
+    expect(second.textContent).toContain(lost.toLocaleString());
+    expect(second.textContent).not.toContain(replacement.toLocaleString());
+    fireEvent.click(
+      within(second).getByRole('button', { name: 'Remove passkey' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(passkeyCalls('/passkey/remove').map((call) => call.body)).toEqual([
+      { id: 'lost' },
+    ]);
+    await waitFor(() =>
+      expect(screen.queryAllByText('Passkey')).toHaveLength(1),
+    );
+    expect(await remove(replacement)).toBeTruthy();
+  });
+
   test('late removal of A preserves the confirmation opened for B after Cancel', async () => {
     signedIn = true;
     passkeys = ['A', 'B', 'C'].map((id) => ({
@@ -1406,6 +1451,8 @@ describe('member passkeys (#4303)', () => {
     });
     await waitFor(() => expect(screen.queryByText('Laptop A')).toBeNull());
     const confirmationB = screen.getByRole('alertdialog');
+    expect(confirmationB.textContent).toContain('Laptop B');
+    expect(confirmationB.textContent).not.toContain('Laptop A');
     expect(screen.getByText('Laptop C')).toBeTruthy();
     fireEvent.click(
       within(confirmationB).getByRole('button', {
