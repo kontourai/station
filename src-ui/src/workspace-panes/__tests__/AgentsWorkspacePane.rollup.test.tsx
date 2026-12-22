@@ -520,6 +520,29 @@ test('the last reply is the latest turn’s own message', () => {
       'd',
     ),
   ).toBe('All good.');
+  // A long reply arrives as its tail only; the turn's end holds the opening.
+  const ended = (outputText: string) =>
+    event({ method: 'turn.completed', turnId: 't1', outputText });
+  expect(
+    latestReplyText(
+      [
+        text('t1', '26 of the work', 'i1'),
+        ended('Plan ready. Part 26 of the work'),
+      ],
+      'd',
+    ),
+  ).toBe('Plan ready. Part 26 of the work');
+  // With an earlier message in the read, the last one is known to be whole.
+  expect(
+    latestReplyText(
+      [
+        text('t1', 'I will look first.', 'i1'),
+        text('t1', 'All good.', 'i2'),
+        ended('I will look first.\n\nAll good.'),
+      ],
+      'd',
+    ),
+  ).toBe('All good.');
   // A newer turn that reported only its output outranks older text.
   expect(
     latestReplyText(

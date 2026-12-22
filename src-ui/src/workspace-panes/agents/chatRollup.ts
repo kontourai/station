@@ -151,22 +151,31 @@ export function latestReplyText(
     );
   if (!newest) return undefined;
   const turn = own.filter((event) => event.turnId === newest.turnId);
+  const completed = turn.find((event) => event.method === 'turn.completed');
+  const output =
+    completed?.method === 'turn.completed'
+      ? runtimeEventContentText(completed.outputText)?.text.trim() || undefined
+      : undefined;
   let end = turn.length - 1;
   while (end >= 0 && turn[end].method !== 'content.text-delta') end -= 1;
   const last = turn[end];
-  if (last?.method === 'content.text-delta') {
-    let text = '';
-    for (let index = end; index >= 0; index -= 1) {
-      const event = turn[index];
-      if (event.method === 'content.text-delta' && event.itemId === last.itemId)
-        text = event.delta + text;
-      // Without an item id, only an unbroken run is known to be one message.
-      else if (last.itemId === undefined) break;
+  if (last?.method !== 'content.text-delta') return output;
+  let text = '';
+  let start = end;
+  for (let index = end; index >= 0; index -= 1) {
+    const event = turn[index];
+    if (event.method === 'content.text-delta' && event.itemId === last.itemId) {
+      text = event.delta + text;
+      start = index;
     }
-    if (text.trim()) return text.trim();
+    // Without an item id, only an unbroken run is known to be one message.
+    else if (last.itemId === undefined) break;
   }
-  const completed = turn.find((event) => event.method === 'turn.completed');
-  return completed?.method === 'turn.completed'
-    ? runtimeEventContentText(completed.outputText)?.text.trim() || undefined
-    : undefined;
+  // The read is a bounded tail of the turn. With no text before this message,
+  // its opening may have been cut off; the reported output still holds it.
+  const opensTheRead = !turn
+    .slice(0, start)
+    .some((event) => event.method === 'content.text-delta');
+  const reply = text.trim();
+  return opensTheRead && output?.endsWith(reply) ? output : reply || output;
 }
