@@ -181,6 +181,7 @@ async function redeem(station: PinnedHostStation, token: string) {
 async function afterCutover(station: PinnedHostStation): Promise<void> {
   const cutoverAt = station.security.devicePairing.legacyAccessRetiredAt()!;
   while (Date.now() <= cutoverAt) {
+    // real-time: the cutover compares wall-clock milliseconds, so one must pass.
     await new Promise((resolve) => setTimeout(resolve, 2));
   }
 }
@@ -629,6 +630,100 @@ describe('#6019 cutover from the per-boot secret', () => {
     expect(await plainProbe(second, legacy)).toBe(401);
     expect(existsSync(secretPath(second))).toBe(false);
     expect(second.security.devicePairing.legacyAccessRetired()).toBe(true);
+  });
+
+  test.skipIf(process.platform === 'win32')(
+    'a cutover that cannot be recorded changes nothing, also after a restart',
+    async () => {
+      const homeDir = makeTempDir('station-pinned-cutover-');
+      const first = await startStation({ homeDir });
+      const legacy = await legacyCredential(first);
+      const browser = await browserSession(first);
+      const enrolled = await enrollDesktop(first);
+      const take = () =>
+        fetch(`${first.plain}${LOCAL_HOST_CUTOVER_PATH}`, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${operatorCredential(first)}` },
+        });
+      // The record is a new file, which a read-only directory refuses.
+      const security = join(homeDir, 'security');
+      chmodSync(security, 0o500);
+      try {
+        const failed = await take();
+        expect(failed.status).toBe(503);
+        expect(await failed.json()).toEqual({ error: 'cutover_unavailable' });
+      } finally {
+        chmodSync(security, 0o700);
+      }
+      expect(first.cutoverAudit).toEqual([]);
+      expect(existsSync(secretPath(first))).toBe(true);
+      expect(await plainProbe(first, legacy)).toBe(200);
+      expect(await plainProbe(first, browser)).toBe(200);
+      expect(await plainProbe(first, await legacyCredential(first))).toBe(200);
+      await first.stop();
+
+      const second = await startStation({ homeDir });
+      expect(second.security.devicePairing.legacyAccessRetired()).toBe(false);
+      expect(await plainProbe(second, legacy)).toBe(200);
+      expect(await plainProbe(second, browser)).toBe(200);
+      expect(
+        (
+          await appRequest(
+            resolvePinnedHost(homeDir),
+            enrolled,
+            { method: 'GET', path: PINNED_HOST_PROBE_PATH },
+            { proof: false },
+          )
+        ).status,
+      ).toBe(200);
+    },
+  );
+
+  test('a cutover interrupted after its record is written locks out only the old sign-ins', async () => {
+    const homeDir = makeTempDir('station-pinned-cutover-');
+    const first = await startStation({ homeDir });
+    const legacy = await legacyCredential(first);
+    const enrolled = await enrollDesktop(first);
+    const registry = join(homeDir, 'security', 'paired-devices.json');
+    const before = join(homeDir, 'paired-devices.before-cutover.json');
+    copyFileSync(registry, before);
+    // The device registry cannot be replaced: a directory that is not empty.
+    rmSync(registry);
+    mkdirSync(registry);
+    writeFileSync(join(registry, 'held'), '');
+    const cutover = await fetch(`${first.plain}${LOCAL_HOST_CUTOVER_PATH}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${operatorCredential(first)}` },
+    });
+    expect(cutover.status).toBe(200);
+    expect(await plainProbe(first, legacy)).toBe(401);
+    rmSync(registry, { recursive: true });
+    copyFileSync(before, registry);
+    chmodSync(registry, 0o600);
+    await first.stop();
+
+    // On disk: the record, and a registry that never heard of the cutover.
+    const second = await startStation({ homeDir });
+    expect(await plainProbe(second, legacy)).toBe(401);
+    expect(await plainProbe(second, operatorCredential(second))).toBe(200);
+    const probe = { method: 'GET', path: PINNED_HOST_PROBE_PATH };
+    const reach = async (app: HostEnrollmentResult) =>
+      (
+        await appRequest(resolvePinnedHost(homeDir), app, probe, {
+          proof: false,
+        })
+      ).status;
+    expect(await reach(enrolled)).toBe(200);
+    // The ways back in: an updated app enrolls, and a new browser link works.
+    expect(await reach(await enrollDesktop(second))).toBe(200);
+    await afterCutover(second);
+    expect(await plainProbe(second, await browserSession(second))).toBe(200);
+    // Taking it again finishes the interrupted revocation.
+    const again = await fetch(`${second.plain}${LOCAL_HOST_CUTOVER_PATH}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${operatorCredential(second)}` },
+    });
+    expect(await again.json()).toMatchObject({ revokedDevices: 1 });
   });
 
   test('an unreadable record refuses every earlier browser session, and taking the cutover again repairs it', async () => {
