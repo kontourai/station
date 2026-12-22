@@ -1,0 +1,7 @@
+{
+  "revision": "c74db3047083b6a3f45e40d7aaf8df4a4f6e8932",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Checked the claudeWorkspaceRules paragraph against the orchestration guard and the adapter payload. Only the changed text and its neighbours were re-read, not the whole page.","inputs":["docs/reference/session-api.md"]}
+  ]
+}
