@@ -2,7 +2,6 @@ import { EventEmitter } from 'node:events';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { createAgentHooks } from '../../runtime/agents/agent-hooks.js';
 import { SC_READ_ONLY_TOOLS } from '../../runtime/tools/runtime-control-tools.js';
-import { AgentStewardshipRefusal } from '../../services/agents/agent-stewardship-store.js';
 import { NO_PERSON_INTENT } from '../../services/approvals/guardian-conversation.js';
 import type { VoiceTurnRuns } from '../../services/orchestration/voice-turn-runs.js';
 import type {
@@ -142,7 +141,7 @@ function makeService(overrides?: {
   correlatedTurns?: boolean;
   correlatedProviderId?: string;
   voiceTurnRuns?: VoiceTurnRuns;
-  assertMayWork?: (agentSlug: string) => void;
+  agentHoldReason?: (agentSlug: string) => string | undefined;
 }) {
   let provider: MockS2SProvider;
   const factory = () => {
@@ -175,7 +174,7 @@ function makeService(overrides?: {
     voiceAgentSlug: overrides?.voiceAgentSlug,
     onFirstSession: overrides?.onFirstSession,
     voiceTurnRuns: overrides?.voiceTurnRuns,
-    assertMayWork: overrides?.assertMayWork,
+    agentHoldReason: overrides?.agentHoldReason,
   });
   return { service, getProvider: () => provider! };
 }
@@ -1915,12 +1914,7 @@ describe('VoiceSession wiring', () => {
 describe('#6397: a held Agent has no voice', () => {
   test('a suspended Agent never opens a provider, and the person is told why', async () => {
     const built = makeService({
-      assertMayWork: () => {
-        throw new AgentStewardshipRefusal(
-          'forbidden',
-          'This agent is suspended.',
-        );
-      },
+      agentHoldReason: () => 'This agent is suspended.',
     });
     const ws = new MockWebSocket();
     built.service.createSession(ws as any);
@@ -1933,6 +1927,20 @@ describe('#6397: a held Agent has no voice', () => {
         message: 'This agent is suspended.',
       }),
     );
+  });
+
+  test('a hold that cannot be read refuses without exposing why', async () => {
+    const built = makeService({
+      agentHoldReason: () => {
+        throw new Error('/private/home/security is unreadable');
+      },
+    });
+    const ws = new MockWebSocket();
+    built.service.createSession(ws as any);
+    await tick();
+    expect(built.getProvider()).toBeUndefined();
+    expect(ws.sentMessages).toHaveLength(1);
+    expect(JSON.stringify(ws.sentMessages)).not.toContain('private');
   });
 
   test('suspending ends that Agent’s open conversations and leaves others', async () => {

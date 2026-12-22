@@ -10,7 +10,6 @@ import {
 } from '../runtime/mcp/station-control-native-tools.js';
 import { isTrustedNativeStationControlTool } from '../runtime/tools/tool-provenance.js';
 import type { IAgentHooks, ToolCallDenial } from '../runtime/types.js';
-import { AgentStewardshipRefusal } from '../services/agents/agent-stewardship-store.js';
 import type {
   VoiceTurnHandle,
   VoiceTurnRuns,
@@ -191,8 +190,8 @@ interface VoiceSessionOptions {
   onFirstSession?: () => Promise<void>;
   /** Private EventStore-owned run authority; absent custom providers remain compatible but unattributed. */
   voiceTurnRuns?: VoiceTurnRuns;
-  /** #6397: throws while the Agent is held. Voice skips turn admission. */
-  assertMayWork?: (agentSlug: string) => void;
+  /** #6397: the sentence a held Agent answers with. Voice skips turn admission. */
+  agentHoldReason?: (agentSlug: string) => string | undefined;
 }
 
 class VoiceSession {
@@ -791,23 +790,27 @@ export class VoiceSessionService {
       // still loading tools. Never allocate provider resources for a dead
       // control connection.
       if (ws.readyState !== ws.OPEN) return;
+      let held: string | undefined;
+      let unread = false;
       try {
-        this.opts.assertMayWork?.(agentSlug);
+        held = this.opts.agentHoldReason?.(agentSlug);
       } catch (error) {
-        const held = error instanceof AgentStewardshipRefusal;
-        if (!held)
-          logger.error('Voice agent hold could not be read', {
-            sessionId: id,
-            error: sanitizedTransportError(error),
-          });
+        // A hold that cannot be read refuses, without saying it is suspended.
+        unread = true;
+        logger.error('Voice agent hold could not be read', {
+          sessionId: id,
+          error: sanitizedTransportError(error),
+        });
+      }
+      if (held || unread) {
         ws.send(
           JSON.stringify({
             type: 'error',
             ...outwardTransportFailure('voiceWebSocket'),
-            ...(held ? { message: error.message } : {}),
+            ...(held ? { message: held } : {}),
           }),
         );
-        ws.close(1008, 'agent_held');
+        ws.close(1008, held ? 'agent_held' : 'agent_unavailable');
         return;
       }
       const agentTools = this.opts.agentTools.get(agentSlug) ?? [];

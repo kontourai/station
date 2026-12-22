@@ -2,6 +2,7 @@ import type { EventEmitter } from 'node:events';
 import { join } from 'node:path';
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import type { EngineConnectionId } from '@kontourai/station-contracts/agent-identity';
+import { agentHoldMessage } from '@kontourai/station-contracts/agent-stewardship';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import type { MCPLocalConnectionCustody } from '@kontourai/station-shared/mcp';
 import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
@@ -358,10 +359,12 @@ export function createRuntimeServiceBundle(
     factories.createFileTreeService?.() ?? new FileTreeService();
   const ptyAdapter = factories.createPtyAdapter?.() ?? new NodePtyAdapter();
   // #6397: voice runs an Agent without crossing the turn admission.
-  const assertMayWork = (slug: string) =>
-    new AgentStewardshipStore(
-      context.configLoader.getProjectHomeDir(),
-    ).assertMayWork(slug);
+  const agentHoldReason = (slug: string) =>
+    agentHoldMessage(
+      new AgentStewardshipStore(
+        context.configLoader.getProjectHomeDir(),
+      ).record(slug),
+    );
   const voiceService =
     factories.createVoiceService?.({
       providerFactory: () => new NovaSonicProvider({ region: 'us-east-1' }),
@@ -371,7 +374,7 @@ export function createRuntimeServiceBundle(
       voiceAgentSlug: 'station-voice',
       onFirstSession: () => context.bootstrapVoiceAgent(),
       voiceTurnRuns: context.orchestrationEventStore.voiceTurnRunAuthority(),
-      assertMayWork,
+      agentHoldReason,
     }) ??
     new VoiceSessionService({
       providerFactory: () => new NovaSonicProvider({ region: 'us-east-1' }),
@@ -381,7 +384,7 @@ export function createRuntimeServiceBundle(
       voiceAgentSlug: 'station-voice',
       onFirstSession: () => context.bootstrapVoiceAgent(),
       voiceTurnRuns: context.orchestrationEventStore.voiceTurnRunAuthority(),
-      assertMayWork,
+      agentHoldReason,
     });
 
   const monitoringEmitter =
