@@ -17,6 +17,7 @@ import { OpenCodeSessionSource } from '../../providers/sessions/opencode-session
 import { createConversationMessageReader } from '../../routes/chat/conversation-message-reader.js';
 import { agentTerminalsFor } from '../../services/acp/acp-session-terminals.js';
 import { engineSignIn } from '../../services/acp/engine-sign-in.js';
+import { AgentStewardshipStore } from '../../services/agents/agent-stewardship-store.js';
 import type { ChatAppCore } from '../../services/chat-apps/chat-app-core.js';
 import type { HostConfiguredChatChannelAdapter } from '../../services/chat-apps/chat-channel-adapter-registry.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
@@ -772,6 +773,7 @@ export class StationRuntime {
   >;
   private readonly pluginInstallationHost: PluginInstallationHost;
   private configLoader: ConfigLoader;
+  private readonly agentStewardship: AgentStewardshipStore;
   private appConfig!: AppConfig;
   private logger: Logger;
   private readonly buildProvenanceSnapshot?: BuildProvenanceSnapshot;
@@ -1946,6 +1948,7 @@ export class StationRuntime {
           invocation.sessionId ?? invocation.conversationId ?? '',
         ) === true,
       projectToolPolicy: () => {
+        this.agentStewardship.assertMayWork(input.agent!.slug);
         const policy = new ToolLibraryService(
           this.configLoader.getProjectHomeDir(),
         );
@@ -2170,6 +2173,7 @@ export class StationRuntime {
         new UntrustedConversationMarks(projectHomeDir),
         (message, meta) => this.logger?.warn(message, meta),
       );
+      this.agentStewardship = new AgentStewardshipStore(projectHomeDir);
       this.configLoader = openedConfigLoader = new ConfigLoader({
         projectHomeDir,
         watchFiles: true,
@@ -5293,6 +5297,7 @@ export class StationRuntime {
           storageAdapter: this.storageAdapter,
           repositoryAcquisitions: this.repositoryAcquisitions,
           validateProjectTools: async (slug, spec, input) => {
+            this.agentStewardship.assertMayWork(slug);
             const policy = new ToolLibraryService(
               this.configLoader.getProjectHomeDir(),
             );
@@ -6718,6 +6723,9 @@ export class StationRuntime {
         invocation?: import('../types.js').InvocationContext,
         additions: readonly string[] = [],
       ) => {
+        // Only a call made during a turn. This also runs while Station builds
+        // its agents, and a held Agent must still load so it can be resumed.
+        if (invocation) this.agentStewardship.assertMayWork(slug);
         const foreground = currentNativeForegroundRelay()?.project;
         const sessionProject = invocation?.sessionId
           ? this.orchestrationEventStore.readConversationProjectSlug(

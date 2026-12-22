@@ -80,10 +80,13 @@ Omit `defaultEnabled` (the registry defaults to off), or set it to `false`.
 Do not make binding conditional on the enabled choice: the operator must be
 able to discover an offered preview before enabling it.
 
-Built-in UI-only previews such as `task-collaboration` are registered as UI
-consumers in the registry and read through `useSurfaceVisibilityFlags`. That
-preview shows members in the Task workspace and adds an audience review before
-sharing a private Task. The host rechecks a submitted review before publishing.
+Built-in UI-only previews such as `task-review` are registered as UI
+consumers in the registry and read through `useSurfaceVisibilityFlags`.
+`task-collaboration` has both a UI consumer and a server one. It shows members
+in the Task workspace and adds an audience review before sharing a private
+Task. The host rechecks a submitted review before publishing. The server reads
+it before a new Agent maintainer, suspension or saved team, and never to lift
+a suspension, so turning it off cannot strand a held Agent.
 Room admission and server routes retain their independent authority checks.
 Toggling the preview leaves membership and existing Task shares unchanged.
 
