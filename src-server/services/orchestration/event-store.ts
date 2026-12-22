@@ -892,12 +892,17 @@ const SESSION_INVENTORY_GROUP_METHODS: Readonly<
  * `cumulativeCostSegmentsFor`.
  * Shared by the windowed usage rollup and the per-conversation usage tree so
  * the two cannot attribute one event differently.
+ *
+ * The two-method lookups are pinned to the history index. Left to itself
+ * SQLite takes `(thread_id, sequence)` to satisfy the ORDER BY and, when no
+ * configuration names the field, walks the thread's whole history once per
+ * usage row.
  */
 const USAGE_RECEIPT_EVENT_SELECT = `SELECT e.id, e.provider, e.thread_id, e.turn_id, e.method, e.payload,
                 e.created_at, e.observed_at, e.sequence, e.global_sequence,
                 COALESCE(cs.conversation_id, h.thread_id) AS conversation_id,
                 (SELECT json_extract(config.payload, '$.metadata.taskId')
-                   FROM orchestration_events config
+                   FROM orchestration_events config INDEXED BY idx_events_history_projection
                   WHERE config.thread_id = e.thread_id
                     AND config.sequence <= e.sequence
                     AND config.method IN ('session.started', 'session.configured')
@@ -922,7 +927,7 @@ const USAGE_RECEIPT_EVENT_SELECT = `SELECT e.id, e.provider, e.thread_id, e.turn
                       OR json_type(config.payload, '$.model') = 'text')
                   ORDER BY config.sequence DESC LIMIT 1) AS model,
                 (SELECT json_quote(json_extract(config.payload, '$.metadata.usageAccountKey'))
-                   FROM orchestration_events config
+                   FROM orchestration_events config INDEXED BY idx_events_history_projection
                   WHERE config.thread_id = e.thread_id
                     AND config.sequence <= e.sequence
                     AND config.method IN ('session.started', 'session.configured')
@@ -9832,7 +9837,7 @@ export class EventStore extends SessionListingReader {
                        THEN 1 ELSE 0 END AS resumed,
                   CASE WHEN method = 'token-usage.updated'
                        THEN json_extract(payload, '$.reportedCostUsd') END AS cost
-             FROM orchestration_events${maximumEvidenceRows === undefined ? '' : ' INDEXED BY idx_events_history_projection'}
+             FROM orchestration_events INDEXED BY idx_events_history_projection
             WHERE thread_id IN (${chunk.map(() => '?').join(', ')})
               AND method IN ('session.started', 'token-usage.updated')
               AND json_valid(payload)
