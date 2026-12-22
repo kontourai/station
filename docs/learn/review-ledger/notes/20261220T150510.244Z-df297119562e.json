@@ -1,0 +1,31 @@
+{
+  "revision": "0ca1af9c95930268ecef704f905aa4bc0541fc1b",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Traced the foreground Stop request through lease cancellation, journal settlement and the Session event writer. Clarified the gap between an acknowledgement and a committed cancellation. The controlled VoltAgent and SQLite regression exercises a closing relay without depending on a live provider.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Checked the spill design's SessionQueryModule link. The durable cancellation section changes no event payload size, spill handling or query contract.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared the owner with the Agent Runtime context, module routing and proposed AI SDK engine. The owner forwards a confirmed cancellation through the existing settlement callback. Author message persistence, execution before model dispatch, step identity, approval and engine selection stay as documented.","inputs":["src-server/runtime/agents/durable-agent-owner.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Compared the owner with the Agent Runtime context, module routing and proposed AI SDK engine. The owner forwards a confirmed cancellation through the existing settlement callback. Author message persistence, execution before model dispatch, step identity, approval and engine selection stay as documented.","inputs":["src-server/runtime/agents/durable-agent-owner.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Compared the owner with the Agent Runtime context, module routing and proposed AI SDK engine. The owner forwards a confirmed cancellation through the existing settlement callback. Author message persistence, execution before model dispatch, step identity, approval and engine selection stay as documented.","inputs":["src-server/runtime/agents/durable-agent-owner.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the original disconnect and replay control alongside a held model Stop. The request now observes the adapter signal too. This is local scripted transport, real framework and SQLite evidence for the existing Agent Runtime ownership.","inputs":["src-server/runtime/agents/__tests__/durable-agent-reconnect.test.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Reviewed the original disconnect and replay control alongside a held model Stop. The request now observes the adapter signal too. This is local scripted transport, real framework and SQLite evidence for the existing Agent Runtime ownership.","inputs":["src-server/runtime/agents/__tests__/durable-agent-reconnect.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed Session ownership at durable terminal publication, native knowledge cleanup and stream mapping against the module map, SDK and knowledge guides and proposed AI SDK engine. A late receipt keeps its invocation and cannot reset a replacement turn. Adapter signatures, approval and model selection stay unchanged.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Reviewed Session ownership at durable terminal publication, native knowledge cleanup and stream mapping against the module map, SDK and knowledge guides and proposed AI SDK engine. A late receipt keeps its invocation and cannot reset a replacement turn. Adapter signatures, approval and model selection stay unchanged.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed Session ownership at durable terminal publication, native knowledge cleanup and stream mapping against the module map, SDK and knowledge guides and proposed AI SDK engine. A late receipt keeps its invocation and cannot reset a replacement turn. Adapter signatures, approval and model selection stay unchanged.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed Session ownership at durable terminal publication, native knowledge cleanup and stream mapping against the module map, SDK and knowledge guides and proposed AI SDK engine. A late receipt keeps its invocation and cannot reset a replacement turn. Adapter signatures, approval and model selection stay unchanged.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Compared the new turn replacement case with the existing structured quota and rate-limit cases cited in the contracts guide. Both diagnostic mappings and their fixtures remain intact.","inputs":["src-server/providers/__tests__/station-agent-adapter.test.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped topics from the orchestration guide and verified that only the durable Station Agent topic text changed. The Station docs tool's lookup and digest behavior is unchanged.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

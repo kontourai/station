@@ -19,14 +19,14 @@ test.beforeAll(async () => {
       resolveDir: ROOT,
       loader: 'tsx',
       contents: `
- import {createRoot} from 'react-dom/client';import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
+ import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';import {createRoot} from 'react-dom/client';import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
  import {PullRequestReviewPanel} from './src-ui/src/components/coding-layout/PullRequestReviewPanel';
  import {setClientCredentialResolver} from '@kontourai/station-sdk/client';
  window.scope={apiBase:'http://station.test',authorityKey:'review-owner',isCurrent:()=>true};
  window.chatDraft='Existing chat draft';window.drafts={};
  setClientCredentialResolver(()=>({origin:window.scope.apiBase,requestAuthority:window.scope}));
  const target={provider:new URL(location.href).searchParams.get('forge'),host:'forge.test',owner:'team',repository:'repo',ref:'17',project:'project'};
- createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><PullRequestReviewPanel target={target} onBack={()=>{document.title='Back to list';}}/></QueryClientProvider>);
+ createRoot(document.getElementById('root')).render(<NavigationProvider><QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><PullRequestReviewPanel target={target} onBack={()=>{document.title='Back to list';}}/></QueryClientProvider></NavigationProvider>);
  `,
     },
     bundle: true,
@@ -49,7 +49,7 @@ test.beforeAll(async () => {
           b.onResolve(
             {
               filter:
-                /(ApiBaseContext|DeviceSettingsContext|ActiveChatsContext|NavigationContext)$/,
+                /(ApiBaseContext|DeviceSettingsContext|ActiveChatsContext)$/,
             },
             (a) => ({ path: a.path.split('/').at(-1), namespace: 'fixture' }),
           );
@@ -65,8 +65,6 @@ test.beforeAll(async () => {
                 // the store keys it by SESSION id and resolves one to the
                 // other (design audit D2). The draft is kept under the key
                 // the pane writes, so the test sees which key it chose.
-                NavigationContext:
-                  "export const useNavigation=selector=>selector({activeChat:'conv-1'});",
                 ActiveChatsContext:
                   "const state={input:'Existing chat draft',conversationId:'conv-1'};const chats={'agent:1':state};export const activeChatsStore={getSnapshot:()=>chats,getChatKeyForExecutionSession:(id)=>chats[id]?id:Object.keys(chats).find((key)=>chats[key].conversationId===id)};export const useActiveChatActions=()=>({getDraft:(id)=>window.drafts[id]??'',setDraft:(id,value)=>{window.drafts[id]=value;window.chatDraft=value;state.input=value;},updateChat:(id,value)=>Object.assign(chats[id]??{},value)});",
               } as Record<string, string>
@@ -256,7 +254,7 @@ async function mount(page: Page, forge: 'github' | 'gitlab', lost = false) {
       });
     },
   );
-  await page.goto(`http://station.test/?forge=${forge}`);
+  await page.goto(`http://station.test/?forge=${forge}&chat=conv-1`);
   await page.addStyleTag({ content: stylesheet });
   await page.addScriptTag({ content: script });
   await expect(

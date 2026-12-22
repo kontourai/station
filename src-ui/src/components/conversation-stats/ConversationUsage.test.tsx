@@ -2,6 +2,8 @@
 import type { ThreadUsageTree } from '@kontourai/station-contracts/thread-usage-tree';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, test } from 'vitest';
+import { setShowEstimatedCosts } from '../../lib/cost-formatting';
+import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { ConversationUsage } from './ConversationUsage';
 
 test('chat Usage exposes the same cache split and child totals in the chart and tables', () => {
@@ -81,13 +83,17 @@ test('chat Usage exposes the same cache split and child totals in the chart and 
   );
   expect(screen.getByText('775')).toBeTruthy();
   expect(screen.getByText('175')).toBeTruthy();
-  const remote = screen.getByRole('button', { name: 'Studio · Build' });
+  const remote = screen.getByRole('button', {
+    name: 'Studio · Build Not reported',
+  });
   fireEvent.mouseEnter(remote);
   expect(screen.getByRole('tooltip').textContent).toContain(
     'Not reported · Studio · Build · Usage recorded on the paired Station',
   );
   fireEvent.mouseLeave(remote);
-  const bar = screen.getByRole('button', { name: 'Explore · subagent' });
+  const bar = screen.getByRole('button', {
+    name: 'Explore · subagent 150 tokens',
+  });
   const tooltip = '150 tokens · Explore · subagent · Of this chat 30%';
   fireEvent.mouseEnter(bar);
   expect(screen.getByRole('tooltip').textContent).toBe(tooltip);
@@ -182,4 +188,36 @@ test('Codex cache reads share a scale with input without increasing the reported
   expect(screen.getByRole('row', { name: 'Total 174,508,998' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Chart' }));
   expect(screen.getAllByRole('meter')).toHaveLength(3);
+});
+
+test('hidden estimates stay distinct from zero reported cost in the chat summary', () => {
+  const previous = deviceSettingsStore.get('showEstimatedCosts');
+  const stats = { modelId: 'sonnet', turns: 2, toolCalls: 0, estimatedCost: 0 };
+  try {
+    setShowEstimatedCosts(false);
+    const { rerender } = render(
+      <ConversationUsage stats={stats} retryTree={() => {}} />,
+    );
+    expect(screen.getByText('Cost').nextElementSibling?.textContent).toBe(
+      'Estimates hidden',
+    );
+    expect(screen.queryByText('Cost per turn')).toBeNull();
+    rerender(
+      <ConversationUsage
+        stats={{
+          ...stats,
+          measurement: { source: 'engine-events', provider: 'codex' },
+        }}
+        retryTree={() => {}}
+      />,
+    );
+    expect(screen.getByText('Cost').nextElementSibling?.textContent).toBe(
+      '$0.0000',
+    );
+    expect(
+      screen.getByText('Cost per turn').nextElementSibling?.textContent,
+    ).toBe('$0.0000');
+  } finally {
+    act(() => setShowEstimatedCosts(previous));
+  }
 });

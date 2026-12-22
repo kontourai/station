@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { expect as expectBrowser } from '@playwright/test';
 import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
@@ -41,7 +42,8 @@ createRoot(document.getElementById('root')).render(
           items={items} workFacts={workFacts} now={now}
           activeChatSessionId="review" openChatSessionIds={['review']}
           onFocusChat={noop} onOpenConversation={noop} onOpenSession={noop}
-          onCloseChat={noop} onOpenHistory={noop}
+          onCloseChat={noop} onOpenHistory={noop} onNewChat={noop}
+          sync={{failed: false, pending: false, updating: false}}
         />
         <article className="chat-dock__conversation-surface">Current reader</article>
       </main>
@@ -74,6 +76,62 @@ test('the Chats column occupies 340 pixels beside the reader and releases its sp
     await page.getByRole('button', { name: /Hide chats/ }).click();
     await list.waitFor({ state: 'hidden' });
     expect((await chat.boundingBox())!.width).toBeGreaterThan(chatBox!.width);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Chats leaves room for Search chats beside the reader at 125% text size', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(fixture, [], {
+    viewport: { width: 1440, height: 900 },
+  });
+  try {
+    await page.addStyleTag({
+      content: ['../index.css', '../components/control-surfaces.css']
+        .map((file) => resolveCssImports(resolve(import.meta.dirname, file)))
+        .join('\n'),
+    });
+    await page.evaluate(() => {
+      document.documentElement.dataset.density = 'compact';
+      document.documentElement.style.setProperty('--st-font-scale', '1.25');
+    });
+    const list = page.getByRole('complementary', { name: 'Chats' });
+    const search = list.getByRole('searchbox', { name: 'Search chats' });
+    for (const name of ['New chat', 'Row details']) {
+      const action = list.getByRole('button', { name, exact: true });
+      await action.click({ trial: true });
+      const box = await action.boundingBox();
+      expect(box!.width, name).toBeGreaterThanOrEqual(44);
+      expect(box!.height, name).toBeGreaterThanOrEqual(44);
+    }
+    await expectBrowser(search).toHaveAttribute('placeholder', 'Search chats');
+    const space = await search.evaluate((input: HTMLInputElement) => {
+      const style = getComputedStyle(input);
+      const context = document.createElement('canvas').getContext('2d')!;
+      context.font = getComputedStyle(input, '::placeholder').font;
+      return {
+        available:
+          input.clientWidth -
+          parseFloat(style.paddingLeft) -
+          parseFloat(style.paddingRight),
+        required: context.measureText(input.placeholder).width,
+      };
+    });
+    expect(space.available).toBeGreaterThanOrEqual(space.required);
+    await search.fill('no-such-chat');
+    await expectBrowser(
+      list.getByText('No chats match “no-such-chat”'),
+    ).toBeVisible();
+    await list.getByRole('button', { name: 'Clear search' }).click();
+    await expectBrowser(search).toHaveValue('');
+    await search.fill('Review the change');
+    await expectBrowser(
+      list.getByText('Review the change', { exact: true }),
+    ).toBeVisible();
+    await expectBrowser(
+      list.getByText('Active run', { exact: true }),
+    ).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
@@ -174,18 +232,13 @@ test('the 340px Chats column answers its own approval beside the current reader'
     // #6710: an answerable approval folds its row to one line; Review
     // unfolds the decision in place.
     const review = list.getByRole('button', { name: 'Review', exact: true });
-    await review.waitFor();
-    expect(await review.getAttribute('aria-expanded')).toBe('false');
-    expect(
-      await list
-        .getByRole('button', { name: 'Allow once', exact: true })
-        .count(),
-    ).toBe(0);
-    await review.click();
-    expect(await review.getAttribute('aria-expanded')).toBe('true');
     const allow = list.getByRole('button', { name: 'Allow once', exact: true });
-    await allow.waitFor();
-    await expect.poll(() => allow.isEnabled()).toBe(true);
+    await expectBrowser(review).toHaveAttribute('aria-expanded', 'false');
+    await expectBrowser(allow).toHaveCount(0);
+    await review.click();
+    await expectBrowser(review).toHaveAttribute('aria-expanded', 'true');
+    await expectBrowser(allow).toBeEnabled();
+    expect(writes).toEqual([]);
     const bounds = await list.boundingBox();
     const button = await allow.boundingBox();
     expect(bounds!.width).toBeCloseTo(339, 0);

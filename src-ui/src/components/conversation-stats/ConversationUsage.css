@@ -1,11 +1,117 @@
 .conversation-usage {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
   gap: var(--k-space-2);
 }
 
 .conversation-usage h4,
 .conversation-usage p {
   margin: 0;
+}
+
+.conversation-usage__counts,
+.conversation-usage__summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--k-space-2);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.conversation-usage__counts dt,
+.conversation-usage__summary dt {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.conversation-usage__summary dd {
+  margin: 0;
+  font-size: var(--k-text-lg);
+  font-weight: 600;
+}
+
+.conversation-usage__costs {
+  grid-column: 1 / -1;
+}
+
+.conversation-usage__costs dd {
+  font-size: var(--k-text-sm);
+}
+
+.conversation-usage__counts > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--k-space-1);
+}
+
+.conversation-usage__counts dd {
+  margin: 0;
+  font-weight: 600;
+  font-size: var(--k-text-sm);
+}
+
+.conversation-usage summary {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  cursor: pointer;
+  list-style: none;
+}
+
+.conversation-usage summary::-webkit-details-marker {
+  display: none;
+}
+
+.conversation-usage summary svg {
+  flex: none;
+  color: var(--k-text-muted);
+}
+
+.conversation-usage details:not([open]) > summary svg {
+  transform: rotate(-90deg);
+}
+
+.conversation-usage__model {
+  border-block-start: 1px solid var(--k-line);
+}
+
+.conversation-usage__model summary {
+  white-space: nowrap;
+}
+
+.conversation-usage__model summary span {
+  min-inline-size: 0;
+  margin-inline-start: auto;
+  padding-inline-start: var(--k-space-2);
+  color: var(--k-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.conversation-usage__model textarea {
+  inline-size: 100%;
+  field-sizing: content;
+  max-block-size: 10lh;
+  resize: none;
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.conversation-usage summary,
+.conversation-usage__display .button {
+  min-block-size: var(--st-touch);
+}
+
+.conversation-usage__display .button {
+  flex: 1;
+}
+
+.conversation-usage__display [aria-pressed="true"] {
+  border-color: var(--st-accent);
+  background: var(--st-hover);
 }
 
 .conversation-usage__display {
@@ -63,6 +169,41 @@
   flex-basis: max-content;
 }
 
+.conversation-usage .usage-chart__mark[data-values] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: var(--k-space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.conversation-usage .usage-chart__mark .usage-chart__track {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.conversation-usage__split {
+  border-radius: var(--k-radius-sm);
+  overflow: hidden;
+}
+
+.conversation-usage__split .usage-chart__bar {
+  border-radius: 0;
+}
+
+.conversation-usage__split + dl dt .usage-chart__bar {
+  display: inline-block;
+  inline-size: var(--k-space-2);
+  block-size: var(--k-space-2);
+  margin-inline-end: var(--k-space-1);
+}
+
+.conversation-usage .usage-chart__bar[data-color="1"] {
+  background: color-mix(in oklab, var(--st-accent) 70%, var(--k-line-strong));
+}
+
+.conversation-usage .usage-chart__bar[data-color="2"] {
+  background: color-mix(in oklab, var(--st-accent) 45%, var(--k-line-strong));
+}
+
 .conversation-usage__table {
   inline-size: 100%;
   border-collapse: collapse;
@@ -74,8 +215,19 @@
 .conversation-usage__table td {
   padding: var(--k-space-1);
   border-bottom: 1px solid var(--k-line);
-  overflow-wrap: anywhere;
   text-align: start;
+}
+
+.conversation-usage__table th[scope="col"],
+.conversation-usage__table tr > :nth-child(4) {
+  overflow-wrap: normal;
+}
+
+.conversation-usage__table tr > :nth-child(2),
+.conversation-usage__table tfoot td {
+  overflow-wrap: normal;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
 }
 
 .conversation-usage__missing {
