@@ -18,7 +18,9 @@
 
     "src-server/services/devices/device-session-service.ts",
 
-    "docs/guides/browser-workspace.md"
+    "docs/guides/browser-workspace.md",
+
+    "src-server/services/computer/computer-access-service.ts"
   ],
 
   "checks": [

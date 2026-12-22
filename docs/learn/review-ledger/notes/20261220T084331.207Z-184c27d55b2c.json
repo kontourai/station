@@ -1,0 +1,11 @@
+{
+  "revision": "3c402a01ec60135716551642d5d168ae14871f2b",
+
+  "notes": [
+    {"path":"docs/design/portable-project-identity.md","note":"Reviewed the useNewProjectModalState.ts change: it passes where the new Project lands to the submit hook so the created toast is withheld on the Overview landing. Citing pages describe Project creation, folders and portable identity, none of which changed.","inputs":["src-ui/src/hooks/useNewProjectModalState.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the useNewProjectModalState.ts change: it passes where the new Project lands to the submit hook so the created toast is withheld on the Overview landing. Citing pages describe Project creation, folders and portable identity, none of which changed.","inputs":["src-ui/src/hooks/useNewProjectModalState.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the useNewProjectModalState.ts change: it passes where the new Project lands to the submit hook so the created toast is withheld on the Overview landing. Citing pages describe Project creation, folders and portable identity, none of which changed.","inputs":["src-ui/src/hooks/useNewProjectModalState.ts"]}
+  ]
+}

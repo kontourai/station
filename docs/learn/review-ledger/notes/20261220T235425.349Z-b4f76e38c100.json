@@ -1,0 +1,7 @@
+{
+  "revision": "3b2909b71b6e741a40d465a7f53f284393e1df3f",
+
+  "notes": [
+    {"path":"docs/design/settings-launch-triage.md","note":"Added the computer-access catalog entry as a dated post-baseline row; checked id and source against settings-catalog.ts and ComputerAccessSection.tsx.","inputs":["docs/design/settings-launch-triage.md","src-ui/src/views/settings/settings-catalog.ts"]}
+  ]
+}

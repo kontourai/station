@@ -388,6 +388,23 @@ Add `--idle-seconds=3600` for a full idle hour on the same fixture before the
 read and streaming phases. Each flag accepts 1–3600 whole seconds. Without
 these flags idle lasts 60 seconds and streaming ends after the original batch.
 
+On a heavily loaded host, seeding the fixture can exceed its 180-second setup
+deadline. `--seed-timeout-seconds` raises only that deadline and accepts the
+same range. The build and every runtime phase keep their own deadlines. The
+receipt's `setup` records `buildTimeoutMs`, the `seedTimeoutMs` in effect and
+whether `seedTimeoutOverridden` was set, including on a failed run.
+
+`--identity` requires `--busy`. It times an authenticated
+`GET /api/system/identity` beside each round's public handshake in the
+concurrent, streaming and sustained phases, and adds `identityMs` (`samples`,
+`p50`, `p99`, `max`) to each of those phases. The runner gives the server a
+boot id, which the identity route requires, only when this flag is set.
+Each answer must name the expected instance, that boot id and the source
+revision, and any mismatch fails the run. The receipt records the expected
+values as `identity`. Each round sends one more request, so compare request
+counts and latencies only between runs that both used the flag. Without it,
+the workload is unchanged.
+
 `--stream-seconds` requires `--busy` and adds `phases.sustainedStreaming`.
 The [runner](../../scripts/bench/server-scenario-sustained.mjs) uses one
 continuous serving-worker probe across successive 120-round batches. Each
@@ -448,6 +465,30 @@ inventory is not qualified by this runner.
 The [manual workflow](../../.github/workflows/server-scenario.yml) runs this
 scenario on a hosted Linux worker and uploads receipts/logs for 30 days.
 It has only `workflow_dispatch`, no schedule and no merge-blocking latency gate.
+
+### Weekly engine compatibility
+
+[Engine compatibility](../../.github/workflows/engine-compatibility.yml)
+runs on Mondays and on manual dispatch. To reproduce on macOS or Linux
+after `npm run dependencies:ci`, run
+`node scripts/engine-compatibility.mjs /tmp/engine-compatibility.json`.
+It downloads platform binaries into temporary directories with lifecycle
+scripts disabled. The [runner](../../scripts/engine-compatibility.mjs)
+compares the installed Claude Agent SDK's binary and a fixed Codex control
+with each package's current stable release. Equal versions run once.
+
+The [scenario](../../scripts/lib/engine-smoke.mjs) uses the Claude SDK and
+Codex app-server with fresh homes, synthetic keys and a loopback model.
+It requests a shell tool, declines permission, checks that the refusal
+reaches the model, resumes with prior history and interrupts a pending turn.
+This checks the engine protocols independently of live accounts, model
+quality and Station's UI. No paid model is called.
+
+A failure at either version or during setup fails this scheduled check.
+Main Health tracks it separately from PR admission. Check the version and
+stage in the job summary. A failure confined to the newer release warrants
+investigation before upgrading. A setup failure gives no compatibility
+verdict. Only the version and outcome report is uploaded.
 
 ### Idle weight and request overhead
 
@@ -828,6 +869,28 @@ needed and load optional UI when invoked. Dynamic imports, bundler chunking
 and runtime requests can change the result. Measure
 [Cold Home first paint](development.md#cold-home-first-paint) before arming.
 An absent path gives no assurance about the byte or request budget.
+
+## Affected-test selection accuracy
+
+After failed [main qualification](../../.github/workflows/main-qualification.yml),
+open the **selection-accuracy** job summary and its 90-day JSON artifact.
+The [report](../../scripts/selection-accuracy.mjs) matches a successful
+merge queue run on the same commit and base, then compares its fast-checks
+plan with failing Vitest files from the qualification attempt. It reads the
+existing job manifests. It runs no tests and changes no verdict.
+
+- **Selected** means the file was in the plan. Check the shard receipt
+  before concluding a particular test ran.
+- **Missed** means a failing file was absent from a plan with no full-suite
+  deferral. Check the same failure on the base before attributing a regression.
+- **Deferred** means the file was absent and the plan explicitly left
+  broader verification to full qualification.
+
+A partial report counts only supported failures. Missing or expired plans,
+mismatched revisions and runs without attributable Vitest failures are
+inconclusive. Browser journeys, infrastructure errors and unexplained jobs
+cannot establish a miss. The report samples failed qualifications only, so
+it cannot estimate the fraction of all changes that selection catches.
 
 ## CI health history
 
@@ -3103,6 +3166,7 @@ liveness bounds ×4`.
 | Product-law per-observation default | 30 s | `productLawObservationTimeoutMs` |
 | Product-law total runtime ceiling | 150 s | `productLawRuntimeBudgetMs` |
 | Fallow watchdog per command | 240 s | `runFallowAnalysis` |
+| Windows Job guard compilation | 30 s | `buildWindowsOwnedGuard` |
 | Transfer capture child default | 60 s | `transferCaptureLivenessTimeoutMs` |
 | Transfer capture in-process barriers | half the capture bound (30 s), so they scale with it | `scripts/lib/transfer-capture-barrier.ts` |
 
@@ -4285,6 +4349,52 @@ The `linux-bubblewrap-kernel` profile pins the kernel legs of
 - **Required, unlike on macOS:** the live Claude Code handshake. It uses
   `claude` on PATH, or else the Agent SDK's own binary for the platform,
   which `npm run dependencies:ci` installs.
+
+The local host trust evidence items S3, S4 and S7
+([design](../design/local-host-trust.md#evidence-plan-for-the-implementing-slices),
+#6019) each have a repeatable check. None uses the real home, a keychain or
+a real credential; each fixture is a temporary directory.
+
+- **S3, spawn-environment absence:**
+  `npm run test:focused -- src-server/security/__tests__/spawn-environment-absence.process.test.ts`.
+  It plants canaries under every reserved credential name and in a
+  synthetic Station home ([fixture](../../src-server/__test-utils__/spawn-canaries.ts)),
+  drives each covered spawn site so it starts a real child that records its
+  environment and argv, and traces every other launch at runtime. Its first
+  case is the positive control: an inheriting child carries the canaries and
+  both checks report them. Covered: the child workload launcher with no
+  environment, git, in-process PTY and command terminals, the vended bash
+  tool, stdio MCP, the Claude and Codex engine spawns, a Project's Veritas
+  CLI and the plugin draft build worker; `/api/coding/exec` has its own case
+  in `coding-exec-grant.routes.test.ts`. Not covered here: Muse, ACP engines
+  and sign-in, the OpenCode serve pool, supervisor-hosted terminals, the
+  Strands loader, plugin workers, PowerShell and log or telemetry scans.
+  The suite skips on Windows, where these sites are not verified.
+- **S4, confined agents:**
+  `npm run test:focused -- src-server/security/confinement/__tests__/host-trust-confinement.process.test.ts`.
+  An in-process Station with the real pinned listener and enrollment routes
+  serves a synthetic home; each case runs a real child under this host's
+  production confinement and has an unconfined positive control. It runs
+  under Seatbelt on a Mac whose `sandbox-exec` applies the profile, and
+  under bubblewrap on Linux where the `bubblewrap.process.test.ts`
+  prerequisites hold (run there in the same kind of container). It skips
+  loudly elsewhere, and no CI profile pins its legs yet, so a skip there is
+  not evidence. Codex's own sandbox, the keychain or Secret Service from
+  inside, and the terminal, project library, plugin and browser deputies are
+  not exercised by it.
+- **S7, keychain custody on signed builds:** NOT_VERIFIED. It needs a
+  signed and notarized macOS build, a signed Windows build (none exists) and
+  a real GNOME or KDE session, and it reads and prompts on a real keychain,
+  so it is a manual check on a disposable account, never a test run on a
+  developer's own login. On macOS: `codesign --verify --deep --strict` and
+  `spctl --assess --type execute` on the app; after enrollment,
+  `security find-generic-password -s io.kontourai.station` from Terminal
+  must prompt or be refused; install an update signed by the same identity
+  and confirm the app still reads the item without a prompt. On Linux:
+  `secret-tool search service io.kontourai.station` shows the item, and
+  after `secret-tool lock --collection=login` the app reports
+  `credential-store-unavailable`. Record each outcome with the build's
+  version and signing identity.
 
 ### Connected Agents Checklist
 

@@ -1,7 +1,7 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import type { FileTreeService } from '../../../services/projects/file-tree-service.js';
 import { execGitSync } from '../../../utils/git-exec.js';
@@ -45,7 +45,7 @@ async function post(path: string, body: unknown) {
 describe('coding git-ops routes (real git, no mocks)', () => {
   let bare: string;
 
-  beforeAll(() => {
+  beforeEach(() => {
     repo = mkdtempSync(join(tmpdir(), 'station-gitops-repo-'));
     bare = mkdtempSync(join(tmpdir(), 'station-gitops-bare-'));
     execGitSync(['init', '--bare'], { cwd: bare });
@@ -61,7 +61,7 @@ describe('coding git-ops routes (real git, no mocks)', () => {
     git(repo, 'remote', 'add', 'origin', bare);
   });
 
-  afterAll(() => {
+  afterEach(() => {
     rmSync(repo, { recursive: true, force: true });
     rmSync(bare, { recursive: true, force: true });
   });
@@ -100,6 +100,60 @@ describe('coding git-ops routes (real git, no mocks)', () => {
     expect(res.json.data.sha).toMatch(/^[0-9a-f]{40}$/);
     expect(Number(git(repo, 'rev-list', '--count', 'HEAD'))).toBe(before + 1);
     expect(git(repo, 'log', '-1', '--format=%s')).toBe('add file.txt');
+  });
+
+  test('commits a staged rename with later edits, then a staged deletion alone', async () => {
+    const commit = (message: string) =>
+      post('/git/commit', { projectSlug: 'acme', message });
+    git(repo, 'mv', 'README.md', 'new name.md');
+    writeFileSync(join(repo, 'new name.md'), 'edited after staging\n');
+    const renamed = await commit('rename');
+    expect(renamed.status, JSON.stringify(renamed.json)).toBe(200);
+    expect(git(repo, 'ls-tree', '--name-only', 'HEAD')).toBe('new name.md');
+    expect(git(repo, 'show', 'HEAD:new name.md')).toBe('edited after staging');
+
+    git(repo, 'rm', 'new name.md');
+    const removed = await commit('remove');
+    expect(removed.status, JSON.stringify(removed.json)).toBe(200);
+    expect(git(repo, 'ls-tree', '--name-only', 'HEAD')).toBe('');
+    expect(git(repo, 'status', '--porcelain')).toBe('');
+  });
+
+  test('leaves a merge conflict and unrelated work untouched until explicit resolution', async () => {
+    git(repo, 'checkout', '-b', 'other');
+    writeFileSync(join(repo, 'README.md'), 'other\n');
+    git(repo, 'commit', '-am', 'other');
+    git(repo, 'checkout', 'main');
+    writeFileSync(join(repo, 'README.md'), 'main\n');
+    git(repo, 'commit', '-am', 'main');
+    expect(() => git(repo, 'merge', 'other')).toThrow();
+    writeFileSync(join(repo, 'draft.txt'), 'draft\n');
+    const snapshot = () => ({
+      head: git(repo, 'rev-parse', 'HEAD'),
+      index: execGitSync(['ls-files', '--stage'], { cwd: repo }),
+      readme: readFileSync(join(repo, 'README.md')),
+      draft: readFileSync(join(repo, 'draft.txt')),
+    });
+    expect(git(repo, 'status', '--porcelain')).toBe(
+      'UU README.md\n?? draft.txt',
+    );
+    const before = snapshot();
+
+    const body = { projectSlug: 'acme', message: 'merge' };
+    const refused = await post('/git/commit', body);
+    expect(refused.status).toBe(409);
+    expect(refused.json.code).toBe('unresolved-conflicts');
+    expect(snapshot()).toEqual(before);
+
+    writeFileSync(join(repo, 'README.md'), 'resolved\n');
+    git(repo, 'add', 'README.md');
+    expect((await post('/git/commit', body)).status).toBe(200);
+    expect(git(repo, 'show', 'HEAD:README.md')).toBe('resolved');
+    expect(git(repo, 'show', 'HEAD:draft.txt')).toBe('draft');
+    expect(git(repo, 'rev-parse', 'HEAD^1')).toBe(before.head);
+    expect(git(repo, 'rev-parse', 'HEAD^2')).toBe(
+      git(repo, 'rev-parse', 'other'),
+    );
   });
 
   test('push to a local-path remote is refused before git runs (#2363)', async () => {

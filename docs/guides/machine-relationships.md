@@ -98,15 +98,30 @@ deletes conversation history or cancels running work.
 
 **Disk space available** shows the space the current Station can use on the
 drive that stores its settings and history. Project folders can live on
-different drives. Only the owner sees this reading. A missing reading appears
-as **Not reported**. Task permissions alone do not share another Station’s
-storage or change where tasks run.
+different drives. Only the owner sees this reading. Cards show the recent
+readings available to your sign-in. A missing reading does not mean zero.
+Task permissions alone do not share another Station’s storage or change
+where tasks run.
 
-In **Fleet**, choose **Graph**. The first link shows
-how this device reaches the Station you have open. Below it are the hosts
-that Station can reach through a saved connection or SSH. Select a Station
-to focus its card without switching Stations or changing your draft.
-Saving an address on this device alone does not add a task destination.
+**Fleet** opens with the graph visible. Use **Graph** to hide or show it.
+Lines from **This device** show how you open each Station. A solid
+green line marks the route in use. Dashed
+lines are saved routes. Arrows between Stations show which way a task
+connection or SSH tunnel goes. Select a host to focus its card without
+switching Stations or changing your draft.
+
+- Select a device route to manage **Stations you can open**. Saving an
+  address alone gives the open Station no permission to send tasks.
+  **Last connected** tells you when this device last reached the Station.
+- To send work, select **+** on the open Station and choose a saved
+  destination or enter another address. You can also start from **+**
+  on an eligible destination. Review the direction before requesting
+  access. The receiving Station must approve the request.
+- Select a task access label to **Check connection** or **Review task
+  access**. Look here for the last check and the online Station’s version
+  when available. The check tests the saved address. The receiving Station
+  still decides whether to accept work.
+- Select **SSH tunnel** to manage the computer connection.
 
 **Incoming connections** lists grants on the receiving Station. Use
 **Review incoming access** to inspect or revoke them. An incoming grant
@@ -132,9 +147,13 @@ After a peer accepts the task, choose **Open task** on the sending Station.
 You can also find it again in **Chats** by its task description. With
 **Paired Station chats** off, the task shows the receiving Station, status
 and read-only text replies. Long replies can show a partial answer.
-The receiver must still be reachable and allow
-the sender to read the task. To send work back, set up and approve a
-connection in the other direction.
+With the preview on, open the task in **Chats** to reply on the receiving
+Station. Open **Details** (or **This chat** in the classic dock) and look
+under **Task** for the original status, session ID and evidence.
+The receiver must be reachable and allow this connection to read
+and continue the conversation. Read access alone leaves the transcript
+locked. Replies keep the original task result intact. To send a new task
+back, set up and approve a connection in the other direction.
 
 Sign in on the receiving host or use an owner Device to attach a Project
 or manage its incoming Tasks. An operator token alone cannot do either.

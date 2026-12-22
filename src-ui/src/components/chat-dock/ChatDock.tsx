@@ -40,7 +40,10 @@ import {
 } from '../chat-start/startChatSelection';
 import type { ChatInspectorTab } from '../coding-layout/ChatCodingInspectorPanel';
 import { ConversationHeaderActionSlot } from '../conversation/ConversationHeaderActionSlot';
-import { SessionReaderBindingProvider } from '../conversation/SessionReaderBinding';
+import {
+  SessionReaderBindingProvider,
+  type TaskDetailsTarget,
+} from '../conversation/SessionReaderBinding';
 import {
   ChatDetailsUsage,
   SharedChatUsage,
@@ -337,12 +340,9 @@ import {
   resolveSessionProjectMismatchLabel,
   shouldRouteScopedChatProject,
 } from './chat-dock-utils';
-import {
-  actionsForSurface,
-  buildChatActions,
-  type ChatWorkspaceAction,
-  canPutInOrbit,
-  orbitChatCommands,
+import type {
+  ChatActionsInput,
+  ChatWorkspaceAction,
 } from './chatHeaderActions';
 import { ambientChatPaneFailureContext } from './chatPaneFailureContext';
 import { claimComposerDraftRequest } from './composerDraftRequest';
@@ -351,6 +351,7 @@ import { publishDockNewChatDraftOpen } from './dockNewChatDraftPresence';
 import { commitForkOpenBoundary } from './forkOpenBoundary';
 import { mobileChatActionsTrigger } from './mobileChatActionsTrigger';
 import { NewChatUnavailableError } from './newChatErrors';
+import { canPutInOrbit, orbitChatCommands } from './orbitChatCommands';
 import {
   activateProjectChat,
   focusRoutableChatSession,
@@ -3555,6 +3556,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       !conversationOpenRecovery &&
       !showNewChatModal,
   );
+  const [recordDetails, registerTaskDetails] =
+    useState<TaskDetailsTarget | null>(null);
+  const taskDetails =
+    recordDetails?.threadId === importedSessionId && !readerCovered
+      ? recordDetails
+      : null;
+  const hasDetails = sessionContextAvailable || !!taskDetails;
   const sessionContextCardVisible = useSessionContextCardFits(
     conversationSurfaceRef,
     !chatWorkspace && sessionContextAvailable && !isMobile && isPaneOpen,
@@ -3686,12 +3694,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   };
   const openChatDetails = useCallback(
     (trigger: HTMLElement) => {
+      if (taskDetails) return taskDetails.show(trigger);
       setSessionContextReturnFocus(trigger);
       if (inChatsRoute)
         selectInspectorTab(inspectorTab === 'details' ? null : 'details');
       else setIsSessionContextSheetOpen(true);
     },
-    [inChatsRoute, inspectorTab, selectInspectorTab],
+    [inChatsRoute, inspectorTab, selectInspectorTab, taskDetails],
   );
   useKeyboardShortcut(
     'dock.details',
@@ -3702,7 +3711,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       const trigger = sessionContextChipRef.current;
       if (trigger) openChatDetails(trigger);
     },
-    chatWorkspace && sessionContextAvailable && isPaneOpen && !readerCovered,
+    chatWorkspace && hasDetails && isPaneOpen && !readerCovered,
   );
   // The sheet answers for the chat it opened over; it does not follow a
   // switch, and it gives way to the card when the dock widens under it.
@@ -4554,16 +4563,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       : undefined;
   const binding = activeSession?.stationBinding;
   const chatStationName =
-    showNewChatModal ||
-    coveringStaleChat ||
-    importedSessionId ||
-    !binding ||
-    activeSession?.stationBindingInvalid ||
-    binding.affinity.kind === 'host'
-      ? undefined
-      : pairedStationName(
-          conversationConnection?.stationName ?? binding.stationName,
-        );
+    taskStation && !showNewChatModal
+      ? taskStation
+      : showNewChatModal ||
+          coveringStaleChat ||
+          importedSessionId ||
+          !binding ||
+          activeSession?.stationBindingInvalid ||
+          binding.affinity.kind === 'host'
+        ? undefined
+        : pairedStationName(
+            conversationConnection?.stationName ?? binding.stationName,
+          );
   const showChatContent =
     workspaceShown && !conversationOpenRecovery && !importedSessionId;
   // #5592: an open chat pane with no chat in it shows the New chat draft,
@@ -5231,7 +5242,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     !!activeSession?.conversationId &&
     !activeSession.replay &&
     activeOrchestrationSessionRead === 'present';
-  const chatActions = buildChatActions({
+  const chatActions: ChatActionsInput = {
     workspacePreview: chatWorkspace,
     projectSlug: activeSession?.projectSlug,
     openInCoding:
@@ -5440,9 +5451,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         ? () => revealChatInDock(chatsRouteId)
         : undefined,
     onChatSettings: openChatSettings,
-  });
+  };
   const previewActions: ChatWorkspaceAction[] = [
-    ...actionsForSurface(chatActions, isMobile ? 'phone' : 'desktop'),
     // New chat is on the bar wherever it is useful. The Chats page is the
     // exception: its list beside the chat has New chat and can be hidden.
     ...(!isMobile && inChatsRoute
@@ -6764,6 +6774,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           binding={{
             apiBase,
             sessionId: importedSessionId ?? undefined,
+            registerTaskDetails,
             focus:
               readerSurfaceIntent?.session === importedSessionId
                 ? readerSurfaceIntent.focus
@@ -6881,7 +6892,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               : (activeSession?.title ?? 'Chat')
                     }
                     stationName={chatStationName}
-                    showMeta={activeComparison !== undefined}
+                    showMeta={
+                      !importedSessionId && activeComparison !== undefined
+                    }
                     automationHeld={
                       automationChatHeld &&
                       !showNewChatModal &&
@@ -6893,7 +6906,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     !importedSessionId
                       ? { automation: activeOwningAutomation }
                       : {})}
-                    meta={activeChatIdentityLine}
+                    meta={
+                      importedSessionId ? undefined : activeChatIdentityLine
+                    }
                     paletteAnchor={paletteAnchorRef}
                     inbox={
                       !isMobile && inChatsRoute
@@ -6925,12 +6940,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           }
                     }
                     details={
-                      sessionContextAvailable && !showOpeningIdentity
+                      hasDetails && !showOpeningIdentity
                         ? {
-                            open: inChatsRoute
-                              ? inspectorTab === 'details'
-                              : isSessionContextSheetOpen,
-                            inline: inspectorBesideChat,
+                            open:
+                              taskDetails?.open ??
+                              (inChatsRoute
+                                ? inspectorTab === 'details'
+                                : isSessionContextSheetOpen),
+                            inline: !taskDetails && inspectorBesideChat,
                             trigger: sessionContextChipRef,
                             onOpen: openChatDetails,
                           }
@@ -6954,6 +6971,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     showing={dockShowing}
                     inboxBeside={!isMobile && inChatsRoute}
                     onNewChat={openNewChatDirect}
+                    chatActions={chatActions}
                     actions={previewActions}
                     notice={workspaceShown ? <WorkspaceStationState /> : null}
                   />
@@ -7177,13 +7195,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           : undefined,
                       backgroundTasksRunningCount,
                       backgroundTasksLimited,
-                      onOpenSessionContext: sessionContextAvailable
-                        ? (returnFocus) => {
-                            setSessionContextReturnFocus(returnFocus);
-                            setIsSessionContextSheetOpen(true);
-                          }
-                        : undefined,
-                      sessionContextStatus: sessionContextStatus?.text,
+                      onOpenSessionContext:
+                        taskDetails?.show ??
+                        (sessionContextAvailable
+                          ? (returnFocus) => {
+                              setSessionContextReturnFocus(returnFocus);
+                              setIsSessionContextSheetOpen(true);
+                            }
+                          : undefined),
+                      sessionContextStatus: taskDetails
+                        ? undefined
+                        : sessionContextStatus?.text,
                       conversationStats:
                         contextMeterShown && activeSession?.conversationId
                           ? {
@@ -7301,13 +7323,21 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     // it is folded away, the chip is the way to it.
                     backgroundTasksBadgeHidden={sessionContextCardShown}
                     sessionContextChip={
-                      sessionContextChipPresence.mounted ? (
+                      taskDetails || sessionContextChipPresence.mounted ? (
                         <SessionContextChip
-                          status={sessionContextStatus}
+                          status={taskDetails ? null : sessionContextStatus}
                           triggerRef={sessionContextChipRef}
-                          expanded={isSessionContextSheetOpen}
-                          onOpen={() => setIsSessionContextSheetOpen(true)}
-                          exiting={sessionContextChipPresence.exiting}
+                          expanded={
+                            taskDetails?.open ?? isSessionContextSheetOpen
+                          }
+                          onOpen={() =>
+                            taskDetails
+                              ? taskDetails.show(sessionContextChipRef.current)
+                              : setIsSessionContextSheetOpen(true)
+                          }
+                          exiting={
+                            !taskDetails && sessionContextChipPresence.exiting
+                          }
                           onUnmountWhileFocused={() => {
                             sessionContextFocusHandoffRef.current = true;
                           }}

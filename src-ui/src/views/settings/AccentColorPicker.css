@@ -14,7 +14,7 @@
    element hit area does not work here: a button does not hit-test outside
    its own box.) */
 .settings__accent-swatch,
-.settings__accent-custom-hit {
+.settings__accent-custom {
   box-sizing: border-box;
   width: 44px;
   height: 44px;
@@ -53,17 +53,21 @@
 .settings__accent-swatch--active:hover::after {
   border-color: var(--text-primary);
 }
-.settings__accent-custom-hit {
-  display: inline-grid;
-  place-items: center;
-}
 .settings__accent-custom {
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--border-primary);
-  border-radius: 50%;
-  cursor: pointer;
+  appearance: none;
+  background: transparent;
+  background-clip: content-box;
+}
+.settings__accent-custom::-webkit-color-swatch-wrapper {
   padding: 0;
+}
+.settings__accent-custom::-webkit-color-swatch {
+  border: 1px solid var(--k-line);
+  border-radius: 50%;
+}
+.settings__accent-custom::-moz-color-swatch {
+  border: 1px solid var(--k-line);
+  border-radius: 50%;
 }
 .settings__accent-reset {
   min-height: 44px;

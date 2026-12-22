@@ -35,6 +35,8 @@ const remoteVps = {
 };
 
 const state = vi.hoisted(() => ({
+  extraProfiles: 0,
+  duplicateName: false,
   enabled: false,
   catalogPending: false,
   operator: true,
@@ -66,7 +68,51 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@kontourai/station-connect', async (original) => ({
   ...(await original<typeof import('@kontourai/station-connect')>()),
-  useConnections: () => ({ connections: [], activeConnection: undefined }),
+  useConnections: () => ({
+    connections: [
+      { id: 'current', name: 'Current alias' },
+      ...Array.from({ length: state.extraProfiles }, (_, i) => ({
+        id: `extra-${i}`,
+        name: `Spare ${i}`,
+        url: `https://spare-${i}.example.test`,
+        credentialState: 'required',
+        endpoints: [],
+      })),
+      {
+        id: 'other',
+        name: 'Saved notebook',
+        environmentId: 'saved-id',
+        lastSuccessAt: checkedAt - 120_000,
+        url: 'https://lab.example.test',
+        credentialState: 'saved',
+        endpoints: [],
+        accessMethods: [{ id: 'http', kind: 'direct-http' }],
+        selectedAccessMethodId: 'http',
+      },
+      {
+        id: 'also-peer',
+        name: state.duplicateName ? 'Saved notebook' : 'Studio alias',
+        environmentId: state.duplicateName ? 'station-b904cd56' : 'peer',
+        url: 'http://192.168.0.10',
+        credentialState: 'saved',
+        selectedEndpointId: 'lan',
+        endpoints: [
+          { id: 'lan', url: 'http://192.168.0.10', kind: 'manual' },
+          { id: 'vpn', url: 'https://studio.example.ts.net', kind: 'manual' },
+        ],
+        accessMethods: [{ id: 'http', kind: 'direct-http' }],
+        selectedAccessMethodId: 'http',
+      },
+      {
+        id: 'removed',
+        name: 'Old office',
+        credentialState: 'required',
+        url: 'https://old.example.test',
+        endpoints: [],
+      },
+    ],
+    activeConnection: { id: 'current', endpoints: [] },
+  }),
   useConnectionStatus: () => ({ status: state.health }),
 }));
 vi.mock('@kontourai/station-sdk', async (original) => {
@@ -233,6 +279,8 @@ function renderRoute(path: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   consumePendingConnectionsModal();
+  state.extraProfiles = 0;
+  state.duplicateName = false;
   state.enabled = false;
   state.catalogPending = false;
   state.operator = true;
@@ -449,7 +497,7 @@ test('Station and Fleet skip ineligible reads and recover when the credential ch
   await local.findByRole('button', { name: 'Project preview' });
   expect(state.capacity).not.toHaveBeenCalled();
   expect(state.models).not.toHaveBeenCalled();
-  expectNotReported(local, ['Model sharing']);
+  expectHiddenReadings(local, ['Model sharing']);
 
   activateHostDevice();
   view.go('/station');
@@ -459,14 +507,14 @@ test('Station and Fleet skip ineligible reads and recover when the credential ch
   const host = await findThisStation();
   await host.findByText('Manage capacity');
   expect(state.models).not.toHaveBeenCalled();
-  expectNotReported(host, ['Live browser sessions', 'Model sharing']);
+  expectHiddenReadings(host, ['Live browser sessions', 'Model sharing']);
   state.scopes.push('inference:invoke');
   view.go('/station/fleet');
   await host.findByText('Off');
   expect(state.models).toHaveBeenCalledOnce();
   state.scopes.pop();
   view.go('/station/fleet');
-  expectNotReported(host, ['Model sharing']);
+  expectHiddenReadings(host, ['Model sharing']);
 });
 
 test('Fleet displays busy slots and saves a reversible pause with the reviewed revision', async () => {
@@ -549,15 +597,11 @@ async function findThisStation() {
   return within(await screen.findByRole('article', { name: 'Studio Mac' }));
 }
 
-function expectNotReported(
+function expectHiddenReadings(
   card: ReturnType<typeof within>,
   terms: readonly string[],
 ) {
-  for (const term of terms) {
-    expect(card.getByText(term).nextElementSibling?.textContent).toBe(
-      'Not reported',
-    );
-  }
+  for (const term of terms) expect(card.queryByText(term)).toBeNull();
 }
 
 test('a direct Fleet URL waits for the preview catalog and replaces the route when disabled', () => {
@@ -719,12 +763,11 @@ test('a fresh direct check updates the shared inventory while task access stays 
   const card = within(
     await screen.findByRole('article', { name: 'Remote VPS' }),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Graph' }));
   const graph = within(
-    screen.getByRole('region', { name: 'Station connections' }),
+    await screen.findByRole('region', { name: 'Station connections' }),
   );
   expect(
-    graph.getByRole('button', { name: /Remote VPS.*Unreachable.*Read-only/ }),
+    graph.getByRole('button', { name: /Remote VPS.*Unreachable/ }),
   ).toBeTruthy();
   expect(card.getByText('Unreachable')).toBeTruthy();
   fireEvent.click(card.getByRole('button', { name: 'Connection details' }));
@@ -740,10 +783,15 @@ test('a fresh direct check updates the shared inventory while task access stays 
   await card.findByText('Connection checked');
   expect(
     graph.getByRole('button', {
-      name: /Remote VPS.*Online.*Local address.*Read-only/,
+      name: /Remote VPS.*Online.*Local address/,
     }),
   ).toBeTruthy();
   expect(card.getByText('Read-only')).toBeTruthy();
+  expect(
+    graph.getByRole('button', {
+      name: 'Read-only from Studio Mac to Remote VPS',
+    }),
+  ).toBeTruthy();
   expect(state.checkPeer).toHaveBeenCalledExactlyOnceWith(
     `${state.scope.apiBase}/api/environments/peers/readiness?environmentId=off&updatedAt=12`,
   );
@@ -846,7 +894,7 @@ test('Other Stations hides cached setup and peers after losing owner access', as
   ).toBeNull();
 });
 
-test('Fleet shows only execution hosts, keeps unknown readings blank, and hides cached activity for offline peers', async () => {
+test('Fleet separates model access from reported activity and drops stale readings for offline hosts', async () => {
   state.enabled = true;
   const view = renderRoute('/station');
   const fleetLink = within(
@@ -882,7 +930,7 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
       })
       .getAttribute('href'),
   ).toBe('/automations');
-  expectNotReported(within(local), ['Model sharing']);
+  expectHiddenReadings(within(local), ['Model sharing']);
   expect(within(local).getByRole('heading', { name: 'Engines' })).toBeTruthy();
   expect(within(local).getByText('Ready')).toBeTruthy();
   fireEvent.click(
@@ -908,25 +956,29 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   expect(within(peer).getByText('Online')).toBeTruthy();
   expect(within(peer).getByText('Task access saved')).toBeTruthy();
   expect(within(peer).getByText('Tailscale HTTPS')).toBeTruthy();
-  fireEvent.click(within(fleet).getByRole('button', { name: 'Graph' }));
+  const toggle = within(fleet).getByRole('button', { name: 'Graph' });
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
   const graph = within(fleet).getByRole('region', {
     name: 'Station connections',
   });
   expect(within(graph).getByText('This device')).toBeTruthy();
   fireEvent.click(
     within(graph).getByRole('button', {
-      name: /Linux Studio.*Online.*Tailscale HTTPS.*Task access saved/,
+      name: /Linux Studio.*Online.*Tailscale HTTPS/,
     }),
   );
   expect(document.activeElement).toBe(peer);
-  fireEvent.click(within(fleet).getByRole('button', { name: 'Graph' }));
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
   expect(
-    within(peer).getByText('Active sessions').nextElementSibling?.textContent,
-  ).toBe('Not reported');
+    within(fleet).queryByRole('region', { name: 'Station connections' }),
+  ).toBeNull();
+  fireEvent.click(toggle);
   expect(
-    within(peer).getByText('Permission to use models').parentElement
-      ?.textContent,
-  ).toContain('Not reported');
+    within(fleet).getByRole('region', { name: 'Station connections' }),
+  ).toBeTruthy();
+  expectHiddenReadings(within(peer), ['Active sessions', 'Model sharing']);
+  expect(within(peer).getByText('Permission to use models')).toBeTruthy();
   expect(within(peer).queryByRole('meter')).toBeNull();
   expect(within(peer).queryByText('CPU')).toBeNull();
   expect(within(peer).queryByText('Disk space available')).toBeNull();
@@ -961,10 +1013,8 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   expect(
     within(offline).queryByRole('link', { name: /active sessions/ }),
   ).toBeNull();
-  expect(
-    within(offline).getByText('Active sessions').nextElementSibling
-      ?.textContent,
-  ).toBe('Not reported');
+  expectHiddenReadings(within(offline), ['Active sessions', 'Model sharing']);
+  expect(within(offline).queryByText('Permission to use models')).toBeNull();
 
   const runner = within(fleet).getByRole('article', { name: 'SSH runner' });
   expect(within(runner).getByText('SSH')).toBeTruthy();
@@ -973,15 +1023,11 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   );
   expect(within(runner).getByText(/Connected over SSH/)).toBeTruthy();
   // Operator bearer and read-only Devices must not display cached owner counts.
-  expect(
-    within(runner).getByText('Active sessions').nextElementSibling?.textContent,
-  ).toBe('Not reported');
+  expectHiddenReadings(within(runner), ['Active sessions']);
   state.operator = false;
   state.scopes = ['access:manage', 'orchestration:read'];
   view.go('/station/fleet');
-  expect(
-    within(runner).getByText('Active sessions').nextElementSibling?.textContent,
-  ).toBe('Not reported');
+  expectHiddenReadings(within(runner), ['Active sessions']);
   state.scopes.push('orchestration:operate');
   view.go('/station/fleet');
   expect(
@@ -991,9 +1037,7 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   expect(within(fleet).queryByText('Paired phone')).toBeNull();
   state.tunnelPhase = 'disconnected';
   view.go('/station/fleet');
-  expect(
-    within(runner).getByText('Active sessions').nextElementSibling?.textContent,
-  ).toBe('Not reported');
+  expect(within(runner).queryByText('Active sessions')).toBeNull();
   view.go('/station/devices');
   expect(
     screen.getByRole('region', { name: 'Devices with access' }).textContent,
@@ -1025,25 +1069,244 @@ test('the receiver distinguishes incoming grants from return routes, with effect
   ).toBeNull();
 });
 
+test('graph actions follow the selected direction without granting access or changing Stations', async () => {
+  state.enabled = true;
+  state.checkPeer.mockImplementationOnce(async () => {
+    state.offlinePeer = 'online';
+    return Response.json({
+      success: true,
+      data: { ...remoteVps, readiness: { status: 'online', checkedAt } },
+    });
+  });
+  renderRoute('/station/fleet');
+  const graph = within(
+    await screen.findByRole('region', { name: 'Station connections' }),
+  );
+  const device = graph.getByRole('button', {
+    name: 'Device access from this device to Studio Mac',
+  });
+  fireEvent.click(device);
+  expect(device.getAttribute('aria-expanded')).toBe('true');
+  expect(graph.getByText('Saved notebook')).toBeTruthy();
+  expect(graph.getByText('Needs access')).toBeTruthy();
+  expect(graph.queryByText('Current alias')).toBeNull();
+  expect(
+    graph.getByRole('button', { name: /Saved notebook Saved on device/ }),
+  ).toBeTruthy();
+  expect(
+    graph
+      .getByRole('link', { name: 'Stations you can open' })
+      .getAttribute('href'),
+  ).toBe('/station/saved');
+  expect(graph.queryByRole('button', { name: 'Check connection' })).toBeNull();
+
+  fireEvent.click(
+    await graph.findByRole('button', {
+      name: 'SSH tunnel from Studio Mac to SSH runner',
+    }),
+  );
+  expect(device.getAttribute('aria-expanded')).toBe('false');
+  expect(
+    graph.getByRole('link', { name: 'Manage computers' }).getAttribute('href'),
+  ).toBe('/connections/computers');
+  expect(graph.getByText('Saved connection · Read-only')).toBeTruthy();
+  expect(graph.queryByRole('button', { name: 'Check connection' })).toBeNull();
+
+  const route = await graph.findByRole('button', {
+    name: 'Read-only from Studio Mac to Remote VPS',
+  });
+  fireEvent.click(route);
+  expect(graph.getByText(/doesn’t allow sending tasks/)).toBeTruthy();
+  expect(state.checkPeer).not.toHaveBeenCalled();
+  expect(
+    graph
+      .getByRole('link', { name: 'Review task access' })
+      .getAttribute('href'),
+  ).toBe('/station/other-stations');
+  fireEvent.click(graph.getByRole('button', { name: 'Check connection' }));
+  await graph.findByRole('button', { name: /Remote VPS.*Online/ });
+  expect(state.checkPeer).toHaveBeenCalledExactlyOnceWith(
+    `${state.scope.apiBase}/api/environments/peers/readiness?environmentId=off&updatedAt=12`,
+  );
+  expect(
+    within(screen.getByRole('article', { name: 'Remote VPS' })).getByText(
+      'Online',
+    ),
+  ).toBeTruthy();
+  expect(route.getAttribute('aria-expanded')).toBe('true');
+  fireEvent.click(route);
+  expect(graph.queryByRole('button', { name: 'Check connection' })).toBeNull();
+  fireEvent.click(
+    graph.getByRole('button', {
+      name: 'Task access saved from Studio Mac to Linux Studio',
+    }),
+  );
+  expect(graph.getByText(/receiver decides whether to accept/)).toBeTruthy();
+  expect(graph.getByText('1.2.3')).toBeTruthy();
+  expect(graph.getByText(/^Checked /)).toBeTruthy();
+  fireEvent.click(
+    graph.getByRole('button', {
+      name: 'Device access from this device to Saved notebook',
+    }),
+  );
+  expect(graph.getByText(/^Last connected /)).toBeTruthy();
+  expect(graph.queryByText('1.2.3')).toBeNull();
+  expect(consumePendingConnectionsModal()).toBeNull();
+  expect(state.navigate).not.toHaveBeenCalled();
+});
+
+test('the map folds verified device routes into one host and starts separate task approval on the sender', async () => {
+  state.enabled = true;
+  renderRoute('/station/fleet');
+  const graph = within(
+    await screen.findByRole('region', { name: 'Station connections' }),
+  );
+  const device = await graph.findByRole('button', {
+    name: 'Device access from this device to Linux Studio',
+  });
+  expect(within(device).getByText('Local network')).toBeTruthy();
+  expect(within(device).getByText('Tailscale HTTPS')).toBeTruthy();
+  expect(graph.queryByText('Studio alias')).toBeNull();
+  expect(
+    graph.queryByRole('button', {
+      name: /Connect for tasks .* to Linux Studio/,
+    }),
+  ).toBeNull();
+  expect(
+    graph.queryByRole('button', { name: /Connect for tasks .* to Old office/ }),
+  ).toBeNull();
+  fireEvent.click(
+    graph.getByRole('button', { name: 'Connect for tasks from Studio Mac' }),
+  );
+  expect(graph.getByRole('button', { name: 'Saved notebook' })).toBeTruthy();
+  expect(graph.queryByRole('button', { name: 'Linux Studio' })).toBeNull();
+  fireEvent.click(graph.getByRole('button', { name: 'Cancel' }));
+  const search = graph.getByRole('searchbox');
+  fireEvent.change(search, { target: { value: 'no results' } });
+  fireEvent.click(graph.getByRole('button', { name: 'Clear filter' }));
+  expect(graph.getByText('Linux Studio')).toBeTruthy();
+  fireEvent.change(search, { target: { value: 'notebook' } });
+  expect(graph.queryByText('Linux Studio')).toBeNull();
+  expect(
+    graph.getByRole('button', { name: /Studio Mac Connected/ }),
+  ).toBeTruthy();
+  expect(consumePendingConnectionsModal()).toBeNull();
+  fireEvent.click(
+    graph.getByRole('button', {
+      name: 'Connect for tasks from Studio Mac to Saved notebook',
+    }),
+  );
+  expect(consumePendingConnectionsModal()).toMatchObject({
+    mode: 'connect-station',
+    peerOnly: true,
+    address: 'https://lab.example.test',
+    name: 'Saved notebook',
+    savedTaskRoute: { environmentId: 'saved-id', senderAuthorityKey: 'owner' },
+  });
+  expect(state.navigate).not.toHaveBeenCalled();
+});
+
+test('the sender offers verified destinations beyond the visible machines even while searching', async () => {
+  state.enabled = true;
+  state.extraProfiles = 9;
+  renderRoute('/station/fleet');
+  const graph = within(
+    await screen.findByRole('region', { name: 'Station connections' }),
+  );
+  const sender = await graph.findByRole('button', {
+    name: 'Connect for tasks from Studio Mac',
+  });
+  expect(graph.queryByText('Saved notebook')).toBeNull();
+  fireEvent.click(sender);
+  expect(graph.getByRole('button', { name: 'Saved notebook' })).toBeTruthy();
+  fireEvent.change(graph.getByRole('searchbox'), {
+    target: { value: 'Spare 1' },
+  });
+  expect(graph.queryByText('Saved notebook')).toBeNull();
+  fireEvent.click(sender);
+  fireEvent.click(graph.getByRole('button', { name: 'Saved notebook' }));
+  expect(consumePendingConnectionsModal()).toMatchObject({
+    peerOnly: true,
+    savedTaskRoute: { environmentId: 'saved-id', senderAuthorityKey: 'owner' },
+  });
+});
+
+test('same-name Stations stay distinct in the chooser and in task setup', async () => {
+  state.enabled = true;
+  state.duplicateName = true;
+  renderRoute('/station/fleet');
+  const graph = within(
+    await screen.findByRole('region', { name: 'Station connections' }),
+  );
+  fireEvent.click(
+    await graph.findByRole('button', {
+      name: 'Connect for tasks from Studio Mac',
+    }),
+  );
+  expect(
+    graph.getByRole('button', { name: 'Saved notebook · saved-id' }),
+  ).toBeTruthy();
+  expect(
+    graph.getByRole('button', {
+      name: 'Connect for tasks from Studio Mac to Saved notebook · b904cd56',
+    }),
+  ).toBeTruthy();
+  fireEvent.click(
+    graph.getByRole('button', { name: 'Saved notebook · b904cd56' }),
+  );
+  expect(consumePendingConnectionsModal()).toMatchObject({
+    address: 'http://192.168.0.10',
+    savedTaskRoute: { environmentId: 'station-b904cd56' },
+  });
+});
+
+test('an offline sender cannot start setup through a saved device route', async () => {
+  state.enabled = true;
+  state.health = 'disconnected';
+  renderRoute('/station/fleet');
+  const graph = within(
+    await screen.findByRole('region', { name: 'Station connections' }),
+  );
+  fireEvent.click(
+    graph.getByRole('button', { name: /Saved notebook Saved on device/ }),
+  );
+  expect(
+    graph.getByRole('link', { name: 'Stations you can open' }),
+  ).toBeTruthy();
+  expect(graph.queryByRole('button', { name: /Connect for tasks/ })).toBeNull();
+  expect(consumePendingConnectionsModal()).toBeNull();
+});
+
 test('the connection map moves focus to a host without switching Stations or treating SSH as a peer grant', async () => {
   state.enabled = true;
   renderRoute('/station/fleet');
-  fireEvent.click(await screen.findByRole('button', { name: 'Graph' }));
   const map = within(
-    screen.getByRole('region', { name: 'Station connections' }),
+    await screen.findByRole('region', { name: 'Station connections' }),
   );
   const link = await map.findByRole('button', {
-    name: /Linux Studio.*Online.*Tailscale HTTPS.*Task access saved/,
+    name: /Linux Studio.*Online.*Tailscale HTTPS/,
   });
   expect(
     map.getByRole('button', {
-      name: /Remote VPS.*Unreachable.*Local address.*Read-only/,
+      name: /Remote VPS.*Unreachable.*Local address/,
     }),
   ).toBeTruthy();
   expect(
-    map.getByRole('button', { name: /SSH runner/ }).textContent,
+    map.getByRole('button', { name: /SSH runner.*Connected/ }).textContent,
   ).not.toMatch(/Read-only/);
-  expect(map.getAllByRole('button')).toHaveLength(4);
+  expect(
+    map.getByRole('button', {
+      name: 'Task access saved from Studio Mac to Linux Studio',
+    }),
+  ).toBeTruthy();
+  expect(
+    map.getByRole('button', {
+      name: 'Read-only from Studio Mac to Remote VPS',
+    }),
+  ).toBeTruthy();
+  expect(
+    map.queryByRole('button', { name: /Read-only.*SSH runner/ }),
+  ).toBeNull();
   expect(map.queryByText('Office notebook')).toBeNull();
   fireEvent.click(map.getByRole('button', { name: /Studio Mac.*Connected/ }));
   expect(document.activeElement).toBe(
@@ -1067,14 +1330,14 @@ test('This Station stops showing cached activity when the connection drops', asy
   state.health = 'disconnected';
   view.go('/station/fleet');
   expect(card.getByText('Offline')).toBeTruthy();
-  expectNotReported(card, [
+  expectHiddenReadings(card, [
     'CPU',
     'Memory',
     'Active sessions',
     'Tasks in progress',
     'Scheduled runs',
     'Live browser sessions',
-    'Booted mobile devices',
+    'Mobile devices',
     'Codex',
     'Model sharing',
   ]);
@@ -1093,14 +1356,18 @@ test.each([0, -1, 2048, 0.5])(
     renderRoute('/station/fleet');
     const card = await findThisStation();
     if (availableBytes === 0) expect(card.getByText('0 B')).toBeTruthy();
-    else expectNotReported(card, ['Disk space available']);
+    else expectHiddenReadings(card, ['Disk space available']);
   },
 );
 
-test('This Station shows reported activity alongside unavailable telemetry', async () => {
+test('This Station hides unavailable readings and empty engine sections, keeping activity and device refresh', async () => {
   state.enabled = true;
   state.posture.mockReturnValue(result({ kind: 'unavailable' }));
-  state.mobile.mockReturnValue(result({ state: 'unavailable', devices: [] }));
+  const refetch = vi.fn();
+  state.mobile.mockReturnValue({
+    ...result({ state: 'unavailable', devices: [] }),
+    refetch,
+  });
   state.status.mockReturnValue(
     result({
       externalEngines: [
@@ -1115,14 +1382,20 @@ test('This Station shows reported activity alongside unavailable telemetry', asy
   expect(
     card.getByRole('link', { name: '1 active session. Open Work' }),
   ).toBeTruthy();
-  expect(
-    card.getByRole('button', { name: 'Refresh mobile devices' }),
-  ).toBeTruthy();
-  expectNotReported(card, ['Model sharing']);
-  expect(
-    card.getByText('Booted mobile devices').nextElementSibling?.textContent,
-  ).toContain('Not reported');
-  expectNotReported(card, ['CPU', 'Memory', 'Disk space available', 'Codex']);
+  fireEvent.click(card.getByRole('button', { name: 'Refresh mobile devices' }));
+  expect(refetch).toHaveBeenCalledOnce();
+  expect(card.queryByText('None booted')).toBeNull();
+  expect(card.queryByRole('heading', { name: 'Engines' })).toBeNull();
+  expect(card.queryAllByText('Not reported')).toHaveLength(0);
+  // An operator sign-in never reads model sharing, so its row is hidden too.
+  expect(state.models).not.toHaveBeenCalled();
+  expectHiddenReadings(card, [
+    'CPU',
+    'Memory',
+    'Disk space available',
+    'Codex',
+    'Model sharing',
+  ]);
 });
 
 test.each(['query timestamp', 'server sample age'] as const)(
@@ -1146,9 +1419,9 @@ test.each(['query timestamp', 'server sample age'] as const)(
     }
     view.go('/station/fleet');
 
-    expectNotReported(card, ['CPU', 'Disk space available']);
+    expectHiddenReadings(card, ['CPU', 'Disk space available']);
     if (source === 'query timestamp') {
-      expectNotReported(card, ['Codex']);
+      expectHiddenReadings(card, ['Codex']);
       expect(
         card.queryByRole('button', { name: 'iPhone simulator' }),
       ).toBeNull();
@@ -1208,7 +1481,7 @@ test('a non-owner sees the owner-only note without making a peer credentials req
   const card = await findThisStation();
 
   expect(card.getByText('Scoped device grant')).toBeTruthy();
-  expectNotReported(card, ['Disk space available']);
+  expectHiddenReadings(card, ['Disk space available']);
   expect(screen.getByText(/can’t list saved task connections/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   expect(state.peerFetch).not.toHaveBeenCalled();
@@ -1274,7 +1547,11 @@ test.skipIf(!browserAvailable)(
       ).getByRole('button', { name: 'Connection details' }),
     );
     fireEvent.click(await within(fleet).findByText('Manage capacity'));
-    fireEvent.click(within(fleet).getByRole('button', { name: 'Graph' }));
+    fireEvent.click(
+      within(fleet).getByRole('button', {
+        name: 'Read-only from Studio Mac to Remote VPS',
+      }),
+    );
     const fleetMarkup = fleet.outerHTML;
     state.operator = true;
     view.go('/station/other-stations');
@@ -1379,9 +1656,11 @@ test.skipIf(!browserAvailable)(
               ),
             ).toBe(true);
             if (name === 'station-fleet') {
-              const check = page.getByRole('button', {
-                name: 'Check connection',
-              });
+              const check = page
+                .getByRole('article', { name: 'Linux Studio' })
+                .getByRole('button', {
+                  name: 'Check connection',
+                });
               await check.focus();
               expect(
                 await check.evaluate((node) => node === document.activeElement),
@@ -1406,7 +1685,7 @@ test.skipIf(!browserAvailable)(
                 overflow: node.scrollWidth > node.clientWidth,
               })),
             );
-          expect(graphButtons).toHaveLength(4);
+          expect(graphButtons).toHaveLength(16);
           expect(
             graphButtons.every(
               ({ height, overflow }) => height >= 44 && !overflow,
