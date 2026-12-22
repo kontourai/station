@@ -122,6 +122,8 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'memberPasskeys',
   // Retired Feature Previews that became settings on 2026-12-21.
   'pluginToolGateway',
+  // Was the private-memory Feature Preview's brief.
+  'privateMemoryBrief',
   'storageSizeSamples',
   // Station tools in each new chat (was a Feature Preview).
   'stationDefaultTools',

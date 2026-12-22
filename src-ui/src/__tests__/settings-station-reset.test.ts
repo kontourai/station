@@ -172,6 +172,11 @@ describe('buildStationResetPlan', () => {
       'androidSdkPath',
       // Clearing it falls back to JAVA_HOME, PATH, then Android Studio's Java.
       'javaHomePath',
+      // Replaced retired Feature Previews; each off by default.
+      'dynamicRoutePublications',
+      'localV1Gateway',
+      'memberPasskeys',
+      'storageSizeSamples',
       // Sources
       'registryUrl',
       'disableDefaultSkillRegistries',
@@ -214,6 +219,11 @@ describe('buildStationResetPlan', () => {
       'reviewGuidesEnabled',
       'reviewGuideModel',
       'reviewGuideInstructions',
+      'codexBoundTools',
+      'durableStationAgent',
+      'peerDelegationRecovery',
+      'fleetConsumerProbes',
+      'pluginToolGateway',
       // Chat
       'defaultChatFontSize',
       'titleModel',
@@ -224,6 +234,8 @@ describe('buildStationResetPlan', () => {
       // stops the next startup registering root:conversations; it does not
       // remove a root that already exists.
       'knowledgeStores',
+      // Your knowledge: clearing it sends the Private memory brief again.
+      'privateMemoryBrief',
     ]);
   });
 });

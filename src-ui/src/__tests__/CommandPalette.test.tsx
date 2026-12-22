@@ -375,6 +375,13 @@ const searchField = () =>
   screen.queryByRole('combobox', { name: 'Search' }) ??
   screen.getByRole('combobox', { name: 'Search connected Stations' });
 
+/** Every live status message, read together (search progress has its own). */
+const statusText = () =>
+  screen
+    .getAllByRole('status')
+    .map((node) => node.textContent)
+    .join('\n');
+
 /** Global find, switched to message search across connected Stations. */
 async function openConnectedSearch() {
   await open();
@@ -1477,7 +1484,7 @@ describe('CommandPalette', () => {
     expect(option.getAttribute('aria-disabled')).toBeNull();
     fireEvent.click(option);
     expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(screen.getByRole('status').textContent).toContain(
+    expect(statusText()).toContain(
       'The pane renderer is currently unavailable.',
     );
     expect(navigateMock).not.toHaveBeenCalled();
@@ -1517,7 +1524,7 @@ describe('CommandPalette', () => {
     expect(option.getAttribute('aria-disabled')).toBe('true');
     expect(option.textContent).toContain('Layout needed');
     fireEvent.click(option);
-    expect(screen.getByRole('status').textContent).toContain(
+    expect(statusText()).toContain(
       'Open this Project layout before using this pane.',
     );
     expect(navigateMock).not.toHaveBeenCalled();
@@ -1536,9 +1543,7 @@ describe('CommandPalette', () => {
     expect(option.getAttribute('aria-disabled')).toBe('true');
     expect(option.textContent).toContain('Available in the desktop app.');
     fireEvent.click(option);
-    expect(screen.getByRole('status').textContent).toContain(
-      'Available in the desktop app.',
-    );
+    expect(statusText()).toContain('Available in the desktop app.');
     expect(navigateMock).not.toHaveBeenCalled();
   });
 
