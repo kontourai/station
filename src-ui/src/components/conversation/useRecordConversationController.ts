@@ -26,6 +26,7 @@ export function useRecordConversationController({
   onSent,
   onChanged,
   writable,
+  outboxEnabled: enabled,
 }: {
   session: OrchestrationSessionSummary;
   input: string;
@@ -33,6 +34,7 @@ export function useRecordConversationController({
   onSent?: (submitted: string) => void;
   onChanged?: () => void;
   writable: boolean;
+  outboxEnabled: boolean;
 }) {
   const target = useConversationConnection();
   const transport = createRecordConversationTransport(target);
@@ -77,7 +79,6 @@ export function useRecordConversationController({
   ) =>
     identity(row.station) === identity(station) &&
     (row.conversationId ?? row.sessionId) === conversationId;
-  const enabled = !target.record?.readOnly;
   const outbox = useQuery({
     queryKey,
     enabled,
@@ -115,7 +116,7 @@ export function useRecordConversationController({
       release();
     };
   }, [queryClient, enabled, queryKey]);
-  const rows = outbox.data ?? [];
+  const rows = enabled ? (outbox.data ?? []) : [];
   const current = () => {
     if (
       target.requestScope?.isCurrent?.() === false ||

@@ -3,10 +3,11 @@
  *
  * archive#55: the STREAMING row renders reasoning through the shared
  * `ReasoningSection`, wired by `ChatMessageList`'s `renderReasoning`: it honours
- * the reader's show-reasoning setting, and the disclosure stays open while no
- * answer text has arrived and collapses once it has. The settled row's half
- * of the same contract is `ReasoningDisclosure.test.tsx`'s `MessageContent`
- * cases.
+ * the reader's show-reasoning setting, and the step opens only when the reader
+ * opens it: while it is the latest thing the turn produced it reads Thinking
+ * with its headline under it, and the headline folds once the answer starts.
+ * The settled row's half of the same contract is
+ * `ReasoningDisclosure.test.tsx`'s `MessageContent` cases.
  */
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
@@ -119,22 +120,28 @@ const answerPart = {
 } as ChatContentPart;
 
 describe('the streaming row renders reasoning through ReasoningSection', () => {
-  test('reasoning with no answer yet is an open disclosure', () => {
-    renderStreamingRow({ parts: [reasoningPart], showReasoning: true });
+  test.each([false, true])(
+    'a step being thought is a closed Thinking row with its headline under it (phone: %s)',
+    (isMobile) => {
+      viewport.isMobile = isMobile;
+      renderStreamingRow({ parts: [reasoningPart], showReasoning: true });
 
-    const summary = screen.getByRole('button', {
-      name: 'Reasoning · 9 words',
-    });
-    expect(summary.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByText(REASONING)).toBeTruthy();
-  });
+      const summary = screen.getByRole('button', {
+        name: 'Thinking · 9 words',
+      });
+      expect(summary.getAttribute('aria-expanded')).toBe('false');
+      expect(document.querySelector('.reasoning-section__body')).toBeNull();
+      expect(
+        document.querySelector('.live-thought[data-open="true"]')?.textContent,
+      ).toBe(REASONING);
+    },
+  );
 
-  test('once answer text streams in, the disclosure collapses', async () => {
+  test('once answer text streams in, the thought folds and the row leads with the headline', async () => {
     renderStreamingRow({ parts: [reasoningPart], showReasoning: true });
-    const summary = screen.getByRole('button', {
-      name: 'Reasoning · 9 words',
-    });
-    expect(summary.getAttribute('aria-expanded')).toBe('true');
+    expect(
+      screen.getByRole('button', { name: 'Thinking · 9 words' }),
+    ).toBeTruthy();
 
     // The same mounted row: the answer arrives on the stream after reasoning.
     // The live tail text reaches the row on the stream's throttled flush.
@@ -149,16 +156,9 @@ describe('the streaming row renders reasoning through ReasoningSection', () => {
     });
     expect(closed.getAttribute('aria-expanded')).toBe('false');
     expect(document.querySelector('.reasoning-section__body')).toBeNull();
-  });
-
-  test('on a phone reasoning stays collapsed until opened', () => {
-    viewport.isMobile = true;
-    renderStreamingRow({ parts: [reasoningPart], showReasoning: true });
-    const summary = screen.getByRole('button', {
-      name: `Reasoning: ${REASONING} · 9 words`,
-    });
-    expect(summary.getAttribute('aria-expanded')).toBe('false');
-    expect(document.querySelector('.reasoning-section__body')).toBeNull();
+    expect(
+      document.querySelector('.live-thought')?.getAttribute('data-open'),
+    ).toBe('false');
   });
 
   test('the show-reasoning setting off hides it', () => {
@@ -190,7 +190,7 @@ describe('the streaming row renders reasoning through ReasoningSection', () => {
     });
     await waitFor(() =>
       expect(
-        document.querySelector('.tool-call-batch__thought')?.textContent,
+        document.querySelector('.live-thought[data-open="true"]')?.textContent,
       ).toBe('Checking the output.'),
     );
   });
@@ -218,7 +218,7 @@ describe('the streaming row renders reasoning through ReasoningSection', () => {
     });
     await waitFor(() =>
       expect(
-        [...document.querySelectorAll('.tool-call-batch__thought')].map(
+        [...document.querySelectorAll('.live-thought')].map(
           (caption) => caption.textContent,
         ),
       ).toEqual(['Now checking the fix.']),
@@ -246,6 +246,6 @@ describe('the streaming row renders reasoning through ReasoningSection', () => {
       expect(screen.getByText('Here is the answer.')).toBeTruthy(),
     );
     expect(document.querySelector('.tool-call-batch__summary')).not.toBeNull();
-    expect(document.querySelector('.tool-call-batch__thought')).toBeNull();
+    expect(document.querySelector('.live-thought')).toBeNull();
   });
 });
