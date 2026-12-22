@@ -23,6 +23,9 @@ including on phones. Tapping the text or pressing Tab or Right Arrow in
 the empty field puts it in the focused draft. The usual send arrow sends
 the visible prompt in one tap. Esc or the close button dismisses it for
 that turn. Suggestions yield to typed text, attachments and quoted context.
+A suggestion must read as the person's own message. When a reply's next step is
+in the assistant's voice ("I can add a test"), show the engine's prediction
+instead, or nothing.
 
 ## Agent & model in the composer toolbar
 
