@@ -261,8 +261,13 @@ export async function openChatRegion(page: Page): Promise<void> {
       .catch(() => undefined);
     const centre = page.locator('#chat-workspace-pane');
     if ((await centre.count()) > 0) {
+      // The workbench's Chat page holds the centre when Chat workspace is
+      // off; with the preview on, the centre stands alone and has no pages.
       const chatPage = page.locator('.coding-workbench__page--chat');
-      if ((await chatPage.getAttribute('data-active')) !== 'true') {
+      if (
+        (await chatPage.count()) > 0 &&
+        (await chatPage.getAttribute('data-active')) !== 'true'
+      ) {
         // On a drill-in: the conversation is one step back.
         await page
           .getByRole('navigation', { name: 'Coding navigation' })
