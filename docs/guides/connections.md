@@ -3231,7 +3231,7 @@ so browser timer overflow cannot close a valid link early.
 ## Make this host discoverable on the LAN
 
 On the Windows and macOS desktop apps, browsing is separately gated by the
-**Desktop Nearby discovery** setting (`desktopNearbyDiscovery`, in **Settings →
+**Desktop nearby discovery** setting (`desktopNearbyDiscovery`, in **Settings →
 Host options**) on the currently selected, already-authorized Station. It
 defaults to off; it replaced the `desktop-nearby` Feature Preview on December
 21, 2026, and a Station that had that preview on starts with it on. The native

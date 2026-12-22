@@ -427,7 +427,7 @@
     },
     {
       "id": "desktop-nearby-discovery",
-      "label": "Desktop Nearby discovery",
+      "label": "Desktop nearby discovery",
       "help": "A connected Windows or macOS desktop app can look for Stations on your local network when you connect a Station.",
       "scope": "station",
       "section": "host-runtime",
@@ -900,7 +900,7 @@
     },
     {
       "id": "durable-station-agent",
-      "label": "Crash-durable Station Agent",
+      "label": "Resume agent turns after a crash",
       "help": "Station Agent text turns keep running after a disconnect and resume their recorded steps after a restart.",
       "scope": "station",
       "section": "agent-runs",
@@ -928,7 +928,7 @@
     {
       "id": "plugin-tool-gateway",
       "label": "Plugin tools for external engines",
-      "help": "Codex, OpenCode, Claude and compatible ACP engines can call an installed Agent’s approved plugin tools.",
+      "help": "Codex, OpenCode, Claude and other compatible engines can call an installed Agent’s approved plugin tools.",
       "scope": "station",
       "section": "agent-runs",
       "route": "/settings?view=agent-runs&highlight=plugin-tool-gateway",

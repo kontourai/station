@@ -568,7 +568,7 @@ export function createFeaturePreviewRoutes(
     try {
       enabled = (await desktopNearbyDiscovery?.()) === true;
     } catch (error) {
-      logger.warn('Failed to read the Desktop Nearby discovery setting', {
+      logger.warn('Failed to read the Desktop nearby discovery setting', {
         error,
       });
     }
@@ -579,7 +579,7 @@ export function createFeaturePreviewRoutes(
             success: false,
             code: 'desktop_nearby_off',
             error:
-              'Turn on Desktop Nearby discovery in Settings → Host options on this Station.',
+              'Turn on Desktop nearby discovery in Settings → Host options on this Station.',
           },
           404,
         );

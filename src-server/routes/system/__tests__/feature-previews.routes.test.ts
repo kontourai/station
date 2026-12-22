@@ -70,7 +70,7 @@ describe('feature preview routes', () => {
       success: false,
       code: 'desktop_nearby_off',
       error:
-        'Turn on Desktop Nearby discovery in Settings → Host options on this Station.',
+        'Turn on Desktop nearby discovery in Settings → Host options on this Station.',
     };
     // Default off: a new install never admits browsing.
     const unset = await admission();

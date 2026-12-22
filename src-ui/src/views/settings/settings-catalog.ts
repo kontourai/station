@@ -691,7 +691,7 @@ const SETTINGS_CATALOG_SOURCE = [
   },
   {
     id: 'desktop-nearby-discovery',
-    title: 'Desktop Nearby discovery',
+    title: 'Desktop nearby discovery',
     section: 'host-runtime',
     keywords: ['nearby local network bonjour mdns find stations desktop'],
     configKeys: ['desktopNearbyDiscovery'],
@@ -1105,7 +1105,7 @@ const SETTINGS_CATALOG_SOURCE = [
   },
   {
     id: 'durable-station-agent',
-    title: 'Crash-durable Station Agent',
+    title: 'Resume agent turns after a crash',
     section: 'agent-runs',
     keywords: ['durable', 'restart', 'resume', 'journal', 'disconnect'],
     configKeys: ['durableStationAgent'],

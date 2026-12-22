@@ -378,7 +378,7 @@ async function main() {
       'Direct IPC must not bypass the default-off preview',
     );
     // The dialog asked the selected Station when it opened; with the
-    // Desktop Nearby discovery setting off it offers no Nearby entry point.
+    // Desktop nearby discovery setting off it offers no Nearby entry point.
     await driver.waitUntil(
       async () => (await buttonLabels(driver)).includes('Station address'),
       { timeout: 30_000, timeoutMsg: 'Connect a Station did not open' },

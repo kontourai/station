@@ -300,7 +300,7 @@ clients do not browse the local network. Choose **Enter Station address** to
 type an address when discovery is unavailable or finds nothing.
 
 The Windows and macOS desktop apps can also **Find nearby Stations** when the
-selected Station has **Desktop Nearby discovery** turned on under
+selected Station has **Desktop nearby discovery** turned on under
 **Settings → Host options**. It is off by default; without it,
 the desktop app does not show the option and keeps QR and address entry. After
 turning it on, reopen the Stations dialog. On macOS, allow Station when the

@@ -601,7 +601,7 @@ export const APP_SETTINGS_REGISTRY = [
     key: 'durableStationAgent',
     scope: 'station',
     descriptor: { kind: 'boolean' },
-    label: 'Crash-durable Station Agent',
+    label: 'Resume agent turns after a crash',
     help: 'Station Agent text turns keep running after a disconnect and resume their recorded steps after a restart.',
     // Read when a Station Agent turn starts and at restart recovery
     // (runtime-initialize.ts `durableAgentPreview`).
@@ -683,11 +683,11 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'station',
     descriptor: { kind: 'boolean' },
     label: 'Plugin tools for external engines',
-    help: 'Codex, OpenCode, Claude and compatible ACP engines can call an installed Agent’s approved plugin tools.',
+    help: 'Codex, OpenCode, Claude and other compatible engines can call an installed Agent’s approved plugin tools.',
     // Read at each gateway resolution and call (station-runtime.ts
     // `pluginGatewayEnabled`).
     description:
-      'Let an installed Agent use its plugin’s tools approved for unattended use from Codex, OpenCode, Claude and compatible ACP engines. Off by default: tools can run plugin code or contact outside services. A change applies to new Sessions; turning it off blocks further calls.',
+      'Let an installed Agent use its plugin’s tools approved for unattended use from Codex, OpenCode, Claude and other compatible engines. Off by default: tools can run plugin code or contact outside services. A change applies to new Sessions; turning it off blocks further calls.',
     defaultValue: false,
   }),
   defineSetting({
@@ -780,7 +780,7 @@ export const APP_SETTINGS_REGISTRY = [
     key: 'desktopNearbyDiscovery',
     scope: 'station',
     descriptor: { kind: 'boolean' },
-    label: 'Desktop Nearby discovery',
+    label: 'Desktop nearby discovery',
     help: 'A connected Windows or macOS desktop app can look for Stations on your local network when you connect a Station.',
     // Read on every `/api/feature-previews/desktop-nearby/admission` request
     // (feature-previews.ts); the desktop app asks when its Stations dialog

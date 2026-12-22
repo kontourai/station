@@ -60,7 +60,7 @@ preview" outcomes are superseded.
 | `coordinator-session` | Coordinator chat | Projects | Setting `coordinatorChat`, off by default. A saved "on" carries over. |
 | `copilot-sdk-engine` | GitHub Copilot through the Copilot SDK | Engines | Graduated. |
 | `delegation-grants` | Delegation grants | Engines | Graduated. |
-| `desktop-nearby` | Desktop Nearby discovery | Chat | Setting `desktopNearbyDiscovery`, off by default. A saved "on" carries over. |
+| `desktop-nearby` | Desktop nearby discovery | Chat | Setting `desktopNearbyDiscovery`, off by default. A saved "on" carries over. |
 | `device-access-chat-approval` | Device access requests in chat | Chat | Graduated. |
 | `device-developer-loop` | Device developer loop | Chat | Graduated. |
 | `device-lab` | Device lab | Chat | Graduated. |

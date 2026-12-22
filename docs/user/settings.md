@@ -730,7 +730,7 @@ other setting off until you turn it on.
   memories, review and search stay. A Station that had the Private memory
   preview off starts with this off.
 
-- **Crash-durable Station Agent** (**Settings → General → Agent runs**):
+- **Resume agent turns after a crash** (**Settings → General → Agent runs**):
   Station Agent text turns keep running after a client disconnects and resume
   recorded model and tool steps after a restart. Every step is written to
   private storage, which can add substantial latency. A model request that may
@@ -778,7 +778,7 @@ other setting off until you turn it on.
   sign in. See [member passkeys](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#member-passkeys-feature-preview).
 - **Plugin tools for external engines** (**Settings → General → Agent
   runs**): an installed Agent can use its plugin's tools approved for
-  unattended use from Codex, OpenCode, Claude and compatible ACP engines.
+  unattended use from Codex, OpenCode, Claude and other compatible engines.
   Tools can run plugin code or contact outside services. Only the Station
   Owner in person can change it. See [Plugins](https://github.com/kontourai/station/blob/main/docs/guides/plugins.md).
 - **Daily database size samples** (**Settings → Advanced → Host options**):
@@ -1422,7 +1422,7 @@ explains what you can do with the devices once a host is ready.
 In **Connect a Station**, choose **Nearby Stations** when discovery is available.
 On the Windows and macOS desktop apps, discovery also needs **Desktop Nearby
 discovery** in **Settings → Host options** on the selected Station. It starts
-off; a Station that had the **Desktop Nearby discovery** Feature Preview on
+off; a Station that had the **Desktop nearby discovery** Feature Preview on
 before December 21, 2026 starts with it on.
 While it is on, the app looks on the local network for at most five seconds
 each time its Stations dialog or Connect a Station opens. On macOS, the first

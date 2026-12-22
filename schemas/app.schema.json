@@ -459,7 +459,7 @@
     "pluginToolGateway": {
       "type": "boolean",
       "default": false,
-      "description": "Codex, OpenCode, Claude and compatible ACP engines can call an installed Agent's plugin tools approved for unattended use. Default off. Replaced the plugin-tool-gateway Feature Preview."
+      "description": "Codex, OpenCode, Claude and other compatible engines can call an installed Agent's plugin tools approved for unattended use. Default off. Replaced the plugin-tool-gateway Feature Preview."
     },
     "storageSizeSamples": {
       "type": "boolean",
