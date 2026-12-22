@@ -1,0 +1,297 @@
+{
+  "revision": "2bd529233b994ceb5e7109f372082ac3f38482da",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Changed one row to say the Chats page and dock list side chats, not the sidebar. Checked against WorkspaceChatRows.tsx and ChatDockInboxPanel.tsx.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Says the Chats row outlasts its preview, that ProjectSidebar opens the dock then, and that chat-list-request.ts asks a phone dock for its list. Checked against those files.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/App.tsx","src-ui/src/app-shell/__tests__/destination-registry.test.ts","src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Describes where Home puts snoozed and done chats and what Continue takes next, and no longer describes chats in the sidebar. Checked against useHomeWorkLanes.ts, useWorkDone.ts and HomeSurface.tsx, and performed in the browser.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/views/home/HomeSurface.tsx","src-ui/src/views/home/__tests__/HomeSurface.test.tsx","src-ui/src/views/home/work-status.ts","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/design/first-release-navigation.md","note":"Lists New chat, Home, Chats and Automations above Projects and says what Chats opens with the preview on, off and with a side dock. Checked against ProjectSidebar.tsx and the browser spec.","inputs":["docs/design/first-release-navigation.md"]},
+
+    {"path":"docs/design/first-release-projects.md","note":"Says the sidebar lists no chats and that Chats lives at its page. Checked against ProjectSidebarRow.tsx.","inputs":["docs/design/first-release-projects.md"]},
+
+    {"path":"docs/design/first-release.md","note":"The quiet sidebar's list includes Chats. The rest of the page does not describe the sidebar's rows.","inputs":["docs/design/first-release.md","docs/design/first-release-navigation.md","docs/design/first-release-projects.md"]},
+
+    {"path":"docs/decisions/first-release-ui.md","note":"This record predates the Chats row. Its decisions still hold, and the navigation design it links to describes the row.","inputs":["docs/decisions/first-release-ui.md","docs/design/first-release.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"The cited orchestration page changed only where side chats are listed. Nothing about stored event content changed.","inputs":["docs/design/event-content-spill.md","docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Says the sidebar places Chats and Automations above Projects. Checked against ProjectSidebarNav.tsx.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/project-sidebar/QuietSidebar.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Says Chats is always in the sidebar and opens the dock's list with the preview off. Dock placement is unchanged: a side dock opens where it is.","inputs":["docs/design/placement.md","src-ui/src/App.tsx","src-ui/src/app-shell/destination-registry.ts","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Lists Home, Chats and Automations as the places above Projects and says the registry can keep a row past its preview. Checked against destination-registry.ts.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/__tests__/ProjectSidebar.test.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Adds home-dashboard to the Home row with what it inspects. Checked against the spec's cases and the manifest.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/e2e-manifest.mjs","tests/helpers/task-first-home.ts"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"The linked navigation and Projects designs now include the Chats row. The plan's slices and order are unchanged.","inputs":["docs/plans/first-release-ui.md","docs/design/first-release-navigation.md","docs/design/first-release-projects.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The shipped bundle was regenerated for the edited pages and validates. The tools this page describes are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Added Read Home At A Glance, where done and snoozed chats go on Home, and what the Chats row opens. Each was performed on a production build at desktop and phone width.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDockInboxPanel.tsx","src-ui/src/components/chat-dock/InboxScopeFilter.tsx","src-ui/src/components/home/HomeActionSection.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/components/home/HomeWorkRow.tsx","src-ui/src/views/home/HomeSurface.tsx","src-ui/src/views/home/useHomeViewModel.ts","src-ui/src/views/home/work-status.ts","src-ui/src/index.css","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/motion.md","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Only the row heights of Home's loading placeholder (.home-route-skeleton__start) changed, to match the shorter start area. No page or capture that cites this stylesheet describes or shows that placeholder, and no token, control or other rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The dock no longer hands a chat list to the sidebar, and a phone dock now answers the sidebar's Chats row by running its own Chats control. Dock placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"The dock no longer hands a chat list to the sidebar, and a phone dock now answers the sidebar's Chats row by running its own Chats control. Dock placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"The dock no longer hands a chat list to the sidebar, and a phone dock now answers the sidebar's Chats row by running its own Chats control. Dock placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The dock no longer hands a chat list to the sidebar, and a phone dock now answers the sidebar's Chats row by running its own Chats control. Dock placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"The dock no longer hands a chat list to the sidebar, and a phone dock now answers the sidebar's Chats row by running its own Chats control. Dock placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"The dock no longer hands a chat list to the sidebar, and a phone dock now answers the sidebar's Chats row by running its own Chats control. Dock placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The dock no longer hands a chat list to the sidebar, and a phone dock now answers the sidebar's Chats row by running its own Chats control. Dock placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"The dock no longer hands a chat list to the sidebar, and a phone dock now answers the sidebar's Chats row by running its own Chats control. Dock placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"The dock no longer hands a chat list to the sidebar, and a phone dock now answers the sidebar's Chats row by running its own Chats control. Dock placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The dock no longer hands a chat list to the sidebar, and a phone dock now answers the sidebar's Chats row by running its own Chats control. Dock placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The dock no longer hands a chat list to the sidebar, and a phone dock now answers the sidebar's Chats row by running its own Chats control. Dock placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"The dock no longer hands a chat list to the sidebar, and a phone dock now answers the sidebar's Chats row by running its own Chats control. Dock placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Automations gained a sidebar order and Chats keeps its row with the Chat workspace preview off (withoutPreview). Registered places, routes, preview gates and names are unchanged. Pages that list the sidebar's rows were updated.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Automations gained a sidebar order and Chats keeps its row with the Chat workspace preview off (withoutPreview). Registered places, routes, preview gates and names are unchanged. Pages that list the sidebar's rows were updated.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/pane-or-shell.md","note":"Automations gained a sidebar order and Chats keeps its row with the Chat workspace preview off (withoutPreview). Registered places, routes, preview gates and names are unchanged. Pages that list the sidebar's rows were updated.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Automations gained a sidebar order and Chats keeps its row with the Chat workspace preview off (withoutPreview). Registered places, routes, preview gates and names are unchanged. Pages that list the sidebar's rows were updated.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/glossary.md","note":"Automations gained a sidebar order and Chats keeps its row with the Chat workspace preview off (withoutPreview). Registered places, routes, preview gates and names are unchanged. Pages that list the sidebar's rows were updated.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Automations gained a sidebar order and Chats keeps its row with the Chat workspace preview off (withoutPreview). Registered places, routes, preview gates and names are unchanged. Pages that list the sidebar's rows were updated.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Automations gained a sidebar order and Chats keeps its row with the Chat workspace preview off (withoutPreview). Registered places, routes, preview gates and names are unchanged. Pages that list the sidebar's rows were updated.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Removed the provider that let the dock draw chats inside the sidebar. Routes, preview gates, notification wiring and boot order are unchanged.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Removed the provider that let the dock draw chats inside the sidebar. Routes, preview gates, notification wiring and boot order are unchanged.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Removed the provider that let the dock draw chats inside the sidebar. Routes, preview gates, notification wiring and boot order are unchanged.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Removed the provider that let the dock draw chats inside the sidebar. Routes, preview gates, notification wiring and boot order are unchanged.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reworded the reason for ChatWorkspaceLists.tsx, which now holds only the chat palette. No surface, owner or failure publisher was added or removed, and the boundary gate passes.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reworded the reason for ChatWorkspaceLists.tsx, which now holds only the chat palette. No surface, owner or failure publisher was added or removed, and the boundary gate passes.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/guides/testing.md","note":"Reworded the reason for ChatWorkspaceLists.tsx, which now holds only the chat palette. No surface, owner or failure publisher was added or removed, and the boundary gate passes.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reworded the reason for ChatWorkspaceLists.tsx, which now holds only the chat palette. No surface, owner or failure publisher was added or removed, and the boundary gate passes.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Added one entry, tests/home-dashboard.spec.ts, to the extended bucket. No existing entry, bucket or smoke contract changed; the coverage matrix lists the new spec.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Added one entry, tests/home-dashboard.spec.ts, to the extended bucket. No existing entry, bucket or smoke contract changed; the coverage matrix lists the new spec.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Added one entry, tests/home-dashboard.spec.ts, to the extended bucket. No existing entry, bucket or smoke contract changed; the coverage matrix lists the new spec.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Added one entry, tests/home-dashboard.spec.ts, to the extended bucket. No existing entry, bucket or smoke contract changed; the coverage matrix lists the new spec.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"Added one entry, tests/home-dashboard.spec.ts, to the extended bucket. No existing entry, bucket or smoke contract changed; the coverage matrix lists the new spec.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The audit now answers two reads Home makes, the usage rollup (nothing ran) and scheduler jobs (none), with typed bodies. Any other unmodelled request still fails the test, as these pages say.","inputs":["tests/helpers/fixture-audit.ts"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"The audit now answers two reads Home makes, the usage rollup (nothing ran) and scheduler jobs (none), with typed bodies. Any other unmodelled request still fails the test, as these pages say.","inputs":["tests/helpers/fixture-audit.ts"]},
+
+    {"path":"tests/AGENTS.md","note":"The audit now answers two reads Home makes, the usage rollup (nothing ran) and scheduler jobs (none), with typed bodies. Any other unmodelled request still fails the test, as these pages say.","inputs":["tests/helpers/fixture-audit.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The Home fixture routes scheduler jobs to the fixture audit. Its sessions, tasks and conversation-open authority are unchanged.","inputs":["tests/helpers/task-first-home.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The Home fixture routes scheduler jobs to the fixture audit. Its sessions, tasks and conversation-open authority are unchanged.","inputs":["tests/helpers/task-first-home.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The sidebar lists places and Projects, not chats. Chats, always shown, opens its page or, with the preview off, the dock at its list, and counts the chats that need the person. Project rows, widths, the rail, Apps and pinned Customize rows are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"The sidebar lists places and Projects, not chats. Chats, always shown, opens its page or, with the preview off, the dock at its list, and counts the chats that need the person. Project rows, widths, the rail, Apps and pinned Customize rows are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"The sidebar lists places and Projects, not chats. Chats, always shown, opens its page or, with the preview off, the dock at its list, and counts the chats that need the person. Project rows, widths, the rail, Apps and pinned Customize rows are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"The sidebar lists places and Projects, not chats. Chats, always shown, opens its page or, with the preview off, the dock at its list, and counts the chats that need the person. Project rows, widths, the rail, Apps and pinned Customize rows are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"The sidebar lists places and Projects, not chats. Chats, always shown, opens its page or, with the preview off, the dock at its list, and counts the chats that need the person. Project rows, widths, the rail, Apps and pinned Customize rows are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"examples/custom-branding/README.md","note":"The sidebar lists places and Projects, not chats. Chats, always shown, opens its page or, with the preview off, the dock at its list, and counts the chats that need the person. Project rows, widths, the rail, Apps and pinned Customize rows are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"A Project row discloses its views only; its chats and Start row are gone. Names, menu, reorder and hold behaviour are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"A Project row discloses its views only; its chats and Start row are gone. Names, menu, reorder and hold behaviour are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Automations moved from this file to the shared place rows, still under Home. New chat, Apps, Customize and Settings rows and the phone drawer are unchanged.","inputs":["src-ui/src/components/project-sidebar/QuietSidebar.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Automations moved from this file to the shared place rows, still under Home. New chat, Apps, Customize and Settings rows and the phone drawer are unchanged.","inputs":["src-ui/src/components/project-sidebar/QuietSidebar.tsx"]},
+
+    {"path":"docs/user/automations.md","note":"The run strip and its legend moved to OutcomeStrip.tsx so Home can draw them too. The Automations list shows the same squares, words and legend.","inputs":["src-ui/src/views/schedule/ScheduleAutomationList.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reworded the ChatWorkspaceLists.tsx row: it is the chat palette, and the desktop list is ChatDockInboxPanel. Coverage state is unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Reworded the ChatWorkspaceLists.tsx row: it is the chat palette, and the desktop list is ChatDockInboxPanel. Coverage state is unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reworded the ChatWorkspaceLists.tsx row: it is the chat palette, and the desktop list is ChatDockInboxPanel. Coverage state is unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reworded the ChatWorkspaceLists.tsx row: it is the chat palette, and the desktop list is ChatDockInboxPanel. Coverage state is unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Moved Home's choice of what Continue may lead with here (canContinue) and left out Tasks that are over. The lanes, ladder and words these pages describe are unchanged; chat-composer.md states the Continue rule.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Moved Home's choice of what Continue may lead with here (canContinue) and left out Tasks that are over. The lanes, ladder and words these pages describe are unchanged; chat-composer.md states the Continue rule.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/glossary.md","note":"Moved Home's choice of what Continue may lead with here (canContinue) and left out Tasks that are over. The lanes, ladder and words these pages describe are unchanged; chat-composer.md states the Continue rule.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Moved Home's choice of what Continue may lead with here (canContinue) and left out Tasks that are over. The lanes, ladder and words these pages describe are unchanged; chat-composer.md states the Continue rule.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Moved Home's choice of what Continue may lead with here (canContinue) and left out Tasks that are over. The lanes, ladder and words these pages describe are unchanged; chat-composer.md states the Continue rule.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Moved Home's choice of what Continue may lead with here (canContinue) and left out Tasks that are over. The lanes, ladder and words these pages describe are unchanged; chat-composer.md states the Continue rule.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Moved Home's choice of what Continue may lead with here (canContinue) and left out Tasks that are over. The lanes, ladder and words these pages describe are unchanged; chat-composer.md states the Continue rule.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Moved Home's choice of what Continue may lead with here (canContinue) and left out Tasks that are over. The lanes, ladder and words these pages describe are unchanged; chat-composer.md states the Continue rule.","inputs":["src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Reads the Continue rule from work-status.ts. The model's reads, order and fields are unchanged.","inputs":["src-ui/src/views/home/useHomeViewModel.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reads the Continue rule from work-status.ts. The model's reads, order and fields are unchanged.","inputs":["src-ui/src/views/home/useHomeViewModel.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Home now counts as painted when an open dock holds the composer, so the rest of the page stops waiting for a form that is not drawn. The form's fields, layout and start behaviour are unchanged, as are the Project start stills.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Home now counts as painted when an open dock holds the composer, so the rest of the page stops waiting for a form that is not drawn. The form's fields, layout and start behaviour are unchanged, as are the Project start stills.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Home now counts as painted when an open dock holds the composer, so the rest of the page stops waiting for a form that is not drawn. The form's fields, layout and start behaviour are unchanged, as are the Project start stills.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Home now counts as painted when an open dock holds the composer, so the rest of the page stops waiting for a form that is not drawn. The form's fields, layout and start behaviour are unchanged, as are the Project start stills.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Continue is told which item to show, so it can pass over done and snoozed work. The action cards are unchanged.","inputs":["src-ui/src/components/home/HomeActionSection.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Home leads with figures and charts when a Station has work, then the rest of the work; with none it is as before. The user page describes the figures, tables, Marked done and Snoozed. Checked in the browser at 390, 768 and 1440.","inputs":["src-ui/src/views/home/HomeSurface.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Home leads with figures and charts when a Station has work, then the rest of the work; with none it is as before. The user page describes the figures, tables, Marked done and Snoozed. Checked in the browser at 390, 768 and 1440.","inputs":["src-ui/src/views/home/HomeSurface.tsx"]}
+  ]
+}
