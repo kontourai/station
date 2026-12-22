@@ -437,43 +437,22 @@ describe('StreamingMessage', () => {
     });
   });
 
-  test.each([false, true])(
-    'a whitespace-only delta keeps reasoning expanded without a tool renderer (with tool: %s)',
-    (withTool) => {
-      // The streaming consumer derives `hasAnswerText` itself and hands it to
-      // the reasoning disclosure. Models routinely emit "\n\n" as the first
-      // delta after a reasoning block: treating that as an answer collapses the
-      // reasoning while the answer area is still visually empty. Asserted on
-      // the value StreamingMessage actually passes down, since MessageContent
-      // (the settled consumer) has its own already-trimmed derivation and
-      // cannot witness this defect.
+  test.each([
+    ['\n\n', true],
+    ['pong', false],
+  ])(
+    'after a step of reasoning, streamed text %j leaves it live: %s',
+    (streamingText, live) => {
+      // StreamingMessage appends the streaming text after the parts, and
+      // the step is live only while nothing visible follows it. Models
+      // routinely emit "\n\n" as the first delta after a reasoning block;
+      // that is not an answer, so the thought stays on screen.
       const seen: boolean[] = [];
-      const renderReasoning = (
-        _content: string,
-        index: number,
-        hasAnswerText: boolean,
-      ) => {
-        seen.push(hasAnswerText);
-        return <span key={index}>reasoning</span>;
-      };
-
       useStreamingContent.mockReturnValue({
-        streamingText: '\n\n',
+        streamingText,
         hasContent: true,
         contentRevision: 1,
-        contentParts: [
-          { type: 'reasoning', content: 'weighing the options' },
-          ...(withTool
-            ? [
-                {
-                  type: 'tool-invocation',
-                  toolCallId: 'quiet-tool',
-                  toolName: 'Read',
-                  state: 'completed',
-                },
-              ]
-            : []),
-        ],
+        contentParts: [{ type: 'reasoning', content: 'weighing the options' }],
       });
 
       render(
@@ -483,39 +462,52 @@ describe('StreamingMessage', () => {
           agentIconStyle={{}}
           fontSize={14}
           showReasoning
-          renderReasoning={renderReasoning}
+          renderReasoning={(_content, index, isLive) => {
+            seen.push(isLive);
+            return <span key={index}>reasoning</span>;
+          }}
         />,
       );
 
-      expect(seen).toContain(false);
-      expect(seen).not.toContain(true);
+      expect(seen.length).toBeGreaterThan(0);
+      expect(new Set(seen)).toEqual(new Set([live]));
     },
   );
 
-  test('a real first token IS an answer (station#55)', () => {
+  test('a step folded among tool calls is never the live one', () => {
     const seen: boolean[] = [];
     useStreamingContent.mockReturnValue({
-      streamingText: 'pong',
+      streamingText: '',
       hasContent: true,
-      contentRevision: 2,
-      contentParts: [{ type: 'reasoning', content: 'weighing the options' }],
+      contentRevision: 1,
+      contentParts: [
+        { type: 'reasoning', content: 'weighing the options' },
+        {
+          type: 'tool-invocation',
+          toolCallId: 'quiet-tool',
+          toolName: 'Read',
+          state: 'completed',
+        },
+      ],
     });
 
     render(
       <StreamingMessage
-        sessionId="session-answer"
+        sessionId="session-batch"
         agentIcon={<div>AI</div>}
         agentIconStyle={{}}
         fontSize={14}
         showReasoning
-        renderReasoning={(_c, index, hasAnswerText) => {
-          seen.push(hasAnswerText);
+        renderReasoning={(_content, index, isLive) => {
+          seen.push(isLive);
           return <span key={index}>reasoning</span>;
         }}
       />,
     );
 
-    expect(seen).toContain(true);
+    // The batch's own thought line is the live surface; its steps are history.
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen).not.toContain(true);
   });
 });
 

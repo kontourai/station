@@ -71,7 +71,6 @@ import {
 } from './station-health';
 import { useStationPeers } from './useStationData';
 
-const NOT_REPORTED = 'Not reported';
 const TELEMETRY_POLL_MS = 15_000;
 const FRESH_FOR_MS = 3 * TELEMETRY_POLL_MS;
 const TELEMETRY = {
@@ -88,14 +87,15 @@ const engines = [
 ] as const;
 
 function engineReadiness(
-  status: SystemStatus | undefined,
+  status: SystemStatus,
   id: (typeof engines)[number]['id'],
 ) {
   if (id === 'station') {
-    const ready = status?.providers?.configuredChatReady;
-    return ready === undefined ? NOT_REPORTED : ready ? 'Ready' : 'Needs setup';
+    const ready = status.providers?.configuredChatReady;
+    if (ready === undefined) return undefined;
+    return ready ? 'Ready' : 'Needs setup';
   }
-  const reported = status?.externalEngines?.filter(
+  const reported = status.externalEngines?.filter(
     (engine) => engine.engineId === id,
   );
   if (reported?.some((engine) => engine.ready)) return 'Ready';
@@ -106,7 +106,7 @@ function engineReadiness(
     reported.every((engine) => engine.reason !== 'cannot_verify')
   )
     return 'Not ready';
-  return NOT_REPORTED;
+  return undefined;
 }
 
 function contributionLabel(manifest: FleetContributionManifest | undefined) {
@@ -120,7 +120,7 @@ function contributionLabel(manifest: FleetContributionManifest | undefined) {
     case 'contributed-unavailable':
       return 'Unavailable';
     default:
-      return NOT_REPORTED;
+      return undefined;
   }
 }
 
@@ -176,57 +176,58 @@ function activeSessions(
   return onHost.filter((session) => session.hasActiveTurn === true).length;
 }
 
-function Load({ label, value }: { label: string; value?: number }) {
+function FleetFacts({ readings }: { readings: Record<string, ReactNode> }) {
+  const rows = Object.entries(readings).filter(
+    ([, value]) => value != null && value !== false,
+  );
+  if (!rows.length) return null;
   return (
-    <div>
-      <dt>{label}</dt>
-      <dd>
-        {value === undefined ? (
-          NOT_REPORTED
-        ) : (
-          <div className="station-fleet__load">
-            <meter min={0} max={100} value={value} aria-label={label} />
-            <span>{value}%</span>
-          </div>
-        )}
-      </dd>
+    <dl className="station-fleet__facts">
+      {rows.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function loadMeter(label: string, value: number | undefined) {
+  if (value === undefined) return null;
+  return (
+    <div className="station-fleet__load">
+      <meter min={0} max={100} value={value} aria-label={label} />
+      <span>{value}%</span>
     </div>
   );
 }
 
-function AvailableStorage({ storage }: Pick<FleetCardProps, 'storage'>) {
-  const valid =
-    storage &&
-    Number.isSafeInteger(storage.totalBytes) &&
-    Number.isSafeInteger(storage.availableBytes) &&
-    storage.totalBytes > 0 &&
-    storage.availableBytes >= 0 &&
-    storage.availableBytes <= storage.totalBytes;
+function availableStorage(storage: FleetCardProps['storage']) {
+  if (
+    !storage ||
+    !Number.isSafeInteger(storage.totalBytes) ||
+    !Number.isSafeInteger(storage.availableBytes) ||
+    storage.totalBytes <= 0 ||
+    storage.availableBytes < 0 ||
+    storage.availableBytes > storage.totalBytes
+  )
+    return null;
+  const available = formatBytes(storage.availableBytes);
   return (
-    <div>
-      <dt>Disk space available</dt>
-      <dd>
-        {valid ? (
-          <>
-            <div className="station-fleet__load">
-              <meter
-                aria-label="Disk space available"
-                min={0}
-                max={storage.totalBytes}
-                value={storage.availableBytes}
-                aria-valuetext={formatBytes(storage.availableBytes)}
-              />
-              <span>{formatBytes(storage.availableBytes)}</span>
-            </div>
-            <small>
-              of {formatBytes(storage.totalBytes)} on the Station drive
-            </small>
-          </>
-        ) : (
-          NOT_REPORTED
-        )}
-      </dd>
-    </div>
+    <>
+      <div className="station-fleet__load">
+        <meter
+          aria-label="Disk space available"
+          min={0}
+          max={storage.totalBytes}
+          value={storage.availableBytes}
+          aria-valuetext={available}
+        />
+        <span>{available}</span>
+      </div>
+      <small>of {formatBytes(storage.totalBytes)} on the Station drive</small>
+    </>
   );
 }
 
@@ -249,8 +250,6 @@ function peerGuidance(peer: PeerCredentialSummary, health: Health) {
 interface FleetCardProps extends FleetHost {
   capacity?: ReactNode;
   local?: boolean;
-  peer?: PeerCredentialSummary;
-  connectionCheck?: ReactNode;
   platform?: string;
   cpu?: number;
   memory?: number;
@@ -290,6 +289,15 @@ function FleetCard({
 }: FleetCardProps) {
   const title = useId();
   const enginesHeading = useId();
+  const engineRows =
+    local && system
+      ? engines.flatMap(({ id, label }) => {
+          const readiness = engineReadiness(system, id);
+          return readiness ? [{ label, readiness }] : [];
+        })
+      : [];
+  const software =
+    health === 'reachable' ? peer?.readiness?.software : undefined;
   const details = useId();
   const [expanded, setExpanded] = useState(false);
   return (
@@ -307,13 +315,7 @@ function FleetCard({
           </span>
         }
         headingId={title}
-        current={
-          local
-            ? system?.build?.shortSha
-            : health === 'reachable'
-              ? peer?.readiness?.software?.version
-              : undefined
-        }
+        current={local ? system?.build?.shortSha : software?.version}
         checkedAt={
           health === 'connected' ? undefined : peer?.readiness?.checkedAt
         }
@@ -325,84 +327,43 @@ function FleetCard({
           name !== 'This Station' && <span>This Station ·</span>}
         <span>{transport}</span>
         {trust && <Tag>{trust}</Tag>}
+        {invokeGranted && <Tag>Permission to use models</Tag>}
       </div>
-      <dl className="station-fleet__facts">
-        {local && (
-          <>
-            <div>
-              <dt>Operating system</dt>
-              <dd>{platform ?? NOT_REPORTED}</dd>
-            </div>
-            <Load label="CPU" value={cpu} />
-            <Load label="Memory" value={memory} />
-            <AvailableStorage storage={storage} />
-          </>
-        )}
-        <div>
-          <dt>Active sessions</dt>
-          <dd>
-            {sessions === undefined ? (
-              NOT_REPORTED
-            ) : (
-              <InlineLink
-                to="/"
-                label={`${sessions} active ${sessions === 1 ? 'session' : 'sessions'}. Open Work`}
-              >
-                {sessions}
-              </InlineLink>
-            )}
-          </dd>
-        </div>
-        {local && (
-          <>
-            <div>
-              <dt>Tasks in progress</dt>
-              <dd>
-                {tasks === undefined ? (
-                  NOT_REPORTED
-                ) : (
-                  <InlineLink
-                    to="/"
-                    label={`${tasks} ${tasks === 1 ? 'task' : 'tasks'} in progress. Open Work`}
-                  >
-                    {tasks}
-                  </InlineLink>
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt>Scheduled runs</dt>
-              <dd>
-                {scheduledRuns === undefined ? (
-                  NOT_REPORTED
-                ) : (
-                  <InlineLink
-                    to="/automations"
-                    label={`${scheduledRuns} scheduled ${scheduledRuns === 1 ? 'automation' : 'automations'} running. Open Automations`}
-                  >
-                    {scheduledRuns}
-                  </InlineLink>
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt>Live browser sessions</dt>
-              <dd>{browser ?? NOT_REPORTED}</dd>
-            </div>
-            <div>
-              <dt>Booted mobile devices</dt>
-              <dd>{devices ?? NOT_REPORTED}</dd>
-            </div>
-          </>
-        )}
-        <div>
-          <dt>Model sharing</dt>
-          <dd>
-            {contribution ?? NOT_REPORTED}
-            {invokeGranted && <small>Permission to use models</small>}
-          </dd>
-        </div>
-      </dl>
+      <FleetFacts
+        readings={{
+          'Operating system': platform,
+          CPU: loadMeter('CPU', cpu),
+          Memory: loadMeter('Memory', memory),
+          'Disk space available': availableStorage(storage),
+          'Active sessions': sessions !== undefined && (
+            <InlineLink
+              to="/"
+              label={`${sessions} active ${sessions === 1 ? 'session' : 'sessions'}. Open Work`}
+            >
+              {sessions}
+            </InlineLink>
+          ),
+          'Tasks in progress': tasks !== undefined && (
+            <InlineLink
+              to="/"
+              label={`${tasks} ${tasks === 1 ? 'task' : 'tasks'} in progress. Open Work`}
+            >
+              {tasks}
+            </InlineLink>
+          ),
+          'Scheduled runs': scheduledRuns !== undefined && (
+            <InlineLink
+              to="/automations"
+              label={`${scheduledRuns} scheduled ${scheduledRuns === 1 ? 'automation' : 'automations'} running. Open Automations`}
+            >
+              {scheduledRuns}
+            </InlineLink>
+          ),
+          'Live browser sessions': browser,
+          'Mobile devices': devices,
+          'Model sharing': contribution,
+        }}
+      />
       {peer && (
         <div className="station-section__setup">
           <DisclosureToggle
@@ -415,25 +376,15 @@ function FleetCard({
           {expanded && (
             <div id={details}>
               <p>{peer.apiBase}</p>
-              {health === 'reachable' && peer.readiness?.software && (
-                <dl className="station-fleet__facts">
-                  <div>
-                    <dt>Project tasks</dt>
-                    <dd>
-                      {peer.readiness.software.portableExecutionOffers
-                        ? 'Supported'
-                        : NOT_REPORTED}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Duplicate protection</dt>
-                    <dd>
-                      {peer.readiness.software.delegationAttemptClaims
-                        ? 'Supported'
-                        : NOT_REPORTED}
-                    </dd>
-                  </div>
-                </dl>
+              {software && (
+                <FleetFacts
+                  readings={{
+                    'Project tasks':
+                      software.portableExecutionOffers && 'Supported',
+                    'Duplicate protection':
+                      software.delegationAttemptClaims && 'Supported',
+                  }}
+                />
               )}
               <p>{peerGuidance(peer, health)}</p>
               {connectionCheck}
@@ -442,17 +393,17 @@ function FleetCard({
         </div>
       )}
       {capacity}
-      {local && (
+      {engineRows.length > 0 && (
         <div className="station-fleet__engine-section">
           <h4 id={enginesHeading}>Engines</h4>
           <dl
             className="station-fleet__engines"
             aria-labelledby={enginesHeading}
           >
-            {engines.map(({ id, label }) => (
-              <div key={id}>
+            {engineRows.map(({ label, readiness }) => (
+              <div key={label}>
                 <dt>{label}</dt>
-                <dd>{engineReadiness(system, id)}</dd>
+                <dd>{readiness}</dd>
               </div>
             ))}
           </dl>
@@ -679,16 +630,15 @@ function ThisStationCard({ identity }: { identity: FleetHost }) {
               <BootedDevices devices={booted} scope={scope} />
             ) : inventory?.state === 'ready' ? (
               'None booted'
-            ) : (
-              NOT_REPORTED
-            )}
+            ) : null}
             <Button
               variant="ghost"
               tone="link"
+              aria-label="Refresh mobile devices"
               disabled={mobile.isFetching}
               onClick={() => void mobile.refetch()}
             >
-              Refresh mobile devices
+              Refresh
             </Button>
           </>
         ) : undefined
@@ -763,6 +713,7 @@ export default function StationFleet() {
         : connectionRouteKind(endpoint ?? { url: apiBase, kind: 'manual' });
   const local = {
     cardId: `${prefix}-local`,
+    environmentId: observation?.environmentId,
     name: useThisStationName() ?? 'This Station',
     health,
     transport: CONNECTION_ROUTE_LABELS[transport],
@@ -777,7 +728,7 @@ export default function StationFleet() {
     // A saved loopback address can forward to another machine.
     const route = peer
       ? connectionRouteKind({ url: peer.apiBase, kind: 'manual' })
-      : undefined;
+      : 'ssh';
     const scopes = peer?.scope.split(/\s+/) ?? [];
     const directHealth = peerHealth(peer?.readiness, now, peers.dataUpdatedAt);
     const tunnelHealth = tunnel
@@ -797,6 +748,7 @@ export default function StationFleet() {
         : undefined;
 
     return {
+      environmentId: id,
       cardId: `${prefix}-peer-${encodeURIComponent(id)}`,
       name: tunnel?.profile.name ?? (peer ? peerStationLabel(peer) : id),
       health: hostHealth,
@@ -808,24 +760,20 @@ export default function StationFleet() {
         ? 'SSH'
         : route === 'local'
           ? 'Local address'
-          : route
-            ? CONNECTION_ROUTE_LABELS[route]
-            : NOT_REPORTED,
+          : CONNECTION_ROUTE_LABELS[route],
       trust: peer && !useTunnel ? peerTaskAccess(peer) : undefined,
       sessions: activeSessions(liveSessions),
       invokeGranted:
         !useTunnel && scopes.includes(PAIRING_SCOPE_INFERENCE_INVOKE),
     };
   });
+  const enrollment =
+    canRead && peers.isSuccess && health === 'connected'
+      ? canEnroll
+      : undefined;
   return (
     <section className="station-section" aria-label="Execution hosts">
-      <StationPeerSetup
-        canEnroll={
-          canRead && peers.isSuccess && health === 'connected'
-            ? canEnroll
-            : undefined
-        }
-      />
+      <StationPeerSetup canEnroll={enrollment} />
       {(!canRead || peersForbidden) && (
         <p>This sign-in can’t list saved task connections.</p>
       )}
@@ -845,7 +793,13 @@ export default function StationFleet() {
           }
         />
       )}
-      <FleetMap local={local} hosts={hosts} now={now} />
+      <FleetMap
+        local={local}
+        hosts={hosts}
+        now={now}
+        canEnroll={enrollment === true}
+        peers={canRead && peers.isSuccess ? peers.data : undefined}
+      />
       <div className="station-fleet__grid">
         <ThisStationCard identity={local} />
         {hosts.length > 0 && (

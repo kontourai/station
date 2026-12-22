@@ -114,7 +114,7 @@ const fixture = `
     const noop = () => {};
     return <>
       <div className="chat-messages" id="message-row">
-        <ReasoningSection content="Weighing the options" fontSize={14} show hasAnswerText={false} />
+        <ReasoningSection content="Weighing the options" fontSize={14} show />
       </div>
       <div id="buttons"><Button>Save</Button> <Button size="sm">Cancel</Button></div>
       <div className="chat-dock__body" style={{height:300,display:'flex',flexDirection:'column'}}>

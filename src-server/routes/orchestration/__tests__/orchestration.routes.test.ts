@@ -4430,6 +4430,75 @@ describe('Orchestration Routes', () => {
     );
   });
 
+  test('an abandoned inventory read closes with 499 and a reconnect reads through a new worker', async () => {
+    const directory = makeTempDir('inventory-abort-');
+    const eventStore = new EventStore(join(directory, 'orchestration.sqlite'));
+    const eventBus = new EventBus();
+    const service = new OrchestrationService({
+      adapterRegistry: createGateTestRegistry(new GateTestAdapter()),
+      eventBus,
+      eventStore,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    const app = createOrchestrationRoutes(service, {
+      eventBus,
+      logger: { debug: vi.fn() },
+      getUserId: () => ROUTE_TEST_USER_ID,
+    });
+    const controller = new AbortController();
+    const read = SessionInventoryReader.prototype.read;
+    const reads = vi
+      .spyOn(SessionInventoryReader.prototype, 'read')
+      .mockImplementationOnce(function (this: SessionInventoryReader, signal) {
+        const pending = read.call(this, signal);
+        controller.abort({ disconnect: true });
+        return pending;
+      });
+    try {
+      const closed = await app.request('/sessions/read-model', {
+        signal: controller.signal,
+      });
+      expect(closed.status).toBe(499);
+      expect(await closed.text()).toBe('');
+      expect(reads).toHaveBeenCalledTimes(1);
+      const fresh = await app.request('/sessions/read-model');
+      expect(fresh.status).toBe(200);
+      expect(await readJson(fresh)).toEqual({ success: true, data: [] });
+      expect(reads.mock.calls.length).toBeGreaterThan(1);
+    } finally {
+      reads.mockRestore();
+      eventStore.close();
+    }
+  });
+
+  test('a store error racing an abandoned inventory read still reaches error handling', async () => {
+    const controller = new AbortController();
+    const failure = new Error('inventory unavailable');
+    const app = createOrchestrationRoutes(
+      {
+        listSessionReadModel: async () => {
+          controller.abort(new Error(failure.message));
+          throw failure;
+        },
+      } as never,
+      {
+        eventBus: new EventBus(),
+        logger: { debug: vi.fn() },
+        getUserId: () => ROUTE_TEST_USER_ID,
+      },
+    );
+    const onError = vi.fn((error: Error) => {
+      expect(error).toBe(failure);
+      return new Response(null, { status: 500 });
+    });
+    app.onError(onError);
+    const response = await app.request('/sessions/read-model', {
+      signal: controller.signal,
+    });
+    expect(response.status).toBe(500);
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
   test('GET /sessions/read-model starts peer delegation reconciliation under the caller principal (#847)', async () => {
     const refreshDelegatedTaskActivity = vi.fn().mockResolvedValue(undefined);
     const service = {
@@ -5420,9 +5489,8 @@ describe('Orchestration Routes', () => {
       error: 'A current restore preview and explicit confirmation are required',
     });
 
-    const ok = await app.request(
-      '/sessions/thread-cp/checkpoints/turn-1/restore',
-      {
+    const confirm = () =>
+      app.request('/sessions/thread-cp/checkpoints/turn-1/restore', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
@@ -5430,8 +5498,8 @@ describe('Orchestration Routes', () => {
           previewId: '11111111-1111-4111-8111-111111111111',
           expectedCurrentTreeSha: 'a'.repeat(40),
         }),
-      },
-    );
+      });
+    const ok = await confirm();
     expect(ok.status).toBe(200);
     expect(restore).toHaveBeenCalledWith({
       threadId: 'thread-cp',
@@ -5448,6 +5516,20 @@ describe('Orchestration Routes', () => {
       success: true,
       data: [{ id: 'restore-1', threadId: 'thread-cp' }],
     });
+    for (const [message, reason] of [
+      ['workspace_has_active_turn', 'workspace_has_active_turn'],
+      ['private filesystem details', 'restore_failed'],
+    ] as const) {
+      restore.mockRejectedValueOnce(new Error(message));
+      const refused = await confirm();
+      expect(refused.status).toBe(409);
+      expect(await readJson(refused)).toEqual({
+        success: false,
+        error: 'Workspace checkpoint restore failed',
+        reason,
+      });
+    }
+    restore.mockClear();
     service.canUserMutateSession.mockReturnValue(false);
     const denied = await app.request(
       '/sessions/thread-other/checkpoints/turn-1/restore',
@@ -5458,7 +5540,7 @@ describe('Orchestration Routes', () => {
       },
     );
     expect(denied.status).toBe(404);
-    expect(restore).toHaveBeenCalledTimes(1);
+    expect(restore).not.toHaveBeenCalled();
   });
 
   test('GET /sessions/:threadId/builder-run is its own route, separate from /flow-run', async () => {
