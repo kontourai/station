@@ -3,7 +3,7 @@ import type { StationStateScope } from '../../../connections/station-state';
 
 let activeChatsStore: import('../../../contexts/active-chats-store').ActiveChatsStore;
 let resumePendingSendNowOnTurnTerminal: typeof import('../queueDrain').resumePendingSendNowOnTurnTerminal;
-let sendPendingMessageNow: typeof import('../queueDrain').sendPendingMessageNow;
+let sendPendingMessageNow: typeof import('../sendPendingMessageNow').sendPendingMessageNow;
 let drainQueuedMessageOnTurnCompleted: typeof import('../queueDrain').drainQueuedMessageOnTurnCompleted;
 // Imported after resetModules so `instanceof` in queueDrain sees the same
 // module instance the test constructs errors from.
@@ -73,11 +73,9 @@ describe('drainQueuedMessageOnTurnCompleted (#613)', () => {
     ({ activeChatsStore } = await import(
       '../../../contexts/active-chats-store'
     ));
-    ({
-      drainQueuedMessageOnTurnCompleted,
-      sendPendingMessageNow,
-      resumePendingSendNowOnTurnTerminal,
-    } = await import('../queueDrain'));
+    ({ drainQueuedMessageOnTurnCompleted, resumePendingSendNowOnTurnTerminal } =
+      await import('../queueDrain'));
+    ({ sendPendingMessageNow } = await import('../sendPendingMessageNow'));
     ({ ChatHttpError } = await import('@kontourai/station-sdk/client'));
 
     activeChatsStore.initChat(threadId, {
@@ -93,6 +91,7 @@ describe('drainQueuedMessageOnTurnCompleted (#613)', () => {
     vi.doUnmock('@kontourai/station-sdk/client');
     vi.doUnmock('@kontourai/station-sdk');
     vi.doUnmock('../../../lib/foregroundMessageDispatch');
+    vi.doUnmock('../dispatchQueuedMessage');
     vi.resetModules();
     vi.useRealTimers();
   });
@@ -248,6 +247,49 @@ describe('drainQueuedMessageOnTurnCompleted (#613)', () => {
     ).toBeUndefined();
   });
 
+  test('loads delivery only for a queued head and restores it if the Station retires during load', async () => {
+    let current = true;
+    const scope = { ...receiver, isCurrent: () => current };
+    const dispatch = vi.fn();
+    vi.doMock('../dispatchQueuedMessage', () => {
+      current = false;
+      return { dispatchQueuedMessage: dispatch };
+    });
+    activeChatsStore.updateChat(threadId, { stationBinding: receiver.binding });
+    const drain = () =>
+      drainQueuedMessageOnTurnCompleted(
+        receiver.targetApiBase,
+        threadId,
+        false,
+        false,
+        scope,
+      );
+    drain();
+    await vi.advanceTimersByTimeAsync(100);
+    await vi.dynamicImportSettled();
+    expect(current).toBe(true);
+
+    const head = { id: 'held-head', mode: 'queue' } as const;
+    activeChatsStore.updateChat(threadId, {
+      queuedMessages: ['one'],
+      queuedMessageMetadata: [head],
+    });
+    drain();
+    expect(
+      activeChatsStore.getSnapshot()[threadId]?.pendingQueueDispatch?.metadata,
+    ).toEqual(head);
+    await vi.advanceTimersByTimeAsync(100);
+    await vi.dynamicImportSettled();
+    expect(current).toBe(false);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(activeChatsStore.getSnapshot()[threadId]).toMatchObject({
+      queuedMessages: ['one'],
+      queuedMessageMetadata: [head],
+      pendingQueueDispatch: undefined,
+      queueDrainSettling: undefined,
+    });
+  });
+
   test('a queued message the outbox already holds as possibly started is not sent again by the drain', async () => {
     const queue = await import('../../../lib/outboundQueue');
     let stored: unknown;
@@ -327,8 +369,11 @@ describe('drainQueuedMessageOnTurnCompleted (#613)', () => {
       queuedMessageMetadata: [{ id: 'queue-key-4', mode: 'queue' }],
     });
     drainQueuedMessageOnTurnCompleted('http://api.test', threadId);
-    await vi.advanceTimersByTimeAsync(200);
-    await vi.advanceTimersByTimeAsync(3_100);
+    await vi.advanceTimersByTimeAsync(100);
+    await vi.dynamicImportSettled();
+    expect(first).toBe(false);
+    expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(3_000);
     await vi.waitFor(() =>
       expect(activeChatsStore.getSnapshot()[threadId]?.queuedMessages).toEqual([
         'requeued late',
@@ -418,8 +463,11 @@ describe('drainQueuedMessageOnTurnCompleted (#613)', () => {
       queuedMessageMetadata: [{ id: 'queue-key-3', mode: 'queue' }],
     });
     drainQueuedMessageOnTurnCompleted('http://api.test', threadId);
-    await vi.advanceTimersByTimeAsync(200);
-    await vi.advanceTimersByTimeAsync(3_100);
+    await vi.advanceTimersByTimeAsync(100);
+    await vi.dynamicImportSettled();
+    expect(first).toBe(false);
+    expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(3_000);
     await vi.waitFor(() =>
       expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1),
     );
@@ -481,21 +529,22 @@ describe('drainQueuedMessageOnTurnCompleted (#613)', () => {
         queuedMessages: ['after rewind'],
       });
       drainQueuedMessageOnTurnCompleted('http://api.test', threadId);
-      // A rewind may hold the engine for its whole 30 s deadline.
-      for (let second = 0; second < 32; second += 1) {
+      // The retry timer starts after delivery loads and the engine refuses.
+      await vi.advanceTimersByTimeAsync(100);
+      await vi.dynamicImportSettled();
+      expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1);
+      for (let attempt = 1; attempt <= 35; attempt++) {
         await vi.advanceTimersByTimeAsync(1_000);
+        await vi.advanceTimersByTimeAsync(100);
         await vi.dynamicImportSettled();
-      }
-      // Past the old ten one-second tries, and still not given up.
-      expect(sendExecutionMessageMock.mock.calls.length).toBeGreaterThanOrEqual(
-        30,
-      );
-      expect(
-        activeChatsStore.getSnapshot()[threadId]?.queuedMessageFailure,
-      ).toBeUndefined();
-      for (let second = 0; second < 10; second += 1) {
-        await vi.advanceTimersByTimeAsync(1_000);
-        await vi.dynamicImportSettled();
+        expect(sendExecutionMessageMock).toHaveBeenCalledTimes(attempt + 1);
+        // A rewind can hold the engine for 30 seconds. Only the final
+        // refusal may ask the person to retry.
+        if (attempt < 35) {
+          expect(
+            activeChatsStore.getSnapshot()[threadId].queuedMessageFailure,
+          ).toBeUndefined();
+        }
       }
       expect(activeChatsStore.getSnapshot()[threadId]).toMatchObject({
         queuedMessages: ['after rewind'],

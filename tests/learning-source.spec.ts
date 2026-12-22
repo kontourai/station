@@ -192,6 +192,21 @@ for (const viewport of [
         expect(box).toBeTruthy();
         expect(box!.x).toBeGreaterThanOrEqual(0);
         expect(box!.width).toBeLessThanOrEqual(viewport.width);
+        const content = dialog.getByText('Source content', { exact: true });
+        const provenance = dialog.getByText('Exact source and provenance', {
+          exact: true,
+        });
+        for (const summary of [content, provenance]) {
+          await expect
+            .poll(async () => (await summary.boundingBox())?.height ?? 0)
+            .toBeGreaterThanOrEqual(44);
+        }
+        const recordId = dialog.getByText(RECORD_ID, { exact: true });
+        await expect(recordId).toBeHidden();
+        await provenance.tap();
+        await expect(recordId).toBeVisible();
+        await provenance.press('Space');
+        await expect(recordId).toBeHidden();
         for (const name of ['Refresh source', 'Close']) {
           const bounds = await dialog
             .getByRole('button', { name, exact: true })

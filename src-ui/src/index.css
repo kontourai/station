@@ -5916,7 +5916,14 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     padding-bottom: 4px;
     padding-top: calc(4px + var(--safe-top, 0px));
     position: sticky;
-    top: 0;
+    /* iOS opens the software keyboard by scrolling the document to the
+       focused field while leaving the layout viewport, which sticky boxes
+       stick to, where it was: at `top: 0` the toolbar scrolled off the
+       screen and left the status bar and its row blank above the chat dock,
+       which follows the visible area itself. The published
+       `visualViewport.offsetTop` (useMobileVisualViewport.ts) holds it at
+       the top of the visible area; it is 0 everywhere else. */
+    top: var(--visual-viewport-top, 0px);
     z-index: var(--layer-sticky);
     /* archive#3766: ONE row, always. The blanket action-row rule above reaches
        this element through `[class$="-toolbar"]` and let it wrap — measured at
