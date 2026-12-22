@@ -99,6 +99,12 @@
   min-height: 44px;
 }
 
+/* The invitation steps start at the section inset; keep the title on the
+   same edge. */
+.project-access {
+  --page-section-header-inset: var(--page-section-inset);
+}
+
 .project-access > .page-section__body {
   container-type: inline-size;
   display: grid;
