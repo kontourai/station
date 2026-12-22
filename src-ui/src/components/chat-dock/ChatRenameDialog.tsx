@@ -69,6 +69,7 @@ export function ChatRenameDialog({
           Chat name
           <input
             ref={input}
+            className="editor-input"
             value={name}
             placeholder={named ? 'Automatic title' : undefined}
             onChange={(event) => setName(event.target.value)}

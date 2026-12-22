@@ -88,17 +88,18 @@ test('a person renames a chat an engine runs, and the name stays', async ({
     const otherDock = other.getByRole('region', { name: 'Dock', exact: true });
     await expect(title(otherDock)).toHaveText(automatic);
 
-    const rename = async (name: string) => {
+    const rename = async (name: string, current: string) => {
       await dock.getByRole('button', { name: 'More', exact: true }).click();
       await page.getByRole('menuitem', { name: 'Rename', exact: true }).click();
       const dialog = page.getByRole('dialog', { name: 'Rename chat' });
       const field = dialog.getByRole('textbox', { name: 'Chat name' });
       await expect(field).toBeFocused();
+      await expect(field).toHaveValue(current);
       await field.fill(name);
       await dialog.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(dialog).toHaveCount(0);
     };
-    await rename('Friday notes');
+    await rename('Friday notes', automatic);
     await expect(title(dock)).toHaveText('Friday notes');
     await expect(title(otherDock)).toHaveText('Friday notes');
     expect(await chat()).toMatchObject({
@@ -119,7 +120,7 @@ test('a person renames a chat an engine runs, and the name stays', async ({
     await expect(title(dock)).toHaveText('Friday notes');
 
     // Emptying the name brings the automatic title back, everywhere.
-    await rename('');
+    await rename('', 'Friday notes');
     await expect(title(dock)).toHaveText(automatic);
     await expect(title(otherDock)).toHaveText(automatic);
     expect(await chat()).toMatchObject({

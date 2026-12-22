@@ -8260,7 +8260,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   componentProps={{
                     conversationId: activeSession.conversationId,
                     agentSlug: activeSession.agentSlug,
-                    title: activeSession.title,
+                    title: serverTitle || activeSession.title,
                     named: activeOrchestrationSession?.titleSource === 'user',
                     returnFocusTarget: renameTrigger,
                     onRename: (title) =>

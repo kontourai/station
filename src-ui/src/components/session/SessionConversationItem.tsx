@@ -233,6 +233,11 @@ export function SessionConversationItem({
     );
   }
 
+  const agentText =
+    conv.agentLabel ||
+    conv.agentName ||
+    getAgentDisplayName(agentId(conv.agentSlug));
+
   return (
     <div className={`session-item ${isActive ? 'is-active' : ''}`}>
       {/* biome-ignore lint/a11y/useSemanticElements: composite conversation row contains an independent provenance action, so it cannot be a native button. */}
@@ -287,11 +292,8 @@ export function SessionConversationItem({
               {projectLabel}
             </span>
           )}
-          <span>
-            {conv.agentLabel ||
-              conv.agentName ||
-              getAgentDisplayName(agentId(conv.agentSlug))}
-          </span>
+          {/* An ACP engine's own chat has one name for both. */}
+          {agentText !== conv.agentEngine?.name && <span>{agentText}</span>}
           {conv.metadata?.stats?.turns && (
             <>
               <span>•</span>

@@ -64,6 +64,19 @@ function renderItem(
 }
 
 describe('SessionConversationItem', () => {
+  it('names an agent once when its engine carries the same name', () => {
+    const engine = { name: 'Release writer' };
+    const { rerender } = renderItem(false, {
+      agentName: 'Release writer',
+      agentEngine: engine,
+    });
+    expect(screen.getAllByText('Release writer')).toHaveLength(1);
+    rerender(<></>);
+    renderItem(false, { agentName: 'Notes', agentEngine: engine });
+    expect(screen.getByText('Release writer')).toBeTruthy();
+    expect(screen.getByText('Notes')).toBeTruthy();
+  });
+
   it.each([
     ['an engine chat this person can rename', false, true, true, false],
     ['an engine chat they cannot rename', false, false, false, false],
