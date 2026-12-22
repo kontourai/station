@@ -1649,7 +1649,8 @@ export interface ConfigureRuntimeRoutesContext {
   getReviewedTariffConfiguration?: () =>
     | import('../../analytics/reviewed-tariff-config.js').ReviewedTariffConfigurationService
     | undefined;
-  reviewedTariffsEnabled?: () => boolean;
+  /** Personal Stations serve reviewed tariff sources; hosted ones do not. */
+  reviewedTariffsServed?: () => boolean;
   usageAggregator?: any;
   usageTelemetry?: UsageTelemetryService;
   /** Late-bound: the service is constructed after routes are registered. */
@@ -4921,7 +4922,7 @@ export function configureRuntimeRoutes(
     '/api/analytics',
     createReviewedTariffRoutes({
       service: () => context.getReviewedTariffConfiguration?.(),
-      enabled: () => context.reviewedTariffsEnabled?.() ?? false,
+      served: () => context.reviewedTariffsServed?.() === true,
       authorize: async (requestContext) => {
         const request = requestContext.req.raw;
         if (
@@ -14256,12 +14257,6 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/security',
     createSecurityPostureRoutes({
-      preview: context.featurePreviews.bind({
-        id: 'security-posture',
-        label: 'Security posture and audit',
-        description:
-          'Allow operators to inspect security posture and verified audit events. Each read verifies the full local audit log.',
-      }),
       auditLog: securityAuditLog,
       unattendedGrantStore,
       ...(context.readConfinementPreflight
@@ -17310,7 +17305,6 @@ export function configureRuntimeRoutes(
   });
   if (!isHostedTenantExecutionRequired()) {
     const setupBundles = new SetupBundleService({
-      featurePreviews: context.featurePreviews,
       projects: context.projectService,
       layouts: context.storageAdapter,
       agents: context.agentService,

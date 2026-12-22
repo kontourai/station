@@ -7,7 +7,6 @@ import {
 import { sanitizeFreeText } from '@kontourai/station-shared/redaction';
 import { type Context, Hono } from 'hono';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { SetupBundleService } from '../../services/setup-bundle/setup-bundle-service.js';
 import type { Logger } from '../../utils/logger.js';
 
@@ -42,7 +41,6 @@ export function createSetupBundleRoutes(options: {
       );
     const service = options.service;
     try {
-      service.assertEnabled();
       const body = await readBoundedRequestBody(
         c.req.raw,
         SETUP_BUNDLE_MAX_BYTES,
@@ -67,7 +65,6 @@ export function createSetupBundleRoutes(options: {
       if (action === 'export') {
         const data = await service.exportBundle(input, creator);
         await assertCurrent();
-        service.assertEnabled();
         return c.json({ success: true, data });
       }
       const { bundle, conflictPolicy, expectedPlanDigest } =
@@ -83,11 +80,8 @@ export function createSetupBundleRoutes(options: {
           ? await service.previewImport(bundle, importOptions)
           : await service.applyImport(bundle, importOptions);
       await assertCurrent();
-      service.assertEnabled();
       return c.json({ success: true, data });
     } catch (error) {
-      if (error instanceof FeaturePreviewDisabledError)
-        return c.json(error.refusal, 404);
       if (error instanceof InvalidSetupBundleError) {
         const message = sanitizeFreeText(error.message);
         return c.json({ success: false, error: message }, 400);

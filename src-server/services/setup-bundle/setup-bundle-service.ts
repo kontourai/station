@@ -33,8 +33,6 @@ import type { Logger } from '../../utils/logger.js';
 import type { AgentService } from '../agents/agent-service.js';
 import type { SkillListing, SkillService } from '../agents/skill-service.js';
 import { reviewEvidenceId } from '../evidence/review-evidence-identity.js';
-import { requireFeaturePreview } from '../feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewRegistry } from '../feature-previews/feature-preview-registry.js';
 import type { ProjectService } from '../projects/project-service.js';
 import type { SchedulerService } from '../scheduling/scheduler-service.js';
 
@@ -45,10 +43,7 @@ import {
   validatePortableText,
 } from './setup-bundle-content.js';
 
-const PREVIEW_LABEL = 'Portable setup bundles';
-
 interface SetupBundleOwners {
-  featurePreviews: FeaturePreviewRegistry;
   projects: ProjectService;
   layouts: Pick<
     IStorageAdapter,
@@ -161,26 +156,12 @@ function planEntries(operations: Operation[], overwrite: boolean) {
 type PlanEntries = ReturnType<typeof planEntries>;
 
 export class SetupBundleService {
-  private readonly selector;
-
-  constructor(private readonly owners: SetupBundleOwners) {
-    this.selector = owners.featurePreviews.bind({
-      id: 'setup-bundles',
-      label: PREVIEW_LABEL,
-      description:
-        'Export and review portable Project, Agent, Skill and schedule setup. Imported schedules start disabled.',
-    });
-  }
-
-  assertEnabled(): void {
-    requireFeaturePreview(this.selector, 'setup-bundles', PREVIEW_LABEL);
-  }
+  constructor(private readonly owners: SetupBundleOwners) {}
 
   async exportBundle(
     input: unknown,
     creator: SchedulerAutomationCreator,
   ): Promise<SetupBundle> {
-    this.assertEnabled();
     const options = parseSetupBundleExportOptions(input);
     validatePortableText(options);
     const { projects, layouts, agents, skills, scheduler } = this.owners;
@@ -327,7 +308,6 @@ export class SetupBundleService {
     input: unknown,
     options: ImportOptions,
   ): Promise<SetupBundlePlan> {
-    this.assertEnabled();
     const { plan } = await this.planImport(validateBundle(input), options);
     return plan;
   }
@@ -336,7 +316,6 @@ export class SetupBundleService {
     input: unknown,
     options: ImportOptions,
   ): Promise<SetupBundleApplyResult> {
-    this.assertEnabled();
     const { plan, operations } = await this.planImport(
       validateBundle(input),
       options,
@@ -360,7 +339,6 @@ export class SetupBundleService {
       return { ...plan, completed, complete: false };
     for (const { entry, write } of operations) {
       if (!write) continue;
-      this.assertEnabled();
       await options.assertCurrent();
       try {
         await write();
@@ -642,14 +620,12 @@ export class SetupBundleService {
         reason,
         () =>
           applyAgentConfigurationMutation(async (beginMutation) => {
-            this.assertEnabled();
             await assertCurrent();
             beginMutation();
             return agents.createAgent({ slug, ...agentSettings(agent) });
           }, activation),
         () =>
           applyAgentConfigurationMutation(async (beginMutation) => {
-            this.assertEnabled();
             await assertCurrent();
             const current = await agents.findAgent(slug);
             if (
@@ -660,7 +636,6 @@ export class SetupBundleService {
               throw new Error('Agent ownership changed.');
             const update = agentSettings(agent, current);
             if (!changes(current, update)) return current;
-            this.assertEnabled();
             await assertCurrent();
             beginMutation();
             return agents.updateAgent(slug, update);

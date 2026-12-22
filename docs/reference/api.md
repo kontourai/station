@@ -12002,9 +12002,8 @@ retained state instead of creating another publication attempt.
 
 ## Portable setup bundles
 
-Personal Station operator API behind **Portable setup bundles**. The routes
-require a current operator principal and return the standard
-`feature_preview_disabled` 404 while the preview is off.
+Personal Station operator API. The routes require a current operator
+principal. Hosted Stations do not serve them.
 
 | Method and path | JSON request | Response data |
 | --- | --- | --- |

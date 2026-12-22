@@ -131,9 +131,7 @@ function fixture(home: string) {
       },
     },
   });
-  const featurePreviews = new FeaturePreviewRegistry(home, logger);
   const service = new SetupBundleService({
-    featurePreviews,
     projects,
     layouts: storage,
     agents,
@@ -169,7 +167,6 @@ function fixture(home: string) {
       ),
     routes,
     authorized: withOperatorPrincipal(routes),
-    featurePreviews,
     projects,
     storage,
     agents,
@@ -207,17 +204,11 @@ describe('Setup Bundle operator routes', () => {
   });
 
   test.each(['export', 'preview', 'import'])(
-    'POST %s requires the operator and refuses an off preview before reading bytes',
+    'POST %s requires the operator before reading bytes',
     async (action) => {
       const before = fileSnapshot(home);
       const anonymous = await request(station.routes, action, null);
       expect(anonymous.status).toBe(403);
-      const off = await request(station.authorized, action, null);
-      expect(off.status).toBe(404);
-      expect(await off.json()).toMatchObject({
-        code: 'feature_preview_disabled',
-        previewId: 'setup-bundles',
-      });
       expect(fileSnapshot(home)).toEqual(before);
     },
   );
@@ -261,7 +252,6 @@ describe('Setup Bundle operator routes', () => {
   ])(
     'refuses invalid portable content before applying any record %#',
     async (patch) => {
-      await station.featurePreviews.setEnabled('setup-bundles', true);
       const before = fileSnapshot(home);
       const response = await request(station.authorized, 'import', {
         bundle: { ...starter, ...patch },
@@ -273,7 +263,6 @@ describe('Setup Bundle operator routes', () => {
   );
 
   test('preview leaves files intact, apply matches the plan, and repeated imports preserve edits', async () => {
-    await station.featurePreviews.setEnabled('setup-bundles', true);
     const before = fileSnapshot(home);
     const plan = await data<SetupBundlePlan>(
       await request(station.authorized, 'preview', { bundle: starter }),
@@ -388,7 +377,6 @@ describe('Setup Bundle operator routes', () => {
   });
 
   test('a preview lists the goal and starter brief and flags replaced instructions', async () => {
-    await station.featurePreviews.setEnabled('setup-bundles', true);
     await station.projects.createProject({
       slug: 'dispatch',
       name: 'Dispatch',
@@ -417,7 +405,6 @@ describe('Setup Bundle operator routes', () => {
   });
 
   test('a missing reference blocks the entire import before any record is written', async () => {
-    await station.featurePreviews.setEnabled('setup-bundles', true);
     const bundle = { ...starter, skills: [] };
     const before = fileSnapshot(home);
     const plan = await data<SetupBundlePlan>(
@@ -439,7 +426,6 @@ describe('Setup Bundle operator routes', () => {
   });
 
   test('reuses destination Agent ownership when a bundled Agent is skipped', async () => {
-    await station.featurePreviews.setEnabled('setup-bundles', true);
     await station.projects.createProject({ slug: 'other', name: 'Other' });
     await station.agents.createAgent({
       slug: 'helper',
@@ -464,7 +450,6 @@ describe('Setup Bundle operator routes', () => {
   });
 
   test('warns when a new Project needs a shared workspace on a worktree Station', async () => {
-    await station.featurePreviews.setEnabled('setup-bundles', true);
     station.settings.isolation = 'worktree';
     const plan = await data<SetupBundlePlan>(
       await request(station.authorized, 'preview', { bundle: starter }),
@@ -485,7 +470,6 @@ describe('Setup Bundle operator routes', () => {
   });
 
   test('a reviewed digest refuses changes to the file, policy, and planned actions', async () => {
-    await station.featurePreviews.setEnabled('setup-bundles', true);
     const plan = await data<SetupBundlePlan>(
       await request(station.authorized, 'preview', { bundle: starter }),
     );
@@ -531,7 +515,6 @@ describe('Setup Bundle operator routes', () => {
   });
 
   test('reports completed records when a later domain write fails', async () => {
-    await station.featurePreviews.setEnabled('setup-bundles', true);
     vi.spyOn(station.skills, 'createLocalSkillIfAbsent').mockRejectedValueOnce(
       new Error('Fixture storage unavailable'),
     );
@@ -551,7 +534,6 @@ describe('Setup Bundle operator routes', () => {
   });
 
   test('overwriting a dedicated schedule preserves its conversation for the same target', async () => {
-    await station.featurePreviews.setEnabled('setup-bundles', true);
     const target = {
       kind: 'dedicated' as const,
       agent: 'helper',
@@ -596,7 +578,6 @@ describe('Setup Bundle operator routes', () => {
   });
 
   test('export projects approved declarations and redacts credential-shaped authored text', async () => {
-    await station.featurePreviews.setEnabled('setup-bundles', true);
     expect(
       (
         await data<SetupBundleApplyResult>(

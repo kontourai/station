@@ -20,11 +20,6 @@ import {
 import { managedApprovalCeilingInForce } from '../../security/managed-approval-ceiling.js';
 import type { SecurityAuditLog } from '../../security/security-audit-log.js';
 import type { UnattendedGrantStore } from '../../services/agents/unattended-grant-store.js';
-import {
-  FeaturePreviewDisabledError,
-  requireFeaturePreview,
-} from '../../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { errorMessage } from '../../utils/error-message.js';
 
 class SecurityRouteRefused extends Error {}
@@ -36,7 +31,6 @@ const operatorRefusal = {
 };
 
 export interface SecurityPostureRouteDeps {
-  preview: FeaturePreviewSelector;
   auditLog: SecurityAuditLog;
   unattendedGrantStore?: UnattendedGrantStore;
   confinementPreflight?: () => Promise<ConfinementPreflight>;
@@ -84,11 +78,6 @@ export function createSecurityPostureRoutes(deps: SecurityPostureRouteDeps) {
     ) {
       throw new SecurityRouteRefused();
     }
-    requireFeaturePreview(
-      deps.preview,
-      'security-posture',
-      'Security posture and audit',
-    );
   };
 
   app.use('*', async (c, next) => {
@@ -98,9 +87,6 @@ export function createSecurityPostureRoutes(deps: SecurityPostureRouteDeps) {
   });
 
   app.onError((error, c) => {
-    if (error instanceof FeaturePreviewDisabledError) {
-      return c.json(error.refusal, 404);
-    }
     if (error instanceof SecurityRouteRefused) {
       return c.json(operatorRefusal, 403);
     }

@@ -1,7 +1,0 @@
-{
-  "owner": "@briananderson1222",
-  "introducedAt": "2026-12-13",
-  "reviewBy": "2027-01-27",
-  "promotionCriteria": "Verify operator-only posture, verify and audit reads on Windows and POSIX, measure full-log read cost, and confirm disabling reads leaves grant auditing intact.",
-  "extensions": []
-}

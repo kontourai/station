@@ -945,7 +945,6 @@ const VERBS: Record<string, VerbSpec> = {
       'station security posture [--json]',
       'station security verify [--json]',
       'station security audit [--limit=<n>] [--json]',
-      'Enable Security posture and audit in Settings → Advanced → Feature previews.',
       'Operator-only reads of confinement preflight, approval guardian state,',
       'unattended grants, and the HMAC-chained security audit log.',
     ],
@@ -1345,7 +1344,6 @@ const VERBS: Record<string, VerbSpec> = {
       'station setup-bundle preview <file.station-setup.json> [--conflict-policy=skip|overwrite]',
       'station setup-bundle import <file.station-setup.json> [--conflict-policy=skip|overwrite]',
       '  Use --expected-plan-digest=<digest> to require the plan returned by preview.',
-      'Enable Portable setup bundles in Settings → Advanced → Feature previews.',
     ],
   },
   schedule: {

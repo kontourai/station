@@ -2381,17 +2381,16 @@ station approvals respond runtime-thread req-1 accept
 
 ### `security`
 
-Enable **Security posture and audit** in **Settings → Advanced → Feature
-previews** on the target Station. Only the operator can use these commands
+Only the operator can use these commands
 and their HTTP endpoints (`GET /api/security/posture`,
 `GET /api/security/audit/verify`, and `GET /api/security/audit/events`).
 Each read verifies the full local HMAC-SHA256 audit chain. Older hosts
 without these routes report that the commands are unsupported. Update the
 host or choose a compatible Station.
 
-The preview controls reads only. Station still records unattended grant
-changes when it is off. If Station cannot persist the audit intent, it
-refuses the grant with HTTP 503. An audit failure never blocks revocation.
+Station records unattended grant changes whether or not anyone reads them.
+If Station cannot persist the audit intent, it refuses the grant with HTTP
+503. An audit failure never blocks revocation.
 
 ```
 station security posture [--json] [--api-base=<url>]
@@ -2696,8 +2695,7 @@ alone does not turn the live stream into a historical query.
 
 ### `setup-bundle`
 
-On a personal Station, enable **Portable setup bundles** under **Settings →
-Advanced → Feature previews** and use the Station operator's authenticated CLI
+On a personal Station, use the Station operator's authenticated CLI
 profile. Export names the records to include. List each selection as a
 comma-separated set of slugs or Skill names.
 

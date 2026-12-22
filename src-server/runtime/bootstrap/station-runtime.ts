@@ -1558,14 +1558,10 @@ export class StationRuntime {
   private reviewedTariffConfiguration:
     | ReviewedTariffConfigurationService
     | undefined;
-  private reviewedTariffsPreview: FeaturePreviewSelector | undefined;
-  private readonly reviewedTariffsEnabled = () =>
-    this.reviewedTariffsPreview?.select({
-      enabled: () => true,
-      disabled: () => false,
-    }) ?? false;
+  /** Personal Stations serve reviewed tariff sources; hosted ones do not. */
+  private reviewedTariffsServed = false;
   private readonly getReviewedTariffConfiguration = () => {
-    if (!this.reviewedTariffsEnabled()) return undefined;
+    if (!this.reviewedTariffsServed) return undefined;
     try {
       return (this.reviewedTariffConfiguration ??=
         new ReviewedTariffConfigurationService(
@@ -2415,12 +2411,7 @@ export class StationRuntime {
             disabled: () => false,
           }),
         );
-        this.reviewedTariffsPreview = this.featurePreviews.bind({
-          id: 'reviewed-usage-tariffs',
-          label: 'Reviewed tariff sources',
-          description:
-            'Review exact published price observations separately from engine costs and account billing.',
-        });
+        this.reviewedTariffsServed = true;
       }
       this.bindFleetConsumerProbesPreview();
       if (
@@ -6499,7 +6490,7 @@ export class StationRuntime {
       projectWorkingConfiguration: this.projectWorkingConfiguration,
       learningReview: this.learningReview,
       getReviewedTariffConfiguration: this.getReviewedTariffConfiguration,
-      reviewedTariffsEnabled: this.reviewedTariffsEnabled,
+      reviewedTariffsServed: () => this.reviewedTariffsServed,
       mediaTools: localMedia.mediaTools,
       walkthroughImportDependencies: {
         resolver: localMedia.mediaTools,
