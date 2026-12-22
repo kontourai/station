@@ -1144,7 +1144,7 @@ describe.skipIf(!engine)('the project files the engine reads', () => {
     execFileSync(
       'git',
       ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args],
-      { cwd, stdio: 'ignore' },
+      { cwd, stdio: 'ignore', windowsHide: true },
     );
   const skill = (head = `allowed-tools: ${RULE}`) =>
     `---\nname: mk\ndescription: d\n${head}\n---\nText.\n`;
