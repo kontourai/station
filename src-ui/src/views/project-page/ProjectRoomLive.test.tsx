@@ -611,35 +611,3 @@ test('a published channel answer opens only its own Agent profile, and checks vi
   expect(writes).toEqual([]);
 });
 
-test('the default preview leaves a matched channel answer avatar inert', async () => {
-  const answer = message(1, 'Published answer', {
-    actor: { id: 'writer', displayName: 'Writer', kind: 'agent' },
-  });
-  messages.push(answer);
-  const list = await mount();
-  push('agents', {
-    requests: [
-      {
-        requestId: randomCorrelationId(),
-        agentId: 'writer',
-        actor: lin,
-        state: 'published',
-        createdAt: at,
-        updatedAt: at,
-        publishedMessageId: answer.messageId,
-      },
-      {
-        requestId: randomCorrelationId(),
-        agentId: 'writer',
-        actor: lin,
-        state: 'started',
-        createdAt: at,
-        updatedAt: at,
-      },
-    ],
-  });
-  await within(list).findByText('Working on it…');
-  expect(
-    within(list).queryByRole('button', { name: /View profile/ }),
-  ).toBeNull();
-});

@@ -324,7 +324,8 @@ describe('ProjectTaskSharingControl', () => {
       />,
       { wrapper: wrapper() },
     );
-    expect(screen.getByRole('button', { name: 'Review audience' })).toBeTruthy();
+    // The sharing control, disabled while it checks.
+    expect(screen.getByRole('button', { name: 'Share Task' })).toBeTruthy();
     await waitFor(() => {
       expect(
         screen.queryByRole('button', { name: /Share|Revoke|Review audience/ }),
@@ -435,7 +436,7 @@ describe('ProjectTaskSharingControl', () => {
         { wrapper: wrapper() },
       );
       const trigger = await screen.findByRole('button', {
-        name: compact ? 'Share' : 'Review audience',
+        name: compact ? 'Share' : 'Share Task',
       });
       fireEvent.focus(trigger);
       expect(
