@@ -5,7 +5,6 @@ export const ACCOUNT_TITLE = 'My account';
 interface HeaderBreadcrumb {
   /** Set for project/layout views — the project the user is inside. */
   projectSlug?: string;
-  layoutSlug?: string;
   /** Set for a direct pane route — the descriptor whose name follows the project. */
   paneDescriptorId?: string;
   /** Set for standalone section views (Agents, Settings, …) — the section name. */
@@ -17,6 +16,18 @@ interface HeaderBreadcrumb {
   view?: NavigationView;
 }
 
+const SECTION_LABELS: Partial<Record<NavigationView['type'], string>> = {
+  apps: 'Apps',
+  registry: 'Apps',
+  developer: 'Developer',
+  schedule: 'Automations',
+  automation: 'Automations',
+  settings: 'Settings',
+  appearance: 'Appearance',
+  profile: 'Profile',
+  notifications: 'Inbox',
+};
+
 /** Display label for a standalone section view, or null if it has none. */
 function sectionLabel(
   view: NavigationView,
@@ -27,30 +38,14 @@ function sectionLabel(
   if (t === 'connections-computers') return 'Computers';
   if (t === 'station') return 'This Station';
   if (t === 'customize' || t.startsWith('connections')) return 'Customize';
-  switch (t) {
-    case 'apps':
-      return 'Apps';
-    // A catalogue page's section is the place it is entered from.
-    case 'registry':
-      return view.tab === 'skills' || view.tab === 'integrations'
-        ? 'Customize'
-        : 'Apps';
-    case 'developer':
-      return 'Developer';
-    case 'schedule':
-    case 'automation':
-      return 'Automations';
-    case 'settings':
-      return 'Settings';
-    case 'appearance':
-      return 'Appearance';
-    case 'profile':
-      return accountPreview ? ACCOUNT_TITLE : 'Profile';
-    case 'notifications':
-      return 'Inbox';
-    default:
-      return null;
-  }
+  // A catalogue page's section is the place it is entered from.
+  if (
+    view.type === 'registry' &&
+    (view.tab === 'skills' || view.tab === 'integrations')
+  )
+    return 'Customize';
+  if (t === 'profile' && accountPreview) return ACCOUNT_TITLE;
+  return SECTION_LABELS[t] ?? null;
 }
 
 export function getHeaderBreadcrumb(
@@ -61,10 +56,7 @@ export function getHeaderBreadcrumb(
 
   switch (view.type) {
     case 'layout':
-      return {
-        projectSlug: view.projectSlug,
-        layoutSlug: view.layoutSlug,
-      };
+      return { projectSlug: view.projectSlug };
     case 'workspace-pane':
       return {
         projectSlug: view.projectSlug,

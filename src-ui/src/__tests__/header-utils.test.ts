@@ -19,6 +19,22 @@ describe('header utils', () => {
       });
     },
   );
+  test.each<[NavigationView, string | undefined]>([
+    [{ type: 'apps', tab: 'discover' }, 'Apps'],
+    [{ type: 'registry' }, 'Apps'],
+    [{ type: 'registry', tab: 'skills' }, 'Customize'],
+    [{ type: 'registry', tab: 'integrations' }, 'Customize'],
+    [{ type: 'developer' }, 'Developer'],
+    [{ type: 'schedule' }, 'Automations'],
+    [{ type: 'automation', name: 'digest' }, 'Automations'],
+    [{ type: 'settings' }, 'Settings'],
+    [{ type: 'appearance' }, 'Appearance'],
+    [{ type: 'profile' }, 'Profile'],
+    [{ type: 'notifications' }, 'Inbox'],
+    [{ type: 'home' }, undefined],
+  ])('names the section of %o', (view, section) => {
+    expect(getHeaderBreadcrumb(view)?.section).toBe(section);
+  });
   test('offers concrete reads of this Station and scopes project questions', () => {
     expect(getHelpPrompts()[0].prompt).toContain('list_active_work');
     expect(getHelpPrompts()[1].prompt).toContain('system_status');
@@ -44,10 +60,7 @@ describe('header utils', () => {
         projectSlug: 'alpha',
         layoutSlug: 'coding',
       }),
-    ).toEqual({
-      projectSlug: 'alpha',
-      layoutSlug: 'coding',
-    });
+    ).toEqual({ projectSlug: 'alpha' });
     expect(getHeaderBreadcrumb({ type: 'project', slug: 'alpha' })).toEqual({
       projectSlug: 'alpha',
     });

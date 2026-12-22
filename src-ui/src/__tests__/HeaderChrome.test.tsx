@@ -31,7 +31,6 @@ vi.mock('../platform/PlatformProfileContext', () => ({
 
 let breadcrumb: {
   projectSlug?: string;
-  layoutSlug?: string;
   section?: string;
   view?: unknown;
 } | null = null;
@@ -160,7 +159,7 @@ describe('Header chrome accessibility', () => {
 });
 
 test('the header names the Project and opens its Overview by slug', async () => {
-  breadcrumb = { projectSlug: 'demo', layoutSlug: 'tasks' };
+  breadcrumb = { projectSlug: 'demo' };
   render(<Header onNavigate={onNavigate} />);
   fireEvent.click(await screen.findByRole('link', { name: 'Demo Project' }));
   expect(onNavigate).toHaveBeenLastCalledWith({

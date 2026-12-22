@@ -392,14 +392,14 @@ export function HeaderActions({
       connected: 'Connected',
       connecting: 'Reconnecting…',
       error: "Can't connect",
-      'needs-credential': 'Needs access',
-      // Unreachable in practice — `connectionIndicatorActionLabel` never
-      // returns null for these two — kept only so this map stays total over
-      // `ConnectionIndicatorState` rather than an unsafe cast.
-      'awaiting-approval': 'Awaiting approval',
-      'needs-repair': 'Station changed',
       busy: 'Station is busy',
-    }[connState];
+    }[
+      // The other states always have an action label.
+      connState as Exclude<
+        ConnectionIndicatorState,
+        'needs-credential' | 'awaiting-approval' | 'needs-repair'
+      >
+    ];
   // Both are suppressed in `idle`: that state asserts there is no Station, so
   // naming one beside it contradicts the very sentence next to it.
   const isIdle = connState === 'idle';
