@@ -247,8 +247,16 @@ test.describe('Coding terminal on a phone keyboard', () => {
     const first = page.locator('.coding-layout__terminal-body > div').first();
     const canvas = first.locator('.station-terminal canvas');
     // Unfocused, so the cursor is drawn as an outline in both captures.
-    await input.blur();
-    await expect(input).not.toBeFocused();
+    for (const key of ['Tab', 'Shift+Tab']) {
+      await canvas.tap();
+      await expect(input).toBeFocused();
+      await page.keyboard.press('Escape');
+      await page.keyboard.press(key);
+      await expect(page.locator(':focus')).toBeVisible();
+      await expect(
+        page.locator('.station-terminal :focus, body:focus'),
+      ).toHaveCount(0);
+    }
     // Settled: the redraw after the blur has landed.
     let shown = ink(await canvas.screenshot());
     await expect

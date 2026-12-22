@@ -1,4 +1,5 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-coding-panels';
 import { expect, type Page } from '@playwright/test';
 import { buildLongSessionTurns } from './fixtures/long-session';
 import {
@@ -11,6 +12,7 @@ import {
 } from './helpers/coding-stack';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
+  CODING_LAYOUT,
   DEFAULT_CONVERSATION_LOOKUPS,
   DEFAULT_CONVERSATIONS,
   installMockOrchestrationEventWindow,
@@ -881,11 +883,30 @@ test.describe('Coding stack — wide (1440px): one bar, the inbox, a file from F
   test('a file opened from Files lands beside Chat by replace, named by its file and tipped with its path', async ({
     page,
   }) => {
-    await page.route('**/api/coding/files**', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
+    // Built-in Coding links redirect to Chat. A declared Project stack
+    // still owns a side panel and the history entry that holds it.
+    await page.route('**/api/projects/dev/layouts/code', (route) => {
+      if (route.request().method() !== 'GET')
+        return rejectUnexpectedFixtureRequest(route);
+      return route.fulfill({
+        json: {
+          success: true,
+          data: {
+            ...CODING_LAYOUT,
+            type: 'file-review',
+            name: 'File review',
+            primary: 'chat',
+            presentation: 'stack',
+            drillIns: [WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID],
+          },
+        },
+      });
+    });
+    await page.route('**/api/coding/files?**', (route) => {
+      if (route.request().method() !== 'GET')
+        return rejectUnexpectedFixtureRequest(route);
+      return route.fulfill({
+        json: {
           success: true,
           data: [
             {
@@ -895,14 +916,17 @@ test.describe('Coding stack — wide (1440px): one bar, the inbox, a file from F
               children: [{ name: 'app.ts', path: 'src/app.ts', type: 'file' }],
             },
           ],
-        }),
-      }),
-    );
-    await page.route('**/api/projects/dev/file-preview', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
+        },
+      });
+    });
+    await page.route('**/api/projects/dev/file-preview', (route) => {
+      if (
+        route.request().method() !== 'POST' ||
+        route.request().postDataJSON().path !== 'src/app.ts'
+      )
+        return rejectUnexpectedFixtureRequest(route);
+      return route.fulfill({
+        json: {
           success: true,
           data: {
             path: 'src/app.ts',
@@ -910,9 +934,11 @@ test.describe('Coding stack — wide (1440px): one bar, the inbox, a file from F
             renderKind: 'text',
             content: 'export const app = true;\n',
           },
-        }),
-      }),
-    );
+        },
+      });
+    });
+    await page.goto('/projects/dev');
+    await expect(page.getByRole('tab', { name: 'Overview' })).toBeVisible();
     await landOnChat(page);
     const length = await historyLength(page);
     await openCodingView(page, 'Files');
@@ -921,7 +947,13 @@ test.describe('Coding stack — wide (1440px): one bar, the inbox, a file from F
     await expect(
       sidePanel(page).getByRole('heading', { name: 'app.ts' }),
     ).toBeVisible();
+    await expect(
+      sidePanel(page).getByRole('region', { name: 'src/app.ts source' }),
+    ).toContainText('export const app = true;');
     await expect(centreChat(page)).toBeVisible();
+    const chat = await centreChat(page).boundingBox();
+    const panel = await sidePanel(page).boundingBox();
+    expect(chat!.x + chat!.width).toBeLessThanOrEqual(panel!.x);
     expect(await historyLength(page)).toBe(length);
     await expect(page).toHaveURL(/[?&]pane=/);
     const item = codingViewItem(page, 'app.ts');
@@ -944,7 +976,7 @@ test.describe('Coding stack — wide (1440px): one bar, the inbox, a file from F
     ).toHaveCount(0);
     // Back leaves the layout; it does not step through the panel.
     await page.goBack();
-    await expect(page).not.toHaveURL(/layouts\/code/);
+    await expect(page).toHaveURL((url) => url.pathname === '/projects/dev');
   });
 
   test('the Browser flyout opens beside the rail, on screen and under the pointer; the rail’s tooltips are not clipped (D1, U12)', async ({

@@ -1355,12 +1355,14 @@ export function selectStationProviderItems(
   state: BackgroundTasksState,
   registry: ChildWorkRegistryState,
   chatThreadId: string,
+  reportedThreadId?: string,
 ): ChildWorkItem[] {
   return Object.values(registry.items).filter(
     (item) =>
       item.producer === 'engine-subagent' &&
       item.status === 'running' &&
-      state.providerReporters?.[item.reporterThreadId] === chatThreadId,
+      (state.providerReporters?.[item.reporterThreadId] === chatThreadId ||
+        item.reporterThreadId === reportedThreadId),
   );
 }
 export function stationProviderTasks(

@@ -1679,6 +1679,11 @@ access.
 400 rather than being clamped. Listings exclude symlinks and preserve workspace
 containment while traversing asynchronously.
 
+`createCodingFile` and `renameCodingFile` reject a name already in use by a
+file or folder with a `StationHttpError` carrying status 409 and code
+`file-exists`. Choose another name before trying again. Older hosts may
+return a generic 400 without a code.
+
 `fetchCodingFileContent` and `useCodingFileContentQuery` use
 `GET /api/coding/files/content`. Text previews are limited to 2 MiB; larger
 files receive 413 with code `file-too-large` and an instruction to open the file
@@ -3386,10 +3391,14 @@ creates the branch from HEAD.
 
 ### `useGitCommitMutation(location)`
 
-`mutate({ message })` commits every change through `/api/coding/git/commit`
-and resolves to `GitCommitResult` (`{ sha }`). The server resolves the
-Project's own folder from `projectSlug`; `workingDir` selects a repository
-inside it.
+`mutate({ message })` commits staged and unstaged changes, including staged
+renames and deletions, and adds non-ignored untracked files. Station skips
+nested repositories.
+If the index has unresolved conflicts, `/api/coding/git/commit` returns
+`409 unresolved-conflicts` before staging anything. Resolve and stage those
+files in Git before retrying. Success resolves to `GitCommitResult` (`{ sha }`).
+The server resolves the Project's own folder from `projectSlug`.
+`workingDir` selects a repository inside it.
 
 ### `useGitPushMutation(location)`
 
@@ -3400,12 +3409,13 @@ alone.
 
 Commit and push are the Station operator's act: the server answers any other
 caller with `403`, and the SDK grants nothing of its own. A write whose
-location lacks a Project or folder rejects without sending a request. Every
-other refusal is the server's: its validation reasons when it sends them,
-otherwise its `error` sentence (a refused secret-looking file, repository
-configuration or remote is named there). A successful write invalidates that
+location lacks a Project or folder rejects without sending a request. A
+server refusal rejects with a `StationHttpError` carrying the HTTP status and
+the server's `code` when supplied. Its message includes validation reasons
+when available, otherwise the server's `error` sentence. A successful write invalidates that
 folder's `useGitStatusQuery`, `useGitBranchesQuery` and `useGitLogQuery`
-reads.
+reads. Checkout and commit also invalidate the folder's `useCodingDiffQuery`
+so an open pane refreshes, and a closed pane refreshes when it reopens.
 
 ### `useProviderCommandsQuery(provider, config?)`
 

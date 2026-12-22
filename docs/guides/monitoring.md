@@ -389,8 +389,11 @@ PostgreSQL/TCP/fsync, native or full query/UI qualification. The saved-view/Insi
 
 ### Save and open personal Insights views
 
-Open **Personal views** in the existing Insights surface (also embedded in
-Profile). Choose enrolled sources, UTC dates/period, grouping and a reported or
+In **Usage & insights**, open **Diagnostics** and choose **Personal views**.
+With the account preview off, open **Diagnostics** in **Profile**.
+If you edit a personal view and switch tabs or close Diagnostics, choose
+**Cancel** to keep editing or **Discard** to leave without saving.
+Choose enrolled sources, UTC dates/period, grouping and a reported or
 estimated usage measure. Provider/model/account filters use receipt attribution;
 project and engine filters remain unsupported. Apply changes before reading the
 new results. Save creates an owned definition; Update uses its current revision.

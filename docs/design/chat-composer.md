@@ -261,10 +261,11 @@ current phone screen, with its paperclip, mic, Agent & model picker and
 | Project page | ![Baseline Project page](../learn/media/project-start-before.png) | ![Project start composer](../learn/media/project-start-after.png) |
 
 The three historical frames record #3490's redesign at the revisions in the
-media manifest. Later Project identity marks, server run-location updates, Agent
-grouping and Agent & model overrides are not pictured in them; they are not captures or visual qualification of the current
-composer. The Project page no longer mounts a start composer, so its After
-frame has no current counterpart.
+media manifest. They predate the current Project identity marks, run locations,
+Agent grouping and Agent & model overrides. Today, Project Overview offers
+**Chat** and **Task** above the shared composer. Choosing either moves focus
+to the prompt. If the empty Project finishes loading while you’re navigating
+the sidebar, focus stays in the sidebar.
 The **⋯** they show held only **Use a visual skill**. Home still offers it;
 New Chat offers it once a visual skill is installed. **Copy link to this draft** appears there only while
 `prompt-links` is on.
