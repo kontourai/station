@@ -568,6 +568,22 @@ test.describe('chats stay one step from the sidebar', () => {
         canContinue: true,
         turns: () => [],
       });
+      // What an open chat asks for beside its transcript: nothing here.
+      for (const [path, data] of [
+        [
+          '/api/orchestration/agent-schedule/s5',
+          { wakeUps: [], jobProposals: [], jobs: [] },
+        ],
+        ['/api/terminal/runs', { runs: [] }],
+        [
+          '/api/orchestration/sessions/s5/worktree-settlement',
+          { settlement: null, worktree: null },
+        ],
+      ] as const)
+        await page.route(
+          (url) => url.pathname === path,
+          (route) => route.fulfill(json(data)),
+        );
       await page.route('**/api/conversations/s3/open', (route) =>
         route.fulfill({
           status: 503,
@@ -609,6 +625,8 @@ test.describe('chats stay one step from the sidebar', () => {
           .filter({ hasText: 'Approve the invoice migration' }),
       ).toBeVisible();
       expect(new URL(page.url()).pathname).toBe('/');
+      // Home stays whole behind a dock opened before its figures loaded.
+      await expect(chart(page, 'Tokens by engine')).toBeAttached();
 
       // From a chat with an unsent draft: back at the list, the draft kept.
       await pick('Trim the pricing bundle');
@@ -648,6 +666,7 @@ test.describe('chats stay one step from the sidebar', () => {
     const more = dock.getByRole('button', { name: /^More dock actions/ });
     await expect(more).toBeFocused();
     await more.press('Enter');
-    await expect(page.getByRole('menuitem', { name: 'History' })).toBeVisible();
+    await page.getByRole('menuitem', { name: /^Open chat…/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Open chat' })).toBeVisible();
   });
 });

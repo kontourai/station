@@ -233,12 +233,14 @@ export function HomeStartComposer({
   const dockHoldsComposer =
     isDockOpen && (Boolean(activeChat) || dockDraftOpen);
   useEffect(() => {
-    if (projectSlug || dockHoldsComposer) return;
+    if (projectSlug) return;
     // The first callback runs before the browser paints the mounted form.
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
+        // With the composer in the dock, this is all Home's first view shows:
+        // the rest of the page must not wait for a form that is not coming.
         markHomeStartPainted();
-        setHomePainted(true);
+        if (!dockHoldsComposer) setHomePainted(true);
       });
     });
     return () => cancelAnimationFrame(frame);
