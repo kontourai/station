@@ -1,6 +1,3 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import {
@@ -8,6 +5,7 @@ import {
   resolveEngineCapabilityMatrix,
 } from '@kontourai/station-contracts/engine-capability-matrix';
 import { describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { recordAdoptedBuiltinEngine } from '../builtin-engine-adoption.js';
 
@@ -28,6 +26,8 @@ function bindingFor(connectionId: string): BuiltinAgentEngineBinding {
     }),
   };
 }
+
+const makeTempDir = trackTempDirs();
 
 function createRecorder(stored: Partial<AppConfig> = {}) {
   const mutateAppConfig = vi.fn(
@@ -57,7 +57,7 @@ describe('recordAdoptedBuiltinEngine', () => {
     'keeps a choice of %s saved after the binding was resolved',
     async (chosen) => {
       // The snapshot said "nothing chosen"; the file no longer does.
-      const home = mkdtempSync(join(tmpdir(), 'station-engine-choice-'));
+      const home = makeTempDir('station-engine-choice-');
       const configLoader = new ConfigLoader({ projectHomeDir: home });
       try {
         const snapshot = await configLoader.loadAppConfig();
@@ -77,7 +77,6 @@ describe('recordAdoptedBuiltinEngine', () => {
         ).toBe(chosen);
       } finally {
         await configLoader.dispose();
-        rmSync(home, { recursive: true, force: true });
       }
     },
   );
