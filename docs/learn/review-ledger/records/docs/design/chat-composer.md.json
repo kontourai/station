@@ -460,7 +460,9 @@
 
     "src-ui/src/components/chat-dock/dockFocus.ts",
 
-    "tests/schedule-runs.spec.ts"
+    "tests/schedule-runs.spec.ts",
+
+    "src-ui/src/hooks/orchestration/promptSuggestions.ts"
   ],
 
   "checks": [

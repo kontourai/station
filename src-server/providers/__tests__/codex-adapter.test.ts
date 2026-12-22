@@ -25,6 +25,7 @@ import {
   revokeStationControlMcpToken,
   verifyStationControlMcpToken,
 } from '../../runtime/mcp/station-control-mcp-token.js';
+import { stationChatWorkspaceRoot } from '../../services/infra/managed-engine-workspace.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
 import { prepareNoProjectChatScratch } from '../../services/orchestration/no-project-chat-folder.js';
@@ -411,6 +412,75 @@ async function respondToLatestPendingRequest(
 }
 
 describe('CodexAdapter', () => {
+  test('samples the exact completed native turn once, only while opted in', async () => {
+    const process = new FakeCodexProcess();
+    let enabled = true;
+    const adapter = new CodexAdapter({
+      processFactory: () => process,
+      promptSuggestionsEnabled: () => enabled,
+    });
+    const threadId = 'suggest';
+    try {
+      await startQuotaSession({
+        adapter,
+        process,
+        threadId,
+        connectionId: 'suggestions',
+      });
+      expect(
+        JSON.parse(process.stdin.lines[0]).params.capabilities.experimentalApi,
+      ).toBe(true);
+      const turn = adapter.sendTurn({ threadId, input: 'Check the build' });
+      await respondToLatestPendingRequest(adapter, threadId, {
+        turn: { id: 'turn-1' },
+      });
+      await turn;
+      completeServerTurn(adapter, threadId, 'codex-suggest', 'turn-1');
+      enabled = false;
+      expect(
+        await adapter.sampleNextPrompt(threadId, 'turn-1'),
+      ).toBeUndefined();
+      enabled = true;
+      const sample = adapter.sampleNextPrompt(threadId, 'turn-1');
+      expect(JSON.parse(process.stdin.lines.at(-1)!)).toMatchObject({
+        method: 'thread/sample',
+        params: {
+          threadId: 'codex-suggest',
+          expectedTurnId: 'turn-1',
+          disableMcp: true,
+          effort: 'low',
+        },
+      });
+      await respondToLatestPendingRequest(adapter, threadId, {
+        sourceTurnId: 'turn-1',
+        responseId: 'sample-1',
+        text: 'Fix the failing test.',
+      });
+      expect(await sample).toBe('Fix the failing test.');
+      expect(
+        await adapter.sampleNextPrompt(threadId, 'turn-1'),
+      ).toBeUndefined();
+      expect(
+        process.stdin.lines.filter((line) => line.includes('thread/sample')),
+      ).toHaveLength(1);
+      const next = adapter.sendTurn({ threadId, input: 'Check the fix' });
+      await respondToLatestPendingRequest(adapter, threadId, {
+        turn: { id: 'turn-2' },
+      });
+      await next;
+      completeServerTurn(adapter, threadId, 'codex-suggest', 'turn-2');
+      const mismatched = adapter.sampleNextPrompt(threadId, 'turn-2');
+      await respondToLatestPendingRequest(adapter, threadId, {
+        sourceTurnId: 'turn-1',
+        responseId: 'sample-2',
+        text: 'Stale suggestion.',
+      });
+      expect(await mismatched).toBeUndefined();
+    } finally {
+      await adapter.stopAll();
+    }
+  });
+
   test('declares provider-response recovery settlement', () => {
     expect(new CodexAdapter().metadata.recovery).toMatchObject({
       dispatchSettlement: 'provider-response',
@@ -5723,21 +5793,33 @@ describe('CodexAdapter', () => {
 
   test('a private workspace preparation failure refuses the session before spawning', async () => {
     const stationHome = makeSessionWorkspace('codex-workspace-failure-');
-    writeFileSync(join(stationHome, 'runtime'), 'not a directory');
-    const spawn = vi.fn(() => new FakeCodexProcess());
-    const adapter = new CodexAdapter({
-      processFactory: spawn,
-      managedWorkspaceHomeDir: stationHome,
-    });
-    await expect(
-      adapter.startSession({
-        provider: 'codex',
-        threadId: 'cannot-prepare',
-        cwd: stationHome,
-        cwdDefaulted: true,
-      }),
-    ).rejects.toThrow();
-    expect(spawn).not.toHaveBeenCalled();
+    // On Windows the chat workspace root lives in the user profile, which
+    // os.homedir() reads from USERPROFILE: point it at a disposable folder
+    // so nothing is written to the real profile. Elsewhere the root is the
+    // Station home and this changes nothing.
+    vi.stubEnv('USERPROFILE', makeSessionWorkspace('codex-workspace-profile-'));
+    try {
+      // Obstruct the runtime folder where production prepares it.
+      const root = stationChatWorkspaceRoot(stationHome);
+      mkdirSync(root, { recursive: true });
+      writeFileSync(join(root, 'runtime'), 'not a directory');
+      const spawn = vi.fn(() => new FakeCodexProcess());
+      const adapter = new CodexAdapter({
+        processFactory: spawn,
+        managedWorkspaceHomeDir: stationHome,
+      });
+      await expect(
+        adapter.startSession({
+          provider: 'codex',
+          threadId: 'cannot-prepare',
+          cwd: stationHome,
+          cwdDefaulted: true,
+        }),
+      ).rejects.toThrow();
+      expect(spawn).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   test('the default orchestration set is held to its list on the thread without reading Codex configuration', async () => {

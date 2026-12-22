@@ -967,6 +967,9 @@ const COMPOSITION_EDGES = Object.freeze([
  * cannot see.
  */
 export const REPO_SCAN_SUITES = Object.freeze([
+  // Walks src-ui/src, packages/connect/src/react and packages/sdk/src/components
+  // for hardcoded current-device nouns in UI copy (#6687).
+  'scripts/__tests__/current-device-noun-copy.test.ts',
   // Runs the server build's transform over src-server so a character the build
   // refuses fails here, not in `build:server`.
   'scripts/__tests__/server-source-ascii.test.ts',

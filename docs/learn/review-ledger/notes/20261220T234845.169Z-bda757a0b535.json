@@ -1,0 +1,7 @@
+{
+  "revision": "169e8a2f3a101808a4cca15ededd015068ce6420",
+
+  "notes": [
+    {"path":"docs/guides/computer-access.md","note":"New guide checked against the Computer access service, host probe, bounded runtime, window driver, routes, tools and Settings section: default off, env/PATH-only driver, blockers, approval rules (listed, single-window, one owner), takeover fencing, element-token typing, outcome-unverified, privacy.","inputs":["docs/guides/computer-access.md","packages/contracts/src/computer-access.ts","src-server/routes/computer-access.ts","src-server/routes/computer-agent.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/computer/computer-access-service.ts","src-server/services/computer/computer-host.ts","src-server/services/computer/computer-live-surface-producer.ts","src-server/services/computer/computer-window-driver.ts","src-server/services/computer/cua-driver-runtime.ts","src-server/tools/station-control-computer-tools.ts","src-ui/src/views/settings/ComputerAccessSection.tsx","src-ui/src/views/settings/computerAccessApi.ts"]}
+  ]
+}

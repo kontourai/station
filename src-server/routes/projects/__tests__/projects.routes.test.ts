@@ -935,14 +935,14 @@ describe('Project Routes', () => {
         expect(service.updateProject).toHaveBeenLastCalledWith(
           'atlas',
           expect.objectContaining({ defaultApprovalMode: 'ask' }),
-          { mayRaiseFullAccessDefault: false },
+          expect.objectContaining({ mayRaiseFullAccessDefault: false }),
         );
         // The operator in person holds it.
         await put(asOperator(app), { defaultApprovalMode: 'never' });
         expect(service.updateProject).toHaveBeenLastCalledWith(
           'atlas',
           expect.objectContaining({ defaultApprovalMode: 'never' }),
-          { mayRaiseFullAccessDefault: true },
+          expect.objectContaining({ mayRaiseFullAccessDefault: true }),
         );
         // The service decides against the revision it replaces (see
         // project-service.test); the route reports its refusal as 403.
@@ -954,7 +954,11 @@ describe('Project Routes', () => {
         );
         const refused = await put(app, { defaultApprovalMode: 'never' });
         expect(refused.status).toBe(403);
-        expect((await json(refused)).error).toContain('full-access');
+        expect(await json(refused)).toMatchObject({
+          success: false,
+          persisted: false,
+          error: expect.stringContaining('full-access'),
+        });
       });
 
       test('POST / refuses a full-access new-chat mode without the grant', async () => {
@@ -1020,6 +1024,7 @@ describe('Project Routes', () => {
           expect(await json(refused)).toEqual({
             success: false,
             code: 'managed-policy-approval-ceiling',
+            persisted: false,
             error:
               "Acme's policy manages approval modes: the broadest allowed is Auto. Contact your administrator for help.",
           });
@@ -1976,7 +1981,9 @@ describe('Project Routes', () => {
     const deleted = await app.request('/test', { method: 'DELETE' });
     // A shell that will not end never turns the finished delete into a failure.
     expect(deleted.status).toBe(200);
-    expect(projectService.deleteProject).toHaveBeenCalledWith('test');
+    expect(projectService.deleteProject).toHaveBeenCalledWith(
+      expect.objectContaining({ value: { id: 'project-test', slug: 'test' } }),
+    );
     expect(endProjectTerminals).toHaveBeenCalledExactlyOnceWith('project-test');
   });
 

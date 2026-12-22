@@ -1,0 +1,380 @@
+import { basename, resolve } from 'node:path';
+import type { Page } from '@playwright/test';
+import { expect, test } from 'vitest';
+import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { scrollBrowserFixture } from './scroll-browser-fixture';
+
+const app = `
+  import { useState } from 'react';
+  import { createRoot } from 'react-dom/client';
+  import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+  import { ConnectionsProvider } from '@kontourai/station-connect';
+  import { deriveTaskLane, partitionTaskBoard } from '@kontourai/station-contracts/task-lane';
+  import { ProjectTaskBoard } from './src-ui/src/components/ProjectTaskBoard';
+  import { PageSection } from './src-ui/src/components/PageSection';
+  import { PageFrame } from './src-ui/src/components/page-frame';
+  import { NavigationProvider } from './src-ui/src/contexts/NavigationContext';
+  import { TaskRoomHeader, TaskRoomRail } from './src-ui/src/views/task-workspace/TaskRoomPage';
+  import './src-ui/src/views/TaskWorkspaceView.css';
+  import './src-ui/src/views/project-page/ProjectTasksSection.css';
+  const task = {
+    id: 'fixture-task', projectId: 'fixture-project', title: 'Review the release checklist',
+    description: '', createdBy: 'operator', priority: 'normal', status: 'review',
+    createdAt: '2026-11-01T00:00:00Z', updatedAt: '2026-11-01T00:00:00Z',
+  };
+  const pr = {
+    provider: 'github', host: 'github.com', repository: {owner: 'fixture', name: 'release'},
+    ref: '12', url: 'https://example.test/pull/12', observedAt: task.updatedAt,
+    status: {state: 'current', pullRequestState: 'OPEN', readiness: 'clean', mergeability: 'mergeable'},
+  };
+  const derived = deriveTaskLane({task, session: undefined, pullRequests: [pr]});
+  const presentations = new Map();
+  const tasks = new Map([[task.id, task]]);
+  const partition = partitionTaskBoard([derived]);
+  const delivery = new Map([['fixture-session', [{
+    chatSessionId: 'fixture-chat', clientTurnId: 'fixture-turn', createdAt: task.updatedAt,
+  }]]]);
+  const withDelivery = { ...derived, evidence: { ...derived.evidence, sessionId: 'fixture-session' } };
+  function FixtureBody() {
+    const [list, setList] = useState(false);
+    return <>
+      <TaskRoomHeader task={task} projectId={task.projectId} projectSlug="fixture" derivation={derived} onDetails={() => {}} />
+      <TaskRoomRail task={task} onBrief={() => {}} />
+      <PageSection title="Activity">No activity yet.</PageSection>
+      <button type="button" onClick={() => setList(!list)}>{list ? 'Show Board' : 'Show List'}</button>
+      <ProjectTaskBoard
+        partition={partition}
+        derivations={new Map([[task.id, withDelivery]])}
+        presentations={presentations}
+        tasks={tasks}
+        delivery={delivery}
+        list={list}
+        selectedLane="in_review"
+        settled
+        onAction={() => {}}
+        onOpenTask={() => {}}
+        onOpenPullRequest={() => {}}
+      />
+    </>;
+  }
+  document.addEventListener('mount-task-layout-fixture', () => {
+    createRoot(document.getElementById('root')).render(
+    <ConnectionsProvider seedDefault={false}><NavigationProvider><QueryClientProvider client={new QueryClient()}>
+      <PageFrame spec={{ title: 'Task', className: 'page-frame--workspace', body: 'fill' }} routeIdentity="fixture-task">
+        <FixtureBody />
+      </PageFrame>
+    </QueryClientProvider></NavigationProvider></ConnectionsProvider>,
+    );
+  }, { once: true });
+`;
+
+async function taskLayoutPage(width = 390) {
+  const { browser, page, errors } = await scrollBrowserFixture(
+    app,
+    [
+      {
+        name: 'task-layout-read-fixtures',
+        setup(builder) {
+          builder.onResolve(
+            { filter: /\/contexts\/ApiBaseContext$/ },
+            (args) =>
+              basename(args.importer) === 'ProjectTaskSharingControl.tsx'
+                ? {
+                    path: 'share-authority',
+                    namespace: 'task-layout-read-fixtures',
+                  }
+                : undefined,
+          );
+          const stubs: Record<string, string> = {
+            'share-authority': `
+              const authority = { apiBase: location.origin, authorityKey: 'fixture-operator', isCurrent: () => true };
+              export const useHostRequestAuthorityScope = () => authority;
+            `,
+            'project-access': `
+              const unavailable = { data: { enable: 'unavailable' } };
+              export const useProjectAccess = () => ({ query: {} });
+              export const useProjectSharingEnablement = () => unavailable;
+              export const projectAccessRefusal = () => undefined;
+            `,
+            'project-shared-tasks': `
+              import { StationHttpError } from '@kontourai/station-sdk/client';
+              export const getProjectSharedTaskPublication = async () => { throw new StationHttpError(404, 'Task sharing unavailable'); };
+              export const shareProjectTask = async () => { throw new Error('Unexpected Share write'); };
+              export const unshareProjectTask = shareProjectTask;
+            `,
+            ProjectTaskRoomPresence:
+              'export const ProjectTaskRoomPresence = () => null;',
+            'project-task-rooms': `
+              export const useProjectTaskRoomDocumentQuery = () => ({
+                data: { kind: 'snapshot', text: '# Goal\\nPrepare the release.\\n\\n## Done when\\n- [ ] Keep the release checklist' },
+              });
+              export const usePlanProjectTaskRoomEditMutation = () => ({});
+              export const useSubmitProjectTaskRoomBatchMutation = () => ({});
+              export const refetchAuthoritativeProjectTaskRoomDocument = () => {};
+            `,
+          };
+          builder.onResolve(
+            {
+              filter:
+                /(?:ProjectTaskRoomPresence|@kontourai\/station-sdk\/(?:project-task-rooms|project-access|project-shared-tasks))$/,
+            },
+            (args) => {
+              const name = args.path.split('/').at(-1) ?? '';
+              if (
+                (name === 'project-access' ||
+                  name === 'project-shared-tasks') &&
+                basename(args.importer) !== 'ProjectTaskSharingControl.tsx'
+              )
+                return;
+              if (
+                name === 'project-task-rooms' &&
+                basename(args.importer) !== 'TaskRoomPage.tsx'
+              )
+                return;
+              return { path: name, namespace: 'task-layout-read-fixtures' };
+            },
+          );
+          builder.onLoad(
+            { filter: /.*/, namespace: 'task-layout-read-fixtures' },
+            (args) => ({
+              contents: stubs[args.path],
+              loader: 'tsx',
+              resolveDir: process.cwd(),
+            }),
+          );
+        },
+      },
+    ],
+    { hasTouch: true, isMobile: true, viewport: { width, height: 844 } },
+  );
+  try {
+    await page.addStyleTag({
+      content: resolveCssImports(resolve('src-ui/src/index.css')),
+    });
+    await page.evaluate(() => {
+      document.dispatchEvent(new Event('mount-task-layout-fixture'));
+    });
+    return { browser, page, errors };
+  } catch (error) {
+    await browser.close();
+    throw error;
+  }
+}
+
+async function expectAppLink(page: Page, name: string) {
+  const style = await page
+    .getByRole('link', { name, exact: true })
+    .evaluate((link) => {
+      const reference = document.createElement('span');
+      reference.style.color = 'var(--k-action)';
+      reference.style.fontSize = 'var(--k-text-sm)';
+      link.parentElement?.append(reference);
+      const expected = getComputedStyle(reference);
+      const actual = getComputedStyle(link);
+      const values = [
+        actual.color,
+        actual.fontSize,
+        expected.color,
+        expected.fontSize,
+      ];
+      reference.remove();
+      return values;
+    });
+  expect(style.slice(0, 2)).toEqual(style.slice(2));
+}
+
+test('on a phone the status and actions meet the touch floor and the selected lane fits', async () => {
+  const { browser, page, errors } = await taskLayoutPage();
+  try {
+    const status = page.getByRole('button', {
+      name: 'Status: In review. Change status',
+    });
+    await expect.poll(async () => errors[0] ?? (await status.count())).toBe(1);
+    const [statusBox, shareBox, actionsBox] = await Promise.all([
+      status.boundingBox(),
+      page.getByRole('button', { name: 'Share' }).boundingBox(),
+      page.getByRole('button', { name: 'Task actions' }).boundingBox(),
+    ]);
+    expect(statusBox?.height).toBeGreaterThanOrEqual(44);
+    expect(statusBox?.width).toBeGreaterThan(160);
+    expect(shareBox?.y).toBe(statusBox?.y);
+    expect(actionsBox?.y).toBe(statusBox?.y);
+    expect(actionsBox?.width).toBeGreaterThanOrEqual(44);
+    const headerPr = page
+      .locator('.task-room-attention')
+      .getByRole('button', { name: 'PR #12 · Ready to merge' });
+    const headerPrBox = await headerPr.boundingBox();
+    expect(headerPrBox?.height).toBeGreaterThanOrEqual(44);
+    expect(headerPrBox?.width).toBeGreaterThanOrEqual(44);
+    expect(
+      await headerPr.evaluate(
+        (button) => getComputedStyle(button).borderTopWidth,
+      ),
+    ).toBe('0px');
+    await expect
+      .poll(() =>
+        page
+          .getByRole('button', { name: 'In review · 1' })
+          .getAttribute('aria-pressed'),
+      )
+      .toBe('true');
+    const lane = page.getByRole('region', { name: 'In review', exact: true });
+    expect((await lane.boundingBox())?.width).toBeLessThanOrEqual(390);
+    const lanePicker = page.getByRole('group', { name: 'Task lanes' });
+    const pickerLeft = (await lanePicker.boundingBox())?.x;
+    await page.getByRole('button', { name: 'Done · 0' }).click();
+    expect(
+      await page
+        .getByRole('region', { name: 'Done', exact: true })
+        .getByText('Nothing here')
+        .isVisible(),
+    ).toBe(true);
+    expect((await lanePicker.boundingBox())?.x).toBe(pickerLeft);
+    const checklistRow = page.locator('label', {
+      hasText: 'Keep the release checklist',
+    });
+    expect((await checklistRow.boundingBox())?.height).toBeGreaterThanOrEqual(
+      44,
+    );
+
+    await page.getByRole('button', { name: 'Show List' }).click();
+    const list = page.locator('.project-task-board[data-layout="list"]');
+    const listTargets = [
+      list.getByRole('link', {
+        name: 'Open Task: Review the release checklist',
+      }),
+      list.getByRole('button', { name: 'PR #12 · Ready to merge' }),
+      list.getByRole('button', {
+        name: 'Check delivery in Review the release checklist',
+      }),
+      list.getByRole('button', { name: /Blocked · 0/ }),
+    ];
+    for (const target of listTargets) {
+      expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+    await expectAppLink(page, 'Open Task: Review the release checklist');
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60_000);
+
+test('the Share reason stays inside 390 px without resizing the Task header', async () => {
+  const { browser, page, errors } = await taskLayoutPage();
+  try {
+    const share = page.getByRole('button', { name: 'Share', exact: true });
+    const header = page.locator('.task-room-header-controls');
+    const reason = page.getByRole('group', {
+      name: 'Why sharing is unavailable',
+    });
+    await share.waitFor();
+    const before = await header.boundingBox();
+    expect(before).not.toBeNull();
+    expect(await reason.count()).toBe(0);
+    await share.focus();
+    await reason.getByText("Sharing isn't available from here.").waitFor();
+    const box = await reason.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+    expect((await header.boundingBox())?.height).toBe(before?.height);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(390);
+    const settings = reason.getByRole('link', { name: 'Sharing settings' });
+    expect(await settings.getAttribute('href')).toBe(
+      '/settings?view=system&highlight=project-sharing',
+    );
+    await expectAppLink(page, 'Sharing settings');
+    await page.keyboard.press('Tab');
+    expect(
+      await settings.evaluate((node) => node === document.activeElement),
+    ).toBe(true);
+    await page.keyboard.press('Escape');
+    await reason.waitFor({ state: 'hidden' });
+    expect(
+      await share.evaluate((node) => node === document.activeElement),
+    ).toBe(true);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60_000);
+
+test('the 360 px lane picker keeps labels and counts apart and can reach Done', async () => {
+  const { browser, page, errors } = await taskLayoutPage(360);
+  try {
+    const picker = page.getByRole('group', { name: 'Task lanes' });
+    await picker.waitFor();
+    const layout = await picker.getByRole('button').evaluateAll((options) =>
+      options.map((option) => {
+        const button = option.getBoundingClientRect();
+        const [label, count] = Array.from(option.children, (child) =>
+          child.getBoundingClientRect(),
+        );
+        return {
+          left: button.left,
+          right: button.right,
+          labelRight: label.right,
+          countLeft: count.left,
+          countRight: count.right,
+        };
+      }),
+    );
+    expect(layout).toHaveLength(4);
+    for (const [index, item] of layout.entries()) {
+      expect(item.labelRight).toBeLessThan(item.countLeft);
+      expect(item.countRight).toBeLessThan(item.right);
+      if (index)
+        expect(item.left).toBeGreaterThanOrEqual(layout[index - 1].right);
+    }
+    await page.getByRole('button', { name: 'Done · 0' }).click();
+    expect(
+      await page
+        .getByRole('region', { name: 'Done', exact: true })
+        .getByText('Nothing here')
+        .isVisible(),
+    ).toBe(true);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(360);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60_000);
+
+test('the Goal card matches the Overview heading and uses the shared body inset', async () => {
+  const { browser, page, errors } = await taskLayoutPage(1440);
+  try {
+    const goal = page.getByRole('heading', { name: 'Goal', exact: true });
+    const activity = page.getByRole('heading', {
+      name: 'Activity',
+      exact: true,
+    });
+    const text = page.getByText('Prepare the release.', { exact: true });
+    await text.waitFor();
+    const headingStyle = (element: Element) =>
+      getComputedStyle(element).fontSize;
+    expect(await goal.evaluate(headingStyle)).toBe(
+      await activity.evaluate(headingStyle),
+    );
+    const gap = await text.evaluate((paragraph) => {
+      const card = paragraph.closest('[data-page-section]');
+      const header = card?.querySelector('.page-section__header');
+      const body = card?.querySelector('.page-section__body');
+      if (!header || !body)
+        throw new Error('Goal card header or body is missing');
+      return {
+        actual:
+          paragraph.getBoundingClientRect().top -
+          header.getBoundingClientRect().bottom,
+        inset: Number.parseFloat(getComputedStyle(body).paddingTop),
+      };
+    });
+    expect(gap.actual).toBeCloseTo(gap.inset, 0);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60_000);

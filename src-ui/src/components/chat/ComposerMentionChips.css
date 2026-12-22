@@ -25,6 +25,15 @@
   line-clamp: 2;
 }
 
+/* A citation chip: its draft number, then one line of the quoted words. */
+.composer-mentions__citation .composer-mentions__name {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  color: var(--k-text-muted);
+  text-align: start;
+  word-break: break-all;
+}
+
 .composer-mentions__remove {
   display: inline-flex;
   align-items: center;

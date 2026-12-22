@@ -20,6 +20,8 @@ export type SettingsSectionId =
   | 'plugin-visibility'
   // Configuration the Browser and Device panes keep out of their chrome.
   | 'browser-devices'
+  // An operator-approved native window for one Agent session (Cua Driver).
+  | 'computer-access'
   // #1973: machines this Station runs simulators and emulators on over SSH.
   | 'device-hosts'
   | 'host-runtime'
@@ -87,7 +89,8 @@ export interface SettingsCatalogEntry {
     | 'developer'
     | 'experimental-trust'
     | 'experimental-station-routes'
-    | 'chat-workspace';
+    | 'chat-workspace'
+    | 'project-sharing-setting';
   /**
    * Also shown only with Developer tools on, whatever `conditional` says. For
    * a target that needs two facts at once (the operator, and the developer
@@ -160,6 +163,13 @@ export const SETTINGS_SECTIONS = [
     title: 'Browser & devices',
     group: 'this-station',
     synonyms: ['simulator', 'emulator', 'web browser'],
+  },
+  // Operator-only: approves Agent use of the operator's own desktop windows.
+  {
+    id: 'computer-access',
+    title: 'Computer access',
+    group: 'this-station',
+    synonyms: ['computer use', 'desktop', 'window', 'cua'],
   },
   // #1973: operator-only, like plugin visibility: the hosts are machines
   // Station reaches with the operator's own ssh keys.
@@ -415,6 +425,13 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['logLevel'],
   },
   {
+    id: 'project-sharing',
+    title: 'Project sharing with local accounts',
+    section: 'system',
+    // Rendered only while its Feature Preview is on (AccountSharingSection).
+    conditional: 'project-sharing-setting',
+  },
+  {
     id: 'local-accounts',
     title: 'Accounts and sign-in',
     section: 'system',
@@ -564,6 +581,13 @@ const SETTINGS_CATALOG_SOURCE = [
     // Hidden for the first release: shown only with Developer tools on.
     conditional: 'developer',
     keywords: ['simulator emulator hub agent device access share project'],
+  },
+  {
+    id: 'computer-access',
+    title: 'Computer access',
+    section: 'computer-access',
+    conditional: 'operator',
+    keywords: ['computer use desktop window agent cua driver approve'],
   },
   {
     id: 'device-hosts',
@@ -998,6 +1022,13 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['titleModel'],
   },
   {
+    id: 'prompt-suggestions',
+    title: 'Suggest next prompt',
+    section: 'chat',
+    keywords: ['follow-up', 'recommendation', 'prediction', 'Claude', 'Codex'],
+    configKeys: ['promptSuggestions'],
+  },
+  {
     // The id is the stable URL/palette identity and stays as minted even
     // though the title no longer matches it (#2144 slice 6 item B) — a
     // rename would break every deep link and every recorded highlight.
@@ -1283,7 +1314,7 @@ const SETTINGS_MESSAGES = {
   scopePersonal: 'Managed by the Station operator.',
   scopeDevice: 'Saved to this device.',
   scopeMixed: 'Exports and imports include this Station and this device.',
-  scopeTemporary: 'Available only for this browser session.',
+  scopeTemporary: 'Available only for this session.',
   scopeInformational: 'Status and guidance for this Station.',
   unavailableHaptics:
     'Available on a mobile device with haptic feedback support.',
@@ -1328,6 +1359,7 @@ const SETTING_SCOPE_OVERRIDES: Readonly<
   Partial<Record<SettingsCatalogId, NonNullable<SettingsCatalogEntry['scope']>>>
 > = {
   'backup-restore': 'mixed',
+  'project-sharing': 'station',
   // #2144 slice 6 item F: in the Station's System section, but it writes
   // this device's store and nothing on the Station.
   'reset-device-defaults': 'device',
@@ -1564,6 +1596,7 @@ export function matchingSettingsRows(
     experimentalTrustEnabled?: boolean;
     experimentalStationRoutesEnabled?: boolean;
     chatWorkspaceEnabled?: boolean;
+    projectSharingSettingEnabled?: boolean;
   } = {},
 ): readonly SettingsCatalogEntry[] {
   const needle = query.trim().toLowerCase();
@@ -1585,6 +1618,11 @@ export function matchingSettingsRows(
     )
       return false;
     if (entry.conditional === 'chat-workspace' && !options.chatWorkspaceEnabled)
+      return false;
+    if (
+      entry.conditional === 'project-sharing-setting' &&
+      options.projectSharingSettingEnabled !== true
+    )
       return false;
     if (entry.conditional === 'operator' && options.isOperator !== true) {
       return false;
@@ -1633,6 +1671,7 @@ export function settingsPaletteCommands(options: {
   experimentalTrustEnabled?: boolean;
   experimentalStationRoutesEnabled?: boolean;
   chatWorkspaceEnabled?: boolean;
+  projectSharingSettingEnabled?: boolean;
 }): readonly SettingsPaletteCommand[] {
   // #2067: plugin visibility is deliberately NOT filtered by
   // `conditional: 'operator'` here. Filtering on an operator fact the palette
@@ -1658,7 +1697,9 @@ export function settingsPaletteCommands(options: {
       (entry.conditional !== 'experimental-station-routes' ||
         options.experimentalStationRoutesEnabled === true) &&
       (entry.conditional !== 'chat-workspace' ||
-        options.chatWorkspaceEnabled === true),
+        options.chatWorkspaceEnabled === true) &&
+      (entry.conditional !== 'project-sharing-setting' ||
+        options.projectSharingSettingEnabled === true),
   ).map((entry) => {
     const unavailable = unavailableSettingsPlatform(entry, options);
     return {

@@ -6,6 +6,11 @@ import { StrictMode, useLayoutEffect, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  scope: {
+    apiBase: 'https://station.test',
+    authorityKey: 'viewer',
+    isCurrent: vi.fn(() => true),
+  },
   command: vi.fn(),
   restart: vi.fn(),
   streamGeneration: 0,
@@ -21,6 +26,9 @@ const mocks = vi.hoisted(() => ({
         onTerminal?(): void;
       }
     | undefined,
+}));
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => mocks.scope,
 }));
 vi.mock('@kontourai/station-sdk/project-task-rooms', () => ({
   parseProjectTaskRoomDocumentResponse: (value: unknown) => value,
@@ -119,6 +127,7 @@ function ThrowingDocumentConsumer() {
 }
 
 beforeEach(() => {
+  mocks.scope.isCurrent.mockReturnValue(true);
   mocks.command.mockReset().mockImplementation(async (command) => ({
     kind: 'available',
     snapshot: {
@@ -231,9 +240,9 @@ test('heartbeats a joined viewer beyond the production live TTL', async () => {
       ([command]) => command.command === 'heartbeat',
     ),
   ).toEqual([
-    [{ command: 'heartbeat' }],
-    [{ command: 'heartbeat' }],
-    [{ command: 'heartbeat' }],
+    [{ command: 'heartbeat', requestScope: mocks.scope }],
+    [{ command: 'heartbeat', requestScope: mocks.scope }],
+    [{ command: 'heartbeat', requestScope: mocks.scope }],
   ]);
   // Heartbeats renew the server-side participant TTL; they do not recreate an
   // otherwise healthy SSE stream. Explicit reconnect diagnostics use restart.
@@ -366,12 +375,91 @@ test('opening the Task joins and publishes presence; pagehide and unmount depart
   ]);
   fireEvent(window, new Event('pagehide'));
   await act(async () => {});
-  expect(mocks.command).toHaveBeenLastCalledWith({ command: 'depart' });
+  expect(mocks.command).toHaveBeenLastCalledWith({
+    command: 'depart',
+    requestScope: mocks.scope,
+  });
   mocks.command.mockClear();
   view.unmount();
   await act(async () => {});
   expect(mocks.command).toHaveBeenCalledTimes(1);
-  expect(mocks.command).toHaveBeenLastCalledWith({ command: 'depart' });
+  expect(mocks.command).toHaveBeenLastCalledWith({
+    command: 'depart',
+    requestScope: mocks.scope,
+  });
+});
+
+test('a queued departure cannot remove the replacement viewer after a session change', async () => {
+  const view = render(
+    <ProjectTaskRoomProvider taskId="task-1">
+      <Consumer />
+    </ProjectTaskRoomProvider>,
+  );
+  await act(async () => {});
+  expect(mocks.command).toHaveBeenLastCalledWith({
+    command: 'announce',
+    requestScope: mocks.scope,
+  });
+  mocks.command.mockClear();
+  view.unmount();
+  mocks.scope.isCurrent.mockReturnValue(false);
+  await act(async () => {});
+  expect(mocks.command).not.toHaveBeenCalled();
+});
+
+test('a restarted room renews the same viewer once, and a refusal stays visible without a loop', async () => {
+  render(
+    <ProjectTaskRoomProvider taskId="task-1">
+      <Consumer />
+    </ProjectTaskRoomProvider>,
+  );
+  await act(async () => {});
+  const next = snapshot('peer', 'generation-2');
+  const commands = () =>
+    mocks.command.mock.calls.map(([input]) => input.command);
+  mocks.command.mockClear();
+  await act(async () => {
+    mocks.stream?.onRoom?.(snapshot('self'));
+    mocks.stream?.onRoom?.({ ...next, viewerActorId: 'other-viewer' });
+  });
+  expect(commands()).toEqual([]);
+  mocks.command.mockImplementation(async ({ command }) => ({
+    kind: 'available',
+    snapshot: {
+      ...next,
+      result: { outcome: command === 'join' ? 'joined' : 'updated' },
+    },
+  }));
+  await act(async () => {
+    mocks.stream?.onRoom?.(next);
+    mocks.stream?.onRoom?.(next);
+  });
+  await act(async () => mocks.stream?.onRoom?.(next));
+  expect(commands()).toEqual(['join', 'announce']);
+  mocks.command.mockResolvedValueOnce({ kind: 'unavailable' });
+  const refused = snapshot('peer', 'generation-3');
+  await act(async () => mocks.stream?.onRoom?.(refused));
+  await act(async () => mocks.stream?.onRoom?.(refused));
+  expect(commands()).toEqual(['join', 'announce', 'join']);
+  expect(screen.getByRole('alert').textContent).toContain(
+    'Presence could not join',
+  );
+});
+
+test('terminal access loss cancels even a queued generation recovery', async () => {
+  render(
+    <ProjectTaskRoomProvider taskId="task-1">
+      <Consumer />
+    </ProjectTaskRoomProvider>,
+  );
+  await act(async () => {});
+  mocks.command.mockClear();
+  await act(async () => {
+    mocks.stream?.onRoom?.(snapshot('peer', 'generation-2'));
+    mocks.stream?.onTerminal?.();
+  });
+  expect(screen.getByText('terminal')).toBeTruthy();
+  expect(mocks.command).not.toHaveBeenCalled();
 });
 
 test('a refused implicit join remains visible and cannot announce membership it did not obtain', async () => {
@@ -439,7 +527,10 @@ test('StrictMode teardown cannot depart a replacement viewer before its announce
     </StrictMode>,
   );
   await act(async () => {});
-  expect(mocks.command).toHaveBeenLastCalledWith({ command: 'announce' });
+  expect(mocks.command).toHaveBeenLastCalledWith({
+    command: 'announce',
+    requestScope: mocks.scope,
+  });
   expect(joined).toBe(true);
   expect(screen.queryByRole('alert')).toBeNull();
 });

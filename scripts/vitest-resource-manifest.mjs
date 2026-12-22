@@ -372,6 +372,17 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // `.github/workflows/bubblewrap-kernel.yml` installs bubblewrap and fails
   // unless the legs pinned in scripts/required-test-profiles.json passed.
   'src-server/security/confinement/__tests__/bubblewrap.process.test.ts',
+  // #6019 S4: an in-process pinned-host Station (real TLS listener and
+  // enrollment routes) and real children under the production confinement
+  // for this host (Seatbelt or bubblewrap), each bounded by a deadline and
+  // an output cap; skips loudly where neither applies.
+  'src-server/security/confinement/__tests__/host-trust-confinement.process.test.ts',
+  // #6019 S3: real children (an environment-dumping script) started through
+  // production spawn sites (git, in-process PTY and command terminals, the
+  // vended bash tool, stdio MCP, the Claude and Codex engine spawns, a
+  // Project's Veritas CLI, the plugin draft build worker), with a runtime
+  // launch tracer patched over child_process and worker_threads for each case.
+  'src-server/security/__tests__/spawn-environment-absence.process.test.ts',
   // The stale-session reaper case spawns one short-lived Node child to obtain
   // a pid that has exited.
   'src-server/security/confinement/__tests__/seatbelt.test.ts',
@@ -1845,6 +1856,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-ui/src/__tests__/local-restart-notice.browser.test.tsx',
   // Owns Chromium to render Project brief, memory, models and usage (#5062).
   'src-ui/src/__tests__/project-coordination-settings.browser.test.tsx',
+  'src-ui/src/__tests__/TaskProjectLayouts.browser.test.tsx',
   // Owns Chromium and a local HTTP fixture for SW offline reload and real IndexedDB.
   'src-ui/src/__tests__/offline-reading.browser.test.ts',
   // Owns Chromium and a local HTTP fixture for strict-durability IndexedDB custody.

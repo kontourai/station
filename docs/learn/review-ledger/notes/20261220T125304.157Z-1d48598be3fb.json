@@ -1,0 +1,11 @@
+{
+  "revision": "ff23edff4fc0f21b54b3178b642b22905a22a287",
+
+  "notes": [
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Checked the Knowledge guide against the canonical store decision. Clearing a reminder from an app or browser leaves originals and published records on Station and does not change the index.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","docs/guides/knowledge.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked ProjectDocumentImport after the platform wording merge. The form shows the full import ID and one menu. Mounted browser and simulated native-shell cases without operator access cleared only the selected local reminder. No upload or resume was sent.","inputs":["docs/guides/knowledge.md","src-ui/src/views/project-settings/__tests__/ProjectDocumentImport.test.tsx"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"Checked the updated guide against the import and recovery scope. Changing the label for the local app or browser does not expand source permissions or change how Station retains imported content.","inputs":["docs/plans/memory-and-sources.md","docs/guides/knowledge.md"]}
+  ]
+}

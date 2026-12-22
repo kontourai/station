@@ -1,4 +1,5 @@
 import { useConnections } from '@kontourai/station-connect';
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { ToolPolicyDelivery } from '@kontourai/station-contracts/engine-capability-matrix';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
@@ -54,11 +55,10 @@ import { useEngineStartWait } from '../../hooks/orchestration/engineStartWaits';
 import { resyncOrchestrationEventStream } from '../../hooks/orchestration/ensureOrchestrationEventStream';
 import { useStreamCatchingUp } from '../../hooks/orchestration/heldDuringCatchUp';
 import { unansweredApprovalRequests } from '../../hooks/orchestration/pendingRequestRows';
-import {
-  drainQueuedMessageOnTurnCompleted,
-  sendPendingMessageNow,
-} from '../../hooks/orchestration/queueDrain';
+import { usePromptSuggestion } from '../../hooks/orchestration/promptSuggestions';
+import { drainQueuedMessageOnTurnCompleted } from '../../hooks/orchestration/queueDrain';
 import { isReplayThread } from '../../hooks/orchestration/replay/replay-registry';
+import { sendPendingMessageNow } from '../../hooks/orchestration/sendPendingMessageNow';
 import { useACPConnections } from '../../hooks/useACPConnections';
 import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
@@ -168,6 +168,7 @@ import { UsageLimitBanner } from '../chat-dock/UsageLimitBanner';
 import { useChatStatusPill } from '../chat-dock/useChatStatusPill';
 import { useSessionWorktreeFacts } from '../chat-dock/useSessionWorktree';
 import { ContextPercentage } from '../conversation-stats/ContextPercentage';
+import { canShowContextCache } from '../conversation-stats/canShowContextCache';
 import ProgressSilenceObservation from '../home/ProgressSilenceObservation';
 import { AgentIcon, agentIconEngineId } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
@@ -706,11 +707,12 @@ function LiveConversationBody({
     record: connectionRecord,
   } = connection;
   const visibilityFlags = useSurfaceVisibilityFlags();
-  const showContextCache =
-    visibilityFlags.has('context-cache-inspector') &&
-    activeSession.providerId === 'station-agent' &&
-    !activeSession.replay &&
-    (!station || station.routeKind === 'host');
+  const showContextCache = canShowContextCache(
+    visibilityFlags.has('context-cache-inspector'),
+    activeSession,
+    activeOrchestrationSession,
+    station,
+  );
   const { transport, transcript, streamStatus, turnInFlight } =
     useConversationController(activeSession, readerPositionProject);
   const currentTranscriptMessages = transcript.enabled
@@ -1462,7 +1464,7 @@ function LiveConversationBody({
     model: stagedSelection?.modelId ?? 'Agent default',
   });
   const handleSendWithContext = useCallback(
-    (intent?: 'steer'): Promise<void> => {
+    (intent?: 'steer', suggestedText?: string): Promise<void> => {
       // Ambient context travels OUT-OF-BAND (#685): the server composes it into
       // the model-facing input only, so the transcript keeps the typed text.
       // `ambientContextForSend` keeps the `[`-prefix and slash-command
@@ -1470,10 +1472,10 @@ function LiveConversationBody({
       // so `content.startsWith('/')` still routes them to the slash handler).
       const ambientContext = ambientContextForSend(
         getComposedContext(),
-        chatInput.input,
+        suggestedText ?? chatInput.input,
       );
       if (stagedAgentChange) return stagedAgentChange.send(ambientContext);
-      return chatInput.handleSend(undefined, undefined, {
+      return chatInput.handleSend(suggestedText, undefined, {
         ambientContext,
         ...(intent === 'steer'
           ? { requireSteer: true }
@@ -1533,6 +1535,23 @@ function LiveConversationBody({
       ? 'steer'
       : 'queue';
   const isExecutionActive = isSessionExecutionActive(activeSession);
+  const promptSuggestion = usePromptSuggestion(
+    apiBase,
+    mentionRequestScope?.authorityKey,
+    activeSession.currentSessionId ?? activeSession.id,
+    !turnInFlight &&
+      !isExecutionActive &&
+      !stagedAgentChange &&
+      !activeSession.replay &&
+      !activeSession.error &&
+      !activeSession.queuedMessages.length &&
+      !activeSession.pendingApprovals?.length &&
+      !activeSession.unsentMessages?.length &&
+      supportsHostAnswerActions(connection) &&
+      mentionRequestScope?.isCurrent()
+      ? currentTranscriptMessages?.at(-1)
+      : undefined,
+  );
   // #2309: the conversation's record carries the watchdog's silence for its
   // open turn, whichever lineage child runs it. Without a record, the current
   // session's own projection (the pre-#2309 source) is read instead.
@@ -1678,9 +1697,9 @@ function LiveConversationBody({
   );
   const citeMessage = useCallback(
     (citation: SavedCitation, via: CiteVia) => {
-      // A mouse cite keeps typing in the composer; on touch the keyboard
-      // stays down until the person taps the composer.
-      Promise.resolve(insertCitation(citation, { focus: via === 'pointer' }))
+      // Every cite leaves the caret after its anchor, so the person types on;
+      // on a phone that raises the keyboard.
+      Promise.resolve(insertCitation(citation, { focus: true }))
         .then(() => {
           if (citationsPreview && via === 'pointer')
             citationEditorStore.open(activeSession.id, citation.id);
@@ -2426,7 +2445,7 @@ function LiveConversationBody({
         <ErrorState
           variant="compact"
           title="Could not read this Station's chat records"
-          description="Showing the chat this browser still holds."
+          description={`Showing the chat ${currentDeviceNoun().noun} still holds.`}
           action={
             onRetryOrchestrationSessions ? (
               <button
@@ -3873,6 +3892,7 @@ function LiveConversationBody({
                     setQueueDraft({ sessionId: queueEdit.sessionId, text })
                 : chatInput.handleInputChange
             }
+            promptSuggestion={promptSuggestion}
             onSend={handleSendWithContext}
             onCancel={chatInput.handleCancel}
             onClearInput={

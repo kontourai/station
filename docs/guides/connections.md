@@ -2443,7 +2443,7 @@ the normal workspace checks. Operator-assisted import uses host Git credentials.
 Provider OAuth, Project-scoped forge grants and collaboration onboarding are
 tracked separately in [the authorization epic](https://github.com/kontourai/station/issues/4068);
 importing a repository does not grant an Agent remote credentials.
-Project Settings → Sources lists repositories as links with their provider mark and
+The Project’s Files tab lists repositories as links with their provider mark and
 `owner/repo`. A healthy checkout needs no header status badge. **Used for new chats**
 names the selected repository; it does not mean a chat has run or a Station is online.
 **Checkout and access details** lists the answering Station and its local folder.
@@ -2486,7 +2486,7 @@ Sources combines repository repair with knowledge-store
 registration, refresh and disconnect. A repository repair row offers the same
 acquisition and retained-checkout picker. **Use this checkout** fills the repair
 path; the separate bind action verifies the current declared resource before
-recording its location. Selection does not change the primary resource. See [knowledge sources](knowledge.md#project-settings--sources).
+recording its location. Selection does not change the primary resource. See [knowledge sources](knowledge.md#project-files--folder-and-repositories).
 **Add a repository** also works for blank and knowledge-first Projects. Acquire
 or reuse a copy, choose **Use this checkout**, then confirm **Attach repository**.
 The existing primary resource, working directory and knowledge configuration are
@@ -2516,8 +2516,8 @@ See the [API contract](../reference/api.md#repository-acquisition).
 ## Review local repository setup
 
 Repository acquisition and attachment run no setup. After creating the Project,
-open **Project settings → Sources → Optional repository setup**, then review
-setup. Enter a command you
+open **Files → Folder and repositories → Where new chats start → Optional
+repository setup**. Enter a command you
 trust, its deadline (1–600 seconds; 30 by default), and the execution-directory-relative
 files that affect it. Include manifests, lockfiles and any invoked scripts.
 **Preview setup** records the exact command, deadline, current execution root,

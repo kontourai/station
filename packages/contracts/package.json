@@ -61,6 +61,7 @@
     "./connection-proof": "./src/connection-proof.ts",
     "./mobile-device": "./src/mobile-device.ts",
     "./device-toolchain": "./src/device-toolchain.ts",
+    "./computer-access": "./src/computer-access.ts",
     "./device-tools": "./src/device-tools.ts",
     "./native-push": "./src/native-push.ts",
     "./native-device-proof": "./src/native-device-proof.ts",

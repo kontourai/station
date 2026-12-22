@@ -1,8 +1,9 @@
 /** @vitest-environment jsdom */
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactElement } from 'react';
 import { expect, test, vi } from 'vitest';
 import type { HomeStartComposer } from '../components/home/HomeStartComposer';
 import { NavigationProvider } from '../contexts/NavigationContext';
@@ -46,13 +47,13 @@ vi.mock('../contexts/useShowSurface', () => ({
 vi.mock('../components/home/HomeStartComposer', () => ({
   HomeStartComposer: ({
     projectPrompt,
-    projectFocus,
+    projectInputRef,
     onShapeTask,
     renderProjectLayout,
   }: ComponentProps<typeof HomeStartComposer>) =>
     renderProjectLayout?.(
       <>
-        <textarea placeholder={projectPrompt} data-focus={projectFocus} />
+        <textarea ref={projectInputRef} placeholder={projectPrompt} />
         <button type="button" onClick={() => onShapeTask?.('Plan the docs')}>
           {onShapeTask ? 'Create task' : 'Start'}
         </button>
@@ -76,6 +77,17 @@ const tree = () => (
     <ProjectOverviewSection {...props} />
   </NavigationProvider>
 );
+
+function renderOverview(ui: ReactElement) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(ui, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+}
 
 function chat(
   threadId: string,
@@ -112,17 +124,43 @@ function task(id: string): TaskRecord {
   };
 }
 
+test('an empty Project arriving late preserves focus until the user asks to compose', () => {
+  fixture.tasks = [];
+  fixture.sessions = [];
+  fixture.tasksPending = true;
+  navigationStore.navigate('/projects/docs');
+  const page = () => (
+    <>
+      <button type="button">Other view</button>
+      {tree()}
+    </>
+  );
+  try {
+    const view = renderOverview(page());
+    const other = screen.getByRole('button', { name: 'Other view' });
+    other.focus();
+    fixture.tasksPending = false;
+    view.rerender(page());
+    expect(screen.getByText('Docs Site is ready')).toBeTruthy();
+    expect(document.activeElement).toBe(other);
+    fireEvent.click(screen.getByRole('button', { name: 'Plan a task' }));
+    expect(document.activeElement).toBe(
+      screen.getByPlaceholderText('What should we do in Docs Site?'),
+    );
+  } finally {
+    fixture.tasksPending = false;
+  }
+});
+
 test('a new project offers its three steps and removes them after the first chat', () => {
   fixture.tasks = [];
   fixture.sessions = [];
   navigationStore.navigate('/projects/docs');
-  const view = render(tree());
+  const view = renderOverview(tree());
   expect(screen.getByText('Docs Site is ready')).toBeTruthy();
-  expect(
-    screen
-      .getByPlaceholderText('What should we do in Docs Site?')
-      .getAttribute('data-focus'),
-  ).toBe('0');
+  expect(document.activeElement).toBe(
+    screen.getByPlaceholderText('What should we do in Docs Site?'),
+  );
   expect(screen.getByRole('button', { name: 'Start a chat' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Plan a task' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Add files' })).toBeTruthy();
@@ -150,7 +188,7 @@ test('a busy overview offers Review for waiting work, one status per in-progress
     chat('failed', { lifecycleState: 'failed' }),
   ];
   navigationStore.navigate('/projects/docs');
-  render(tree());
+  renderOverview(tree());
   expect(screen.getByText('Waiting on you')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Review' })).toBeTruthy();
   expect(screen.getByText('In progress')).toBeTruthy();
@@ -170,7 +208,7 @@ test.each([
     fixture.tasks = hasWork ? [task('working')] : [];
     fixture.sessions = [];
     fixture.readPullRequestFacts.mockClear();
-    render(
+    renderOverview(
       <NavigationProvider>
         <ProjectOverviewSection
           project={{ ...project, repositoryDisplay }}
@@ -191,7 +229,7 @@ test('while Tasks are read the lists hold the height they last settled at, not a
   fixture.tasksPending = true;
   try {
     // A first launch has no memory: the plain placeholder, then the lists.
-    const first = render(tree());
+    const first = renderOverview(tree());
     expect(screen.getByRole('status', { name: 'Loading Tasks' })).toBeTruthy();
     expect(
       (first.container.querySelector('.project-overview__lists') as HTMLElement)
@@ -200,7 +238,7 @@ test('while Tasks are read the lists hold the height they last settled at, not a
     first.unmount();
 
     rememberSettledHeight('project-overview-lists:docs:wide', 240);
-    const view = render(tree());
+    const view = renderOverview(tree());
     const lists = view.container.querySelector(
       '.project-overview__lists',
     ) as HTMLElement;

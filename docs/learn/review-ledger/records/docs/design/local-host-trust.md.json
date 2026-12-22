@@ -60,7 +60,13 @@
 
     "src-server/providers/__tests__/codex-project-config.process.test.ts",
 
-    "src-server/providers/adapters/codex-confinement.ts"
+    "src-server/providers/adapters/codex-confinement.ts",
+
+    "packages/cli/src/commands/pinned-local-host.ts",
+
+    "src-server/runtime/__tests__/pinned-host-cli.test.ts",
+
+    "src-server/services/connections/pinned-host-listener.ts"
   ],
 
   "checks": []

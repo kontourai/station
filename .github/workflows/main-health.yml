@@ -9,6 +9,7 @@ on:
       - "Main: Qualification health"
       - "Main: Container smoke"
       - "Main: Daily-driver baseline"
+      - "Main: Engine compatibility"
       - "PR: Secret scan"
       - "Repo: Dependency advisory"
       # Its PR and merge-group runs are not on main and are filtered out by

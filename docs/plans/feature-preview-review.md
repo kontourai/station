@@ -55,7 +55,10 @@ records what changed.
 3. Land small changes that remove the switch and its plumbing. Verify the
    supported workflow with defaults and with the remaining previews enabled.
    Record any missing evidence and a dated extension before the deadline.
-   Count additions as well as retirements each week.
+   Count additions as well as retirements each week. Since December 21, 2026
+   the [preview budget](../guides/feature-previews.md#preview-budget) refuses
+   a change that adds a preview without retiring one while more than 15 are
+   offered, so additions can no longer outpace retirements.
 
 **Qualify** means gather evidence for ordinary supported behavior.
 **Setting** means keep a meaningful choice or consent step with the feature

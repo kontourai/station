@@ -312,6 +312,8 @@ export interface AppConfig {
    * each settled turn. Only the Station operator can change it.
    */
   chatHostImages?: boolean;
+  /** Offer a suggested follow-up in chat. Off unless explicitly enabled. */
+  promptSuggestions?: boolean;
   /** Distribution defaults for starter layouts and registry sources. */
   distributionProfile?: DistributionProfileSelection;
   /**

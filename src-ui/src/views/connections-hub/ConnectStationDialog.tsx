@@ -453,7 +453,7 @@ export function ConnectStationDialog({
         sessionStorage.removeItem(completedKey);
     } catch {
       setError(
-        'Task connection saved. Reopen this browser to clear the old request.',
+        'Task connection saved. Close and reopen Station to clear the old request.',
       );
     }
   }, [completedKey, observed?.id, scope]);

@@ -219,7 +219,8 @@ creation requests remain state; Room databases join the SQLite checkpoint list.
 Rollback does not undo later external effects or grant execution authority, and
 cross-home copies can retain machine-local paths. Full home backup still includes
 in-home checkout bytes; update snapshots omit them. Both backup kinds exclude
-re-acquirable `media-tools/` downloads. Update rollback retains versioned tool
+downloadable `media-tools/` and pinned `engines/` installs. Full restore still
+validates and copies files recorded by older archives. Update rollback retains versioned tool
 installs; missing required files report `needs-consent` without downloading.
 See [media rollback](../../guides/local-speech.md#backup-and-update-rollback).
 Restore checks saved file/link
@@ -228,7 +229,12 @@ of retained state containers before removing state; a conflict requires operator
 reconciliation. Older admissible POSIX snapshots keep raw filename
 segments when excluding checkout descendants, including literal backslashes.
 
-**Ownership and backup.** [StationHomeLifecycle](../../../packages/shared/src/station-home-lifecycle.ts)
+**Ownership and backup.** The archive and the home must be separate trees.
+Creation, update snapshot reuse and restore check physical ancestry before
+staging or removing state. This also keeps an in-place rollback from deleting
+its own source. These checks cannot prevent a concurrent external rename.
+
+[StationHomeLifecycle](../../../packages/shared/src/station-home-lifecycle.ts)
 tracks runtime owners by PID and birth identity and gives maintenance exclusive
 ownership against cooperating runtimes. Dead owners can be reclaimed;
 unverifiable owners remain fenced. Runtime publication makes bounded exact
@@ -541,11 +547,12 @@ cycles or growing a second lifecycle authority.
   those limits and the separate frame boundary.
 - **Foreground message dispatch.** [dispatchForeground](../../../src-ui/src/lib/foregroundMessageDispatch.ts)
   maps target/model, staged attachments and the approval pick's compare-and-set
-  basis into the SDK `sendExecutionMessage` call. Both direct chat and
-  [queue drain](../../../src-ui/src/hooks/orchestration/queueDrain.ts) load it.
-  Queue completion does not import the React send hook and initialize the SSE
-  graph again. A queued item does not bypass attachment readiness or approval
-  basis checks.
+  basis into the SDK `sendExecutionMessage` call. Direct chat and
+  [queued delivery](../../../src-ui/src/hooks/orchestration/dispatchQueuedMessage.ts)
+  share this dispatcher. The [queue drain](../../../src-ui/src/hooks/orchestration/queueDrain.ts)
+  loads delivery and retry code only after claiming a message, then rechecks
+  the Station and conversation before sending. Queue completion keeps the React
+  send hook out of the event stream and preserves attachment and approval checks.
 - **Release variants.** [release-variants.mjs](../../../scripts/lib/release-variants.mjs)
   supplies the shared variant definitions used by inventory and SBOM validation.
   Inventory and SBOM owners consume the leaf instead of importing each other.

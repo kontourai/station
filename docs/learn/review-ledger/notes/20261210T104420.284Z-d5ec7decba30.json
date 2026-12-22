@@ -1,0 +1,15 @@
+{
+  "revision": "60dbe61fb8fe5588df8165baf42e4d73f78e459d",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Reviewed ProjectPage and its Folder card, the scoped Git status read and the live Task helper's public creation request. The helper verifies the Project's branch before creating an API-bound Task. The guide describes the separate user proposal and guided launch paths.","inputs":["docs/guides/starter-work.md","tests/helpers/live-station-task.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the Project Tasks and Task Overview captures against the current Board and the Folder card. The adjusted helper reads the current Project branch before API creation. The saved Task and earlier document images retain their historical role.","inputs":["docs/learn/walkthroughs.md","tests/helpers/live-station-task.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Traced the helper's Project boot, scoped Git status, rendered Folder branch, public Task creation and real Task route. The live acceptance suite retains the same Task binding and authorization checks. Its case results are tracked separately.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","tests/helpers/live-station-task.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified the Task opens on Overview with the goal, checklist and Activity. Chat opens the room, and Details owns Answer details and its Basis evidence. The setup helper still verifies the Project binding through the local Git request and Folder card.","inputs":["docs/user/getting-started.md","tests/helpers/live-station-task.ts"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Checked that the helper moved its branch assertion to the Project Folder card and still creates the Task through the public API. The older capture continues to show a saved Task before an agent starts. Its image bytes and capture revision are preserved.","inputs":["docs/learn/media/project-with-task.png","tests/helpers/live-station-task.ts"]}
+  ]
+}

@@ -1,6 +1,13 @@
 /** @vitest-environment jsdom */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { deviceSettingsStore } from '../lib/device-settings-store';
 import { AccountWorkspace } from './AccountWorkspace';
 
 vi.mock('../contexts/ApiBaseContext', () => ({
@@ -104,6 +111,7 @@ vi.mock('../contexts/AnalyticsContext', () => ({
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  deviceSettingsStore.reloadFromStorage();
   state.station = 'Studio';
   state.operator = false;
   window.history.replaceState({}, '', '/');
@@ -196,6 +204,52 @@ test('daily views filter, compare, persist and restore without exposing operator
   click('Restore defaults');
   expect(screen.getByText('43')).toBeTruthy();
   expect(screen.queryByText('Previous period')).toBeNull();
+});
+
+test('saving and deleting from two open usage editors preserve each other’s changes on reload', () => {
+  function editor() {
+    const page = open('?section=usage');
+    const controls = within(page.container);
+    fireEvent.click(controls.getByText('Customize and save views'));
+    return {
+      save(name: string) {
+        fireEvent.change(controls.getByLabelText('View name'), {
+          target: { value: name },
+        });
+        fireEvent.click(controls.getByRole('button', { name: 'Save view' }));
+      },
+      controls,
+    };
+  }
+  const first = editor();
+  const second = editor();
+  first.save('Review');
+  second.save('Planning');
+  expect(second.controls.getByRole('button', { name: 'Review' })).toBeTruthy();
+  first.save('Weekly');
+  fireEvent.click(
+    second.controls.getByRole('button', { name: 'Delete Review' }),
+  );
+  fireEvent.click(second.controls.getByLabelText('Compact rows'));
+  second.save('Review');
+  fireEvent.click(
+    first.controls.getByRole('button', { name: 'Delete Review' }),
+  );
+  expect(first.controls.getByText(/Saved views changed/)).toBeTruthy();
+  fireEvent.click(first.controls.getByRole('button', { name: 'Review' }));
+  expect(
+    first.controls.getByLabelText<HTMLInputElement>('Compact rows').checked,
+  ).toBe(true);
+  fireEvent.click(
+    second.controls.getByRole('button', { name: 'Delete Review' }),
+  );
+  first.save('Monthly');
+  cleanup();
+  deviceSettingsStore.reloadFromStorage();
+  const { controls } = editor();
+  for (const name of ['Planning', 'Weekly', 'Monthly'])
+    expect(controls.getByRole('button', { name })).toBeTruthy();
+  expect(controls.queryByRole('button', { name: 'Review' })).toBeNull();
 });
 
 test('switching between operator Stations resets the selected administration panel', () => {

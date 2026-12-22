@@ -41,11 +41,10 @@ _Avoid_: Session detail
 
 **Task experience**:
 A named inspection mode inside the Task workspace Details tab. Overview,
-Conversation, Review (while the `task-review` preview is enabled), Work chats
-and Plan remain independent of that selection.
-Overview shows status, completion criteria, subtasks and kept deliverables;
-Conversation hosts the shared Task room, Review keeps anchored discussion
-separate from its document, Work chats links canonical Agent conversations,
+Chat, Review (while the `task-review` preview is enabled) and Plan remain
+independent of that selection.
+Overview shows status, completion criteria, recent activity, linked Agent chats
+and subtasks. Chat hosts the shared Task room, Review holds anchored discussion,
 and Plan edits the shared document. See [the Review preview](../../user/settings.md#feature-previews). Direct mounts Station's
 local inspection composition. Deliver, Learn and Operate name external product boundaries.
 The current UI shows those optional modes when an enabled installed plugin
@@ -258,10 +257,12 @@ _Avoid_: raw route push for project layout navigation
   [CodingChatPane](../../../src-ui/src/workspace-panes/CodingChatPane.tsx),
   run by the stack while its Chat page is on screen. Neither owns the pane
   renderers or their state.
-- A layout's File Tree opens File Preview through the provider-neutral
-  Workspace Pane host open/focus seam; a docked Files pane opens it as a
-  related preview through the region model, one reusable preview per Project
-  until it is kept. Preview state is separately bounded and keyed by opaque
+- In a layout stack, File Tree opens File Preview through the Workspace Pane
+  host. A direct Files route keeps its layout identity and reuses a
+  preview for that pane route. Docked Files reuses a preview for its
+  Project. Up returns to the original tree in either case.
+  The Project picker can open docked Files when no Coding layout exists.
+  A missing workspace leads to Project settings. Preview state is separately bounded and keyed by opaque
   `stateKey`; corrupt and unreferenced interrupted state records are reclaimed
   without evicting state referenced by another live or persisted host. Source
   and plain-text content remains inert React text. The initial image allowlist

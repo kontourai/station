@@ -147,7 +147,7 @@ describe('ChatDockInboxPanel', () => {
       expect.objectContaining({ taskView: 'plan' }),
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Open task question-task title' }),
+      screen.getByRole('button', { name: /^Open task question-task title\b/ }),
     );
     expect(navigate).toHaveBeenLastCalledWith(
       '/tasks/question-task',
@@ -1400,7 +1400,7 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
   });
 
   describe('toolbar and footer', () => {
-    it('search, scope and New chat share one toolbar line, with no Inbox ⋯ menu', () => {
+    it('search, scope and New chat share one toolbar, with no Inbox ⋯ menu', () => {
       renderPanel({ onNewChat: vi.fn() });
       const toolbar = document.querySelector(
         '.chat-dock-inbox__toolbar',

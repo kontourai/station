@@ -227,7 +227,6 @@ function ChatDockInboxPanelImpl({
     <aside
       ref={panelRef}
       data-coarse-pointer={coarsePointer || undefined}
-      data-compact={width !== undefined && width < 360 ? '' : undefined}
       className={`chat-dock-inbox${exiting ? ' chat-dock-inbox--exiting' : ''}`}
       style={chatDockInboxSizeStyle(width)}
       aria-label="Chats"
@@ -237,26 +236,28 @@ function ChatDockInboxPanelImpl({
         <Input
           type="search"
           aria-label="Search chats"
-          placeholder="Search"
+          placeholder="Search chats"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <InboxScopeFilter scope={scope} inline />
-        {onNewChat && (
-          <NewChatAction
-            iconOnly
-            onClick={(event) => onNewChat(event.currentTarget)}
-          />
-        )}
-        <ChatRowDetailsMenu />
-        {sync && (
-          <ListRefreshStatus
-            compact
-            activity="Refreshing chats…"
-            phase={sync.refresh?.phase}
-            updating={hasAnyItems || !sync.pending ? sync.updating : false}
-          />
-        )}
+        <div className="chat-dock-inbox__tools">
+          <InboxScopeFilter scope={scope} inline />
+          {onNewChat && (
+            <NewChatAction
+              iconOnly
+              onClick={(event) => onNewChat(event.currentTarget)}
+            />
+          )}
+          <ChatRowDetailsMenu />
+          {sync && (
+            <ListRefreshStatus
+              compact
+              activity="Refreshing chats…"
+              phase={sync.refresh?.phase}
+              updating={hasAnyItems || !sync.pending ? sync.updating : false}
+            />
+          )}
+        </div>
         {scope.showPullRequestFilter && (
           <InboxPullRequestFilter
             className="chat-dock-inbox__pr-filter"

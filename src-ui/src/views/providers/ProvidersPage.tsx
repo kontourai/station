@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { isAutomaticCredentialRecoveryEnabled } from '@kontourai/station-contracts/connection-recovery';
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import {
@@ -330,7 +331,7 @@ export function ProvidersPage({
           key={found.type}
           calloutId={`provider-detected-${found.type}`}
           tone="info"
-          ariaLabel={`${found.name} found on this computer`}
+          ariaLabel={`${found.name} found ${currentDeviceNoun().onStationComputer}`}
           title={found.detail}
           action={
             <Button

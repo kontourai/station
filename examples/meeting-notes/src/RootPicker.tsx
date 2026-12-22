@@ -1,86 +1,130 @@
-/**
- * Root picker: the person's manual choice between personal and project roots.
- * Consumes the K4 `useKnowledgeRootsQuery` hook (`@kontourai/station-sdk`)
- * rather than forking a fetch of `/api/knowledge/roots`, and never selects a
- * root on the person's behalf.
- *
- * The relevant-root filter lives in `./roots.ts`, shared with `AskPane.tsx`.
- */
-import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-store';
-import { useKnowledgeRootsQuery, useNavigation } from '@kontourai/station-sdk';
+import type { KnowledgeStoreRootView } from '@kontourai/station-contracts/knowledge-store';
+import {
+  knowledgeRootIncarnationKey,
+  useKnowledgeRootsQuery,
+  useNavigation,
+} from '@kontourai/station-sdk';
+import { useState } from 'react';
 import { isRelevantRoot } from './roots';
 import { Empty, ErrorState, Skeleton } from './state';
 
-export interface RootPickerProps {
-  value: string | null;
-  onChange: (rootId: string, root: KnowledgeStoreRoot) => void;
+function canCapture(root: KnowledgeStoreRootView) {
+  return (
+    !!root.registrationId &&
+    (root.adapterId === 'kit-default-store' ||
+      root.adapterId === 'kit-obsidian-store')
+  );
 }
 
-export function RootPicker({ value, onChange }: RootPickerProps) {
-  const navigation = useNavigation();
-  const selectedProject = navigation.selectedProject ?? null;
-  const rootsQuery = useKnowledgeRootsQuery();
+/** Keep the manual choice separate from the live registration. A reused ID
+ * must never select another store, even for a single render. */
+export function useRootPicker(onChange: () => void, writable = false) {
+  const selectedProject = useNavigation().selectedProject ?? null;
+  const query = useKnowledgeRootsQuery({
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    staleTime: 0,
+  });
+  const [choice, setChoice] = useState<string | null>(null);
+  const roots = (query.data ?? []).filter(
+    (root) =>
+      isRelevantRoot(root, selectedProject) && (!writable || canCapture(root)),
+  );
+  const root =
+    !query.isError && query.isFetchedAfterMount
+      ? roots.find(
+          (candidate) => knowledgeRootIncarnationKey(candidate) === choice,
+        )
+      : undefined;
+  const missing = choice !== null && !root;
+  const select = (next: KnowledgeStoreRootView) => {
+    setChoice(knowledgeRootIncarnationKey(next));
+    onChange();
+  };
+  const refresh = () => void query.refetch();
 
-  if (rootsQuery.isLoading) {
+  function picker() {
+    if (!query.isFetchedAfterMount) {
+      return (
+        <div className="mn-root-picker" data-testid="mn-root-picker-loading">
+          <Skeleton variant="line" className="mn-root-picker__skeleton" />
+        </div>
+      );
+    }
+    if (query.isError) {
+      return (
+        <ErrorState
+          title="Could not load knowledge roots"
+          description={
+            query.error instanceof Error
+              ? query.error.message
+              : String(query.error)
+          }
+          action={
+            <button
+              type="button"
+              className="button button--secondary"
+              disabled={query.isFetching}
+              onClick={refresh}
+            >
+              Retry
+            </button>
+          }
+        />
+      );
+    }
+    if (!roots.length) {
+      return (
+        <Empty
+          variant="compact"
+          label={
+            writable
+              ? 'No writable knowledge store available'
+              : 'No personal or project knowledge root registered yet'
+          }
+          description={
+            writable
+              ? 'Connect a personal or project Kit store in Settings to save a transcript.'
+              : 'Connect a personal or project store in Settings to browse records.'
+          }
+        />
+      );
+    }
     return (
-      <div className="mn-root-picker" data-testid="mn-root-picker-loading">
-        <Skeleton variant="line" className="mn-root-picker__skeleton" />
+      <div className="mn-field">
+        <label className="mn-field__label" htmlFor="mn-root-select">
+          Knowledge root
+        </label>
+        <select
+          id="mn-root-select"
+          data-testid="mn-root-select"
+          className="mn-select"
+          aria-describedby={missing ? 'mn-root-changed' : undefined}
+          value={root?.id ?? ''}
+          onChange={(event) => {
+            const next = roots.find(
+              (candidate) => candidate.id === event.target.value,
+            );
+            if (next) select(next);
+          }}
+        >
+          <option value="" disabled>
+            — select a personal or project root —
+          </option>
+          {roots.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.displayName} (
+              {item.scope.kind === 'personal' ? 'personal' : 'project'})
+            </option>
+          ))}
+        </select>
+        {missing && (
+          <span id="mn-root-changed" role="status">
+            The selected store changed. Choose a store again.
+          </span>
+        )}
       </div>
     );
   }
-
-  if (rootsQuery.isError) {
-    return (
-      <ErrorState
-        title="Could not load knowledge roots"
-        description={
-          rootsQuery.error instanceof Error
-            ? rootsQuery.error.message
-            : String(rootsQuery.error)
-        }
-      />
-    );
-  }
-
-  const roots = (rootsQuery.data ?? []).filter((root) =>
-    isRelevantRoot(root, selectedProject),
-  );
-
-  if (roots.length === 0) {
-    return (
-      <Empty
-        variant="compact"
-        label="No personal or project knowledge root registered yet"
-        description="Register a personal or project knowledge-store root in Settings before capturing a meeting."
-      />
-    );
-  }
-
-  return (
-    <label className="mn-field" htmlFor="mn-root-select">
-      <span className="mn-field__label">Knowledge root</span>
-      <select
-        id="mn-root-select"
-        data-testid="mn-root-select"
-        className="mn-select"
-        value={value ?? ''}
-        onChange={(event) => {
-          const root = roots.find(
-            (candidate) => candidate.id === event.target.value,
-          );
-          if (root) onChange(root.id, root);
-        }}
-      >
-        <option value="" disabled>
-          — select a personal or project root —
-        </option>
-        {roots.map((root) => (
-          <option key={root.id} value={root.id}>
-            {root.displayName} (
-            {root.scope.kind === 'personal' ? 'personal' : 'project'})
-          </option>
-        ))}
-      </select>
-    </label>
-  );
+  return { root, picker: picker(), refresh };
 }

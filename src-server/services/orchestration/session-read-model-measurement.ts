@@ -23,6 +23,11 @@ export interface SessionReadModelReadSample {
   scope: 'all' | 'threads';
   totalMs: number;
   buildMs: number;
+  /**
+   * The call received a copy of a build another call ran (#4992). Its
+   * `buildMs` and thread counts are zero: the build is recorded once.
+   */
+  joined?: boolean;
   threadsConsidered: number;
   projection?: SessionProjectionCacheOutcome;
   count?: SessionProjectionCacheOutcome;
@@ -32,6 +37,8 @@ export interface SessionReadModelPurposeTotals {
   reads: number;
   /** Reads narrowed with `threadIds`. */
   threadScopedReads: number;
+  /** Reads that shared a build another read ran. */
+  joinedReads: number;
   totalMs: number;
   maxTotalMs: number;
   buildMs: number;
@@ -65,6 +72,7 @@ function emptyTotals(): SessionReadModelPurposeTotals {
   return {
     reads: 0,
     threadScopedReads: 0,
+    joinedReads: 0,
     totalMs: 0,
     maxTotalMs: 0,
     buildMs: 0,
@@ -118,6 +126,7 @@ export class SessionReadModelMeasurement {
     }
     totals.reads += 1;
     if (scope === 'threads') totals.threadScopedReads += 1;
+    if (sample.joined) totals.joinedReads += 1;
     totals.totalMs += sample.totalMs;
     totals.maxTotalMs = Math.max(totals.maxTotalMs, sample.totalMs);
     totals.buildMs += sample.buildMs;

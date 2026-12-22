@@ -1,0 +1,39 @@
+{
+  "revision": "0d3e29a1e4c97c67c91063d1d2979f6d6505e59f",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed operator and member channel list composition and its scoped read-marker summary. Current prose now matches channel activity, mention and unread presentation and the separate Tasks entry.","inputs":["docs/architecture/modules/workspace-surfaces.md"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the main entry import delta. Answer-share permalink decoding and the route fallback still use their current shared path constants.","inputs":["docs/design/answer-share-permalinks.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"Checked the Vite build plugin delta. Outside-agent MCP request routing and the dated qualification evidence do not depend on the startup session projection.","inputs":["docs/design/outside-agent-mcp-r3-evidence.md","vite.config.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked the existing startup-projection build assertion. The Android build target, environment and Vite asset delivery are unchanged by the shared source retargeting.","inputs":["docs/guides/android-build.md","vite.config.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the startup-projection path retargeted in Vite. The desktop packaging mode, platform outputs and build entry commands do not change.","inputs":["docs/guides/desktop-build.md","vite.config.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the Vite change. Desktop tray commands, proxy and bootstrap ownership do not depend on the sidebar session projection.","inputs":["docs/guides/desktop-tray.md","vite.config.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the main entry import change. Native bootstrap selection and shell verification claims are outside the session projection change.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked the Vite plugin delta. Port selection and release listener configuration do not use the startup-projection path list.","inputs":["docs/guides/release-channel-ports.md","vite.config.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the status trigger and optional menu trigger glyph, phone lane picker and scrolling lanes. The changed surfaces use the shared breakpoint hook and layout primitives.","inputs":["docs/guides/responsive-ui.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the main entry diff. Theme bootstrap, preference bridges and storage paths remain with their documented owners.","inputs":["docs/guides/theming.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the main entry change. SDK origin resolution and the API transport authority setup are untouched.","inputs":["docs/patterns/backend.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Traced the retired sidebar projection to the shared Session lane model and the main chunk build assertion. Render/bootstrap ownership stays in the current app entry.","inputs":["docs/patterns/frontend.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the main entry import difference. It introduces no environment variables or environment-dependent branch.","inputs":["docs/reference/env-vars.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked the Vite change against OAuth callback routing. The startup projection path neither changes the callback address nor participates in OAuth proxy matching.","inputs":["docs/reference/outside-agent-oauth.md","vite.config.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the scoped status write and the member Tasks destination. Member channels no longer accept Task callbacks, and member shared-work reads still use the existing scoped SDK operations.","inputs":["docs/reference/sdk.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the Task workspace and waiting flag wording against the current UI and contract. The existing MCP generator publishes the revised manual topic.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked the main entry diff against the documented native recovery entry. It does not change native bootstrap, protected cache restoration or recovery options.","inputs":["docs/user/native-recovery.md","src-ui/src/main.tsx"]}
+  ]
+}

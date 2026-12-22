@@ -551,13 +551,15 @@ a rename on either is a stored-data migration.
 
 The Project brief and model fields (`goal`, `instructions`,
 `coordinatorEffort`, `taskProviderId`, `taskModel`, `taskEffort`; #5062, #5068)
-are likewise Project fields, edited in Project settings → Brief and Models and
-effort behind the `project-coordination` preview, never Station overrides.
+are Project fields. Edit the brief in Project settings → General →
+Instructions for agents. Saved coordinator and Task model and effort fields
+apply while the `project-coordination` preview is on. Clear those values from
+Project settings → Chat defaults.
 
 A Project's new-chat selections (`defaultModelSelection`,
 `defaultApprovalMode`, `defaultApprovalModeSelection`;
 `packages/contracts/src/project-chat-defaults.ts`) are Project fields edited in
-Project settings → New chats, not entries in this list. A `last-used` choice
+Project settings → Chat defaults. A `last-used` choice
 has no Station-scope equivalent, so `GET /config/app?project=<slug>` reports
 `defaultApprovalMode` with its Station provenance even when a Project sets its
 own; the Project's answer is `GET /api/projects/:slug/chat-defaults`.
@@ -651,6 +653,12 @@ first; provenance reports resolution, it does not define it.
 
 ### 4.1 Save-model convention (station#settings-revamp slice 4)
 
+Project settings uses `DraftSaveBar` for Save, Discard and the write outcome.
+General, Workspace, Chat defaults, Tools, Views preferences and Pull requests
+share a draft. Adding or removing a view, archiving a Project and other
+confirmed actions apply when confirmed.
+
+
 One rule, everywhere a setting is edited:
 
 - **Immediate-save with visible feedback** is the default. A single control
@@ -688,6 +696,12 @@ The [shared log-level client](../../packages/sdk/src/app-config.ts) first reads
 the revision, then sends `If-Match` and an `Idempotency-Key`. Settings settles
 the writes separately and reports failures; this is not one atomic transaction
 across Station and Project documents.
+
+The Project update returns the saved record. Settings uses its overrides while
+the Project read still holds the snapshot that was edited. If the refresh fails
+or stalls, the saved value stays visible. The next successful read takes over.
+An edit made during Save stays in the draft. The Project selector and Discard
+are disabled until Save settles. Discard then returns to the confirmed value.
 
 Registry URL, default skill registries, the device helper address, layout sources,
 and workspace checkpoints are read when their runtime owners are constructed.

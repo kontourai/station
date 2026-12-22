@@ -12,6 +12,7 @@
  *   (`ExternalEngineReadinessProjection`). Those are suggestions: nothing is
  *   written until the person chooses Add.
  */
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 
 import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
 import type {
@@ -189,7 +190,7 @@ export function buildFoundEngines({
       name: entry.name,
       step: 'add',
       ...(target.registryEntryId ? {} : { addOnEnginePage: true }),
-      detail: 'Found on this computer',
+      detail: `Found ${currentDeviceNoun().onStationComputer}`,
     });
     added.add(target.id);
   }
