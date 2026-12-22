@@ -3,11 +3,11 @@ import { runtimeEventContentText } from '@kontourai/station-contracts/runtime-ev
 import {
   type CanonicalRuntimeEvent,
   SERVER_EVENTS,
-  withoutDiscardedText,
 } from '@kontourai/station-contracts/runtime-events';
 import { errorMessage } from '../../utils/error-message.js';
 import type { EventBus } from './event-bus.js';
 import type { EventStore } from './event-store.js';
+import { readTurnTextDeltas } from './turn-text-events.js';
 
 /** A first reply's text deltas read for the title prompt, at most. */
 const TURN_TEXT_EVENT_LIMIT = 2_000;
@@ -135,20 +135,13 @@ export class ConversationTitleGeneration {
   ): string {
     if (typeof event.outputText === 'string' && event.outputText.trim())
       return event.outputText;
-    const store = this.deps.eventStore;
-    let text = '';
-    const stored = store.resolveEventContent(
-      store.listTurnEventsByMethods(
-        event.threadId,
-        event.turnId,
-        ['content.text-delta', 'content.text-discarded'],
-        TURN_TEXT_EVENT_LIMIT,
-      ),
-    );
-    for (const payload of withoutDiscardedText(
-      stored.map((row) => row.payload),
-    ))
-      if (payload.method === 'content.text-delta') text += payload.delta;
-    return text;
+    return readTurnTextDeltas(
+      this.deps.eventStore,
+      event.threadId,
+      event.turnId,
+      TURN_TEXT_EVENT_LIMIT,
+    )
+      .deltas.map(({ delta }) => delta)
+      .join('');
   }
 }

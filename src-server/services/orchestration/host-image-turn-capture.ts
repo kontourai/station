@@ -14,6 +14,7 @@ import {
   hostImagePaths,
   type WorkingFolderRefusal,
 } from './host-image-capture.js';
+import { readTurnTextDeltas } from './turn-text-events.js';
 
 /** A turn's text deltas read for host-image paths, at most. */
 const TURN_TEXT_EVENT_LIMIT = 5_000;
@@ -169,23 +170,13 @@ export class HostImageTurnCapture {
     const store = this.deps.eventStore;
     if (!store) return [];
     const byItem = new Map<string, string>();
-    for (const stored of store.resolveEventContent(
-      store.listTurnEventsByMethods(
-        event.threadId,
-        event.turnId,
-        ['content.text-delta', 'content.text-discarded'],
-        TURN_TEXT_EVENT_LIMIT,
-      ),
-    )) {
-      const payload = stored.payload;
-      if (payload.method === 'content.text-discarded')
-        byItem.delete(payload.itemId);
-      if (payload.method !== 'content.text-delta') continue;
-      byItem.set(
-        payload.itemId,
-        (byItem.get(payload.itemId) ?? '') + payload.delta,
-      );
-    }
+    for (const { itemId, delta } of readTurnTextDeltas(
+      store,
+      event.threadId,
+      event.turnId,
+      TURN_TEXT_EVENT_LIMIT,
+    ).deltas)
+      byItem.set(itemId, (byItem.get(itemId) ?? '') + delta);
     const texts = [...byItem.values()];
     // Engines that report the whole reply on the terminal: also covers a
     // reply longer than the delta read bound.

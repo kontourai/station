@@ -222,6 +222,77 @@ describe('#6859 moving work for an unread Claude steer', () => {
     expect(racing.stopTask.mock.calls).toEqual([['task-tests']]);
   });
 
+  test('one request per call is out at a time, so a second answer cannot disown a move', async () => {
+    const answers: Array<(moved: boolean) => void> = [];
+    const h = harness(
+      vi.fn(
+        (_toolUseId: string) =>
+          new Promise<boolean>((resolve) => answers.push(resolve)),
+      ),
+    );
+    h.call('tests');
+    h.steer();
+    await pass(3_100);
+    // Registration opens a second round while the first request is out.
+    h.registered('tests');
+    await pass(5_000);
+    expect(h.backgroundTasks).toHaveBeenCalledTimes(1);
+    answers[0]!(true);
+    await pass(5_000);
+    expect(h.backgroundTasks).toHaveBeenCalledTimes(1);
+    h.stop();
+    expect(h.stopTask.mock.calls).toEqual([['task-tests']]);
+  });
+
+  test('Stop spares a call that someone else moved while Station was asking', async () => {
+    let answer = (_moved: boolean) => {};
+    const h = harness(
+      vi.fn(
+        (_toolUseId: string) =>
+          new Promise<boolean>((resolve) => {
+            answer = resolve;
+          }),
+      ),
+    );
+    h.call('server');
+    h.registered('server');
+    h.steer();
+    await pass(3_100);
+    h.receive({
+      type: 'system',
+      subtype: 'task_updated',
+      task_id: 'task-server',
+      patch: { is_backgrounded: true },
+    });
+    h.stop();
+    answer(false);
+    await pass(5_000);
+    expect(h.stopTask).not.toHaveBeenCalled();
+  });
+
+  test('stopping a later turn leaves the earlier turn’s moved work alone', async () => {
+    const h = harness();
+    h.call('tests');
+    h.registered('tests');
+    h.steer();
+    await pass(3_100);
+    recordClaudeTurnStopRequested(h.record, 'another-turn');
+    h.call('read', 'Read');
+    expect(h.stopTask).not.toHaveBeenCalled();
+  });
+
+  test('without lifecycle messages, a late result of an earlier turn does not mark the steer read', async () => {
+    const h = harness();
+    h.record.sdkTurns!.lifecycleMessages = false;
+    h.call('earlier');
+    h.record.activeToolCalls!.get('earlier')!.turnId = 'earlier-turn';
+    h.call('slow');
+    h.steer();
+    h.result('earlier');
+    await pass(3_100);
+    expect(h.backgroundTasks.mock.calls).toEqual([['slow']]);
+  });
+
   test('Stop leaves work Claude or the person put in the background', async () => {
     const h = harness();
     h.call('server', 'Bash', { run_in_background: true });

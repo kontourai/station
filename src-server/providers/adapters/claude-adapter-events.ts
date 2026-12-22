@@ -1428,7 +1428,7 @@ export function mapClaudeSdkMessage({
         const roundOpen = [...(record.activeToolCalls?.values() ?? [])].some(
           (call) => call.turnId === tracked.turnId && !call.backgrounded,
         );
-        if (!roundOpen) observeClaudeToolRoundBoundary(record);
+        if (!roundOpen) observeClaudeToolRoundBoundary(record, tracked.turnId);
       } else {
         record.settledToolCalls?.delete(toolCallId);
         logInfo?.('Claude tool result arrived after the session-end settle', {

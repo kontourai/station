@@ -4606,7 +4606,22 @@ export function projectDelegatedTaskEvent(
     };
   switch (event.method) {
     case 'content.text-delta':
-      return { ...common, kind: 'message', ...visibleText(event.delta) };
+      return {
+        ...common,
+        kind: 'message',
+        ...(optionalString(event.itemId)
+          ? { itemId: optionalString(event.itemId) }
+          : {}),
+        ...visibleText(event.delta),
+      };
+    case 'content.text-discarded':
+      return {
+        ...common,
+        kind: 'activity',
+        ...(optionalString(event.itemId)
+          ? { itemId: optionalString(event.itemId) }
+          : {}),
+      };
     case 'turn.completed':
       return {
         ...common,

@@ -630,6 +630,27 @@ test('an enrolled route with a missing credential cannot fall back to the browse
   expect(screen.queryByText('Report ready')).toBeNull();
 });
 
+test('#6860 streamed text the engine took back is not part of the reply', async () => {
+  const delta = { ...completedReply, method: 'content.text-delta' };
+  showTask(async () =>
+    taskPage([
+      { ...delta, sequence: 1, itemId: 'note', text: 'Report ' },
+      { ...delta, sequence: 2, itemId: 'half', text: 'HALF' },
+      {
+        ...completedReply,
+        method: 'content.text-discarded',
+        kind: 'activity',
+        sequence: 3,
+        itemId: 'half',
+        text: undefined,
+      },
+      { ...delta, sequence: 4, itemId: 'whole', text: 'complete' },
+      { ...completedReply, sequence: 5, text: undefined },
+    ]),
+  );
+  await screen.findByText('Report complete');
+});
+
 test('a final event without text keeps the streamed result and its Station', async () => {
   showTask(async () =>
     taskPage([

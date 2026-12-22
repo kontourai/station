@@ -223,6 +223,11 @@ export interface CodexSessionRecord extends CodexUsageLimitState {
    * lost the stream and will retry: Codex never completes that message, and
    * the next attempt writes the reply again, usually under another item id.
    */
+  /**
+   * #6860: the turn Codex last retried and the messages it has streamed since.
+   * A message it completes without streaming exists only in its completion.
+   */
+  retriedTurn?: { turnId: string; written: Set<string> };
   openAgentMessage?: {
     turnId: string;
     itemId: string;

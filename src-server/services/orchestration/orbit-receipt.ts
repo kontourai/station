@@ -1,7 +1,7 @@
 import type { ConversationInboxEntry } from '@kontourai/station-contracts/orchestration';
-import { withoutDiscardedText } from '@kontourai/station-contracts/runtime-events';
 import type { OrbitRunReceipt } from '@kontourai/station-contracts/standing-agents';
 import type { EventStore } from './event-store.js';
+import { readTurnTextDeltas } from './turn-text-events.js';
 
 const toolLimit = 48;
 const textLimit = 8_000;
@@ -39,21 +39,11 @@ export function readOrbitReceipt(
   // Missing stored content is not an empty answer. Earlier text can be
   // progress commentary, so don't substitute it for a known missing reply.
   if (output === undefined || (typeof output === 'string' && !reply.trim())) {
-    const deltas = store.listTurnEventsByMethods(
-      sessionId,
-      turnId,
-      ['content.text-delta', 'content.text-discarded'],
-      deltaLimit + 1,
-    );
-    partial = deltas.length > deltaLimit;
-    reply = withoutDiscardedText(
-      store
-        .resolveEventContent(deltas.slice(0, deltaLimit))
-        .map(({ payload }) => payload),
-    )
-      .map((payload) =>
-        payload.method === 'content.text-delta' ? payload.delta : '',
-      )
+    const read = readTurnTextDeltas(store, sessionId, turnId, deltaLimit + 1);
+    partial = read.more;
+    reply = read.deltas
+      .slice(0, deltaLimit)
+      .map(({ delta }) => delta)
       .join('');
   }
 

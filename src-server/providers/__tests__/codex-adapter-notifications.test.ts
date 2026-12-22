@@ -10,8 +10,14 @@ import {
   MAX_EVENT_STORE_INGRESS_BYTES,
 } from '../../services/orchestration/event-store.js';
 import { adapterTurnDuration } from '../../telemetry/metrics.js';
-import { handleCodexNotification } from '../adapters/codex-adapter-notifications.js';
-import type { CodexSessionRecord } from '../adapters/codex-adapter-types.js';
+import {
+  handleCodexNotification,
+  retireCodexTurnOutput,
+} from '../adapters/codex-adapter-notifications.js';
+import {
+  type CodexSessionRecord,
+  markCodexTurnTerminal,
+} from '../adapters/codex-adapter-types.js';
 
 class FakeWritable extends Writable {
   _write(
@@ -269,6 +275,42 @@ describe('codex-adapter-notifications', () => {
       expect(streamed.finish().reply).toBe('Whole reply.');
     });
 
+    test('a retry that runs a tool first and then delivers its message whole keeps that message', () => {
+      const turn = replay();
+      turn.write('msg_1', 'HALF');
+      turn.lost();
+      turn.started('tool-1', 'commandExecution');
+      turn.started('msg_2');
+      turn.completedWith('msg_2', 'Whole reply.');
+      expect(turn.finish()).toMatchObject({
+        outputText: 'Whole reply.',
+        reply: 'Whole reply.',
+      });
+    });
+
+    test('a message completed after its turn was stopped writes nothing', () => {
+      const events: any[] = [];
+      const record = buildRecord({ activeTurnId: 'turn-1' });
+      const notify = (method: string, params: Record<string, unknown>) =>
+        handleCodexNotification({
+          record,
+          notification: { method, params: { turnId: 'turn-1', ...params } },
+          nowIso: () => '2026-12-22T00:00:00.000Z',
+          publish: (event) => events.push(event),
+        });
+      notify('item/agentMessage/delta', { itemId: 'msg_1', delta: 'HALF' });
+      notify('error', { willRetry: true, error: { message: 'lost' } });
+      markCodexTurnTerminal(record, 'turn-1');
+      retireCodexTurnOutput(record, 'turn-1');
+      record.activeTurnId = 'turn-2';
+      const before = events.length;
+      notify('item/completed', {
+        item: { type: 'agentMessage', id: 'msg_2', text: 'Late.' },
+      });
+      expect(events).toHaveLength(before);
+      expect(record.turnOutput.size).toBe(0);
+    });
+
     test('a drop after a completed message takes nothing back', () => {
       const turn = replay();
       turn.write('note', 'Kept.');
@@ -279,6 +321,8 @@ describe('codex-adapter-notifications', () => {
       expect(reply).toBe('Kept.\n\nMore.');
       expect(discards).toEqual([]);
     });
+  });
+
   test('#6856 a turn keeps nothing once it ended, also when only an error ended it', () => {
     const record = buildRecord({ activeTurnId: 'turn-1' });
     const notify = (method: string, params: unknown) =>

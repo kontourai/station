@@ -336,10 +336,10 @@ function completedTurnRecoveryFilter() {
 }
 
 /**
- * #6860: `parts` without the last `length` characters of their text, for a
- * `content.text-discarded`. Reasoning written since is kept and passed over;
- * any other part ends the search, because the abandoned message is contiguous.
- * `field` is where this caller's parts keep their text.
+ * #6860: `parts` without the last `length` characters of their text: the
+ * message a live reply is taking back. Rows and reasoning that arrived while
+ * it was written are kept and passed over. `field` is where this caller's
+ * parts keep their text.
  */
 export function withoutTrailingText<
   Field extends string,
@@ -349,8 +349,7 @@ export function withoutTrailingText<
   let left = length;
   for (let index = next.length - 1; index >= 0 && left > 0; index -= 1) {
     const part = next[index]!;
-    if (part.type === 'reasoning') continue;
-    if (part.type !== 'text') break;
+    if (part.type !== 'text') continue;
     const text: string = part[field] ?? '';
     if (text.length > left)
       next[index] = { ...part, [field]: text.slice(0, -left) };

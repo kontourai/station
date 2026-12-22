@@ -378,6 +378,50 @@ describe('#2309 deltas never mint liveness', () => {
     ).toBe('Looking.\n\nDone.');
   });
 
+  test('#6860 tool updates inside the abandoned text do not leave part of it behind', async () => {
+    const client = await loadClient();
+    client.applyOrchestrationSnapshot(reloadSnapshot(openActivity(300)));
+    let id = 0;
+    const send = (event: Record<string, unknown>) =>
+      client.handleOrchestrationEvent(API, {
+        eventId: `evt-tool-retry-${id++}`,
+        provider: 'codex',
+        threadId: CONVERSATION,
+        createdAt: '2026-09-22T18:56:10.000Z',
+        turnId: TURN,
+        ...event,
+      } as never);
+    const write = (itemId: string, delta: string) =>
+      send({ method: 'content.text-delta', itemId, delta });
+    write('note', 'Kept.');
+    send({
+      method: 'tool.started',
+      toolCallId: 'tool',
+      itemId: 'tool',
+      toolName: 'Bash',
+      arguments: {},
+    });
+    write('msg_1', '1. Old step\n');
+    send({
+      method: 'tool.progress',
+      toolCallId: 'tool',
+      itemId: 'tool',
+      message: 'running',
+    });
+    write('msg_1', '2. Other old step\n');
+    expect(chatOf(client).planArtifact?.steps).toHaveLength(2);
+    send({ method: 'content.text-discarded', itemId: 'msg_1' });
+    expect(chatOf(client).planArtifact ?? null).toBeNull();
+    write('msg_2', 'New.');
+    const { streamingMessage } = chatOf(client);
+    expect(streamingMessage?.content).toBe('Kept.New.');
+    expect(streamingMessage?.contentParts?.map((part) => part.type)).toEqual([
+      'text',
+      'tool-invocation',
+      'text',
+    ]);
+  });
+
   test('old server: a delta does not set status: sending, and an explicitly closed fold refuses the shell', async () => {
     const client = await loadClient();
     client.store.updateChat(CONVERSATION, {

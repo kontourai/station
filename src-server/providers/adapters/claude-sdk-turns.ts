@@ -413,9 +413,13 @@ export function claudeTurnStopRequested(
 /** Every call of a tool round ended: an older CLI takes queued input here. */
 export function observeClaudeToolRoundBoundary(
   record: ClaudeSdkTurnState,
+  turnId: string | undefined,
 ): void {
   const ledger = record.sdkTurns;
-  if (ledger && !ledger.lifecycleMessages) ledger.unreadSteers.clear();
+  if (!ledger || ledger.lifecycleMessages) return;
+  // A call can report after its own turn ended; that ends no later round.
+  for (const steer of ledger.unreadSteers)
+    if (ledger.steers.get(steer) === turnId) ledger.unreadSteers.delete(steer);
 }
 
 /**

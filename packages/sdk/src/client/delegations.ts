@@ -582,6 +582,11 @@ export interface DelegatedTaskEvent {
    * background work finished). Absent on every turn a caller sent.
    */
   trigger?: 'provider';
+  /**
+   * #6860: which assistant message streamed text belongs to. A later
+   * `content.text-discarded` event with the same id takes that text back.
+   */
+  itemId?: string;
   text?: string;
   truncated?: true;
   /**

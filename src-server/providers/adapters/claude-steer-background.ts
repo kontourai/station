@@ -45,10 +45,15 @@ export interface ClaudeSteerBackgroundState extends ClaudeSdkTurnState {
   /** Moves already scheduled, by steer, call and registration. */
   steerMoves?: Set<string>;
   /**
-   * Calls Station moved, or is moving, to the background, by tool call id.
+   * Calls Station moved to the background, or is asking to, by tool call id.
+   * One request per call is out at a time, and only a call Claude confirmed
+   * moving for it is Station's to stop: the person can move one meanwhile.
    * Stopping their turn must end them too (see {@link stopWorkMovedForSteer}).
    */
-  movedForSteer?: Map<string, { turnId: string }>;
+  movedForSteer?: Map<
+    string,
+    { turnId: string; state: 'asking' | 'moved'; taskId?: string }
+  >;
   /** Claude refused to background work in this session (it is disabled). */
   steerMovesUnavailable?: true;
 }
@@ -114,10 +119,18 @@ export function moveWorkForUnreadClaudeSteer(
       if (!blocksSteer(record, steer.uuid, toolCallId)) return;
       record.movedForSteer ??= new Map();
       const moved = record.movedForSteer;
-      // Recorded before asking: a Stop can land while the answer is out.
-      moved.set(toolCallId, { turnId: steer.turnId });
+      if (moved.get(toolCallId)?.state === 'asking') {
+        if (attemptsLeft > 1) schedule(MOVE_RETRY_MS, attemptsLeft - 1);
+        return;
+      }
+      const entry = {
+        turnId: steer.turnId,
+        state: 'asking' as 'asking' | 'moved',
+      };
+      moved.set(toolCallId, entry);
       try {
         if (await backgroundTasks(toolCallId)) {
+          entry.state = 'moved';
           const movedCall = record.activeToolCalls?.get(toolCallId);
           if (movedCall) movedCall.backgrounded = true;
           stopWorkMovedForSteer(record, ports);
@@ -154,12 +167,16 @@ export function stopWorkMovedForSteer(
   ports: Pick<ClaudeSteerBackgroundPorts, 'stopTask' | 'onStopFailed'>,
 ): void {
   if (!record.movedForSteer?.size || record.stopping) return;
-  for (const [toolCallId, { turnId }] of record.movedForSteer) {
-    if (!claudeTurnStopRequested(record, turnId)) continue;
+  for (const [toolCallId, entry] of record.movedForSteer) {
+    if (entry.state !== 'moved') continue;
     const task = [...(record.activeTasks?.values() ?? [])].find(
       (candidate) => candidate.toolCallId === toolCallId,
     );
+    // Seen running and gone since: it settled, and is nobody's to stop.
+    if (!task && entry.taskId) record.movedForSteer.delete(toolCallId);
     if (!task) continue;
+    entry.taskId = task.taskId;
+    if (!claudeTurnStopRequested(record, entry.turnId)) continue;
     record.movedForSteer.delete(toolCallId);
     ports
       .stopTask(task.taskId)

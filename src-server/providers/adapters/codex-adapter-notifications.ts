@@ -197,6 +197,7 @@ export function retireCodexTurnOutput(
   record.turnFinalMessageStart?.delete(turnId);
   if (record.openAgentMessage?.turnId === turnId)
     record.openAgentMessage = undefined;
+  if (record.retriedTurn?.turnId === turnId) record.retriedTurn = undefined;
 }
 
 export function handleCodexNotification(
@@ -588,6 +589,8 @@ export function handleCodexNotification(
       if (errorTurnId && codexInterruptedTurnIsTerminal(record, errorTurnId))
         return;
       const willRetry = Boolean(notification.params.willRetry);
+      if (willRetry && errorTurnId)
+        record.retriedTurn = { turnId: errorTurnId, written: new Set() };
       if (willRetry && record.openAgentMessage?.turnId === errorTurnId)
         record.openAgentMessage.abandoned = true;
       // archive#3451 finding B2: when `willRetry` is falsy this event IS a
@@ -780,6 +783,8 @@ function writeCodexText(
     );
   }
   record.turnOutputItemId.set(turnId, itemId);
+  if (record.retriedTurn?.turnId === turnId)
+    record.retriedTurn.written.add(itemId);
   const text = `${separator}${delta}`;
   record.turnOutput.set(turnId, `${priorOutput}${text}`);
   publish({
@@ -902,13 +907,16 @@ function handleCodexItemCompleted(
   if (!turnId || !itemId) return;
   if (params.item.type === 'dynamicToolCall') onBoundCallEnd?.(turnId, itemId);
   // A retry can deliver its message whole, with no deltas.
-  const retried = record.openAgentMessage;
   const text = extractString(params.item.text);
+  const open = record.openAgentMessage;
   if (
     params.item.type === 'agentMessage' &&
     text &&
-    retried?.abandoned &&
-    (retried.itemId !== itemId || retried.restarted)
+    record.retriedTurn?.turnId === turnId &&
+    !record.retriedTurn.written.has(itemId) &&
+    // Streamed before the drop and completed after it: already written.
+    (open?.itemId !== itemId || open.restarted) &&
+    !codexInterruptedTurnIsTerminal(record, turnId)
   )
     writeCodexText(record, turnId, itemId, text, nowIso, publish);
   // A completed message is part of the reply, whatever happens next.
