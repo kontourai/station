@@ -237,7 +237,7 @@ test.describe('Existing shared model policy', () => {
             await expect(page.getByText(model, { exact: true })).toBeVisible();
           await expect(
             page.getByText(
-              'Shared Task agents preview · Engine and model locked.',
+              "Shared requests aren't available on this Station. Engine and model locked.",
               { exact: true },
             ),
           ).toBeVisible();

@@ -12,6 +12,10 @@ import type { AgentFormData } from '../views/agent-editor/types';
 
 let agentConnections: any[] = [];
 const modelConnections: any[] = [];
+const sharing = {
+  previews: [] as { id: string; enabled: boolean }[],
+  issue: undefined as string | undefined,
+};
 
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -29,6 +33,10 @@ vi.mock('@kontourai/station-sdk', () => ({
     isError: false,
   }),
   useEngineConnectionsQuery: () => ({ data: agentConnections }),
+  useFeaturePreviewsQuery: () => ({ isSuccess: true, data: sharing.previews }),
+  useAgentsQuery: () => ({
+    data: [{ slug: 'agent-one', sharedRequestsIssue: sharing.issue }],
+  }),
   useModelConnectionsQuery: () => ({ data: modelConnections }),
   useProjectsQuery: () => ({ data: [] }),
   useCredentialRecoveryQuery: () => ({
@@ -157,12 +165,110 @@ describe('AgentEditorForm', () => {
         .getByRole('link', { name: 'Manage models in Project settings' })
         .getAttribute('href'),
     ).toBe('/projects/scout/edit#agents');
-    expect(screen.getByText(/Shared Task agents preview/)).toBeTruthy();
+    expect(screen.getByText(/Engine and model locked\./)).toBeTruthy();
     expect(screen.getByRole('combobox', { name: 'Provider' })).toHaveProperty(
       'disabled',
       true,
     );
   });
+  describe('what the saved shared list says about shared requests', () => {
+    const on = [{ id: 'shared-task-agents', enabled: true }];
+    const off = [{ id: 'shared-task-agents', enabled: false }];
+    function row(project = 'scout') {
+      render(
+        <NavigationProvider>
+          <AgentEditorForm
+            {...baseProps({
+              engineKind: 'model',
+              form: createForm({
+                project,
+                execution: {
+                  modelConnectionId: 'local',
+                  runtimeOptions: {},
+                  sharedTurns: {
+                    version: 'station.agent-shared-turns/v1',
+                    mode: 'model-only',
+                    allowedModelIds: ['writer:latest'],
+                  },
+                },
+              }),
+            })}
+          />
+        </NavigationProvider>,
+      );
+      const locked = screen.getByText(/Engine and model locked\./);
+      return {
+        text: locked.textContent?.replace(/\s+/g, ' ').trim(),
+        links: [...locked.querySelectorAll('a')].map((link) => [
+          link.textContent,
+          link.getAttribute('href'),
+        ]),
+      };
+    }
+
+    test('a Station without the feature does not suggest turning it on', () => {
+      Object.assign(sharing, { previews: [], issue: 'engine' });
+      expect(row()).toEqual({
+        text: "Shared requests aren't available on this Station. Engine and model locked.",
+        links: [],
+      });
+    });
+
+    test('turned off comes before any other problem', () => {
+      Object.assign(sharing, { previews: off, issue: 'provider-off' });
+      expect(row()).toEqual({
+        text: 'Shared requests are off. Turn them on in Settings. Engine and model locked.',
+        links: [
+          [
+            'Settings',
+            '/settings?view=feature-previews&highlight=feature-previews',
+          ],
+        ],
+      });
+    });
+
+    test('nothing wrong claims nothing more', () => {
+      Object.assign(sharing, { previews: on, issue: undefined });
+      expect(row()).toEqual({ text: 'Engine and model locked.', links: [] });
+    });
+
+    test.each([
+      [
+        'engine',
+        "Shared requests can't run on this engine.",
+        'Project settings',
+      ],
+      ['provider-off', "This agent's connection is turned off.", 'Connections'],
+      [
+        'provider-address',
+        'Shared requests need the address http://localhost:11434.',
+        'Connections',
+      ],
+      ['default-model', 'Only the default model can be used.', 'Connections'],
+      ['a-later-code', "Shared requests can't run.", undefined],
+    ])('%s names the problem and where to fix it', (issue, problem, link) => {
+      Object.assign(sharing, { previews: on, issue });
+      const shown = row();
+      expect(shown.text?.startsWith(problem)).toBe(true);
+      expect(shown.links.map(([label]) => label)).toEqual(link ? [link] : []);
+    });
+
+    test('says that turning shared requests off is final for this agent', () => {
+      Object.assign(sharing, { previews: on, issue: 'engine' });
+      expect(row().text).toContain(
+        "Turn off shared requests in Project settings and set up a new agent. You can't turn them back on for this one.",
+      );
+    });
+
+    test('an agent outside a Project is offered a copy instead', () => {
+      Object.assign(sharing, { previews: on, issue: 'engine' });
+      expect(row('')).toEqual({
+        text: "Shared requests can't run on this engine. Duplicate this agent to use it without the list. Engine and model locked.",
+        links: [],
+      });
+    });
+  });
+
   test('Codex instructions stay editable through typing and clearing', () => {
     agentConnections = [
       {
