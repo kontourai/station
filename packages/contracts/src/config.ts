@@ -217,6 +217,16 @@ export interface AppConfig {
    */
   chatServerLogApproval?: boolean;
   /**
+   * Retired Feature Previews that became default-off Station settings on
+   * 2026-12-21 (owner decision: retire every preview but `chat-workspace`).
+   * A home whose saved preview choice was on starts with its setting on.
+   * Each replaced the preview named in its comment.
+   */
+  /** `plugin-tool-gateway`: Codex, OpenCode, Claude and ACP engines can call an installed Agent's approved plugin tools. Only the operator in person may change it; hosted Stations ignore it. */
+  pluginToolGateway?: boolean;
+  /** `storage-report`: Station keeps one local database size sample per day for the storage report's growth figures. */
+  storageSizeSamples?: boolean;
+  /**
    * #4769: the network a confined session may reach. Absent or `full`: open,
    * as before. `restricted`: every start that requires confinement reaches
    * only Station's loopback egress broker, which admits the engine's own

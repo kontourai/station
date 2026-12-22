@@ -442,6 +442,15 @@
       "configKey": "javaHomePath"
     },
     {
+      "id": "storage-size-samples",
+      "label": "Daily database size samples",
+      "help": "Station records database sizes once a day so the storage report can show growth.",
+      "scope": "station",
+      "section": "host-runtime",
+      "route": "/settings?view=host-runtime&highlight=storage-size-samples",
+      "configKey": "storageSizeSamples"
+    },
+    {
       "id": "registry-url",
       "label": "Registry URL",
       "help": "After a restart, Apps › Discover and the agent and skill catalogues load from here.",
@@ -744,6 +753,15 @@
       "section": "agent-runs",
       "route": "/settings?view=agent-runs&highlight=review-guide-instructions",
       "configKey": "reviewGuideInstructions"
+    },
+    {
+      "id": "plugin-tool-gateway",
+      "label": "Plugin tools for external engines",
+      "help": "Codex, OpenCode, Claude and compatible ACP engines can call an installed Agent’s approved plugin tools.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=plugin-tool-gateway",
+      "configKey": "pluginToolGateway"
     },
     {
       "id": "chat-font-size",

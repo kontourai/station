@@ -8,7 +8,10 @@
  */
 
 import type { AppConfig } from '@kontourai/station-contracts/config';
-import { featurePreviewStateStore } from './feature-preview-registry.js';
+import {
+  type FeaturePreviewRegistry,
+  featurePreviewStateStore,
+} from './feature-preview-registry.js';
 
 /**
  * Carries the retired `chat-server-log-approval` preview (owner decision
@@ -47,4 +50,117 @@ export async function liftChatServerLogApprovalChoice(
     return current;
   });
   return entry.enabled ? 'lifted' : 'unset';
+}
+
+/**
+ * Settles one retired preview's saved choice once per home (owner decision
+ * 2026-12-21: retire every preview but `chat-workspace`). `apply` receives
+ * the saved choice, or `undefined` when the home never saved one. The entry
+ * is then marked `migratedTo: marker`, written as an off choice when there
+ * was none, so a later start, or a later change to the setting that
+ * replaced the switch, is never decided by the old choice again. `apply`
+ * runs before the marker: a failure between the two repeats it at the next
+ * start, so it must be safe to repeat.
+ */
+export async function settleRetiredPreviewChoice(
+  homeDir: string,
+  previewId: string,
+  marker: string,
+  apply: (saved: boolean | undefined) => Promise<void>,
+): Promise<'settled' | 'already-settled'> {
+  const store = featurePreviewStateStore(homeDir);
+  const entry = store.read()[previewId];
+  if (entry?.migratedTo === marker) return 'already-settled';
+  await apply(entry?.enabled);
+  await store.mutate(previewId, (current) => {
+    current[previewId] = {
+      enabled: current[previewId]?.enabled ?? false,
+      migratedTo: marker,
+    };
+    return current;
+  });
+  return 'settled';
+}
+
+/**
+ * Carries a retired preview's saved "on" into the boolean setting that
+ * replaced it, as {@link liftChatServerLogApprovalChoice} does: the setting
+ * is set only while it is unset. A saved "off", or no saved choice, leaves
+ * it unset, which reads as its default (off).
+ */
+export function liftRetiredPreviewChoice(
+  homeDir: string,
+  configLoader: {
+    mutateAppConfig(
+      mutate: (current: Readonly<AppConfig>) => Partial<AppConfig>,
+    ): Promise<AppConfig>;
+  },
+  previewId: string,
+  settingKey: RetiredPreviewSettingKey,
+): Promise<'settled' | 'already-settled'> {
+  return settleRetiredPreviewChoice(
+    homeDir,
+    previewId,
+    settingKey,
+    async (saved) => {
+      if (saved === true)
+        await configLoader.mutateAppConfig((current) => {
+          const update: Partial<AppConfig> = {};
+          if (current[settingKey] === undefined) update[settingKey] = true;
+          return update;
+        });
+    },
+  );
+}
+
+/**
+ * Previews retired into default-off settings on 2026-12-21, each with the
+ * setting that carries its saved choice ({@link liftRetiredPreviewChoice}).
+ */
+export const RETIRED_PREVIEW_SETTINGS = [
+  ['plugin-tool-gateway', 'pluginToolGateway'],
+  ['storage-report', 'storageSizeSamples'],
+] as const satisfies readonly (readonly [string, RetiredPreviewSettingKey])[];
+
+/** Boolean app settings that replaced a retired Feature Preview. */
+export type RetiredPreviewSettingKey = {
+  [K in keyof AppConfig]-?: NonNullable<AppConfig[K]> extends boolean
+    ? K
+    : never;
+}[keyof AppConfig];
+
+/**
+ * A retired preview's setting, read now from `readAppConfig` (the effective
+ * config, read synchronously). Unreadable configuration reads as off.
+ */
+export function retiredPreviewSetting(
+  readAppConfig: () => Readonly<AppConfig>,
+  settingKey: RetiredPreviewSettingKey,
+): () => boolean {
+  return () => {
+    try {
+      return readAppConfig()[settingKey] === true;
+    } catch {
+      return false;
+    }
+  };
+}
+
+/**
+ * Keeps a retired preview in the catalog, read from the setting that replaced
+ * it, on a Station that serves the feature: clients released before the
+ * setting show the feature only while the catalog lists the preview as on,
+ * and current Settings shows the setting only where the entry appears.
+ */
+export function keepRetiredPreviewSetting(
+  registry: Pick<FeaturePreviewRegistry, 'keepGraduated'>,
+  entry: { id: string; label: string; settingsPlace: string },
+  enabled: () => boolean,
+): void {
+  registry.keepGraduated({
+    id: entry.id,
+    label: entry.label,
+    description: `Now a setting in Settings → ${entry.settingsPlace}. This switch can no longer be changed.`,
+    enabled,
+  });
 }

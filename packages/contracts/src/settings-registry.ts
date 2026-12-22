@@ -583,6 +583,33 @@ export const APP_SETTINGS_REGISTRY = [
       'Let agents ask in chat to read the server logs. Off by default. Log access you grant a chat yourself is separate and unaffected.',
     defaultValue: false,
   }),
+  // Retired Feature Previews that became settings on 2026-12-21. Each is
+  // read at its consuming branch; `retired-preview-choices.ts` carries a
+  // saved preview choice of on into it once at startup.
+  defineSetting({
+    key: 'pluginToolGateway',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Plugin tools for external engines',
+    help: 'Codex, OpenCode, Claude and compatible ACP engines can call an installed Agent’s approved plugin tools.',
+    // Read at each gateway resolution and call (station-runtime.ts
+    // `pluginGatewayEnabled`).
+    description:
+      'Let an installed Agent use its plugin’s tools approved for unattended use from Codex, OpenCode, Claude and compatible ACP engines. Off by default: tools can run plugin code or contact outside services. A change applies to new Sessions; turning it off blocks further calls.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'storageSizeSamples',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Daily database size samples',
+    help: 'Station records database sizes once a day so the storage report can show growth.',
+    // Read at each hourly sampler tick and before each write
+    // (services/infra/storage-report.ts `scheduleStorageSamples`).
+    description:
+      'Record this Station’s database sizes once a day so Diagnostics can show growth. Off by default: each sample scans the databases in the background and can briefly increase disk activity. The storage report itself is always available.',
+    defaultValue: false,
+  }),
   defineSetting({
     key: 'mcpUiHost',
     scope: 'station',

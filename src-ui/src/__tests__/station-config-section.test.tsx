@@ -96,6 +96,9 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'knowledgeStores',
   // Agents asking in chat to read the server logs (was a Feature Preview).
   'chatServerLogApproval',
+  // Retired Feature Previews that became settings on 2026-12-21.
+  'pluginToolGateway',
+  'storageSizeSamples',
 ] as const;
 
 test('#2182: the split renders every key the one card used to, and no other', () => {

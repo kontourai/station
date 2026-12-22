@@ -970,6 +970,7 @@ import {
   requireFeaturePreview,
 } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
+import { retiredPreviewSetting } from '../../services/feature-previews/retired-preview-choices.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { createFeedbackRatingTarget } from '../../services/feedback/feedback-target.js';
 import { FlowMcpUiEvidenceBridge } from '../../services/flow/flow-mcp-ui-evidence-bridge.js';
@@ -5021,14 +5022,6 @@ export function configureRuntimeRoutes(
     const answered = await chatLogApproval.current();
     return answered.enabled && answered.revision === opened.revision;
   };
-  const storagePreview = isHostedTenantExecutionRequired()
-    ? undefined
-    : context.featurePreviews.bind({
-        id: 'storage-report',
-        label: 'Database storage report',
-        description:
-          'Inspect database sizes and keep one local size sample per day.',
-      });
   const boards = new BoardStore(
     join(context.configLoader.getProjectHomeDir(), 'boards'),
   );
@@ -5064,11 +5057,20 @@ export function configureRuntimeRoutes(
       }),
     );
   }
-  const storageReport = storagePreview
-    ? createStorageReport(context.configLoader.getProjectHomeDir())
-    : undefined;
-  if (storagePreview && storageReport && context.timers)
-    scheduleStorageSamples(storagePreview, storageReport, context.timers);
+  // Hosted Stations offer no storage report. The daily sampler runs only
+  // while the operator turns `storageSizeSamples` on.
+  const storageReport = isHostedTenantExecutionRequired()
+    ? undefined
+    : createStorageReport(context.configLoader.getProjectHomeDir());
+  if (storageReport && context.timers)
+    scheduleStorageSamples(
+      retiredPreviewSetting(
+        () => context.configLoader.readAppConfigSync(),
+        'storageSizeSamples',
+      ),
+      storageReport,
+      context.timers,
+    );
   context.app.route(
     '/api/diagnostics',
     createDiagnosticsRoutes(
@@ -5089,14 +5091,7 @@ export function configureRuntimeRoutes(
         ),
       }),
       {
-        ...(storagePreview && storageReport
-          ? {
-              storage: {
-                preview: storagePreview,
-                report: storageReport.report,
-              },
-            }
-          : {}),
+        ...(storageReport ? { storage: { report: storageReport.report } } : {}),
         agentGrant: (sessionId) =>
           unattendedGrantStore.isGranted(
             JSON.stringify({ kind: 'diagnostics-session', sessionId }),

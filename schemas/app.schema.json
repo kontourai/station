@@ -416,6 +416,16 @@
       "default": false,
       "description": "Let agents on a personal Station ask in their active chat to read the server logs; the owner approves each request. Default off. A standing diagnostics-session grant is separate and unaffected."
     },
+    "pluginToolGateway": {
+      "type": "boolean",
+      "default": false,
+      "description": "Codex, OpenCode, Claude and compatible ACP engines can call an installed Agent's plugin tools approved for unattended use. Default off. Replaced the plugin-tool-gateway Feature Preview."
+    },
+    "storageSizeSamples": {
+      "type": "boolean",
+      "default": false,
+      "description": "Record database sizes once a day for the storage report's growth figures. Default off. Replaced the storage-report Feature Preview's daily sampler."
+    },
     "mcpUiHost": {
       "type": "boolean",
       "description": "Render resolved MCP tool UIs in a sandboxed iframe (MCP Apps host). Default on."

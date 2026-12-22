@@ -9808,10 +9808,10 @@ person's rename stays `PATCH /agents/:slug/conversations/:id`, which stamps
 `GET /api/diagnostics/storage` returns `{ success: true, data: StorageReport }`
 for the operator or a current, bound Station Control caller acting for the
 operator on a personal Station. Station Control exposes the same read as
-`storage_report`. The **Database storage report** preview defaults to off.
-The disabled response is HTTP 404 with `code: "feature_preview_disabled"`,
-`previewId: "storage-report"` and the settings link. Callers without operator
-authority receive HTTP 403.
+`storage_report`. Hosted Stations do not serve it. Callers without operator
+authority receive HTTP 403. A Station from before December 21, 2026 answers
+HTTP 404 with `code: "feature_preview_disabled"` while its Database storage
+report preview is off.
 
 The report includes `sampledAt` in Unix milliseconds, `inventoryComplete`,
 `stores` and `largestSessions`. Inventory walks the Station home for regular
@@ -9840,10 +9840,11 @@ means the estimate is unavailable.
 size with the sample on the UTC date one or seven days earlier. Growth is
 null when the matching sample is absent and can be negative after storage
 shrinks. The Station records up to eight daily samples under
-`data/storage-report/` while the preview is enabled. Station checks for a
-missing sample after startup and hourly thereafter. Turning the preview off
-skips future samples and keeps the existing history. A sample whose scan is
-running when the preview is turned off is not saved. The only warnings are
+`data/storage-report/` while the `storageSizeSamples` setting is on (off by
+default). Station checks for a missing sample after startup and hourly
+thereafter. Turning the setting off skips future samples and keeps the
+existing history. A sample whose scan is running when the setting is turned
+off is not saved. The only warnings are
 `size` above 2 GiB and `daily_growth` above 500 MiB over the daily comparison.
 
 The store inventory includes `data/orchestration.sqlite.archive.sqlite` when

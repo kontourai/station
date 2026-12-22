@@ -78,8 +78,10 @@ grants are visible only to the Station Owner. **Unavailable** means Station
 couldn’t read the status.
 
 In **Settings → Permissions and safety**, **How it is set up now** shows saved approval
-and safety settings and the order Station uses for a new chat. Turn on **Preview approval
-modes** in Feature previews to try an example. Use **Change settings** to set
+and safety settings and the order Station uses for a new chat. Choose a
+Project, Agent or engine under **Preview** to see which saved approval mode a
+new chat would request and where it comes from; it changes no settings and
+starts no chat. Use **Change settings** to set
 the Station default or open the settings that own an engine, Project or Agent
 exception. **Rules by agent** shows where each adapter can honor always-allowed
 rules. With the **Codex browser and device tools** preview on, **Partial**
@@ -579,6 +581,27 @@ is on, with Claude Code, Codex, OpenCode and Grok turned on, and Custom
 engines too when `STATION_EXTERNAL_ACP_SESSIONS=1` was set. A Station whose
 preview was off, or never chosen, starts with everything off.
 
+<a id="settings-that-replaced-feature-previews"></a>
+
+## Settings that replaced Feature previews
+
+On 2026-12-21 these Feature Previews became ordinary Station settings. Each
+is off by default, because turning it on can give agents tools or start work
+by itself. A Station whose preview was on starts with the setting on, once;
+after that only the setting decides, and clearing it (as **Reset Station
+settings** does) leaves it off. A hosted Station does not show them.
+
+- **Plugin tools for external engines** (**Settings → General → Agent
+  runs**): an installed Agent can use its plugin's tools approved for
+  unattended use from Codex, OpenCode, Claude and compatible ACP engines.
+  Tools can run plugin code or contact outside services. Only the Station
+  Owner in person can change it. See [Plugins](../guides/plugins.md).
+- **Daily database size samples** (**Settings → Advanced → Host options**):
+  Station records database sizes once a day so the storage report can show
+  growth. Each sample scans the databases in the background. The storage
+  report itself is always available; see
+  [Inspect database storage](#inspect-database-storage).
+
 ## Feature previews
 
 **Paired Station chats** lets New Chat use another paired Station. Choose its
@@ -656,7 +679,6 @@ removed, or kept for a stated reason
 | `linux-tray-actions` | Linux tray actions | Click the Linux tray icon to open Station and hover to see pending local access requests. | Requires a desktop that exposes status notifier clicks and tooltips. The menu remains available by right-click. |
 | `native-project-browser` | Native Project browser | Open the current HTTPS site separately on this device from the Browser pane. | Cookies stay on this device per Station, Project, user and site on supported Apple and Windows versions. Linux uses a temporary window. The separate view is not shared with Agents. |
 | `inline-browser-activity` | Inline browser activity | Shows the browser beside its calls in a conversation, with floating and Browser pane placements. | Off by default. Uses the existing browser session and access checks; recording remains explicit. |
-| `plugin-tool-gateway` | Plugin tools for external engines | Let an installed Agent use its plugin's [approved tools](https://github.com/kontourai/station/blob/main/docs/guides/plugins.md) from Codex, OpenCode, Claude and compatible ACP engines. | Off by default on personal Stations. Approve individual tools for unattended use, then start a new session. Tools can run plugin code or contact outside services. Disabling the preview blocks further gateway calls. |
 | `plugin-agent-engine-choice` | Plugin Agent engine choice | Installing a plugin puts each of its Agents that names no engine on the engine your Station's Agent uses. The install preview lets you pick another engine first. | Off by default. The choice is kept like an engine picked under Agents, so plugin updates keep it. With no engine set up, the Agent stays on Station's engine. Applies to installs from a source and from Discover. Update gives this engine only to Agents the new version adds. |
 | `plugin-updates` | Plugin updates | In **Apps → Library**, choose a plugin and open **Updates** to pin the current version or follow a publisher. | Off by default on personal Stations. Automatic installation runs code with existing access. Verify the publisher key independently. Turning the preview off stops new checks and releases the ordinary update controls. |
 | `plugin-recovery-inventory` | Plugin recovery inventory | Enables the operator's retained plugin backup listing and manual recovery guidance. | The listing reveals local backup paths to the operator; it does not restore backups. |
@@ -695,7 +717,6 @@ removed, or kept for a stated reason
 | `connected-app-data` | Connected app data | Allows trusted apps to read a configured JSON resource using your personal MCP sign-in. | Off by default. Reads contact the integration and can display private data. Turning this off stops new reads without disconnecting your account. |
 | `pane-apps` | Plugin apps | Adds **Add to my apps** to an installed plugin's layout, and to its pane that needs no project, in **Apps › Library**, and **Where it goes** to the install review. The app becomes your own: a row under Apps in the sidebar that opens it. | Off by default. Adds one personal Board per layout or pane, only for you; adding it again opens the same one. Plugin visibility still applies. Turning it off hides the actions; apps you added stay. While it is on, removing a plugin also removes the apps you added from its panes and have not changed. |
 | `apps-library` | Apps library | Adds a searchable launcher for your personal Boards and plugin layouts, with name, icon and description editing. | Uses existing personal-layout permissions; does not install plugins or grant access. |
-| `storage-report` | Database storage report | Shows database sizes, growth and large Sessions under **Settings → Diagnostics**. | Station keeps one local size sample per UTC day. Opening the report can briefly increase disk activity. |
 | `conversation-mcp` | Station in other apps | Adds local MCP setup under Station → Devices with access. Enables the paired CLI server for reading chats and optional control. | Control can spend credits. Turning this off blocks new calls through the CLI. Remove the paired device to revoke access. |
 | `conversation-retention` | Conversation database retention | Moves older settled runtime conversations and their event content into a local SQLite archive. | The archive consumes disk space. Compaction briefly increases disk activity and may wait for an idle window. |
 | `global-find` | Global find | Search Tasks, messages, chats and commands from the header or Mod+K. | Project Search starts in that Project. Switch to All Projects to widen the search. |
@@ -1491,9 +1512,8 @@ setup import access.
 
 ## Inspect database storage
 
-On a personal Station, enable **Database storage report** under **Settings →
-Advanced → Feature previews**. Open **Settings → Diagnostics** and expand
-**Storage report**. You can also run `station storage` against the same Station
+On a personal Station, open **Settings → Diagnostics** and expand **Storage
+report**. You can also run `station storage` against the same Station
 or ask a Station Control Session acting for the operator to call
 `storage_report`.
 
@@ -1505,7 +1525,12 @@ sample. Station continues ordinary work when it shows a warning.
 
 The report shows unavailable details when a store is busy, uses rollback
 journaling, lacks live WAL sidecars, or exceeds the scan budget. Growth needs
-matching samples from one and seven days ago. See the [database storage report
+matching samples from one and seven days ago. Station records those samples
+only while **Daily database size samples** is on, under **Settings → Advanced
+→ Host options**. It is off by default because each sample scans the databases
+in the background, once a day, and can briefly increase disk activity. A
+Station whose operator turned the Database storage report preview on before
+December 21, 2026 starts with it on. See the [database storage report
 reference](https://github.com/kontourai/station/blob/main/docs/reference/api.md#database-storage-report) for measurement and
 privacy details.
 

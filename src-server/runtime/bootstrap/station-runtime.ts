@@ -253,7 +253,13 @@ import {
   FeaturePreviewRegistry,
   type FeaturePreviewSelector,
 } from '../../services/feature-previews/feature-preview-registry.js';
-import { liftChatServerLogApprovalChoice } from '../../services/feature-previews/retired-preview-choices.js';
+import {
+  keepRetiredPreviewSetting,
+  liftChatServerLogApprovalChoice,
+  liftRetiredPreviewChoice,
+  RETIRED_PREVIEW_SETTINGS,
+  retiredPreviewSetting,
+} from '../../services/feature-previews/retired-preview-choices.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { OperatorPasskeyEnrollmentService } from '../../services/identity/operator-passkey-enrollment.js';
 import { LazyOperatorPasskeyRegistry } from '../../services/identity/operator-passkey-registry.js';
@@ -1484,12 +1490,29 @@ export class StationRuntime {
   /** archive#1398 — see {@link StationRuntime.fleetProbes}. */
   private fleetProbeService: FleetProbeService | undefined;
   private readonly featurePreviews: FeaturePreviewRegistry;
-  private pluginGatewayPreview?: FeaturePreviewSelector;
+  /** Set only on a personal Station without Station accounts. */
+  private servesPluginToolGateway = false;
+  private pluginGatewaySeen = { value: false, epoch: 0 };
+  /** The `pluginToolGateway` setting (was a Feature Preview), read now. */
   private readonly pluginGatewayEnabled = () =>
-    this.pluginGatewayPreview?.select({
-      enabled: () => true,
-      disabled: () => false,
-    }) === true;
+    this.servesPluginToolGateway &&
+    retiredPreviewSetting(
+      () => this.configLoader.readAppConfigSync(),
+      'pluginToolGateway',
+    )();
+  /**
+   * Advances whenever a read finds the setting changed, so a gateway
+   * resolved before a change is retired even if the setting is back on.
+   */
+  private pluginGatewayEpoch(): number {
+    const value = this.pluginGatewayEnabled();
+    if (value !== this.pluginGatewaySeen.value)
+      this.pluginGatewaySeen = {
+        value,
+        epoch: this.pluginGatewaySeen.epoch + 1,
+      };
+    return this.pluginGatewaySeen.epoch;
+  }
   private readonly pluginGatewaySource = async (slug: string, id: string) => {
     if (
       !this.pluginGatewayEnabled() ||
@@ -1503,7 +1526,7 @@ export class StationRuntime {
       );
     const owner = marker();
     if (!owner?.generation) return undefined;
-    const preview = this.featurePreviews.generation('plugin-tool-gateway');
+    const preview = this.pluginGatewayEpoch();
     const origin = (await this.configLoader.listIntegrations()).find(
       (t) => t.id === id,
     )?.origin;
@@ -1521,7 +1544,7 @@ export class StationRuntime {
       !contributed ||
       definition.id !== id ||
       marker()?.generation !== owner.generation ||
-      this.featurePreviews.generation('plugin-tool-gateway') !== preview ||
+      this.pluginGatewayEpoch() !== preview ||
       !this.pluginGatewayEnabled()
     )
       return undefined;
@@ -2286,6 +2309,19 @@ export class StationRuntime {
         projectHomeDir,
         this.logger,
       );
+      // Database storage report graduated on 2026-12-21; its daily sampler
+      // became the default-off `storageSizeSamples` setting. December
+      // clients show the Diagnostics report only while this entry reads as
+      // on, and Settings shows the sampler setting only beside it. Hosted
+      // Stations offer no storage report.
+      if (!isHostedTenantExecutionRequired())
+        this.featurePreviews.keepGraduated({
+          id: 'storage-report',
+          label: 'Database storage report',
+          description:
+            'Now part of Settings → Diagnostics. Daily size samples are a setting in Host options. This switch can no longer be changed.',
+          enabled: () => true,
+        });
       this.featurePreviews.bind({
         id: 'settings-overview',
         label: 'Settings overview',
@@ -2300,12 +2336,16 @@ export class StationRuntime {
           !this.localAccountConfiguration &&
           !this.authenticationConfiguration
         ) {
-          this.pluginGatewayPreview = this.featurePreviews.bind({
-            id: 'plugin-tool-gateway',
-            label: 'Plugin tools for external engines',
-            description:
-              'Let external engines call installed plugin tools approved for unattended use through Station. Calls can run plugin code or contact outside services.',
-          });
+          this.servesPluginToolGateway = true;
+          keepRetiredPreviewSetting(
+            this.featurePreviews,
+            {
+              id: 'plugin-tool-gateway',
+              label: 'Plugin tools for external engines',
+              settingsPlace: 'Agent runs',
+            },
+            this.pluginGatewayEnabled,
+          );
         }
         this.localV1GatewayPreview = this.featurePreviews.bind({
           id: 'local-v1-gateway',
@@ -5451,6 +5491,21 @@ export class StationRuntime {
                 { error },
               );
             });
+            // Previews retired into default-off settings on 2026-12-21: a
+            // saved "on" turns its setting on once. A failure leaves the
+            // setting off until a later start carries it.
+            for (const [previewId, settingKey] of RETIRED_PREVIEW_SETTINGS)
+              await liftRetiredPreviewChoice(
+                projectHomeDir,
+                this.configLoader,
+                previewId,
+                settingKey,
+              ).catch((error: unknown) => {
+                this.logger.warn(
+                  'Could not carry a retired preview choice into its setting.',
+                  { error, previewId, settingKey },
+                );
+              });
           },
           startHealthChecks: () => this.startHealthChecks(),
           // archive#208: assign appConfig/framework/modelCatalog as soon as they're

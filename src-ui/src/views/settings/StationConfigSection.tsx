@@ -75,6 +75,8 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'mobileDeviceHubUrl',
     'androidSdkPath',
     'javaHomePath',
+    // Retired Feature Previews that became settings (2026-12-21).
+    'storageSizeSamples',
   ],
   // Where this Station gets agents, skills, plugins and layouts.
   sources: [
@@ -111,6 +113,8 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'reviewGuidesEnabled',
     'reviewGuideModel',
     'reviewGuideInstructions',
+    // Retired Feature Previews that became settings (2026-12-21).
+    'pluginToolGateway',
   ],
   // The Station default this device's chat-font-size slider falls back to.
   chat: ['defaultChatFontSize', 'titleModel'],
@@ -120,6 +124,33 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
 
 export type StationSettingsSectionId =
   keyof typeof STATION_SETTING_KEYS_BY_SECTION;
+
+/**
+ * Settings that replaced a Feature Preview on 2026-12-21, by the retired
+ * preview's id. A host that serves one lists that id in its preview catalog
+ * as `graduated`; a hosted Station, which ignores the setting, and an older
+ * host, which still offers the preview, do not.
+ */
+export const RETIRED_PREVIEW_SETTINGS = {
+  pluginToolGateway: 'plugin-tool-gateway',
+  storageSizeSamples: 'storage-report',
+} as const satisfies Partial<Record<keyof AppConfig, string>>;
+
+/** A section's keys, without a retired-preview setting this host does not serve. */
+export function servedStationSettingKeys(
+  section: StationSettingsSectionId,
+  previews: readonly { id: string; graduated?: boolean }[] | undefined,
+): readonly string[] {
+  const served = new Set(
+    (previews ?? [])
+      .filter((preview) => preview.graduated === true)
+      .map((preview) => preview.id),
+  );
+  return STATION_SETTING_KEYS_BY_SECTION[section].filter((key) => {
+    const previewId = (RETIRED_PREVIEW_SETTINGS as Record<string, string>)[key];
+    return previewId === undefined || served.has(previewId);
+  });
+}
 
 /**
  * #1582 D9: settings whose default is a property of THIS HOST, paired with the

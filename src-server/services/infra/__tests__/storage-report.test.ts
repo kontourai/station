@@ -15,7 +15,6 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createDiagnosticsRoutes } from '../../../routes/system/diagnostics.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { createLogger } from '../../../utils/logger.js';
-import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { DiagnosticsService } from '../diagnostics-service.js';
 import { createServerLogReader } from '../server-log-reader.js';
 import { createStorageReport } from '../storage-report.js';
@@ -55,12 +54,6 @@ describe('database storage report', () => {
     `);
 
     const logger = createLogger({ name: 'storage-report-test' });
-    const previews = new FeaturePreviewRegistry(home, logger);
-    const preview = previews.bind({
-      id: 'storage-report',
-      label: 'Database storage report',
-      description: 'Database sizes',
-    });
     const app = new Hono();
     app.use('*', async (c, next) => {
       if (c.req.header('Authorization') === 'Bearer fixture-operator') {
@@ -78,7 +71,7 @@ describe('database storage report', () => {
         new DiagnosticsService(home),
         logger,
         createServerLogReader({ directory: join(home, 'logs') }),
-        { storage: { preview, report: createStorageReport(home).report } },
+        { storage: { report: createStorageReport(home).report } },
       ),
     );
     const read = () =>
@@ -87,13 +80,6 @@ describe('database storage report', () => {
       });
 
     expect((await app.request('/api/diagnostics/storage')).status).toBe(403);
-    const disabled = await read();
-    expect(disabled.status).toBe(404);
-    expect(await disabled.json()).toMatchObject({
-      code: 'feature_preview_disabled',
-      previewId: 'storage-report',
-    });
-    await previews.setEnabled('storage-report', true);
     const response = await read();
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('no-store');

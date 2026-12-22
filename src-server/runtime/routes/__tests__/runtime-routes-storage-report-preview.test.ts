@@ -1,12 +1,12 @@
 /**
- * #6294: the `storage-report` preview's two entry points outside Diagnostics,
- * at the REAL composition. `configureRuntimeRoutes` binds the preview on a
- * real `FeaturePreviewRegistry` over a temporary home and schedules the daily
- * sampler; the test runs the exact tick its timers run. The Station Control
- * `storage_report` tool is called through the real MCP server, the real
- * runtime auth boundary and the real authority guard, with callers resolved
- * from real Session records. A "restart" composes a second runtime with a new
- * registry over the same home, so the persisted choice alone governs it.
+ * #6294: the Database storage report's two entry points outside Diagnostics,
+ * at the REAL composition. `configureRuntimeRoutes` schedules the daily
+ * sampler, which reads the `storageSizeSamples` setting (it replaced the
+ * `storage-report` preview on 2026-12-21); the test runs the exact tick its
+ * timers run. The Station Control `storage_report` tool is called through the
+ * real MCP server, the real runtime auth boundary and the real authority
+ * guard, with callers resolved from real Session records. A "restart"
+ * composes a second runtime over the same home and the same saved settings.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
@@ -51,13 +51,13 @@ vi.mock('../../../services/infra/storage-report.js', async (importOriginal) => {
   return {
     ...actual,
     scheduleStorageSamples: (
-      preview: Parameters<typeof actual.scheduleStorageSamples>[0],
+      enabled: Parameters<typeof actual.scheduleStorageSamples>[0],
       storage: Parameters<typeof actual.scheduleStorageSamples>[1],
       timers: NodeJS.Timeout[],
     ) => {
       const before = timers.length;
       const tick = actual.scheduleStorageSamples(
-        preview,
+        enabled,
         {
           sample: (enabled) => {
             sampler.sampleCalls += 1;
@@ -108,7 +108,7 @@ const DAY_MS = 86_400_000;
 const makeTempDir = trackTempDirs();
 const realFetch = globalThis.fetch;
 
-describe('storage-report preview: daily sampler and Station Control tool', () => {
+describe('Database storage report: daily sampler and Station Control tool', () => {
   const closers: Array<() => Promise<void> | void> = [];
 
   afterEach(async () => {
@@ -123,8 +123,14 @@ describe('storage-report preview: daily sampler and Station Control tool', () =>
     sampler.sampleCalls = 0;
   });
 
-  /** One Station start over `home`: a new registry, store and composition. */
-  async function start(home: string) {
+  /**
+   * One Station start over `home`: a new registry, store and composition.
+   * `settings` stands for the saved app config, which outlives a restart.
+   */
+  async function start(
+    home: string,
+    settings: { storageSizeSamples?: boolean } = {},
+  ) {
     __resetStationServerSelfAttestationForTests();
     __resetStationControlMcpTokensForTests();
     const logger = createLogger({ name: 'storage-report-preview-test' });
@@ -176,6 +182,7 @@ describe('storage-report preview: daily sampler and Station Control tool', () =>
       configLoader: {
         getProjectHomeDir: () => home,
         loadAppConfig: () => ({}),
+        readAppConfigSync: () => ({ ...settings }),
       },
       logger: { debug() {}, info() {}, warn() {}, error() {} },
       activeAgents: new Map(),
@@ -311,7 +318,6 @@ describe('storage-report preview: daily sampler and Station Control tool', () =>
     if (!tick || !scheduled)
       throw new Error('The composition scheduled no storage sampler');
     return {
-      featurePreviews,
       storageReads,
       storageTool,
       scheduled,
@@ -325,14 +331,15 @@ describe('storage-report preview: daily sampler and Station Control tool', () =>
     };
   }
 
-  test('off, on, off and off again after a restart: the sampler scans and saves only while on', async () => {
+  test('off, on, off and off again after a restart: the sampler scans and saves only while the setting is on', async () => {
     const home = makeTempDir('station-storage-report-preview-');
     const samplePath = join(home, 'data', 'storage-report', 'daily-sizes.json');
     const clock = vi.spyOn(Date, 'now');
     let day = Math.floor(Date.UTC(2026, 11, 1) / DAY_MS);
     clock.mockImplementation(() => day * DAY_MS + 3_600_000);
+    const settings: { storageSizeSamples?: boolean } = {};
 
-    const first = await start(home);
+    const first = await start(home, settings);
     // The two timers the runtime stops at shutdown: unreferenced, so a
     // sampler never holds the process open.
     expect(first.scheduled).toHaveLength(2);
@@ -344,7 +351,7 @@ describe('storage-report preview: daily sampler and Station Control tool', () =>
     expect(existsSync(join(home, 'data', 'storage-report'))).toBe(false);
 
     // On: today's sample is saved, once per UTC day.
-    await first.featurePreviews.setEnabled('storage-report', true);
+    settings.storageSizeSamples = true;
     await first.tick();
     expect(sampler.sampleCalls).toBe(1);
     const saved = JSON.parse(readFileSync(samplePath, 'utf8'));
@@ -354,16 +361,16 @@ describe('storage-report preview: daily sampler and Station Control tool', () =>
     expect(readFileSync(samplePath, 'utf8')).toBe(JSON.stringify(saved));
 
     // Off again on the next day: a sample would be due, but none starts.
-    await first.featurePreviews.setEnabled('storage-report', false);
+    settings.storageSizeSamples = false;
     day += 1;
     await first.tick();
     expect(sampler.sampleCalls).toBe(2);
     expect(readFileSync(samplePath, 'utf8')).toBe(JSON.stringify(saved));
     await first.stop();
 
-    // Restart with the choice still off: the new composition starts nothing.
+    // Restart with the setting still off: the new composition starts nothing.
     sampler.sampleCalls = 0;
-    const second = await start(home);
+    const second = await start(home, settings);
     await second.tick();
     day += 1;
     await second.tick();
@@ -371,7 +378,7 @@ describe('storage-report preview: daily sampler and Station Control tool', () =>
     expect(readFileSync(samplePath, 'utf8')).toBe(JSON.stringify(saved));
 
     // On again after the restart: the next day's sample is added.
-    await second.featurePreviews.setEnabled('storage-report', true);
+    settings.storageSizeSamples = true;
     await second.tick();
     expect(sampler.sampleCalls).toBe(1);
     expect(
@@ -379,37 +386,24 @@ describe('storage-report preview: daily sampler and Station Control tool', () =>
     ).toEqual([String(day - 2), String(day)]);
   }, 60_000);
 
-  test('turning the preview off while a scan runs saves nothing', async () => {
+  test('turning the setting off while a scan runs saves nothing', async () => {
     const home = makeTempDir('station-storage-report-preview-');
-    const station = await start(home);
-    await station.featurePreviews.setEnabled('storage-report', true);
+    const settings = { storageSizeSamples: true };
+    await start(home, settings);
     const before = sampler.samples.length;
-    // The tick selects "on" synchronously and starts the scan in a worker
-    // process; the choice is persisted as off while that worker runs.
+    // The tick reads "on" synchronously and starts the scan in a worker
+    // process; the setting is turned off while that worker runs.
     (sampler.ticks.at(-1) as () => void)();
     expect(sampler.sampleCalls).toBe(1);
-    await station.featurePreviews.setEnabled('storage-report', false);
+    settings.storageSizeSamples = false;
     await Promise.all(sampler.samples.slice(before));
     expect(existsSync(join(home, 'data', 'storage-report'))).toBe(false);
   }, 60_000);
 
-  test('the Station Control tool refuses off, reports on, refuses off again and refuses members in every state', async () => {
+  test('the Station Control tool reports for the operator, before and after a restart, and refuses members', async () => {
     const home = makeTempDir('station-storage-report-preview-');
     const first = await start(home);
 
-    const disabled = await first.storageTool('operator-session');
-    expect(disabled).toEqual({
-      isError: true,
-      body: {
-        success: false,
-        error:
-          'Enable Database storage report in Settings → Advanced → Feature previews.',
-        code: 'feature_preview_disabled',
-        previewId: 'storage-report',
-        settingsPath:
-          '/settings?view=feature-previews&highlight=feature-previews',
-      },
-    });
     const member = await first.storageTool('member-session');
     expect(member.isError).toBe(true);
     expect(member.body).toMatchObject({
@@ -417,33 +411,23 @@ describe('storage-report preview: daily sampler and Station Control tool', () =>
       code: 'station_control_role_required',
     });
 
-    await first.featurePreviews.setEnabled('storage-report', true);
-    const enabled = await first.storageTool('operator-session');
-    expect(enabled.isError).toBe(false);
-    expect(enabled.body.success).toBe(true);
-    expect(enabled.body.data.inventoryComplete).toBe(true);
-    expect(enabled.body.data.stores).toContainEqual(
+    const report = await first.storageTool('operator-session');
+    expect(report.isError).toBe(false);
+    expect(report.body.success).toBe(true);
+    expect(report.body.data.inventoryComplete).toBe(true);
+    expect(report.body.data.stores).toContainEqual(
       expect.objectContaining({ path: 'orchestration.sqlite' }),
-    );
-    expect((await first.storageTool('member-session')).body.code).toBe(
-      'station_control_role_required',
     );
     // Reading the report saves no daily sample.
     expect(existsSync(join(home, 'data', 'storage-report'))).toBe(false);
-
-    await first.featurePreviews.setEnabled('storage-report', false);
-    expect((await first.storageTool('operator-session')).body.code).toBe(
-      'feature_preview_disabled',
-    );
     await first.stop();
 
     const second = await start(home);
     const afterRestart = await second.storageTool('operator-session');
-    expect(afterRestart.isError).toBe(true);
-    expect(afterRestart.body.code).toBe('feature_preview_disabled');
-    expect(second.storageReads).toEqual([404]);
+    expect(afterRestart.isError).toBe(false);
+    expect(second.storageReads).toEqual([200]);
     // A member's call is refused by the tool's own policy and sends no
-    // request; the operator's three calls reached the route.
-    expect(first.storageReads).toEqual([404, 200, 404]);
+    // request; the operator's call reached the route.
+    expect(first.storageReads).toEqual([200]);
   }, 60_000);
 });

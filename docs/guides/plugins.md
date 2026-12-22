@@ -1897,11 +1897,13 @@ need not, and cannot portably, name a connection id. A registry install
 `pluginRegistryAgentEngines` capability; see
 [registry install](../reference/api.md#install-plugin-from-registry).
 
-On a personal Station, enable **Plugin tools for external engines** in
-**Settings → Feature Previews** to let an installed Agent use its plugin's
+On a personal Station, turn on **Plugin tools for external engines** in
+**Settings → General → Agent runs** to let an installed Agent use its plugin's
 local stdio tools through Codex, OpenCode, Claude or an ACP engine that
 advertises HTTP MCP. Approve each tool for unattended use and start a new
-session. The preview is off by default. A wildcard or an approval for
+session. The setting is off by default, and only the operator in person can
+change it. A Station whose operator turned on the preview it replaced, before
+December 21, 2026, starts with it on. A wildcard or an approval for
 interactive chat alone gives no access through this gateway. Agents with
 **Ask me first** rules, delegated sessions, restricted networks and tenant
 sessions are excluded.
@@ -1911,9 +1913,9 @@ The engine receives tool descriptions and results, which may contain private
 data. Codex, OpenCode and compatible ACP engines receive a temporary loopback
 credential for one server and session. Treat these engines as trusted with
 that credential. Claude uses the SDK inside Station. Calls require an active
-turn and remain subject to Station policy. Removing a grant or disabling the
-preview blocks further calls. Start a new session after adding a grant,
-replacing a plugin or re-enabling the preview. A scheduled run can finish
+turn and remain subject to Station policy. Removing a grant or turning the
+setting off blocks further calls. Start a new session after adding a grant,
+replacing a plugin or turning the setting back on. A scheduled run can finish
 even if the engine refused a tool, so check the tool result in the conversation.
 
 Echo the preview's `grantRevision` for the parent and each dependency approval,

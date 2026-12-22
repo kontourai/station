@@ -173,6 +173,10 @@ const STATION_SAFETY_KEYS = [
   // storage that every device of the chat can fetch.
   'chatHostImages',
   'chatServerLogApproval',
+  // Retired Feature Previews that became settings (2026-12-21): this one
+  // gives external engines plugin tools, so only the operator in person may
+  // change it.
+  'pluginToolGateway',
 ] satisfies readonly (keyof AppConfig)[];
 
 /**
