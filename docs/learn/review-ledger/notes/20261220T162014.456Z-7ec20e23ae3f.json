@@ -1,0 +1,117 @@
+{
+  "revision": "98f1a6516ba7812aece4be1774cd8d130eba754a",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked TaskWorkspaceView and the collaboration fixture against the landed Task workspace. The provider spans Overview, Chat, Plan and Details. Linked chats on Overview checks Agent conversation access separately.","inputs":["docs/architecture/modules/workspace-surfaces.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Followed the mounted Task Chat tab to the agent thread entry. Updated the navigation label only. The target design still describes work beyond the current personal room and published guest experience. The corrected operator settings path grants no guest role.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the labels against TaskWorkspaceView and ProjectTaskRoom. Chat groups replies and Details retains raw history. The label correction leaves admission, request identity and execution unchanged.","inputs":["docs/design/task-room-agent-requests.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Compared the generated projects and workspace topic changes with the manual and architecture sources. The Project Room is separate from Task Chat. Opening a linked Agent conversation still requires its own access.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/glossary.md","note":"Verified Chat in the Task workspace, Project Room in the Project and Conversation turns in TranscriptTurnRail. The old exception for a Task Conversation tab no longer matches the visible control.","inputs":["docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"The vocabulary link still identifies the glossary. Correcting the shared Chat tab label leaves the context boundaries and their owners unchanged.","inputs":["CONTEXT.md","docs/glossary.md"]},
+
+    {"path":"CONTEXT-MAP.md","note":"The collaboration route still identifies Workspace Surfaces and shared working state. The glossary update names the visible Task tab and leaves that route intact.","inputs":["CONTEXT-MAP.md","docs/glossary.md"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"The glossary change distinguishes Project Room from Task Chat. The tracker design still uses the same Task, external issue and follow-up meanings. No tracker state or synchronization rule changed.","inputs":["docs/design/tracker-backed-tasks.md","docs/glossary.md"]},
+
+    {"path":"docs/plans/task-tracker-sync-upstream-gaps.md","note":"The glossary link still covers Task status. The separate Chat label correction leaves triage, cancellation and upstream close-out behavior unchanged.","inputs":["docs/plans/task-tracker-sync-upstream-gaps.md","docs/glossary.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Followed the answer-sharing fixture from its isolated model through the transcript article to More answer actions. The same Chat menu opens provenance. The fixture still checks the public reader, copying, revocation and actual link expiry in Chromium. Settings navigation selects Privacy & sharing even when the overview has a second link with that label.","inputs":["docs/guides/testing.md","tests/answer-share-live.spec.ts"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Reviewed the paths for sharing one answer, inviting a Commenter and working concurrently. The tests now select the matching answer and current Chat tab and wait for the persistent unshared state. Existing dated pilot results and independent participant prerequisites still apply.","inputs":["docs/plans/multiplayer-validation.md","tests/answer-share-live.spec.ts","tests/project-guest-shared-task-live.spec.ts","tests/project-task-room-collaboration.spec.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Compared the guest, changed Brief and optional agent handoff steps to the mounted Chat and Plan tabs. The owner checks the unshared state before the guest denial checks. The model extension still requires a separate configured pilot.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-server/runtime/bootstrap/station-runtime.ts","tests/helpers/guest-agent-handoff.ts","tests/project-guest-shared-task-live.spec.ts","tests/project-task-room-collaboration.spec.ts"]},
+
+    {"path":"README.md","note":"Checked the deployment guide link and account setup scope. The operator now follows Advanced to System. The opt-in, sign-in requirements and approval boundary are unchanged.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The linked preview list still distinguishes Station-wide opt-ins. The operator path to Project sharing and the separate browser approval requirement do not change Agent defaults.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Verified System under Advanced in settings-pages.ts. Both operator shortcuts in AccessSection still select view=system, which showed the deployment lock in Chromium. The guide keeps invitation scope, review and restart behavior unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the preview registry copy against Settings and the user table. Local task connections still requires separate sender review. The Project sharing control is under Advanced and its saved state remains independent of the preview.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The local account setup link still leads to the same configuration and operator-only confirmation. Updating the navigation path does not change integration credentials or grant scope.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Traced the Add Station entry through useTaskConnectionAccess and the enrollment route. The unavailable state now gives owners setup checks. Viewing the peer inventory still grants neither an enrollment button nor removal authority.","inputs":["docs/guides/machine-relationships.md","src-ui/src/views/station/StationPeerSetup.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked sign-in and invitation guidance against the operator guide. The Advanced navigation correction leaves the sign-in origin, separate browser approval and Project membership requirements intact.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/settings.md","note":"Compared both preview entries with their consumers. The deployment lock opens directly at view=system. Manual navigation goes through Advanced. Dynamic HTTPS routes requires a distinct approval origin for browser review. The local sender and receiving Station still approve separately.","inputs":["docs/user/settings.md","src-server/runtime/bootstrap/station-runtime.ts","src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Compared the sole runtime delta with the cited setup and runtime claims. The Project sharing setting description now directs the operator to Advanced then System. Preview identity, defaults, authority checks, restart behavior and runtime wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]}
+  ]
+}

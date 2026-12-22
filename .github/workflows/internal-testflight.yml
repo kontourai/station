@@ -16,7 +16,7 @@ concurrency:
 jobs:
   admit-stable:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-22.04
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 10
     environment: native-release
     steps:
@@ -34,7 +34,7 @@ jobs:
 
   admit-nightly:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-22.04
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 10
     environment: ios-nightly
     steps:
@@ -53,7 +53,7 @@ jobs:
   plan:
     needs: [admit-stable, admit-nightly]
     if: needs.admit-stable.result == 'success' && needs.admit-nightly.result == 'success'
-    runs-on: ubuntu-22.04
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 20
     concurrency:
       group: station-nightly-version-allocation

@@ -174,7 +174,7 @@ const starterQueryClient = vi.hoisted(() => ({
   setQueryData: vi.fn(),
   invalidateQueries: vi.fn(async () => {}),
 }));
-let taskSessionSummaries: OrchestrationSessionSummary[] = [];
+let taskSessionSummaries: OrchestrationSessionSummary[] | undefined = [];
 let taskExecutionEvents: CanonicalRuntimeEvent[] = [];
 vi.mock('../hooks/orchestration/useSessionTranscriptEvents', () => ({
   useSessionTranscriptEvents: () => ({
@@ -3423,24 +3423,49 @@ describe('TaskWorkspaceView', () => {
     },
   );
 
-  test('Activity merges kept answers, file outputs, pull requests and Task sessions newest first', async () => {
+  const completed: OrchestrationSessionSummary = {
+    threadId: 'session-alpha',
+    provider: 'claude',
+    status: 'ready',
+    lifecycleState: 'completed',
+    displayTitle: 'Release checks',
+    lifecycleChangedAt: '2026-07-19T00:04:00.000Z',
+    controlMode: 'station-owned',
+    answerability: { answerable: true },
+    isLoaded: true,
+    isPersisted: true,
+    eventCount: 2,
+    createdAt: '2026-07-19T00:00:00.000Z',
+    updatedAt: '2026-07-19T00:04:00.000Z',
+  };
+
+  test('a canceled Task keeps its status while its current run is unreadable and after it finishes', () => {
+    queryResult.data = graph({ status: 'canceled' });
+    taskSessionSummaries = undefined;
+    const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
+      openDetails: false,
+    });
+    const activity = within(
+      view.container.querySelector<HTMLElement>('.task-room-attention')!,
+    );
+    expect.soft(activity.queryByText('Not started')).toBeNull();
+    const original = { ...completed, currentSessionId: 'session-beta' };
+    taskSessionSummaries = [original];
+    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+    expect.soft(activity.queryByText('Run status unavailable')).toBeTruthy();
     taskSessionSummaries = [
-      {
-        threadId: 'session-alpha',
-        provider: 'claude',
-        status: 'ready',
-        lifecycleState: 'completed',
-        displayTitle: 'Release checks',
-        lifecycleChangedAt: '2026-07-19T00:04:00.000Z',
-        controlMode: 'station-owned',
-        answerability: { answerable: true },
-        isLoaded: true,
-        isPersisted: true,
-        eventCount: 2,
-        createdAt: '2026-07-19T00:00:00.000Z',
-        updatedAt: '2026-07-19T00:04:00.000Z',
-      },
+      original,
+      { ...completed, threadId: 'session-beta' },
     ];
+    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+    expect(activity.getByText('Idle')).toBeTruthy();
+    expect(
+      screen.getByText('Canceled', { selector: 'summary span' }),
+    ).toBeTruthy();
+  });
+
+  test('Activity merges kept answers, file outputs, pull requests and Task sessions newest first', async () => {
+    taskSessionSummaries = [completed];
     turnReferencesResult.data = [
       {
         id: 'answer-fixture',

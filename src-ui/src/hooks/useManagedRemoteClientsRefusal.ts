@@ -12,11 +12,11 @@ import { useApiBase } from '../contexts/ApiBaseContext';
  * be read). The server refuses pairing and remote access whatever this
  * says; surfaces use it to disable those controls and explain why.
  */
-export function useManagedRemoteClientsLimit():
-  | ManagedPolicySummary
-  | undefined {
+export function useManagedRemoteClientsLimit(
+  enabled = true,
+): ManagedPolicySummary | undefined {
   const { apiBase } = useApiBase();
-  const status = useManagedPolicyStatusQuery(apiBase);
+  const status = useManagedPolicyStatusQuery(apiBase, { enabled });
   const summary =
     status.data?.state === 'loaded' ? status.data.summary : undefined;
   return summary && !managedPolicyAllowsRemoteClients(summary)

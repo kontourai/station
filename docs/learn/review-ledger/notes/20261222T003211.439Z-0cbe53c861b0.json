@@ -1,0 +1,17 @@
+{
+  "revision": "4f2586ec48e5e538fb1a903fb7ea594d452d50f3",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced ProjectKnowledgeSources to the import form. The destination and saved import choices still use registration and request IDs. Moving the recovery guidance and actions leaves registration, receipt lookup and the module boundaries intact.","inputs":["docs/architecture/module-map.md","src-ui/src/views/project-settings/ProjectDocumentImport.tsx"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Reviewed the local source observation journey. The browser test still checks operator denial, local access and unchanged file bytes. It also opens and closes provenance on a phone and checks the exact record ID and both touch targets.","inputs":["docs/architecture/modules/knowledge.md","tests/learning-source.spec.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the Files import steps and lost acknowledgement test. The file limit and retention guidance now accompany selection. The displayed ID and Set aside remain available with a saved receipt, with no change to reload, retry or original storage.","inputs":["docs/guides/knowledge.md","src-ui/src/views/project-settings/ProjectDocumentImport.tsx","src-ui/src/views/project-settings/__tests__/ProjectDocumentImport.test.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"The Memory dialog still reads useLearningSourceObservationQuery with the selected reference and current authority. The source tag, disclosures and narrower provenance layout leave the SDK and restricted outcomes unchanged.","inputs":["docs/reference/sdk.md","src-ui/src/views/learning-review/LearningSourceDialog.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Inspect a learning source against the Memory action and dialog. The source still opens expanded, provenance includes the observation time, the status warning stays visible and Refresh source still repeats the authorized read.","inputs":["docs/user/getting-started.md","src-ui/src/views/learning-review/LearningSourceDialog.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Inspected the Working configuration capture. Its rule checkboxes, text areas and review actions use neither the document import row nor the kit selects affected by the Project sources styles.","inputs":["docs/learn/media/agent-efficiency-working-configuration.png","src-ui/src/views/project-settings/ProjectSourcesSection.css"]}
+  ]
+}

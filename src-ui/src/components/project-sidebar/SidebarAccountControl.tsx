@@ -45,11 +45,11 @@ export function SidebarAccountControl({
   const view = resolveViewFromPath(activePath);
   return (
     <>
-      {preview && (
+      {preview && !onDismissDrawer && (
         <LazyBoundary
           load={loadWorkspaceControls}
           pending={null}
-          componentProps={{ dismiss: onDismissDrawer }}
+          componentProps={{}}
         />
       )}
       <button

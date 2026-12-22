@@ -3,6 +3,13 @@ import { useAuth } from '../../contexts/AuthContext';
 import { readDisplay, saveDisplay } from '../../lib/account-display';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { getInitials } from '../../utils/layout';
+import { ACCOUNT_TITLE } from './utils';
+
+export const ACCOUNT_TITLES = {
+  account: ACCOUNT_TITLE,
+  usage: 'Usage & insights',
+  access: 'Access & permissions',
+};
 
 type Identity = { name: string; avatar: string; zone: string };
 function parse(raw: string | null): Identity {
@@ -48,7 +55,12 @@ export function useAccountIdentity() {
     save,
   };
 }
-export function AccountAvatar() {
+export default function AccountAvatar() {
   const { avatar } = useAccountIdentity();
-  return <span className="app-toolbar__overflow-initials">{avatar}</span>;
+  return (
+    <>
+      <span className="sr-only">Account and settings</span>{' '}
+      <span className="app-toolbar__overflow-initials">{avatar}</span>
+    </>
+  );
 }
