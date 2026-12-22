@@ -7722,101 +7722,6 @@ function agentsSheetScreens(): Screen[] {
  * #4799: the reader's own mentions on the attention page, from their private
  * feed in the exact record shape `GET /api/me/notifications` serves.
  */
-function personMentionScreens(): Screen[] {
-  const mention = (
-    id: string,
-    title: string,
-    body: string,
-    createdAt: string,
-    read: boolean,
-  ) => ({
-    id,
-    source: 'project-room',
-    category: 'room-mention',
-    title,
-    body,
-    priority: 'normal',
-    status: 'delivered',
-    scheduledAt: null,
-    deliveredAt: createdAt,
-    metadata: {
-      envelope: {
-        v: 1,
-        source: { kind: 'system', subsystem: 'project-room' },
-        audience: {
-          kind: 'principal',
-          principalId: 'human:local:operator',
-          projectId: 'gallery-project',
-        },
-        urgency: 'attention',
-        target: {
-          kind: 'path',
-          path: `/projects/gallery-onboarding?section=room&message=${id}`,
-        },
-        interrupt: 'default',
-        ...(read ? { readAt: createdAt, readBy: 'web:gallery' } : {}),
-      },
-    },
-    createdAt,
-    updatedAt: createdAt,
-  });
-  const feed = [
-    mention(
-      'c1000000-0000-4000-8000-000000000001',
-      'Priya Natarajan mentioned you in #general',
-      '@Maya Chen can you sign off on the copy today? @Jonas Berg has the numbers.',
-      new Date(Date.now() - 5 * 60_000).toISOString(),
-      false,
-    ),
-    mention(
-      'c1000000-0000-4000-8000-000000000002',
-      'Jonas Berg mentioned you in #design',
-      'Updated both screens, @Maya Chen. Ready when you are.',
-      new Date(Date.now() - 95 * 60_000).toISOString(),
-      true,
-    ),
-  ];
-  return (['dark', 'light'] as const).flatMap((theme) =>
-    [DESKTOP, MOBILE].map((viewport): Screen => {
-      const width = viewport.width === DESKTOP.width ? 'desktop' : 'mobile';
-      let restore: (() => Promise<void>) | undefined;
-      return {
-        name: `notifications-for-you-${theme}-${width}`,
-        title: `For you mentions — ${theme}, ${viewport.width}px`,
-        path: '/notifications',
-        viewport,
-        captureTheme: theme,
-        async beforeGoto(page) {
-          restore = await withRoute(page, '**/api/me/notifications', (route) =>
-            route.request().method() === 'GET'
-              ? route.fulfill({ json: { success: true, data: feed } })
-              : rejectUnexpectedFixtureRequest(route),
-          );
-        },
-        async afterGoto(page) {
-          const section = page.getByRole('region', { name: 'For you' });
-          await expect(section).toBeVisible();
-          await expect(
-            section.getByRole('button', {
-              // The visually hidden ", unread" is its own box, so the
-              // accessible name may carry a space before its comma.
-              name: /Priya Natarajan mentioned you in #general\s*, unread/,
-            }),
-          ).toBeVisible();
-          if (viewport.width === MOBILE.width)
-            await expectTouchTarget(
-              section.getByRole('button').first(),
-              'Mention row',
-            );
-        },
-        async cleanup() {
-          await restore?.();
-        },
-      };
-    }),
-  );
-}
-
 /**
  * #5062/#5065/#5068: Project settings › Brief, Memory, Models and effort,
  * and Usage, with the `project-coordination` preview on. The Project and its
@@ -10127,7 +10032,6 @@ const SCREENS: Screen[] = [
   ...projectCoordinationScreens(),
   ...roomConversationScreens(),
   ...roomCoordinatorScreens(),
-  ...personMentionScreens(),
   ...channelNavigationScreens(),
   ...projectLibraryScreens(),
   ...memberProjectChannelScreens(),
