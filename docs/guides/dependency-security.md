@@ -75,6 +75,31 @@ fail closed and are not verified compatible.
 These are source contracts, not a completed hosted release claim. See
 [the release process](releasing.md).
 
+### Before tagging a release
+
+The person holding the release handoff runs both scans twice: before the full
+qualification and again just before tagging. The commands are in
+[publish a release candidate](release-rings.md#publish-a-release-candidate). The
+tagged workflow scans again and remains the authority, because an advisory can
+appear after the local scan.
+
+The Cargo scan needs `cargo` on `PATH`. Install Rust with
+[rustup](https://rustup.rs), then open a new shell and check `cargo --version`.
+Without it the scan ends as `NOT_VERIFIED`, usually with `Incomplete crates.io
+index`. That is not a clean result: do not tag.
+
+When a scan reports a finding:
+
+1. If a patched version fits the declared range, open a pull request that
+   changes only the lockfile, as in
+   [#6933](https://github.com/kontourai/station/pull/6933), and ask for it to go
+   first in the merge queue.
+2. If the fix needs a new range, an override or a patch, handle it as a normal
+   dependency change with its own tests.
+3. If there is no fix, only the dependency-policy owner in
+   [CODEOWNERS](../../.github/CODEOWNERS) can approve a dated exception.
+4. Choose the new main commit, scan it, and qualify it again.
+
 ### Nightly publication
 
 [Nightly](../../.github/workflows/nightly.yml) scans its exact source with the

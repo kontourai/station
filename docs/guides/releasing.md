@@ -606,9 +606,11 @@ trigger admission is not check success or publication proof.
    product number (`0.2.0` for the first planned full-release train); published
    CLI/library packages keep independent versions. See
    [version authority](native-releases.md#product-version-and-release-cut).
-2. Qualify that exact source, or reuse an admitted receipt within its original
+2. Run both [advisory scans](dependency-security.md#before-tagging-a-release) on
+   that source, so a known finding stops the release before a full qualification.
+   Then qualify that exact source, or reuse an admitted receipt within its original
    24-hour lifetime. A green ancestor or diagnostic subset does not qualify it.
-3. Create an immutable signed `vX.Y.Z-rc.N` tag, N from 1 to 98. `Release: Stage`
+3. Run both scans again just before tagging, then create an immutable signed `vX.Y.Z-rc.N` tag, N from 1 to 98. `Release: Stage`
    builds Stable identity and bare `X.Y.Z`, delivers the store test builds, and
    creates its draft only after platform, signing, advisory, provenance and
    inventory gates pass. Retain failed tags and receipts; do not move them.
