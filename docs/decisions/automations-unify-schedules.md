@@ -130,10 +130,13 @@ that proposed it, so an approved job runs on that chat's own engine.
   Station was off. Legacy jobs keep run-latest-once.
 - **Check script (#6862, preview).** A job may run a script before its agent.
   Exit 0 starts the agent, 42 records nothing to do, and every other ending is
-  a failed occurrence, so a broken script is never read as a quiet one. A quiet
-  occurrence does not move the watermark. For fatigue it clears earlier
-  failures of the script only. Setting one takes the authority to run commands
-  on the host, which an agent never has.
+  a failed occurrence with no retry, so a broken script is never read as a
+  quiet one. A quiet occurrence does not move the watermark. For fatigue it
+  clears earlier failures of the script only. Setting one, and starting,
+  resuming or editing a job that has one, takes the authority to run commands
+  on the host, which an agent never has. Pausing and deleting stay open.
+  Scheduled runs of a saved script do not ask again, and revoking the device
+  that saved it does not disable it.
 - **`notifyStart`** is accepted for compatibility and ignored. The UI does
   not offer it.
 

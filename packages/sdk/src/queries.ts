@@ -177,6 +177,7 @@ export {
 } from './query-domains/automations';
 export {
   canMaterializeKitProjectLayout,
+  type IntegrationInventory,
   type IntegrationLifecycleResult,
   type IntegrationViewModel,
   type KitExperience,
@@ -198,6 +199,7 @@ export {
   useFinishIntegrationOAuthMutation,
   useInstalledRegistryItemsQuery,
   useIntegrationAccountQuery,
+  useIntegrationInventoryQuery,
   useIntegrationQuery,
   useIntegrationsQuery,
   useKitLayoutQuery,

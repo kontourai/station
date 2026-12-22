@@ -3596,7 +3596,10 @@ a successful probe, and tool availability on an Agent are separate states.
 
 ### List All Integrations
 
-`GET /integrations` returns `{success: true, data}`. Rows are integration metadata
+`GET /integrations` returns `{success: true, data, inventory}`. `inventory` is
+`{unreadable, complete}`: ids of saved servers whose definition did not load,
+and whether every source of servers was read, so a client can tell a server that
+is gone from one Station cannot read. Rows are integration metadata
 augmented with `builtin`, `usedBy`, recorded `connected` status, known tool
 names/descriptions, and `renderAllowed`. This is not a complete raw definition
 or proof that every listed tool can currently execute.
@@ -8597,17 +8600,33 @@ script Station runs on its own computer before the agent. `script` is up to
 agent and exit 42 (`SCHEDULER_CHECK_EXIT`) settles the run with
 `skipped: "nothing-to-do"`. Every other ending is a failed run: another exit
 code, a signal, the time limit, more than 64 KB of output, or a script that
-could not start. The run's log entry and run metadata carry `check`
-(`SchedulerCheckRecord`), and the script's output is not stored. Setting one, or
-changing the `target` of a job that has one, also needs the authority to run
-commands on the host: the operator in person, or a device with `coding:exec`.
-Anyone else, an agent included, gets 403 `command-not-granted`. With the
-`scheduled-check-scripts` Feature Preview off the answer is 404
-`feature_preview_disabled`, and stored jobs with a check are held. Both
-refusals carry `persisted: false`. A check cannot be combined with `monitor`
-or another provider. On `PUT`, `check: null` removes it and needs no extra
-authority. Hosts that accept it advertise `scheduledCheckScripts`. An older
-host drops the field and would run the agent every time.
+could not start. A failed check ends its occurrence whatever `retryCount` is.
+The run's log entry and run metadata carry `check` (`SchedulerCheckRecord`),
+and the script's output is not stored.
+
+Setting a check, and any `PUT`, `/run` or `/enable` on a job whose stored
+record has one, also needs the authority to run commands on the host: the
+operator in person, or a device with `coding:exec`. That includes
+`check: null`, which removes it. Anyone else, an agent included, gets 403
+`command-not-granted`. `/disable`, `DELETE` and a `PUT` of only
+`{enabled: false}` stay open to whoever could use them. A job whose check
+changed after the route read it answers 409.
+
+Setting or running one is also refused when it cannot run: 404
+`feature_preview_disabled` with the `scheduled-check-scripts` Feature Preview
+off, 409 `check_scripts_unsupported` on a Windows host, and 409
+`check_script_review_required` for a job imported with a check
+(`checkNeedsReview`), which a `PUT` that carries its `check` releases. Every
+refusal here carries `persisted: false`. A stored check outside the limits
+quarantines its job, listed in the operator's `rowIssues`. A check cannot be
+combined with `monitor` or another provider.
+
+Hosts that accept it advertise `scheduledCheckScripts`, and the built-in
+provider lists `check-scripts` where the computer can run them. An older host
+drops the field and would run the agent every time, so the SDK's `createJob`
+and `updateJob` read the flag first and throw `SchedulerCheckUnsupportedError`,
+sending nothing, unless it is there. `GET /scheduler/stats` counts quiet checks
+only in `nothing_to_do`, and their `job.completed` event carries `skipped`.
 
 An optional `target` (`SchedulerAutomationTarget`) makes the job an
 automation that runs in a conversation: `{kind: "conversation",

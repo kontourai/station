@@ -34,13 +34,14 @@ const state = vi.hoisted(() => ({
   readFailed: false,
   servers: undefined as Array<Record<string, unknown>> | undefined,
   serversFailed: false,
+  gaps: undefined as { unreadable: string[]; complete: boolean } | undefined,
   previews: undefined as Array<Record<string, unknown>> | undefined,
   project: undefined as unknown,
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  useIntegrationsQuery: () => ({
-    data: state.servers,
+  useIntegrationInventoryQuery: () => ({
+    data: state.servers && { servers: state.servers, gaps: state.gaps },
     isError: state.serversFailed,
   }),
   useFeaturePreviewsQuery: () => ({ data: state.previews, isError: false }),
@@ -59,7 +60,7 @@ const startup = vi.hoisted(() => ({
 }));
 const providers = vi.hoisted(() => ({
   /** What the Station says the built-in provider can do. */
-  capabilities: ['request-key-replay'] as string[],
+  capabilities: ['request-key-replay', 'check-scripts'] as string[],
   /** How long the Station says it answers a run key with its run. */
   requestKeyReplayMs: (7 * 24 * 60 * 60 * 1000) as number | undefined,
 }));
@@ -160,6 +161,7 @@ import {
   StationHttpError,
 } from '@kontourai/station-sdk';
 import { navigationStore } from '../contexts/navigation-store';
+import { schedulerJobDialogStore } from '../contexts/scheduler-job-dialog-store';
 import { noteLocationCommitted } from '../lib/page-presses';
 import { AutomationPage } from '../views/schedule/AutomationPage';
 import { AutomationStatusPill } from '../views/schedule/AutomationStatusPill';
@@ -227,6 +229,7 @@ beforeEach(() => {
   state.readFailed = false;
   state.servers = undefined;
   state.serversFailed = false;
+  state.gaps = { unreadable: [], complete: true };
   state.previews = undefined;
   state.project = undefined;
   startup.active = false;
@@ -254,7 +257,7 @@ beforeEach(() => {
   }
   navigate.mockReset();
   refetchJobs.mockReset();
-  providers.capabilities = ['request-key-replay'];
+  providers.capabilities = ['request-key-replay', 'check-scripts'];
   providers.requestKeyReplayMs = 7 * 24 * 60 * 60 * 1000;
   refetchRuns.mockReset();
   toast.showToast.mockReset();
@@ -2210,7 +2213,7 @@ describe('before its next run (#6863)', () => {
     [
       'removed',
       [],
-      'Tool server linear was removed.',
+      "Tool server linear isn't on this Station.",
       'Edit agent',
       '/agents/helper',
     ],
@@ -2230,6 +2233,74 @@ describe('before its next run (#6863)', () => {
       expect(notice()).toBeNull();
     },
   );
+
+  test('a built-in server that was turned off is named; one missing from the list was not removed', () => {
+    uses('station-docs', 'station-browser');
+    state.servers = [
+      { id: 'station-docs', displayName: 'Station docs', enabled: false },
+    ];
+    render(<AutomationPage name="digest" />);
+    expect(screen.getByText('Station docs is turned off.')).toBeTruthy();
+    expect(screen.queryByText(/station-browser/)).toBeNull();
+  });
+
+  test('a server Station cannot read is said to be that, never gone', () => {
+    uses('linear');
+    state.servers = [];
+    state.gaps = { unreadable: ['linear'], complete: true };
+    render(<AutomationPage name="digest" />);
+    expect(
+      screen.getByText("Station can't read the settings of linear."),
+    ).toBeTruthy();
+    expect(screen.queryByText(/isn't on this Station/)).toBeNull();
+  });
+
+  test('a healthy server under the same id does not clear the warning until the agent reviews it', () => {
+    state.agents = [
+      {
+        slug: 'helper',
+        name: 'Helper',
+        toolsConfig: {
+          mcpServers: ['linear'],
+          mcpServerInstances: { linear: 'first' },
+        },
+      },
+    ];
+    state.servers = [{ ...linear, instanceId: 'second' }];
+    const view = render(<AutomationPage name="digest" />);
+    fireEvent.click(screen.getByRole('button', { name: /^Review agent: / }));
+    expect(navigate).toHaveBeenCalledWith('/agents/helper');
+    state.servers = [{ ...linear, instanceId: 'first' }];
+    view.rerender(<AutomationPage name="digest" />);
+    expect(notice()).toBeNull();
+  });
+
+  test.each([
+    ['an older Station', undefined],
+    ['a listing with gaps', { unreadable: ['other'], complete: false }],
+  ])('%s that leaves a server out does not say it is gone', (_case, gaps) => {
+    uses('linear');
+    state.servers = [];
+    state.gaps = gaps;
+    render(<AutomationPage name="digest" />);
+    expect(notice()).toBeNull();
+  });
+
+  test('an existing chat’s agent and a monitor’s are not read, so nothing is claimed of them', () => {
+    uses('linear');
+    state.servers = [];
+    state.jobs = [
+      job({
+        agent: undefined,
+        target: { kind: 'conversation', conversationId: 'chat-1' },
+      }),
+    ];
+    const view = render(<AutomationPage name="digest" />);
+    expect(notice()).toBeNull();
+    state.jobs = [job({ target: undefined, monitor: { target: 'x' } })];
+    view.rerender(<AutomationPage name="digest" />);
+    expect(notice()).toBeNull();
+  });
 
   test('says nothing from a status Station does not know', () => {
     uses('linear', 'station-control');
@@ -2270,6 +2341,39 @@ describe('check script (#6862)', () => {
     state.previews = [{ id: 'scheduled-check-scripts', enabled: false }];
     view.rerender(<AutomationPage name="digest" />);
     expect(screen.getByText(/Check scripts are turned off/)).toBeTruthy();
+    providers.capabilities = ['request-key-replay'];
+    view.rerender(<AutomationPage name="digest" />);
+    expect(
+      screen.getByText(/This Station can't run check scripts/),
+    ).toBeTruthy();
+  });
+
+  test.each([
+    [1, '1 second'],
+    [undefined, '60 seconds'],
+  ])('says a limit of %s as %s', (timeoutSecs, words) => {
+    state.jobs = [job({ check: { script: 'exit 42', timeoutSecs } })];
+    render(<AutomationPage name="digest" />);
+    expect(
+      screen.getByText(`Checks first, for up to ${words}.`, { exact: false }),
+    ).toBeTruthy();
+  });
+
+  test('an imported script waits for review in the editor', () => {
+    state.scope = { apiBase: 'https://station.test', authorityKey: 'a' };
+    state.previews = [{ id: 'scheduled-check-scripts', enabled: true }];
+    state.jobs = [
+      job({ check: { script: 'exit 42' }, checkNeedsReview: true }),
+    ];
+    render(<AutomationPage name="digest" />);
+    const open = vi
+      .spyOn(schedulerJobDialogStore, 'open')
+      .mockImplementation(() => {});
+    fireEvent.click(screen.getByRole('button', { name: /^Review: / }));
+    expect(open).toHaveBeenCalledWith(
+      expect.objectContaining({ job: state.jobs[0] }),
+    );
+    open.mockRestore();
   });
 
   test('a run with nothing to do is told apart from one that failed its check', () => {

@@ -132,18 +132,27 @@ If an automation uses a tool server it can no longer reach, its row and its
 page say so before the next run. The page names each server and links to the
 fix:
 
-- **Removed**: the agent or its Project still names a server this Station no
-  longer has. Edit the agent, or the Project's settings.
-- **Turned off**: turn it on in Customize → Tools.
+- **Isn't on this Station**: the agent or its Project still names a server
+  this Station no longer has. Edit the agent, or the Project's settings.
+- **Turned off**: turn it on in Customize → Tools. This includes Station's own
+  servers.
+- **Was replaced**: another server now has the same name. Runs refuse it until
+  you review it on the agent's page.
+- **Can't read its settings**: the server is saved here, but its file is
+  damaged.
 - **Couldn't connect**, **needs sign-in** or **needs setup**: Station's last
   check of the server failed.
 
-The warning goes away when the server is back. Station warns only about what
-it knows. It says nothing about a server it has never checked, or while it
-can't read the list of servers. A server can still fail between its last check
-and the run. The page also covers servers the Project adds; the row covers
-only the agent's own. An automation that runs in an existing chat uses that
-chat's agent, which this check does not read.
+The warning goes away when the server is back; an open page checks once a
+minute. Station warns only about what it knows. It says nothing about a server
+it has never checked, or while it can't read the full list of servers. A
+server can still fail between its last check and the run. The page also covers
+servers the Project adds; the row covers only the agent's own.
+
+Two kinds of automation are not checked yet, so no warning there does not mean
+their servers are fine: one that runs in an existing chat, which uses that
+chat's agent, and one that watches a pull request, whose Task has an agent of
+its own.
 
 ## Create or edit an automation
 
@@ -192,26 +201,38 @@ new=$(git log ..@{u}) || exit 1
 Check each command that can fail, as here. Without `|| exit 1`, a failed
 `git log` prints nothing and would read as nothing to do.
 
-- The script runs on Station's computer, as the account Station runs under,
-  with `/bin/sh` (`cmd.exe` on Windows, where it must fit on one line and has
-  not been tested).
+- The script runs on Station's computer with `/bin/sh`, as the account Station
+  runs under. A Station on Windows can't run check scripts: the form says so,
+  and an automation that already has one doesn't run.
 - It runs in the folder the agent works in: the Project's folder, or the
   chat's own. An automation that writes to an output file has no folder, so
   its script runs in the home folder.
 - It stops after 1 minute unless you choose another limit, up to 10 minutes.
-  Stopping it also stops the programs it started.
+  When it stops or exits, Station also stops the programs it started, and the
+  limit covers that too. A program that moves itself into a session of its own
+  is not found.
 - Station does not keep what it prints. To see why it failed, run it yourself
   in that folder. Anyone who can see the automation can see the script, so
   keep credentials out of it.
 - **Run now** runs the check too. A quiet run does not move "since the last
   successful run". It clears earlier failures of the check, but not of the
   agent.
-- When a run retries after the check found work, the check is not repeated.
+- A check that fails ends the run, even if the automation retries. Retries are
+  for an agent that could not start after the check found work, and they don't
+  repeat the check.
 
 Only the Station operator, or a device allowed to run commands, can set a
-script or move an automation that has one. An agent can't. Turning the preview
-off holds every automation with a script: none runs, and **Run now** is
-refused. Its page says so. A script can't be combined with a pull request
+script, or edit, resume or **Run now** an automation that has one. An agent
+can't, whoever it acts for. Anyone who could already pause or delete the
+automation still can. Scheduled runs go on without anyone being asked again,
+so taking a device's access away does not stop scripts it saved: review your
+automations after you do.
+
+Turning the preview off holds every automation with a script: none runs, a
+waiting retry stays waiting, even after a restart, and **Run now** is refused.
+Its page says so. An automation imported from an older Station's file with a
+script is also held, until someone allowed to run commands opens **Edit**,
+reads the script and saves it. A script can't be combined with a pull request
 watch, and a Setup Bundle leaves out automations that have one.
 
 ## Where results go

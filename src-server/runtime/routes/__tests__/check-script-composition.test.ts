@@ -10,7 +10,7 @@ const makeTempDir = trackTempDirs();
 
 function setup(noProjectChatFolder?: 'home') {
   const home = makeTempDir('station-check-home-');
-  const { checkScripts } = composeCheckScripts({
+  const checkScripts = composeCheckScripts({
     featurePreviews: {
       bind: () => ({
         select: (branches: { enabled: () => unknown }) => branches.enabled(),

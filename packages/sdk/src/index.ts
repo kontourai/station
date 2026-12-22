@@ -284,6 +284,7 @@ export type {
 } from './client/scheduler';
 export {
   runJobWithReceipt,
+  SchedulerCheckUnsupportedError,
   SchedulerResponseError,
   SchedulerRunFailedError,
   SchedulerRunIndeterminateError,
@@ -730,6 +731,7 @@ export {
   type ImportCredentialProfileSnapshotInput,
   type ImportCredentialProfileSnapshotResult,
   type InsightsFilters,
+  type IntegrationInventory,
   type IntegrationLifecycleResult,
   type IntegrationStatus,
   IntegrationStatusUnsupportedError,
@@ -1147,6 +1149,7 @@ export {
   useInstalledRegistryItemsQuery,
   useInstallSkillMutation,
   useIntegrationAccountQuery,
+  useIntegrationInventoryQuery,
   useIntegrationQuery,
   useIntegrationStatusQuery,
   useIntegrationsQuery,

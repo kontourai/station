@@ -4,12 +4,17 @@
  * runs the agent, 42 means nothing to do, and anything else is a failed run,
  * so a broken script is never mistaken for a quiet one.
  *
- * The script runs on Station's computer as Station's account. Who may set one
- * is decided at the scheduler routes (`mayRunCommandsOnHost`).
+ * The script runs on Station's computer as Station's account. Who may set or
+ * start one is decided at the scheduler routes (`mayRunCommandsOnHost`).
+ *
+ * Not on Windows: there the command runs through the Job guard, whose control
+ * channel is the pipe this would have to close, and nothing here has been
+ * run on it. {@link checkScriptsSupported} says so to the routes and the UI.
  */
 import { spawn as nodeSpawn } from 'node:child_process';
 import { statSync } from 'node:fs';
 import {
+  checkTimeLimitText,
   SCHEDULER_CHECK_EXIT,
   SCHEDULER_CHECK_LIMITS,
   type SchedulerCheckRecord,
@@ -28,32 +33,59 @@ export const CHECK_SCRIPTS_PREVIEW = {
   label: 'Check scripts',
 } as const;
 
+export function checkScriptsSupported(
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  return platform !== 'win32';
+}
+
+/** Why a job with a check script is held: it neither runs nor is dropped. */
+export type CheckScriptHold = 'unsupported' | 'preview-off' | 'needs-review';
+
+const HOLD_WORDS: Record<CheckScriptHold, string> = {
+  unsupported: 'Check scripts are not available on a Windows Station.',
+  'preview-off': `Enable ${CHECK_SCRIPTS_PREVIEW.label} in Settings → Advanced → Feature previews to run this automation.`,
+  'needs-review':
+    'This automation was imported with a check script. Review the script in Edit and save it to run this automation.',
+};
+
+export class CheckScriptHeldError extends Error {
+  constructor(readonly hold: CheckScriptHold) {
+    super(HOLD_WORDS[hold]);
+    this.name = 'CheckScriptHeldError';
+  }
+}
+
 export type CheckScriptResult = Readonly<{
   record: SchedulerCheckRecord;
   /** Why the run failed, for the run row; present only on a failure. */
   error?: string;
 }>;
 
-function shellCommand(script: string): { command: string; args: string[] } {
-  return process.platform === 'win32'
-    ? {
-        command: process.env.comspec ?? process.env.ComSpec ?? 'cmd.exe',
-        args: ['/d', '/s', '/c', `"${script}"`],
-      }
-    : { command: '/bin/sh', args: ['-c', script] };
+/** A check that never started, as a failed run records it. */
+export function checkNotStarted(error: unknown): CheckScriptResult {
+  return {
+    record: { outcome: 'failed', reason: 'could-not-start', durationSecs: 0 },
+    error: `The check script could not start: ${errorMessage(error)}`,
+  };
 }
 
 /**
- * Runs `check` in `cwd` until it exits, its time or output runs out, or
- * `signal` aborts. Stopping it ends its whole process tree. The script's
- * output is only counted, never stored: it can hold credentials, and the run
- * row is read by people who could not run the script.
+ * Runs `check` in `cwd` until it and every process it started have ended, or
+ * its time or output runs out, or `signal` aborts. The time limit covers the
+ * ending too. `held` is asked again right before the script starts. The
+ * script's output is only counted, never stored: it can hold credentials,
+ * and the run row is read by people who could not run the script.
  */
 export async function runCheckScript(
   check: SchedulerJobCheck,
   cwd: string,
-  signal?: AbortSignal,
+  options: {
+    signal?: AbortSignal;
+    held?: () => CheckScriptHold | undefined;
+  } = {},
 ): Promise<CheckScriptResult> {
+  const { signal } = options;
   const startedAt = performance.now();
   const failed = (
     reason: NonNullable<SchedulerCheckRecord['reason']>,
@@ -72,82 +104,86 @@ export async function runCheckScript(
     return failed('stopped', 'Station stopped before the check script ran.');
   // Named here, because a missing folder otherwise reads as a missing shell.
   if (!statSync(cwd, { throwIfNoEntry: false })?.isDirectory())
-    return failed(
-      'could-not-start',
-      "The check script could not start: the automation's folder does not exist.",
+    return checkNotStarted(
+      new Error("the automation's folder does not exist."),
     );
   let running: Awaited<ReturnType<typeof spawnCommandProcess>>;
   try {
+    if (!checkScriptsSupported()) throw new CheckScriptHeldError('unsupported');
     running = await spawnCommandProcess(
       {
-        ...shellCommand(check.script),
+        command: '/bin/sh',
+        args: ['-c', check.script],
         cwd,
         env: childProcessEnvironment(),
         outputCapBytes: SCHEDULER_CHECK_LIMITS.maxOutputBytes,
+        ownDescendants: true,
       },
-      (command, args, options) => {
+      (command, args, spawnOptions) => {
+        const hold = options.held?.();
+        if (hold) throw new CheckScriptHeldError(hold);
         const child = nodeSpawn(command, [...args], {
-          ...options,
+          ...spawnOptions,
           windowsHide: true,
         });
         // Nobody answers a prompt: a script that reads gets end of file.
         child.stdin?.on('error', () => {});
         child.stdin?.end();
         // If Station dies first, the next start ends what the script left.
-        if (options.detached)
-          registerDetachedOwnedChild(child, 'scheduled check script');
+        registerDetachedOwnedChild(child, 'scheduled check script');
         return child;
       },
     );
   } catch (error) {
-    return failed(
-      'could-not-start',
-      `The check script could not start: ${errorMessage(error)}`,
-    );
+    return checkNotStarted(error);
   }
-  const timeoutSecs =
-    check.timeoutSecs ?? SCHEDULER_CHECK_LIMITS.defaultTimeoutSecs;
-  const stopped: { reason?: 'timeout' | 'stopped'; survived?: true } = {};
-  let ended!: () => void;
-  const stopFinished = new Promise<void>((resolve) => {
-    ended = resolve;
+  type Exit = Parameters<Parameters<typeof running.onExit>[0]>[0];
+  const state: { stopped?: 'timeout' | 'stopped'; exit?: Exit } = {};
+  let ending!: () => void;
+  const ended = new Promise<void>((resolve) => {
+    ending = resolve;
+  });
+  running.onExit((event) => {
+    state.exit = event;
+    ending();
   });
   const stop = (reason: 'timeout' | 'stopped') => {
-    if (stopped.reason) return;
-    stopped.reason = reason;
-    void running
-      .terminate()
-      .catch(() => {
-        stopped.survived = true;
-      })
-      .finally(ended);
+    state.stopped ??= reason;
+    ending();
   };
   const onAbort = () => stop('stopped');
-  const timer = setTimeout(() => stop('timeout'), timeoutSecs * 1000);
+  const timer = setTimeout(
+    () => stop('timeout'),
+    (check.timeoutSecs ?? SCHEDULER_CHECK_LIMITS.defaultTimeoutSecs) * 1000,
+  );
   signal?.addEventListener('abort', onAbort, { once: true });
   if (signal?.aborted) onAbort();
   try {
-    // A process that refuses to die never reports an exit; the stop's own
-    // deadline then decides the run.
-    const exit = await Promise.race([
-      new Promise<Parameters<Parameters<typeof running.onExit>[0]>[0]>(
-        (resolve) => running.onExit(resolve),
-      ),
-      stopFinished.then(() => undefined),
-    ]);
-    if (stopped.reason) {
-      await stopFinished;
-      const tail = stopped.survived ? ' Part of it may still be running.' : '';
-      return stopped.reason === 'timeout'
-        ? failed(
-            'timeout',
-            `The check script was stopped after ${timeoutSecs} seconds.${tail}`,
-          )
-        : failed(
-            'stopped',
-            `Station stopped while the check script was running.${tail}`,
-          );
-    }
+    // Its own exit starts the ending of whatever it left running, and a stop
+    // starts it early. Either way `terminate` answers for all of it, within
+    // its own deadline, so a process that refuses to die cannot hold the run.
+    await ended;
+    const survived = await running.terminate().then(
+      () => false,
+      () => true,
+    );
+    const left = survived ? ' A process it started may still be running.' : '';
+    const { exit } = state;
+    if (state.stopped === 'timeout')
+      return failed(
+        'timeout',
+        `The check script was stopped after ${checkTimeLimitText(check.timeoutSecs)}.${left}`,
+      );
+    if (state.stopped)
+      return failed(
+        'stopped',
+        `Station stopped while the check script was running.${left}`,
+      );
+    if (survived)
+      return failed(
+        'timeout',
+        `The check script ended, but a process it started did not stop.`,
+      );
     if (exit?.outputCapped)
       return failed(
         'output-limit',

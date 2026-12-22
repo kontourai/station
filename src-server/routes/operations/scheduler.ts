@@ -30,7 +30,10 @@ import {
   SchedulerRequestKeyExpiredError,
   SchedulerRequestKeyReusedError,
 } from '../../services/scheduling/builtin-scheduler.js';
-import { CHECK_SCRIPTS_PREVIEW } from '../../services/scheduling/check-script.js';
+import {
+  CHECK_SCRIPTS_PREVIEW,
+  CheckScriptHeldError,
+} from '../../services/scheduling/check-script.js';
 import { SchedulerStorageUnavailableError } from '../../services/scheduling/scheduler-ledger.js';
 import {
   SchedulerPausedCreateUnsupportedError,
@@ -298,10 +301,11 @@ export function createSchedulerRoutes(
     projectJobsPreview?: {
       select<T>(branches: { enabled: () => T; disabled: () => T }): T;
     };
-    /** #6862: the `scheduled-check-scripts` preview. Absent: off. */
-    checkScriptsPreview?: {
-      select<T>(branches: { enabled: () => T; disabled: () => T }): T;
-    };
+    /**
+     * #6862: whether this computer can run check scripts, and whether their
+     * preview is on. Absent: off.
+     */
+    checkScripts?: Readonly<{ supported: boolean; enabled(): boolean }>;
     /** Absent: every action on a job with a stored target is refused. */
     admitAutomationJob?: AutomationJobAdmission;
     mayReadAutomationJob?: (c: Context, job: SchedulerJob) => boolean;
@@ -362,45 +366,38 @@ export function createSchedulerRoutes(
       : undefined;
   /**
    * #6862: a check script is a command Station runs on its own computer, so
-   * setting one takes the authority to run commands there as well as the
-   * authority to create the job. An agent never has it: a script would run
-   * outside its engine's confinement and approvals.
+   * setting one, and anything that starts or changes a job that has one,
+   * takes the authority to run commands there as well as the job's own. An
+   * agent never has it: a script runs outside its engine's confinement and
+   * approvals.
    */
-  const refuseCheckScript = (c: Context) => {
-    if (
-      !mayRunCommandsOnHost(
-        c.req.raw,
-        grantedPairingScope(c as Parameters<typeof grantedPairingScope>[0]),
-      )
+  const refuseCommandAuthority = (c: Context) =>
+    mayRunCommandsOnHost(
+      c.req.raw,
+      grantedPairingScope(c as Parameters<typeof grantedPairingScope>[0]),
     )
-      return c.json(
-        {
-          success: false,
-          code: COMMAND_NOT_GRANTED_CODE,
-          error:
-            "Only this Station's operator, or a device allowed to run commands, can set a check script or change where one runs. Nothing was saved.",
-          persisted: false,
-        },
-        403,
-      );
-    if (
-      options.checkScriptsPreview?.select({
-        enabled: () => true,
-        disabled: () => false,
-      })
-    )
-      return undefined;
-    return c.json(
-      {
-        ...new FeaturePreviewDisabledError(
-          CHECK_SCRIPTS_PREVIEW.id,
-          CHECK_SCRIPTS_PREVIEW.label,
-        ).refusal,
-        persisted: false,
-      },
-      404,
-    );
-  };
+      ? undefined
+      : c.json(
+          {
+            success: false,
+            code: COMMAND_NOT_GRANTED_CODE,
+            error:
+              "Only this Station's operator, or a device allowed to run commands, can set a check script or change or start an automation that has one. Nothing was changed.",
+            persisted: false,
+          },
+          403,
+        );
+  /** The refusal for a job that already has one, whatever the body says. */
+  const refuseStoredCheck = (c: Context, job: SchedulerJob) =>
+    job.check ? refuseCommandAuthority(c) : undefined;
+  /** The refusal for setting one: authority, then whether it can be offered. */
+  const refuseNewCheck = (c: Context) =>
+    refuseCommandAuthority(c) ??
+    (options.checkScripts && !options.checkScripts.supported
+      ? checkScriptHeld(c, new CheckScriptHeldError('unsupported'))
+      : options.checkScripts?.enabled()
+        ? undefined
+        : checkScriptHeld(c, new CheckScriptHeldError('preview-off')));
   const findJobByName = async (name: string) =>
     (await schedulerService.listJobs()).find((job) => job.name === name);
 
@@ -607,18 +604,20 @@ export function createSchedulerRoutes(
               run.status !== 'running' &&
               canReadRunSummary(c, job, run),
           );
-          const successes = visible.filter(
-            (run) => run.status === 'completed',
+          const quiet = visible.filter(
+            (run) => run.metadata?.skipped === 'nothing-to-do',
           ).length;
+          const total = visible.length - quiet;
+          const successes =
+            visible.filter((run) => run.status === 'completed').length - quiet;
           return [
             {
               name: stat.name,
-              total: visible.length,
+              total,
               successes,
-              failures: visible.length - successes,
-              success_rate: visible.length
-                ? Math.round((successes / visible.length) * 100)
-                : 0,
+              failures: total - successes,
+              success_rate: total ? Math.round((successes / total) * 100) : 0,
+              ...(quiet ? { nothing_to_do: quiet } : {}),
             },
           ];
         });
@@ -779,7 +778,7 @@ export function createSchedulerRoutes(
           );
         const held = heldStart(c, body.target);
         if (held) return held;
-        const checkRefused = body.check ? refuseCheckScript(c) : undefined;
+        const checkRefused = body.check ? refuseNewCheck(c) : undefined;
         if (checkRefused) return checkRefused;
         const approval =
           proposalId === undefined
@@ -930,13 +929,12 @@ export function createSchedulerRoutes(
           : (opts.target as SchedulerAutomationTarget | null),
       );
       if (held) return held;
-      // Moving the job moves the folder its approved script runs in.
-      const movesCheck =
-        Boolean(job.check) &&
-        opts.check === undefined &&
-        opts.target !== undefined;
+      // Turning it off starts nothing, so it stays as open as Pause.
+      const onlyDisables =
+        opts.enabled === false && Object.keys(opts).length === 1;
       const checkRefused =
-        opts.check || movesCheck ? refuseCheckScript(c) : undefined;
+        (onlyDisables ? undefined : refuseStoredCheck(c, job)) ??
+        (opts.check ? refuseNewCheck(c) : undefined);
       if (checkRefused) return checkRefused;
       const admitted = admitTarget(
         c,
@@ -967,7 +965,7 @@ export function createSchedulerRoutes(
         requiresProjectExecute: true,
       });
       if (job instanceof Response) return job;
-      const held = heldStart(c, job.target);
+      const held = heldStart(c, job.target) ?? refuseStoredCheck(c, job);
       if (held) return held;
       observeSchedulerManagement('run_job');
       // An optional request key: the same key again is the same run. Only the
@@ -1044,6 +1042,8 @@ export function createSchedulerRoutes(
           : 422,
       );
     } catch (error: unknown) {
+      if (error instanceof CheckScriptHeldError)
+        return checkScriptHeld(c, error);
       logger.error('Failed to run job', { error });
       return c.json(
         {
@@ -1108,7 +1108,7 @@ export function createSchedulerRoutes(
         requiresProjectExecute: true,
       });
       if (job instanceof Response) return job;
-      const held = heldStart(c, job.target);
+      const held = heldStart(c, job.target) ?? refuseStoredCheck(c, job);
       if (held) return held;
       observeSchedulerManagement('enable_job');
       await schedulerService.enableJob(name, job);
@@ -1157,6 +1157,33 @@ export function createSchedulerRoutes(
   });
 
   return app;
+}
+
+/** Why a job with a check script did not start, before anything was stored. */
+function checkScriptHeld(c: Context, { hold, message }: CheckScriptHeldError) {
+  if (hold === 'preview-off')
+    return c.json(
+      {
+        ...new FeaturePreviewDisabledError(
+          CHECK_SCRIPTS_PREVIEW.id,
+          CHECK_SCRIPTS_PREVIEW.label,
+        ).refusal,
+        persisted: false,
+      },
+      404,
+    );
+  return c.json(
+    {
+      success: false,
+      code:
+        hold === 'unsupported'
+          ? 'check_scripts_unsupported'
+          : 'check_script_review_required',
+      error: message,
+      persisted: false,
+    },
+    409,
+  );
 }
 
 function schedulerErrorStatus(error: unknown): 400 | 404 | 409 | 500 | 503 {

@@ -219,3 +219,25 @@ describe('scheduler toasts name the automation by its display name', () => {
     unmount();
   });
 });
+
+test('a check that found nothing to do is not announced as a finished agent run', () => {
+  showToast.mockClear();
+  renderHook(() => useSchedulerEvents(true), { wrapper: queryWrapper });
+  const send = (event: Record<string, unknown>) =>
+    act(() =>
+      schedulerStream.onMessage?.({
+        data: JSON.stringify({
+          event: 'job.completed',
+          job: 'digest',
+          provider: 'built-in',
+          id: 'run-1',
+          success: true,
+          ...event,
+        }),
+      }),
+    );
+  send({ skipped: 'nothing-to-do' });
+  expect(showToast).not.toHaveBeenCalled();
+  send({});
+  expect(showToast).toHaveBeenCalledTimes(1);
+});

@@ -130,6 +130,8 @@ export function projectSchedulerLogToRun(
     retryEligible:
       log.state === 'failed' &&
       !log.success &&
+      // A failed check script ends its occurrence.
+      log.check?.outcome !== 'failed' &&
       (log.attempt ?? 1) < (log.maxAttempts ?? log.attempt ?? 1),
     attempt: log.attempt ?? 1,
     maxAttempts: log.maxAttempts,

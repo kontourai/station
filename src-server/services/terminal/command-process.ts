@@ -108,6 +108,8 @@ class CommandProcess implements IPtyProcess {
   private paused = false;
   private outputIncomplete = false;
   private pending: string[] = [];
+  /** See `ownDescendants`: the exit waits for what the command started. */
+  private readonly ownsDescendants: boolean;
 
   constructor(
     private readonly child: CommandChild,
@@ -118,11 +120,16 @@ class CommandProcess implements IPtyProcess {
       list: listWindowsProcesses,
       kill: killWindowsProcesses,
     },
+    ownsDescendants = false,
   ) {
+    this.ownsDescendants = ownsDescendants;
     child.once('exit', () => {
       this.leaderExited = true;
       this.leaderExitedUs = windowsNowUs();
       if (this.paused) this.outputIncomplete = true;
+      // Now, while the group id is still the command's: a process it left
+      // running reserves the id, and an empty group ends this at once.
+      if (this.ownsDescendants) void this.terminate().catch(() => undefined);
     });
     child.stdout?.setEncoding('utf8');
     child.stderr?.setEncoding('utf8');
@@ -486,6 +493,12 @@ export async function spawnCommandProcess(
     cwd: string;
     env: NodeJS.ProcessEnv;
     outputCapBytes?: number;
+    /**
+     * The command owns every process it starts: when it exits, the rest are
+     * ended. `terminate()` then resolves once none is left, or rejects. Off
+     * by default, since a terminal command may leave a server running.
+     */
+    ownDescendants?: boolean;
     /** Test seam: the Windows process table and per-pid kill. */
     windowsCensus?: WindowsCommandCensus;
     /**
@@ -529,6 +542,7 @@ export async function spawnCommandProcess(
         outputCapBytes,
         spawnedUs,
         input.windowsCensus,
+        input.ownDescendants,
       );
     } catch (error) {
       if (error instanceof GuardSpawnError)
@@ -574,6 +588,7 @@ export async function spawnCommandProcess(
           outputCapBytes,
           spawnedUs,
           input.windowsCensus,
+          input.ownDescendants,
         ),
       ),
     );

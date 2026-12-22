@@ -38,10 +38,25 @@ export function checkFromValue(
 export function CheckScriptField({
   value,
   onChange,
+  supported,
+  needsReview,
 }: {
   value: CheckScriptValue;
   onChange: (value: CheckScriptValue) => void;
+  /** Whether this Station's computer can run one. */
+  supported: boolean;
+  /** Imported, and held until someone allowed to run commands saves it. */
+  needsReview: boolean;
 }) {
+  if (!supported && !value.script.trim())
+    return (
+      <div className="schedule__field">
+        <span className="schedule__field-label">Check first (optional)</span>
+        <span className="schedule__field-hint">
+          Check scripts aren’t available on a Windows Station.
+        </span>
+      </div>
+    );
   const options = TIMEOUTS.some(([secs]) => secs === value.timeoutSecs)
     ? TIMEOUTS
     : [
@@ -71,6 +86,16 @@ export function CheckScriptField({
         agent, {SCHEDULER_CHECK_EXIT.nothingToDo} means nothing to do, and
         anything else fails the run.
       </span>
+      {needsReview && (
+        <span className="schedule__field-hint">
+          This script was imported. Read it before you save: saving lets it run.
+        </span>
+      )}
+      {!supported && (
+        <span className="schedule__field-hint">
+          A Windows Station can’t run it. Clear it to run the agent every time.
+        </span>
+      )}
       {value.script.trim() && (
         <Select
           aria-label="Stop the check after"

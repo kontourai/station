@@ -1960,6 +1960,10 @@ describe('Run in: external engines only where the host runs chat automations', (
 
 describe('check script', () => {
   const field = () => screen.queryByLabelText('Check first (optional)');
+  const provider = (...capabilities: string[]) => [
+    { id: 'built-in', displayName: 'Built-in', capabilities },
+  ];
+  const runs = provider('check-scripts');
   const saved = {
     name: 'digest',
     provider: 'built-in',
@@ -1988,12 +1992,12 @@ describe('check script', () => {
   ])('capability %s with preview %s offers none', (capability, preview) => {
     hostCapability.checkScripts = capability;
     hostCapability.checkPreview = preview;
-    render(<JobFormModal onClose={vi.fn()} />);
+    render(<JobFormModal providers={runs} onClose={vi.fn()} />);
     expect(field()).toBeNull();
   });
 
   test('a new automation sends the script and its time limit', () => {
-    render(<JobFormModal onClose={vi.fn()} />);
+    render(<JobFormModal providers={runs} onClose={vi.fn()} />);
     expect(screen.queryByLabelText('Stop the check after')).toBeNull();
     fireEvent.change(screen.getByLabelText('What should it do?'), {
       target: { value: 'Summarize the repo' },
@@ -2010,7 +2014,7 @@ describe('check script', () => {
 
   test('an edit leaves an untouched script alone, and clearing it removes it even with the preview off', () => {
     hostCapability.checkPreview = false;
-    render(<JobFormModal job={saved} onClose={vi.fn()} />);
+    render(<JobFormModal job={saved} providers={runs} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(editMutate.mock.calls[0]![0]).not.toHaveProperty('check');
     fireEvent.change(field()!, { target: { value: ' ' } });
@@ -2026,5 +2030,28 @@ describe('check script', () => {
       />,
     );
     expect(field()).toHaveProperty('value', 'exit 42');
+  });
+
+  test('a Station that cannot run one says so instead of offering it', () => {
+    render(<JobFormModal providers={provider()} onClose={vi.fn()} />);
+    expect(field()).toBeNull();
+    expect(
+      screen.getByText('Check scripts aren’t available on a Windows Station.'),
+    ).toBeTruthy();
+  });
+
+  test('saving an imported script unchanged is its review', () => {
+    render(
+      <JobFormModal
+        job={{ ...saved, checkNeedsReview: true }}
+        providers={runs}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/This script was imported/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(editMutate.mock.calls[0]![0]).toMatchObject({
+      check: { script: 'exit 42' },
+    });
   });
 });

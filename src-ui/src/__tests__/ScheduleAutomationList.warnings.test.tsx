@@ -10,13 +10,28 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 const reads = vi.hoisted(() => ({
   servers: [] as Array<Record<string, unknown>>,
+  refetchInterval: undefined as number | undefined,
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  useIntegrationsQuery: () => ({ data: reads.servers, isError: false }),
+  useIntegrationInventoryQuery: (config: { refetchInterval?: number }) => {
+    reads.refetchInterval = config.refetchInterval;
+    return {
+      data: {
+        servers: reads.servers,
+        gaps: { unreadable: [], complete: true },
+      },
+      isError: false,
+    };
+  },
   useFeaturePreviewsQuery: () => ({
     data: [{ id: 'scheduled-check-scripts', enabled: false }],
     isError: false,
+  }),
+}));
+vi.mock('../hooks/useScheduler', () => ({
+  useSchedulerProviders: () => ({
+    data: [{ id: 'built-in', capabilities: ['check-scripts'] }],
   }),
 }));
 vi.mock('../contexts/NavigationContext', () => ({
@@ -75,7 +90,7 @@ test('names the one problem, counts several, and clears when the server is back'
     { ...base, name: 'checked', check: { script: 'exit 42' } },
   ];
   const view = render(list(jobs));
-  expect(row('plain').getByText(/linear was removed/)).toBeTruthy();
+  expect(row('plain').getByText(/linear isn't on this Station/)).toBeTruthy();
   expect(
     row('checked').getByText(/2 things to fix before it runs/),
   ).toBeTruthy();
@@ -96,5 +111,11 @@ test('a finished one-time automation has no next run to warn about', () => {
       },
     ]),
   );
-  expect(row('once').queryByText(/removed/)).toBeNull();
+  expect(row('once').queryByText(/isn't on this Station/)).toBeNull();
+});
+
+test('a change made elsewhere reaches a page left open within a minute', () => {
+  render(list([{ ...base, name: 'plain' }]));
+  expect(reads.refetchInterval).toBeLessThanOrEqual(60_000);
+  expect(reads.refetchInterval).toBeGreaterThan(0);
 });

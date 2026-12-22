@@ -1274,7 +1274,8 @@ display name suggests, up to `SCHEDULER_JOB_SLUG_ATTEMPTS`, and
 `SCHEDULER_JOB_NAME_TAKEN` is the refusal code for a taken slug.
 `SchedulerJobCheck` is a job's check script; `SCHEDULER_CHECK_EXIT` and
 `SCHEDULER_CHECK_LIMITS` publish its exit codes and bounds, and
-`SchedulerCheckRecord` is what a run records of it.
+`SchedulerCheckRecord` is what a run records of it. `isSchedulerJobCheck` is
+the one validator for a stored or received check.
 `AddJobOpts.enabled` defaults to true. Creating with `enabled: false` requires
 the provider's `create-paused` capability. `SchedulerCreateResponse` is the
 create answer, with the stored slug as

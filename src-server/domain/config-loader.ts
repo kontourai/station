@@ -89,6 +89,7 @@ import {
   deleteIntegrationConfig,
   deleteSkillPackageAt,
   ensureIntegrationInstanceId,
+  type IntegrationListingGaps,
   integrationConfigExists,
   listIntegrationMetadata,
   listSkillConfigs,
@@ -246,6 +247,8 @@ export interface IntegrationDefinitionSource {
     composition?: PluginActivationComposition,
   ): ToolDef | undefined;
   listIntegrations(composition?: PluginActivationComposition): ToolMetadata[];
+  /** Whether the last look at this source skipped a package it could not load. */
+  integrationsIncomplete?(): boolean;
 }
 
 export interface LoadedIntegrationDefinition {
@@ -976,7 +979,8 @@ export class ConfigLoader {
           return (id: string) =>
             owner.loadIntegrationWithOwnership(id, composition);
         if (property === 'listIntegrations')
-          return () => owner.listIntegrations(composition);
+          return (_composition: unknown, gaps?: IntegrationListingGaps) =>
+            owner.listIntegrations(composition, gaps);
         const value = Reflect.get(owner, property, owner);
         return typeof value === 'function' ? value.bind(owner) : value;
       },
@@ -1325,9 +1329,21 @@ export class ConfigLoader {
    */
   async listIntegrations(
     composition?: PluginActivationComposition,
+    gaps?: IntegrationListingGaps,
   ): Promise<ToolMetadata[]> {
     await this.ensureHomeSchema();
-    const metadata = await listIntegrationMetadata(this.projectHomeDir, logger);
+    const metadata = await listIntegrationMetadata(
+      this.projectHomeDir,
+      logger,
+      gaps,
+    );
+    if (
+      gaps &&
+      this.integrationSources.some((source) =>
+        source.integrationsIncomplete?.(),
+      )
+    )
+      gaps.complete = false;
     // archive#3063: the persisted built-in files no longer carry
     // command/env, so derive the listing's identity-dependent projections
     // (`source`, `requiresEnvSecrets`) from the runtime overlay — the same

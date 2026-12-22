@@ -11,7 +11,12 @@ export type SchedulerCapability =
    * answered with the first one, so a client may safely resend it after a
    * timeout. A Station without it ignores the key.
    */
-  | 'request-key-replay';
+  | 'request-key-replay'
+  /**
+   * This Station's computer can run a job's check script
+   * (`SchedulerJobCheck`). A Station on Windows does not list it.
+   */
+  | 'check-scripts';
 
 /**
  * The built-in scheduler's self-imposed automatic-execution ceiling. Published
@@ -392,6 +397,32 @@ export const SCHEDULER_CHECK_LIMITS = {
   maxOutputBytes: 64 * 1024,
 } as const;
 
+/** Whether a stored or received value is a check script within its limits. */
+export function isSchedulerJobCheck(
+  value: unknown,
+): value is SchedulerJobCheck {
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    return false;
+  const { script, timeoutSecs, ...rest } = value as Record<string, unknown>;
+  return (
+    Object.keys(rest).length === 0 &&
+    typeof script === 'string' &&
+    script.trim().length > 0 &&
+    script.length <= SCHEDULER_CHECK_LIMITS.scriptMaxChars &&
+    !script.includes('\0') &&
+    (timeoutSecs === undefined ||
+      (Number.isInteger(timeoutSecs) &&
+        (timeoutSecs as number) >= 1 &&
+        (timeoutSecs as number) <= SCHEDULER_CHECK_LIMITS.maxTimeoutSecs))
+  );
+}
+
+/** "1 second", "60 seconds": a check's time limit in words. */
+export function checkTimeLimitText(timeoutSecs?: number): string {
+  const secs = timeoutSecs ?? SCHEDULER_CHECK_LIMITS.defaultTimeoutSecs;
+  return `${secs} second${secs === 1 ? '' : 's'}`;
+}
+
 /** What a job's check script decided for one run. */
 export type SchedulerCheckRecord = Readonly<{
   outcome: 'work' | 'nothing-to-do' | 'failed';
@@ -484,6 +515,12 @@ export interface SchedulerJob {
   weekOccurrences?: { times: string[]; truncated: boolean };
   /** See {@link SchedulerJobCheck}. */
   check?: SchedulerJobCheck;
+  /**
+   * The check came from an earlier Station's file, not from a person allowed
+   * to run commands here. The job is held until one saves its check again.
+   * Read-only.
+   */
+  checkNeedsReview?: true;
   /** Read-only server-issued identity for an exact unattended-tool grant. */
   unattendedPrincipal?: { kind: 'scheduled-job'; jobId: string };
   /** Optional deterministic external observation run before an agent turn. */
@@ -604,7 +641,10 @@ export interface SchedulerProviderStats {
     total: number;
     successes: number;
     failures: number;
+    /** Over the runs that were meant to start an agent. */
     success_rate: number;
+    /** Checks that found nothing to do; in none of the counts above. */
+    nothing_to_do?: number;
   }[];
 }
 
@@ -715,6 +755,8 @@ export interface SchedulerEvent {
   provider?: string;
   id?: string;
   success?: boolean;
+  /** On `job.completed`: the check found nothing to do; no agent ran. */
+  skipped?: 'nothing-to-do';
   duration_secs?: number;
   artifact?: string | null;
   error?: string;

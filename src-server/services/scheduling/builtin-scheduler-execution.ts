@@ -49,6 +49,8 @@ export interface SchedulerExecutionDeps {
    * crash during it is recorded, never repeated) and before any agent.
    */
   runCheck?: () => Promise<CheckScriptResult>;
+  /** Asked again after the check, right before the agent: why not to start. */
+  heldBeforeAgent?: () => string | undefined;
   /** Record the conversation a dedicated target's first run started. */
   onConversationStarted?: (conversationId: string) => void;
   /** The run's turn is in the conversation's hands; release its permit. */
@@ -89,6 +91,8 @@ export interface SchedulerExecutionResult {
     | 'not-invoked'
     | 'retrying'
     | 'deferred'
+    /** Its check script may not run now; nothing was recorded. */
+    | 'held'
     | 'refused';
   success: boolean;
   /** The check script found nothing to do, so no agent ran. */
@@ -154,6 +158,7 @@ export async function executeSchedulerJobAttempt({
   conversationRuns,
   lastSuccessAt,
   runCheck,
+  heldBeforeAgent,
   onConversationStarted,
   onHandedOff,
   notificationService,
@@ -216,6 +221,7 @@ export async function executeSchedulerJobAttempt({
           provider: 'built-in',
           id,
           success: true,
+          skipped: 'nothing-to-do',
           duration_secs: check?.durationSecs,
         }),
       );
@@ -228,6 +234,10 @@ export async function executeSchedulerJobAttempt({
         durationSecs: check.durationSecs,
       };
     }
+    // Terminal, whatever retries are left: a second check that finds nothing
+    // would record this occurrence as quiet and hide the failure.
+    if (checked?.error)
+      throw new SchedulerTurnFailedError(`${checked.error} No agent ran.`);
     // `default` is a legacy scheduler spelling; the runtime Adapter accepts
     // only the public Station identity and maps it to its private default key.
     const agent = job.agent && job.agent !== 'default' ? job.agent : 'station';
@@ -252,7 +262,7 @@ export async function executeSchedulerJobAttempt({
     }, timeoutMs);
     let turn: ScheduledTurnOutcome;
     try {
-      const notStarted = refusal ?? checked?.error;
+      const notStarted = refusal ?? heldBeforeAgent?.();
       const invocation: Promise<ScheduledTurnOutcome> = notStarted
         ? Promise.resolve({ kind: 'definitely-not-invoked', error: notStarted })
         : job.target
@@ -306,10 +316,7 @@ export async function executeSchedulerJobAttempt({
       // the part a reader of the run row cannot otherwise recover — this run
       // failed without the engine ever being asked, which is a different fact
       // from an engine that ran and errored.
-      // A failed check script says so itself, in words for its author.
-      const notInvokedError = checked?.error
-        ? `${checked.error} No agent ran.`
-        : `Engine never invoked: ${turn.error}`;
+      const notInvokedError = `Engine never invoked: ${turn.error}`;
       const notInvoked: Parameters<
         SchedulerDispatchReceipt['recordNotInvoked']
       >[0] = {

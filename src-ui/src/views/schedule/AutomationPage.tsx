@@ -7,7 +7,9 @@ import { jobLabel } from '../../components/scheduler/jobName';
 import { useLinkArrival } from '../../components/scheduler/useDeepLinkRunFocus';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useAgents } from '../../contexts/AgentsContext';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { schedulerJobDialogStore } from '../../contexts/scheduler-job-dialog-store';
 import { useSchedulerEvents, useSchedulerJobs } from '../../hooks/useScheduler';
 import { AutomationActionBar, AutomationDialogs } from './AutomationActions';
 import {
@@ -122,6 +124,7 @@ function AutomationDetail({
     Boolean(job.pausedItself) || agent?.available === false,
   );
   const condition = engineCondition(agent, signedOut);
+  const authority = useHostRequestAuthorityScope();
   const warningsFor = useAutomationWarnings();
   const projectServers = useAutomationProjectServers(job);
   const warnings = finished ? [] : warningsFor(job, agents, projectServers);
@@ -177,7 +180,14 @@ function AutomationDetail({
       {job.pausedItself && (
         <PausedNotice paused={job.pausedItself} condition={condition} />
       )}
-      {warnings.length > 0 && <WarningsNotice warnings={warnings} />}
+      {warnings.length > 0 && (
+        <WarningsNotice
+          warnings={warnings}
+          onEdit={() => {
+            if (authority) schedulerJobDialogStore.open({ authority, job });
+          }}
+        />
+      )}
       <div className="automation-page__grid">
         <div className="automation-page__main">
           <AutomationWhen

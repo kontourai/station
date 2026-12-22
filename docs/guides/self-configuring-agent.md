@@ -1281,9 +1281,11 @@ for a fixed interval, or `at` for one future instant:
 }
 ```
 
-An agent cannot give a job a [check script](../user/automations.md#check-before-running)
-or change one: that is a command on the host outside the agent's approvals, so
-the route refuses it with `command-not-granted`. The tools have no field for it.
+An agent cannot give a job a [check script](../user/automations.md#check-before-running),
+or run, enable or update a job that has one: that is a command on the host
+outside the agent's approvals, so the route refuses it with
+`command-not-granted`. `disable_job` and `delete_job` still work. The tools
+have no field for a check.
 
 A proposed job targets the proposing conversation, where each scheduled run
 is a new framed turn using the stored prompt. A job without a conversation

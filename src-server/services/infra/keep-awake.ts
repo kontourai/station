@@ -10,6 +10,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import type { AppConfig } from '@kontourai/station-contracts/config';
+import { childProcessEnvironment } from '../../utils/child-process-environment.js';
 import type { Logger } from '../../utils/logger.js';
 
 const CAFFEINATE = '/usr/bin/caffeinate';
@@ -94,7 +95,12 @@ export class KeepAwake {
       const child = (
         this.deps.start ??
         ((argv) =>
-          spawn(CAFFEINATE, argv, { stdio: 'ignore', windowsHide: true }))
+          spawn(CAFFEINATE, argv, {
+            stdio: 'ignore',
+            windowsHide: true,
+            // Never the server's own credentials.
+            env: childProcessEnvironment(),
+          }))
       )(args);
       const held = { key, child };
       this.held = held;

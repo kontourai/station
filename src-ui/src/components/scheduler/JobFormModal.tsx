@@ -13,6 +13,7 @@ import {
   type SchedulerSchedule,
 } from '@kontourai/station-contracts/scheduler';
 import {
+  SchedulerCheckUnsupportedError,
   StationHttpError,
   useScheduledCheckScriptsCapability,
   useScheduledConversationTargetCapability,
@@ -231,6 +232,8 @@ export function JobFormModal({
     // shared validation answer (fixed by editing the field it names). A bare
     // status is not one: a proxy answers 409 and 404 too.
     refusal: (error) => {
+      if (error instanceof SchedulerCheckUnsupportedError)
+        return { said: error.message, retryable: false };
       if (!(error instanceof StationHttpError)) return undefined;
       if (
         error.persisted === false &&
@@ -253,7 +256,8 @@ export function JobFormModal({
       if (
         error.persisted === false &&
         (error.code === 'command-not-granted' ||
-          error.code === 'feature_preview_disabled')
+          error.code === 'feature_preview_disabled' ||
+          error.code === 'check_scripts_unsupported')
       )
         return { said: error.message, retryable: false };
       // The shared validation answer, marked as made before storing. A 400
@@ -360,14 +364,18 @@ export function JobFormModal({
     checkScriptValue(job?.check ?? init.check),
   );
   const check = checkFromValue(checkValue);
-  const checkSupported = useScheduledCheckScriptsCapability().data === true;
+  const checkAdvertised = useScheduledCheckScriptsCapability().data === true;
+  // Undefined until the provider list answers: then nothing is claimed.
+  const checkRuns = providers
+    .find((provider) => provider.id === 'built-in')
+    ?.capabilities?.includes('check-scripts');
   const checkPreview = useSurfaceVisibilityFlags().has(
     'scheduled-check-scripts',
   );
   // One already set stays visible, so it can be read and removed.
   const offersCheck =
     Boolean(job?.check ?? init.check) ||
-    (checkSupported &&
+    (checkAdvertised &&
       checkPreview &&
       selectedProvider === 'built-in' &&
       !job?.monitor);
@@ -506,8 +514,10 @@ export function JobFormModal({
       if (JSON.stringify(target ?? null) !== JSON.stringify(targetOf(job)))
         opts.target = target ?? null;
       if (
+        // Saving is the review an imported script waits for.
+        job.checkNeedsReview ||
         JSON.stringify(check) !==
-        JSON.stringify(checkFromValue(checkScriptValue(job.check)))
+          JSON.stringify(checkFromValue(checkScriptValue(job.check)))
       )
         opts.check = check ?? null;
       if (editIdentity && !editIdentity.scope.isCurrent()) return;
@@ -866,7 +876,12 @@ export function JobFormModal({
           )}
         </section>
         {offersCheck && (
-          <CheckScriptField value={checkValue} onChange={setCheckValue} />
+          <CheckScriptField
+            value={checkValue}
+            onChange={setCheckValue}
+            supported={checkRuns !== false}
+            needsReview={job?.checkNeedsReview === true}
+          />
         )}
         {alsoSet.length > 0 && (
           <section

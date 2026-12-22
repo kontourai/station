@@ -2,21 +2,38 @@
  * #6862: a check script is a command on Station's computer, so the routes
  * ask for the authority to run commands there on top of the job's own.
  */
+import { join } from 'node:path';
 import { PAIRING_SCOPE_CODING_EXEC } from '@kontourai/station-contracts/environment-security';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { setGrantedPairingScope } from '../../../security/pairing-route-scopes.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import { CheckScriptHeldError } from '../../../services/scheduling/check-script.js';
+import { createSchedulerLedger } from '../../../services/scheduling/scheduler-ledger.js';
+import { SchedulerService } from '../../../services/scheduling/scheduler-service.js';
 import { createSchedulerRoutes } from '../scheduler.js';
+
+const makeTempDir = trackTempDirs();
 
 type Caller = 'operator' | 'device' | 'device-with-exec' | 'agent';
 
-function setup(caller: Caller, preview = true, stored = {}) {
+function setup(
+  caller: Caller,
+  { preview = true, supported = true, stored = {} } = {},
+) {
   const createJob = vi.fn(async (_opts: unknown) => ({
     output: 'created',
     name: 'digest',
   }));
   const editJob = vi.fn(async (..._args: unknown[]) => 'updated');
+  const runJob = vi.fn(async (..._args: unknown[]) => ({
+    outcome: 'completed',
+    message: 'done',
+  }));
+  const enableJob = vi.fn(async (..._args: unknown[]) => undefined);
+  const disableJob = vi.fn(async (..._args: unknown[]) => undefined);
+  const removeJob = vi.fn(async (..._args: unknown[]) => undefined);
   const app = new Hono();
   app.use('*', async (c, next) => {
     setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
@@ -42,16 +59,17 @@ function setup(caller: Caller, preview = true, stored = {}) {
       {
         createJob,
         editJob,
+        runJob,
+        enableJob,
+        disableJob,
+        removeJob,
         listJobs: async () => [
           { name: 'digest', provider: 'built-in', prompt: 'x', ...stored },
         ],
       } as never,
       { error: vi.fn(), info: vi.fn(), debug: vi.fn() } as never,
       {
-        checkScriptsPreview: {
-          select: (branches) =>
-            preview ? branches.enabled() : branches.disabled(),
-        },
+        checkScripts: { supported, enabled: () => preview },
         admitAutomationTarget: () => ({
           ok: true,
           createdBy: { userId: 'person' },
@@ -59,13 +77,21 @@ function setup(caller: Caller, preview = true, stored = {}) {
       },
     ),
   );
-  const send = (method: string, path: string, body: unknown) =>
+  const send = (method: string, path: string, body?: unknown) =>
     app.request(path, {
       method,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-  return { send, createJob, editJob };
+  return {
+    send,
+    createJob,
+    editJob,
+    runJob,
+    enableJob,
+    disableJob,
+    removeJob,
+  };
 }
 
 const check = { script: 'exit 42', timeoutSecs: 30 };
@@ -94,33 +120,117 @@ describe('who may set a check script', () => {
       });
   });
 
-  test('the same device may still create and edit a job without one, and remove one', async () => {
-    const { send, editJob } = setup('device', true, { check });
-    expect((await send('POST', '/jobs', create)).status).toBe(200);
-    expect((await send('PUT', '/jobs/digest', { prompt: 'y' })).status).toBe(
-      200,
-    );
-    expect((await send('PUT', '/jobs/digest', { check: null })).status).toBe(
-      200,
-    );
-    expect(editJob).toHaveBeenCalledTimes(2);
-  });
+  test.each(['device', 'agent'] as const)(
+    '%s: nothing that starts or changes a job that has one, judged on the stored job',
+    async (caller) => {
+      const { send, editJob, runJob, enableJob, disableJob, removeJob } = setup(
+        caller,
+        { stored: { check } },
+      );
+      const refused = [
+        await send('POST', '/jobs/digest/run', {}),
+        await send('PUT', '/jobs/digest/enable'),
+        await send('PUT', '/jobs/digest', { enabled: true }),
+        await send('PUT', '/jobs/digest', { prompt: 'y' }),
+        await send('PUT', '/jobs/digest', { cron: '* * * * *' }),
+        await send('PUT', '/jobs/digest', { retryCount: 3 }),
+        await send('PUT', '/jobs/digest', { target }),
+        await send('PUT', '/jobs/digest', { check: null }),
+        await send('PUT', '/jobs/digest', { enabled: false, prompt: 'y' }),
+      ];
+      for (const response of refused) {
+        expect(response.status).toBe(403);
+        expect(await response.json()).toMatchObject({
+          code: 'command-not-granted',
+          persisted: false,
+        });
+      }
+      expect(runJob).not.toHaveBeenCalled();
+      expect(enableJob).not.toHaveBeenCalled();
+      expect(editJob).not.toHaveBeenCalled();
+      // Stopping one stays as open as it was.
+      expect((await send('PUT', '/jobs/digest/disable')).status).toBe(200);
+      expect(
+        (await send('PUT', '/jobs/digest', { enabled: false })).status,
+      ).toBe(200);
+      expect((await send('DELETE', '/jobs/digest')).status).toBe(200);
+      expect(disableJob).toHaveBeenCalledTimes(1);
+      expect(editJob).toHaveBeenCalledTimes(1);
+      expect(removeJob).toHaveBeenCalledTimes(1);
+    },
+  );
 
-  test('moving a job moves where its script runs, so that is refused too', async () => {
-    const { send, editJob } = setup('device', true, { check });
-    expect((await send('PUT', '/jobs/digest', { target })).status).toBe(403);
-    expect(editJob).not.toHaveBeenCalled();
-    expect(
-      (await send('PUT', '/jobs/digest', { target, check: null })).status,
-    ).toBe(200);
+  test.each(['operator', 'device-with-exec'] as const)(
+    '%s may run, resume and edit it, and remove its check with the preview off',
+    async (caller) => {
+      const { send, editJob } = setup(caller, { stored: { check } });
+      for (const response of [
+        await send('POST', '/jobs/digest/run', {}),
+        await send('PUT', '/jobs/digest/enable'),
+        await send('PUT', '/jobs/digest', { prompt: 'y', target }),
+      ])
+        expect(response.status).toBe(200);
+      expect(editJob).toHaveBeenCalledTimes(1);
+      const off = setup(caller, { preview: false, stored: { check } });
+      expect(
+        (await off.send('PUT', '/jobs/digest', { check: null })).status,
+      ).toBe(200);
+    },
+  );
+
+  test('a device without it still manages a job that has none', async () => {
+    const { send } = setup('device');
+    for (const response of [
+      await send('POST', '/jobs', create),
+      await send('POST', '/jobs/digest/run', {}),
+      await send('PUT', '/jobs/digest/enable'),
+      await send('PUT', '/jobs/digest', { prompt: 'y', target }),
+    ])
+      expect(response.status).toBe(200);
   });
 });
 
-test('the preview turned off refuses a script by name, and stores nothing', async () => {
-  const { send, createJob, editJob } = setup('operator', false, { check });
+test('a job that gained a check since the route read it is not started on that reading', async () => {
+  const scheduler = new SchedulerService({
+    logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } as never,
+    builtin: {
+      ledger: createSchedulerLedger({
+        directory: join(makeTempDir('station-check-race-'), 'scheduler'),
+      }),
+      turnAdapter: { invoke: vi.fn() },
+      checkScripts: {
+        supported: true,
+        enabled: () => true,
+        folderFor: async () => '/',
+      },
+    },
+  });
+  try {
+    await scheduler.addJob({ ...create });
+    const [seen] = await scheduler.listJobs();
+    await scheduler.editJob('digest', { check });
+    for (const act of [
+      () => scheduler.runJob('digest', seen),
+      () => scheduler.enableJob('digest', seen),
+      () => scheduler.editJob('digest', { prompt: 'y' }, seen),
+    ])
+      await expect(act()).rejects.toThrow(/changed since/);
+    expect(await scheduler.getJobLogs('digest')).toEqual([]);
+  } finally {
+    await scheduler.stop();
+  }
+});
+
+test('the preview turned off refuses setting or running one by name, and stores nothing', async () => {
+  const { send, createJob, editJob, runJob } = setup('operator', {
+    preview: false,
+    stored: { check },
+  });
+  runJob.mockRejectedValue(new CheckScriptHeldError('preview-off'));
   for (const response of [
     await send('POST', '/jobs', { ...create, check }),
     await send('PUT', '/jobs/digest', { check }),
+    await send('POST', '/jobs/digest/run', {}),
   ]) {
     expect(response.status).toBe(404);
     expect(await response.json()).toMatchObject({
@@ -131,7 +241,24 @@ test('the preview turned off refuses a script by name, and stores nothing', asyn
   }
   expect(createJob).not.toHaveBeenCalled();
   expect(editJob).not.toHaveBeenCalled();
-  expect((await send('PUT', '/jobs/digest', { check: null })).status).toBe(200);
+});
+
+test.each([
+  ['unsupported', 'check_scripts_unsupported'],
+  ['needs-review', 'check_script_review_required'],
+] as const)('a run held as %s answers 409 %s', async (hold, code) => {
+  const { send, runJob } = setup('operator', { stored: { check } });
+  runJob.mockRejectedValue(new CheckScriptHeldError(hold));
+  const response = await send('POST', '/jobs/digest/run', {});
+  expect(response.status).toBe(409);
+  expect(await response.json()).toMatchObject({ code, persisted: false });
+});
+
+test('a computer that cannot run one refuses to store it', async () => {
+  const { send, createJob } = setup('operator', { supported: false });
+  const response = await send('POST', '/jobs', { ...create, check });
+  expect(response.status).toBe(409);
+  expect(createJob).not.toHaveBeenCalled();
 });
 
 test.each([

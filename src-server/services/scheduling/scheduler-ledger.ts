@@ -34,6 +34,7 @@ import { isInboundWebhookTokenId } from '@kontourai/station-contracts/inbound-we
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   AUTOMATION_RUN_POLICY,
+  isSchedulerJobCheck,
   SCHEDULER_RECENT_OUTCOMES_LIMIT,
   type SchedulerAutomationCreator,
   type SchedulerAutomationTarget,
@@ -98,6 +99,8 @@ export interface StoredSchedulerJob {
   monitorState?: ExternalMonitorState;
   /** #6862: a script run before the agent; its exit code decides the run. */
   check?: SchedulerJob['check'];
+  /** See `SchedulerJob.checkNeedsReview`. */
+  checkNeedsReview?: true;
   /** Where each run lands; absent is a legacy Station-engine file run. */
   target?: SchedulerAutomationTarget;
   /** #5070: the Project each run is a Task in. Never changed by an edit. */
@@ -767,6 +770,8 @@ export interface SchedulerLedger {
   claimDue(
     now: number,
     held?: (job: StoredSchedulerJob) => boolean,
+    /** Leaves a dead process's retry of such a job claimed and unstarted. */
+    heldRetry?: (job: StoredSchedulerJob) => boolean,
   ): SchedulerReadOutcome<SchedulerDispatchReceipt[]>;
   claimManual(
     name: string,
@@ -1806,6 +1811,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
   claimDue(
     now: number,
     held?: (job: StoredSchedulerJob) => boolean,
+    heldRetry?: (job: StoredSchedulerJob) => boolean,
   ): SchedulerReadOutcome<SchedulerDispatchReceipt[]> {
     // A claim authorizes a real agent invocation whose receipt this store
     // then has to settle. Handing one out over damaged bytes buys an
@@ -1817,7 +1823,16 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       this.transaction(() => {
         // Return every recovered capability to the tick executor, including
         // advanced manual retries whose owner died before invocation.
-        const receipts = this.reconcileDeadClaims(now, () => true);
+        const receipts = this.reconcileDeadClaims(now, (claim) => {
+          if (!heldRetry || !claim.job_data) return true;
+          try {
+            return !heldRetry(parseStoredJob(claim.job_data));
+          } catch {
+            // An unreadable definition is never started, and must not cost
+            // every other job its tick.
+            return false;
+          }
+        });
         quarantined = [];
         for (const row of this.db
           .prepare(
@@ -2760,7 +2775,8 @@ class SqliteSchedulerLedger implements SchedulerLedger {
   stats(): SchedulerReadOutcome<SchedulerProviderStats> {
     return this.read(() => ({
       jobs: this.listUnsafe().map((job) => {
-        const logs = this.logsUnsafe(job.name);
+        const all = this.logsUnsafe(job.name);
+        const logs = all.filter((entry) => entry.skipped !== 'nothing-to-do');
         const successes = logs.filter((entry) => entry.success).length;
         return {
           name: job.name,
@@ -2770,6 +2786,9 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           success_rate: logs.length
             ? Math.round((successes / logs.length) * 100)
             : 0,
+          ...(all.length > logs.length
+            ? { nothing_to_do: all.length - logs.length }
+            : {}),
         };
       }),
     }));
@@ -4687,6 +4706,11 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         }).read();
         for (const job of jobs) {
           assertCanonicalLegacyJobName(job.name);
+          if (job.check == null) delete job.check;
+          // A file is not a person allowed to run commands here. The check
+          // is kept, never dropped (its agent would then run every time),
+          // and the job is held; an invalid one is quarantined when read.
+          else job.checkNeedsReview = true;
           this.db
             .prepare(
               `INSERT OR IGNORE INTO scheduler_jobs(name, job_id, revision, data, created_at, last_run_ms)
@@ -5051,6 +5075,9 @@ function parseStoredJob(value: string): StoredSchedulerJob {
     !parsed ||
     typeof parsed.name !== 'string' ||
     typeof parsed.prompt !== 'string' ||
+    // Quarantined whole: without its check the agent would run every time.
+    (parsed.check !== undefined &&
+      (!isSchedulerJobCheck(parsed.check) || parsed.monitor !== undefined)) ||
     (parsed.eventTrigger !== undefined &&
       (parsed.eventTrigger?.kind !== 'inbound-webhook' ||
         !isInboundWebhookTokenId(parsed.eventTrigger.tokenId) ||

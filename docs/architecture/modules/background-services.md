@@ -422,16 +422,29 @@ persisted job attempt across processes.
 A crash during the script is therefore an indeterminate run, never a second
 one. Exit 0 continues to the adapter. Exit 42 settles the run as completed with
 `skipped: 'nothing-to-do'`, which neither the failure count nor
-`lastSuccessAt` reads as a success. Everything else settles through
-`recordNotInvoked`, so it retries, notifies and counts toward fatigue like any
-proved pre-engine failure. A retry reuses an earlier attempt's `work`. The
-script holds the attempt's permit, has its own time and output limits, and is
-ended with its process group. [The composition](../../../src-server/runtime/routes/check-script-composition.ts)
-binds the `scheduled-check-scripts` preview and picks the folder. With the
-preview off, `claimDue` holds the job, a manual run is refused, and a run
-claimed earlier fails without starting anything. The routes require
-`mayRunCommandsOnHost` to set a script or to move a job that has one. That
-authority is checked when the script is saved, not at each run.
+`lastSuccessAt` reads as a success. Everything else settles the occurrence as
+failed, with no retry, so a second try that finds nothing cannot hide it; it
+notifies and counts toward fatigue. Retries are for an agent that did not start
+after `work`, which the next attempt reuses. The script holds the attempt's
+permit and has its own time and output limits. It owns its process group: what
+it leaves running is ended before the run settles, inside the same time limit.
+[The composition](../../../src-server/runtime/routes/check-script-composition.ts)
+binds the `scheduled-check-scripts` preview and picks the folder.
+
+A job is *held* while the preview is off, on a Windows host, or while an
+imported check waits for review (`checkNeedsReview`). The hold is read before
+the claim, before a check's answer is reused, right before the script is
+spawned and right before the agent starts. `claimDue` leaves a held job
+unclaimed and a dead process's retry claimed but unstarted, so a waiting retry
+survives a restart. A manual run is refused with `CheckScriptHeldError`, which
+the route answers with its typed code. `parseStoredJob` quarantines a record
+whose check is outside `isSchedulerJobCheck`, so no path runs its agent without
+the check.
+
+The routes require `mayRunCommandsOnHost` to set a script and for every action
+that starts or changes a job that has one, judged on the stored job;
+`assertCheckSeen` refuses if the check changed since that reading. Scheduled
+runs do not ask again.
 
 **Operator and internal interfaces.** Jobs accept `cron`, `every` or `at`
 schedules; the legacy `cron` field remains for compatibility. The authenticated

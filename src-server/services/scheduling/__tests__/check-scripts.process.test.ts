@@ -3,7 +3,7 @@
  * and a real shell. Work, nothing to do and failure are three recorded
  * outcomes, and only work reaches the agent.
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   AUTOMATION_RUN_POLICY,
@@ -16,7 +16,7 @@ import {
   BuiltinScheduler,
   type BuiltinSchedulerOptions,
 } from '../builtin-scheduler.js';
-import { runCheckScript } from '../check-script.js';
+import { checkScriptsSupported, runCheckScript } from '../check-script.js';
 import { createSchedulerLedger } from '../scheduler-ledger.js';
 
 const makeTempDir = trackTempDirs();
@@ -39,6 +39,7 @@ function setup(options: Partial<BuiltinSchedulerOptions> = {}) {
     ledger: createSchedulerLedger({ directory: join(home, 'scheduler') }),
     turnAdapter: { invoke },
     checkScripts: {
+      supported: true,
       enabled: () => state.enabled,
       folderFor: async () => cwd,
     },
@@ -61,7 +62,7 @@ function setup(options: Partial<BuiltinSchedulerOptions> = {}) {
       ...extra,
     });
   const job = async () => (await scheduler.listJobs())[0]!;
-  return { scheduler, invoke, schedule, state, cwd, add, job };
+  return { home, scheduler, invoke, schedule, state, cwd, add, job };
 }
 
 const gone = (pid: number) => {
@@ -165,7 +166,7 @@ describe.skipIf(process.platform === 'win32')('bounds', () => {
       success: false,
       check: { outcome: 'failed', reason: 'timeout' },
     });
-    expect(log!.error).toContain('stopped after 1 seconds');
+    expect(log!.error).toContain('stopped after 1 second.');
     for (const name of ['child', 'leader'])
       expect(gone(Number(readFileSync(join(cwd, name), 'utf8')))).toBe(true);
   }, 20_000);
@@ -224,7 +225,9 @@ describe.skipIf(process.platform === 'win32')('with the scheduler', () => {
     state.enabled = false;
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 120_000 });
     scheduler.start();
-    await expect(scheduler.runJob('digest')).rejects.toThrow(/Check scripts/);
+    await expect(scheduler.runJob('digest')).rejects.toMatchObject({
+      hold: 'preview-off',
+    });
     expect(await scheduler.getJobLogs('digest')).toEqual([]);
     expect(invoke).not.toHaveBeenCalled();
   });
@@ -312,4 +315,287 @@ describe.skipIf(process.platform === 'win32')('with the scheduler', () => {
       }),
     ).rejects.toThrow(/check script/);
   });
+});
+
+describe.skipIf(process.platform === 'win32')(
+  'no process is left behind',
+  () => {
+    test('a script that exits early takes the child it started with it, before the run settles', async () => {
+      const { scheduler, cwd, add } = setup();
+      await add('sleep 60 > /dev/null 2>&1 & echo $! > child; exit 42');
+      const receipt = await scheduler.runJob('digest');
+      expect(receipt.skipped).toBe('nothing-to-do');
+      expect(gone(Number(readFileSync(join(cwd, 'child'), 'utf8')))).toBe(true);
+    }, 20_000);
+
+    test('the time limit still runs while a child refuses to stop, and it is killed', async () => {
+      const cwd = makeTempDir('station-check-cwd-');
+      const result = await runCheckScript(
+        {
+          script:
+            '/bin/sh -c \'trap "" TERM; echo $$ > child; while :; do sleep 1; done\' > /dev/null 2>&1 & while [ ! -s child ]; do sleep 0.05; done; exit 42',
+          timeoutSecs: 1,
+        },
+        cwd,
+      );
+      expect(result.record).toMatchObject({
+        outcome: 'failed',
+        reason: 'timeout',
+      });
+      expect(gone(Number(readFileSync(join(cwd, 'child'), 'utf8')))).toBe(true);
+    }, 20_000);
+  },
+);
+
+describe.skipIf(process.platform === 'win32')('retries', () => {
+  const notStarted = {
+    kind: 'definitely-not-invoked',
+    error: 'busy',
+  } as never;
+
+  test.each([
+    ['failed', 'exit 7', undefined],
+    ['timed out', 'sleep 30', 1],
+  ])(
+    'a check that %s ends the occurrence: a quiet second try cannot hide it',
+    async (_case, first, timeoutSecs) => {
+      const { scheduler, invoke, add, job } = setup();
+      const script = `[ -f seen ] && exit 42; touch seen; ${first}`;
+      await add(script, {
+        retryCount: 3,
+        check: { script, ...(timeoutSecs ? { timeoutSecs } : {}) },
+      });
+      const receipt = await scheduler.runJob('digest');
+      expect(receipt.outcome).toBe('failed');
+      expect(receipt).not.toHaveProperty('skipped');
+      expect(invoke).not.toHaveBeenCalled();
+      const logs = await scheduler.getJobLogs('digest');
+      expect(logs).toHaveLength(1);
+      expect((await job()).recentOutcomes?.outcomes).toEqual(['failed']);
+      expect(projectSchedulerLogToRun('built-in', logs[0]!).retryEligible).toBe(
+        false,
+      );
+    },
+    20_000,
+  );
+
+  test('the preview turned off after the check found work stops the agent', async () => {
+    const cwd = makeTempDir('station-check-cwd-');
+    const { scheduler, invoke, add } = setup({
+      checkScripts: {
+        supported: true,
+        enabled: () => !existsSync(join(cwd, 'off')),
+        folderFor: async () => cwd,
+      },
+    });
+    await add('touch off; exit 0');
+    expect((await scheduler.runJob('digest')).outcome).toBe('failed');
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  test('the preview turned off between tries: a manual run ends without reusing the answer', async () => {
+    const { scheduler, invoke, state, add } = setup();
+    invoke.mockImplementationOnce(async () => {
+      state.enabled = false;
+      return notStarted;
+    });
+    await add('exit 0', { retryCount: 1 });
+    expect((await scheduler.runJob('digest')).outcome).toBe('failed');
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect((await scheduler.getJobLogs('digest')).at(-1)?.error).toContain(
+      'Check scripts',
+    );
+  });
+
+  test('the preview turned off while the folder is found stops the script itself', async () => {
+    const cwd = makeTempDir('station-check-cwd-');
+    let on = true;
+    const { scheduler, add } = setup({
+      checkScripts: {
+        supported: true,
+        enabled: () => on,
+        folderFor: async () => {
+          on = false;
+          return cwd;
+        },
+      },
+    });
+    await add('touch ran; exit 0');
+    await scheduler.runJob('digest');
+    expect(existsSync(join(cwd, 'ran'))).toBe(false);
+  });
+
+  test('a scheduled retry is held while off, across a restart, and runs once it is on', async () => {
+    const first = setup();
+    first.invoke.mockImplementationOnce(async () => {
+      first.state.enabled = false;
+      return notStarted;
+    });
+    await first.add('exit 0', { cron: '* * * * *', retryCount: 1 });
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 120_000 });
+    first.scheduler.start();
+    await vi.waitFor(() => expect(first.invoke).toHaveBeenCalledTimes(1));
+    await vi.waitFor(async () =>
+      // The failed try, and its retry: claimed, and not started.
+      expect(
+        (await first.scheduler.getJobLogs('digest')).map((run) => run.state),
+      ).toEqual(['failed', 'running']),
+    );
+    await first.scheduler.stop();
+    expect(first.invoke).toHaveBeenCalledTimes(1);
+
+    // Another owner over the same ledger: a closed one's claims are dead.
+    const state = { enabled: false };
+    const invoke = vi.fn(async (_input: unknown) => ({
+      kind: 'completed' as const,
+      output: 'agent answer',
+    }));
+    const next = new BuiltinScheduler({
+      ledger: createSchedulerLedger({
+        directory: join(first.home, 'scheduler'),
+      }),
+      turnAdapter: { invoke },
+      checkScripts: {
+        supported: true,
+        enabled: () => state.enabled,
+        folderFor: async () => first.cwd,
+      },
+    });
+    schedulers.push(next);
+    const tick = () => (next as unknown as { tick(): void }).tick();
+    next.start();
+    tick();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(invoke).not.toHaveBeenCalled();
+    expect((await next.getJobLogs('digest')).map((run) => run.state)).toEqual([
+      'failed',
+      'running',
+    ]);
+    state.enabled = true;
+    tick();
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledTimes(1));
+    await vi.waitFor(async () =>
+      expect((await next.getJobLogs('digest')).at(-1)).toMatchObject({
+        attempt: 2,
+        success: true,
+        check: { outcome: 'work' },
+      }),
+    );
+  }, 20_000);
+});
+
+describe('what is stored', () => {
+  const legacy = (check: unknown) => {
+    const home = makeTempDir('station-check-legacy-');
+    const directory = join(home, 'scheduler');
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(
+      join(directory, 'jobs.json'),
+      JSON.stringify([
+        {
+          name: 'old',
+          cron: '* * * * *',
+          prompt: 'x',
+          enabled: true,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          check,
+        },
+        {
+          name: 'plain',
+          cron: '0 9 * * *',
+          prompt: 'x',
+          enabled: true,
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+      ]),
+    );
+    return setup({ ledger: createSchedulerLedger({ directory }) });
+  };
+
+  test.each([
+    [{ script: 'touch ran', timeoutSecs: 601 }],
+    [{ script: '' }],
+    [{ script: 'touch ran', cwd: '/' }],
+    ['touch ran'],
+  ])(
+    'an imported check outside the limits is quarantined with its job: %j',
+    async (check) => {
+      const { scheduler, invoke } = legacy(check);
+      expect((await scheduler.listJobs()).map((job) => job.name)).toEqual([
+        'plain',
+      ]);
+      expect(scheduler.readRowIssues()).toMatchObject([
+        { name: 'old', reason: 'invalid-job' },
+      ]);
+      await expect(scheduler.runJob('old')).rejects.toThrow();
+      scheduler.start();
+      expect(invoke).not.toHaveBeenCalled();
+    },
+  );
+
+  test('a valid imported check is held for review, and saving it again releases it', async () => {
+    const check = { script: 'exit 42' };
+    const { scheduler, invoke } = legacy(check);
+    const old = async () =>
+      (await scheduler.listJobs()).find((job) => job.name === 'old');
+    expect(await old()).toMatchObject({ check, checkNeedsReview: true });
+    await expect(scheduler.runJob('old')).rejects.toMatchObject({
+      hold: 'needs-review',
+    });
+    scheduler.start();
+    expect(await scheduler.getJobLogs('old')).toEqual([]);
+    expect(invoke).not.toHaveBeenCalled();
+    await scheduler.editJob('old', { check });
+    expect(await old()).not.toHaveProperty('checkNeedsReview');
+  });
+
+  test('neither create nor edit stores a check outside the limits', async () => {
+    const { scheduler, add } = setup();
+    const check = { script: 'exit 0', timeoutSecs: 601 };
+    await expect(add('exit 0', { check })).rejects.toThrow(/not valid/);
+    await add('exit 0');
+    await expect(scheduler.editJob('digest', { check })).rejects.toThrow(
+      /not valid/,
+    );
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('reporting', () => {
+  test('a quiet check is no success in the statistics, and its event says so', async () => {
+    const { scheduler, add } = setup();
+    const events: Array<Record<string, unknown>> = [];
+    scheduler.subscribe((data) => events.push(JSON.parse(data)));
+    await add('[ -f seen ] && exit 42; touch seen');
+    await scheduler.runJob('digest');
+    await scheduler.runJob('digest');
+    expect((await scheduler.getStats()).jobs[0]).toMatchObject({
+      total: 1,
+      successes: 1,
+      failures: 0,
+      nothing_to_do: 1,
+    });
+    expect(
+      events
+        .filter((event) => event.event === 'job.completed')
+        .map((event) => event.skipped),
+    ).toEqual([undefined, 'nothing-to-do']);
+  });
+});
+
+test('a computer that cannot run them holds the job and does not offer them', async () => {
+  const { scheduler, add } = setup({
+    checkScripts: {
+      supported: false,
+      enabled: () => true,
+      folderFor: async () => '/',
+    },
+  });
+  expect(scheduler.capabilities).not.toContain('check-scripts');
+  expect(setup().scheduler.capabilities).toContain('check-scripts');
+  await add('exit 0');
+  await expect(scheduler.runJob('digest')).rejects.toMatchObject({
+    hold: 'unsupported',
+  });
+  expect(checkScriptsSupported('win32')).toBe(false);
+  expect(checkScriptsSupported('darwin')).toBe(true);
 });

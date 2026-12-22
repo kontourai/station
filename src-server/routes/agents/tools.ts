@@ -22,6 +22,7 @@ import {
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
 import {
+  type IntegrationListingGaps,
   markIntegrationEnabledExplicit,
   wasIntegrationEnabledExplicit,
 } from '../../domain/config-loader-storage.js';
@@ -445,8 +446,9 @@ export function createToolRoutes(
   app.get('/', async (c) => {
     try {
       toolDefinitionOps.add(1, { op: 'list' });
+      const gaps: IntegrationListingGaps = { unreadable: [], complete: true };
       const [tools, agentMap, catalog] = await Promise.all([
-        mcpService.listIntegrations(),
+        mcpService.listIntegrations(gaps),
         mcpService.getToolAgentMap(),
         Promise.resolve(mcpService.getMCPToolCatalog()),
       ]);
@@ -483,6 +485,8 @@ export function createToolRoutes(
         for (const tool of entries)
           byName.set(tool.name, { ...byName.get(tool.name), ...tool });
         const rows = [...byName.values()];
+        // What an agent's reviewed server is compared with when it runs.
+        const instanceId = mcpService.installedInstanceId?.(t.id);
         return {
           ...t,
           ...(t.disabledTools
@@ -514,9 +518,12 @@ export function createToolRoutes(
             ? !mcpUiCallDeps.isRenderRevoked(t.id)
             : true,
           ...coverageOf(t, t.requiresEnvSecrets === true),
+          ...(instanceId ? { instanceId } : {}),
         };
       });
-      return c.json({ success: true, data });
+      // Beside the list, so a reader can tell a server that is gone from one
+      // Station could not read.
+      return c.json({ success: true, data, inventory: gaps });
     } catch (error: unknown) {
       return c.json({ success: false, error: errorMessage(error) }, 500);
     }

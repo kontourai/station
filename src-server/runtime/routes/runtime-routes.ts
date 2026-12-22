@@ -16886,7 +16886,7 @@ export function configureRuntimeRoutes(
     jobRefusal: (job) => standingAgents.routineRefusal(job),
     ...(scheduledProjectRuns ? { projectRuns: scheduledProjectRuns } : {}),
     projectHold: projectLifecycle.projectHold,
-    checkScripts: checkScripts?.checkScripts,
+    checkScripts,
     // #2064 (D4): the same aggregate `/api/survey-flow-reviews` serves, over
     // the same live project inventory — one read, so a paused review counted
     // by the bell is the same row the Review page lists.
@@ -17299,7 +17299,7 @@ export function configureRuntimeRoutes(
       mayReadAutomationJob: agentSchedule.mayReadAutomationJob,
       mayReadAutomationRun: agentSchedule.mayReadAutomationRun,
       jobOwner: agentSchedule.jobOwner,
-      checkScriptsPreview: checkScripts?.preview,
+      checkScripts,
       // #5869: a held automation chat's Agent schedules no work outside it.
       heldCallerStartsOutside: (c, target) =>
         automationChatCallerStartsOutside(

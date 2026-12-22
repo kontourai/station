@@ -3,7 +3,7 @@ import {
   MODEL_PROVIDER_AMBIGUOUS_OWNER_GUIDANCE,
 } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
-  SCHEDULER_CHECK_LIMITS,
+  checkTimeLimitText,
   type SchedulerJob,
 } from '@kontourai/station-contracts/scheduler';
 import { Button } from '../../components/Button';
@@ -78,8 +78,11 @@ export function PausedNotice({
 /** What would stop its next run, each with the step that fixes it. */
 export function WarningsNotice({
   warnings,
+  onEdit,
 }: {
   warnings: readonly AutomationWarning[];
+  /** Opens this automation's editor. */
+  onEdit: () => void;
 }) {
   const { navigate } = useNavigation();
   return (
@@ -97,7 +100,7 @@ export function WarningsNotice({
             <Button
               variant="secondary"
               aria-label={`${step.label}: ${words}`}
-              onClick={() => navigate(step.path)}
+              onClick={() => ('edit' in step ? onEdit() : navigate(step.path))}
             >
               {step.label}
             </Button>
@@ -115,9 +118,8 @@ export function WhatItDoes({ job }: { job: SchedulerJob }) {
       {job.check && (
         <>
           <p className="automation-page__muted">
-            Checks first, for up to{' '}
-            {job.check.timeoutSecs ?? SCHEDULER_CHECK_LIMITS.defaultTimeoutSecs}{' '}
-            seconds. The agent starts only if there is work.
+            Checks first, for up to {checkTimeLimitText(job.check.timeoutSecs)}.
+            The agent starts only if there is work.
           </p>
           <pre className="automation-page__prompt automation-page__check">
             {job.check.script}

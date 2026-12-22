@@ -1126,7 +1126,7 @@ const CONSUMED_FLAGS: Record<
       {
         readAuthorityForRequest: () =>
           ({ mode: hosted ? 'hosted' : 'personal' }) as never,
-        checkScriptsPreview: { select: (branches) => branches.enabled() },
+        checkScripts: { supported: true, enabled: () => true },
       },
     );
     const app = new Hono();

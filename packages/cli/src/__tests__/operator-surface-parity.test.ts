@@ -227,6 +227,25 @@ describe('scheduler operator surface', () => {
     },
   );
 
+  // This server answers no handshake a client can read, as an old one may.
+  it.each([
+    [
+      'create',
+      ['--data={"name":"d","prompt":"p","check":{"script":"exit 0"}}'],
+    ],
+    ['update', ['d', '--data={"check":{"script":"exit 0"}}']],
+  ])(
+    'schedule %s sends no check script to a Station that may drop it',
+    async (action, args) => {
+      await expect(dispatch('schedule', [action, ...args])).rejects.toThrow(
+        /check scripts, so nothing was saved/,
+      );
+      expect(
+        requests.filter((request) => request.includes('/scheduler/')),
+      ).toEqual([]);
+    },
+  );
+
   it('schedule jobs is the list alias', async () => {
     const { method, path } = SCHEDULER_OPERATOR_SURFACE.list;
     expect(await dispatch('schedule', ['jobs'])).toEqual([`${method} ${path}`]);

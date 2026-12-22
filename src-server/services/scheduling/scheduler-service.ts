@@ -63,7 +63,7 @@ export class SchedulerScheduleInvalidError extends Error {
 
 type SchedulerMutationJob = Pick<
   SchedulerJob,
-  'provider' | 'unattendedPrincipal'
+  'provider' | 'unattendedPrincipal' | 'check'
 >;
 
 export class SchedulerService {
@@ -132,6 +132,16 @@ export class SchedulerService {
     if (provider === this.builtin && !job.unattendedPrincipal?.jobId)
       throw new SchedulerJobNotFoundError(target);
     return provider;
+  }
+
+  /** See `BuiltinScheduler.assertCheckSeen`. */
+  private assertCheckSeen(
+    provider: ISchedulerProvider,
+    target: string,
+    job: SchedulerMutationJob | undefined,
+  ): void {
+    if (job && provider === this.builtin)
+      this.builtin.assertCheckSeen(target, job);
   }
 
   // ── Aggregated reads ──
@@ -332,6 +342,7 @@ export class SchedulerService {
     job?: SchedulerMutationJob,
   ): Promise<string> {
     const p = await this.providerForMutation(target, job);
+    this.assertCheckSeen(p, target, job);
     return p === this.builtin
       ? this.builtin.editJob(target, opts, job?.unattendedPrincipal?.jobId)
       : p.editJob(target, opts);
@@ -350,6 +361,7 @@ export class SchedulerService {
     requestKey?: string,
   ): Promise<SchedulerManualRunReceipt> {
     const p = await this.providerForMutation(target, job);
+    this.assertCheckSeen(p, target, job);
     return p === this.builtin
       ? this.builtin.runJob(target, job?.unattendedPrincipal?.jobId, requestKey)
       : p.runJob(target);
@@ -369,6 +381,7 @@ export class SchedulerService {
 
   async enableJob(target: string, job?: SchedulerMutationJob): Promise<void> {
     const p = await this.providerForMutation(target, job);
+    this.assertCheckSeen(p, target, job);
     return p === this.builtin
       ? this.builtin.enableJob(target, job?.unattendedPrincipal?.jobId)
       : p.enableJob(target);
