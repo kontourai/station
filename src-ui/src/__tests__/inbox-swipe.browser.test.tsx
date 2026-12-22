@@ -305,9 +305,18 @@ test('Inbox pulls and its menu join one refresh while keeping rows usable', asyn
     });
     expect(await refreshes()).toBe(0);
     await swipe(cdp, page, 0, 110, {
-      during: async () => {
+      during: async ({ x, y }) => {
         await expectBrowser.poll(ringProgress).toBe(1);
-        expect(await rowTravel()).toBeLessThan(62);
+        const armed = await rowTravel();
+        expect(armed).toBeLessThan(62);
+        // A longer pull still moves the list, with increasing resistance.
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x, y: y + 220 }],
+        });
+        const extra = (await rowTravel()) - armed;
+        expect(extra).toBeGreaterThan(10);
+        expect(extra).toBeLessThan(armed);
         expect(await refreshes()).toBe(0);
       },
     });

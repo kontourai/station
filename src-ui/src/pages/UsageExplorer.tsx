@@ -5,7 +5,7 @@ import type {
   UsageStats,
 } from '@kontourai/station-contracts/usage-stats';
 import { Select } from '@kontourai/ui/react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { ActivityTimeline } from '../components/ActivityTimeline';
 import { Button } from '../components/Button';
 import { AchievementsBadge } from '../components/badges/AchievementsBadge';
@@ -39,6 +39,7 @@ import {
 } from '../components/usage-stats/utils';
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { useAuth } from '../contexts/AuthContext';
+import { navigationStore } from '../contexts/navigation-store';
 import { pluginRegistry } from '../core/PluginRegistry';
 import { useShowEstimatedCosts } from '../lib/cost-formatting';
 import { StationPicker } from './StationPicker';
@@ -305,7 +306,7 @@ function Overview({ storageKey }: { storageKey: string }) {
   );
 }
 
-function Maintenance() {
+function Maintenance({ guardOwner }: { guardOwner: string }) {
   const { rescan } = useAnalytics();
   const [status, setStatus] = useState('');
   return (
@@ -325,7 +326,7 @@ function Maintenance() {
         Rebuild usage
       </Button>
       <span role="status">{status}</span>
-      <InsightsDashboard />
+      <InsightsDashboard guardOwner={guardOwner} />
     </>
   );
 }
@@ -340,6 +341,7 @@ export function UsageExplorer({
   const { user } = useAuth();
   const fleet = useDelegatedRunsEnabled();
   const [view, setView] = useState('Overview');
+  const guardOwner = useId();
   const views = [
     'Overview',
     ...(fleet ? ['Delegated runs'] : []),
@@ -376,7 +378,12 @@ export function UsageExplorer({
             key={v}
             variant={v === current ? 'primary' : 'ghost'}
             aria-pressed={current === v}
-            onClick={() => setView(v)}
+            onClick={() => {
+              if (v === current) return;
+              navigationStore.runNavigationGuards(() => setView(v), undefined, {
+                owner: guardOwner,
+              });
+            }}
           >
             {
               {
@@ -406,7 +413,7 @@ export function UsageExplorer({
         <AchievementsBadge links={pluginRegistry.getLinks('achievements')} />
       )}
       {current === 'Across Stations' && <UsageRollupPanel />}
-      {current === 'Diagnostics' && <Maintenance />}
+      {current === 'Diagnostics' && <Maintenance guardOwner={guardOwner} />}
     </>
   );
 }
