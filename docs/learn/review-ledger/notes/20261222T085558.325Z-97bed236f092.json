@@ -1,0 +1,7 @@
+{
+  "revision": "9cd19b5900501dfe5d9cc34b4332e66a65a0b3fd",
+
+  "notes": [
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"Checked the recorded sidebar focus review against applyReturnFocus. The trigger, surviving ancestor and landmark order is unchanged, and focus claimed by a person or another surface is still left alone. The only new case is a fallback this module placed itself, which a later closing dialog may replace with its own live opener. The dated captures and findings are unaffected.","inputs":["docs/reviews/sidebar-focus-20261107/README.md","packages/shared/src/return-focus.ts"]}
+  ]
+}

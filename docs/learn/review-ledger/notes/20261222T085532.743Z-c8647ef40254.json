@@ -1,0 +1,7 @@
+{
+  "revision": "9cd19b5900501dfe5d9cc34b4332e66a65a0b3fd",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Rechecked the permission review claim after the identifier took Station's monospace font. The row still shows the description, the identifier and the dependency that asks for it. No stated claim changed.","inputs":["docs/guides/plugins.md","src-ui/src/components/modals/PermissionRequestModal.tsx"]}
+  ]
+}
