@@ -7,7 +7,7 @@ import {
   claudeRuleWords,
   hookMatcher,
 } from './claude-file-words';
-import { RevealedText } from './ToolCallDisplay';
+import { RevealedText } from './RevealedText';
 import './ClaudeFileQuestion.css';
 
 /** What the Claude adapter sends about a project file (`toolInput`). */

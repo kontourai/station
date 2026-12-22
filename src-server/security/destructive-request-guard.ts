@@ -21,7 +21,7 @@ export type DestructiveRequestGuard = (request: {
   denyApprovals?: boolean;
 }) => { decision: 'refuse'; reason: string } | { decision: 'ask' } | undefined;
 
-export function refusalReason(verdict: DestructiveCommandVerdict): string {
+function refusalReason(verdict: DestructiveCommandVerdict): string {
   return `Station refused this command: it ${verdict.why}. Station refuses this in every approval mode. Name the exact folder to delete instead.`;
 }
 
