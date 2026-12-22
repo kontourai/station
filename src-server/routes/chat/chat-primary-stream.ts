@@ -2,7 +2,7 @@ import type { AgentDelegationContext } from '@kontourai/station-contracts/agent'
 import { FOREGROUND_MESSAGE_INDETERMINATE_CODE } from '@kontourai/station-contracts/orchestration';
 import { CLIENT_TURN_INPUT_CONFLICT_CODE } from '@kontourai/station-contracts/provider';
 import type { TurnProvenanceContextInjection } from '@kontourai/station-contracts/turn-provenance-context';
-import { SpanStatusCode } from '@opentelemetry/api';
+import { context, SpanStatusCode, trace } from '@opentelemetry/api';
 import type { Context } from 'hono';
 import { stream } from 'hono/streaming';
 import { STATION_ENGINE_PROVIDER } from '../../../src-shared/monitoring-keys.js';
@@ -713,6 +713,10 @@ export function streamPrimaryAgentChat({
         else memoryBrief?.abandoned();
         return agent.streamText(input as string, streamOptions);
       };
+      // #6820: the engine runs inside the turn's span, so spans it records
+      // (the AI SDK engine's, when policy allows telemetry) nest under it.
+      const invokeInChatSpan = () =>
+        context.with(trace.setSpan(context.active(), chatSpan), invokeAgent);
       const invokedResult: IStreamResult = nativeForeground
         ? await nativeForeground.invoke(
             {
@@ -723,9 +727,9 @@ export function streamPrimaryAgentChat({
                 runtimeConfigurationLeaseIsCurrent(ctx, configurationLease) &&
                 ctx.activeAgents.get(slug) === nativeRuntimeAgent,
             },
-            invokeAgent,
+            invokeInChatSpan,
           )
-        : await invokeAgent();
+        : await invokeInChatSpan();
       result = invokedResult;
       if (relayTurnId) {
         await streamWriter.write(

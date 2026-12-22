@@ -28,6 +28,13 @@ import { currentAgentTurn } from '@kontourai/agent-runtime';
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import type { ConversationPromptTokenBreakdown } from '@kontourai/station-contracts/conversation-context-boundary';
 import {
+  type Exception,
+  type Span,
+  type SpanStatus,
+  type Tracer,
+  trace,
+} from '@opentelemetry/api';
+import {
   asSchema,
   convertToModelMessages,
   type FlexibleSchema,
@@ -53,6 +60,7 @@ import {
 import { createPromptOnlyMemoryView } from '../../adapters/file/memory-adapter-prompt-view.js';
 import { resolveMaxSteps } from '../../constants.js';
 import type { ConversationMemoryStorage } from '../../domain/conversation-memory-storage.js';
+import { telemetryAllowedByManagedPolicy } from '../../security/managed-capability-limits.js';
 import { gateStationAgentRuns } from '../../security/managed-engine-limits.js';
 import {
   publicAgentIdFromRuntimeKey,
@@ -227,6 +235,74 @@ function resolveInstructions(
 ): string {
   if (templatePrompt) return templatePrompt.instructions;
   return typeof instructions === 'function' ? instructions() : instructions;
+}
+
+// ── Telemetry ──────────────────────────────────────────
+
+/**
+ * A span the AI SDK records, kept free of content. `recordInputs` and
+ * `recordOutputs` keep prompts, responses and tool arguments and results off
+ * its attributes, but the SDK still records a failure's message on the span
+ * (`recordErrorOnSpan`: an exception event and the status message), and a
+ * tool's error text may be remote-controlled (archive#3113). Only the
+ * exception's name and the status code are kept.
+ */
+function contentFreeSpan(span: Span): Span {
+  return new Proxy(span, {
+    get(target, property, receiver) {
+      if (property === 'recordException')
+        return (
+          exception: Exception,
+          time?: Parameters<Span['recordException']>[1],
+        ) => {
+          const name =
+            typeof exception === 'object' && exception && 'name' in exception
+              ? String(exception.name)
+              : 'Error';
+          target.recordException({ name }, time);
+        };
+      if (property === 'setStatus')
+        return (status: SpanStatus) => {
+          target.setStatus({ code: status.code });
+          return receiver;
+        };
+      const value = Reflect.get(target, property, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+}
+
+function contentFreeTracer(tracer: Tracer): Tracer {
+  return {
+    startSpan: (name, options, parent) =>
+      contentFreeSpan(tracer.startSpan(name, options, parent)),
+    // The callback is always the last argument, after an optional options
+    // object and an optional context.
+    startActiveSpan: ((name: string, ...rest: unknown[]) => {
+      const fn = rest.pop();
+      if (typeof fn !== 'function')
+        throw new Error('startActiveSpan requires a callback.');
+      return Reflect.apply(tracer.startActiveSpan, tracer, [
+        name,
+        ...rest,
+        (span: Span) => fn(contentFreeSpan(span)),
+      ]);
+    }) as Tracer['startActiveSpan'],
+  };
+}
+
+/**
+ * The AI SDK's OpenTelemetry spans, recorded only while managed policy
+ * allows telemetry, into Station's own pipeline (the global tracer
+ * provider), with no prompt, response or tool content.
+ */
+function stationTelemetry() {
+  return {
+    isEnabled: telemetryAllowedByManagedPolicy(),
+    recordInputs: false,
+    recordOutputs: false,
+    tracer: contentFreeTracer(trace.getTracer('station.ai-sdk')),
+  };
 }
 
 // ── Invocation identity ────────────────────────────────
@@ -1038,6 +1114,7 @@ async function runStationLoop(
       abortSignal: turnAbort.signal,
       stopWhen: [stepCountIs(settings.maxSteps), deniedToolStop(turn)],
       prepareStep,
+      experimental_telemetry: stationTelemetry(),
       onStepFinish: async (step) => {
         await observeStep(settings, turn, step, promptTokens);
       },
@@ -1220,6 +1297,7 @@ class AiSdkAgent implements IAgent {
       ...samplingFor(this.settings.sampling, call),
       abortSignal: call.abortSignal ?? call.signal,
       output: Output.object({ schema: schema as FlexibleSchema<unknown> }),
+      experimental_telemetry: stationTelemetry(),
     });
     return {
       object: result.output,
