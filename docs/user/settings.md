@@ -1156,6 +1156,11 @@ Turning a preview on affects everyone who uses this Station.
 says what a voice conversation needs. A saved service that is missing stays
 named as unavailable. Station does not redirect speech to another provider.
 
+Under **Dictation**, **Test microphone** checks that sound reaches this device
+and plays it back without sending it. **Test transcription** sends a short new
+recording to the service shown and displays the words it returns. Neither adds
+anything to a chat.
+
 To use **Local speech**, turn on the preview, press the composer microphone and
 choose the named Station in **Set up dictation**. The operator can download
 missing tools there, in **Settings → Voice**, or in **Customize → Providers →
