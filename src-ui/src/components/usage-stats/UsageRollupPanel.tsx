@@ -463,8 +463,8 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
           onClose={() => setShowCoverage(false)}
         >
           <p>
-            Counts and freshness reflect what each source reported. Missing
-            coverage does not rule out recorded usage.
+            Coverage shows how many observed turns included usage data. Gaps can
+            leave totals incomplete.
           </p>
           {!isLoading && !error && coverage.length === 0 && (
             <Empty label="Sources did not report coverage for this period" />

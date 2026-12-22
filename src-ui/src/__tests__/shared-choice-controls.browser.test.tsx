@@ -59,7 +59,20 @@ test('Usage compares the selected period and group, keeping missing values and e
           json: {
             success: true,
             data: {
-              coverage: [{ state: 'complete' }],
+              coverage: [
+                {
+                  state: 'partial',
+                  stationId: 'Studio',
+                  observedTurnCount: 4,
+                  usageReportedTurnCount: 3,
+                  observedThrough: '2026-12-21T11:42:00Z',
+                  window: {
+                    from:
+                      query.get('days') === '7' ? '2026-12-15' : '2026-12-08',
+                    to: '2026-12-21',
+                  },
+                },
+              ],
               rows,
               taskOutcomes: [],
               receipts: [],
@@ -79,6 +92,22 @@ test('Usage compares the selected period and group, keeping missing values and e
       button('Claude Code 132 tokens').locator('.brand-icon svg'),
     ).toBeVisible();
     await page.getByRole('radio', { name: '7 days' }).tap();
+    await browserExpect(button('Claude Code 42 tokens')).toBeVisible();
+    await button('Coverage incomplete').tap();
+    const coverage = page.getByRole('dialog', { name: 'Source coverage' });
+    const meter = coverage.getByRole('meter', {
+      name: 'Turns reported by Studio',
+    });
+    await browserExpect(meter).toBeVisible();
+    await browserExpect(meter).toHaveJSProperty('value', 3);
+    await browserExpect(meter).toHaveJSProperty('max', 4);
+    await browserExpect(coverage.locator('time')).not.toContainText('T11:42');
+    expect(
+      await coverage.evaluate(
+        (panel) => panel.scrollWidth <= panel.clientWidth,
+      ),
+    ).toBe(true);
+    await button('Close source coverage').tap();
     await button('Claude Code 42 tokens').tap();
     await browserExpect(page.getByRole('tooltip')).toContainText(
       'Input 30 · Output 12',

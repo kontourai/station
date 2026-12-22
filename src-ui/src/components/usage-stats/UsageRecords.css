@@ -22,7 +22,8 @@
 .usage-record p {
   margin: 0;
 }
-.usage-record time {
+.usage-record > time,
+.usage-record__period {
   color: var(--k-text-muted);
 }
 .usage-record__links {
@@ -55,4 +56,16 @@
   margin-inline-start: auto;
   text-align: end;
   color: var(--k-text);
+}
+
+.usage-record__period span {
+  display: block;
+  color: var(--st-warning-ink);
+}
+.usage-values__meter {
+  flex-basis: 100%;
+}
+.usage-values__meter meter {
+  display: block;
+  inline-size: 100%;
 }

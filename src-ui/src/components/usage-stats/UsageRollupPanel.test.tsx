@@ -20,7 +20,7 @@ const result = vi.hoisted(() => ({
             state: 'offline',
             freshness: 'stale',
             observedTurnCount: 2,
-            usageReportedTurnCount: 0,
+            usageReportedTurnCount: 0 as number | undefined,
             window: { from: '2026-08-19', to: '2026-08-25' },
           },
         ],
@@ -142,21 +142,65 @@ describe('UsageRollupPanel (station#4135)', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Coverage incomplete' }),
     );
-    expect(
-      screen.getByRole('dialog', { name: 'Source coverage' }),
-    ).toBeTruthy();
-    expect(screen.getByText('2 / 3')).toBeTruthy();
-    expect(
-      screen.getByText(
-        /100 usage records omitted for 2026-08-19 to 2026-08-25/,
-      ),
-    ).toBeTruthy();
-    const details = within(
-      screen.getByRole('dialog', { name: 'Source coverage' }),
-    );
-    for (const text of ['Codex', 'offline', 'stale', '0 / 2'])
+    const dialog = screen.getByRole('dialog', { name: 'Source coverage' });
+    const details = within(dialog);
+    for (const text of [
+      'Codex',
+      'Offline',
+      'Stale',
+      '0 / 2',
+      '2 / 3',
+      '100 usage records omitted',
+    ])
       expect(details.getByText(text)).toBeTruthy();
-    expect(details.getAllByText('2026-08-19 to 2026-08-25')).toHaveLength(2);
+    const station = details.getByRole('meter', {
+      name: 'Turns reported by local',
+    });
+    expect(station.getAttribute('value')).toBe('2');
+    expect(station.getAttribute('max')).toBe('3');
+    expect(
+      details
+        .getByRole('meter', { name: 'Turns reported by Codex' })
+        .getAttribute('value'),
+    ).toBe('0');
+    const observed = dialog.querySelector('time');
+    expect(observed?.dateTime).toBe('2026-08-25T12:00:00.000Z');
+    expect(observed?.textContent).toMatch(/[0-9]/);
+    expect(observed?.textContent).not.toBe(observed?.dateTime);
+    expect(dialog.querySelectorAll('time')).toHaveLength(1);
+    expect(details.getByText(/UTC/).textContent).toMatch(/19.*25/);
+    expect(dialog.textContent).not.toContain('2026-08-');
+  });
+
+  test('coverage never invents a percentage for a missing count or no observed turns', () => {
+    const savedCoverage = result.data.coverage;
+    const source = savedCoverage[0]!;
+    result.data.coverage = [
+      {
+        ...source,
+        observedTurnCount: 0,
+        usageReportedTurnCount: 0,
+        droppedReceiptCount: 1,
+        providers: [
+          { ...source.providers[0]!, usageReportedTurnCount: undefined },
+        ],
+      },
+    ];
+    try {
+      render(<UsageRollupPanel />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Coverage incomplete' }),
+      );
+      const details = within(
+        screen.getByRole('dialog', { name: 'Source coverage' }),
+      );
+      expect(details.queryByRole('meter')).toBeNull();
+      expect(details.getByText('0 / 0')).toBeTruthy();
+      expect(details.getByText('— / 2')).toBeTruthy();
+      expect(details.getByText('1 usage record omitted')).toBeTruthy();
+    } finally {
+      result.data.coverage = savedCoverage;
+    }
   });
 
   test('keeps partial pricing visible beside an available estimate and its source', () => {

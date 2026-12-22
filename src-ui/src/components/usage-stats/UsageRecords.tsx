@@ -13,8 +13,12 @@ import { StatusChip } from '../StatusChip';
 import { UsageDetails } from './UsageDetails';
 import './UsageRecords.css';
 
+function providerName(provider: string) {
+  return engineDisplayLabel(provider) ?? provider;
+}
+
 export function UsageProvider({ provider }: { provider: string }) {
-  const name = engineDisplayLabel(provider) ?? provider;
+  const name = providerName(provider);
   return (
     <span className="usage-provider">
       <BrandIcon
@@ -27,11 +31,71 @@ export function UsageProvider({ provider }: { provider: string }) {
   );
 }
 
-function CoverageLine({
-  source,
-}: {
-  source: UsageCoverage | UsageProviderCoverage;
-}) {
+const coverageDates = new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'medium',
+  timeZone: 'UTC',
+});
+
+// Station validates every provider and omitted receipt against the same UTC days.
+function CoveragePeriod({ source }: { source: UsageCoverage }) {
+  const {
+    window: { from, to },
+    droppedReceiptCount: omitted,
+  } = source;
+  const start = Date.parse(from);
+  const end = Date.parse(to);
+  return (
+    <p className="usage-record__period">
+      {Number.isFinite(start) && Number.isFinite(end) && start <= end
+        ? `${coverageDates.formatRange(start, end)} UTC`
+        : 'Period unknown'}
+      {omitted !== undefined && omitted > 0 && (
+        <span>
+          {omitted === 1
+            ? '1 usage record omitted'
+            : `${omitted.toLocaleString()} usage records omitted`}
+        </span>
+      )}
+    </p>
+  );
+}
+
+type CoverageSource = UsageCoverage | UsageProviderCoverage;
+
+function ReportedTurns({ source }: { source: CoverageSource }) {
+  const { usageReportedTurnCount: reported, observedTurnCount: observed } =
+    source;
+  const name =
+    'stationId' in source ? source.stationId : providerName(source.provider);
+  return (
+    <div>
+      <dt>Turns reported</dt>
+      <dd>
+        {reported?.toLocaleString() ?? '—'} /{' '}
+        {observed?.toLocaleString() ?? '—'}
+      </dd>
+      {reported !== undefined &&
+        observed !== undefined &&
+        observed > 0 &&
+        reported <= observed && (
+          <dd className="usage-values__meter">
+            <meter
+              aria-label={`Turns reported by ${name}`}
+              value={reported}
+              max={observed}
+            />
+          </dd>
+        )}
+    </div>
+  );
+}
+
+function coverageLabel(value: string = 'unknown') {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function CoverageLine({ source }: { source: CoverageSource }) {
+  const observed = formatDateTime(source.observedThrough);
   return (
     <div className="usage-record">
       <div className="usage-record__header">
@@ -43,46 +107,28 @@ function CoverageLine({
           )}
         </strong>
         <StatusChip tone={source.state === 'complete' ? 'positive' : 'caution'}>
-          {source.state}
+          {coverageLabel(source.state)}
         </StatusChip>
       </div>
+      {'stationId' in source && <CoveragePeriod source={source} />}
       {source.reason && <p>{source.reason}</p>}
       <dl className="usage-values">
-        <div>
-          <dt>Turns reported</dt>
-          <dd>
-            {source.usageReportedTurnCount ?? '—'} /{' '}
-            {source.observedTurnCount ?? '—'}
-          </dd>
-        </div>
+        <ReportedTurns source={source} />
         <div>
           <dt>Freshness</dt>
-          <dd>{source.freshness ?? 'Unknown'}</dd>
+          <dd>{coverageLabel(source.freshness)}</dd>
         </div>
         <div>
-          <dt>Observed through</dt>
-          <dd>{source.observedThrough ?? 'Unknown'}</dd>
-        </div>
-        <div>
-          <dt>Window</dt>
+          <dt>Last seen (local)</dt>
           <dd>
-            {source.window.from} to {source.window.to}
+            {observed ? (
+              <time dateTime={source.observedThrough}>{observed}</time>
+            ) : (
+              'Unknown'
+            )}
           </dd>
         </div>
       </dl>
-      {'droppedReceiptCount' in source &&
-        source.droppedReceiptCount !== undefined && (
-          <p>
-            {source.droppedReceiptCount} usage records omitted
-            {source.droppedReceiptWindow && (
-              <>
-                {' '}
-                for {source.droppedReceiptWindow.from} to{' '}
-                {source.droppedReceiptWindow.to}
-              </>
-            )}
-          </p>
-        )}
     </div>
   );
 }
