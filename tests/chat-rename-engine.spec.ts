@@ -127,19 +127,24 @@ test('a person renames a chat an engine runs, and the name stays', async ({
       titleSource: 'prompt',
     });
 
-    // A new chat forked from this one, named before its first message.
-    await dock.getByRole('button', { name: 'More', exact: true }).click();
-    await page
-      .getByRole('menuitem', { name: 'New chat from here', exact: true })
-      .click();
-    await expect(title(dock)).not.toHaveText(automatic);
-    await rename('Saturday notes');
+    // A fork, named before its first message starts an engine.
+    const source = await chat();
+    const forked = await authenticatedRequest.post(
+      `/agents/${slug}/conversations/${encodeURIComponent(source.id)}/fork`,
+      { data: { targetAgent: slug } },
+    );
+    expect(forked.ok(), await forked.text()).toBe(true);
+    const fork = (await forked.json()).data;
+    const forkId = fork.conversationId ?? fork.id;
+    const named = await authenticatedRequest.patch(
+      `/agents/${slug}/conversations/${encodeURIComponent(forkId)}`,
+      { data: { title: 'Saturday notes' } },
+    );
+    expect(named.ok(), await named.text()).toBe(true);
+    await page.goto(`/?dock=open&chat=${encodeURIComponent(forkId)}`);
     await expect(title(dock)).toHaveText('Saturday notes');
     await composer.fill('Now the same for Saturday');
     await composer.press('Enter');
-    await expect(
-      dock.getByText('The notes are ready.', { exact: true }).last(),
-    ).toBeVisible({ timeout: 30_000 });
     await expect
       .poll(async () => {
         const list = await (

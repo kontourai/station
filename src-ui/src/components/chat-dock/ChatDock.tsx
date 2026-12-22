@@ -3506,11 +3506,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // other stable callbacks above) — declared here since it depends on
   // `updateChat`, which isn't available until this destructure.
   const handleTitleUpdate = useCallback(
-    (sessionId: string, title: string, titleByPerson: boolean) =>
-      updateChat(sessionId, {
-        title,
-        titleByPerson: titleByPerson || undefined,
-      }),
+    (sessionId: string, title: string) => updateChat(sessionId, { title }),
     [updateChat],
   );
 
@@ -6664,6 +6660,20 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           cachePreview: previewFlags.has('context-cache-inspector'),
         })
       : undefined;
+  // The server's title for a chat this client has none for, or whose name a
+  // person gave: it may be too short for the client to take as a title.
+  const serverTitle =
+    activeSession?.title === 'New chat' ||
+    activeOrchestrationSession?.titleSource
+      ? activeOrchestrationSession?.displayTitle
+      : undefined;
+  const barTitle = showNewChatModal
+    ? newChatDraftTitle
+    : importedSessionId
+      ? importedTitle
+      : showOpeningIdentity
+        ? 'Chat'
+        : serverTitle || activeSession?.title || 'Chat';
   const pane = (
     <TranscriptPrefetchTargetProvider value={transcriptPrefetchTarget}>
       <WorkListsUpdatingProbe source={inboxUpdating} streamApiBase={apiBase} />
@@ -6883,18 +6893,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     chrome={chrome}
                     fullscreen={isFullscreenPlacement}
                     isMobile={isMobile}
-                    title={
-                      showNewChatModal
-                        ? newChatDraftTitle
-                        : importedSessionId
-                          ? importedTitle
-                          : showOpeningIdentity
-                            ? 'Chat'
-                            : activeSession?.title === 'New chat' &&
-                                activeOrchestrationSession?.displayTitle
-                              ? activeOrchestrationSession.displayTitle
-                              : (activeSession?.title ?? 'Chat')
-                    }
+                    title={barTitle}
                     stationName={chatStationName}
                     showMeta={
                       !importedSessionId && activeComparison !== undefined
@@ -7017,18 +7016,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     }
                     showDrawerToggle={false}
                     showConnection={false}
-                    sessionTitle={
-                      showNewChatModal
-                        ? newChatDraftTitle
-                        : importedSessionId
-                          ? importedTitle
-                          : showOpeningIdentity
-                            ? 'Chat'
-                            : activeSession?.title === 'New chat' &&
-                                activeOrchestrationSession?.displayTitle
-                              ? activeOrchestrationSession.displayTitle
-                              : activeSession?.title || 'Chat'
-                    }
+                    sessionTitle={barTitle}
                     // station#3309: same identity the desktop header leads with,
                     // from the same session-committed slug — artwork only when the
                     // catalog resolved this agent, identicon from the slug otherwise.
@@ -7273,13 +7261,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           // conversation is already in the inventory read, so the
                           // bar names the chat from the first frame.
                           session={
-                            activeSession.title === 'New chat' &&
-                            activeOrchestrationSession?.displayTitle
-                              ? {
-                                  ...activeSession,
-                                  title:
-                                    activeOrchestrationSession.displayTitle,
-                                }
+                            serverTitle
+                              ? { ...activeSession, title: serverTitle }
                               : activeSession
                           }
                           agent={activeChatAgent}
@@ -8280,8 +8263,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     title: activeSession.title,
                     named: activeOrchestrationSession?.titleSource === 'user',
                     returnFocusTarget: renameTrigger,
-                    onRename: (title, byPerson) =>
-                      handleTitleUpdate(activeSession.id, title, byPerson),
+                    onRename: (title) =>
+                      handleTitleUpdate(activeSession.id, title),
                     onClose: () => setRenameTrigger(null),
                   }}
                   pending={null}

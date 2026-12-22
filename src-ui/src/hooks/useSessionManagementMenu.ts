@@ -42,11 +42,7 @@ interface Agent {
 interface UseSessionManagementMenuOptions {
   sessions: Session[];
   agents: Agent[];
-  onTitleUpdate: (
-    sessionId: string,
-    newTitle: string,
-    byPerson: boolean,
-  ) => void;
+  onTitleUpdate: (sessionId: string, newTitle: string) => void;
   onDelete: (sessionId: string) => void;
 }
 
@@ -107,7 +103,7 @@ export function useSessionManagementMenu({
           (s) => s.conversationId === conv.id,
         );
         if (activeSession) {
-          onTitleUpdate(activeSession.id, renamed?.title ?? name, !clears);
+          onTitleUpdate(activeSession.id, renamed?.title ?? name);
         }
         setRenamingId(null);
       } catch (error) {

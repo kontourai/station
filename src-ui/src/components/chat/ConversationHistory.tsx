@@ -51,11 +51,7 @@ interface ConversationHistoryProps {
    * on its parent's row instead of as a row of its own.
    */
   sideChats?: boolean;
-  onTitleUpdate: (
-    sessionId: string,
-    newTitle: string,
-    byPerson: boolean,
-  ) => void;
+  onTitleUpdate: (sessionId: string, newTitle: string) => void;
   onDelete: (sessionId: string) => void;
   onSelect: (sessionId: string) => void;
   onOpenImportedSession?: (threadId: string) => void;

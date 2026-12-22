@@ -223,12 +223,11 @@ function relevantChatStateFieldsEqual(
 function deriveSessionTitle(
   chatState: Pick<
     ChatUIState,
-    'title' | 'titleByPerson' | 'orchestrationSessionStarted' | 'conversationId'
+    'title' | 'orchestrationSessionStarted' | 'conversationId'
   >,
   conversationMeta: { title?: string } | undefined,
   messages: readonly { role?: string; content?: unknown }[],
 ): string {
-  if (chatState.titleByPerson && chatState.title) return chatState.title;
   const storedTitle = conversationMeta?.title || chatState.title;
   // A legacy Automation chat's stored title is Station's run preamble; it
   // reads as the automation it names.

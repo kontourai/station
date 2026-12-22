@@ -70,9 +70,7 @@ export function useConversationActivityFeed(input: {
     if (
       sessionsFetchedAfterMount &&
       ([...sessions, ...listed].some((item) => item.titleSource === 'user') ||
-        Object.values(activeChatsStore.getSnapshot()).some(
-          (chat) => chat.titleByPerson,
-        ))
+        'station:chat-names' in localStorage)
     )
       void import('./conversationNames').then((names) =>
         names.applyConversationNames(client, sessions, listed),

@@ -20,7 +20,7 @@ export function ChatRenameDialog({
   /** A person gave this name: emptying it brings the automatic title back. */
   named: boolean;
   returnFocusTarget: HTMLElement;
-  onRename: (title: string, byPerson: boolean) => void;
+  onRename: (title: string) => void;
   onClose: () => void;
 }) {
   const [name, setName] = useState(title);
@@ -58,7 +58,7 @@ export function ChatRenameDialog({
             { conversationId, agentSlug, title: next },
             {
               onSuccess: (renamed) => {
-                onRename(renamed?.title ?? next, next !== '');
+                onRename(renamed?.title ?? next);
                 onClose();
               },
             },

@@ -10,6 +10,19 @@ type NamedSession = Pick<
   'conversationId' | 'displayTitle' | 'titleSource'
 >;
 
+/** The last name each conversation was seen under, for this device. */
+export const CHAT_NAMES_KEY = 'station:chat-names';
+const NAMES_KEPT = 200;
+
+function readNames(): Record<string, string> {
+  try {
+    const stored = JSON.parse(localStorage.getItem(CHAT_NAMES_KEY) ?? '{}');
+    return stored && typeof stored === 'object' ? stored : {};
+  } catch {
+    return {};
+  }
+}
+
 /** The last title each conversation's lists were re-read for, so once each. */
 const refreshed = new Map<string, string>();
 
@@ -35,20 +48,35 @@ export function applyConversationNames(
         : [],
     ),
   );
+  const names = readNames();
   for (const [id, chat] of Object.entries(activeChatsStore.getSnapshot())) {
     if (chat.stationBinding || chat.peerChat || !chat.conversationId) continue;
     const session = byConversation.get(chat.conversationId);
-    if (!session) continue;
-    const named = session.titleSource === 'user' || undefined;
     if (
-      (named || chat.titleByPerson) &&
-      (chat.title !== session.displayTitle || chat.titleByPerson !== named)
+      session?.displayTitle &&
+      chat.title !== session.displayTitle &&
+      (session.titleSource === 'user' ||
+        chat.title === names[chat.conversationId])
     )
-      activeChatsStore.updateChat(id, {
-        title: session.displayTitle,
-        titleByPerson: named,
-      });
+      activeChatsStore.updateChat(id, { title: session.displayTitle });
   }
+  // Remembered after it is cleared too: a chat reopened later may still hold it.
+  const named = [...byConversation].flatMap(([id, session]) =>
+    session.titleSource === 'user' ? [[id, session.displayTitle]] : [],
+  );
+  if (named.some(([id, name]) => names[id as string] !== name))
+    try {
+      localStorage.setItem(
+        CHAT_NAMES_KEY,
+        JSON.stringify(
+          Object.fromEntries(
+            [...Object.entries(names), ...named].slice(-NAMES_KEPT),
+          ),
+        ),
+      );
+    } catch {
+      // Without storage a cleared name stays on a reopened chat until it loads.
+    }
   const stale = conversations.filter((item) => {
     const session = byConversation.get(item.id);
     if (

@@ -2,7 +2,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { activeChatsStore } from '../../../contexts/active-chats-store';
-import { applyConversationNames } from '../conversationNames';
+import { applyConversationNames, CHAT_NAMES_KEY } from '../conversationNames';
 
 const AUTOMATIC = 'Draft the release notes for Friday';
 const session = (displayTitle: string, named = false) => ({
@@ -27,6 +27,7 @@ describe('applyConversationNames', () => {
   };
   const title = (id: string) => activeChatsStore.getSnapshot()[id]?.title;
   afterEach(() => {
+    localStorage.clear();
     for (const id of Object.keys(activeChatsStore.getSnapshot()))
       activeChatsStore.removeChat(id);
   });
@@ -50,6 +51,15 @@ describe('applyConversationNames', () => {
     expect(title('mine')).toBe('Generated title');
     applyConversationNames(client, [session('Later title')], []);
     expect(title('mine')).toBe('Generated title');
+  });
+
+  test('a chat reopened with a name cleared meanwhile takes the automatic title', () => {
+    const client = new QueryClient();
+    applyConversationNames(client, [session('Friday notes', true)], []);
+    expect(localStorage.getItem(CHAT_NAMES_KEY)).toContain('Friday notes');
+    open('reopened', 'conv-1', 'Friday notes');
+    applyConversationNames(client, [session(AUTOMATIC)], []);
+    expect(title('reopened')).toBe(AUTOMATIC);
   });
 
   test('reads a list still showing the old title again, once for each title', () => {

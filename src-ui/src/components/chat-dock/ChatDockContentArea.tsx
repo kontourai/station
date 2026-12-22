@@ -113,7 +113,7 @@ interface ChatDockContentAreaProps {
   sideChatsEnabled?: boolean;
   onCloseHistory: () => void;
   onToggleStatsPanel: (show: boolean) => void;
-  onTitleUpdate: (sessionId: string, title: string, byPerson: boolean) => void;
+  onTitleUpdate: (sessionId: string, title: string) => void;
   onDeleteSession: (sessionId: string) => void;
   onFocusSession: (sessionId: string) => void;
   onOpenImportedSession?: (threadId: string) => void;

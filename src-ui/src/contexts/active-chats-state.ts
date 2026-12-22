@@ -658,8 +658,6 @@ export type ChatUIState = {
   agentSlug?: string;
   agentName?: string;
   title?: string;
-  /** `title` is the name a person gave the conversation, not an automatic one. */
-  titleByPerson?: boolean;
   conversationId?: string;
   /**
    * Replaceable execution-session identity for the next live command. The
@@ -1010,7 +1008,6 @@ export type PersistedActiveChat = {
    * it survives a reload instead of showing the default until the next
    * conversation-list fetch resolves. */
   title?: string;
-  titleByPerson?: boolean;
   model?: string;
   modelSource?: EffectiveModelSource;
   executionAgentId?: string;
@@ -1362,7 +1359,6 @@ export function hydrateActiveChats(
       createdAt:
         typeof session.createdAt === 'number' ? session.createdAt : undefined,
       title: text(session.title),
-      titleByPerson: session.titleByPerson === true ? true : undefined,
       model: text(session.model),
       modelSource: text(session.modelSource) as EffectiveModelSource,
       executionAgentId: text(session.executionAgentId),
@@ -1618,7 +1614,6 @@ export function serializeActiveChats(
         : {}),
       createdAt: chat.createdAt,
       title: chat.title,
-      titleByPerson: chat.titleByPerson,
       model: chat.model,
       modelSource: chat.modelSource,
       executionAgentId: chat.executionAgentId,
