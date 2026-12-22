@@ -1,4 +1,6 @@
+import { WORKSPACE_BASIS_PANE_DESCRIPTOR } from '@kontourai/station-basis-pane/workspace-basis-pane';
 import { ConnectionsProvider } from '@kontourai/station-connect';
+import { WORKSPACE_FILE_PREVIEW_PANE_DESCRIPTOR } from '@kontourai/station-contracts/workspace-file-preview';
 /** @vitest-environment jsdom */
 
 import {
@@ -152,6 +154,40 @@ describe('WorkspacePaneAvailabilityList', () => {
     );
     expect(onSelect).not.toHaveBeenCalled();
   });
+
+  test.each([
+    [
+      WORKSPACE_FILE_PREVIEW_PANE_DESCRIPTOR,
+      'How to open',
+      'Select a file in Files to preview it.',
+    ],
+    [
+      WORKSPACE_BASIS_PANE_DESCRIPTOR,
+      'How to open',
+      'Open Basis from an answer or a Task.',
+    ],
+    [available.descriptor, 'Details', 'This pane can’t be opened here.'],
+  ] as const)(
+    'explains %s without offering to open a missing instance',
+    (descriptor, label, reason) => {
+      const onSelect = vi.fn();
+      render(
+        <WorkspacePaneAvailabilityList
+          entries={[{ descriptor, availability: available.availability }]}
+          onSelect={onSelect}
+        />,
+      );
+      const trigger = screen.getByRole('button', {
+        name: `${descriptor.name} ${label}`,
+      });
+      trigger.focus();
+      fireEvent.click(trigger);
+      expect(document.activeElement).toBe(trigger);
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+      expect(screen.getByText(reason).closest('[hidden]')).toBeNull();
+      expect(onSelect).not.toHaveBeenCalled();
+    },
+  );
 
   test('keeps an unplaced known descriptor focusable without selecting it', () => {
     const onSelect = vi.fn();
