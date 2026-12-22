@@ -1,0 +1,11 @@
+{
+  "revision": "5c562c864cf0e69972069fb2bb72b351b53d437e",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Only a link in the new Settings that replaced Feature previews section changed to its public GitHub URL; pages citing Settings remain accurate.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Only a link in the new Settings that replaced Feature previews section changed to its public GitHub URL; pages citing Settings remain accurate.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Only a link in the new Settings that replaced Feature previews section changed to its public GitHub URL; pages citing Settings remain accurate.","inputs":["docs/user/settings.md"]}
+  ]
+}
