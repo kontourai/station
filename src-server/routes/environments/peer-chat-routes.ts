@@ -36,7 +36,6 @@ import { type Context, Hono } from 'hono';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { requestMayBeAnAgent } from '../../security/coding-authority.js';
 import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   boundCarriedMessages,
   encodeImportRequest,

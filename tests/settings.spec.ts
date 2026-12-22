@@ -1589,10 +1589,7 @@ test.describe('Speech services', () => {
         await rate.selectOption('1.25');
         await page.reload();
         await expect(rate).toHaveValue('1.25');
-        await expect(page.locator('html')).toHaveAttribute(
-          'data-theme',
-          theme,
-        );
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         const manage = page.getByRole('link', {
           name: 'Manage speech services',
         });
@@ -1611,7 +1608,9 @@ test.describe('Speech services', () => {
         );
         const group = page.getByRole('region', { name: 'Speech services' });
         await expect(group.getByText('Parakeet · English')).toBeVisible();
-        await group.getByRole('button', { name: 'Set up', exact: true }).click();
+        await group
+          .getByRole('button', { name: 'Set up', exact: true })
+          .click();
         await expect(group.getByLabel('Server address')).toHaveValue(
           'http://localhost:8000',
         );
