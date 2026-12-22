@@ -29,6 +29,9 @@
     var(--k-space-1) calc(var(--safe-left, 0px) + var(--k-space-4));
   border-bottom: 1px solid var(--k-line);
   background: var(--k-panel-raised);
+}
+/* Being offline is a quiet state beside the update's call to act. */
+.offline-reading-launcher--strip {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
@@ -44,14 +47,42 @@
   --app-toolbar-total-height: var(--app-toolbar-height);
 }
 
-/* The maximized phone dock is fixed to the viewport. The difference between
-   it and the remaining app height includes both notices, even when wrapped. */
+/* The phone dock is fixed to the viewport. The difference between it and the
+   remaining app height includes both notices, even when wrapped. Older engines
+   position fixed children from a size container instead; the bottom edge is the
+   one the two boxes share, so the dock hangs from it. */
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
   #root:has(.offline-reading-launcher)
     .app__main:has(> .chat-dock.is-maximized) {
     container-type: size;
   }
+  #root:has(.offline-reading-launcher) .app__main > .chat-dock {
+    top: auto;
+    bottom: var(--chat-visual-viewport-bottom, 0px);
+  }
   #root:has(.offline-reading-launcher) .app__main > .chat-dock.is-maximized {
     --chat-dock-toolbar-clearance: calc(100dvh - 100cqh - var(--safe-top));
+  }
+}
+
+/* On a short phone, Half and Full both cover the toolbar and start under the
+   notices. A keyboard takes the notices' room first, so the composer keeps the
+   whole visible height. */
+@media (max-height: 540px) and (pointer: coarse) {
+  #root:has(.offline-reading-launcher)
+    .app__main:has(> .chat-dock--bottom:not(.is-collapsed)) {
+    container-type: size;
+  }
+  #root:has(.offline-reading-launcher)
+    .app__main
+    > .chat-dock--bottom:not(.is-collapsed) {
+    --chat-dock-toolbar-clearance: max(
+      0px,
+      calc(
+        var(--chat-visual-viewport-height, 100dvh) -
+        100cqh -
+        var(--safe-top)
+      )
+    );
   }
 }

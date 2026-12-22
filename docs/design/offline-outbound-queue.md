@@ -335,10 +335,11 @@ batches of four. This best-effort download skips Save-Data connections.
 Other lazy chunks are cached when first opened online. New build workers
 activate immediately and remove older shell caches; registration bypasses the
 HTTP worker cache and checks for updates at launch and on returning to the tab.
-When the controller changes, the open page offers **Reload to update** above
-the workspace. The page stays open until you choose to reload. If you go
-offline, **Read saved copies** gets its own row. Both rows leave room for
-workspace controls and the maximized phone Chat header.
+When the controller changes, the open page offers **Reload to update** in a row
+above the workspace. You choose when to reload. While you are offline,
+**Read saved copies** gets its own row. Workspace controls and an open phone
+Chat dock start below both rows. On a short phone screen, the dock can cover
+the notices while the keyboard is open to keep the composer visible.
 
 A page loaded from the anonymous fallback reloads on reconnect to obtain the
 current runtime bootstrap. Ordinary navigations always request fresh HTML.

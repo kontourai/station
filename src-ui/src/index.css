@@ -8525,15 +8525,21 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   }
 
   .app__main .chat-dock--bottom:not(.is-collapsed):not(.is-dragging) {
-    top: calc(var(--chat-visual-viewport-top, 0px) + var(--safe-top));
+    top: calc(
+      var(--chat-visual-viewport-top, 0px) +
+      var(--safe-top) +
+      var(--chat-dock-toolbar-clearance, 0px)
+    );
     bottom: auto;
     height: calc(
       var(--chat-visual-viewport-height, 100dvh) -
-      var(--safe-top)
+      var(--safe-top) -
+      var(--chat-dock-toolbar-clearance, 0px)
     ) !important;
     max-height: calc(
       var(--chat-visual-viewport-height, 100dvh) -
-      var(--safe-top)
+      var(--safe-top) -
+      var(--chat-dock-toolbar-clearance, 0px)
     );
     z-index: var(--layer-dock);
   }

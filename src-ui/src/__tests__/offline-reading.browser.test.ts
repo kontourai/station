@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
-import { chromium } from '@playwright/test';
+import { chromium, type Page } from '@playwright/test';
 import { build, type InlineConfig } from 'vite';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { offlineShell } from '../../../scripts/vite-offline-shell';
@@ -18,6 +18,7 @@ declare global {
     reconnectOnlineObserved?: boolean;
     reading: typeof import('../lib/offlineReading');
     openWarm: () => Promise<{ decoder: string }>;
+    openDock: (size: 'half' | 'full') => void;
     persistRequests?: number;
   }
 }
@@ -38,30 +39,48 @@ beforeAll(async () => {
   const root = temp('offline-reading-browser-');
   writeFileSync(
     path.join(root, 'index.html'),
-    '<head><meta name="station-build-version" content="1"><meta name="station-build-commit" content="test-build"></head><body><div id="root"></div><script type="module" src="/main.tsx"></script></body>',
+    '<head><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="station-build-version" content="1"><meta name="station-build-commit" content="test-build"></head><body><div id="root"></div><script type="module" src="/main.tsx"></script></body>',
   );
   writeFileSync(
     path.join(root, 'main.tsx'),
     `
-    import React,{useEffect} from 'react';
+    import React,{useEffect,useState} from 'react';
     import {createRoot} from 'react-dom/client';
     import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
     import {OfflineReadingBoundary} from '${ROOT}/src-ui/src/components/OfflineReadingBoundary';
     import {WebOfflineShell} from '${ROOT}/src-ui/src/components/WebOfflineShell';
     import {Button} from '${ROOT}/src-ui/src/components/Button';
     import '${ROOT}/src-ui/src/index.css';
+    import {useMobileVisualViewport} from '${ROOT}/src-ui/src/hooks/useMobileVisualViewport';
     import {OfflineReadingSection} from '${ROOT}/src-ui/src/views/settings/OfflineReadingSection';
     import * as reading from '${ROOT}/src-ui/src/lib/offlineReading';
     window.reading=reading;
     window.openWarm=()=>import('./warm-surface');
     import {ConnectionsProvider,useConnections} from '@kontourai/station-connect';
     function Probe(){window.connections=useConnections(); useEffect(()=>{window.fixtureMounted=true},[]); return null;}
-    function App(){return <><WebOfflineShell/><OfflineReadingBoundary><QueryClientProvider client={new QueryClient()}>
-      <main className="app" style={{padding:'var(--k-space-4)'}}>
+    // App's and DockShell's markup and class names. The stylesheets, notices and
+    // visual viewport are real; the dock's providers and controls are not here.
+    function Dock({size}){
+      const {style}=useMobileVisualViewport();
+      return <div className="app app--with-sidebar"><div className="app__main">
+        <header className="app-toolbar">Station</header>
+        <main className="main-content"/>
+        <section aria-label="Dock" className={'chat-dock chat-dock--bottom'+(size==='full'?' is-maximized':'')} style={{...style,height:'190px'}}>
+          <div className="chat-dock__header"><Button>Restore</Button></div>
+        </section>
+      </div></div>;
+    }
+    function Workspace(){
+      const [dock,setDock]=useState();
+      window.openDock=setDock;
+      return dock ? <Dock size={dock}/> : <main className="app" style={{padding:'var(--k-space-4)'}}>
         <h1>Live app</h1>
         <OfflineReadingSection/>
         <Button style={{marginTop:'auto',alignSelf:'end'}}>Link chat</Button>
-      </main>
+      </main>;
+    }
+    function App(){return <><WebOfflineShell/><OfflineReadingBoundary><QueryClientProvider client={new QueryClient()}>
+      <Workspace/>
     </QueryClientProvider></OfflineReadingBoundary></>}
     createRoot(document.getElementById('root')).render(<ConnectionsProvider defaultUrl={location.origin}><Probe/><App/></ConnectionsProvider>);
 
@@ -222,6 +241,29 @@ afterAll(async () => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
+const hitTarget = (button: Element) => {
+  const box = button.getBoundingClientRect();
+  return button.contains(
+    document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2),
+  );
+};
+
+/** Install a new build's worker behind an open page. */
+async function offerUpdate(page: Page) {
+  await page.goto(origin);
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  selectUpdatedBuild(true);
+  await page.evaluate(async () =>
+    (await navigator.serviceWorker.getRegistration())!.update(),
+  );
+  const reload = page.getByRole('button', {
+    name: 'Reload to update',
+    exact: true,
+  });
+  await reload.waitFor({ state: 'visible' });
+  return reload;
+}
+
 test('a real worker update and offline-reading action coexist and reload the new build', async () => {
   const context = await browser.newContext({
     viewport: { width: 320, height: 740 },
@@ -230,26 +272,7 @@ test('a real worker update and offline-reading action coexist and reload the new
   context.setDefaultTimeout(5000);
   try {
     const page = await context.newPage();
-    await page.goto(origin);
-    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-    selectUpdatedBuild(true);
-    await page.evaluate(async () =>
-      (await navigator.serviceWorker.getRegistration())!.update(),
-    );
-    const reload = page.getByRole('button', {
-      name: 'Reload to update',
-      exact: true,
-    });
-    await reload.waitFor({ state: 'visible' });
-    const hitTarget = (button: Element) => {
-      const box = button.getBoundingClientRect();
-      return button.contains(
-        document.elementFromPoint(
-          box.x + box.width / 2,
-          box.y + box.height / 2,
-        ),
-      );
-    };
+    const reload = await offerUpdate(page);
     const link = page.getByRole('button', { name: 'Link chat' });
     await page.locator('summary').first().press('Tab');
     expect(await link.evaluate((el) => el.matches(':focus-visible'))).toBe(
@@ -297,6 +320,88 @@ test('a real worker update and offline-reading action coexist and reload the new
     selectUpdatedBuild(false);
   }
 });
+
+test('an open dock on a phone turned sideways keeps both notices usable and gives their room to the keyboard', async () => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  context.setDefaultTimeout(5000);
+  try {
+    const page = await context.newPage();
+    const reload = await offerUpdate(page);
+    await context.setOffline(true);
+    const read = page.getByRole('button', {
+      name: 'Read saved copies',
+      exact: true,
+    });
+    await read.waitFor({ state: 'visible' });
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--safe-top', '24px');
+      window.openDock('full');
+    });
+    await page.setViewportSize({ width: 740, height: 390 });
+    expect(
+      await page.evaluate(
+        () => matchMedia('(max-height: 540px) and (pointer: coarse)').matches,
+      ),
+    ).toBe(true);
+
+    const dock = page.getByRole('region', { name: 'Dock' });
+    const edges = () =>
+      dock.evaluate((el) => {
+        const { top, bottom } = el.getBoundingClientRect();
+        return { top: Math.round(top), bottom: Math.round(bottom) };
+      });
+    const showKeyboard = (visibleHeight: number) =>
+      page.evaluate((height) => {
+        Object.defineProperty(window.visualViewport, 'height', {
+          configurable: true,
+          value: height,
+        });
+        window.visualViewport!.dispatchEvent(new Event('resize'));
+      }, visibleHeight);
+    const noticesEnd = await read.evaluate((button) =>
+      Math.round(button.closest('aside')!.getBoundingClientRect().bottom),
+    );
+    for (const size of ['full', 'half'] as const) {
+      await page.evaluate((next) => window.openDock(next), size);
+      await expect.poll(edges).toEqual({ top: noticesEnd, bottom: 390 });
+      for (const action of [
+        reload,
+        read,
+        dock.getByRole('button', { name: 'Restore' }),
+      ])
+        expect(await action.evaluate(hitTarget)).toBe(true);
+      await showKeyboard(150);
+      await expect.poll(edges).toEqual({ top: 24, bottom: 150 });
+      await showKeyboard(390);
+    }
+    // Older engines position fixed children from a size container.
+    await page.locator('.app__main').evaluate((el) => {
+      el.style.contain = 'layout';
+    });
+    await expect.poll(edges).toEqual({ top: noticesEnd, bottom: 390 });
+
+    await context.setOffline(false);
+    await read.waitFor({ state: 'hidden' });
+    await reload.click();
+    await page.waitForFunction(
+      () =>
+        document.documentElement.dataset.fixtureBuild === 'updated' &&
+        window.fixtureMounted,
+    );
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--safe-top', '24px');
+      window.openDock('half');
+    });
+    await expect.poll(edges).toEqual({ top: 24, bottom: 390 });
+  } finally {
+    await context.close();
+    selectUpdatedBuild(false);
+  }
+}, 30000);
 
 test('opt-in text survives an offline reload under CSP, stays read-only, and clears on request', async () => {
   const context = await browser.newContext();
