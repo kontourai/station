@@ -130,6 +130,8 @@ function SharedRequestsState({
   const issue = useAgentsQuery().data?.find(
     (agent) => agent.slug === slug,
   )?.sharedRequestsIssue;
+  // A remembered answer can be wrong, and some advice here can't be undone.
+  if (!features.isFetchedAfterMount) return null;
   if (features.isSuccess) {
     const feature = features.data?.find(
       ({ id }) => id === 'shared-task-agents',

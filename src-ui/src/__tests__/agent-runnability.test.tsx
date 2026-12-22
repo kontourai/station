@@ -203,6 +203,21 @@ describe('agentRunnability', () => {
     expect(chatReadyAgents).toEqual([]);
   });
 
+  test('an engine that only needs enabling says so in plain words, by its readable name', () => {
+    expect(agentRunnability(NOT_SET_UP)).toEqual({
+      runnable: false,
+      reason:
+        "Claude Code isn't turned on for chats yet. Enable it to start chatting.",
+      enable: NOT_SET_UP.enable,
+    });
+    // Without the signal there is no Enable button, so the server's own
+    // sentence stands.
+    expect(agentRunnability({ ...NOT_SET_UP, enable: undefined })).toEqual({
+      runnable: false,
+      reason: NOT_SET_UP.unavailableReason,
+    });
+  });
+
   test('the enable signal is passed through, never inferred from prose', () => {
     expect(agentRunnability(NOT_SET_UP)).toMatchObject({
       runnable: false,

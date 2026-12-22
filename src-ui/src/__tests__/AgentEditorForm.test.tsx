@@ -15,6 +15,7 @@ const modelConnections: any[] = [];
 const sharing = {
   previews: [] as { id: string; enabled: boolean }[],
   issue: undefined as string | undefined,
+  checked: true,
 };
 
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
@@ -33,7 +34,11 @@ vi.mock('@kontourai/station-sdk', () => ({
     isError: false,
   }),
   useEngineConnectionsQuery: () => ({ data: agentConnections }),
-  useFeaturePreviewsQuery: () => ({ isSuccess: true, data: sharing.previews }),
+  useFeaturePreviewsQuery: () => ({
+    isSuccess: true,
+    isFetchedAfterMount: sharing.checked,
+    data: sharing.previews,
+  }),
   useAgentsQuery: () => ({
     data: [{ slug: 'agent-one', sharedRequestsIssue: sharing.issue }],
   }),
@@ -226,6 +231,15 @@ describe('AgentEditorForm', () => {
           ],
         ],
       });
+    });
+
+    test('gives no advice from a remembered setting', () => {
+      Object.assign(sharing, { previews: on, issue: 'engine', checked: false });
+      try {
+        expect(row()).toEqual({ text: 'Engine and model locked.', links: [] });
+      } finally {
+        sharing.checked = true;
+      }
     });
 
     test('nothing wrong claims nothing more', () => {

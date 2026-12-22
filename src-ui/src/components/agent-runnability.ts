@@ -66,7 +66,12 @@ const AGENT_NOT_RUNNABLE_FALLBACK = 'Not currently runnable.';
 
 type RunnabilityAgent = Pick<
   AgentData,
-  'available' | 'unavailableReason' | 'enable' | 'execution'
+  | 'available'
+  | 'unavailableReason'
+  | 'enable'
+  | 'execution'
+  | 'engineDisplayName'
+  | 'name'
 >;
 
 export function agentRunnability(agent: RunnabilityAgent): AgentRunnability {
@@ -76,6 +81,12 @@ export function agentRunnability(agent: RunnabilityAgent): AgentRunnability {
     ...(agent.enable ? { enable: agent.enable } : {}),
   });
   if (agent.available === false) {
+    // The server's sentence here is for someone managing Agents. Beside an
+    // Enable button, say what the button does. `enable`, not the prose, says so.
+    if (agent.enable)
+      return notRunnable(
+        `${agent.engineDisplayName ?? agent.name} isn't turned on for chats yet. Enable it to start chatting.`,
+      );
     return notRunnable(agent.unavailableReason ?? AGENT_NOT_RUNNABLE_FALLBACK);
   }
   return { runnable: true };
