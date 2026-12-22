@@ -31,8 +31,9 @@
   min-height: 44px;
 }
 
-.global-find__results .command-palette__option {
-  line-height: 1.45;
+.global-find__results .command-palette__option,
+.workspace-search .global-find__match {
+  line-height: var(--k-leading-normal);
 }
 
 .global-find__results .command-palette__option[aria-selected="true"] {
@@ -73,7 +74,8 @@
   font-size: var(--k-text-sm);
 }
 
-.global-find__results mark {
+.global-find__results mark,
+.workspace-search__results mark {
   background: color-mix(in srgb, var(--k-focus) 23%, transparent);
   color: inherit;
 }

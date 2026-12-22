@@ -1,0 +1,7 @@
+{
+  "revision": "2216d4e73f1882afd13b77703b18e4a2a08e5129",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Inspected Search chats and All work with compact 125% text in the Chats column. Both fit at 240, 339 and 560 pixels, with 44px icon targets and keyboard focus on the scope after Tab. The documented palette and navigation are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxPanel.css"]}
+  ]
+}

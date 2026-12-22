@@ -1,0 +1,13 @@
+{
+  "revision": "308a2c5644658d1bc55f565085e1645f6576ca53",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked Git checkout, commit and push through the public hooks. A successful checkout or commit now invalidates the affected folder’s coding diff. The public-hook regression mounts a real query, commits against a controlled transport, and checks open and remounted observers. Push keeps its existing reads.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/git-repos-domain.public.test.tsx","packages/sdk/src/query-domains/chatRuntimeCoding.ts","packages/sdk/src/query-domains/projectData.ts"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Reviewed the Task and workspace diff surfaces. Refreshing a folder after a Git write or on an invalidated remount leaves the worktree-to-index comparison and the separate file Changes comparison untouched.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","packages/sdk/src/query-domains/chatRuntimeCoding.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The SDK reference now describes the diff refresh. This changes cache behavior within the existing client and leaves connection setup and host prerequisites unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Confirmed that the public query and mutation names are unchanged and that the SDK reference now includes the diff invalidation behavior.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

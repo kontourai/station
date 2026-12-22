@@ -259,10 +259,11 @@ current phone screen, with its paperclip, mic, Agent & model picker and
 | Project page | ![Baseline Project page](../learn/media/project-start-before.png) | ![Project start composer](../learn/media/project-start-after.png) |
 
 The three historical frames record #3490's redesign at the revisions in the
-media manifest. Later Project identity marks, server run-location updates, Agent
-grouping and Agent & model overrides are not pictured in them; they are not captures or visual qualification of the current
-composer. The Project page no longer mounts a start composer, so its After
-frame has no current counterpart.
+media manifest. They predate the current Project identity marks, run locations,
+Agent grouping and Agent & model overrides. Today, Project Overview offers
+**Chat** and **Task** above the shared composer. Choosing either moves focus
+to the prompt. If the empty Project finishes loading while you’re navigating
+the sidebar, focus stays in the sidebar.
 The **⋯** they show held only **Use a visual skill**. Home still offers it;
 New Chat offers it once a visual skill is installed. **Copy link to this draft** appears there only while
 `prompt-links` is on.
@@ -1350,12 +1351,15 @@ bubble's ⋯ menu), "May have reached the agent" with Check and Discard…, and
 for not sent and may-have-reached, and caution-coloured for a send with no
 answer. An assistant row with nothing to draw renders no bubble: the streaming
 row appears with its first text, reasoning or tool row (the pill carries the
-starting state before that) and eases in, and a settled row whose only content
-is reasoning keeps a collapsed reasoning disclosure. A closed reasoning row
-leads with what the step is about, its opening heading or first sentence
-(**Checking the adapter · 412 words**), and reads **Reasoning** once open,
-where the body says the rest. On a
-phone, live reasoning disclosures also start collapsed. A turn that
+starting state before that) and eases in. A reasoning step opens only when the
+reader opens it, live or settled, on every screen size. While it is the last
+thing the turn has drawn it reads **Thinking · 38 words** with the step's
+opening heading or first sentence on the line under it, two lines at most;
+once anything follows it, that line folds by height and the row leads with
+the headline instead (**Checking the adapter · 412 words**). Open, it reads
+**Reasoning** and the body says the rest. A settled row keeps each step where
+it streamed, as that one closed line, so the answer does not move when the
+turn settles. A turn that
 ended with nothing to draw (no text, tool or file rows, or only reasoning the
 reader hides) keeps its row as one line, **No reply**, or **Canceled** when it
 was stopped, with the turn's actions at the end of that line, so both are the
@@ -1420,8 +1424,12 @@ life, so its running calls changing never resize the card, and the elapsed time
 holds its column from the start, so its appearing never widens it. While the
 turn runs, a collapsed batch with reasoning shows its latest step's headline
 above the running calls, at most two lines, so the reader sees why the calls
-are happening; opening the batch shows every step as its own closed,
-headlined reasoning row, and the caption folds away when the turn settles.
+are happening; a lone step becoming a batch keeps that line where it was, so
+the first call changes the summary's words, not the shape. At the turn's
+live edge the last call keeps its row between calls rather than closing for
+the next one to open it again. Opening the batch shows every step as its own
+closed, headlined reasoning row; the caption and that row fold by height once
+the answer follows the batch or the turn settles.
 Tool rows read the same on every engine (`engine-tool-phrases`): an engine
 built-in such as Claude's `TodoWrite` or Codex's `update_plan` reads "Updated
 the plan · 3 of 6 done", another MCP server's tool reads as its own verb
@@ -2281,6 +2289,8 @@ device gets the floating toolbar.
   floating toolbar, the iOS edit menu), added by the media-intake plugin
   ([native capabilities](native-capabilities.md)). The page reports whether
   the settled selection is citable and listens for the tap; nothing is drawn.
+  Settled means unchanged for 350 ms, even with a finger still down: iOS
+  sends no `touchend` after a selection-handle drag.
 - **Phone browser.** A page cannot add to the OS menu, so a **Cite selection**
   [pill](../../src-ui/src/components/chat/CitationPill.tsx) appears above the
   composer once the selection handles stop moving. A press keeps the selection
@@ -2292,8 +2302,8 @@ and [ToolCallDisplay](../../src-ui/src/components/chat/ToolCallDisplay.tsx).
 [Selection capture](../../src-ui/src/components/chat/citation-selection.ts)
 reads a region's visible text, skipping controls, hidden content and nested
 regions, so a selection that brushes a code block's copy button still cites
-the highlighted words. A selection across two messages is refused. A
-citation keeps a text-quote selector: the words, 32 characters of
+the highlighted words, and keeps a table's cells apart as separate words. A
+selection across two messages is refused. A citation keeps a text-quote selector: the words, 32 characters of
 whitespace-collapsed context on each side, and an offset hint
 ([citations](../../src-ui/src/utils/citations.ts)). Finding it again tries
 the offset, then the single occurrence whose context matches, then the only
@@ -2313,7 +2323,9 @@ handoffs and Discard undo keep it. A draft holds up to 16. A chip opens the
 passage in context, an optional comment (up to 2,000 characters; with the
 preview on) and **Go to source**; the chip's own × removes it. Removing an anchor removes the
 space its insert added. Citing focuses the composer with the caret after the
-marker, so the person types on; on a phone that raises the keyboard. With a
+marker, so the person types on; in a phone browser and the Android app that
+raises the keyboard, while the iOS app's keyboard waits for a tap on the
+composer ([native capabilities](native-capabilities.md)). With a
 mouse and the preview on, it also opens the editor. Drafts saved with
 v1 answer quotes reload as anchored citations.
 
