@@ -4,7 +4,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
  * Records an explicit choice of browser speech. Dictation has no default
  * recipient, so a page that never chose opens setup instead of recording.
  */
-export async function chooseBrowserDictation(page: Page) {
+async function chooseBrowserDictation(page: Page) {
   await page.addInitScript(() => {
     const key = 'station-device-settings-v1';
     const saved = localStorage.getItem(key);

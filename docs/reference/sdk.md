@@ -5333,10 +5333,10 @@ arbitrary ID is not evidence of plugin ownership.
 ## Voice
 
 Registries and interfaces for client-side STT/TTS provider objects. Registration
-is explicit; Station's built-in provider module calls it during import and
-`VoiceProviderContext` subscribes to registry changes. Registering a browser
-object is not server-side provider registration, credential configuration or
-proof that microphone/playback works.
+is explicit. Station loads its voice runtime after the first view; that runtime
+registers the built-in providers and passes registry changes to
+`VoiceProviderContext`. Registering a browser object is not server-side provider
+registration, credential configuration or proof that microphone/playback works.
 
 ### `voiceRegistry`
 

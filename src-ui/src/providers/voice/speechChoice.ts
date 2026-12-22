@@ -1,4 +1,5 @@
 import type { STTProvider } from '@kontourai/station-sdk';
+import { deviceSettingsStore } from '../../lib/device-settings-store';
 
 /**
  * What this device saved for dictation or playback. `''` is no choice yet,
@@ -78,15 +79,8 @@ export function isBuiltInSpeech(provider: object): boolean {
  * Off is refused where recording starts. Plugins reach providers through the
  * registry, past every control that Off removes.
  */
-let refusals = 0;
-export function refuseCapture(): () => void {
-  refusals += 1;
-  return () => {
-    refusals -= 1;
-  };
-}
 export function captureRefused(): boolean {
-  return refusals > 0;
+  return deviceSettingsStore.get('sttProvider') === SPEECH_OFF;
 }
 
 /** The one provider that may record for the saved choice, or why none may. */

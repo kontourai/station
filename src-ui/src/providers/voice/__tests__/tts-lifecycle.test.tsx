@@ -2,6 +2,7 @@
 import { type STTProvider, voiceRegistry } from '@kontourai/station-sdk';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { markHomeStartPainted } from '../../../app-shell/after-home-paint';
 import { VoiceProviderContext } from '../../../contexts/VoiceProviderContext';
 import { useSTT } from '../../../hooks/useSTT';
 import { useTTS } from '../../../hooks/useTTS';
@@ -23,6 +24,14 @@ vi.mock('../../../contexts/DeviceSettingsContext', () => ({
   }),
   useDeviceSettingsActions: () => ({ setDeviceSetting: vi.fn() }),
 }));
+
+/** The runtime arrives after the first view, in its own chunk. */
+async function runtimeReady() {
+  await act(async () => {
+    markHomeStartPainted();
+    await import('../VoiceRuntime');
+  });
+}
 
 function speaker() {
   return {
@@ -62,6 +71,7 @@ test('replacing a readback provider stops its playback without interrupting dict
     () => ({ mic: useSTT(), playback: useTTS() }),
     { wrapper: VoiceProviderContext },
   );
+  await runtimeReady();
   await act(async () => {
     result.current.mic.startListening();
     result.current.playback.speak('First answer', { rate: 1.25 });
@@ -84,7 +94,7 @@ test('replacing a readback provider stops its playback without interrupting dict
   expect(mic.cancelListening).toHaveBeenCalledOnce();
 });
 
-test('the host retires microphones started directly by plugins without a composer', () => {
+test('the host retires microphones started directly by plugins without a composer', async () => {
   function microphone(name: string): STTProvider {
     let listening = false;
     return {
@@ -109,6 +119,7 @@ test('the host retires microphones started directly by plugins without a compose
   next.cancelListening = vi.fn();
   voiceRegistry.registerSTT(legacy);
   const { unmount } = renderHook(useTTS, { wrapper: VoiceProviderContext });
+  await runtimeReady();
   legacy.startListening();
   act(() => {
     voiceRegistry.registerSTT(next);

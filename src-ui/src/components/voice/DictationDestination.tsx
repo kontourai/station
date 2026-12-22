@@ -101,5 +101,3 @@ export function DictationDestination({ label }: { label: string }) {
     </div>
   );
 }
-
-export default DictationDestination;

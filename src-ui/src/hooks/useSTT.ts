@@ -19,12 +19,12 @@ import {
   useOptionalVoiceProviderContext,
   useVoiceProviderContext,
 } from '../contexts/VoiceProviderContext';
-import { cancelDictation, dictationOwners } from '../providers/voice/dictation';
 import {
-  DICTATION_REASONS,
-  type SpeechStatus,
-} from '../providers/voice/speechChoice';
-import { ownsAudio, useAudioAvailable } from '../providers/voice/voicePlayback';
+  cancelDictation,
+  dictationOwners,
+  ownsAudio,
+  useAudioAvailable,
+} from '../providers/voice/voicePlayback';
 
 export interface UseSTTResult {
   supported: boolean;
@@ -42,8 +42,8 @@ export interface UseSTTResult {
 const noopSubscribe = () => () => {};
 
 export function useSTT(token?: symbol): UseSTTResult {
-  const { activeSTT, dictationStatus } = useVoiceProviderContext();
-  return useSTTFor(activeSTT, dictationStatus, token);
+  const { activeSTT, dictationReason } = useVoiceProviderContext();
+  return useSTTFor(activeSTT, dictationReason, token);
 }
 
 /** `useSTT` for a surface that may render outside the voice provider. */
@@ -51,7 +51,7 @@ export function useOptionalSTT(): UseSTTResult | null {
   const context = useOptionalVoiceProviderContext();
   const result = useSTTFor(
     context?.activeSTT ?? null,
-    context?.dictationStatus ?? 'unavailable',
+    context?.dictationReason,
   );
   return context ? result : null;
 }
@@ -132,7 +132,7 @@ function useDictationCapture(activeSTT: ActiveSTT) {
 
 function useSTTFor(
   activeSTT: ActiveSTT,
-  status: SpeechStatus,
+  reason: string | undefined,
   token?: symbol,
 ): UseSTTResult {
   const available = useAudioAvailable(token);
@@ -144,9 +144,9 @@ function useSTTFor(
       ? 'End the active call before dictating.'
       : busy
         ? 'Finish the current dictation first.'
-        : activeSTT || status === 'ready'
-          ? activeSTT?.unsupportedReason
-          : DICTATION_REASONS[status],
+        : activeSTT
+          ? activeSTT.unsupportedReason
+          : reason,
     errorMessage: state === 'error' ? activeSTT?.errorMessage : undefined,
     state,
     transcript,

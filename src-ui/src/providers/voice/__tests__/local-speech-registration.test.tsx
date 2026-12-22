@@ -2,6 +2,7 @@
 import { voiceRegistry } from '@kontourai/station-sdk';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { markHomeStartPainted } from '../../../app-shell/after-home-paint';
 import {
   useVoiceProviderContext,
   VoiceProviderContext,
@@ -53,6 +54,15 @@ vi.mock('../../../contexts/DeviceSettingsContext', () => ({
   }),
   useDeviceSettingsActions: () => ({ setDeviceSetting: vi.fn() }),
 }));
+// Browser speech is not under test; its registration would join every list.
+vi.mock('../index', () => ({}));
+/** The runtime arrives after the first view, in its own chunk. */
+async function runtimeReady() {
+  await act(async () => {
+    markHomeStartPainted();
+    await import('../VoiceRuntime');
+  });
+}
 function Probe() {
   const { availableSTT, activeSTT, dictationStatus } =
     useVoiceProviderContext();
@@ -86,6 +96,7 @@ afterEach(() => {
 
 test('disabling the preview while the provider loads prevents registration', async () => {
   const view = render(tree());
+  await runtimeReady();
   const registrations: string[] = [];
   const unsubscribe = voiceRegistry.subscribe(() => {
     const provider = voiceRegistry.getSTT('station-local');
@@ -108,6 +119,7 @@ test('disabling the preview while the provider loads prevents registration', asy
 
 test('app registration is absent while local-speech is off or unresolved, present while on, and removed on a live disable', async () => {
   const view = render(tree());
+  await runtimeReady();
   expect(voiceRegistry.getSTT('station-local')).toBeUndefined();
   state.previews = [
     { id: 'walkthroughs', enabled: true },
@@ -140,6 +152,7 @@ test('disable and Station switch dispose the old provider including a late micro
   });
   vi.stubGlobal('MediaRecorder', class {});
   const view = render(tree());
+  await runtimeReady();
   await view.findByText('Station (local) / station-local');
   const old = voiceRegistry.getSTT('station-local')!;
   act(() => old.startListening());
@@ -161,6 +174,7 @@ test('Station speech is registered only while the Station authority is verified'
   state.previews = [{ id: 'local-speech', enabled: true }];
   state.verified = false;
   const view = render(tree());
+  await runtimeReady();
   await act(async () => {
     await import('../LocalSpeechSTTProvider');
   });
@@ -192,6 +206,7 @@ test('a missing saved local provider never redirects dictation to a browser serv
   try {
     state.previews = [{ id: 'local-speech', enabled: true }];
     const view = render(tree());
+    await runtimeReady();
     await view.findByText(/Station \(local\) \/ station-local/);
     state.previews = [];
     view.rerender(tree());

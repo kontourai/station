@@ -7,6 +7,7 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { markHomeStartPainted } from '../../../app-shell/after-home-paint';
 import {
   useVoiceProviderContext,
   VoiceProviderContext,
@@ -50,6 +51,14 @@ function voiceTree(key: string, client: QueryClient) {
   );
 }
 
+/** The runtime arrives after the first view, in its own chunk. */
+async function runtimeReady() {
+  await act(async () => {
+    markHomeStartPainted();
+    await import('../VoiceRuntime');
+  });
+}
+
 function client() {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } });
 }
@@ -75,6 +84,7 @@ test('changing the mounted Station retires its stubs and preserves a plugin repl
   vi.stubGlobal('fetch', fetchCapabilities);
   _setApiBase('https://station-a.test');
   const view = render(voiceTree('a', client()));
+  await runtimeReady();
   await screen.findByText('Remote STT / Remote TTS');
 
   expect(voiceRegistry.getSTT('remote-stt')?.isSupported).toBe(false);
@@ -115,6 +125,7 @@ test('empty and failed observations retire cached capability stubs before remoun
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   const queryClient = client();
   const view = render(voiceTree('a', queryClient));
+  await runtimeReady();
   await screen.findByText('Remote STT / Remote TTS');
 
   await act(async () =>

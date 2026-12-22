@@ -69,8 +69,8 @@ function collectChunkGraph(
 
 /**
  * The required install set: the static shell, then the entry, `main` and
- * voice graphs (boot imports main; main starts voice registration without a
- * mounted consumer) and every asset the document names.
+ * voice graphs (boot imports main; the voice context in main loads the voice
+ * runtime after the first view, with no screen asking for it) and every asset the document names.
  */
 function shellFiles(bundle: Rollup.OutputBundle, html: string): Set<string> {
   const files = new Set<string>([

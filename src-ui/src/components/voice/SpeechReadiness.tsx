@@ -174,5 +174,3 @@ export function SpeechReadiness({
     </>
   );
 }
-
-export default SpeechReadiness;
