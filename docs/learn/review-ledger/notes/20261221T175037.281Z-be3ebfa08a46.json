@@ -1,0 +1,7 @@
+{
+  "revision": "649406ae5ff868be1a2a979fdb706d501c0e06ad",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Re-reviewed after the feature preview check gained the budget: the Feature previews table, names and lifecycle rows the check reads are unchanged, and no user-facing claim depends on the count.","inputs":["docs/user/settings.md","scripts/__tests__/feature-preview-docs-check.test.ts","scripts/feature-preview-docs-check.mjs"]}
+  ]
+}

@@ -15,7 +15,7 @@ import {
   type ChatDockMobileExtentToggle,
   ChatDockMobileHeader,
 } from '../components/chat-dock/ChatDockMobileHeader';
-import { orbitChatCommands } from '../components/chat-dock/chatHeaderActions';
+import { orbitChatCommands } from '../components/chat-dock/orbitChatCommands';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
 
@@ -913,7 +913,7 @@ describe('full-screen and peek control (#4391)', () => {
       dockToggle: { state: 'collapsed', onExpand, onCollapse: vi.fn() },
     });
     fireEvent.click(
-      screen.getByRole('button', { name: /Open read-only task on Studio/ }),
+      screen.getByRole('button', { name: /Open task on Studio/ }),
     );
     expect(screen.getByText('Studio')).toBeTruthy();
     expect(onExpand).toHaveBeenCalledOnce();
