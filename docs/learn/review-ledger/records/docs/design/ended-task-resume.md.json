@@ -34,8 +34,6 @@
 
     "src-ui/src/views/task-workspace/TaskResumeSection.tsx",
 
-    "config/feature-previews/task-resume.json",
-
     "scripts/cli-mcp-parity.json",
 
     "src-server/services/projects/__tests__/task-resume.service.test.ts",

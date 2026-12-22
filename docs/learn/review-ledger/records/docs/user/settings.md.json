@@ -100,8 +100,6 @@
 
     "src-server/runtime/routes/runtime-work-follow-up.ts",
 
-    "config/feature-previews/work-follow-up.json",
-
     "src-server/services/projects/work-follow-up.ts",
 
     "src-ui/src/views/task-workspace/review/TaskReviewTab.tsx",
@@ -296,8 +294,6 @@
 
     "src-ui/src/components/chat/SessionOutline.tsx",
 
-    "config/feature-previews/shared-task-agents.json",
-
     "src-server/services/projects/task-room-shared-host.ts",
 
     "src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx",
@@ -321,8 +317,6 @@
     "src-ui/src/__tests__/ChatMessageList.test.tsx",
 
     "src-ui/src/components/room/AgentProfileTrigger.tsx",
-
-    "config/feature-previews/task-inbox-actions.json",
 
     "src-ui/src/components/chat-dock/useConversationWorkState.ts",
 
