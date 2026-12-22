@@ -6,7 +6,7 @@ import { SkeletonBlock } from '../components/state';
 import { useEngineAccountRead } from '../hooks/useEngineRecovery';
 import { CredentialProfileDeviceCodeLogin } from './CredentialProfileDeviceCodeLogin';
 
-const authStateLabels: Record<EnrolmentAuthState, string> = {
+export const authStateLabels: Record<EnrolmentAuthState, string> = {
   authenticated: 'Signed in',
   unauthenticated: 'Signed out',
   unknown: 'Sign-in status unknown',

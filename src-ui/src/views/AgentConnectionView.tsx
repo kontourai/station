@@ -97,7 +97,10 @@ import { engineSettingsForSave } from '../utils/engineSettingsForSave';
 import { connectionEngineId } from '../utils/execution';
 import { formatBytes } from '../utils/formatBytes';
 import { describeStationFailure } from '../utils/stationFailure';
-import { CredentialProfileEnrolment } from './CredentialProfileEnrolment';
+import {
+  authStateLabels,
+  CredentialProfileEnrolment,
+} from './CredentialProfileEnrolment';
 import { CredentialProfileAccess } from './CredentialProfileLoginProfiles';
 import { useCustomizeDetailHeader } from './CustomizeSectionFrame';
 import {
@@ -1359,7 +1362,7 @@ function AppHomeProfileField({
             {status && (
               <p className="editor-help">
                 {status.exists
-                  ? `Contents: ${status.seededFrom === 'global-import' ? 'imported snapshot' : 'empty'} · Sign-in: ${status.authState}${status.keychainAuthPossible ? ' · macOS Keychain sign-in also works' : ''}`
+                  ? `Contents: ${status.seededFrom === 'global-import' ? 'imported snapshot' : 'empty'} · ${authStateLabels[status.authState]}${status.keychainAuthPossible ? ' · macOS Keychain sign-in also works' : ''}`
                   : 'Created on the first session with this on.'}
               </p>
             )}
@@ -1881,7 +1884,7 @@ function CredentialProfileLabelEditor({
         aria-label={`Label for ${profileRef}`}
         value={label}
         onChange={(event) => onChange(event.target.value)}
-        placeholder="Management label"
+        placeholder="Label"
       />
       <button
         type="button"
@@ -1966,7 +1969,7 @@ function CredentialProfileCreateForm({
         aria-label="Account label"
         value={profileLabel}
         onChange={(event) => setProfileLabel(event.target.value)}
-        placeholder="Management label (optional)"
+        placeholder="Label (optional)"
       />
       <button
         type="button"
@@ -2001,7 +2004,7 @@ function CredentialProfileProvisioning({
 }) {
   const [includeCredentials, setIncludeCredentials] = useState(false);
   return (
-    <fieldset>
+    <fieldset className="editor-fieldset">
       <legend className="editor-label">Import settings</legend>
       <p className="editor-help">
         Copies your global {engineLabel} settings into an account. Sign-in
@@ -2074,7 +2077,7 @@ function CredentialRecoveryPolicy({
   onChange: (enabled: boolean) => void;
 }) {
   return (
-    <fieldset>
+    <fieldset className="editor-fieldset">
       <legend className="editor-label">Automatic switching</legend>
       <Checkbox
         id={`${connectionId}-credential-recovery-automatic`}

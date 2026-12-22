@@ -92,15 +92,20 @@ describe('starting a chat with a just-connected engine', () => {
   test.each(['success', 'failure'] as const)(
     'a late %s cannot open Chat or show an old error',
     async (outcome) => {
-      const result = Promise.withResolvers<{ data: { slug: string } }>();
-      state.materialize.mockReturnValue(result.promise);
+      let resolve!: (value: { data: { slug: string } }) => void;
+      let reject!: (error: Error) => void;
+      state.materialize.mockReturnValue(
+        new Promise((onResolve, onReject) => {
+          resolve = onResolve;
+          reject = onReject;
+        }),
+      );
       const view = renderHook(() => useStartChatWithEngine());
       const request = view.result.current.start('lab', 'Lab Engine');
       state.current = false;
       await act(async () => {
-        if (outcome === 'failure')
-          result.reject(new Error('private old error'));
-        else result.resolve({ data: { slug: 'lab' } });
+        if (outcome === 'failure') reject(new Error('private old error'));
+        else resolve({ data: { slug: 'lab' } });
         await request;
       });
       expect(view.result.current.notice).toBeNull();

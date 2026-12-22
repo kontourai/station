@@ -633,6 +633,12 @@
 .credential-recovery {
   display: grid;
   gap: 12px;
+  margin-block: 16px;
+}
+
+.credential-recovery > .editor-fieldset {
+  display: grid;
+  gap: 8px;
 }
 
 .credential-recovery__status {

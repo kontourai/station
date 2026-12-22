@@ -489,6 +489,26 @@ async function seedRoutes(
         await route.fulfill(json(ACP_READS[path]));
         return;
       }
+      // Home's engine cards ask whether this person may start an installer.
+      // Here they may not, and none has run.
+      const installer = path.match(
+        /^\/acp\/registry\/(claude|codex)\/install-terminal$/,
+      )?.[1];
+      if (request.method() === 'GET' && installer) {
+        await route.fulfill(
+          json({
+            success: true,
+            data: {
+              name: installer === 'claude' ? 'Claude Code' : 'Codex',
+              command: installer,
+              allowed: false,
+              canStop: false,
+              terminal: null,
+            },
+          }),
+        );
+        return;
+      }
       await rejectUnexpectedFixtureRequest(route);
     },
   );

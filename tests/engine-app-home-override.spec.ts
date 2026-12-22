@@ -1,5 +1,6 @@
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import type { AccountPreferencesView } from '@kontourai/station-contracts/account-preferences';
 import type { CredentialRecoveryGroupProjection } from '@kontourai/station-contracts/connection-recovery';
 import type { AppHomeProfileStatus } from '@kontourai/station-sdk';
@@ -55,6 +56,19 @@ for (const width of [390, 1440]) {
           return rejectUnexpectedFixtureRequest(route);
         },
       );
+      // The first signed-in engine becomes the default for new chats without
+      // a click. Only that one automatic pick is expected, never a chosen one.
+      await page.route('**/config/new-chat-default', async (route) => {
+        const pick = { agent: 'claude', reason: 'first-signed-in' };
+        const request = route.request();
+        if (
+          request.method() !== 'POST' ||
+          !isDeepStrictEqual(request.postDataJSON(), pick)
+        ) {
+          return rejectUnexpectedFixtureRequest(route);
+        }
+        await route.fulfill({ json: { success: true, data: pick } });
+      });
       await page.route('**/api/me/preferences', async (route) => {
         if (route.request().method() !== 'GET') {
           return rejectUnexpectedFixtureRequest(route);
@@ -197,6 +211,12 @@ for (const width of [390, 1440]) {
         });
         await expect(automatic).toBeEnabled();
         await expect(automatic).not.toBeChecked();
+        // The account groups are headings and space, not browser-drawn boxes.
+        for (const name of ['Import settings', 'Automatic switching']) {
+          await expect(
+            accounts.getByRole('group', { name, exact: true }),
+          ).toHaveCSS('border-top-width', '0px');
+        }
       };
 
       await openAdvanced();
@@ -251,6 +271,9 @@ for (const width of [390, 1440]) {
         name: 'Include sign-in credentials',
       });
       await expect(include).not.toBeChecked();
+      await expect(
+        appHomeSection.getByText(/^Contents: empty · Signed out/),
+      ).toBeVisible();
       await include.check();
       await expect(include).toBeChecked();
       await recoverAccounts();
