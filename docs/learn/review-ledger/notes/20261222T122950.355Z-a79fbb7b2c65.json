@@ -1,0 +1,21 @@
+{
+  "revision": "3128adde395bff6b5153b50af6e67f66d705e668",
+
+  "notes": [
+    {"path":"docs/design/station-connection.md","note":"Checked the added catch-up sentence against rereadFailedSessions, useOrchestrationSessionActivityQuery and the dock view model. The stream asks once for active session reads that are failed, for its own Station and authority. The 60-second poll is unchanged. The relay journey in Chromium fails on the old source because the notice stays and passes with the change, using local Stations and a scripted model.","inputs":["docs/design/station-connection.md","src-ui/src/connections/__tests__/station-state-partitions.test.ts","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts","tests/station-connection-chat.spec.ts"]},
+
+    {"path":"docs/README.md","note":"Checked the Station connections map entry. Its scope still matches the edited page, which gained one sentence on a failed session read after reconnect.","inputs":["docs/README.md","docs/design/station-connection.md"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the connection budget and one stream per API base. The change adds one bounded HTTP read when a paired stream catches up with a failed read. No stream, cursor or transport changed.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched for the orchestration stream owner and Station connection state. The change stays inside the existing stream module and its Station partition test. No module boundary or owner moved.","inputs":["docs/architecture/module-map.md","src-ui/src/connections/__tests__/station-state-partitions.test.ts","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the interruption, reconnect and send rules. The stream only repeats a failed session read when it catches up. Draft, queue, Continue and send conditions are unchanged, and the relay journey now requires Send to work after recovery.","inputs":["docs/design/chat-composer.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the end-to-end guidance that covers the relay spec. The spec keeps its command, bucket and fixtures and gains two assertions, for the cleared notice and for Send.","inputs":["docs/guides/testing.md","tests/station-connection-chat.spec.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Searched for the caught-up frame and session event window. No contract field, frame or response changed. The client reacts to the existing caught-up frame.","inputs":["docs/reference/contracts.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the reconnect and continued-chat descriptions. A recovered chat no longer keeps a false unreadable-record notice. No described concept changed.","inputs":["docs/user/concepts.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]}
+  ]
+}
