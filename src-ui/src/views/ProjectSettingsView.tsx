@@ -112,7 +112,10 @@ const PREVIEWS = {
   schedules: ['project-schedules', 'Project schedules'],
   'task-connections': [STATION_FLEET_PREVIEW, 'Station Fleet'],
   'open-factory': [PROJECT_OPEN_FACTORY_PREVIEW_ID, 'Factory inspection'],
-  'open-factory-runs': [OPEN_FACTORY_RUNS_PREVIEW_ID, 'Factory runs'],
+  'open-factory-runs': [
+    OPEN_FACTORY_RUNS_PREVIEW_ID,
+    'The Factory runs preview',
+  ],
 } as const;
 const loadGeneral = () => import('./project-settings/GeneralSection');
 const loadWorkspace = () => import('./project-settings/WorkspaceSection');

@@ -30,6 +30,7 @@ import {
 import { StationRuntime } from '../../bootstrap/station-runtime.js';
 import { createConsentApp } from '../../consent/consent-listener.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const ingress = vi.hoisted(() => ({
   ports: [] as number[],
@@ -159,7 +160,7 @@ describe('runtime routes: device pairing security wiring', () => {
           reconcile: () => ({ kind: 'available', interrupted: [] }),
         }),
       }),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       projectService: { listProjects: () => [] },
       environmentSecurityService: operatorMode
         ? security
