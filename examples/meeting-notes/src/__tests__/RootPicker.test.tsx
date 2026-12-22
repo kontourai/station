@@ -3,7 +3,11 @@
  */
 import { render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
-import { RootPicker } from '../RootPicker';
+import { useRootPicker } from '../RootPicker';
+
+function Picker() {
+  return useRootPicker(() => {}).picker;
+}
 
 const useKnowledgeRootsQueryMock = vi.fn();
 
@@ -18,7 +22,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
 describe('RootPicker', () => {
   test('filters to personal roots plus the active project roots only', () => {
     useKnowledgeRootsQueryMock.mockReturnValue({
-      isLoading: false,
+      isFetchedAfterMount: true,
       isError: false,
       data: [
         {
@@ -48,7 +52,7 @@ describe('RootPicker', () => {
       ],
     });
 
-    render(<RootPicker value={null} onChange={() => {}} />);
+    render(<Picker />);
 
     expect(screen.getByText(/Personal \(personal\)/)).toBeTruthy();
     expect(screen.getByText(/Project A \(project\)/)).toBeTruthy();
@@ -57,12 +61,12 @@ describe('RootPicker', () => {
 
   test('renders an honest empty state when no relevant root is registered', () => {
     useKnowledgeRootsQueryMock.mockReturnValue({
-      isLoading: false,
+      isFetchedAfterMount: true,
       isError: false,
       data: [],
     });
 
-    render(<RootPicker value={null} onChange={() => {}} />);
+    render(<Picker />);
 
     expect(
       screen.getByText(/No personal or project knowledge root registered yet/),
@@ -71,13 +75,13 @@ describe('RootPicker', () => {
 
   test('renders an error state honestly on query failure', () => {
     useKnowledgeRootsQueryMock.mockReturnValue({
-      isLoading: false,
+      isFetchedAfterMount: true,
       isError: true,
       error: new Error('network down'),
       data: undefined,
     });
 
-    render(<RootPicker value={null} onChange={() => {}} />);
+    render(<Picker />);
 
     expect(screen.getByRole('alert').textContent).toContain('network down');
   });

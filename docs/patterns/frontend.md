@@ -116,10 +116,14 @@ unavailable and error as different states.
 For a list that can be refreshed by its reader, use
 [`ListRefresh`](../../src-ui/src/components/refresh/ListRefresh.tsx). The view
 supplies its current scope, the existing queries it needs to re-read, and its
-background activity. Use the same action for menu and touch. Mount
-`ListRefreshStatus` at the bottom of the visible list and supply a label that
-names the work being refreshed. The pill delays automatic feedback and leaves
-rows in place. `ListRefreshPull` wraps the reading surface.
+background activity. Use the same action for the refresh control and touch.
+Place `ListRefreshStatus` beside the control in the header and name the work
+being refreshed. The status delays automatic feedback and leaves rows in place.
+
+Wrap the primary reading surface once with `ListRefreshPull`. Home pulls from
+the top of the page to refresh recent work, including Continue. On phones,
+Chats pulls from the top of its scrolling list below the toolbar. Nested
+scroll areas keep their own gestures, even at their top edge.
 Repeated manual requests join the one in progress. Connection recovery and
 provider mutations keep their existing action owners.
 

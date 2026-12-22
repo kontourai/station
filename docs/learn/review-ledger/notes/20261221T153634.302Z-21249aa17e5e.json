@@ -1,0 +1,21 @@
+{
+  "revision": "f436eb1eeca64f699e929c3511f43b5018e9ca16",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"Checked ListRefreshPull and the refresh controls in HomeSurface, HomeContinueCard, HomeRecentWorkSection and MobileInboxPanel. The header owns status. Chromium touch checks confirmed the page and Chats list each move together, and a nested scroll area keeps its drag. Physical device feel remains unverified.","inputs":["docs/patterns/frontend.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Home and Chats instructions against their mounted pull locations, the shared recent work queries, section button placement and refresh status. Chromium confirmed pull, release and cancellation. The contact with a physical screen and haptic feedback were outside this check.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/inbox-swipe.browser.test.tsx","src-ui/src/components/home/HomeActionSection.tsx","src-ui/src/views/home/HomeSurface.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the page gesture through refreshWork. It leaves the first-run composer in place, skips editing fields and stays disabled on the welcome page without recent work or a remote notice. The chat setup and draft instructions still apply.","inputs":["src-ui/src/views/home/HomeSurface.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the page gesture through refreshWork. It leaves the first-run composer in place, skips editing fields and stays disabled on the welcome page without recent work or a remote notice. The chat setup and draft instructions still apply.","inputs":["src-ui/src/views/home/HomeSurface.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the additional page and nested list touch cases. They cover refresh routing and leave the existing composer entry and navigation assertions intact.","inputs":["src-ui/src/views/home/__tests__/HomeSurface.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Continue card after removal of its pull wrapper. Opening work and the refresh button next to Continue when Recent work is absent keep their previous actions.","inputs":["src-ui/src/components/home/HomeActionSection.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the extended drag in the mobile Chats touch fixture. It checks continued travel past the threshold before release. The existing horizontal swipe, action and menu journeys remain separate.","inputs":["src-ui/src/__tests__/inbox-swipe.browser.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the extended drag in the mobile Chats touch fixture. It checks continued travel past the threshold before release. The existing horizontal swipe, action and menu journeys remain separate.","inputs":["src-ui/src/__tests__/inbox-swipe.browser.test.tsx"]}
+  ]
+}
