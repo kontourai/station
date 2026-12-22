@@ -17,6 +17,7 @@ import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { PluginVisibilityService } from '../../../services/plugins/plugin-visibility-service.js';
 import { DevicePairingService } from '../../../services/ssh/device-pairing-service.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 vi.mock('../runtime-route-support.js', () => {
   const stub = new Proxy({}, { get: () => () => undefined });
@@ -124,7 +125,7 @@ describe('configureRuntimeRoutes: /events relays plugin frames through the visib
           reconcile: () => ({ kind: 'available', interrupted: [] }),
         }),
       }),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       projectService: { listProjects: () => [] },
       environmentSecurityService: deepStub({
         verifyCredential: (credential: string) =>

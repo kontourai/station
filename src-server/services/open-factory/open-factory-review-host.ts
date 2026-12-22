@@ -14,9 +14,8 @@
  * - It grants no tools, secrets, skills, hooks, runners or repositories.
  *
  * So `network.denyAll` is true because nothing here can reach a network,
- * not because a sandbox claims to block it. Provider Agents are not
- * declared: Station cannot enforce `networkPolicy`, read-only access or
- * "no tools" on them, and an undeclared capability fails planning.
+ * and no provider is part of this host. The local inference host has its
+ * own disclosure and grants for its loopback model service.
  */
 import { hash } from 'node:crypto';
 import {
@@ -127,12 +126,13 @@ function stationDiagnostic(
  * The narrower subset this host executes, checked after the planner accepted
  * the plan. Anything else is refused by name, never quietly reduced.
  */
-export function readOnlyHostSubsetDiagnostics(
+export function stageHostSubsetDiagnostics(
   plan: OpenFactoryPlan,
   mapping: Readonly<Record<string, string>>,
   gates: Readonly<
     Record<string, Readonly<Record<string, OpenFactoryGateBinding>>>
   >,
+  expectedHost: string,
 ): OpenFactoryRunDiagnostic[] {
   const problems: OpenFactoryRunDiagnostic[] = [];
   const planned = new Set(plan.workers.map((worker) => worker.name));
@@ -147,12 +147,12 @@ export function readOnlyHostSubsetDiagnostics(
           `worker:${worker.name}`,
         ),
       );
-    else if (host !== OPEN_FACTORY_READ_ONLY_REVIEW_ENGINE)
+    else if (host !== expectedHost)
       problems.push(
         stationDiagnostic(
           'mapping.unsupported-host',
           `Station cannot enforce this Factory's restrictions on ${host}.`,
-          `Only ${OPEN_FACTORY_READ_ONLY_REVIEW_ENGINE} is available. Provider Agents cannot be mapped until Station can enforce network, tool and write restrictions on them.`,
+          `Select ${expectedHost} explicitly. Unrestricted provider Agents are unavailable.`,
           `worker:${worker.name}`,
         ),
       );
