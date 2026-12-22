@@ -10,6 +10,7 @@ import { FileMemoryAdapter } from '../memory-adapter.js';
 import {
   createPromptOnlyMemoryView,
   latestMessageVersions,
+  storedMessageCount,
 } from '../memory-adapter-prompt-view.js';
 
 const makeTempDir = trackTempDirs();
@@ -20,19 +21,63 @@ const text = (
 ): UIMessage => ({ id, role, parts: [{ type: 'text', text: value }] });
 
 describe('latestMessageVersions', () => {
-  test('keeps the last version of each id at that version’s position', () => {
-    const merged = latestMessageVersions([
+  test('a consecutive run of one id keeps its last record', () => {
+    expect(
+      latestMessageVersions([
+        text('question', 'user', 'Q'),
+        text('answer', 'assistant', 'step 1'),
+        text('answer', 'assistant', 'final'),
+      ]),
+    ).toEqual([
       text('question', 'user', 'Q'),
-      text('answer', 'assistant', 'step 1'),
-      text('steer', 'user', 'S'),
       text('answer', 'assistant', 'final'),
     ]);
-    // The steer stays ahead of the response that answered it.
-    expect(merged).toEqual([
+  });
+
+  test('a steer between two step records keeps its place between the steps', () => {
+    const toolPart = (id: string) => ({
+      type: 'tool-probe' as const,
+      toolCallId: id,
+      state: 'output-available' as const,
+      input: {},
+      output: { type: 'json', value: id },
+    });
+    // Each step record is the whole response so far.
+    const step1: UIMessage = {
+      id: 'answer',
+      role: 'assistant',
+      parts: [toolPart('tool-0')],
+    };
+    const final: UIMessage = {
+      id: 'answer',
+      role: 'assistant',
+      parts: [
+        toolPart('tool-0'),
+        toolPart('tool-1'),
+        { type: 'text', text: 'done' },
+      ],
+    };
+    const steer = text('inbox-steer:s:k', 'user', 'S');
+    expect(
+      latestMessageVersions([
+        text('question', 'user', 'Q'),
+        step1,
+        steer,
+        final,
+      ]),
+    ).toEqual([
       text('question', 'user', 'Q'),
-      text('steer', 'user', 'S'),
-      text('answer', 'assistant', 'final'),
+      step1,
+      steer,
+      { ...final, parts: [toolPart('tool-1'), { type: 'text', text: 'done' }] },
     ]);
+  });
+
+  test('a later record that adds nothing is dropped', () => {
+    const answer = text('answer', 'assistant', 'same');
+    expect(
+      latestMessageVersions([answer, text('steer', 'user', 'S'), answer]),
+    ).toEqual([answer, text('steer', 'user', 'S')]);
   });
 
   test('never merges records with no id or an empty id', () => {
@@ -112,4 +157,16 @@ describe('the prompt-only view', () => {
     await view.getMessages('owner', 'conversation');
     expect(await adapter.getMessages('owner', 'conversation')).toHaveLength(4);
   });
+});
+
+test('the message count counts step records of one message once', () => {
+  expect(
+    storedMessageCount([
+      text('question', 'user', 'Q'),
+      text('answer', 'assistant', 'step 1'),
+      text('steer', 'user', 'S'),
+      text('answer', 'assistant', 'final'),
+      { role: 'user', parts: [] },
+    ]),
+  ).toBe(4);
 });

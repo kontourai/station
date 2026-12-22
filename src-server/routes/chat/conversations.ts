@@ -45,6 +45,7 @@ import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
 import {
   excludeChatErrorMarkers,
   latestMessageVersions,
+  storedMessageCount,
 } from '../../adapters/file/memory-adapter-prompt-view.js';
 import { ReservedAgentIdentityError } from '../../domain/agent-registry.js';
 import type { ConfigLoader } from '../../domain/config-loader.js';
@@ -624,7 +625,7 @@ async function _listPersonalFileConversationItems(
               createdAt: conversation.createdAt,
               updatedAt: conversation.updatedAt,
               // #6883: messages, not step records of one message.
-              messageCount: latestMessageVersions(messages).length,
+              messageCount: storedMessageCount(messages),
               mutable: true,
               ...(titleSource ? { titleSource } : {}),
               answerability: { answerable: true as const },

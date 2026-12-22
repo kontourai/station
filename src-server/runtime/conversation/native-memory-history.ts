@@ -37,7 +37,7 @@ export interface NativeMemoryHistoryCompanion {
 
 /** Each segment's records are merged by id (#6883) before the limit counts them. */
 function selectMessages(messages: UIMessage[], options?: GetMessagesOptions) {
-  return excludeChatErrorMarkers(latestMessageVersions(messages)).filter(
+  return latestMessageVersions(excludeChatErrorMarkers(messages)).filter(
     (message) => {
       if (options?.roles && !options.roles.includes(message.role)) return false;
       if (!options?.before && !options?.after) return true;
