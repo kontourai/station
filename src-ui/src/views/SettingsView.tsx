@@ -374,8 +374,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   // Asking the SAME route for more provenance, not for different values: the
   // response body stays this Station's config and only the attribution gains
   // the project's scope (`GET /config/app?project=<slug>`, slice 2).
+  // A reload restores the last provenance and marks it out of date before this
+  // page mounts, so reread on mount: a setting stored elsewhere must appear.
   const { data: provenance } = useConfigProvenanceQuery(
     selectedProjectSlug ?? undefined,
+    { refetchOnMount: true },
   );
   // The SAME route read WITHOUT a project, for the Station reset plan only.
   //
@@ -388,7 +391,9 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   // Station action and must read Station provenance, so it gets its own
   // query; React Query keys them apart (`['config','provenance', null]` vs
   // the slug) and dedupes the unscoped one with every other unscoped caller.
-  const { data: stationProvenance } = useConfigProvenanceQuery();
+  const { data: stationProvenance } = useConfigProvenanceQuery(undefined, {
+    refetchOnMount: true,
+  });
   const {
     chatFontSize,
     chatReturnBehavior,
