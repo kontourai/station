@@ -2630,8 +2630,8 @@ describe('delegated task result delivery (#3158)', () => {
   });
 
   // #6856: the terminal events below are what the real Codex adapter
-  // publishes for these notifications, so the boundary it marks and the
-  // text the parent is started with are proven together.
+  // publishes for these notifications, so how it joins messages and the text
+  // the parent is started with are proven together.
   function runCodexChildTurn(h: Harness, messages: readonly string[]): void {
     const turnId = 'codex-turn';
     emit(h, CHILD, 'turn.started', { turnId, prompt: 'do the work' });
@@ -2674,26 +2674,28 @@ describe('delegated task result delivery (#3158)', () => {
     return inner;
   }
 
-  test('a Codex child with long progress notes delivers its final message, not the notes', async () => {
+  test('a Codex child with long progress notes still delivers its conclusion', async () => {
+    const notes = 'progress '.repeat(1_200);
     const text = await deliveredText((h) =>
-      runCodexChildTurn(h, ['progress '.repeat(1_200), 'Verdict: ship it.']),
+      runCodexChildTurn(h, [notes, 'Verdict: ship it.']),
     );
+    const full = `${notes}\n\nVerdict: ship it.`;
     const lines = text.split('\n');
-    expect(lines.slice(1)).toEqual([
-      '> Verdict: ship it.',
-      "[Station: omitted the turn's earlier messages; read the task's Session for the rest.]",
-    ]);
+    expect(lines.at(-2)).toBe('> Verdict: ship it.');
+    expect(lines.at(-1)).toBe(
+      `[Station: omitted the first ${full.length - 8_000} characters of this output; read the task's Session for the rest.]`,
+    );
   });
 
-  test('a long Codex final message keeps its end and names what was cut', async () => {
+  test('a Codex report followed by a short sign-off is delivered whole', async () => {
     const text = await deliveredText((h) =>
-      runCodexChildTurn(h, ['notes', `START${'y'.repeat(8_000)}CONCLUSION`]),
+      runCodexChildTurn(h, ['Report: two defects found.', 'Done.']),
     );
-    const lines = text.split('\n');
-    expect(lines[1]).toBe(`> ${'y'.repeat(7_990)}CONCLUSION`);
-    expect(lines[2]).toBe(
-      "[Station: omitted the turn's earlier messages and the first 15 characters of the final message; read the task's Session for the rest.]",
-    );
+    expect(text.split('\n').slice(1)).toEqual([
+      '> Report: two defects found.',
+      '>',
+      '> Done.',
+    ]);
   });
 
   test('an engine that reports one final message is quoted whole, with no notice', async () => {
@@ -2722,7 +2724,8 @@ describe('delegated task result delivery (#3158)', () => {
     expect(readRemoteDelegatedSettlement(wire)).toMatchObject({
       output: `${'y'.repeat(7_997)}END`,
       outputIncomplete: true,
-      outputOmitted: { earlierMessages: true, leadingCharacters: 8 },
+      // 'notes', the separator, then what was cut from the long message.
+      outputOmitted: { leadingCharacters: 15 },
     });
     // An older Station says only that it clipped.
     const { outputOmitted: _omitted, ...older } = wire.resultSettlement;

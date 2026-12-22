@@ -1022,10 +1022,9 @@ that could adopt it. See the
    ACP token is not proof of who presented it, so their results arrive
    unattributed, exactly like their own `send_to_session` messages. The
    delivered text is marked as a Station-delivered task result, not the
-   person's message. It quotes the child's final message: when the engine marks
-   where that starts (Codex, whose turns hold several messages), the turn's
-   earlier messages are left out. Over 8,000 characters, the end is kept, and a
-   closing notice says what was omitted. Reading a finished child with `get_task` first means the same
+   person's message. It quotes the child's recorded output. Over 8,000
+   characters, the end is kept, where the conclusion is, and a closing notice
+   says what was omitted. Reading a finished child with `get_task` first means the same
    result is not delivered again. For a local child, an `interrupt_task` from
    the delegating conversation that stops a turn, or holds a stop for one being started,
    cancels a result that has not been delivered yet; one that stops nothing,
@@ -1370,7 +1369,7 @@ New Sessions with Station Control can receive built-in guidance on delegating,
 waiting on Sessions, and using Browser and Device tools. Station composes it
 from the tools offered to that Session. For delegation it says to split only
 independent work, name the proof each child returns, choose a Station that has
-the OS or device the work needs, and prefer another model family for a review;
+the OS the work needs, and prefer another model family for a review;
 the last two appear only with the tools that list Stations and ready models.
 Your explicit instructions take
 precedence over Station's guidance. Engine policy, tool access, and approvals

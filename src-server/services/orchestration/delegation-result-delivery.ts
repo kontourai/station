@@ -1728,8 +1728,6 @@ export interface DelegatedChildSettlement {
 
 /** What a quoted child output leaves out; it always comes before the quote. */
 interface DelegatedOutputOmission {
-  /** Earlier messages of the turn, before the final message. */
-  readonly earlierMessages?: true;
   /** Characters cut from the start of the quoted text. */
   readonly leadingCharacters?: number;
   /** Streamed chunks before the last ones the bounded read takes. */
@@ -1772,7 +1770,6 @@ function readOutputOmission(value: unknown): DelegatedOutputOmission {
   if (!isRecord(value)) return {};
   const { leadingCharacters } = value;
   return {
-    ...(value.earlierMessages === true ? { earlierMessages: true } : {}),
     ...(typeof leadingCharacters === 'number' &&
     Number.isSafeInteger(leadingCharacters) &&
     leadingCharacters > 0
@@ -2095,16 +2092,13 @@ function composeDelegationResultText(input: {
 function omissionNotice(output: DelegatedOutput): string | undefined {
   const omitted = output.outputOmitted ?? {};
   const parts = [
-    ...(omitted.earlierMessages ? ["the turn's earlier messages"] : []),
     ...(omitted.earlierChunks
       ? [
           `text before the last ${DELEGATION_RESULT_OUTPUT_MAX_EVENTS} streamed chunks`,
         ]
       : []),
     ...(omitted.leadingCharacters
-      ? [
-          `the first ${omitted.leadingCharacters} characters of ${omitted.earlierMessages ? 'the final message' : 'this output'}`,
-        ]
+      ? [`the first ${omitted.leadingCharacters} characters of this output`]
       : []),
   ];
   if (parts.length > 0)
@@ -2117,8 +2111,7 @@ function omissionNotice(output: DelegatedOutput): string | undefined {
 
 /**
  * The child's stored output for one turn: the engine's own final text
- * (`turn.completed.outputText`, from its last message on when the adapter
- * marked where that starts) when it recorded one, else the turn's streamed
+ * (`turn.completed.outputText`) when it recorded one, else the turn's streamed
  * assistant text in order, its last {@link DELEGATION_RESULT_OUTPUT_MAX_EVENTS}
  * chunks. A conclusion comes last, so a clip always keeps the end. Reasoning
  * is never included.
@@ -2136,19 +2129,11 @@ function storedTurnOutput(
     1,
     invocationId,
   );
-  const { outputText, finalMessageStart } = (completed[0]?.payload ?? {}) as {
+  const { outputText } = (completed[0]?.payload ?? {}) as {
     outputText?: unknown;
-    finalMessageStart?: unknown;
   };
-  if (typeof outputText === 'string' && outputText.trim()) {
-    const finalMessage =
-      typeof finalMessageStart === 'number' && finalMessageStart > 0
-        ? outputText.slice(finalMessageStart)
-        : '';
-    return finalMessage.trim()
-      ? boundedOutput(finalMessage, { earlierMessages: true })
-      : boundedOutput(outputText);
-  }
+  if (typeof outputText === 'string' && outputText.trim())
+    return boundedOutput(outputText);
   const deltas = ports.turnEvents(
     threadId,
     turnId,

@@ -122,7 +122,10 @@ export class PeerMachineFactsService {
       return undefined;
     }
     const read = await readBoundedRequestBody(response, MAX_FACTS_BYTES);
-    if (read.status !== 'ok') return undefined;
+    if (read.status !== 'ok') {
+      await response.body.cancel().catch(() => {});
+      return undefined;
+    }
     const body = JSON.parse(read.body) as { data?: unknown } | null;
     return parseStationMachineFacts(body?.data);
   }

@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { PUBLIC_STATION_HANDSHAKE_PATH } from '@kontourai/station-contracts/environment-security';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createPeerCredentialRoutes } from '../../../routes/environments/peer-credential-routes.js';
 import { createMachineRoutes } from '../../../routes/system/machine-routes.js';
@@ -25,8 +25,11 @@ afterEach(async () => {
 });
 
 /** A real HTTP peer; a current one serves the real machine route. */
-async function peer(options: { answersAs?: string; older?: boolean } = {}) {
+async function peer(
+  options: { answersAs?: string; older?: boolean; oversized?: boolean } = {},
+) {
   const authorizations: (string | undefined)[] = [];
+  const droppedByReader = vi.fn();
   const machine = createMachineRoutes();
   const server = createServer(async (request, response) => {
     if (request.url === PUBLIC_STATION_HANDSHAKE_PATH) {
@@ -43,12 +46,22 @@ async function peer(options: { answersAs?: string; older?: boolean } = {}) {
       response.writeHead(404).end('{}');
       return;
     }
+    if (options.oversized) {
+      // Announces far more than the reader accepts, and never finishes.
+      response.on('close', droppedByReader);
+      response.writeHead(200, { 'content-length': '1000000' }).write('{');
+      return;
+    }
     response.end(await (await machine.request('/machine')).text());
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   servers.push(server);
   const { port } = server.address() as AddressInfo;
-  return { apiBase: `http://127.0.0.1:${port}`, authorizations };
+  return {
+    apiBase: `http://127.0.0.1:${port}`,
+    authorizations,
+    droppedByReader,
+  };
 }
 
 async function listing(
@@ -109,6 +122,18 @@ describe('machine facts on GET /api/environments/peers', () => {
       readiness: { status: 'online' },
     });
     expect(row).not.toHaveProperty('machine');
+  });
+
+  test('an oversized answer is dropped at once, not left open', async () => {
+    const remote = await peer({ oversized: true });
+    const { facts, read } = await listing(remote.apiBase);
+    await read();
+    await facts.idle();
+    // Sooner than the request's own 2.5 s timeout would close it.
+    await vi.waitFor(() => expect(remote.droppedByReader).toHaveBeenCalled(), {
+      timeout: 1_500,
+    });
+    expect(await read()).not.toHaveProperty('machine');
   });
 
   test.each([

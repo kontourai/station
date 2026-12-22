@@ -150,7 +150,7 @@ function orchestrationSection(
   );
   if (has('list_delegation_environments')) {
     lines.push(
-      'If work needs an OS or device, choose a Station that has it with `list_delegation_environments`. An unlisted fact is unknown.',
+      'If work needs an OS, choose a Station that has it with `list_delegation_environments`. An unlisted fact is unknown.',
     );
   }
   if (has('list_delegation_targets')) {

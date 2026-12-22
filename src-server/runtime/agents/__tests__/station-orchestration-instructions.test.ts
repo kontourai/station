@@ -336,7 +336,7 @@ describe('composition', () => {
         }),
       )?.text ?? '';
     const SPLIT = 'Split only independent work. Name the proof';
-    const DEVICE = 'If work needs an OS or device, choose a Station';
+    const DEVICE = 'If work needs an OS, choose a Station';
     const REVIEW = 'For a review, prefer a ready model family other than';
     const every = [
       'delegate_task',
@@ -641,7 +641,7 @@ describe('a session without the default set is told what the base commit told it
       : `${createHash('sha256').update(text).digest('hex').slice(0, 16)}:${Buffer.byteLength(text)}`;
   const WHEN_TO_DELEGATE = [
     '- Split only independent work. Name the proof each child must return.\n',
-    '- If work needs an OS or device, choose a Station that has it with `list_delegation_environments`. An unlisted fact is unknown.\n',
+    '- If work needs an OS, choose a Station that has it with `list_delegation_environments`. An unlisted fact is unknown.\n',
     '- For a review, prefer a ready model family other than the author’s unless the user named one.\n',
     // The ToolSearch line loads the tool the guidance names.
     'mcp__station-control__list_delegation_environments,',
