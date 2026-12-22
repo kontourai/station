@@ -990,7 +990,9 @@
 
     "packages/sdk/src/audioActivity.ts",
 
-    "src-ui/src/platform/native/tauriPluginActivation.ts"
+    "src-ui/src/platform/native/tauriPluginActivation.ts",
+
+    "src-ui/src/providers/voice/VoiceRuntime.tsx"
   ],
 
   "checks": [
