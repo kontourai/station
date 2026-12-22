@@ -1,0 +1,21 @@
+{
+  "revision": "c77a63f968e9142e075d5288cd8b534b006e4ece",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked the preference SDK caller, person-only route and store. Device edits retain omitted fields. Editing one quiet-hours field requires a saved window. Full replacements, null removal, ETag handling and the persisted schema remain unchanged. The reference describes the HTTP 400 compatibility limit.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/user/settings.md","note":"Traced the device selector and Hide content through the SDK, private preference store, delivery policy and redacted desktop queue. Reload settings reads the current document without replaying a failed save. No claim about delivery to a physical device.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed delivery and Web Push claims. Narrower client writes use the existing PATCH route. Redaction, audience, subscription, routing, stored fields and delivery defaults have not changed.","inputs":["packages/contracts/src/notification-preferences.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The SDK reference now documents editing individual device and quiet-hours fields through existing notification hooks. Reviewed downstream integration and SDK guidance. Existing import paths, host boundaries and package guidance still apply.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The SDK reference now documents editing individual device and quiet-hours fields through existing notification hooks. Reviewed downstream integration and SDK guidance. Existing import paths, host boundaries and package guidance still apply.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reviewed the added notification delivery guidance against the cited Settings routes. Alert level, lock-screen privacy and recovery are independent of host lifecycle, shared answers, supervision and preview availability. The attention journey still uses Settings and the Inbox.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the added notification delivery guidance against the cited Settings routes. Alert level, lock-screen privacy and recovery are independent of host lifecycle, shared answers, supervision and preview availability. The attention journey still uses Settings and the Inbox.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the added notification delivery guidance against the cited Settings routes. Alert level, lock-screen privacy and recovery are independent of host lifecycle, shared answers, supervision and preview availability. The attention journey still uses Settings and the Inbox.","inputs":["docs/user/settings.md"]}
+  ]
+}

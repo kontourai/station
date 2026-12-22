@@ -326,6 +326,11 @@ const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
   'src-server/providers/__tests__/opencode-serve-client.test.ts',
   'src-server/providers/__tests__/opencode-serve-fingerprint.test.ts',
   'src-server/providers/__tests__/opencode-serve-fixtures.test.ts',
+  // Reads only files it creates in its trackTempDirs Station home and
+  // workspace; its one anchored path (the enrollment-attempt fixture) is
+  // spawned under the confinement, not read. Its host-enrollment and
+  // pinned-host-client imports select it for changes.
+  'src-server/security/confinement/__tests__/host-trust-confinement.process.test.ts',
 ]);
 
 /**

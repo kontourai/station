@@ -111,7 +111,6 @@ export function useTaskBoardModel({
     return () => clearTimeout(timer);
   }, [readPullRequests, waitedForFacts]);
 
-  const sessionsFailed = sessionsQuery.isError && !sessionsQuery.data;
   const sessionsById = useMemo(
     () =>
       new Map(
@@ -127,19 +126,21 @@ export function useTaskBoardModel({
   const factsFailed = factsQuery.isError;
   const factsSettled = !readPullRequests || facts !== undefined || factsFailed;
 
+  const boundSessions = useMemo(() => {
+    const selected = new Map<string, ReturnType<typeof currentExecution>>();
+    for (const task of tasks) {
+      const id = task.sessionId?.trim();
+      if (!id) continue;
+      selected.set(id, currentExecution(sessionsById, id));
+    }
+    return selected;
+  }, [tasks, sessionsById]);
+
   const derivations = useMemo(() => {
     const byId = new Map<string, TaskBoardDerivation>();
     for (const task of tasks) {
       const sessionId = task.sessionId?.trim();
-      let session: TaskLaneInput['session'];
-      if (sessionId) {
-        // A run the list does not hold, or a list that failed, is unread:
-        // never treated as a run that ended.
-        session =
-          sessionsKnown && !sessionsFailed
-            ? currentExecution(sessionsById, sessionId)
-            : 'unreadable';
-      }
+      const session = sessionId ? boundSessions.get(sessionId) : undefined;
       let pullRequests: TaskLaneInput['pullRequests'];
       if (facts) {
         const entry = facts.tasks[task.id];
@@ -168,26 +169,9 @@ export function useTaskBoardModel({
       );
     }
     return byId;
-  }, [
-    tasks,
-    sessionsById,
-    sessionsKnown,
-    sessionsFailed,
-    facts,
-    factsFailed,
-    automationNewItems,
-  ]);
+  }, [tasks, boundSessions, facts, factsFailed, automationNewItems]);
 
   const queryClient = useQueryClient();
-  const boundSessions = useMemo(() => {
-    const selected = new Map<string, ReturnType<typeof currentExecution>>();
-    for (const task of tasks) {
-      const id = task.sessionId;
-      if (!id) continue;
-      selected.set(id, currentExecution(sessionsById, id));
-    }
-    return selected;
-  }, [tasks, sessionsById]);
   const lastSessions = useRef<
     { projectSlug: string; sessions: typeof boundSessions } | undefined
   >(undefined);
@@ -256,20 +240,21 @@ export function useTaskBoardModel({
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above.
   const presentations = useMemo(() => {
     const byId = new Map<string, TaskStatusPresentation>();
-    for (const [taskId, derivation] of derivations) {
-      const runId = derivation.evidence.sessionId;
+    for (const task of tasks) {
+      const sessionId = task.sessionId?.trim();
+      const session = sessionId ? boundSessions.get(sessionId) : undefined;
       byId.set(
-        taskId,
+        task.id,
         taskStatusPresentation(
-          derivation,
-          runId ? sessionsById.get(runId) : undefined,
+          derivations.get(task.id)!,
+          session === 'unreadable' ? undefined : session,
           agents,
           now,
         ),
       );
     }
     return byId;
-  }, [derivations, sessionsById, agents]);
+  }, [tasks, derivations, boundSessions, agents]);
 
   const ready =
     tasksSettled &&

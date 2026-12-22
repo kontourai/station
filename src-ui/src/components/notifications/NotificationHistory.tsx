@@ -54,7 +54,7 @@ interface NotificationHistoryProps {
   anchorRef?: RefObject<HTMLElement | null>;
 }
 
-export function NotificationHistory({
+export default function NotificationHistory({
   isOpen,
   onClose,
   onViewAll,

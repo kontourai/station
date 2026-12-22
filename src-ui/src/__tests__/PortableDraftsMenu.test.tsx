@@ -4,16 +4,35 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { pullRequestReferenceToken } from '../components/chat/composer-mentions';
 import { PortableDraftsMenu } from '../components/chat/PortableDraftsMenu';
-import { chatDraftsStore } from '../contexts/chat-drafts-store';
+import { portableDraftsStore } from '../contexts/portable-drafts-store';
 
 describe('PortableDraftsMenu', () => {
-  beforeEach(() => chatDraftsStore.clearPortable());
+  beforeEach(() => portableDraftsStore.clear());
 
   test('states dropped and unreadable image outcomes separately and restores', async () => {
-    await chatDraftsStore.stash('Outcomes', 'portable text', []);
-    const draft = chatDraftsStore.getPortableSnapshot()[0];
-    draft.droppedImageNames.push('too-large.png');
-    draft.unreadableImageNames.push('broken.png');
+    const images = [
+      'broken.png',
+      'b.png',
+      'c.png',
+      'd.png',
+      'e.png',
+      'too-large.png',
+    ].map((name) => ({
+      name,
+      id: name,
+      type: 'image/png',
+      size: 1,
+      data: 'YQ==',
+    }));
+    const draft = await portableDraftsStore.stash(
+      'Outcomes',
+      'portable text',
+      images,
+      async (image) => {
+        if (image.name === 'broken.png') throw new Error('decode failed');
+        return image;
+      },
+    );
     const onRestore = vi.fn();
     render(
       <PortableDraftsMenu

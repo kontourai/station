@@ -64,22 +64,19 @@ import { HelpMenuSurface } from './HelpMenuSurface';
  * still keeping the chunk out of the entry graph, which is where the saving
  * actually comes from.
  */
-const loadStationSwitcher = () =>
-  import('./StationSwitcherMenu').then((module) => ({
-    default: module.StationSwitcherMenu,
-  }));
+const loadStationSwitcher = () => import('./StationSwitcherMenu');
 
 const loadNotificationHistory = () =>
-  import('../notifications/NotificationHistory').then((m) => ({
-    default: m.NotificationHistory,
-  }));
+  import('../notifications/NotificationHistory');
 
-const loadAccountAvatar = () =>
-  import('./AccountIdentity').then(({ AccountAvatar }) => ({
-    default: AccountAvatar,
-  }));
-const loadOverflowMenu = () =>
-  import('./OverflowMenu').then((m) => ({ default: m.OverflowMenu }));
+const loadAccountAvatar = () => import('./AccountIdentity');
+// Names the account button until the lazy avatar brings its own label.
+const accountPending = (
+  <span role="img" aria-label="Account and settings">
+    ⋯
+  </span>
+);
+const loadOverflowMenu = () => import('./OverflowMenu');
 
 // Home's composer shares these dependencies with Help.
 const helpLaunch = {
@@ -396,14 +393,14 @@ export function HeaderActions({
       connected: 'Connected',
       connecting: 'Reconnecting…',
       error: "Can't connect",
-      'needs-credential': 'Needs access',
-      // Unreachable in practice — `connectionIndicatorActionLabel` never
-      // returns null for these two — kept only so this map stays total over
-      // `ConnectionIndicatorState` rather than an unsafe cast.
-      'awaiting-approval': 'Awaiting approval',
-      'needs-repair': 'Station changed',
       busy: 'Station is busy',
-    }[connState];
+    }[
+      // The other states always have an action label.
+      connState as Exclude<
+        ConnectionIndicatorState,
+        'needs-credential' | 'awaiting-approval' | 'needs-repair'
+      >
+    ];
   // Both are suppressed in `idle`: that state asserts there is no Station, so
   // naming one beside it contradicts the very sentence next to it.
   const isIdle = connState === 'idle';
@@ -644,14 +641,14 @@ export function HeaderActions({
           type="button"
           className="app-toolbar__icon-btn app-toolbar__overflow-btn"
           onClick={onToggleOverflow}
-          aria-label={preview ? 'Account and settings' : 'More actions'}
+          aria-label={preview ? undefined : 'More actions'}
           aria-expanded={showOverflow}
         >
           {preview ? (
             <LazyBoundary
               load={loadAccountAvatar}
-              pending="⋯"
-              unavailable={() => '⋯'}
+              pending={accountPending}
+              unavailable={() => accountPending}
               componentProps={{}}
             />
           ) : (

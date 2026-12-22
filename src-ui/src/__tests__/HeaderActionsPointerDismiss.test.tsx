@@ -104,6 +104,10 @@ vi.mock('../platform/useBundledServerStatus', () => ({
   useBundledServerStatus: () => null,
 }));
 
+vi.mock('../components/header/HelpMenuController', () => ({
+  default: () => null,
+}));
+
 import { HeaderActions } from '../components/header/HeaderActions';
 import { pointerClick } from './helpers/pointer';
 

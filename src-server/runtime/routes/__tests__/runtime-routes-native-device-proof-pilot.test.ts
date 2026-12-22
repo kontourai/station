@@ -99,6 +99,7 @@ import {
   NativeDeviceProofOperatorAuthority,
 } from '../../../services/ssh/native-device-proof-binding-service.js';
 import { configureRuntimeRoutes as configureRuntimeRoutesProduction } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 vi.mock('../runtime-route-support.js', () => {
   const runtimeSupportStub = new Proxy({}, { get: () => () => undefined });
@@ -454,7 +455,7 @@ describe('native Device request-proof pilot over the production composition', ()
       ),
       environmentSecurityService: security,
       eventBus,
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       nativeDeviceProofPilot: { ...pilot, authority: nativeAuthority },
       nativeDeviceProofBindings: bindingService,
       relayInvitationOwner: withRelayManagement ? relayOwner : undefined,

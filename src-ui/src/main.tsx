@@ -7,6 +7,7 @@ import { afterFirstView } from './app-shell/after-home-paint';
 import { buildInfo } from './build-info';
 import { BrandingThemeBridge } from './components/BrandingThemeBridge';
 import { LazyBoundary } from './components/LazyBoundary';
+import { BrowserAccessRecovery } from './components/LocalUiSessionGate';
 import { SkeletonBlock } from './components/state';
 import { AccountPreferencesProvider } from './contexts/AccountPreferencesProvider';
 import { ManagedPolicyProvider } from './contexts/ManagedPolicyContext';
@@ -85,7 +86,9 @@ import { ActiveChatsProvider } from './contexts/ActiveChatsContext';
 import { AnalyticsProvider } from './contexts/AnalyticsContext';
 import { ApiBaseProvider } from './contexts/ApiBaseContext';
 import { AuthProvider } from './contexts/AuthContext';
+import { useAuthorityPersistence } from './contexts/AuthorityPersistenceContext';
 import { AuthorityQueryProvider } from './contexts/AuthorityQueryContext';
+import { useBrowserAccessRequired } from './contexts/BrowserSessionContext';
 import { ConversationsProvider } from './contexts/ConversationsContext';
 import { KeyboardShortcutsProvider } from './contexts/KeyboardShortcutsContext';
 import { MessageContextContext } from './contexts/MessageContextContext';
@@ -244,6 +247,18 @@ function ScopedToastProvider({ children }: { children: React.ReactNode }) {
       {children}
     </ToastProvider>
   );
+}
+
+function WorkspaceAccess({ children }: { children: React.ReactNode }) {
+  const accessRequired = useBrowserAccessRequired();
+  const { refused } = useAuthorityPersistence();
+  // The recovery shell above us owns the saved Station and its request flow.
+  // After a confirmed refusal, remounting workspace providers would issue a
+  // fresh set of protected requests with the same refused credential.
+  if (accessRequired && refused) {
+    return <BrowserAccessRecovery />;
+  }
+  return <ManagedPolicyProvider>{children}</ManagedPolicyProvider>;
 }
 
 function ClientOriginProfileBridge() {
@@ -427,7 +442,7 @@ function renderApp(): void {
                               >
                                 <TranscriptAppWorkspaceProvider>
                                   <AccountPreferencesProvider>
-                                    <ManagedPolicyProvider>
+                                    <WorkspaceAccess>
                                       <SyntaxHighlighterProvider>
                                         <AuthProvider>
                                           <ShellRecovery>
@@ -479,7 +494,7 @@ function renderApp(): void {
                                           </ShellRecovery>
                                         </AuthProvider>
                                       </SyntaxHighlighterProvider>
-                                    </ManagedPolicyProvider>
+                                    </WorkspaceAccess>
                                   </AccountPreferencesProvider>
                                 </TranscriptAppWorkspaceProvider>
                               </AuthorityQueryProvider>

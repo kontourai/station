@@ -92,3 +92,67 @@ test('opening, closing, and leaving review make no output reads; an explicit che
   expect(outputRequests).toBe(1);
   client.clear();
 });
+
+test('an open review closes once, even while the run list is still refreshing', async () => {
+  vi.useFakeTimers();
+  let listReads = 0;
+  let closes = 0;
+  vi.stubGlobal('fetch', async (input: string) => {
+    if (input.endsWith('/open'))
+      return Response.json({
+        review: { url: 'http://127.0.0.1:53122/#cap=fixture' },
+      });
+    if (input.endsWith('/close')) {
+      closes++;
+      return Response.json({ success: true });
+    }
+    expect(input).toMatch(/\/review-project\/runs$/);
+    // Only the first read answers, so the refresh after opening stays pending.
+    if (++listReads > 1) return new Promise<Response>(() => {});
+    return Response.json({
+      runs: [
+        {
+          id: 'run-1',
+          proposalCount: 1,
+          createdAt: '2026-01-01T00:00:00Z',
+          open: false,
+        },
+      ],
+    });
+  });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const { unmount } = render(
+    <QueryClientProvider client={client}>
+      <FieldworkReview />
+    </QueryClientProvider>,
+  );
+  const tick = () => act(() => vi.advanceTimersByTimeAsync(20));
+  await tick();
+  await tick();
+  const button = (name: string) =>
+    screen.getByRole<HTMLButtonElement>('button', { name });
+  expect(button('Close review').disabled).toBe(true);
+
+  fireEvent.click(button('Open review'));
+  await tick();
+  expect(listReads).toBe(2);
+  expect(screen.getByTitle('Fieldwork review')).toBeTruthy();
+  expect(button('Open review').disabled).toBe(false);
+
+  fireEvent.click(button('Close review'));
+  await tick();
+  expect(closes).toBe(1);
+  expect(screen.queryByTitle('Fieldwork review')).toBeNull();
+
+  // Leaving a review that is still open closes it.
+  fireEvent.click(button('Open review'));
+  await tick();
+  expect(screen.getByTitle('Fieldwork review')).toBeTruthy();
+  expect(closes).toBe(1);
+  unmount();
+  await tick();
+  expect(closes).toBe(2);
+  client.clear();
+});

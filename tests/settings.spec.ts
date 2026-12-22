@@ -4,6 +4,7 @@ import { ensureChatDockOpen } from './helpers/agents-journey';
 import { createAuthenticatedE2ERequest } from './helpers/authenticated-request';
 import { resolveE2EApiBase } from './helpers/e2e-target';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { expectProviderTouchArea } from './helpers/lane-q-capture';
 import { openHeaderSettings } from './helpers/orchestration';
 import { checkPhoneTextSize } from './helpers/phone-settings';
 import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
@@ -432,6 +433,36 @@ test.describe('Settings', () => {
       .getByRole('navigation', { name: 'Settings sections', exact: true })
       .waitFor();
     await expect(page.locator('#section-knowledge')).toBeInViewport();
+  });
+
+  test('Permissions summary keeps the lower edge of each phone action usable', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/settings?view=permissions');
+    const facts = page.getByLabel('At a glance', { exact: true });
+    const safety = page.getByLabel('Safety status', { exact: true });
+    await expect(safety).toBeVisible();
+    await expect(page.locator('.station-startup-frame')).toHaveCount(0);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await safety.scrollIntoViewIfNeeded();
+
+    for (const control of [
+      facts.getByRole('link', { name: 'Devices with access' }),
+      facts.getByRole('button', { name: 'Managed limit' }),
+      safety.getByRole('button', { name: 'More about Autopilot' }),
+    ]) {
+      await expect(control).toBeInViewport();
+      // Include the tip's expanded touch area outside its visible icon.
+      const reachable = await control.evaluate((element, floor) => {
+        const { left, width, top, height } = element.getBoundingClientRect();
+        const bottom = top + (height + Math.max(height, floor)) / 2 - 2;
+        return [6, width / 2, width - 6].every((offset) =>
+          element.contains(document.elementFromPoint(left + offset, bottom)),
+        );
+      }, MIN_TOUCH_TARGET_PX);
+      expect(reachable, String(control)).toBe(true);
+    }
   });
 
   test('Approval guardian has a click-safe explanation', async ({ page }) => {
@@ -1586,76 +1617,96 @@ test.describe('Back and Forward on a phone', () => {
   });
 });
 
-test('voice settings persist without downloading speech tools', async ({
-  page,
-  request,
-}, testInfo) => {
-  test.setTimeout(120_000);
-  expect(process.env.STATION_E2E_HOME).toBeTruthy();
-  const operator = createAuthenticatedE2ERequest(request);
-  const downloads: string[] = [];
-  page.on('request', (request) => {
-    if (new URL(request.url()).pathname === '/api/media-tools/download')
-      downloads.push(request.method());
-  });
-  await page.goto('/settings?view=feature-previews');
-  const changed: string[] = [];
-  try {
-    for (const [id, label] of [
-      ['station-voice', 'Station Voice'],
-      ['local-speech', 'Local speech'],
-    ] as const) {
-      const toggle = page.getByRole('switch', {
-        name: `Enable ${label}`,
-        exact: true,
-      });
-      await expect(toggle).not.toBeChecked();
-      changed.push(id);
-      await toggle.click();
-      await expect(toggle).toBeChecked();
-    }
-    for (const width of [390, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
-      for (const theme of ['dark', 'light'] as const) {
-        await page.emulateMedia({ colorScheme: theme });
-        await page.goto('/settings?view=voice');
-        const rate = page.getByRole('combobox', { name: 'Playback speed' });
-        await rate.selectOption('1.25');
-        await page.reload();
-        await expect(rate).toHaveValue('1.25');
-        await page.screenshot({
-          path: testInfo.outputPath(`voice-${width}-${theme}.png`),
+test.describe('Speech services', () => {
+  test.use({ hasTouch: true });
+  test('voice settings persist without downloading speech tools', async ({
+    page,
+    request,
+  }, testInfo) => {
+    test.setTimeout(120_000);
+    expect(process.env.STATION_E2E_HOME).toBeTruthy();
+    const operator = createAuthenticatedE2ERequest(request);
+    const downloads: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/media-tools/download')
+        downloads.push(request.method());
+    });
+    await page.goto('/settings?view=feature-previews');
+    const changed: string[] = [];
+    try {
+      for (const [id, label] of [
+        ['station-voice', 'Station Voice'],
+        ['local-speech', 'Local speech'],
+      ] as const) {
+        const toggle = page.getByRole('switch', {
+          name: `Enable ${label}`,
+          exact: true,
         });
-        await page
-          .getByRole('link', { name: 'Manage speech services' })
-          .click();
-        const group = page.getByRole('region', { name: 'Speech services' });
-        await expect(group.getByText('Parakeet · English')).toBeVisible();
-        await group
-          .getByRole('button', { name: 'Set up', exact: true })
-          .click();
-        await expect(group.getByLabel('Server address')).toHaveValue(
-          'http://localhost:8000',
+        await expect(toggle).not.toBeChecked();
+        changed.push(id);
+        await toggle.click();
+        await expect(toggle).toBeChecked();
+      }
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const theme of ['dark', 'light'] as const) {
+          await page.emulateMedia({ colorScheme: theme });
+          await page.goto('/settings?view=voice');
+          const rate = page.getByRole('combobox', { name: 'Playback speed' });
+          await rate.selectOption('1.25');
+          await page.reload();
+          await expect(rate).toHaveValue('1.25');
+          await expect(page.locator('html')).toHaveAttribute(
+            'data-theme',
+            theme,
+          );
+          const manage = page.getByRole('link', {
+            name: 'Manage speech services',
+          });
+          await manage.scrollIntoViewIfNeeded();
+          await page.screenshot({
+            path: testInfo.outputPath(`voice-${width}-${theme}.png`),
+          });
+          if (width === 390) {
+            await expectProviderTouchArea(manage);
+            await manage.tap();
+          } else {
+            await manage.press('Enter');
+          }
+          await expect(page).toHaveURL(
+            (url) => url.pathname === '/customize/providers',
+          );
+          const group = page.getByRole('region', { name: 'Speech services' });
+          await expect(group.getByText('Parakeet · English')).toBeVisible();
+          await group
+            .getByRole('button', { name: 'Set up', exact: true })
+            .click();
+          await expect(group.getByLabel('Server address')).toHaveValue(
+            'http://localhost:8000',
+          );
+          await group.getByLabel('Server address').scrollIntoViewIfNeeded();
+          await page.screenshot({
+            path: testInfo.outputPath(`speech-${width}-${theme}.png`),
+          });
+          expect(
+            await group.evaluate(
+              (element) => element.scrollWidth - element.clientWidth,
+            ),
+          ).toBeLessThanOrEqual(1);
+          await page.goBack();
+          await expect(manage).toBeVisible();
+          await expect(rate).toHaveValue('1.25');
+        }
+      }
+      expect(downloads).toEqual([]);
+    } finally {
+      for (const id of changed.reverse()) {
+        const restored = await operator.put(
+          `${resolveE2EApiBase()}/api/feature-previews/${id}`,
+          { data: { enabled: false } },
         );
-        await group.getByLabel('Server address').scrollIntoViewIfNeeded();
-        await page.screenshot({
-          path: testInfo.outputPath(`speech-${width}-${theme}.png`),
-        });
-        expect(
-          await group.evaluate(
-            (element) => element.scrollWidth - element.clientWidth,
-          ),
-        ).toBeLessThanOrEqual(1);
+        expect.soft(restored.ok(), id).toBe(true);
       }
     }
-    expect(downloads).toEqual([]);
-  } finally {
-    for (const id of changed.reverse()) {
-      const restored = await operator.put(
-        `${resolveE2EApiBase()}/api/feature-previews/${id}`,
-        { data: { enabled: false } },
-      );
-      expect.soft(restored.ok(), id).toBe(true);
-    }
-  }
+  });
 });

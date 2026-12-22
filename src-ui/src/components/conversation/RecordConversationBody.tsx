@@ -49,6 +49,8 @@ export interface RecordConversationBodyProps {
     submitAction?: { label: string; placeholder: string };
   };
   readOnly?: boolean;
+  /** Conversation continuation does not grant Stop or inline task decisions. */
+  replyOnly?: boolean;
   answeringDeniedReason?: string;
   onChanged?: () => void;
 }
@@ -61,12 +63,18 @@ export function RecordConversationBody(props: RecordConversationBodyProps) {
     () => ({
       ...connection,
       record: {
-        readOnly: props.readOnly === true,
+        readOnly: props.readOnly === true || props.replyOnly === true,
         onAnswered: props.onChanged,
         answeringDeniedReason: props.answeringDeniedReason,
       },
     }),
-    [connection, props.readOnly, props.onChanged, props.answeringDeniedReason],
+    [
+      connection,
+      props.readOnly,
+      props.replyOnly,
+      props.onChanged,
+      props.answeringDeniedReason,
+    ],
   );
   return (
     <ConversationConnectionProvider value={value}>
@@ -103,6 +111,7 @@ function RecordBody(
     onSent: composer?.onSent,
     onChanged: props.onChanged,
     writable: canWrite,
+    outboxEnabled: !readOnly,
   });
   const failure =
     (blocked ? null : send.error) ??
@@ -122,7 +131,7 @@ function RecordBody(
     record: { ...connection.record!, deliveryFor },
   };
   const showStop =
-    !readOnly &&
+    !connection.record?.readOnly &&
     reader.isStreaming &&
     (!connection.station ||
       connection.station.capabilities.stop.state === 'allowed');

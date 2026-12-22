@@ -17368,7 +17368,7 @@ export function configureRuntimeRoutes(
       id: 'open-factory-runs',
       label: 'Open Factory runs',
       description:
-        "Review and run a supported Open Factory Blueprint from a Project's checkout on Station's read-only review host, with human checkpoints only the operator can answer. No model runs.",
+        'Rehearse a blueprint or run it with a local Ollama agent. Only you can answer gates or require reviews for Task dispatch and resume.',
     });
     // The run routes read and update Tasks outside /api/tasks/*. Bind the
     // same request authority used by Task reads before resolving access.
@@ -17377,7 +17377,23 @@ export function configureRuntimeRoutes(
     context.app.route(
       '/api/open-factory-runs',
       createOpenFactoryRunRoutes({
+        previewGeneration: () =>
+          context.featurePreviews.generation('open-factory-runs'),
         service: composeOpenFactoryRunService({
+          enabled: () =>
+            openFactoryRunsPreview.select({
+              enabled: () => true,
+              disabled: () => false,
+            }),
+          compute: () =>
+            context.orchestrationEventStore
+              ? {
+                  agents: context.agentService,
+                  providers: context.storageAdapter,
+                  generations:
+                    context.orchestrationEventStore.sharedComputeGenerations(),
+                }
+              : undefined,
           homeDir: context.configLoader.getProjectHomeDir(),
           projects: context.projectService,
           taskGraph: context.taskGraphService,

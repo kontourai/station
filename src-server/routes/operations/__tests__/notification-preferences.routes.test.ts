@@ -203,6 +203,23 @@ describe('GET/PUT /api/notifications/preferences', () => {
 });
 
 describe('compare-and-swap and PATCH', () => {
+  test('separate Settings edits keep the latest lock-screen choice after reopening', async () => {
+    const surface = 'device:phone';
+    const edit = (fields: unknown) =>
+      call('PATCH', { perSurface: { [surface]: fields } });
+    expect((await edit({ hideContent: true })).status).toBe(200);
+    expect((await edit({ minUrgency: 'failed' })).status).toBe(200);
+    const reopened = () =>
+      new NotificationPreferencesStore(home).current().perSurface[surface];
+    expect(reopened()).toEqual({ minUrgency: 'failed', hideContent: true });
+    expect((await edit({ hideContent: false })).status).toBe(200);
+    expect(reopened()).toEqual({ minUrgency: 'failed', hideContent: false });
+    expect((await edit(null)).status).toBe(200);
+    expect(reopened()).toBeUndefined();
+    expect((await edit({ minUrgency: 'attention' })).status).toBe(200);
+    expect(reopened()).toEqual({ minUrgency: 'attention', hideContent: false });
+  });
+
   test('PUT with a stale If-Match is refused 412 and changes nothing', async () => {
     const { etag } = await call('GET');
     expect(etag).toMatch(/^"[0-9a-f]{32}"$/);

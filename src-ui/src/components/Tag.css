@@ -12,3 +12,12 @@
   text-transform: none;
   white-space: nowrap;
 }
+
+.tag--wrap {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--st-chip-h);
+  line-height: var(--k-leading-normal);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
