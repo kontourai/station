@@ -70,6 +70,12 @@ const loadNotificationHistory = () =>
   import('../notifications/NotificationHistory');
 
 const loadAccountAvatar = () => import('./AccountIdentity');
+// Names the account button until the lazy avatar brings its own label.
+const accountPending = (
+  <span role="img" aria-label="Account and settings">
+    ⋯
+  </span>
+);
 const loadOverflowMenu = () => import('./OverflowMenu');
 
 // Home's composer shares these dependencies with Help.
@@ -632,17 +638,14 @@ export function HeaderActions({
           type="button"
           className="app-toolbar__icon-btn app-toolbar__overflow-btn"
           onClick={onToggleOverflow}
-          aria-label={preview ? 'Account and settings' : 'More actions'}
-          // The loaded avatar owns this id and names the button with its
-          // initials. Until then the missing id leaves `aria-label` in force.
-          aria-labelledby="account-label"
+          aria-label={preview ? undefined : 'More actions'}
           aria-expanded={showOverflow}
         >
           {preview ? (
             <LazyBoundary
               load={loadAccountAvatar}
-              pending="⋯"
-              unavailable={() => '⋯'}
+              pending={accountPending}
+              unavailable={() => accountPending}
               componentProps={{}}
             />
           ) : (

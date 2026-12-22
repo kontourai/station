@@ -10,6 +10,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import axe from 'axe-core';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { AgentData } from '../contexts/AgentsContext';
 import type { NavigationView } from '../types';
@@ -136,6 +137,23 @@ function header(open: OpenState = {}, currentView?: NavigationView) {
   );
 }
 
+/**
+ * The overflow button by its exact name, after axe finds the name and every
+ * ARIA reference valid. axe reports a missing referenced id as `incomplete`,
+ * not as a violation, so both must be empty.
+ */
+async function overflowButton(name: string) {
+  const button = await screen.findByRole('button', { name });
+  const rules = ['aria-valid-attr-value', 'button-name', 'duplicate-id-aria'];
+  const results = await axe.run(button, { runOnly: rules });
+  expect(results.violations).toEqual([]);
+  expect(results.incomplete).toEqual([]);
+  expect(results.passes.map((rule) => rule.id)).toEqual(
+    expect.arrayContaining(['aria-valid-attr-value', 'button-name']),
+  );
+  return button;
+}
+
 const surfaces = [
   {
     name: 'notification history',
@@ -190,11 +208,9 @@ describe('HeaderActions deferred dropdowns', () => {
     });
   }
 
-  test('names the overflow button More actions without the account preview', () => {
+  test('names the overflow button More actions without the account preview', async () => {
     render(header());
-    expect(
-      screen.getByRole('button', { name: 'More actions' }).textContent,
-    ).toBe('⋯');
+    expect((await overflowButton('More actions')).textContent).toBe('⋯');
   });
 
   test('names the account button while its initials load, after they fail and once they arrive', async () => {
@@ -213,10 +229,8 @@ describe('HeaderActions deferred dropdowns', () => {
 
     try {
       const view = render(header());
-      const account = screen.getByRole('button', {
-        name: 'Account and settings',
-      });
-      expect(account.textContent).toBe('⋯');
+      const loading = await overflowButton('Account and settings');
+      expect(loading.textContent).toBe('⋯');
 
       await waitFor(() => expect(rejectImport).toBeTypeOf('function'));
       await act(async () => {
@@ -224,17 +238,13 @@ describe('HeaderActions deferred dropdowns', () => {
         await vi.dynamicImportSettled();
       });
       await waitFor(() => expect(consoleError).toHaveBeenCalled());
-      expect(
-        screen.getByRole('button', { name: 'Account and settings' })
-          .textContent,
-      ).toBe('⋯');
+      const failed = await overflowButton('Account and settings');
+      expect(failed.textContent).toBe('⋯');
       view.unmount();
 
       vi.doUnmock('../components/header/AccountIdentity');
       render(header());
-      const loaded = await screen.findByRole('button', {
-        name: 'Account and settings AJ',
-      });
+      const loaded = await overflowButton('Account and settings AJ');
       expect(loaded.contains(screen.getByText('AJ'))).toBe(true);
     } finally {
       vi.doUnmock('../components/header/AccountIdentity');
