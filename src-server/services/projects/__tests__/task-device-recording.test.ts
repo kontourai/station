@@ -149,9 +149,7 @@ test('starting jobs are cancellable and capacity is per author', async () => {
       throw new Error('unexpected');
     },
   );
-  const recorder = new TaskBrowserRecording({
-    preview: { select: ({ enabled }: { enabled: () => boolean }) => enabled() },
-  } as never);
+  const recorder = new TaskBrowserRecording({} as never);
   // The real shared limiter decides capacity; only the recording is stubbed.
   const owner = new TaskDeviceRecording({
     admit: (task) => recorder.admit(task),
@@ -181,9 +179,7 @@ test('starting jobs are cancellable and capacity is per author', async () => {
 });
 
 test('finished jobs do not consume recording capacity', async () => {
-  const recorder = new TaskBrowserRecording({
-    preview: { select: ({ enabled }: { enabled: () => boolean }) => enabled() },
-  } as never);
+  const recorder = new TaskBrowserRecording({} as never);
   // The real shared limiter (two active per author) decides capacity; only
   // the recording itself is stubbed to fail.
   const owner = new TaskDeviceRecording({
@@ -216,9 +212,7 @@ test('device jobs report the shared recorder capacity refusal', async () => {
   const waiting = new Promise<void>((resolve) => {
     release = resolve;
   });
-  const recorder = new TaskBrowserRecording({
-    preview: { select: ({ enabled }: { enabled: () => boolean }) => enabled() },
-  } as never);
+  const recorder = new TaskBrowserRecording({} as never);
   const owner = new TaskDeviceRecording(recorder);
   const source = vi.fn(async (): Promise<never> => {
     await waiting;
@@ -246,9 +240,7 @@ test('device jobs report the shared recorder capacity refusal', async () => {
 });
 
 test('pre-admitted slots release after cancellation and source failure', async () => {
-  const recorder = new TaskBrowserRecording({
-    preview: { select: ({ enabled }: { enabled: () => boolean }) => enabled() },
-  } as never);
+  const recorder = new TaskBrowserRecording({} as never);
   const task = access('alice');
   const hold = recorder.admit(task);
   const cancelled = recorder.admit(task);
@@ -284,47 +276,12 @@ test('pre-admitted slots release after cancellation and source failure', async (
   await recorder.dispose();
 });
 
-test('disabled Walkthroughs takes precedence over recording capacity and releases a reserved slot', async () => {
-  let enabled = true;
-  const recorder = new TaskBrowserRecording({
-    preview: {
-      select: (choices: { enabled: () => boolean; disabled: () => boolean }) =>
-        enabled ? choices.enabled() : choices.disabled(),
-    },
-  } as never);
-  const task = access('alice');
-  const first = recorder.admit(task);
-  const second = recorder.admit(task);
-  enabled = false;
-  const source = vi.fn(async (): Promise<never> => {
-    throw new Error('unexpected');
-  });
-  await expect(
-    recorder.recordSource(task, { durationMs: 1000 }, source),
-  ).rejects.toMatchObject({ code: 'feature_preview_disabled' });
-  await expect(
-    recorder.recordSource(
-      task,
-      { durationMs: 1000, releaseAdmission: second },
-      source,
-    ),
-  ).rejects.toMatchObject({ code: 'feature_preview_disabled' });
-  expect(source).not.toHaveBeenCalled();
-  enabled = true;
-  const replacement = recorder.admit(task);
-  replacement();
-  first();
-  await recorder.dispose();
-});
-
 test('shared recorder bounds active recordings Station-wide across owners', async () => {
   let release!: () => void;
   const waiting = new Promise<void>((resolve) => {
     release = resolve;
   });
-  const recorder = new TaskBrowserRecording({
-    preview: { select: ({ enabled }: { enabled: () => boolean }) => enabled() },
-  } as never);
+  const recorder = new TaskBrowserRecording({} as never);
   const source = async (): Promise<never> => {
     await waiting;
     throw new Error('fixture released');
@@ -351,9 +308,7 @@ test('shared recorder bounds active recordings Station-wide across owners', asyn
 });
 
 test('an out-of-bounds recording is refused as invalid even when capacity is full', async () => {
-  const recorder = new TaskBrowserRecording({
-    preview: { select: ({ enabled }: { enabled: () => boolean }) => enabled() },
-  } as never);
+  const recorder = new TaskBrowserRecording({} as never);
   const task = access('alice');
   const holds = [recorder.admit(task), recorder.admit(task)];
   expect(() => recorder.admit(task)).toThrow('capacity');

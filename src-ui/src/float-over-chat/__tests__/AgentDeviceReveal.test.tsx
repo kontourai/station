@@ -127,7 +127,9 @@ test('an agent reveal floats the host-qualified session without opening a pane',
   expect(model?.regions.right.panes).not.toContain('device');
 });
 
-test('with the developer loop preview off an agent reveal opens the pane', async () => {
+// The developer loop graduated; only a host from before that lists its
+// preview off still opens the pane instead of floating.
+test('on an older host with the developer loop preview off, an agent reveal opens the pane', async () => {
   authorizeScope();
   const session = sessionFor(ANDROID_DEVICE);
   stubDeviceFetch({
@@ -149,7 +151,16 @@ test('with the developer loop preview off an agent reveal opens the pane', async
           },
         });
       if (url.includes('/feature-previews'))
-        return Response.json({ success: true, data: [] });
+        return Response.json({
+          success: true,
+          data: [
+            {
+              id: 'device-developer-loop',
+              label: 'Device developer loop',
+              enabled: false,
+            },
+          ],
+        });
       return fallback(input, init);
     },
   );

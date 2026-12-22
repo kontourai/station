@@ -241,6 +241,8 @@ describe('review handoffs to the open chat', () => {
 
   test('a check row adds that check — name, state and link — to the chat', async () => {
     mount();
+    // Checks have their own tab now that the pull request workspace graduated.
+    fireEvent.click(await screen.findByRole('tab', { name: 'Checks' }));
     const row = (await screen.findByText('Windows PR portable floor')).closest(
       'li',
     ) as HTMLElement;

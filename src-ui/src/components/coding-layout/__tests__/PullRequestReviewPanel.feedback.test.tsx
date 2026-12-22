@@ -341,6 +341,9 @@ describe('the agent feedback strip', () => {
 });
 
 describe('"Sent" on a failing check', () => {
+  // Checks have their own tab now that the pull request workspace graduated.
+  const openChecks = () =>
+    fireEvent.click(screen.getByRole('tab', { name: 'Checks' }));
   const sentOn = (name: string) =>
     within(
       screen
@@ -352,6 +355,7 @@ describe('"Sent" on a failing check', () => {
     state.byPullRequest = readable();
     mount();
     await screen.findByText('Auto-fix on');
+    openChecks();
     await waitFor(() =>
       expect(sentOn('unit-tests')?.textContent).toBe('Sent 3m'),
     );
@@ -368,6 +372,10 @@ describe('"Sent" on a failing check', () => {
     };
     mount();
     await screen.findByText('Auto-fix on');
+    openChecks();
+    await screen.findByText('unit-tests', {
+      selector: '.pull-request-review__check-name',
+    });
     expect(sentOn('unit-tests')).toBeNull();
     expect(sentOn('lint')).toBeNull();
   });

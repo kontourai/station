@@ -60,7 +60,10 @@ const refetchModels = vi.fn();
 const refetchEngines = vi.fn();
 const navigate = vi.fn();
 
-vi.mock('@kontourai/station-sdk', () => ({
+// The speech services section (graduated) imports SDK classes such as
+// ListenerManager, so keep the real exports under these query stubs.
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   useFeaturePreviewsQuery: () => ({ data: [] }),
   useModelConnectionsQuery: () => ({
     data: state.models,

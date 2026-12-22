@@ -42,6 +42,8 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['stage_capacity', 'busy', true],
     ['continuation_engine_not_ready', 'unavailable', true],
     ['feature_preview_disabled', 'unavailable', true],
+    // A hosted Station never offers the engine (Copilot SDK graduated).
+    ['engine_not_offered', 'unavailable', true],
     ['adoption_continuation_in_progress', 'busy', true],
     ['continuation_source_active', 'busy', true],
     ['conversation_handoff_predecessor_busy', 'busy', true],

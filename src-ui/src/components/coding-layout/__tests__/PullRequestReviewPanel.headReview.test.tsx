@@ -309,10 +309,17 @@ function withReview(
   };
 }
 
-const section = async () =>
-  (await screen.findByRole('region', {
+/**
+ * Station review is the panel's Head review tab now that the pull request
+ * workspace graduated; open it unless it is already selected.
+ */
+const section = async () => {
+  const tab = await screen.findByRole('tab', { name: 'Head review' });
+  if (tab.getAttribute('aria-selected') !== 'true') fireEvent.click(tab);
+  return (await screen.findByRole('region', {
     name: 'Station review',
   })) as HTMLElement;
+};
 
 describe('Station review in the pull request panel', () => {
   test('reviewed: badge with the head, required findings sent, the others folded', async () => {

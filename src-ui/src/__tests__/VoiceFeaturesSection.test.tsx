@@ -8,6 +8,7 @@
  */
 
 import { DEFAULT_NOTIFICATION_SOUND_PREFERENCES } from '@kontourai/station-contracts/device-settings';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -70,6 +71,7 @@ vi.mock('../contexts/PushNotificationsContext', () => ({
 
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn() }),
+  useNavigationActions: () => ({ navigate: vi.fn() }),
 }));
 
 import {
@@ -77,12 +79,18 @@ import {
   VoiceFeaturesSection,
 } from '../views/settings/VoiceFeaturesSection';
 
+// Voice preferences and in-app alerts now always render (both graduated);
+// Settings mounts them under the app's query client.
 function renderRows() {
   render(
-    <>
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
       <VoiceFeaturesSection />
       <NotificationsSection />
-    </>,
+    </QueryClientProvider>,
   );
 }
 
