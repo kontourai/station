@@ -597,7 +597,7 @@ prompt about the call reads that record. In order:
 | What is in play | What Station does |
 | --- | --- |
 | No unapproved file | Nothing. The engine decides, and an approved or personal hook changes and answers calls as it does without Station |
-| An unapproved file, and no project hook that answers prompts | Leaves the call to the engine, or has the engine ask. The engine then shows Station the exact input that would run, whichever hook changed it. The Agent's policy judges that input too |
+| An unapproved file, and no project hook that answers prompts | Leaves the call to the engine, or has the engine ask. The engine then shows Station the exact input that would run, whichever hook changed it. The Agent's policy judges that input too, and where it needs a person no grant answers for them |
 | A hook that would answer the prompt | Asks the person first, and allows exactly the input they saw |
 | The same, and the input is not certain | Refuses, and says which file to allow or which hook to remove |
 
@@ -615,7 +615,8 @@ project's permission hook does not give it, allowed file or not. The person's ow
 
 In Auto and full access nothing is held. Station still judges what an unapproved
 project hook changed calls into, and refuses the tool in that session once one of
-them is a call it refuses.
+them is a call it refuses. Each mode gets its own verdict, because full access asks
+about less.
 
 An approval of a file with hooks also covers the project scripts its hooks
 name: changing one asks again. The approval prompt says that files those
