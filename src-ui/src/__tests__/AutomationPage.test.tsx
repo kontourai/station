@@ -32,6 +32,18 @@ const state = vi.hoisted(() => ({
   accounts: undefined as unknown,
   signIn: undefined as unknown,
   readFailed: false,
+  servers: undefined as Array<Record<string, unknown>> | undefined,
+  serversFailed: false,
+  previews: undefined as Array<Record<string, unknown>> | undefined,
+  project: undefined as unknown,
+}));
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
+  useIntegrationsQuery: () => ({
+    data: state.servers,
+    isError: state.serversFailed,
+  }),
+  useFeaturePreviewsQuery: () => ({ data: state.previews, isError: false }),
 }));
 const run = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
 const toggle = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
@@ -85,6 +97,7 @@ vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({
     projects: [{ id: 'project-1', slug: 'notes', name: 'Notes API' }],
   }),
+  useScopedProjectQuery: () => ({ data: state.project, isError: false }),
 }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate, updateParams: vi.fn() }),
@@ -212,6 +225,10 @@ beforeEach(() => {
   state.accounts = undefined;
   state.signIn = undefined;
   state.readFailed = false;
+  state.servers = undefined;
+  state.serversFailed = false;
+  state.previews = undefined;
+  state.project = undefined;
   startup.active = false;
   startup.listeners.clear();
   state.preview = [
@@ -2155,5 +2172,122 @@ describe('the page’s status pill', () => {
   ] as const)('the page status %s reads %s', (status, label) => {
     render(<AutomationStatusPill status={status} />);
     expect(screen.getByText(label)).toBeTruthy();
+  });
+});
+
+describe('before its next run (#6863)', () => {
+  const linear = {
+    id: 'linear',
+    displayName: 'Linear',
+    enabled: true,
+    probe: { ok: true, toolCount: 3 },
+    connected: false,
+  };
+  const uses = (...mcpServers: string[]) => {
+    state.agents = [
+      { slug: 'helper', name: 'Helper', toolsConfig: { mcpServers } },
+    ];
+  };
+  const notice = () =>
+    screen.queryByRole('region', { name: 'Before its next run' }) ??
+    document.querySelector('[data-callout-id="automation-warnings"]');
+
+  test.each([
+    [
+      'turned off',
+      [{ ...linear, enabled: false }],
+      'Linear is turned off.',
+      'Turn on',
+      '/customize/tools/linear',
+    ],
+    [
+      'failing its check',
+      [{ ...linear, probe: { ok: false, error: 'refused' } }],
+      "Linear couldn't connect.",
+      'Check connection',
+      '/customize/tools/linear',
+    ],
+    [
+      'removed',
+      [],
+      'Tool server linear was removed.',
+      'Edit agent',
+      '/agents/helper',
+    ],
+  ])(
+    'a server that was %s is named with its fix, and restoring it clears the notice',
+    (_case, servers, words, step, path) => {
+      uses('linear');
+      state.servers = servers;
+      const view = render(<AutomationPage name="digest" />);
+      expect(screen.getByText(words)).toBeTruthy();
+      fireEvent.click(
+        screen.getByRole('button', { name: new RegExp(`^${step}: `) }),
+      );
+      expect(navigate).toHaveBeenCalledWith(path);
+      state.servers = [linear];
+      view.rerender(<AutomationPage name="digest" />);
+      expect(notice()).toBeNull();
+    },
+  );
+
+  test('says nothing from a status Station does not know', () => {
+    uses('linear', 'station-control');
+    const view = render(<AutomationPage name="digest" />);
+    // Still loading, then a failed read that kept its old answer.
+    expect(notice()).toBeNull();
+    state.servers = [];
+    state.serversFailed = true;
+    view.rerender(<AutomationPage name="digest" />);
+    expect(notice()).toBeNull();
+    // Never checked, and not held open by a session now.
+    state.serversFailed = false;
+    state.servers = [{ ...linear, probe: undefined }];
+    view.rerender(<AutomationPage name="digest" />);
+    expect(notice()).toBeNull();
+  });
+
+  test('includes a server its Project adds, fixed in that Project', () => {
+    uses();
+    state.jobs = [job({ target: undefined, projectId: 'project-1' })];
+    state.project = { toolDefaults: { mcpServers: ['jira'] } };
+    state.servers = [];
+    render(<AutomationPage name="digest" />);
+    fireEvent.click(
+      screen.getByRole('button', { name: /^Project settings: / }),
+    );
+    expect(navigate).toHaveBeenCalledWith('/projects/notes/settings');
+  });
+});
+
+describe('check script (#6862)', () => {
+  test('shows the script, and says a held one will not run', () => {
+    state.jobs = [job({ check: { script: 'exit 42' } })];
+    state.previews = [{ id: 'scheduled-check-scripts', enabled: true }];
+    const view = render(<AutomationPage name="digest" />);
+    expect(screen.getByText('exit 42')).toBeTruthy();
+    expect(screen.queryByText(/Check scripts are turned off/)).toBeNull();
+    state.previews = [{ id: 'scheduled-check-scripts', enabled: false }];
+    view.rerender(<AutomationPage name="digest" />);
+    expect(screen.getByText(/Check scripts are turned off/)).toBeTruthy();
+  });
+
+  test('a run with nothing to do is told apart from one that failed its check', () => {
+    state.runs = [
+      logRun('q', '2026-11-20T15:00:00.000Z', {}, { skipped: 'nothing-to-do' }),
+      logRun('f', '2026-11-19T15:00:00.000Z', {
+        status: 'failed',
+        failureMessage: 'The check script failed with exit code 1.',
+      }),
+    ];
+    render(<AutomationPage name="digest" />);
+    const items = within(
+      screen.getByRole('list', { name: 'Runs' }),
+    ).getAllByRole('listitem');
+    expect(within(items[0]!).getByText('Nothing to do')).toBeTruthy();
+    expect(within(items[0]!).queryByRole('button')).toBeNull();
+    expect(within(items[1]!).getByText('Failed')).toBeTruthy();
+    expect(within(items[1]!).getByText(/exit code 1/)).toBeTruthy();
+    expect(screen.getByText('0 of 1 worked, 1 had nothing to do')).toBeTruthy();
   });
 });

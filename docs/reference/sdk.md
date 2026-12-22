@@ -3222,6 +3222,13 @@ What deleting the Project removes, stops and keeps
 with a `projectId` as a Task in that Project. An older host would create a
 plain job, so offer Project schedules only on `true`.
 
+### `useScheduledCheckScriptsCapability()`
+
+`true` when the host advertises `scheduledCheckScripts`: it runs a job's
+`check` script before the agent. Offer the field only on `true`; an older host
+drops it and starts the agent on every run. `null` means the handshake could
+not be read.
+
 ### `useSchedulerJobDisplayNameCapability()`
 
 `true` when the host advertises `schedulerJobDisplayName`: it stores a job's

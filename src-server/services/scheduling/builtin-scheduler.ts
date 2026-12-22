@@ -38,6 +38,11 @@ import {
   type SchedulerExecutionResult,
 } from './builtin-scheduler-execution.js';
 import {
+  CHECK_SCRIPTS_PREVIEW,
+  type CheckScriptResult,
+  runCheckScript,
+} from './check-script.js';
+import {
   decideExternalMonitor,
   parseGitHubPullRequestTarget,
   probeGitHubPullRequest,
@@ -146,8 +151,10 @@ export class SchedulerJobNotFoundError extends Error {
 
 /** A monitor dispatches a Task through its declared Station authority only. */
 function assertMonitorAuthority(
-  input: Pick<AddJobOpts, 'monitor' | 'retryCount' | 'trustAllTools'>,
+  input: Pick<AddJobOpts, 'monitor' | 'retryCount' | 'trustAllTools' | 'check'>,
 ): void {
+  if (input.check)
+    throw new Error('External monitor cannot have a check script');
   if (!input.monitor?.projectId?.trim())
     throw new Error('External monitor requires a project');
   if (!input.monitor.agentId.trim())
@@ -332,6 +339,21 @@ export interface ScheduledProjectHold {
   projectRunsEnabled?(): boolean;
 }
 
+/** #6862: what a job's check script needs from the runtime. */
+export interface ScheduledCheckScripts {
+  /** The `scheduled-check-scripts` preview, read before every use. */
+  enabled(): boolean;
+  /**
+   * The folder the job's agent works in. `reserveConversation` answers the
+   * id a dedicated chat will have when its first run has not started it.
+   * Throws, in words for the run row, when there is no such folder.
+   */
+  folderFor(
+    job: StoredSchedulerJob,
+    reserveConversation: () => string | undefined,
+  ): Promise<string>;
+}
+
 export interface BuiltinSchedulerOptions {
   logger?: Logger;
   ledger?: SchedulerLedger;
@@ -352,6 +374,11 @@ export interface BuiltinSchedulerOptions {
    */
   conversationRuns?: ScheduledConversationRunner;
   jobRefusal?(job: StoredSchedulerJob): string | undefined;
+  /**
+   * Runs jobs' check scripts. Absent, or its preview off: a job with a check
+   * script is held, never run without it.
+   */
+  checkScripts?: ScheduledCheckScripts;
   notificationService?: NotificationService | null;
   integrationSecretResolver?: IntegrationSecretResolver;
   onActionableMonitor?: (input: {
@@ -1153,8 +1180,10 @@ export class BuiltinScheduler implements ISchedulerProvider {
     | ((job: StoredSchedulerJob) => boolean)
     | undefined {
     const hold = this.options.projectHold;
-    const refused = this.options.jobRefusal;
-    if (!hold) return refused && ((job) => refused(job) !== undefined);
+    const refusal = this.options.jobRefusal;
+    const refused = (job: StoredSchedulerJob) =>
+      refusal?.(job) ?? this.checkScriptRefusal(job);
+    if (!hold) return (job) => refused(job) !== undefined;
     let ids: ReadonlySet<string>;
     let slugs: ReadonlySet<string>;
     let runsEnabled: boolean;
@@ -1165,12 +1194,12 @@ export class BuiltinScheduler implements ISchedulerProvider {
     } catch {
       // Unknown Project state holds Project work rather than running it.
       return (job) =>
-        refused?.(job) !== undefined ||
+        refused(job) !== undefined ||
         Boolean(job.projectId) ||
         (job.target?.kind === 'dedicated' && Boolean(job.target.workspace));
     }
     return (job) => {
-      if (refused?.(job) !== undefined) return true;
+      if (refused(job) !== undefined) return true;
       if (job.projectId)
         return (
           !runsEnabled ||
@@ -1183,6 +1212,63 @@ export class BuiltinScheduler implements ISchedulerProvider {
         slugs.has(job.target.workspace.projectSlug)
       );
     };
+  }
+
+  /** Why a job with a check script does not run now, if it does not. */
+  private checkScriptRefusal(job: StoredSchedulerJob): string | undefined {
+    if (!job.check || this.options.checkScripts?.enabled()) return undefined;
+    return `Automation '${job.displayName ?? job.name}' has a check script. Enable ${CHECK_SCRIPTS_PREVIEW.label} in Settings → Advanced → Feature previews to run it.`;
+  }
+
+  /**
+   * The job's check for this attempt. A retry after the check found work
+   * keeps that answer: a script that records what it has seen would now find
+   * nothing, and the work would be lost.
+   */
+  private async checkFor(
+    receipt: SchedulerDispatchReceipt,
+  ): Promise<CheckScriptResult> {
+    const { job } = receipt;
+    if (receipt.attempt > 1) {
+      const logs = this.ledger.logs(job.name, 50);
+      const earlier =
+        logs.kind === 'available'
+          ? logs.value.find(
+              (run) =>
+                run.id.startsWith(`${receipt.id}-`) &&
+                run.check?.outcome === 'work',
+            )
+          : undefined;
+      if (earlier?.check) return { record: earlier.check };
+    }
+    let cwd: string;
+    try {
+      // The preview can turn off between the claim and this run.
+      const refusal = this.checkScriptRefusal(job);
+      if (refusal) throw new Error(refusal);
+      cwd = await this.options.checkScripts!.folderFor(job, () => {
+        const reserved = receipt.reserveDedicatedConversation?.();
+        return reserved?.kind === 'available' ? reserved.value : undefined;
+      });
+    } catch (error) {
+      return {
+        record: {
+          outcome: 'failed',
+          reason: 'could-not-start',
+          durationSecs: 0,
+        },
+        error: `The check script could not start: ${errorMessage(error)}`,
+      };
+    }
+    return runCheckScript(job.check!, cwd, this.stopController.signal);
+  }
+
+  /**
+   * Agent work this scheduler is doing now: running turns and check scripts,
+   * and runs being handed to a chat. Retry waits are not work.
+   */
+  activeRunCount(): number {
+    return this.activeInvocations.size + this.activeConversationHandoffs.size;
   }
 
   /** The adapter a Project job's run invokes in place of a bare turn. */
@@ -1472,6 +1558,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
             startedAt: receipt.startedAt,
             receipt,
             refusal,
+            ...(job.check ? { runCheck: () => this.checkFor(receipt) } : {}),
             turnAdapter: job.projectId
               ? this.projectTurnAdapter(job.projectId, job.name)
               : this.options.turnAdapter,
@@ -2184,6 +2271,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
       // #2377 slice D: every job records who its runs act as.
       ...(opts.createdBy ? { createdBy: opts.createdBy } : {}),
       ...(projectId ? { projectId } : {}),
+      ...(opts.check ? { check: opts.check } : {}),
       monitor: opts.monitor
         ? {
             ...opts.monitor,
@@ -2213,6 +2301,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
       retryDelaySecs: opts.retryDelaySecs ?? 0,
       target,
       projectId,
+      check: opts.check,
       monitor: opts.monitor
         ? {
             ...opts.monitor,
@@ -2304,6 +2393,14 @@ export class BuiltinScheduler implements ISchedulerProvider {
     // A rename never touches `name`: the ledger skips it. `null` removes the
     // display name, and an undefined key is not stored.
     if (normalized.displayName === null) normalized.displayName = undefined;
+    if (normalized.check === null) normalized.check = undefined;
+    if (normalized.check && normalized.monitor !== null) {
+      const job = this.requireRead(this.ledger.list()).find(
+        (candidate) => candidate.name === target,
+      );
+      if (job?.monitor)
+        throw new Error('External monitor cannot have a check script');
+    }
     const schedule = normalized.schedule as Schedule | undefined;
     if (schedule !== undefined) {
       const error = validateSchedule(schedule);
@@ -2553,7 +2650,8 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (existing.kind === 'unavailable') return undefined;
     const job = existing.value.find((candidate) => candidate.name === target);
     if (!job || !predicate(job)) return undefined;
-    const refusal = this.options.jobRefusal?.(job);
+    const refusal =
+      this.options.jobRefusal?.(job) ?? this.checkScriptRefusal(job);
     if (refusal) return refusal;
     return job.projectId &&
       this.options.projectHold?.projectRunsEnabled?.() === false
@@ -2840,6 +2938,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
         outcome: 'completed',
         message: `Job '${target}' completed`,
         runId,
+        ...(result.skipped ? { skipped: result.skipped } : {}),
       };
     }
     return {
@@ -2899,6 +2998,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
         outcome: 'completed',
         message: `Job '${run.job}' completed`,
         runId,
+        ...(run.skipped === 'nothing-to-do' ? { skipped: run.skipped } : {}),
       };
     return {
       outcome: run.state === 'indeterminate' ? 'indeterminate' : 'failed',

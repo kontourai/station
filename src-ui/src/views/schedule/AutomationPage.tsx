@@ -1,7 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { Button } from '../../components/Button';
 import { PageCallout } from '../../components/PageCallout';
-import { PageSection } from '../../components/PageSection';
 import { usePageHeader } from '../../components/page-frame';
 import { PageEyebrowTrail } from '../../components/page-frame/PageEyebrowTrail';
 import { jobLabel } from '../../components/scheduler/jobName';
@@ -11,7 +10,13 @@ import { useAgents } from '../../contexts/AgentsContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useSchedulerEvents, useSchedulerJobs } from '../../hooks/useScheduler';
 import { AutomationActionBar, AutomationDialogs } from './AutomationActions';
-import { AutomationWhen, PausedNotice, WhoRunsIt } from './AutomationFacts';
+import {
+  AutomationWhen,
+  PausedNotice,
+  WarningsNotice,
+  WhatItDoes,
+  WhoRunsIt,
+} from './AutomationFacts';
 import {
   AutomationRunsSection,
   useAutomationRunRows,
@@ -28,6 +33,10 @@ import {
   useAutomationActions,
   useRunDestinations,
 } from './useAutomationActions';
+import {
+  useAutomationProjectServers,
+  useAutomationWarnings,
+} from './useAutomationWarnings';
 import './automations-list.css';
 import './automation-page.css';
 
@@ -113,6 +122,9 @@ function AutomationDetail({
     Boolean(job.pausedItself) || agent?.available === false,
   );
   const condition = engineCondition(agent, signedOut);
+  const warningsFor = useAutomationWarnings();
+  const projectServers = useAutomationProjectServers(job);
+  const warnings = finished ? [] : warningsFor(job, agents, projectServers);
 
   const eyebrow = useMemo(
     () => (
@@ -165,6 +177,7 @@ function AutomationDetail({
       {job.pausedItself && (
         <PausedNotice paused={job.pausedItself} condition={condition} />
       )}
+      {warnings.length > 0 && <WarningsNotice warnings={warnings} />}
       <div className="automation-page__grid">
         <div className="automation-page__main">
           <AutomationWhen
@@ -172,9 +185,7 @@ function AutomationDetail({
             paused={!job.enabled && !finished}
             finished={finished}
           />
-          <PageSection title="What it does" className="automation-page__card">
-            <p className="automation-page__prompt">{job.prompt}</p>
-          </PageSection>
+          <WhatItDoes job={job} />
           <AutomationRunsSection
             job={job}
             rows={rows}

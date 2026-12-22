@@ -47,6 +47,7 @@ function idsOf(run: RunSummary): string[] {
 
 function outcomeOf(run: RunSummary): PageRunOutcome {
   if (run.metadata?.skipped === 'late') return 'skipped';
+  if (run.metadata?.skipped === 'nothing-to-do') return 'nothing-to-do';
   if (run.status === 'completed') return 'worked';
   if (run.metadata?.schedulerState === 'indeterminate') return 'unknown';
   if (run.status === 'failed' || run.status === 'cancelled') return 'failed';
@@ -134,9 +135,20 @@ export function automationRuns(
   return rows;
 }
 
-/** "14 of the last 16 worked", or what can be said of fewer runs. */
+/**
+ * "14 of the last 16 worked", or what can be said of fewer runs. A run whose
+ * check found nothing to do started no agent, so it is counted apart.
+ */
 export function runsSummary(rows: readonly AutomationRun[]): string {
-  const finished = rows.filter((row) => row.outcome !== 'running');
+  const settled = rows.filter((row) => row.outcome !== 'running');
+  const finished = settled.filter((row) => row.outcome !== 'nothing-to-do');
+  const quiet = settled.length - finished.length;
+  if (quiet > 0) {
+    const nothing = `${quiet} had nothing to do`;
+    return finished.length === 0
+      ? nothing
+      : `${finished.filter((row) => row.outcome === 'worked').length} of ${finished.length} worked, ${nothing}`;
+  }
   if (finished.length === 0) return 'No runs yet';
   const worked = finished.filter((row) => row.outcome === 'worked').length;
   if (finished.length === 1)
@@ -217,7 +229,12 @@ export function runDestination(
   | { kind: 'chat'; conversationId: string; label: 'Open in chat' }
   | { kind: 'task'; label: 'Open task' }
   | null {
-  if (row.outcome === 'skipped' || row.outcome === 'running') return null;
+  if (
+    row.outcome === 'skipped' ||
+    row.outcome === 'nothing-to-do' ||
+    row.outcome === 'running'
+  )
+    return null;
   if (job.projectId)
     return row.outcome === 'worked' && row.run.outputRef
       ? { kind: 'task', label: 'Open task' }

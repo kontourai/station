@@ -689,6 +689,28 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: true,
   }),
   defineSetting({
+    key: 'keepComputerAwake',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Keep computer awake',
+    help: 'This Station’s computer doesn’t go to sleep on its own while an agent is working.',
+    // Read every few seconds by KeepAwake (keep-awake.ts), so a change
+    // applies to work already running.
+    description:
+      'Stops idle sleep while an agent is working, and allows it again when work ends. Closing a laptop’s lid still puts it to sleep.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'keepScreenAwake',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Keep screen on',
+    help: 'The screen of this Station’s computer stays on while an agent is working.',
+    description:
+      'Computer access can’t use a locked screen. While an agent is working, anyone near this computer can see its screen. This also keeps the computer awake.',
+    defaultValue: false,
+  }),
+  defineSetting({
     key: 'distributionProfile',
     scope: 'station',
     descriptor: { kind: 'composite' },
@@ -1094,6 +1116,8 @@ export const INTERNAL_APP_CONFIG_FIELDS = [
   // first when `terminalShell` is unset. It is the DEFAULT for a registered
   // setting, never a setting of its own, so it must not be writable.
   'defaultTerminalShell',
+  // #6864: whether this host can be kept awake, for the two settings' rows.
+  'keepAwakeSupported',
 ] as const satisfies readonly (keyof AppConfig)[];
 
 /**

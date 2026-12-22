@@ -702,6 +702,7 @@ export {
   useRunJob,
   useRunQuery,
   useRunsQuery,
+  useScheduledCheckScriptsCapability,
   useScheduledConversationTargetCapability,
   useSchedulerJobDisplayNameCapability,
   useSchedulerJobs,

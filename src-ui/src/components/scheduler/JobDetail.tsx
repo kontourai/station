@@ -327,7 +327,9 @@ export function JobDetail({
             const visual =
               r.metadata?.schedulerState === 'indeterminate'
                 ? ({ tone: 'attention', label: 'Indeterminate' } as const)
-                : runStatusVisual(r.status);
+                : r.metadata?.skipped === 'nothing-to-do'
+                  ? ({ tone: 'idle', label: 'Nothing to do' } as const)
+                  : runStatusVisual(r.status);
             const focused = r.runId === targetRunId;
             return (
               <Fragment key={r.runId}>

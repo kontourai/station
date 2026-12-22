@@ -337,6 +337,9 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // #2144 slice 2: confirmed against `resolveWorkspaceIsolationMode`
         // — every reader falls through to 'shared'.
         'defaultWorkspaceIsolation',
+        // #6864: confirmed against `caffeinateArgs` (`=== true`): absent is off.
+        'keepComputerAwake',
+        'keepScreenAwake',
         'knowledgeStores',
         'lanDiscoveryEnabled',
         // #6048: confirmed against `LanListeners.configure` (`=== true`) —

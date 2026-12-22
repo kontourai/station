@@ -67,6 +67,9 @@ vi.mock('../contexts/ProjectsContext', () => ({
     isConfirmedLoaded: true,
   }),
 }));
+vi.mock('../views/schedule/useAutomationWarnings', () => ({
+  useAutomationWarnings: () => () => [],
+}));
 vi.mock('../hooks/useScheduler', () => ({
   useSchedulerJobs: (weekStart?: string) => ({
     data: store.jobs.map((entry) => ({

@@ -450,6 +450,16 @@
       "default": true,
       "description": "Copy images an agent saves on this Station and names in a finished reply into the chat's attachment storage, and give engines started while it is on a per-session temporary folder. Default on; while absent, a saved choice for the retired chat-host-images Feature Preview decides."
     },
+    "keepComputerAwake": {
+      "type": "boolean",
+      "default": false,
+      "description": "Keep this Station's computer from sleeping when idle while an agent is working. macOS only. Default off."
+    },
+    "keepScreenAwake": {
+      "type": "boolean",
+      "default": false,
+      "description": "Keep this Station's screen on while an agent is working, which also keeps the computer awake. macOS only. Default off."
+    },
     "agentConnections": {
       "type": "object",
       "description": "Per-agent connection overrides keyed by agent slug.",

@@ -75,6 +75,9 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'claudeArtifactsEnabled',
   // Graduated from the chat-host-images preview.
   'chatHostImages',
+  // #6864: whether the host stays awake while agents work.
+  'keepComputerAwake',
+  'keepScreenAwake',
   // #3386: whether Activity follows conversations outside every project.
   'attachedSessionsOutsideProjects',
   'reviewGuidesEnabled',
@@ -577,3 +580,44 @@ test('publisher controls render registry publishers without borrowing Kontour id
     telemetryTier: { 'publisher:example.tools': 'off' },
   });
 });
+
+test.each([
+  [
+    false,
+    'Not available on this Station’s computer. It works on Macs only.',
+    true,
+  ],
+  [undefined, 'Update this Station to use this setting.', true],
+  [true, null, false],
+] as const)(
+  '#6864: keep awake on a host that answers supported=%s',
+  (keepAwakeSupported, words, disabled) => {
+    const onChange = vi.fn();
+    render(
+      <StationConfigSection
+        section="agent-runs"
+        settingKeys={['keepComputerAwake', 'keepScreenAwake']}
+        containerScope="station"
+        config={{ keepAwakeSupported }}
+        onChange={onChange}
+      />,
+    );
+    expect(words === null ? 0 : screen.getAllByText(words).length).toBe(
+      words === null ? 0 : 2,
+    );
+    const computer = screen.getByRole('switch', {
+      name: 'Keep computer awake',
+    }) as HTMLButtonElement;
+    const screenOn = screen.getByRole('switch', { name: 'Keep screen on' });
+    // Both start off, and they are two separate choices.
+    expect(computer.getAttribute('aria-checked')).toBe('false');
+    expect(screenOn.getAttribute('aria-checked')).toBe('false');
+    expect(computer.disabled).toBe(disabled);
+    if (disabled) return;
+    fireEvent.click(computer);
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ keepComputerAwake: true }),
+    );
+    expect(onChange.mock.calls[0]![0]).not.toHaveProperty('keepScreenAwake');
+  },
+);

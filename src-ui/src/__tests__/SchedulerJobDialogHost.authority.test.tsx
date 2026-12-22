@@ -41,6 +41,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   // A host that has not advertised chat automations: the form's file run.
   useScheduledConversationTargetCapability: () => ({ data: false }),
   useSchedulerJobDisplayNameCapability: () => ({ data: true }),
+  useScheduledCheckScriptsCapability: () => ({ data: false }),
   useProjectsQuery: () => ({ data: [], isSuccess: true }),
   useFeaturePreviewsQuery: () => ({ data: [] }),
   useAgentsQuery: () => ({

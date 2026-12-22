@@ -134,6 +134,27 @@ export function useSchedulerJobDisplayNameCapability() {
   );
 }
 
+/**
+ * Whether the host runs a job's check script before its agent
+ * (`scheduledCheckScripts`). An older host drops `check` and would start the
+ * agent every time, so a client offers it only on `true`. `null`: the
+ * handshake could not be read.
+ */
+export function useScheduledCheckScriptsCapability() {
+  return useApiQuery(
+    ['scheduler', 'check-scripts-capability'],
+    async () => {
+      const handshake = await readPublicStationCapabilities(
+        await _getApiBase(),
+      );
+      return handshake
+        ? hasCapability(handshake, 'scheduledCheckScripts')
+        : null;
+    },
+    { staleTime: 10_000, retry: false },
+  );
+}
+
 export function useSchedulerProviders() {
   return useApiQuery(
     ['scheduler', 'providers'],

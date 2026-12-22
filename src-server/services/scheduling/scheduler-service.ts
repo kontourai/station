@@ -136,6 +136,11 @@ export class SchedulerService {
 
   // ── Aggregated reads ──
 
+  /** See `BuiltinScheduler.activeRunCount`. */
+  activeRunCount(): number {
+    return this.builtin.activeRunCount();
+  }
+
   listBuiltinJobs(): Promise<SchedulerJob[]> {
     return this.builtin.listJobs();
   }

@@ -36,6 +36,7 @@ export const TABLED_CAPABILITY_FLAGS: readonly string[] = Object.freeze([
   'projectRoomMessageActions',
   'readMarkers',
   'remoteSessionHistory',
+  'scheduledCheckScripts',
   'scheduledConversationTarget',
   'schedulerJobDisplayName',
   'sessionEventWindow',

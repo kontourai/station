@@ -145,8 +145,10 @@ export function projectSchedulerLogToRun(
       durationSecs: log.durationSecs,
       legacyLogId: log.id,
       ...(log.state ? { schedulerState: log.state } : {}),
-      // A late occurrence recorded missed: not a failure, and not a run.
+      // A late occurrence recorded missed, or a check script that found
+      // nothing to do: not a failure, and no agent ran.
       ...(log.skipped ? { skipped: log.skipped } : {}),
+      ...(log.check ? { check: log.check } : {}),
     },
   };
 }

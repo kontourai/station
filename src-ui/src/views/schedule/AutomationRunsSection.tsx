@@ -35,6 +35,7 @@ const OUTCOME_WORDS: Record<AutomationRun['outcome'], string> = {
   worked: 'Worked',
   failed: 'Failed',
   skipped: 'Skipped',
+  'nothing-to-do': 'Nothing to do',
   unknown: 'Outcome unknown',
   running: WORK_STATUS_WORDS.working,
 };
@@ -45,10 +46,10 @@ function RunOutcomeGlyph({ outcome }: { outcome: AutomationRun['outcome'] }) {
     return <LiveStatusGlyph kind="failed" animate={false} />;
   if (outcome === 'running') return <LiveStatusGlyph kind="working" />;
   // A routine skip is not an alarm: it is the strip's own muted cell.
-  if (outcome === 'skipped')
+  if (outcome === 'skipped' || outcome === 'nothing-to-do')
     return (
       <span
-        className="automations-strip__cell automations-strip__cell--skipped"
+        className={`automations-strip__cell automations-strip__cell--${outcome}`}
         aria-hidden="true"
       />
     );
@@ -101,6 +102,11 @@ function RunRow({
         {row.manual && row.outcome !== 'skipped' ? ' · run now' : ''}
         {row.outcome === 'skipped' && (
           <span className="automation-page__muted">{skippedReason()}</span>
+        )}
+        {row.outcome === 'nothing-to-do' && (
+          <span className="automation-page__muted">
+            The agent didn’t start.
+          </span>
         )}
         {row.reason && (
           <span className="automation-page__muted automation-page__run-reason">

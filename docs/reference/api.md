@@ -4733,7 +4733,7 @@ out, is the
 A verified Station Owner acting in person can use `PUT /config/app` to
 change `defaultApprovalMode`, `approvalGuardian`,
 `defaultWorkspaceIsolation`, `noProjectChatFolder`, `confinedNetwork`,
-`registryTrust`, `mcpUiHost` or `chatHostImages`. A Member's request to change one of these
+`registryTrust`, `mcpUiHost`, `chatHostImages`, `keepComputerAwake` or `keepScreenAwake`. A Member's request to change one of these
 fields returns 403 `command-not-granted` with `persisted: false`. A patch
 that repeats the currently stored value can save other fields it is
 authorized to change.
@@ -8590,6 +8590,24 @@ A refusal this route makes before it stores anything carries
 body that fails validation (400, with `details`), is not JSON (400) or is too
 large (413). Without the marker a client must not conclude that nothing was
 stored.
+
+An optional `check` (`SchedulerJobCheck`, `{script, timeoutSecs?}`) is a
+script Station runs on its own computer before the agent. `script` is up to
+8,000 characters; `timeoutSecs` is 1 to 600, 60 when absent. Exit 0 runs the
+agent and exit 42 (`SCHEDULER_CHECK_EXIT`) settles the run with
+`skipped: "nothing-to-do"`. Every other ending is a failed run: another exit
+code, a signal, the time limit, more than 64 KB of output, or a script that
+could not start. The run's log entry and run metadata carry `check`
+(`SchedulerCheckRecord`), and the script's output is not stored. Setting one, or
+changing the `target` of a job that has one, also needs the authority to run
+commands on the host: the operator in person, or a device with `coding:exec`.
+Anyone else, an agent included, gets 403 `command-not-granted`. With the
+`scheduled-check-scripts` Feature Preview off the answer is 404
+`feature_preview_disabled`, and stored jobs with a check are held. Both
+refusals carry `persisted: false`. A check cannot be combined with `monitor`
+or another provider. On `PUT`, `check: null` removes it and needs no extra
+authority. Hosts that accept it advertise `scheduledCheckScripts`. An older
+host drops the field and would run the agent every time.
 
 An optional `target` (`SchedulerAutomationTarget`) makes the job an
 automation that runs in a conversation: `{kind: "conversation",

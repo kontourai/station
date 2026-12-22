@@ -312,6 +312,19 @@ export interface AppConfig {
    * each settled turn. Only the Station operator can change it.
    */
   chatHostImages?: boolean;
+  /**
+   * Keep this Station's computer from sleeping when idle while an agent is
+   * working (#6864). **Default off.** macOS only. A changed value applies
+   * within seconds. Only the Station operator can change it.
+   */
+  keepComputerAwake?: boolean;
+  /**
+   * Keep its screen on while an agent is working. **Default off.** A screen
+   * that is on also keeps the computer awake. macOS only; operator only.
+   */
+  keepScreenAwake?: boolean;
+  /** Runtime-derived, GET only: whether this host can be kept awake. */
+  keepAwakeSupported?: boolean;
   /** Distribution defaults for starter layouts and registry sources. */
   distributionProfile?: DistributionProfileSelection;
   /**

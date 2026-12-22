@@ -416,6 +416,23 @@ count while active. CPU diagnostics do not decide admission. This concurrency
 accounting belongs to one scheduler process, while the ledger protects each
 persisted job attempt across processes.
 
+**Check scripts (#6862).** A job's `check` runs inside its attempt, after
+`beginInvocation` and before any adapter, through
+[check-script.ts](../../../src-server/services/scheduling/check-script.ts).
+A crash during the script is therefore an indeterminate run, never a second
+one. Exit 0 continues to the adapter. Exit 42 settles the run as completed with
+`skipped: 'nothing-to-do'`, which neither the failure count nor
+`lastSuccessAt` reads as a success. Everything else settles through
+`recordNotInvoked`, so it retries, notifies and counts toward fatigue like any
+proved pre-engine failure. A retry reuses an earlier attempt's `work`. The
+script holds the attempt's permit, has its own time and output limits, and is
+ended with its process group. [The composition](../../../src-server/runtime/routes/check-script-composition.ts)
+binds the `scheduled-check-scripts` preview and picks the folder. With the
+preview off, `claimDue` holds the job, a manual run is refused, and a run
+claimed earlier fails without starting anything. The routes require
+`mayRunCommandsOnHost` to set a script or to move a job that has one. That
+authority is checked when the script is saved, not at each run.
+
 **Operator and internal interfaces.** Jobs accept `cron`, `every` or `at`
 schedules; the legacy `cron` field remains for compatibility. The authenticated
 scheduler routes, React-free SDK client, CLI and station-control MCP expose the

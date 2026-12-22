@@ -96,6 +96,8 @@ export interface StoredSchedulerJob {
   lastRunMs?: number;
   monitor?: ExternalMonitorConfig;
   monitorState?: ExternalMonitorState;
+  /** #6862: a script run before the agent; its exit code decides the run. */
+  check?: SchedulerJob['check'];
   /** Where each run lands; absent is a legacy Station-engine file run. */
   target?: SchedulerAutomationTarget;
   /** #5070: the Project each run is a Task in. Never changed by an edit. */
@@ -135,10 +137,13 @@ function failureReasons(
   const reasons = new Set<string>();
   const codes = new Set<SchedulerLogEntry['failureCode']>();
   let missing = false;
+  let checkWorks = false;
   for (let index = runs.length - 1; index >= 0; index -= 1) {
     if (decided.size === count) break;
     const run = runs[index]!;
+    checkWorks ||= run.skipped === 'nothing-to-do';
     if (run.state === 'running' || run.skipped) continue;
+    if (checkWorks && run.check?.outcome === 'failed') continue;
     const occurrence = runOccurrenceId(run);
     if (decided.has(occurrence)) continue;
     decided.add(occurrence);
@@ -181,7 +186,10 @@ function runOccurrenceId(run: SchedulerLogEntry): string {
  * attempt decides it. A running receipt and a late occurrence recorded
  * missed are neither, and nothing that started before `resetAt` (a person
  * turned the job back on) counts. Compared on start, so a run begun after
- * the re-enable counts even when it ends within the same millisecond.
+ * the re-enable counts even when it ends within the same millisecond. A check
+ * script that found nothing to do ran no agent, so it does not end the
+ * streak, but it proves the script works: failures of the script before it
+ * no longer count.
  */
 export function countConsecutiveFailures(
   runs: readonly SchedulerLogEntry[],
@@ -190,9 +198,12 @@ export function countConsecutiveFailures(
   const resetMs = resetAt === undefined ? Number.NaN : Date.parse(resetAt);
   const decided = new Set<string>();
   let count = 0;
+  let checkWorks = false;
   for (let index = runs.length - 1; index >= 0; index -= 1) {
     const run = runs[index]!;
+    checkWorks ||= run.skipped === 'nothing-to-do';
     if (run.state === 'running' || run.skipped) continue;
+    if (checkWorks && run.check?.outcome === 'failed') continue;
     if (Number.isFinite(resetMs) && Date.parse(run.startedAt) < resetMs) break;
     const occurrence = runOccurrenceId(run);
     if (decided.has(occurrence)) continue;
@@ -205,6 +216,7 @@ export function countConsecutiveFailures(
 
 /** How a finished run row ended, for the list read's outcome strip. */
 function runOutcome(run: SchedulerLogEntry): SchedulerRunOutcome {
+  if (run.skipped === 'nothing-to-do') return 'nothing-to-do';
   if (run.skipped) return 'skipped';
   if (run.state === 'indeterminate') return 'unknown';
   return run.success ? 'worked' : 'failed';
@@ -251,6 +263,7 @@ export interface SchedulerDispatchReceipt {
     completedAt: string;
     error: string;
     failureCode?: SchedulerLogEntry['failureCode'];
+    check?: SchedulerLogEntry['check'];
   }): SchedulerNotInvokedOutcome;
   settle(outcome: SchedulerDispatchSettlement): SchedulerSettlementOutcome;
 }
@@ -263,6 +276,9 @@ export type SchedulerDispatchSettlement = Readonly<{
   output?: string;
   error?: string;
   failureCode?: SchedulerLogEntry['failureCode'];
+  check?: SchedulerLogEntry['check'];
+  /** The check script found nothing to do, so no agent ran. */
+  skipped?: 'nothing-to-do';
   /** Legacy callers may pass `true`; all generic settlements are terminal. */
   terminal?: true;
 }>;
@@ -2574,6 +2590,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       .prepare(
         `SELECT data FROM scheduler_logs
           WHERE job_id = ? AND json_extract(data, '$.success') = 1
+            AND json_extract(data, '$.skipped') IS NULL
           ORDER BY sequence DESC LIMIT 1`,
       )
       .get(jobId) as { data: string } | undefined;
@@ -4028,6 +4045,8 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           attempt,
           maxAttempts: claim.max_attempts,
           state: settlement.state,
+          ...(settlement.check ? { check: settlement.check } : {}),
+          ...(settlement.skipped ? { skipped: settlement.skipped } : {}),
         };
         this.insertRunLog(entry, claim.job_id);
 
@@ -4103,6 +4122,8 @@ class SqliteSchedulerLedger implements SchedulerLedger {
             attempt,
             maxAttempts: claim.max_attempts,
             state: settlement.state,
+            ...(settlement.check ? { check: settlement.check } : {}),
+            ...(settlement.skipped ? { skipped: settlement.skipped } : {}),
           };
           if (log.data === JSON.stringify(intended)) {
             return { kind: 'applied' };
@@ -4232,6 +4253,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       attempt,
       maxAttempts: claim.max_attempts,
       state: 'failed',
+      ...(input.check ? { check: input.check } : {}),
     };
     // A caller may retry this exact capability after a post-commit native
     // exception or transient readback fault. Recognize only the same durable

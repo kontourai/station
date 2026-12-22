@@ -1310,6 +1310,7 @@ export {
   useSaveIntegrationMutation,
   useSaveModelConnectionMutation,
   useSaveToolServerEnvironmentMutation,
+  useScheduledCheckScriptsCapability,
   useScheduledConversationTargetCapability,
   useSchedulerJobDisplayNameCapability,
   useSchedulerJobs,

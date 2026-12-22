@@ -625,6 +625,7 @@ removed, or kept for a stated reason
 | `copilot-sdk-engine` | GitHub Copilot through the Copilot SDK | Adds a GitHub Copilot engine (`copilot-sdk`) that drives your installed Copilot CLI through the Copilot SDK, with Station approvals, steering, rewind and subagent reporting. The engine appears at the next Station start after you turn it on, when `copilot` is on PATH. Separate from the ACP `copilot` connection. | Each message spends your Copilot requests. Uses the CLI's own sign-in. Approvals you saved in the Copilot CLI itself still apply. Not offered on hosted Stations; a managed policy with an allow list refuses it. Turning it off stops new sessions and messages; stop and open approvals stay available. See [the decision](https://github.com/kontourai/station/blob/main/docs/decisions/copilot-sdk-engine.md). |
 | `learning-lifecycle-review` | Learning lifecycle review | Shows evidence, decisions, active guidance, effects and retirement in Project Sources. | Personal POSIX hosts only. Owner-reviewed activation can change future Task context; it does not install or deploy a Skill. |
 | `project-pause-archive` | Pause Projects | Offers **Pause** in Project settings to stop running chats and hold turns and schedules. | Turning it off hides Pause. A paused project still offers Resume. |
+| `scheduled-check-scripts` | Check scripts | Offers **Check first** in the automation form: a script that runs before the agent and decides whether it starts. See [Check before running](automations.md#check-before-running). | Scripts run on Station's computer as its account. Only the operator, or a device allowed to run commands, can set one. Turning it off holds every automation with a script: none runs, and Run now is refused. |
 | `project-schedules` | Project schedules | Offers **Schedules** in Project settings and lets an agent propose a Project schedule. Each run starts a new Task in the Project. | Each run starts an agent and can spend model credits. Turning it off holds every Project schedule: none runs, and Run now is refused. |
 | `context-cache-inspector` | Context and cache inspector | Shows the latest Station Agent prompt size, estimated context breakdown, provider cache measurements and compaction settings in chat Usage. | Available on personal Stations. Missing provider measurements stay unknown. |
 | `context-tool-folding` | Tool folding | Replaces completed tool work with one-line status summaries in later VoltAgent prompts. | Uses no model credits. The transcript keeps the full results. |
@@ -1355,6 +1356,24 @@ The agent can check the outcome using the proposal ID. After approval, the
 card shows the install in progress and then the installed version. If the
 install fails, the card says why and offers **Retry**. Agent access stays on,
 because agents control devices through the device helper.
+
+## Keep this computer awake
+
+On a Mac, **Settings → General → Agent runs** has two switches, both off:
+
+- **Keep computer awake** stops the computer from going to sleep on its own
+  while an agent is working.
+- **Keep screen on** also keeps its screen on, for work with
+  [Computer access](#computer-access), which can't use a locked screen.
+  Anyone near the computer can see the screen while an agent works.
+
+Station holds this only while an agent is working, which includes a turn that
+is waiting for your answer, and lets go within a few seconds of the work
+ending. It also lets go if Station stops or crashes. Closing a laptop's lid,
+choosing Sleep or locking the screen yourself still works as usual.
+
+On Linux and Windows both switches are off and say they aren't available.
+Only the Station operator can change them.
 
 ## Computer access
 

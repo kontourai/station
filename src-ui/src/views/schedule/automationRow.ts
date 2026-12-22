@@ -97,6 +97,7 @@ const OUTCOME_WORDS: Record<SchedulerRunOutcome, string> = {
   worked: 'worked',
   failed: 'failed',
   skipped: 'skipped',
+  'nothing-to-do': 'nothing to do',
   unknown: 'outcome unknown',
 };
 
@@ -112,7 +113,9 @@ export function outcomesSummary(job: SchedulerJob): string {
   const counts = new Map<SchedulerRunOutcome, number>();
   for (const outcome of outcomes)
     counts.set(outcome, (counts.get(outcome) ?? 0) + 1);
-  const parts = (['worked', 'failed', 'skipped', 'unknown'] as const)
+  const parts = (
+    ['worked', 'failed', 'skipped', 'nothing-to-do', 'unknown'] as const
+  )
     .filter((outcome) => counts.has(outcome))
     .map((outcome) => `${counts.get(outcome)} ${OUTCOME_WORDS[outcome]}`);
   const runs = outcomes.length === 1 ? 'run' : `${outcomes.length} runs`;
@@ -126,6 +129,7 @@ export function outcomesSummary(job: SchedulerJob): string {
 export function lastOutcomeText(job: SchedulerJob): string | null {
   const last = job.recentOutcomes?.outcomes.at(-1);
   if (!last) return null;
+  if (last === 'nothing-to-do') return 'Last run had nothing to do';
   return last === 'unknown'
     ? 'Last run outcome unknown'
     : `Last run ${OUTCOME_WORDS[last]}`;
@@ -144,6 +148,8 @@ export function duplicateAutomationPrefill(job: SchedulerJob) {
     schedule: job.schedule,
     prompt: job.prompt,
     agent: job.agent,
+    // Without it the copy would start its agent on every run.
+    check: job.check,
   };
 }
 

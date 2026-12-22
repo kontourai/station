@@ -85,6 +85,7 @@ import {
 import { FileAttentionSnoozeStore } from '../../services/projects/attention-snooze-store.js';
 import { defaultedProjectWorkingDirectory } from '../../services/projects/project-service.js';
 import type {
+  ScheduledCheckScripts,
   ScheduledProjectHold,
   ScheduledProjectRunner,
   ScheduledTurnAdapter,
@@ -698,6 +699,8 @@ export function configureRuntimeSupportServices(
     projectRuns?: ScheduledProjectRunner;
     /** #5069: which Projects hold their schedules. */
     projectHold?: ScheduledProjectHold;
+    /** #6862: runs jobs' check scripts, behind their preview. */
+    checkScripts?: ScheduledCheckScripts;
   } = {},
 ) {
   // The hosted registry is immutable deployment configuration. Until pairing
@@ -997,6 +1000,7 @@ export function configureRuntimeSupportServices(
         : {}),
       ...(options.projectRuns ? { projectRuns: options.projectRuns } : {}),
       ...(options.projectHold ? { projectHold: options.projectHold } : {}),
+      ...(options.checkScripts ? { checkScripts: options.checkScripts } : {}),
       integrationSecretResolver,
       automationPoller: {
         async poll(input) {

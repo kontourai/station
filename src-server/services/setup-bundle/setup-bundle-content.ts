@@ -120,6 +120,9 @@ export function scheduleSettings(
     !schedule ||
     schedule.kind === 'at' ||
     job.monitor ||
+    // A bundle never carries a command, and without its check the schedule
+    // would start an agent on every run.
+    job.check ||
     job.projectId ||
     job.target?.kind === 'conversation' ||
     job.name === SCHEDULER_STARTER_CHECK_JOB_NAME

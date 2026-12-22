@@ -60,6 +60,7 @@ import {
   resolveRuntimeWebPushEnabled,
 } from '../../runtime/routes/runtime-route-support.js';
 import { configureRuntimePublicRoutes } from '../../runtime/routes/runtime-routes.js';
+import { setRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import { TroubleshootService } from '../../services/infra/troubleshoot-service.js';
 import { ownedLayoutStore } from '../../services/layouts/personal-layout-service.js';
 import {
@@ -1113,6 +1114,49 @@ const CONSUMED_FLAGS: Record<
         .displayName === 'Morning digest'
     );
   },
+  // POST /scheduler/jobs stores a job's `check`; hosted answers 404.
+  scheduledCheckScripts: async ({ hosted }) => {
+    const createJob = vi.fn(async (_opts: unknown) => ({
+      output: "Job 'digest' created",
+      name: 'digest',
+    }));
+    const routes = createSchedulerRoutes(
+      { createJob } as never,
+      { error: vi.fn(), info: vi.fn(), debug: vi.fn() } as never,
+      {
+        readAuthorityForRequest: () =>
+          ({ mode: hosted ? 'hosted' : 'personal' }) as never,
+        checkScriptsPreview: { select: (branches) => branches.enabled() },
+      },
+    );
+    const app = new Hono();
+    app.use('*', async (c, next) => {
+      setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+        kind: 'credential',
+        credential: 'synthetic-operator',
+        source: 'bearer',
+        authority: 'operator-credential',
+      });
+      await next();
+    });
+    app.route('/', routes);
+    const response = await app.request('/jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'digest',
+        prompt: 'Summarize',
+        cron: '0 9 * * *',
+        check: { script: 'exit 0' },
+      }),
+    });
+    return (
+      response.status === 200 &&
+      createJob.mock.calls.length === 1 &&
+      (createJob.mock.calls[0]![0] as { check?: { script?: unknown } }).check
+        ?.script === 'exit 0'
+    );
+  },
   scheduledConversationTarget: async ({ hosted }) => {
     const addJob = vi.fn(async (_opts: unknown) => "Job 'digest' created");
     const routes = createSchedulerRoutes(
@@ -1685,6 +1729,7 @@ describe('consumed capability flags match what their routes serve', () => {
     scheduledConversationTarget: { personal: true, hosted: false },
     projectSchedules: { personal: true, hosted: false },
     schedulerJobDisplayName: { personal: true, hosted: false },
+    scheduledCheckScripts: { personal: true, hosted: false },
     sessionEventWindow: { personal: true, hosted: true },
     remoteSessionHistory: { personal: true, hosted: false },
     sessionInventoryInputRead: { personal: true, hosted: false },

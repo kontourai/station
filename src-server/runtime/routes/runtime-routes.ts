@@ -1407,6 +1407,7 @@ import {
   renderApiDocsLaunchPage,
 } from './api-docs-launch.js';
 import { createOrchestrationBoardAuthorization } from './board-route-authorization.js';
+import { composeCheckScripts } from './check-script-composition.js';
 import { createClientStreamPresence } from './client-stream-presence.js';
 import {
   delegationResultStartPort,
@@ -9458,6 +9459,15 @@ export function configureRuntimeRoutes(
   // admission here) and its schedules. #5070: a Project job's run is a Task
   // in its Project, queued through the same conversation run.
   const projectLifecycle = composeProjectLifecycle(context);
+  const checkScripts = isHostedTenantExecutionRequired()
+    ? undefined
+    : composeCheckScripts({
+        ...context,
+        conversationFolder: (id) =>
+          context.orchestrationEventStore?.readSessionByThread(
+            context.orchestrationService.currentConversationSessionId(id),
+          )?.cwd,
+      });
   const scheduledProjectRuns =
     scheduledConversationRuns && context.orchestrationEventStore
       ? composeScheduledProjectRuns({
@@ -16874,6 +16884,7 @@ export function configureRuntimeRoutes(
     jobRefusal: (job) => standingAgents.routineRefusal(job),
     ...(scheduledProjectRuns ? { projectRuns: scheduledProjectRuns } : {}),
     projectHold: projectLifecycle.projectHold,
+    checkScripts: checkScripts?.checkScripts,
     // #2064 (D4): the same aggregate `/api/survey-flow-reviews` serves, over
     // the same live project inventory — one read, so a paused review counted
     // by the bell is the same row the Review page lists.
@@ -17286,6 +17297,7 @@ export function configureRuntimeRoutes(
       mayReadAutomationJob: agentSchedule.mayReadAutomationJob,
       mayReadAutomationRun: agentSchedule.mayReadAutomationRun,
       jobOwner: agentSchedule.jobOwner,
+      checkScriptsPreview: checkScripts?.preview,
       // #5869: a held automation chat's Agent schedules no work outside it.
       heldCallerStartsOutside: (c, target) =>
         automationChatCallerStartsOutside(

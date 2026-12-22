@@ -100,6 +100,7 @@ import {
   connectionBinaryPath,
   keepUnchangedInvalidProgram,
 } from '../../services/connections/engine-program.js';
+import { keepAwakeSupported } from '../../services/infra/keep-awake.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import type { PendingConsentTiers } from '../../services/telemetry-local-state.js';
 import {
@@ -173,6 +174,9 @@ const STATION_SAFETY_KEYS = [
   // storage that every device of the chat can fetch.
   'chatHostImages',
   'chatServerLogApproval',
+  // A screen that stays on is one that does not lock itself.
+  'keepComputerAwake',
+  'keepScreenAwake',
 ] satisfies readonly (keyof AppConfig)[];
 
 /**
@@ -603,6 +607,7 @@ export function createConfigRoutes(
         data: {
           ...projectPublicAppConfig(config),
           ...(delegationGrants?.length ? { delegationGrants } : {}),
+          keepAwakeSupported: keepAwakeSupported(),
           projectParallelWriterPolicies:
             config.projectParallelWriterPolicies ?? {},
           lanDiscoveryStatus: lanDiscoveryFor(configLoader).snapshot(),

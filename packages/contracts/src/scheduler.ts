@@ -352,10 +352,60 @@ export const SCHEDULER_RECENT_OUTCOMES_LIMIT = 12;
 /**
  * How one finished run ended, by occurrence (a run that retried is one):
  * `worked`, `failed`, `skipped` (a late occurrence recorded missed instead
- * of run, see `SchedulerLogEntry.skipped`), or `unknown` (Station cannot
- * tell whether the run reached the engine).
+ * of run, see `SchedulerLogEntry.skipped`), `nothing-to-do` (the job's check
+ * script ran and found nothing, so no agent started), or `unknown` (Station
+ * cannot tell whether the run reached the engine).
  */
-export type SchedulerRunOutcome = 'worked' | 'failed' | 'skipped' | 'unknown';
+export type SchedulerRunOutcome =
+  | 'worked'
+  | 'failed'
+  | 'skipped'
+  | 'nothing-to-do'
+  | 'unknown';
+
+/**
+ * A script Station runs on its own computer before a job starts an agent
+ * (#6862), so a quiet run uses no tokens. Its exit code decides, and only
+ * these two codes mean anything but failure:
+ *
+ * - `SCHEDULER_CHECK_EXIT.work` (0): there is work; the agent runs.
+ * - `SCHEDULER_CHECK_EXIT.nothingToDo` (42): nothing to do; no agent runs.
+ *   42, because common tools do not fail with it, so a tool's own error
+ *   that ends the script is not read as a quiet run.
+ *
+ * Every other exit code, a signal, a timeout, too much output and a script
+ * that cannot start are a failed run.
+ */
+export type SchedulerJobCheck = Readonly<{
+  script: string;
+  /** Seconds before the script is stopped; `SCHEDULER_CHECK_LIMITS` bounds it. */
+  timeoutSecs?: number;
+}>;
+
+export const SCHEDULER_CHECK_EXIT = { work: 0, nothingToDo: 42 } as const;
+
+export const SCHEDULER_CHECK_LIMITS = {
+  scriptMaxChars: 8_000,
+  defaultTimeoutSecs: 60,
+  maxTimeoutSecs: 600,
+  /** stdout and stderr together; a script that writes more is stopped. */
+  maxOutputBytes: 64 * 1024,
+} as const;
+
+/** What a job's check script decided for one run. */
+export type SchedulerCheckRecord = Readonly<{
+  outcome: 'work' | 'nothing-to-do' | 'failed';
+  /** Why it failed; present only on `failed`. */
+  reason?:
+    | 'exit'
+    | 'signal'
+    | 'timeout'
+    | 'output-limit'
+    | 'could-not-start'
+    | 'stopped';
+  exitCode?: number;
+  durationSecs: number;
+}>;
 
 export interface SchedulerJob {
   /** Internal slug: the identity routes, runs and stats are keyed by. */
@@ -432,6 +482,8 @@ export interface SchedulerJob {
   nextRun?: string;
   /** Forecast for the requested week, in UTC. Omitted on normal list reads. */
   weekOccurrences?: { times: string[]; truncated: boolean };
+  /** See {@link SchedulerJobCheck}. */
+  check?: SchedulerJobCheck;
   /** Read-only server-issued identity for an exact unattended-tool grant. */
   unattendedPrincipal?: { kind: 'scheduled-job'; jobId: string };
   /** Optional deterministic external observation run before an agent turn. */
@@ -467,8 +519,15 @@ export interface SchedulerLogEntry {
    * `late`: a targeted occurrence Station recorded missed instead of running
    * it, because it was older than `AUTOMATION_RUN_POLICY.latenessCutoffMs`.
    * Not a failure: it neither notifies nor counts toward fatigue.
+   *
+   * `nothing-to-do`: the job's check script found nothing, so no agent ran.
+   * Not a failure either, and not a success of the agent: it leaves the
+   * last successful run as it was, and of the failures before it clears only
+   * those of the check script, which it proves works again.
    */
-  skipped?: 'late';
+  skipped?: 'late' | 'nothing-to-do';
+  /** What the job's check script decided, on a run that had one. */
+  check?: SchedulerCheckRecord;
 }
 
 export interface AddJobOpts {
@@ -504,6 +563,8 @@ export interface AddJobOpts {
   retryCount?: number;
   retryDelaySecs?: number;
   monitor?: import('./external-monitor').ExternalMonitorConfig;
+  /** See {@link SchedulerJobCheck}. Exclusive with `monitor`. */
+  check?: SchedulerJobCheck;
   [key: string]: unknown;
 }
 
@@ -532,6 +593,8 @@ export interface UpdateJobOpts {
   retryDelaySecs?: number;
   /** `null` explicitly removes an existing monitor; omission leaves it alone. */
   monitor?: import('./external-monitor').ExternalMonitorConfig | null;
+  /** `null` removes the check script; omission leaves it alone. */
+  check?: SchedulerJobCheck | null;
   [key: string]: unknown;
 }
 
@@ -620,6 +683,8 @@ export type SchedulerManualRunReceipt = Readonly<{
    * Absent when no run row was written, including a provider deferral.
    */
   runId?: string;
+  /** The check script found nothing to do, so a completed run had no agent. */
+  skipped?: 'nothing-to-do';
 }>;
 
 /**
