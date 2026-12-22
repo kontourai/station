@@ -61,6 +61,10 @@ function createRuntime(): any {
   };
   runtime.configLoader = {
     getLaunchabilityRevision: vi.fn(() => 6),
+    // Station's own engine, chosen: a reload has no adoption to record.
+    loadAppConfig: vi.fn(async () => ({
+      builtinAgentEngineConnectionId: null,
+    })),
   };
   runtime.logger = { error: vi.fn(), info: vi.fn() };
   runtime.eventBus = { emit: vi.fn() };
@@ -260,6 +264,20 @@ describe('StationRuntime configuration generation reload', () => {
         }),
       );
       expect(runtime.loadedAppConfigLaunchabilityRevision).toBe(revision);
+
+      // Ready only once the reload is under way: used now, recorded next time.
+      stored = {};
+      runtime.configLoader.updateAppConfig.mockClear();
+      runtime.computeBuiltinEngineBinding.mockResolvedValueOnce(null);
+      await runtime[reload]();
+      expect(runtime.configLoader.updateAppConfig).not.toHaveBeenCalled();
+      expect(bootstrapRuntimeDefaultAgent).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          builtinEngineBinding: { connectionId: 'codex' },
+        }),
+      );
+      await runtime[reload]();
+      expect(stored).toEqual({ builtinAgentEngineConnectionId: 'codex' });
     },
   );
 });
