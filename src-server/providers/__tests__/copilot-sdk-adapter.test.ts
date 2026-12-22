@@ -1994,11 +1994,19 @@ describe('destructive commands the Copilot runtime asks about', () => {
     );
   });
 
-  test('a cloud delete asks a person in Ask', async () => {
+  test('an answer to a cloud delete covers that call alone', async () => {
     const h = harness({ guardCommand });
     const { session } = await startedTurn(h);
     void session.ask(asks('terraform destroy'));
     await h.settle();
-    expect(opened(h)).toHaveLength(1);
+    expect(opened(h)[0]!.payload).toMatchObject({ singleCallApproval: true });
+    await h.adapter.respondToRequest(
+      'thread-1',
+      opened(h)[0]!.requestId,
+      'acceptForSession',
+    );
+    void session.ask(asks('ls'));
+    await h.settle();
+    expect(opened(h)).toHaveLength(2);
   });
 });

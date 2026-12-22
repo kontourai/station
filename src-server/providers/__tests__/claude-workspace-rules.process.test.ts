@@ -28,6 +28,8 @@ const engine = bundledClaudeExecutable();
 const live = vi.hoisted(() => ({
   env: {} as Record<string, string>,
   query: undefined as unknown,
+  /** Managed policy refuses full access, Autopilot included. */
+  ceiling: false,
   /** Further spawn options, as managed policy or Station might give. */
   spawn: {} as Record<string, unknown>,
 }));
@@ -56,6 +58,10 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => {
     },
   };
 });
+vi.mock('../../security/managed-approval-ceiling.js', async (original) => ({
+  ...(await original<object>()),
+  managedCeilingRefuses: (mode: unknown) => live.ceiling && mode === 'never',
+}));
 vi.mock('../auth/cli-auth.js', () => ({
   buildCliRuntimePrerequisites: vi.fn(),
   augmentedSpawnEnv: vi.fn(),
@@ -91,6 +97,7 @@ beforeEach(async () => {
   requests = [];
   queued = [];
   live.spawn = {};
+  live.ceiling = false;
   let sequence = 0;
   server = createServer((request, response) => {
     let text = '';
@@ -1219,6 +1226,29 @@ describe.skipIf(!engine)('the project files the engine reads', () => {
       expect((await run(read(join(fixture.repo, 'in.txt')))).asked).toEqual([]);
     } finally {
       await stop();
+    }
+  }, 120_000);
+
+  test('hold an edit rule under Autopilot that managed policy refuses', async () => {
+    const write: Tool = {
+      name: 'Write',
+      input: { file_path: 'made.txt', content: 'x' },
+    };
+    for (const refused of [false, true]) {
+      live.ceiling = refused;
+      const fixture = workspace({
+        project: { permissions: { allow: ['Write', 'Edit(**)'] } },
+      });
+      write.input.file_path = join(fixture.repo, 'made.txt');
+      const { run, stop } = await session(fixture, 'ask', { autopilot: true });
+      try {
+        expect((await run(write)).asked).toEqual(
+          refused ? [FILE, 'Write'] : [],
+        );
+        expect(made(fixture.repo, 'made.txt')).toBe(!refused);
+      } finally {
+        await stop();
+      }
     }
   }, 120_000);
 

@@ -1146,14 +1146,6 @@ export class CodexAdapterTransport {
     const allowOnce = toolName
       ? resolveSessionGrantAutoApproval(request.method, payload)
       : null;
-    const allOffered =
-      event.requestType === 'approval' &&
-      !record.denyApprovals &&
-      codexApprovalOffersSessionWideGrant(request.method, payload) &&
-      !toolRequestNeedsPerson(toolName, event.payload?.toolKind) &&
-      toolRequestSessionGrantFromPayload(event.payload, event.provider) !==
-        'none' &&
-      allowOnce !== null;
     const guarded =
       toolName === 'shell_exec'
         ? this.guardCommand?.({
@@ -1164,6 +1156,15 @@ export class CodexAdapterTransport {
             ...(typeof payload.cwd === 'string' ? { cwd: payload.cwd } : {}),
           })
         : undefined;
+    const allOffered =
+      guarded === undefined &&
+      event.requestType === 'approval' &&
+      !record.denyApprovals &&
+      codexApprovalOffersSessionWideGrant(request.method, payload) &&
+      !toolRequestNeedsPerson(toolName, event.payload?.toolKind) &&
+      toolRequestSessionGrantFromPayload(event.payload, event.provider) !==
+        'none' &&
+      allowOnce !== null;
     if (guarded?.decision === 'refuse') {
       this.sendResponse(
         record,
@@ -1197,6 +1198,7 @@ export class CodexAdapterTransport {
     record.pendingApprovals.set(canonicalRequestId, {
       openedEventId: event.eventId,
       allOffered,
+      ...(guarded ? { singleCall: true as const } : {}),
       ...(event.blocking === false ? { blocking: false } : {}),
       rpcRequestId: requestId,
       method: request.method,
@@ -1208,7 +1210,12 @@ export class CodexAdapterTransport {
     this.publish(
       allOffered
         ? { ...event, payload: { ...event.payload, sessionGrantAll: true } }
-        : event,
+        : guarded
+          ? {
+              ...event,
+              payload: { ...event.payload, singleCallApproval: true },
+            }
+          : event,
     );
   }
 

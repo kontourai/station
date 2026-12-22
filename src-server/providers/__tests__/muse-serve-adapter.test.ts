@@ -793,6 +793,13 @@ describe('destructive commands Muse asks about', () => {
       | { choiceId?: string; feedback?: string }
       | undefined;
     expect(answered?.choiceId).toBe(choice);
+    if (command === 'terraform destroy') {
+      const prompt = of(h.events, 'request.opened')[1] as unknown as {
+        requestId: string;
+        payload: Record<string, unknown>;
+      };
+      expect(prompt.payload).toMatchObject({ singleCallApproval: true });
+    }
     if (choice === 'abort')
       expect(answered?.feedback).toContain('Station refused');
   });

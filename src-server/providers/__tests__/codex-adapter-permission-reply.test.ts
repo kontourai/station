@@ -1150,4 +1150,21 @@ describe('destructive commands Codex asks about', () => {
     await expectPrompted(process, events, 44);
     await adapter.stopAll();
   });
+
+  test('an answer to a cloud delete covers that call alone', async () => {
+    const { adapter, process, events } = await startedAdapter({
+      guardCommand: destructiveRequestGuard(() => '/nonexistent/station'),
+    });
+    await emit(process, command(51, 'i1', 'terraform destroy'));
+    const asked = await expectPrompted(process, events, 51, 0);
+    expect(asked.payload).toMatchObject({ singleCallApproval: true });
+    expect(asked.payload).not.toHaveProperty('sessionGrantAll');
+    await adapter.respondToRequest(THREAD, asked.requestId, 'acceptForSession');
+    expect(repliesTo(process, 51)).toEqual([
+      { jsonrpc: '2.0', id: 51, result: { decision: 'accept' } },
+    ]);
+    await emit(process, command(52, 'i2', 'ls'));
+    await expectPrompted(process, events, 52);
+    await adapter.stopAll();
+  });
 });

@@ -240,6 +240,8 @@ function readResumeCursor(value: unknown): CopilotResumeCursor | undefined {
 }
 
 interface PendingPermission {
+  /** Answered for this call only; no session grant is kept. */
+  singleCall?: true;
   request: PermissionRequest;
   managed: boolean;
   resolve: (result: PermissionRequestResult) => void;
@@ -1288,7 +1290,13 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
     const requestId = this.newId();
     const view = copilotPermissionView(request);
     return new Promise<PermissionRequestResult>((resolve) => {
-      record.pending.set(requestId, { request, managed, resolve });
+      record.pending.set(requestId, {
+        request,
+        managed,
+        resolve,
+        // #256: this one delete, whatever scope the answer names.
+        ...(guarded ? { singleCall: true as const } : {}),
+      });
       this.publish(record.session.threadId, record.activeTurn?.turnId, {
         method: 'request.opened',
         requestId,
@@ -1301,7 +1309,8 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
           toolInput: view.toolInput,
           ...(request.toolCallId ? { toolCallId: request.toolCallId } : {}),
           ...(managed ? { managedApprovalRequired: true } : {}),
-          ...(!copilotSessionGrantKey(request, record.realCwd, managed)
+          ...(guarded ||
+          !copilotSessionGrantKey(request, record.realCwd, managed)
             ? { singleCallApproval: true }
             : {}),
         },
@@ -1318,7 +1327,7 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
     const pending = record.pending.get(requestId);
     if (!pending) throw new Error(`No open Copilot request: ${requestId}`);
     record.pending.delete(requestId);
-    if (decision === 'acceptForSession') {
+    if (decision === 'acceptForSession' && !pending.singleCall) {
       const key = copilotSessionGrantKey(
         pending.request,
         record.realCwd,

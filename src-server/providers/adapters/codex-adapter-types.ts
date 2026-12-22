@@ -77,6 +77,8 @@ export type JsonRpcId = string | number;
 export interface PendingApprovalRequest {
   openedEventId?: string;
   allOffered?: boolean;
+  /** Answered for this call only; no session grant is kept. */
+  singleCall?: true;
   blocking?: boolean;
   rpcRequestId: JsonRpcId;
   method: string;

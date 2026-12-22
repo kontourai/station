@@ -511,6 +511,8 @@ interface PendingApproval {
   /** A `request.resolved` was published; nothing later publishes another. */
   resolvedPublished: boolean;
   intent?: 'accept' | 'decline' | 'cancel' | 'expire';
+  /** Answered for this call only; no session grant is kept. */
+  singleCall?: boolean;
   /** Why Station declined this itself; nobody was asked. */
   refusal?: string;
   /**
@@ -1169,7 +1171,7 @@ export class MuseServeSession {
     // Answered: the deadline is for requests nobody answered, and must not
     // expire a walk the user already approved.
     this.clearDeadline(pending);
-    if (decision === 'acceptForSession') {
+    if (decision === 'acceptForSession' && !pending.singleCall) {
       this.approvedTools.add(pending.toolName);
     }
     pending.intent =
@@ -2892,6 +2894,7 @@ export class MuseServeSession {
       this.continueWalk(pending);
       return;
     }
+    pending.singleCall = guarded !== undefined;
     this.armDeadline(pending);
     this.publishOpened(pending, params);
   }
@@ -2992,6 +2995,7 @@ export class MuseServeSession {
           ? { toolInput: projectBoundedToolOutput(toolInput).value }
           : {}),
         ...(command ? { command } : {}),
+        ...(pending.singleCall ? { singleCallApproval: true } : {}),
         ...(stages.length > 1 ? { stages } : {}),
         // The subagent that asked, keyed exactly as its child work is
         // (`engine-subagent` / this thread / the workflow childId), so the

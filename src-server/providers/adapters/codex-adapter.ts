@@ -4436,7 +4436,11 @@ export class CodexAdapter implements ProviderAdapterShape {
     const outcome = resolveApprovalOutcome(
       pending.method,
       pending.payload,
-      allScoped ? 'accept' : decision,
+      // Codex keeps a session decision of its own, so a call answered for
+      // itself alone is sent as one.
+      allScoped || (pending.singleCall && decision === 'acceptForSession')
+        ? 'accept'
+        : decision,
     );
     if (allScoped && pending.allOffered) record.allGranted = true;
     // Tool-level session grant (mirrors claude-adapter `approvedTools`): on
@@ -4448,6 +4452,7 @@ export class CodexAdapter implements ProviderAdapterShape {
     if (
       decision === 'acceptForSession' &&
       !allScoped &&
+      !pending.singleCall &&
       pending.toolName &&
       resolveSessionGrantAutoApproval(pending.method, pending.payload) !== null
     ) {
