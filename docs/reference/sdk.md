@@ -3532,7 +3532,9 @@ an already-open parent Chat, including its draft, when the bound parent matches.
 A bound parent matches a child request when the request's reporting session
 belongs to that Chat by the Agents pane's rule (`threadInChat`), including an
 earlier session of its conversation; a cold-loaded Chat binds before a child
-request is read against it.
+request is read against it. While the session list that places an earlier
+session is still loading, the request waits. If that read fails, the child's own
+record opens; choosing another chat first drops the request.
 Explicit target reads partition
 cache entries by that target and authority. These options grant no access and
 expose no outbound peer credential.
