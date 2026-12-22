@@ -1,0 +1,7 @@
+{
+  "revision": "e6fd7e26542f77ba160f64c3d457813a819f4370",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Rechecked against StationConfigSection.tsx after RETIRED_PREVIEW_SETTINGS became module-local; the telemetry section keys and behavior are unchanged.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/settings/StationConfigSection.tsx"]}
+  ]
+}
