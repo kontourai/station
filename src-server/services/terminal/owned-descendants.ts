@@ -207,7 +207,7 @@ const systemIo: DescendantsIo = {
   birth: lookupProcessBirthFingerprint,
   register: (pid, birth, label) =>
     void recordOwnedProcess(pid, resolveOwnedProcessOwner(), label, { birth }),
-  unregister: (pid) => forgetOwnedProcess(pid),
+  unregister: forgetOwnedProcess,
 };
 
 /** Tracks one command's processes, from just after it started. */
