@@ -330,6 +330,9 @@ opting into `S2SCorrelatedTurnsV1` supplies exact correlated start/end/tool fact
 The server [VoiceSessionService](../../../src-server/voice/voice-session.ts), composed
 in [runtime service bootstrap](../../../src-server/runtime/bootstrap/runtime-service-bootstrap.ts),
 receives the ledger. The browser voice registry and plugin clients do not.
+Voice crosses no orchestration turn admission, so a session for a suspended
+Agent is refused before its provider opens, and suspending one ends its open
+sessions.
 
 The durable identity is the voice session, provider session, prompt and completion
 tuple. Duplicate starts do not create another `voice:*` run. In correlated mode,
