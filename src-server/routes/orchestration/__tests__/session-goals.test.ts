@@ -6,7 +6,6 @@ import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runti
 import { createSessionGoalRoutes } from '../session-goals.js';
 
 function fixture() {
-  let enabled = true;
   let current = true;
   let owner = true;
   let person = true;
@@ -22,10 +21,6 @@ function fixture() {
       liveSessionGoalAdapter: () => adapter,
       canUserReadSession: () => owner,
       canUserMutateSession: () => owner,
-    },
-    preview: {
-      select: (branches) =>
-        enabled ? branches.enabled() : branches.disabled(),
     },
     authority: () =>
       sessionReadAuthorityFromRequest('human:test:owner', undefined, undefined),
@@ -48,9 +43,6 @@ function fixture() {
     app,
     read,
     control,
-    disable: () => {
-      enabled = false;
-    },
     revoke: () => {
       current = false;
     },
@@ -74,23 +66,6 @@ const post = (app: ReturnType<typeof fixture>['app'], body: unknown) =>
   });
 
 describe('Session Goal HTTP admission', () => {
-  test('disabled direct reads and commands perform no owner work', async () => {
-    const f = fixture();
-    f.disable();
-    for (const response of [
-      await f.app.request('/sessions/exact/goal'),
-      await post(f.app, { operation: 'pause' }),
-    ]) {
-      expect(response.status).toBe(404);
-      expect(await response.json()).toMatchObject({
-        code: 'feature_preview_disabled',
-        previewId: 'session-goals',
-      });
-    }
-    expect(f.read).not.toHaveBeenCalled();
-    expect(f.control).not.toHaveBeenCalled();
-  });
-
   test('an unreadable Session never reaches the adapter', async () => {
     const f = fixture();
     f.disown();

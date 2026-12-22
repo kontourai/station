@@ -997,7 +997,7 @@ engine name. An older host's 404 is unsupported rather than an empty Goal.
 An `indeterminate` command may have applied: refresh and inspect before another
 explicit operation. Reads do not start or resume an engine.
 
-The default-off **Session goals** preview currently supports Codex inspection,
+Session goals currently support Codex inspection,
 paused-objective saves, pause and clear, and Muse (`muse serve`) inspection,
 pause and clear. Resume and Station-managed objective execution remain
 unavailable. Goal accounting fields are optional: render only the figures
@@ -8696,8 +8696,8 @@ settlement stands while the value equals the chat's `settled` time. It is
 absent with the preview off.
 
 `getConversationTurnDirectory` reads paginated, indexed turn metadata from the
-existing Session digest under `session-cli-reads`; it returns `null` when that
-host route is unavailable. It fetches no transcript bodies. The UI's history
+existing Session digest; it returns `null` when that host route is
+unavailable. It fetches no transcript bodies. The UI's history
 owner loads bounded body pages only after a turn is selected.
 
 ## Project Library

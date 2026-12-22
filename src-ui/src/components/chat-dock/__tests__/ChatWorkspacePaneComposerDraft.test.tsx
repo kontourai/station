@@ -404,17 +404,8 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
       );
       if (dockProbe.chatWorkspace)
         return { data: [{ id: 'chat-workspace', enabled: true }] };
-      if (sessionGoals.enabled)
-        return {
-          data: [
-            {
-              id: 'session-goals',
-              label: 'Session goals',
-              description: '',
-              enabled: true,
-            },
-          ],
-        };
+      // Chat workspace off: no previews at all.
+      if (sessionGoals.enabled) return { data: [] };
       return on
         ? {
             data: [

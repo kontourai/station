@@ -1561,12 +1561,10 @@ station sessions transcript <session-id> [--around=<message-id>|--cursor=<cursor
 station sessions search <query...> [--continuation=<token>] [--json]
 ```
 
-`wait` and `digest` need the **Session reads from the station CLI** Feature
-Preview (`session-cli-reads`, Settings → Advanced → Feature previews). While
-it is off they exit non-zero with the preview's own message. A Station that
-predates these reads is reported as one that needs updating, not as a missing
-Session. `transcript` and `search` use routes that already served people, so
-they need no preview.
+A Station that predates `wait` and `digest` is reported as one that needs
+updating, not as a missing Session. A Station from before December 21, 2026
+whose Session reads preview is off answers with that preview's own message,
+and the command exits non-zero.
 
 The extra actions are under `sessions` rather than a new `session` verb, so
 one verb owns Session reads. `read` already means the per-Agent read
@@ -1653,8 +1651,7 @@ station activity [--project=<slug>] [--active-within=<minutes>] [--limit=<n>] [-
 
 Each row has the Session id, status word, whether a turn is running, its
 Project, title, worktree branch or folder, and any active work claims.
-Sessions on another Station or SSH Environment are never listed. It needs the
-same `session-cli-reads` Feature Preview as `sessions wait`.
+Sessions on another Station or SSH Environment are never listed.
 
 ### `milestones`
 

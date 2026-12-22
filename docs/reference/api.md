@@ -99,7 +99,6 @@ new text. Keep the original key and digest until the outcome is known.
 
 ## Session Goals
 
-While the default-off **Session goals** Feature Preview is enabled,
 `GET /api/orchestration/sessions/:threadId/goal` reads the exact live Session's
 capability and observed Goal. It uses Session read authority and never starts
 or resumes an engine. A missing live engine is unavailable; an adapter without
@@ -125,8 +124,7 @@ until Muse states it again.
 Results distinguish applied, refused, unsupported and indeterminate. A timeout
 after invocation is indeterminate; pending native acknowledgement blocks another
 mutation. Refresh is observation, not permission to retry an uncertain write.
-Goal completion never mutates Task or workflow status. Turning the preview off
-refuses all subsequent Goal requests; ordinary Session controls remain available.
+Goal completion never mutates Task or workflow status.
 
 ## Engine continuity and rewind
 
@@ -9585,9 +9583,7 @@ station-control caller, a copied internal token, Station's own server code) gets
 itself answers `person_credential_required`. The agent-only leaves above keep
 refusing a person with `station_control_caller_required`. The leaves inherit
 `orchestration:read`, and the handshake advertises them as
-`capabilities.sessionPersonReads`. While the `session-cli-reads` Feature
-Preview is off, each answers `404` `feature_preview_disabled` with `previewId`
-and `settingsPath`.
+`capabilities.sessionPersonReads`.
 
 Reads are owner-scoped. A Session in a Project is visible only while the
 person holds that Project's `view` action, and a Session in the global space is

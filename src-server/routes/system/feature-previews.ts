@@ -104,6 +104,12 @@ const RETIRED_PREVIEWS = [
     description:
       'Now part of the header. This switch can no longer be changed.',
   },
+  {
+    id: 'session-goals',
+    label: 'Session goals',
+    description:
+      'Now part of Chat settings. This switch can no longer be changed.',
+  },
 ].map((entry) => ({ ...entry, enabled: true, graduated: true as const }));
 
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */

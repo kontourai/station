@@ -787,9 +787,7 @@ const VERBS: Record<string, VerbSpec> = {
       '  --turn=<id>           interrupt: target a specific turn',
       '',
       'wait, digest, transcript and search read your own Sessions by id, as you',
-      '(the saved credential), never as an agent. wait and digest need the',
-      'Session reads from the station CLI Feature Preview (Settings → Advanced →',
-      'Feature previews).',
+      '(the saved credential), never as an agent.',
       '',
       'wait only observes: the Session keeps running whatever happens here.',
       '  --until=turn-settled  (default) a turn ends after --after-cursor, or the',
@@ -815,7 +813,6 @@ const VERBS: Record<string, VerbSpec> = {
       'turn is running, worktree and branch, and active work claims.',
       '--project narrows to one Project you may view; --active-within keeps',
       'Sessions running a turn or active in that many minutes.',
-      'Needs the Session reads from the station CLI Feature Preview.',
     ],
   },
   milestones: {

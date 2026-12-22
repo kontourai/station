@@ -119,7 +119,7 @@ are distinct. A Goal's completion never completes a Task or passes a gate.
 **Ownership and authority.** The [module](../../../src-server/services/orchestration/session-goal-module.ts)
 uses the exact current live adapter from Orchestration, refusing replaced and
 read-only attached adapters. The [route](../../../src-server/routes/orchestration/session-goals.ts)
-is behind the default-off Session goals preview. Reads use Session-read
+serves every Station. Reads use Session-read
 authority; writes require a person and Session mutation authority. Both recheck
 authority and adapter identity after provider I/O. SDK hooks partition data by
 Station, authority and Session; Chat settings consumes the same capability.

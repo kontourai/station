@@ -294,6 +294,7 @@ describe('feature preview routes', () => {
       ['usage-views', true],
       ['usage-by-agent', true],
       ['usage-status-capsule', true],
+      ['session-goals', true],
     ]);
     expect(
       catalog.data

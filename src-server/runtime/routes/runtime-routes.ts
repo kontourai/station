@@ -9681,12 +9681,6 @@ export function configureRuntimeRoutes(
     logger: context.logger,
   });
   const agentWakeUps = agentSchedule.delivery;
-  const sessionGoalsPreview = context.featurePreviews.bind({
-    id: 'session-goals',
-    label: 'Session goals',
-    description:
-      'Inspect engine Goals and save paused objectives. Automatic goal execution is unavailable.',
-  });
   // #4771: what became of a worktree Session's output, recorded once.
   context.app.route(
     '/api/orchestration',
@@ -9709,7 +9703,6 @@ export function configureRuntimeRoutes(
     '/api/orchestration',
     createSessionGoalRoutes({
       orchestration: context.orchestrationService,
-      preview: sessionGoalsPreview,
       authority: conversationReadAuthorityForRequest,
       current: isRequestPrincipalCurrent,
     }),
@@ -10438,15 +10431,6 @@ export function configureRuntimeRoutes(
       hostedTenantRegistry,
     }),
   );
-  // #3427: the person-facing Session reads (`station sessions wait|digest`,
-  // `station activity`). Bound here, at composition, so the preview is
-  // offered whether or not it is enabled.
-  const sessionPersonReadsPreview = context.featurePreviews.bind({
-    id: 'session-cli-reads',
-    label: 'Session reads from the station CLI',
-    description:
-      'Lets a person wait on, digest and list their own Sessions from the station CLI (station sessions wait, station sessions digest, station activity). Read-only.',
-  });
   // One Session wait per Station: the agent leaf and the person leaf share
   // its caps.
   const sessionTurnWaiter = context.orchestrationEventStore
@@ -10550,7 +10534,6 @@ export function configureRuntimeRoutes(
         projectIdForSlug,
         personMayView,
         personViewsEveryProject,
-        preview: sessionPersonReadsPreview,
       }),
     );
     // #5868: the milestone feed, an ordinary read for the Station's operator.
@@ -10614,7 +10597,6 @@ export function configureRuntimeRoutes(
           hostedTenantRegistry,
           waiter: sessionTurnWaiter,
           personSeesSession: personScope.seesSession,
-          preview: sessionPersonReadsPreview,
         }),
       );
     }
