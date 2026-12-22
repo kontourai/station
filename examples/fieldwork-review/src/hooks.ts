@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { type RefObject, useEffect } from 'react';
 import { PLUGIN_NAME, pluginUrl, type RunSummary, requestJson } from './api';
 
 interface RunContext {
@@ -133,19 +133,26 @@ export function useReviewedOutput(
   });
 }
 
+/**
+ * Closes a review the reader leaves without pressing Close. `closedRunId` holds
+ * one that Close already ended: a second, late request could close a reopened one.
+ */
 export function useOpenedRunCleanup(
   context: RunContext,
   openedRunId: string | null,
+  closedRunId: RefObject<string | null>,
 ) {
   useEffect(() => {
     if (!openedRunId) return;
+    closedRunId.current = null;
     const closeUrl = pluginUrl(
       context.apiBase,
       context.projectSlug,
       `/runs/${encodeURIComponent(openedRunId)}/close`,
     );
     return () => {
+      if (closedRunId.current === openedRunId) return;
       void fetch(closeUrl, { method: 'POST', keepalive: true });
     };
-  }, [context.apiBase, context.projectSlug, openedRunId]);
+  }, [closedRunId, context.apiBase, context.projectSlug, openedRunId]);
 }

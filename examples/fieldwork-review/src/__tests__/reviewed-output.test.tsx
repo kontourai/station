@@ -93,7 +93,7 @@ test('opening, closing, and leaving review make no output reads; an explicit che
   client.clear();
 });
 
-test('an open review can be closed while the run list is still refreshing', async () => {
+test('an open review closes once, even while the run list is still refreshing', async () => {
   vi.useFakeTimers();
   let listReads = 0;
   let closes = 0;
@@ -123,7 +123,7 @@ test('an open review can be closed while the run list is still refreshing', asyn
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  render(
+  const { unmount } = render(
     <QueryClientProvider client={client}>
       <FieldworkReview />
     </QueryClientProvider>,
@@ -145,5 +145,14 @@ test('an open review can be closed while the run list is still refreshing', asyn
   await tick();
   expect(closes).toBe(1);
   expect(screen.queryByTitle('Fieldwork review')).toBeNull();
+
+  // Leaving a review that is still open closes it.
+  fireEvent.click(button('Open review'));
+  await tick();
+  expect(screen.getByTitle('Fieldwork review')).toBeTruthy();
+  expect(closes).toBe(1);
+  unmount();
+  await tick();
+  expect(closes).toBe(2);
   client.clear();
 });
