@@ -9,6 +9,7 @@ import {
   HIT_TARGET_AUDIT,
   type HitTargetAudit,
 } from './helpers/hit-target-audit';
+import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 let script = '',
@@ -81,7 +82,7 @@ test.beforeAll(async () => {
   const styles = await build({
     stdin: {
       contents:
-        '@import "./src-ui/src/index.css";@import "./src-ui/src/views/page-layout.css";@import "./src-ui/src/components/IconButton.css";@import "./src-ui/src/components/ActionRow.css";@import "./src-ui/src/components/ResponsiveDialogSurface.css";@import "./src-ui/src/components/ActionOverflowMenu.css";@import "./src-ui/src/components/header/HeaderMenu.css";@import "./src-ui/src/components/StatusChip.css";@import "./src-ui/src/components/AnchoredMenu.css";@import "./src-ui/src/components/coding-layout/PullRequestReviewPanel.css";@import "./src-ui/src/components/coding-layout/DiffPanel.css";@import "./src-ui/src/components/chat/chat.css";',
+        '@import "./src-ui/src/index.css";@import "./src-ui/src/views/page-layout.css";@import "./src-ui/src/components/IconButton.css";@import "./src-ui/src/components/ActionRow.css";@import "./src-ui/src/components/ResponsiveDialogSurface.css";@import "./src-ui/src/components/ActionOverflowMenu.css";@import "./src-ui/src/components/header/HeaderMenu.css";@import "./src-ui/src/components/StatusChip.css";@import "./src-ui/src/components/AnchoredMenu.css";@import "./src-ui/src/components/state/state-family.css";@import "./packages/sdk/src/components/ErrorState.css";@import "./src-ui/src/components/coding-layout/PullRequestReviewPanel.css";@import "./src-ui/src/components/coding-layout/DiffPanel.css";@import "./src-ui/src/components/chat/chat.css";',
       resolveDir: ROOT,
       loader: 'css',
     },
@@ -363,12 +364,12 @@ test('a lost comment acknowledgement retains the draft and a changed head is ref
     .getByRole('dialog', { name: 'Approve pull request' })
     .getByRole('button', { name: 'Approve', exact: true })
     .click();
-  await expect(
-    page.getByText(
-      'The pull request head changed. Refresh and review the new revision.',
-      { exact: true },
-    ),
-  ).toBeVisible();
+  const refusal = page.getByRole('alert').filter({ hasText: 'Change refused' });
+  const explanation = refusal.getByText(
+    'The pull request head changed. Refresh and review the new revision.',
+    { exact: true },
+  );
+  await expect(explanation).toBeInViewport({ ratio: 1 });
   await expect(
     page.getByRole('textbox', { name: 'Comment', exact: true }),
   ).toHaveValue('Keep this draft.');
@@ -380,8 +381,36 @@ test('a lost comment acknowledgement retains the draft and a changed head is ref
   await expect(
     page.getByRole('button', { name: 'Post comment' }),
   ).toBeDisabled();
-  const refresh = page.getByRole('button', { name: 'Refresh review' });
+  const refresh = refusal.getByRole('button', { name: 'Refresh review' });
   await expect(refresh).toBeInViewport({ ratio: 1 });
+  // Station's error row, not the kit's dashed card.
+  await expect(refusal.locator('.empty')).toHaveCSS('border-top-width', '0px');
+  const explanationBox = (await explanation.boundingBox())!;
+  const refreshBox = (await refresh.boundingBox())!;
+  expect(refreshBox.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+  expect(refreshBox.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+  expect(explanationBox.x + explanationBox.width).toBeLessThanOrEqual(
+    refreshBox.x,
+  );
+  for (const part of [refusal, explanation, refresh]) {
+    expect(
+      await part.evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(1);
+  }
+  // The row may break a word anywhere, so a squeezed column would split one.
+  expect(
+    await explanation.evaluate((el) => {
+      const text = el.firstChild as Text;
+      return [...text.data.matchAll(/\S+/g)]
+        .filter((word) => {
+          const range = document.createRange();
+          range.setStart(text, word.index);
+          range.setEnd(text, word.index + word[0].length);
+          return range.getClientRects().length > 1;
+        })
+        .map((word) => word[0]);
+    }),
+  ).toEqual([]);
   await refresh.click();
   await expect(
     page.getByRole('heading', { name: 'Handle an empty selection' }),

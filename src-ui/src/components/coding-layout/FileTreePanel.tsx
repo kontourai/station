@@ -113,8 +113,10 @@ const FileTreeNode = memo(function FileTreeNodeView({
   // Right-click, the keyboard's menu key, or a hold on touch. The hook also
   // swallows the click a hold ends in, which used to open the file (or fold
   // the folder) under the menu the hold had just opened.
-  const openActions = (row: HTMLElement, point: ContextMenuPoint | null) =>
+  const openActions = (row: HTMLElement, point: ContextMenuPoint | null) => {
     onContextMenu(entry, contextMenuAnchor(row, point), row);
+    return true;
+  };
   const gesture = useContextMenuGesture({ onOpen: openActions });
 
   const rowProps = {
