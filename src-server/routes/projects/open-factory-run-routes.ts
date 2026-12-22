@@ -20,6 +20,7 @@ import {
   InvalidOpenFactoryRunRequestError,
   OPEN_FACTORY_RUN_REQUEST_MAX_BYTES,
   OPEN_FACTORY_RUNS_PREVIEW_ID,
+  parseOpenFactoryPolicyRequest,
   parseOpenFactoryRunCancelRequest,
   parseOpenFactoryRunGrantRequest,
   parseOpenFactoryRunLaunchRequest,
@@ -44,6 +45,7 @@ export interface OpenFactoryRunRouteDeps {
   service(): Promise<OpenFactoryRunService>;
   /** The `open-factory-runs` preview's live choice, read per call. */
   enabled(): boolean;
+  previewGeneration(): number;
   principalCurrent(request: Request): boolean;
   /** The operator in person, not an agent; rejects otherwise. */
   operator(
@@ -89,25 +91,29 @@ export function createOpenFactoryRunRoutes(deps: OpenFactoryRunRouteDeps) {
   const handle =
     (needsPreview: boolean, action: Action) => async (c: Context) => {
       c.header('Cache-Control', 'private, no-store');
+      const generation = deps.previewGeneration();
+      const previewCurrent = () =>
+        deps.enabled() && deps.previewGeneration() === generation;
       let operator: { id: string; assertCurrent(): Promise<void> };
       try {
         operator = await deps.operator(c.req.raw);
       } catch {
         return c.json(OPERATOR_REQUIRED, 403);
       }
-      if (needsPreview && !deps.enabled())
+      if (needsPreview && !previewCurrent())
         return c.json(previewRefusal().refusal, 404);
       const request = c.req.raw;
       const actor: OpenFactoryRunActor = {
         id: operator.id,
+        signal: request.signal,
         assertCurrent: async () => {
           request.signal.throwIfAborted();
           await operator.assertCurrent();
-          if (needsPreview && !deps.enabled()) throw previewRefusal();
+          if (needsPreview && !previewCurrent()) throw previewRefusal();
         },
         assertLaunchCurrent: () => {
           request.signal.throwIfAborted();
-          if (!deps.enabled()) throw previewRefusal();
+          if (!previewCurrent()) throw previewRefusal();
           if (!deps.principalCurrent(request))
             throw new OpenFactoryRunRefusalError(
               'open_factory_operator_required',
@@ -189,6 +195,21 @@ export function createOpenFactoryRunRoutes(deps: OpenFactoryRunRouteDeps) {
       }
     };
 
+  app.get(
+    '/policy',
+    handle(false, async (service, c) => ({
+      data: { runId: service.projectPolicy(c.req.query('projectId') ?? '') },
+    })),
+  );
+  app.post(
+    '/policy',
+    handle(false, async (service, _c, actor, body) => ({
+      data: await service.setProjectPolicy(
+        parseOpenFactoryPolicyRequest(await body()),
+        actor,
+      ),
+    })),
+  );
   app.post(
     '/preview',
     handle(true, async (service, _c, actor, body) => ({
