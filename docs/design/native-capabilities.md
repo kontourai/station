@@ -176,7 +176,11 @@ and what the item says, through
   field or a bare caret never shows it, whatever the page reports. A changed
   report rebuilds an open menu (Android invalidates the action mode; iOS
   reloads the visible edit menu). Android forgets the report when the WebView
-  detaches.
+  detaches. The page withdraws Cite while the selection is changing and
+  reports again once it has been still for 350 ms. It does not wait for the
+  finger to lift: after a selection-handle drag iOS WebKit delivers a
+  `touchstart` but no `touchend` or `touchcancel`, and the menu shown after
+  the drag lacked Cite until the next tap.
 - **Label.** The same report carries the item's label from the page's locale
   catalog, and a new label is sent even when availability did not change.
   Both shells use it only when it is one non-empty line (no control
@@ -202,9 +206,12 @@ and what the item says, through
   generated `onCreateInputConnection` override opens, gets
   `InputMethodManager.showSoftInput`. The window is used once, and is
   forgotten when the WebView detaches or after a stale tap that dispatched
-  nothing. No page command is involved. iOS has no equivalent; whether a
-  Cite from its edit menu raises the keyboard has not been checked on a
-  device.
+  nothing. No page command is involved.
+- **Keyboard on iOS.** WebKit likewise starts an input session for a
+  programmatic focus only while the person is interacting with the page, and
+  WKWebView has no public setting for it, so after a Cite from the edit menu
+  the composer is focused with the caret after the new anchor but the
+  keyboard stays down until the person taps the composer.
 - **Detection.** The plugin's init script defines a read-only
   `__STATION_NATIVE_CITE_MENU__` marker so the page can tell synchronously that
   this shell carries the hook. The marker selects UI and authorizes nothing.
@@ -214,8 +221,12 @@ and what the item says, through
   builder, installed on the Tauri webview's own class only.
 
 JVM tests cover the Android placement, label, availability, dispatch and
-keyboard-window rules. They do not prove the rendered toolbar, the keyboard
-appearing, or the iOS edit menu; those need device evidence.
+keyboard-window rules. The iOS plugin has no test target (its Swift package
+builds only inside the generated Xcode project). They do not prove the
+rendered toolbar, the keyboard appearing, or the iOS edit menu; those need
+device evidence. On an iOS 27.2 simulator (2026-12-21) the edit menu showed
+Cite after a long-press and after a handle drag, and a Cite tap focused the
+composer with the caret after the new anchor and no keyboard.
 
 ### Nearby Station discovery
 

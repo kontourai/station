@@ -366,6 +366,15 @@ separate document publisher, installed by `main.tsx`, exposes
 `--visual-viewport-bottom-inset` for fixed siblings; a fixed bottom sheet that
 is not a `ResponsiveDialogSurface` (the phone notifications sheet) docks at that
 inset, not at `bottom: 0`, so iOS Safari's floating toolbar does not cover it.
+It also publishes `--visual-viewport-top` (`visualViewport.offsetTop`). When
+the software keyboard opens on iOS, WebKit scrolls the document to the focused
+field but leaves the layout viewport, which fixed and sticky boxes are placed
+against, where it was. The chat dock follows the visible area through
+`--chat-visual-viewport-top`, and the phone app toolbar uses
+`--visual-viewport-top` as its sticky `top`, so the toolbar and the status bar
+behind it stay on screen above the dock instead of scrolling off and leaving a
+blank band. The value is 0 wherever the visible area starts at the layout
+viewport's top.
 [useSoftKeyboardTarget](../../src-ui/src/hooks/useSoftKeyboardTarget.ts) derives
 an open software keyboard from a focused text entry plus a keyboard-sized
 inset; the collapsed phone dock bar hides while it types into another surface.
