@@ -501,7 +501,7 @@ function ReviewOwner({
   const activeChat = useNavigation((state) => state.activeChat);
   const { getDraft, setDraft, updateChat } = useActiveChatActions();
   const [body, setBody] = useState('');
-  const outcomeRef = useRef<HTMLParagraphElement>(null);
+  const outcomeRef = useRef<HTMLDivElement>(null);
   const [intent, setIntent] = useState<Intent | null>(null);
   const [pending, setPending] = useState(false);
   const submitting = useRef(false);
@@ -671,9 +671,22 @@ function ReviewOwner({
           pullRequest: { ...summary.pullRequest, body: extra.pullRequest.body },
         }
       : summary;
-  const refresh = () => {
-    void review.refetch();
+  const refused = outcome?.status === 'refused';
+  const refresh = async () => {
     if (loadSection) void detail.refetch();
+    const result = await review.refetch();
+    // A refusal can mean the head or permissions changed. A new observation
+    // lets the reviewer check them without resubmitting the previous action.
+    if (
+      refused &&
+      result.isSuccess &&
+      result.data.available &&
+      result.data.data &&
+      scope?.isCurrent()
+    ) {
+      setOutcome(null);
+      titleRef.current?.focus();
+    }
   };
   const selectTab = (tab: ReviewTab) => {
     if (panel.current) scroll.current.set(reviewTab, panel.current.scrollTop);
@@ -693,6 +706,7 @@ function ReviewOwner({
     (!loadSection || (!detail.isFetching && !detail.error)) &&
     !review.error &&
     !pending &&
+    !refused &&
     !uncertain;
   const methods = review.data?.effectiveMergeMethods ?? [];
   const selectedMethod = methods.includes(method) ? method : methods[0];
@@ -819,7 +833,7 @@ function ReviewOwner({
   const mergeBlocked = !writable
     ? pending
       ? 'Waiting for the last submission'
-      : uncertain
+      : uncertain || refused
         ? 'Refresh first'
         : 'Reading the review'
     : !open
@@ -1287,20 +1301,35 @@ function ReviewOwner({
               </>
             )}
           </div>
-          {outcome && (
-            <p
-              ref={outcomeRef}
-              className="pull-request-review__status"
-              role="status"
-            >
-              {outcome.status === 'confirmed'
-                ? `Confirmed by ${outcome.actor}${outcome.headSha ? ` for ${outcome.headSha}` : ''}.`
-                : outcome.status === 'merged'
-                  ? 'Merged.'
-                  : outcome.status === 'queued-auto-merge'
-                    ? 'Auto-merge enabled.'
-                    : outcome.reason}
-            </p>
+          {refused ? (
+            <div ref={outcomeRef}>
+              <ErrorState
+                variant="compact"
+                title="Change refused"
+                description={outcome.reason}
+                action={
+                  <Button disabled={review.isFetching} onClick={refresh}>
+                    Refresh review
+                  </Button>
+                }
+              />
+            </div>
+          ) : (
+            outcome && (
+              <div
+                ref={outcomeRef}
+                className="pull-request-review__status"
+                role="status"
+              >
+                {outcome.status === 'confirmed'
+                  ? `Confirmed by ${outcome.actor}${outcome.headSha ? ` for ${outcome.headSha}` : ''}.`
+                  : outcome.status === 'merged'
+                    ? 'Merged.'
+                    : outcome.status === 'queued-auto-merge'
+                      ? 'Auto-merge enabled.'
+                      : outcome.reason}
+              </div>
+            )
           )}
           {uncertain && (
             <Button

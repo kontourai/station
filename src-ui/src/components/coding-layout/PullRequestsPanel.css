@@ -67,26 +67,10 @@
 }
 
 .pull-requests-panel__tools {
+  --icon-button-size: 44px;
   display: flex;
   align-items: center;
-  /* 30px icons with 44px hit areas: 14px keeps the areas apart. */
-  gap: 14px;
   flex: none;
-}
-
-/* The 44px hit area for the 30px icons. */
-.pull-requests-panel__icon {
-  position: relative;
-}
-
-.pull-requests-panel__icon::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 44px;
-  height: 44px;
-  transform: translate(-50%, -50%);
 }
 
 .pull-requests-panel__label {

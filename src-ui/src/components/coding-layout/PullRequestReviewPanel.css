@@ -126,10 +126,8 @@
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--k-space-4);
   min-block-size: 44px;
   margin-inline-start: auto;
-  padding-inline: var(--k-space-2);
 }
 .pull-request-review__check-tools:empty {
   display: none;
@@ -271,8 +269,6 @@ details[open] > .pull-request-review__summary .pull-request-review__caret {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  /* 14px keeps neighbouring 44px hit areas apart: 30px icon + 14px = 44. */
-  gap: 14px;
   min-width: 0;
 }
 .pull-request-review__title {
@@ -291,23 +287,10 @@ details[open] > .pull-request-review__summary .pull-request-review__caret {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 14px;
   margin-left: auto;
 }
-/* 30px icons with a 44px hit area at every width, without a page-local
-   breakpoint (mobile-css-ratchet). */
 .pull-request-review__icon {
-  position: relative;
-  flex-shrink: 0;
-}
-.pull-request-review__icon::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 44px;
-  height: 44px;
-  transform: translate(-50%, -50%);
+  --icon-button-size: 44px;
 }
 .pull-request-review__sent-time {
   color: var(--k-text-muted);

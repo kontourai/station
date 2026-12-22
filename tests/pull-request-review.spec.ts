@@ -375,6 +375,28 @@ test('a lost comment acknowledgement retains the draft and a changed head is ref
   await page.screenshot({
     path: testInfo.outputPath('review-refused-phone.png'),
   });
+  const approve = page.getByRole('button', { name: 'Approve', exact: true });
+  await expect(approve).toBeDisabled();
+  await expect(
+    page.getByRole('button', { name: 'Post comment' }),
+  ).toBeDisabled();
+  const refresh = page.getByRole('button', { name: 'Refresh review' });
+  await expect(refresh).toBeInViewport({ ratio: 1 });
+  await refresh.click();
+  await expect(
+    page.getByRole('heading', { name: 'Handle an empty selection' }),
+  ).toBeFocused();
+  await expect(
+    page.getByRole('textbox', { name: 'Comment', exact: true }),
+  ).toHaveValue('Keep this draft.');
+  await approve.click();
+  const retry = page.getByRole('dialog', { name: 'Approve pull request' });
+  await expect(retry).toContainText(NEXT);
+  await retry.getByRole('button', { name: 'Cancel' }).click();
+  expect(fixture.writes.map((write) => write.expectedHeadSha)).toEqual([
+    HEAD,
+    HEAD,
+  ]);
 });
 
 /**
@@ -534,6 +556,14 @@ test.describe('Review confirmation at large text', () => {
         dialog.getByRole('button', { name: 'Cancel' }),
       ).toBeFocused();
       await expect(dialog.getByText(HEAD, { exact: true })).toBeVisible();
+      await page.keyboard.press('Tab');
+      await expect(
+        dialog.getByRole('button', { name: 'Approve' }),
+      ).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(
+        dialog.getByRole('button', { name: 'Cancel' }),
+      ).toBeFocused();
       await page.screenshot({
         path: info.outputPath(`large-confirm-${width}.png`),
         animations: 'disabled',

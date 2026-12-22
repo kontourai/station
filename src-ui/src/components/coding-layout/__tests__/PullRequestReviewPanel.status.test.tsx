@@ -344,7 +344,7 @@ describe('pull request status', () => {
     await waitFor(() => expect(again.hasAttribute('disabled')).toBe(false));
   });
 
-  test('reports approval while the Checks tab is selected', async () => {
+  test('a refused approval on Checks requires a fresh review before another attempt', async () => {
     snapshot.workspacePreview = true;
     snapshot.canApprove = true;
     snapshot.current = base();
@@ -376,6 +376,11 @@ describe('pull request status', () => {
       ),
     ).toBeTruthy();
     expect(screen.getByRole('tabpanel', { name: 'Checks' })).toBeTruthy();
+    const approve = screen.getByRole('button', { name: 'Approve' });
+    expect(approve.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh review' }));
+    await waitFor(() => expect(approve.hasAttribute('disabled')).toBe(false));
+    expect(submitPullRequestReview).toHaveBeenCalledTimes(1);
   });
 
   test.each([

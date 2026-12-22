@@ -660,7 +660,7 @@ export function PullRequestsPanel({
           <Input
             type="search"
             aria-label="Search loaded pull requests"
-            placeholder="Search pull requests"
+            placeholder="Search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -670,7 +670,6 @@ export function PullRequestsPanel({
         <div className="pull-requests-panel__tools">
           {activeChat && chatLinks.canWrite && (
             <IconButton
-              className="pull-requests-panel__icon"
               aria-label="Link a pull request"
               title="Link a pull request to this chat"
               aria-expanded={linking}
@@ -681,7 +680,6 @@ export function PullRequestsPanel({
             </IconButton>
           )}
           <IconButton
-            className="pull-requests-panel__icon"
             aria-label="Refresh"
             title="Refresh"
             disabled={pullRequests.isFetching}
