@@ -181,7 +181,16 @@ function shardProblems(shards, { plan, expected, tree }) {
   return problems;
 }
 
-/** The merged capture's outcome, with the reasons no failing screen shows. */
+const MAX_NAMED = 10;
+/** The first line of a screen's error, without terminal colours. */
+const firstLine = (error) =>
+  String(error ?? 'no error recorded')
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: ANSI escapes are the input.
+    .replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, '')
+    .split(/\r?\n/)[0]
+    .slice(0, 160);
+
+/** The merged capture's outcome, with every reason it failed in plain words. */
 function judgeShards(shards) {
   const reasons = shards
     .filter(
@@ -191,6 +200,16 @@ function judgeShards(shards) {
     .map(
       ({ receipt }) =>
         `shard ${receipt.shard} failed without a failing screen (a crash or a test-level assertion)`,
+    );
+  const failedScreens = shards
+    .flatMap(({ capture }) => capture.screens)
+    .filter(({ ok }) => !ok);
+  if (failedScreens.length > 0)
+    reasons.unshift(
+      `${failedScreens.length} screen(s) failed: ${failedScreens
+        .slice(0, MAX_NAMED)
+        .map(({ name, error }) => `${name} (${firstLine(error)})`)
+        .join('; ')}${failedScreens.length > MAX_NAMED ? '; …' : ''}`,
     );
   const secondCaptures = shards
     .flatMap(({ capture }) => capture.secondCaptures ?? [])

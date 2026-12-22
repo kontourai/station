@@ -340,7 +340,7 @@ jobs:
       - name: Refuse a capture with failing screens
         if: steps.merge.outputs.capture != 'success'
         run: |
-          echo "::error title=Gallery capture failed::A screen did not render or a capture assertion failed, so nothing was compared. This is not a pixel change: do NOT re-baseline from this run. Read the shards' Capture screenshot bucket steps."
+          echo "::error title=Gallery capture failed::Every screen was photographed, but the capture failed, so nothing was compared. This is not a pixel change: do NOT re-baseline from this run. The Combine the shards step names each failure."
           exit 1
 
       - name: Report exact pixel differences

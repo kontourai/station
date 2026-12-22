@@ -230,7 +230,9 @@ function mergeFixture({
             name,
             file: `${name}.png`,
             ok: !failed.includes(name),
-            error: failed.includes(name) ? 'did not render' : null,
+            error: failed.includes(name)
+              ? '\u001b[31mdid not render\u001b[39m\nCall log:'
+              : null,
           })),
           ...capture,
         }),
@@ -321,6 +323,10 @@ describe('combining the shards', () => {
     const failing = merged().screens.filter(({ ok }: { ok: boolean }) => !ok);
     expect(result.status, result.out).toBe(0);
     expect(failing).toHaveLength(1);
+    // Named with its reason, on one line, where Main: Health quotes it.
+    expect(result.out).toContain(
+      `::error title=Gallery capture failed::1 screen(s) failed: ${failing[0].name} (did not render)\n`,
+    );
     expect(result.output).toBe('capture=failure\n');
   });
 
