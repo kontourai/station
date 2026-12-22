@@ -1574,7 +1574,8 @@ state:
 - The held chat's own Agent, or a delegate's, starting work outside its
   chat: `POST /scheduler/jobs`, `PUT /scheduler/jobs/:target`, its `enable`
   and `POST /scheduler/jobs/:target/run` for a job whose runs would not all
-  land in its own chat, and `POST /api/projects/:slug/reviews`. These answer
+  land in its own chat, `POST /scheduler/jobs/:target/monitor/restart`, and
+  `POST /api/projects/:slug/reviews`. These answer
   403 `automation_chat_held` with `AUTOMATION_CHAT_HELD_START_MESSAGE`. A
   later Session a person's turn starts in the conversation acts for that
   person, so this does not rest on the role.
@@ -8912,6 +8913,25 @@ receipt.
 For delete, edit, enable and disable, pass the original
 `unattendedPrincipal.jobId` as the `jobId` query parameter. If another job
 has taken the name, Station returns 404 and leaves the replacement alone.
+
+### Recover a Monitor
+
+Both routes are admitted against the job's owner like the other job changes.
+A missing job and a Project job get the same 404, `Job not found`.
+
+`POST /scheduler/jobs/:target/monitor/restart` clears the monitor's accounting
+and state so it can start new Tasks. It returns
+`{success: true, data: {output}}`. Pass the `jobId` query parameter as above, so
+a restart meant for a replaced job returns 404 and the replacement keeps its
+accounting. Without `jobId`, the job that has the name when the request is
+admitted is restarted. A monitor with a running Task or unknown usage is not
+reset, and the request fails.
+
+`POST /scheduler/jobs/:target/monitor/resolve` takes
+`{triggerId, action: "resolve"}` and settles unknown usage from that trigger's
+Task. Any other body is refused with 400. The request fails, and the monitor
+stays paused, when the trigger belongs to another job or its Task has not
+reported turns, tokens and run time.
 
 Use the [SDK scheduler client](../../packages/sdk/src/client/scheduler.ts),
 `station schedule`, or corresponding station-control tools for supported

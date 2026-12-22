@@ -287,6 +287,7 @@ export function AutomationRunsSection({
         <AutomationMonitor
           key={job.unattendedPrincipal?.jobId ?? job.name}
           name={job.name}
+          jobId={job.unattendedPrincipal?.jobId}
           monitor={job.monitor}
           state={job.monitorState}
         />

@@ -2577,16 +2577,21 @@ export class BuiltinScheduler implements ISchedulerProvider {
   }
 
   /** Explicit monitor recovery; generic edit/enable may never revive terminal state. */
-  async restartMonitor(target: string): Promise<string> {
-    const jobs = this.ledger.list();
-    if (jobs.kind === 'unavailable') throw storageError(jobs);
-    const job = jobs.value.find((candidate) => candidate.name === target);
-    if (!job) throw new Error(`Job '${target}' not found`);
-    if (!job.monitor) throw new Error(`Job '${target}' has no monitor`);
+  async restartMonitor(
+    target: string,
+    expectedJobId?: string,
+  ): Promise<string> {
     const view = this.requireRead(this.ledger.listViews()).find(
       (candidate) => candidate.name === target,
     );
-    if (!view?.unattendedPrincipal)
+    if (
+      !view ||
+      (expectedJobId !== undefined &&
+        view.unattendedPrincipal?.jobId !== expectedJobId)
+    )
+      throw new SchedulerJobNotFoundError(target);
+    if (!view.monitor) throw new Error(`Job '${target}' has no monitor`);
+    if (!view.unattendedPrincipal)
       throw new Error(`Job '${target}' is unavailable for monitor restart`);
     const updated = this.ledger.resetMonitorAndUpdateJob({
       name: target,
@@ -2596,7 +2601,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
     });
     if (updated.kind === 'unavailable') throw storageError(updated);
     if (updated.kind === 'not-found')
-      throw new Error(`Job '${target}' not found`);
+      throw new SchedulerJobNotFoundError(target);
     if (updated.kind === 'busy') throw new Error(monitorBusyMessage(target));
     this.broadcast({
       event: 'monitor.restarted',
@@ -2615,10 +2620,16 @@ export class BuiltinScheduler implements ISchedulerProvider {
   async resolveIndeterminateMonitor(
     target: string,
     input: { triggerId: string; action: 'resolve' },
+    expectedJobId?: string,
   ): Promise<string> {
     const view = this.requireRead(this.ledger.listViews()).find(
       (candidate) => candidate.name === target,
     );
+    if (
+      expectedJobId !== undefined &&
+      view?.unattendedPrincipal?.jobId !== expectedJobId
+    )
+      throw new SchedulerJobNotFoundError(target);
     if (!view?.monitor || !view.unattendedPrincipal)
       throw new Error(`Job '${target}' has no monitor`);
     const trigger = this.requireRead(

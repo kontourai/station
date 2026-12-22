@@ -234,8 +234,15 @@ export function useRunJob() {
 export function useRestartJobMonitor() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (target: string) =>
-      restartJobMonitor(await _getApiBase(), target),
+    mutationFn: async (input: string | { target: string; jobId?: string }) =>
+      typeof input === 'string'
+        ? restartJobMonitor(await _getApiBase(), input)
+        : restartJobMonitor(
+            await _getApiBase(),
+            input.target,
+            undefined,
+            input.jobId,
+          ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['scheduler'] }),
   });
 }

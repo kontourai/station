@@ -4264,6 +4264,241 @@ describe('acting on an untargeted job is admitted against its owner', () => {
   });
 });
 
+describe('recovering a monitor binds the observed job and its owner', () => {
+  const makeTempDir = trackTempDirs();
+  const RESTART = '/scheduler/jobs/watch/monitor/restart';
+  const RESOLVE = '/scheduler/jobs/watch/monitor/resolve';
+
+  async function monitorWorld(
+    options: Pick<
+      Parameters<typeof boot>[0],
+      'requestUserId' | 'credentialAuthority'
+    > & { owner?: string } = {},
+  ) {
+    const { owner = LOCAL_OPERATOR_PRINCIPAL_ID, ...access } = options;
+    const ledger = createSchedulerLedger({
+      directory: makeTempDir('monitor-recovery-'),
+    });
+    const scheduler = new SchedulerService({
+      logger: quietLogger(),
+      builtin: {
+        ledger,
+        turnAdapter: { invoke: vi.fn() },
+        readMonitorTerminals: async (triggers) =>
+          triggers.map(({ triggerId }) => ({
+            triggerId,
+            terminal: 'completed' as const,
+            usage: { turns: 1, tokens: 20, runtimeMs: 30 },
+          })),
+      },
+    });
+    const served = await boot({ hosted: false, scheduler, ...access });
+    let revision = 0;
+    const jobId = async () => {
+      const [job] = await scheduler.listJobs();
+      return job!.unattendedPrincipal!.jobId;
+    };
+    const accounting = async () => {
+      const read = ledger.readMonitorAccounting({
+        monitorId: await jobId(),
+        ownerId: 'personal',
+      });
+      if (read.kind !== 'available') throw new Error(read.kind);
+      return read.value;
+    };
+    const add = async () => {
+      await scheduler.addJob({
+        name: 'watch',
+        schedule: { kind: 'every', everyMs: 3_600_000 },
+        prompt: 'Observe',
+        createdBy: { userId: owner },
+        monitor: {
+          kind: 'github-pull-request',
+          objective: 'review-ready',
+          target: 'https://github.com/kontourai/station/pull/4210',
+          projectId: 'personal',
+          agentId: 'station',
+        },
+      });
+      return jobId();
+    };
+    /** One Task the monitor started, settled with or without its usage. */
+    const settleTask = async (terminal: 'completed' | 'indeterminate') => {
+      const reserved = ledger.reserveMonitorTrigger({
+        monitorId: await jobId(),
+        ownerId: 'personal',
+        fingerprint: `revision-${++revision}`,
+      });
+      if (reserved.kind !== 'dispatch') throw new Error(reserved.kind);
+      const { triggerId } = reserved;
+      ledger.attachMonitorTask({
+        triggerId,
+        task: { taskId: 'task-1', sessionId: 'session-1', turnId: 'turn-1' },
+      });
+      ledger.settleMonitorTrigger({
+        triggerId,
+        terminal,
+        ...(terminal === 'completed'
+          ? { usage: { turns: 1, tokens: 20, runtimeMs: 30 } }
+          : {}),
+      });
+      ledger.update('watch', { monitorState: { lastOutcome: 'terminal' } });
+      return triggerId;
+    };
+    const replace = async () => {
+      await scheduler.removeJob('watch');
+      const id = await add();
+      await settleTask('completed');
+      return id;
+    };
+    const at = { baseUrl: served.baseUrl, port: served.port };
+    return {
+      scheduler,
+      at,
+      add,
+      settleTask,
+      replace,
+      accounting,
+      post: (path: string, body?: unknown) =>
+        personRequest('POST', path, body, at.baseUrl),
+      close: async () => {
+        await served.close();
+        await scheduler.stop();
+      },
+    };
+  }
+
+  test('a stale restart keeps the replacement’s accounting; its own id, or none, clears it', async () => {
+    const world = await monitorWorld();
+    try {
+      const staleId = await world.add();
+      const currentId = await world.replace();
+      expect(currentId).not.toBe(staleId);
+
+      const stale = await world.post(`${RESTART}?jobId=${staleId}`);
+      expect(await world.accounting()).toMatchObject({
+        completedTurns: 1,
+        consumedTokens: 20,
+        consumedRuntimeMs: 30,
+      });
+      expect((await world.scheduler.listJobs())[0]?.monitorState).toMatchObject(
+        { lastOutcome: 'terminal' },
+      );
+      expect(stale).toEqual({
+        status: 404,
+        body: { success: false, error: 'Job not found' },
+      });
+
+      for (const path of [`${RESTART}?jobId=${currentId}`, RESTART]) {
+        expect((await world.accounting()).consumedTokens).toBe(20);
+        expect((await world.post(path)).status).toBe(200);
+        expect(await world.accounting()).toMatchObject({
+          completedTurns: 0,
+          consumedTokens: 0,
+          consumedRuntimeMs: 0,
+        });
+        await world.settleTask('completed');
+      }
+    } finally {
+      await world.close();
+    }
+  });
+
+  test('a job replaced after a restart is admitted is not reset, even without an observed id', async () => {
+    const world = await monitorWorld();
+    try {
+      await world.add();
+      const admittedJobs = await world.scheduler.listJobs();
+      vi.spyOn(world.scheduler, 'listJobs').mockImplementationOnce(async () => {
+        await world.replace();
+        return admittedJobs;
+      });
+      expect((await world.post(RESTART)).status).toBe(404);
+      expect((await world.accounting()).consumedTokens).toBe(20);
+    } finally {
+      await world.close();
+    }
+  });
+
+  test('resolve needs its own trigger, and restart waits until usage is known', async () => {
+    const world = await monitorWorld();
+    try {
+      const jobId = await world.add();
+      const triggerId = await world.settleTask('indeterminate');
+      const resolve = { triggerId, action: 'resolve' };
+
+      expect((await world.post(`${RESTART}?jobId=${jobId}`)).status).toBe(500);
+      for (const body of [undefined, null, { action: 'resolve' }])
+        expect((await world.post(RESOLVE, body)).status).toBe(400);
+      expect(
+        (await world.post(RESOLVE, { ...resolve, triggerId: 'another' }))
+          .status,
+      ).toBe(500);
+      expect((await world.accounting()).usageKnown).toBe(false);
+
+      const resolved = await world.post(RESOLVE, resolve);
+      expect(resolved.status).toBe(200);
+      expect(await world.accounting()).toMatchObject({
+        usageKnown: true,
+        consumedTokens: 20,
+      });
+      expect((await world.post(`${RESTART}?jobId=${jobId}`)).status).toBe(200);
+    } finally {
+      await world.close();
+    }
+  });
+
+  test('only the owner, or the operator in person, recovers an owned monitor', async () => {
+    const other = await monitorWorld({
+      owner: 'human:local:person-a',
+      requestUserId: () => 'human:local:person-b',
+      credentialAuthority: 'device-credential',
+    });
+    try {
+      await other.add();
+      await other.settleTask('completed');
+      const refuses = async (path: string, body?: unknown) => {
+        const before = await other.accounting();
+        const person = await other.post(path, body);
+        expect([path, person.status, person.body.code]).toEqual([
+          path,
+          404,
+          'automation_not_found',
+        ]);
+        const agentCall = await agent(
+          'bound',
+          nextSession(),
+          'POST',
+          path,
+          body,
+          other.at,
+        );
+        expect([path, agentCall.status]).toEqual([path, 403]);
+        expect(await other.accounting()).toEqual(before);
+      };
+      // Each would succeed for the owner: restart has settled usage to clear.
+      await refuses(RESTART);
+      const triggerId = await other.settleTask('indeterminate');
+      await refuses(RESOLVE, { triggerId, action: 'resolve' });
+    } finally {
+      await other.close();
+    }
+
+    const operator = await monitorWorld({ owner: 'device:local:phone' });
+    try {
+      await operator.add();
+      const triggerId = await operator.settleTask('indeterminate');
+      expect(
+        (await operator.post(RESOLVE, { triggerId, action: 'resolve' })).status,
+      ).toBe(200);
+      expect((await operator.post(RESTART)).status).toBe(200);
+      expect((await operator.accounting()).consumedTokens).toBe(0);
+    } finally {
+      await operator.close();
+    }
+  });
+});
+
 describe('Project schedule membership', () => {
   const makeTempDir = trackTempDirs();
 

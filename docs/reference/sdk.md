@@ -6549,9 +6549,10 @@ operator. An agent can read only its own conversation's runs.
 fifth; both go in the run's body. `useRunJob()` takes either the job name or
 `{ target, requestKey, jobId?, requestScope? }`. A conversation's automation row
 can carry a job ID from the scheduler. Pass it after the request options on
-`enableJob`, `disableJob`, `updateJob` or `deleteJob` to keep a stale action from
-reaching a replacement with the same name. `useDeleteJob()` accepts the job
-name or `{ target, jobId }`. The edit and toggle hooks take the job ID
+`enableJob`, `disableJob`, `updateJob`, `deleteJob` or `restartJobMonitor` to keep
+a stale action from reaching a replacement with the same name. `useDeleteJob()`
+accepts the job name or `{ target, jobId }`, and `useRestartJobMonitor()` the job
+name or `{ target, jobId? }`. The edit and toggle hooks take the job ID
 and the captured Station request scope as `jobId` and `requestScope`.
 `useSchedulerProviders()` rows list
 `capabilities`; send a create or run again only when the provider lists

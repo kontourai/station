@@ -381,21 +381,29 @@ export class SchedulerService {
       : p.disableJob(target);
   }
 
-  async restartMonitor(target: string): Promise<string> {
-    const provider = await this.findJobProvider(target);
+  async restartMonitor(
+    target: string,
+    job?: SchedulerMutationJob,
+  ): Promise<string> {
+    const provider = await this.providerForMutation(target, job);
     if (provider !== this.builtin)
       throw new Error(`Job '${target}' monitor cannot be restarted`);
-    return this.builtin.restartMonitor(target);
+    return this.builtin.restartMonitor(target, job?.unattendedPrincipal?.jobId);
   }
 
   async resolveIndeterminateMonitor(
     target: string,
     input: Parameters<BuiltinScheduler['resolveIndeterminateMonitor']>[1],
+    job?: SchedulerMutationJob,
   ): Promise<string> {
-    const provider = await this.findJobProvider(target);
+    const provider = await this.providerForMutation(target, job);
     if (provider !== this.builtin)
       throw new Error(`Job '${target}' monitor cannot be resolved`);
-    return this.builtin.resolveIndeterminateMonitor(target, input);
+    return this.builtin.resolveIndeterminateMonitor(
+      target,
+      input,
+      job?.unattendedPrincipal?.jobId,
+    );
   }
 
   async getJobLogs(

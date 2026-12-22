@@ -36,10 +36,12 @@ function monitorAmount(
 
 export function AutomationMonitor({
   name,
+  jobId,
   monitor,
   state,
 }: {
   name: string;
+  jobId: string | undefined;
   monitor: NonNullable<SchedulerJob['monitor']>;
   state: SchedulerJob['monitorState'];
 }) {
@@ -144,7 +146,7 @@ export function AutomationMonitor({
         <ErrorState
           variant="compact"
           title="Couldn’t restart the monitor"
-          description="Check the Task and try again."
+          description="Reload the page and try again."
         />
       )}
       <div className="automation-page__monitor-actions">
@@ -165,7 +167,7 @@ export function AutomationMonitor({
         )}
         {canRestart && (
           <Button
-            onClick={() => restart.mutate(name)}
+            onClick={() => restart.mutate({ target: name, jobId })}
             pending={restart.isPending}
             pendingLabel="Restarting…"
           >

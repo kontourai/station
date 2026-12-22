@@ -396,7 +396,7 @@ function jobMutationUrl(
   apiBase: string,
   target: string,
   jobId?: string,
-  action?: 'enable' | 'disable',
+  action?: 'enable' | 'disable' | 'monitor/restart',
 ) {
   const path = `${apiBase}/scheduler/jobs/${encodeURIComponent(target)}`;
   const query = jobId === undefined ? '' : `?${new URLSearchParams({ jobId })}`;
@@ -455,10 +455,11 @@ export async function restartJobMonitor(
   apiBase: string,
   target: string,
   opts?: ClientRequestOptions,
+  jobId?: string,
 ): Promise<SchedulerMutationResponse> {
   return unwrapSchedulerResponse<SchedulerMutationResponse>(
     await mutateJson(
-      `${apiBase}/scheduler/jobs/${encodeURIComponent(target)}/monitor/restart`,
+      jobMutationUrl(apiBase, target, jobId, 'monitor/restart'),
       'POST',
       opts,
     ),

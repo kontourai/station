@@ -468,8 +468,9 @@ Project job starts nothing and its view carries `ownerNeeded`.
 supplies the Project existence and creator `execute` checks for creation,
 edits, enablement and manual runs. Disabling and deleting use the existing
 owner or person-operator admission even after the creator loses `execute`.
-The built-in ledger verifies the admitted job ID on update, removal and manual
-claim, so a replacement with the same name does not inherit admission.
+The built-in ledger verifies the admitted job ID on update, removal, manual
+claim and monitor restart, so a replacement with the same name does not inherit
+admission.
 Schedule composition uses Project `view` or person-operator authority for job and run reads,
 with the run's recorded destination or legacy owner rule still applied.
 [ProjectLifecycleService](../../../src-server/services/projects/project-lifecycle-service.ts),

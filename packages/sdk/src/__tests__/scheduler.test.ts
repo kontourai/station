@@ -29,6 +29,7 @@ import {
   listSchedulerProviders,
   observeRehearsal,
   previewSchedule,
+  restartJobMonitor,
   runJob,
   runJobWithReceipt,
   SchedulerRunFailedError,
@@ -40,6 +41,7 @@ import {
 import {
   runsQueries,
   useFetchRunOutputRef,
+  useRestartJobMonitor,
   useRunJob,
   useRunQuery,
   useRunsQuery,
@@ -77,6 +79,8 @@ describe('scheduler query domain', () => {
     await disableJob(apiBase, 'daily report');
     await deleteJob(apiBase, 'daily report');
     await deleteJob(apiBase, 'daily report', undefined, 'original/id');
+    await restartJobMonitor(apiBase, 'daily report');
+    await restartJobMonitor(apiBase, 'daily report', undefined, 'original/id');
 
     expect(
       vi.mocked(fetch).mock.calls.map(([input, init]) => [input, init?.method]),
@@ -104,6 +108,34 @@ describe('scheduler query domain', () => {
         `${apiBase}/scheduler/jobs/daily%20report?jobId=original%2Fid`,
         'DELETE',
       ],
+      [`${apiBase}/scheduler/jobs/daily%20report/monitor/restart`, 'POST'],
+      [
+        `${apiBase}/scheduler/jobs/daily%20report/monitor/restart?jobId=original%2Fid`,
+        'POST',
+      ],
+    ]);
+  });
+
+  it('restarts a monitor by name for older callers and by observed job when given one', async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, data: { output: 'restarted' } }),
+    } as Response);
+    const { mutationFn } = useRestartJobMonitor() as unknown as {
+      mutationFn: (
+        input: string | { target: string; jobId?: string },
+      ) => Promise<unknown>;
+    };
+
+    await mutationFn('watch');
+    await mutationFn({ target: 'watch' });
+    await mutationFn({ target: 'watch', jobId: 'job-1' });
+
+    const url = 'http://example.test/scheduler/jobs/watch/monitor/restart';
+    expect(vi.mocked(fetch).mock.calls.map(([input]) => input)).toEqual([
+      url,
+      url,
+      `${url}?jobId=job-1`,
     ]);
   });
 

@@ -1,4 +1,3 @@
-import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { expect } from '@playwright/test';
 import { installE2EMockedStationConnection } from './helpers/current-station-contract';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
@@ -10,6 +9,11 @@ import {
 import { STATUS_READY } from './helpers/orchestration';
 import { captureSchedule } from './helpers/schedule-screenshots';
 import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
+
+type MonitorFixture = Pick<
+  import('@kontourai/station-contracts/scheduler').SchedulerJob,
+  'monitor' | 'monitorState' | 'unattendedPrincipal'
+>;
 
 const runId = 'schedule:built-in:daily-report:log-1';
 const outputRef = {
@@ -59,7 +63,7 @@ async function waitForDockToSettle(page: import('@playwright/test').Page) {
 async function mockScheduleRunsApi(
   page: import('@playwright/test').Page,
   runOverrides: Record<string, unknown> = {},
-  monitor: Pick<SchedulerJob, 'monitor' | 'monitorState'> = {},
+  monitor: MonitorFixture = {},
 ) {
   await page.route('**/api/**', async (route) => {
     if (await fulfillStationShellRead(route)) return;
@@ -423,11 +427,12 @@ test.describe('Schedule run history', () => {
     ).toBeVisible();
   });
 
-  test('a phone monitor keeps missing usage unknown through a refused resolution and reads the exact Task totals after retry', async ({
+  test('a phone monitor keeps missing usage unknown through a refused resolution, reads the exact Task totals after retry and restarts the observed job once', async ({
     page,
   }) => {
     const fingerprint = 'a'.repeat(64);
-    const monitor: Pick<SchedulerJob, 'monitor' | 'monitorState'> = {
+    const monitor: MonitorFixture = {
+      unattendedPrincipal: { kind: 'scheduled-job', jobId: 'observed-job' },
       monitor: {
         kind: 'github-pull-request',
         objective: 'review-ready',
@@ -487,6 +492,20 @@ test.describe('Schedule run history', () => {
         });
       },
     );
+    const restarts: string[] = [];
+    await page.route(
+      (url) => url.pathname === '/scheduler/jobs/daily-report/monitor/restart',
+      (route) => {
+        const request = route.request();
+        if (request.method() !== 'POST')
+          return rejectUnexpectedFixtureRequest(route);
+        restarts.push(new URL(request.url()).search);
+        monitor.monitorState = {};
+        return route.fulfill({
+          json: { success: true, data: { output: 'Monitor restarted' } },
+        });
+      },
+    );
     await page.setViewportSize({ width: 320, height: 640 });
     const panel = page.getByRole('region', { name: 'Monitor', exact: true });
     await openScheduleRoute(page, '/automations/daily-report', panel);
@@ -526,14 +545,18 @@ test.describe('Schedule run history', () => {
     await expect(panel).toContainText('Not reported');
     await captureMonitor('refused');
     await resolve.click();
-    await expect(
-      panel.getByRole('button', { name: 'Restart monitor' }),
-    ).toBeVisible();
+    const restart = panel.getByRole('button', { name: 'Restart monitor' });
+    await expect(restart).toBeVisible();
     await expect(panel.getByRole('alert')).toHaveCount(0);
     await expect(panel).toContainText('0 of 1,000,000');
     await expect(panel).toContainText('375 ms');
     expect(attempts).toBe(2);
     await captureMonitor('resolved');
+    await restart.click();
+    // The page reads the job again: its totals are gone, and so is the action.
+    await expect(panel).toContainText('Not reported');
+    await expect(restart).toHaveCount(0);
+    expect(restarts).toEqual(['?jobId=observed-job']);
   });
 
   test('renders a failed run reason and keeps Output enabled without an artifact', async ({
