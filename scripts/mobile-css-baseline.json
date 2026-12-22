@@ -1,5 +1,5 @@
 {
-  "pageLocalMediaQueryCeiling": 94,
+  "pageLocalMediaQueryCeiling": 88,
   "pageLocal": {
     "src-ui/src/app-shell/view-transitions.css": {
       "count": 1,
@@ -21,14 +21,6 @@
       "count": 1,
       "reason": "The shared path field's dropdown drops absolute positioning on touch so it cannot open off-screen."
     },
-    "src-ui/src/components/ProjectTaskBoard.css": {
-      "count": 2,
-      "reason": "The Project Tasks board's own geometry: one container query puts five lanes across only when the board itself is wide enough (the Project page's navigation column makes viewport width the wrong measure), and one hover/fine-pointer query reveals a card's action without reflowing it. No shared primitive owns a lane board."
-    },
-    "src-ui/src/components/TasksLayout.css": {
-      "count": 1,
-      "reason": "One tighter page gutter at 640px."
-    },
     "src-ui/src/components/Toggle.css": {
       "count": 2,
       "reason": "Two blocks. The shared toggle's 44px pseudo-element hit box on touch \u2014 deliberately larger than the switch it wraps. And #2441's `@media (forced-colors: active)`, a CAPABILITY query rather than responsive layout (the same shape as the `(hover: hover)` block recorded for ChatInputArea): forced colors drop the track's box-shadow ring and repaint its fill as Canvas, so off and on rendered identically until this block repainted them in system colours. It belongs to the one component whose state it keeps readable; no layout primitive owns forced colors."
@@ -40,6 +32,10 @@
     "src-ui/src/components/chat-dock/ChatDockInboxPanel.css": {
       "count": 1,
       "reason": "prefers-reduced-motion. Keeps `animation: none` because the exit animation is `forwards`: under the motion primitive alone a 0.01ms run HOLDS the collapsed end state instead of leaving the panel as it was."
+    },
+    "src-ui/src/components/flow/FlowRunConsole.css": {
+      "count": 1,
+      "reason": "The Flow run console's own two-pane geometry: at 768px the fixed 300px run list stacks above the run detail and the console scrolls as one page, so the detail is never a squeezed region that scrolls with nothing to focus (Gallery axe scrollable-region-focusable on project-legacy-flow). It is a builtin layout component, not a SplitPaneLayout surface."
     },
     "src-ui/src/components/home/HomeSlotNarrow.css": {
       "count": 1,
@@ -89,10 +85,6 @@
       "count": 1,
       "reason": "This IS the shared editor-button primitive's touch floor \u2014 the one other stylesheets defer to (station#3783 moved their copies here)."
     },
-    "src-ui/src/components/first-run/Coachmark.css": {
-      "count": 1,
-      "reason": "First-run coachmark: its own action touch floors."
-    },
     "src-ui/src/components/modals/NewProjectModal.css": {
       "count": 2,
       "reason": "FORK: hand-rolled modal padding/radius at 780px and 380px instead of the shared dialog surface. Retire with the sheet primitive."
@@ -116,10 +108,6 @@
     "src-ui/src/components/project-sidebar/ProjectSidebarFooter.css": {
       "count": 1,
       "reason": "The drawer's footer anchors to the device safe-area, not to the dock height \u2014 on mobile the drawer covers that dock. The same block raises the footer actions and the Updates control to the 44px touch floor."
-    },
-    "src-ui/src/components/registry/ProjectLayoutCatalog.css": {
-      "count": 1,
-      "reason": "Catalog rows drop to two columns at 480px."
     },
     "src-ui/src/components/session/SessionModelPicker.css": {
       "count": 1,
@@ -146,8 +134,8 @@
       "reason": "The voice pill lifts above the safe-area inset and its mute control takes a 44px box."
     },
     "src-ui/src/index.css": {
-      "count": 12,
-      "reason": "The app-shell stylesheet, and the largest remaining concentration (10 blocks, down from 12 \u2014 #1636 folded the maximized-bar mobile-agent-avatar and mobile-project-name breakpoints into the unconditional `.chat-dock__mobile-project`/`.chat-dock__mobile-identity` flex layout, removing two `@media` blocks outright; corrected here because the ratchet never reports an over-recorded file, same as #1160). It is deliberately NOT a primitive entry: it mixes genuine shell primitives (the responsive dialog surface, the toolbar, the chat dock, the global touch-target net) with page-ish rules (the command/delegation launchers, the new-chat modal), and exempting the file would let any page hide a responsive rule by moving it here. Two blocks are reduced-motion END STATES the motion primitive cannot express; one is a `prefers-color-scheme` fork that should be reading theme tokens; the rest are the shell's own mobile and desktop-only geometry. Three same-condition folds were REFUSED because a `chat-input`/`chat-dock` property is decided again in between. The twelfth is a `(hover: hover) and (pointer: fine)` capability query on `.chat-scroll-to-bottom`, so a tap cannot leave the button scaled. It is not a layout breakpoint, and no other query in this file has that condition."
+      "count": 11,
+      "reason": "The app-shell stylesheet, and the largest remaining concentration (10 blocks, down from 12 \u2014 #1636 folded the maximized-bar mobile-agent-avatar and mobile-project-name breakpoints into the unconditional `.chat-dock__mobile-project`/`.chat-dock__mobile-identity` flex layout, removing two `@media` blocks outright; corrected here because the ratchet never reports an over-recorded file, same as #1160). It is deliberately NOT a primitive entry: it mixes genuine shell primitives (the responsive dialog surface, the toolbar, the chat dock, the global touch-target net) with page-ish rules (the command/delegation launchers, the new-chat modal), and exempting the file would let any page hide a responsive rule by moving it here. Two blocks are reduced-motion END STATES the motion primitive cannot express; one is a `prefers-color-scheme` fork that should be reading theme tokens; the rest are the shell's own mobile and desktop-only geometry. Three same-condition folds were REFUSED because a `chat-input`/`chat-dock` property is decided again in between."
     },
     "src-ui/src/pages/ProfilePage.css": {
       "count": 1,
@@ -182,8 +170,8 @@
       "reason": "One narrow-gutter override on the shared project-surface frame: `.project-page__inner` drops from 2.5rem/2rem to 1.5rem/1rem so content does not overflow a phone. It moved out of ProjectPage.css with the frame (#1636) because two lazily loaded routes render that frame \u2014 the project page and the workspace pane route \u2014 and both import this file, so the gutter is declared once and both surfaces narrow together."
     },
     "src-ui/src/views/ProjectSettingsView.css": {
-      "count": 2,
-      "reason": "The section-nav horizontal scroller at 640px, and the wrapping of identity paths that would otherwise force a horizontal page scroll."
+      "count": 1,
+      "reason": "Phone padding at 640px for the Project settings body, with room below for the bottom dock so the last control is not hidden under it."
     },
     "src-ui/src/views/RegistryView.css": {
       "count": 1,

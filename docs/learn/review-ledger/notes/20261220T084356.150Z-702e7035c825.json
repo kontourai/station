@@ -1,0 +1,11 @@
+{
+  "revision": "3c402a01ec60135716551642d5d168ae14871f2b",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the InboxTaskRow.tsx change: a Task row is now named from the words it shows after a visually hidden Open task, instead of an aria-label that left visible text out; Pinned is announced the same way; the attention reason stays a description. Citing pages describe the row's actions (open, work-chat disclosure) and layout, which are unchanged.","inputs":["src-ui/src/components/chat-dock/InboxTaskRow.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the InboxTaskRow.tsx change: a Task row is now named from the words it shows after a visually hidden Open task, instead of an aria-label that left visible text out; Pinned is announced the same way; the attention reason stays a description. Citing pages describe the row's actions (open, work-chat disclosure) and layout, which are unchanged.","inputs":["src-ui/src/components/chat-dock/InboxTaskRow.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the InboxTaskRow.tsx change: a Task row is now named from the words it shows after a visually hidden Open task, instead of an aria-label that left visible text out; Pinned is announced the same way; the attention reason stays a description. Citing pages describe the row's actions (open, work-chat disclosure) and layout, which are unchanged.","inputs":["src-ui/src/components/chat-dock/InboxTaskRow.tsx"]}
+  ]
+}

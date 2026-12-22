@@ -1,0 +1,9 @@
+{
+  "revision": "9390e273ff23d680611d143ccc54fdbabff0d5cb",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Only adds a code glyph for the new script activity (OpenCode code-mode execute). Tool policy delivery, MCP UI host and approval claims are unaffected.","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Only adds a code glyph for the new script activity (OpenCode code-mode execute). Tool policy delivery, MCP UI host and approval claims are unaffected.","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]}
+  ]
+}

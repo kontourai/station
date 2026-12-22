@@ -1,0 +1,13 @@
+{
+  "revision": "906e3372830401a94d919b9697d3058ac0a22967",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"The dirty and refused Project settings fixtures now check that the phone save bar fits above the dock and receives taps. Both themes and widths still show the draft and its outcome.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The dirty and refused Project settings fixtures now check that the phone save bar fits above the dock and receives taps. Both themes and widths still show the draft and its outcome.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The dirty and refused Project settings fixtures now check that the phone save bar fits above the dock and receives taps. Both themes and widths still show the draft and its outcome.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The dirty and refused Project settings fixtures now check that the phone save bar fits above the dock and receives taps. Both themes and widths still show the draft and its outcome.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

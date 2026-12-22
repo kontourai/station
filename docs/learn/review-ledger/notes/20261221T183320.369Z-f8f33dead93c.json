@@ -1,0 +1,13 @@
+{
+  "revision": "1ddf8980d3262a3b783519a05919abe0da8ca92f",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"The change only updates seven Project settings Gallery scenarios (Factory off, Factory runs off, overview link, pull requests without a repository, connected library import, repository sources and access) to the unified Project settings layout from #6729. The subset capture, SCREENS naming, animation freezing, telemetry scenes, motion and shared-reference claims that cite this spec are unchanged and still accurate.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The change only updates seven Project settings Gallery scenarios (Factory off, Factory runs off, overview link, pull requests without a repository, connected library import, repository sources and access) to the unified Project settings layout from #6729. The subset capture, SCREENS naming, animation freezing, telemetry scenes, motion and shared-reference claims that cite this spec are unchanged and still accurate.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The change only updates seven Project settings Gallery scenarios (Factory off, Factory runs off, overview link, pull requests without a repository, connected library import, repository sources and access) to the unified Project settings layout from #6729. The subset capture, SCREENS naming, animation freezing, telemetry scenes, motion and shared-reference claims that cite this spec are unchanged and still accurate.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The change only updates seven Project settings Gallery scenarios (Factory off, Factory runs off, overview link, pull requests without a repository, connected library import, repository sources and access) to the unified Project settings layout from #6729. The subset capture, SCREENS naming, animation freezing, telemetry scenes, motion and shared-reference claims that cite this spec are unchanged and still accurate.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

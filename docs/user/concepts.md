@@ -55,10 +55,14 @@ its goal.
 
 ### Example Project brief
 
-Enable **Project brief, memory and models** in **Settings → Advanced →
-Feature previews**, then open **Brief** in Project settings. Put one line in
-**Goal** and the fuller instructions in **Instructions**. Save the brief for
-new Sessions in the Project.
+Open **Project settings → General → Instructions for agents**. Put one
+line in **Goal** and the fuller instructions in **Instructions**. Save
+the brief for new chats and Tasks in the Project. The Goal allows up to 200
+characters and Instructions allow up to 16,000 characters.
+
+If the Project still sends legacy rules from Knowledge, **Copy them here**
+adds them to the Instructions draft. **Dismiss** keeps the current Instructions
+and ends delivery from Knowledge. Use **Save** to apply either choice.
 
 **Goal**
 
@@ -95,7 +99,7 @@ in the panel that reported the error.
 | **Station connection unavailable** | Open the Station menu at the top right and connect to a Station with access to the Project. |
 | **Couldn't load project** | Select **Retry** on the Project page. |
 | **Project is taking longer than expected** | Select **Retry** to reload the Project. |
-| **Couldn't load Tasks** | Select **Retry Tasks** in the Project overview. |
+| **Couldn't load Tasks**, **Couldn't read agent runs**, **Couldn't refresh pull requests** | Select **Retry Tasks** in the Project overview. |
 | **Unable to verify Task project** | Select **Retry** to check the Project again. |
 | **Couldn't load task** | Select **Retry** in the Task workspace. |
 | **Task not found** | Open the Task from its Project's Tasks list to confirm it is still available to you. |
@@ -109,15 +113,17 @@ in the panel that reported the error.
 | --- | --- |
 | **Search unavailable**, **Channels unavailable**, **Room unavailable. Check your connection and Project access.**, **Couldn't load this thread**, **Couldn't load history** | Select **Retry** in the search, channel, room or history panel. |
 | **Couldn't load layouts**, **Couldn't load the Library**, **Couldn't open this file** | Select **Retry** in the affected panel. |
-| **Couldn't load project knowledge**, **Couldn't load project rules**, **Could not load stores**, **Could not load records** | Select **Retry** in the affected knowledge panel. |
+| **Couldn't load project knowledge**, **Couldn't load project rules**, **Couldn't load libraries**, **Could not load records** | Select **Retry** in the affected knowledge panel. |
 | **Couldn't load document categories** | Select **Retry categories**. |
 | **Couldn't load indexing status** | Select **Retry indexing status**. |
-| **Could not load documents** | Select **Retry** in Project knowledge. |
-| **Migration failed** | Check the reported error and the current knowledge store before retrying migration. |
-| **Knowledge action failed** | Check the reported directory or named files, then retry the index or upload action that failed. |
-| **Could not remove document** or **Could not remove documents** | Reopen Project knowledge and check which documents are still listed before confirming another removal. |
+| **Couldn't load this document** | Choose **Retry** in the open document. |
+| **Couldn't save project rules** | Your draft stays in the editor. Correct the problem and choose **Save Rules** again. |
+| **The rules document changed.** | Copy your draft before choosing **Discard draft**. Compare it with the current rules before editing again. |
+| **Couldn't save storage settings** | Check the folder and choose **Save storage** again. |
+| **Couldn't migrate knowledge** | Check the target library before retrying under **Migrate existing knowledge**. |
+| **Couldn't upload** | Check the named files and upload only the ones that failed. |
+| **The document list changed.** | Choose **Cancel** and check the current selection before removing documents. |
 | **Couldn't index the working directory** | Read the reason shown, correct it, then choose **Index Files** again. |
-| **Unable to load document content** | Close the knowledge document and reopen it from the Project. |
 | **Unable to check Task sharing** | Select **Retry** in Task sharing. |
 | **Tool access unavailable** | Select **Retry tool access**. |
 | **Project tools unavailable** | Select **Retry Project tools**. |
@@ -128,13 +134,14 @@ in the panel that reported the error.
 
 | Message | Next step |
 | --- | --- |
-| **Couldn't load tasks**, **Couldn’t read agent runs.**, **Couldn’t refresh pull requests** | Select **Retry** in the Project's Tasks list or board. |
+| **Couldn't load Tasks**, **Couldn't read agent runs**, **Couldn't refresh pull requests** | Select **Retry** in the Project's Tasks list or board. |
 | **Subtasks unavailable.**, **Work chats unavailable.**, **Couldn't load kept answers**, **Couldn’t read the Task memory**, **Couldn't load the pull request watch** | Select **Retry** in the Task panel that reported the error. |
 | **Task room document is unavailable.** | Reopen the Task on its owning Station to check Room access. |
 | **Chat selection unavailable.** | Select **Retry selection** to reload the recent chat choices. |
 | **Chat link unavailable. Select a chat and try again.** | Select a chat again before retrying the link. |
 | **Couldn't load Task outputs:** | Select **Retry outputs**. |
-| **Couldn't load some results.** | Select **Retry results** in **Ready to review**. |
+| **Couldn't load some activity** | Select **Retry** in **Activity**. |
+| **Couldn't load some results.** | Select **Retry** in **Ready to review**. |
 | **Couldn’t refresh Timeline.** | Select **Retry Timeline**. |
 | **Some Screens are unavailable.** | Select **Retry unavailable Screens**. |
 | **Couldn’t refresh Review.** | Select **Retry Review**. |
@@ -260,20 +267,19 @@ this does and does not cover.
 
 ### Library
 
-Turn on **Project Library** in Settings → Advanced → Feature previews.
-
 A Project's **Library**, on its **Files** tab, lists the files
 people add and the files its Tasks keep, newest first. Filter it by **Added by
 people**, **Kept by Tasks**, or one Task; **Preview** opens text and PNG files
 inline and offers **Download** for the rest.
 
-- **Add files** or **Add folder** uploads into the Project. A folder keeps its
+- **Add files** or **Add a folder** uploads into the Project. A folder keeps its
   layout; hidden files (such as `.git` or `.env`) and installed-package folders are
-  skipped, and each file can be up to 25 MB.
-- Every chat in the Project can read the Library, whatever its engine: agents
+  skipped. Each file can be up to 25 MB, with up to 2,000 uploads and 2 GiB
+  of uploaded data in each Project.
+- The operator’s chats in the Project can read the Library on every engine. Agents
   list it with `list_project_library` and read a file with
   `read_project_library_file`. A chat started before its Project was recorded
-  is refused; start a new chat in the Project.
+  is refused. Start a new chat in the Project. Files are provided as data.
 - A kept Task output stays where its Task keeps it. The Library shows it with a
   link to its Task, and as **Orphaned** once that Task is deleted. It is still
   listed and readable.

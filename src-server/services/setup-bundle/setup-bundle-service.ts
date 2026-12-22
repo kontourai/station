@@ -117,7 +117,7 @@ function planEntries(operations: Operation[], overwrite: boolean) {
   return (
     subject: Pick<
       SetupBundlePlanEntry,
-      'kind' | 'name' | 'project' | 'availableTools'
+      'kind' | 'name' | 'project' | 'availableTools' | 'brief'
     >,
     existing: boolean,
     reason: string | undefined,
@@ -133,10 +133,19 @@ function planEntries(operations: Operation[], overwrite: boolean) {
           : existing
             ? 'overwrite'
             : 'create';
+    const { brief, ...identity } = subject;
     operations.push({
       entry: {
-        ...subject,
+        ...identity,
         action,
+        ...(brief && (action === 'create' || action === 'overwrite')
+          ? {
+              brief: {
+                ...brief,
+                replaces: action === 'overwrite' && brief.replaces,
+              },
+            }
+          : {}),
         ...(action === 'conflict' ? { reason } : {}),
       },
       write:
@@ -486,11 +495,12 @@ export class SetupBundleService {
       starterBrief,
       agents: refs,
     } of declarations) {
+      const instructions = starterBrief?.trim() ? starterBrief : '';
       const update = {
         name,
         ...(description !== undefined ? { description } : {}),
         ...(goal !== undefined ? { goal } : {}),
-        ...(starterBrief !== undefined ? { instructions: starterBrief } : {}),
+        ...(starterBrief !== undefined ? { instructions } : {}),
         ...(refs !== undefined ? { agents: refs } : {}),
       };
       const listed = currentProjects.has(slug);
@@ -503,7 +513,24 @@ export class SetupBundleService {
           { knownAgents: agentOwnership },
         )[0]?.message;
       add(
-        { kind: 'project', name: slug },
+        {
+          kind: 'project',
+          name: slug,
+          brief: {
+            name,
+            ...(goal !== undefined ? { goal: goal.trim() } : {}),
+            ...(starterBrief !== undefined ? { instructions } : {}),
+            replaces:
+              !!existing &&
+              ((!!existing.name && existing.name !== name) ||
+                (!!existing.goal &&
+                  goal !== undefined &&
+                  existing.goal !== goal.trim()) ||
+                (!!existing.instructions &&
+                  starterBrief !== undefined &&
+                  existing.instructions !== instructions)),
+          },
+        },
         listed,
         reason,
         () =>

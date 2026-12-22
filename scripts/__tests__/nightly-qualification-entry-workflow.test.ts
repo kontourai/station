@@ -109,6 +109,7 @@ describe('independent scheduled delivery and full qualification', () => {
     expect(Object.keys(qualification.jobs)).toEqual([
       'qualification',
       'delivery-validation',
+      'selection-accuracy',
     ]);
     expect(qualification.jobs['delivery-validation'].needs).toEqual([
       'qualification',

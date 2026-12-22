@@ -1,4 +1,5 @@
 /** Actual authored coding example through portable installation, Project hosts and a native model HTTP fixture. */
+
 import { execFileSync } from 'node:child_process';
 import {
   copyFileSync,
@@ -18,14 +19,14 @@ import {
   authenticatedE2EFetch,
   createAuthenticatedE2ERequest,
 } from './helpers/authenticated-request';
-import { codingViewItem, selectCodingPane } from './helpers/coding-stack';
 import { resolveE2EApiBase } from './helpers/e2e-target';
-import { test } from './helpers/fixture-audit';
 import { installPluginWithConsent } from './helpers/install-plugin';
 import {
   closeFixtureServer,
   startOllamaFixture,
 } from './helpers/ollama-fixture';
+import { openProjectPane } from './helpers/project-pane';
+import { openStackPicker, stackSlug, test } from './helpers/stack-layout';
 
 const api = resolveE2EApiBase();
 const plugin = 'coding-starter';
@@ -55,6 +56,7 @@ async function json(path: string, method = 'GET', body?: unknown) {
 
 test('coding example preserves both Panes and its authored native Agent in a real worktree action', async ({
   page,
+  stackLayoutId,
 }, testInfo) => {
   test.setTimeout(180_000);
   const root = mkdtempSync(join(tmpdir(), 'station-coding-example-'));
@@ -143,7 +145,7 @@ test('coding example preserves both Panes and its authored native Agent in a rea
     });
     created = true;
     await json(`/api/projects/${slug}/layouts/apply`, 'POST', {
-      layoutId: 'builtin:coding',
+      layoutId: stackLayoutId,
     });
     const catalog = (await json(`/api/projects/${slug}/panes`)).data;
     const descriptors = catalog.descriptors.filter(
@@ -168,16 +170,7 @@ test('coding example preserves both Panes and its authored native Agent in a rea
     );
     mkdirSync(evidenceRoot, { recursive: true });
     for (const name of ['Coding Workspace', 'Coding Diff Review']) {
-      await page.goto(`/projects/${slug}`);
-      await page
-        .getByRole('button', { name: '+ Add pane', exact: true })
-        .click();
-      await page
-        .getByRole('dialog', { name: 'Add workspace pane' })
-        .getByRole('listitem')
-        .filter({ has: page.getByText(name, { exact: true }) })
-        .getByRole('button', { name: `Open ${name}`, exact: true })
-        .click();
+      await openProjectPane(page, slug, name);
       const descriptor = descriptors.find((entry: any) => entry.name === name);
       const occurrence = catalog.instances.find(
         (entry: any) => entry.descriptorId === descriptor.id,
@@ -235,26 +228,28 @@ test('coding example preserves both Panes and its authored native Agent in a rea
         await expect(
           page.getByRole('region', { name: 'Chat dock', exact: true }),
         ).toBeVisible();
-        // #5592: an open dock with no chat shows its New chat draft.
+        // The phone dock opens on Chats. Starting a draft sends nothing.
+        await page
+          .getByRole('region', { name: 'Chats', exact: true })
+          .getByRole('button', { name: 'New chat', exact: true })
+          .click();
         await expect(
           page.getByRole('region', { name: 'New chat', exact: true }),
         ).toBeVisible();
-        expect(requests).toHaveLength(beforeDock);
-        await page
-          .getByRole('button', { name: 'Collapse chat', exact: true })
+        const header = page.getByTestId('chat-dock-mobile-header');
+        await header.getByRole('button', { name: 'Restore chat size' }).click();
+        await header
+          .getByRole('button', { name: 'Chats', exact: true })
           .click();
+        await header.getByRole('button', { name: 'Collapse chat' }).click();
+        await expect(openDock).toBeVisible();
+        expect(requests).toHaveLength(beforeDock);
       }
     }
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto(`/projects/${slug}/layouts/coding`);
-    await selectCodingPane(page, 'Files');
-    // The pane catalog is the rail's last item (#928 coding stack).
-    await codingViewItem(page, 'Add pane').click();
-    await page
-      .getByRole('dialog', { name: 'Add workspace pane' })
-      .getByRole('listitem')
-      .filter({ has: page.getByText('Coding Diff Review', { exact: true }) })
-      .getByRole('button', { name: 'Open Coding Diff Review', exact: true })
+    const picker = await openStackPicker(page, slug);
+    await picker
+      .getByRole('button', { name: 'Coding Diff Review Add', exact: true })
       .click();
     const diffDescriptor = descriptors.find(
       (entry: any) => entry.name === 'Coding Diff Review',
@@ -264,7 +259,7 @@ test('coding example preserves both Panes and its authored native Agent in a rea
     );
     await expect(page).toHaveURL(
       (url) =>
-        url.pathname === `/projects/${slug}/layouts/coding` &&
+        url.pathname === `/projects/${slug}/layouts/${stackSlug}` &&
         url.searchParams.get('pane') === diffOccurrence.instanceId,
     );
     await expect(

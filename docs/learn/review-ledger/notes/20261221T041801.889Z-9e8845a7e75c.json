@@ -1,0 +1,7 @@
+{
+  "revision": "78d81eca08ef56b3296f7170c6693aec0b3b2c12",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Verified the exact Main Health name comparison now includes the engine compatibility workflow. Existing targets, permissions, schedule safeguards and qualification evidence assertions remain intact.","inputs":["scripts/__tests__/ci-workflow-contract.test.ts"]}
+  ]
+}

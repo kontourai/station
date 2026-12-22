@@ -1,6 +1,5 @@
 /** @vitest-environment jsdom */
 
-import type { ProjectSharedTaskSummary } from '@kontourai/station-contracts/project-shared-task';
 import { _setApiBase } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
@@ -141,8 +140,6 @@ test('every channel rides one connection; a working Agent and a mention of the r
         requestScope={{ apiBase: API, authorityKey: 'one' }}
         variant="sidebar"
         onOpenChannel={() => {}}
-        onOpenTask={() => {}}
-        onMoreTasks={() => {}}
         onNewChannel={() => {}}
       />
     </QueryClientProvider>,
@@ -204,8 +201,6 @@ test('a message that lands while the stream is connecting still marks its row', 
         requestScope={{ apiBase: API, authorityKey: 'one' }}
         variant="sidebar"
         onOpenChannel={() => {}}
-        onOpenTask={() => {}}
-        onMoreTasks={() => {}}
         onNewChannel={() => {}}
       />
     </QueryClientProvider>,
@@ -225,28 +220,8 @@ test('a message that lands while the stream is connecting still marks its row', 
   });
 });
 
-test('a member lists only shared Tasks whose room the member can read', async () => {
+test('the member conversation list keeps channels and makes no Task reads', async () => {
   _setApiBase('https://operator-inventory.example');
-  const sharedAt = '2026-11-15T12:00:00Z';
-  const publications: ProjectSharedTaskSummary[] = [
-    [readableTask, 'Shared work room', '11111111-1111-4111-8111-111111111112'],
-    [
-      refusedTask,
-      'Unavailable work room',
-      '11111111-1111-4111-8111-111111111113',
-    ],
-  ].map(([id, title, shareId]) => ({
-    version: 'station.shared-project-task/v1',
-    project: {
-      stationId: 'station',
-      localProjectId: 'project-team',
-      localProjectSlug: 'team',
-      portableProjectId: 'portable-team',
-    },
-    task: { id, title, status: 'todo', createdAt: sharedAt },
-    sharedAt,
-    shareId,
-  }));
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -255,28 +230,14 @@ test('a member lists only shared Tasks whose room the member can read', async ()
       <ProjectConversationList
         project={{ slug: 'team', id: 'project-team', name: 'Team' }}
         requestScope={{ apiBase: API, authorityKey: 'one' }}
-        member={{
-          tasks: {
-            data: publications,
-            isPending: false,
-            isError: false,
-            refetch: vi.fn(),
-          },
-          isCurrent: () => true,
-        }}
+        member={{ isCurrent: () => true }}
         variant="page"
         onOpenChannel={() => {}}
-        onOpenTask={() => {}}
-        onMoreTasks={() => {}}
       />
     </QueryClientProvider>,
   );
-  await screen.findByRole('button', {
-    name: 'Shared work room, Task room, 2 unread',
-  });
-  expect(
-    screen.queryByRole('button', { name: /Unavailable work room/ }),
-  ).toBeNull();
-  expect(memberSummaryTargets).toEqual([readableTask, refusedTask]);
+  await screen.findByRole('button', { name: 'general, 2 unread' });
+  expect(screen.queryByRole('button', { name: /work room/ })).toBeNull();
+  expect(memberSummaryTargets).toEqual([]);
   expect(ownerInventoryReads).toEqual([]);
 });

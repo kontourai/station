@@ -1,17 +1,20 @@
 import {
-  deleteKnowledgeDoc,
-  fetchKnowledgeDocs,
+  StationHttpError,
   updateKnowledgeNamespace,
   uploadKnowledge,
   useGlobalKnowledgeStatusQuery,
   useKnowledgeBulkDeleteMutation,
   useKnowledgeDeleteMutation,
   useKnowledgeDocContentQuery,
+  useKnowledgeSaveMutation,
   useKnowledgeScanMutation,
-  useKnowledgeSearchQuery,
+  useKnowledgeUpdateMutation,
+  useMigratePreIndexKnowledgeMutation,
 } from '@kontourai/station-sdk';
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import { ActionRow } from '../../components/ActionRow';
+import { Button } from '../../components/Button';
 import {
   AttachmentGlyph,
   CheckGlyph,
@@ -24,13 +27,17 @@ import {
   describeWriteFailure,
   ErrorState,
 } from '../../components/state';
+import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { plural } from '../../utils/plural';
 import {
   type KnowledgeScanResult,
   knowledgeScanResultText,
 } from '../project-settings/utils';
 import { ProjectKnowledgeDocGroup } from './ProjectKnowledgeDocGroup';
-import { ProjectKnowledgeNamespaceConfig } from './ProjectKnowledgeNamespaceConfig';
+import {
+  ProjectKnowledgeNamespaceConfig,
+  type StorageSettings,
+} from './ProjectKnowledgeNamespaceConfig';
 import { ProjectKnowledgeRulesEditor } from './ProjectKnowledgeRulesEditor';
 import { ProjectKnowledgeScanModal } from './ProjectKnowledgeScanModal';
 import { ProjectKnowledgeStores } from './ProjectKnowledgeStores';
@@ -38,12 +45,10 @@ import { ProjectKnowledgeViewerModal } from './ProjectKnowledgeViewerModal';
 import type {
   DocMeta,
   KnowledgeNamespace,
-  KnowledgeSearchResult,
   KnowledgeStatusSummary,
 } from './types';
 import {
   buildKnowledgeScanOptions,
-  buildRulesContent,
   splitKnowledgeDocs,
   timeAgo,
 } from './utils';
@@ -71,10 +76,11 @@ export function ProjectKnowledgeSection({
 }) {
   const qc = useQueryClient();
   const [selectedNs, setSelectedNs] = useState<string | null>(null);
-  const [rulesContent, setRulesContent] = useState('');
-  const [savingRules, setSavingRules] = useState(false);
-  const [rulesSaveFailure, setRulesSaveFailure] = useState<unknown>(null);
-  const [rulesLoaded, setRulesLoaded] = useState(false);
+  const [draft, setDraft] = useState<{
+    id: string | null;
+    original: string;
+    content: string;
+  } | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadFailures, setUploadFailures] = useState<
@@ -90,68 +96,104 @@ export function ProjectKnowledgeSection({
   const [selectedDocs, setSelectedDocs] = useState<Set<string>>(new Set());
   const [dirOpen, setDirOpen] = useState(true);
   const [uploadOpen, setUploadOpen] = useState(true);
-  const [storageDirDraft, setStorageDirDraft] = useState('');
-  const [viewingDoc, setViewingDoc] = useState<DocMeta | null>(null);
-  const [pendingRemoval, setPendingRemoval] = useState<
-    | { kind: 'document'; id: string }
-    | { kind: 'selected'; ids: string[] }
-    | null
-  >(null);
-
-  const {
-    data: rulesSearchData,
-    isLoading: rulesLoading,
-    isError: rulesError,
-    error: rulesFailure,
-    refetch: refetchRules,
-  } = useKnowledgeSearchQuery(slug, '*', 'rules', {
-    enabled: selectedNs === 'rules' && !rulesLoaded,
+  const [storageDraft, setStorageDraft] = useState<StorageSettings | null>(
+    null,
+  );
+  const storage = useMutation({
+    mutationFn: ({ id, settings }: { id: string; settings: StorageSettings }) =>
+      updateKnowledgeNamespace(slug, id, settings),
+    onSuccess: async () => {
+      await Promise.all(
+        ['namespaces', 'docs', 'status'].map((view) =>
+          qc.invalidateQueries({ queryKey: ['knowledge', view, slug] }),
+        ),
+      );
+      setStorageDraft(null);
+      setSelectedDocs(new Set());
+    },
   });
-  const { data: viewingContent, isLoading: contentLoading } =
-    useKnowledgeDocContentQuery(slug, viewingDoc?.id ?? null);
+  const [viewingDoc, setViewingDoc] = useState<DocMeta | null>(null);
+  const [pendingRemoval, setPendingRemoval] = useState<DocMeta[]>([]);
+
+  const rulesId =
+    docs.find(
+      (doc) => doc.namespace === 'rules' && doc.filename === 'project-rules.md',
+    )?.id ?? null;
+  const rules = useKnowledgeDocContentQuery(
+    slug,
+    selectedNs === 'rules' && !docsError ? rulesId : null,
+    'rules',
+    { staleTime: 0, retry: false },
+  );
+  const createRules = useKnowledgeSaveMutation(slug, 'rules');
+  const updateRules = useKnowledgeUpdateMutation(slug, 'rules');
+  const savingRules = createRules.isPending || updateRules.isPending;
+  const original = rulesId ? rules.data : '';
+  const rulesChanged =
+    draft !== null && (draft.id !== rulesId || draft.original !== original);
+  const { guard, DiscardModal } = useUnsavedGuard(
+    draft !== null || storageDraft !== null,
+    () => {
+      setStorageDraft(null);
+      setDraft(null);
+      return true;
+    },
+  );
+  const viewing = useKnowledgeDocContentQuery(
+    slug,
+    viewingDoc?.id ?? null,
+    viewingDoc?.namespace,
+    { staleTime: 0, retry: false },
+  );
   const deleteMutation = useKnowledgeDeleteMutation(slug);
   const bulkDeleteMutation = useKnowledgeBulkDeleteMutation(slug);
   const scanMutation = useKnowledgeScanMutation(slug);
+  const migrate = useMigratePreIndexKnowledgeMutation();
   const searchStatus = useGlobalKnowledgeStatusQuery();
 
-  useEffect(() => {
-    if (selectedNs !== 'rules' || rulesLoaded || !rulesSearchData) return;
-    const nextRulesContent = buildRulesContent(
-      rulesSearchData as KnowledgeSearchResult[],
-    );
-    if (nextRulesContent) {
-      setRulesContent(nextRulesContent);
-    }
-    setRulesLoaded(true);
-  }, [rulesLoaded, rulesSearchData, selectedNs]);
-
-  useEffect(() => {
-    if (!selectedNs) return;
-    const namespace = namespaces.find((entry) => entry.id === selectedNs);
-    setStorageDirDraft((namespace as any)?.storageDir ?? '');
-  }, [namespaces, selectedNs]);
-
-  const { dirDocs, uploadDocs } = splitKnowledgeDocs(docs, selectedNs);
+  const { filteredDocs, dirDocs, uploadDocs } = splitKnowledgeDocs(
+    docsError ? [] : docs,
+    selectedNs,
+  );
+  const selection = filteredDocs.filter((doc) => selectedDocs.has(doc.id));
   const selectedNamespace =
     selectedNs === null
       ? null
       : namespaces.find((entry) => entry.id === selectedNs) || null;
 
-  async function handleSaveRules() {
-    if (!rulesContent.trim()) return;
-    setSavingRules(true);
-    setRulesSaveFailure(null);
-    try {
-      const rulesDocs = await fetchKnowledgeDocs(slug, 'rules');
-      for (const doc of rulesDocs) {
-        await deleteKnowledgeDoc(slug, doc.id, 'rules');
-      }
-      await uploadKnowledge(slug, 'project-rules.md', rulesContent, 'rules');
-      qc.invalidateQueries({ queryKey: ['knowledge', 'docs', slug] });
-    } catch (error) {
-      setRulesSaveFailure(error);
-    } finally {
-      setSavingRules(false);
+  const stored = {
+    storageDir: selectedNamespace?.storageDir ?? '',
+    writeFiles: selectedNamespace?.writeFiles !== false,
+  };
+
+  function selectNamespace(id: string | null) {
+    if (id === selectedNs || savingRules || storage.isPending) return;
+    guard(() => {
+      setSelectedDocs(new Set());
+      setSelectedNs(id);
+      storage.reset();
+      createRules.reset();
+      updateRules.reset();
+    });
+  }
+
+  function handleSaveRules() {
+    if (
+      !draft?.content.trim() ||
+      rulesChanged ||
+      savingRules ||
+      rules.isError ||
+      docsError
+    )
+      return;
+    const saved = { onSuccess: () => setDraft(null) };
+    if (draft.id) {
+      updateRules.mutate({ docId: draft.id, content: draft.content }, saved);
+    } else {
+      createRules.mutate(
+        { filename: 'project-rules.md', content: draft.content },
+        saved,
+      );
     }
   }
 
@@ -162,12 +204,18 @@ export function ProjectKnowledgeSection({
     for (const file of Array.from(files)) {
       try {
         const content = await file.text();
-        await uploadKnowledge(slug, file.name, content);
+        await uploadKnowledge(
+          slug,
+          file.name,
+          content,
+          selectedNs ?? undefined,
+        );
       } catch (error) {
         failures.push({ filename: file.name, error });
       }
     }
     qc.invalidateQueries({ queryKey: ['knowledge', 'docs', slug] });
+    qc.invalidateQueries({ queryKey: ['knowledge', 'status', slug] });
     if (failures.length > 0) {
       qc.invalidateQueries({ queryKey: ['knowledge', 'namespaces', slug] });
     }
@@ -178,7 +226,11 @@ export function ProjectKnowledgeSection({
   function handleDrop(event: React.DragEvent) {
     event.preventDefault();
     setDragOver(false);
-    if (event.dataTransfer.files.length > 0) {
+    if (
+      !uploading &&
+      !storage.isPending &&
+      event.dataTransfer.files.length > 0
+    ) {
       uploadFiles(event.dataTransfer.files);
     }
   }
@@ -193,22 +245,47 @@ export function ProjectKnowledgeSection({
     });
   }
 
-  // The dialog stays open, pending, until the request settles.
+  const removing = deleteMutation.isPending || bulkDeleteMutation.isPending;
+  const removalError = deleteMutation.error ?? bulkDeleteMutation.error;
+  const visibleFiles = new Map(
+    filteredDocs.map((doc) => [doc.id, doc.filename]),
+  );
+  const removalChanged = pendingRemoval.some(
+    (doc) => visibleFiles.get(doc.id) !== doc.filename,
+  );
+
+  function closeRemoval() {
+    setPendingRemoval([]);
+    deleteMutation.reset();
+    bulkDeleteMutation.reset();
+  }
+
   function confirmRemoval() {
-    const removal = pendingRemoval;
-    if (!removal) return;
-    const close = () => setPendingRemoval(null);
-    if (removal.kind === 'document') {
-      deleteMutation.mutate(removal.id, { onSettled: close });
-    } else {
-      bulkDeleteMutation.mutate(removal.ids, { onSettled: close });
-    }
+    if (
+      !pendingRemoval.length ||
+      removing ||
+      removalChanged ||
+      savingRules ||
+      storage.isPending
+    )
+      return;
+    const ids = pendingRemoval.map((doc) => doc.id);
+    const onSuccess = () => {
+      setSelectedDocs((current) => {
+        const next = new Set(current);
+        for (const id of ids) next.delete(id);
+        return next;
+      });
+      closeRemoval();
+    };
+    if (ids.length === 1) deleteMutation.mutate(ids[0], { onSuccess });
+    else bulkDeleteMutation.mutate(ids, { onSuccess });
   }
 
   const removalSubject =
-    pendingRemoval?.kind === 'document'
-      ? `"${docs.find((doc) => doc.id === pendingRemoval.id)?.filename ?? 'this document'}"`
-      : plural(pendingRemoval?.ids.length ?? 0, 'document');
+    pendingRemoval.length === 1
+      ? `"${pendingRemoval[0].filename}"`
+      : plural(pendingRemoval.length, 'document');
 
   function toggleDoc(id: string) {
     setSelectedDocs((current) => {
@@ -236,23 +313,15 @@ export function ProjectKnowledgeSection({
     <div className="project-page__knowledge">
       <div className="project-page__knowledge-header">
         <div className="project-page__knowledge-title-row">
-          <span className="project-page__section-label">
-            Knowledge & Documents
-          </span>
           <div className="project-page__knowledge-actions">
-            {selectedDocs.size > 0 && (
+            {selection.length > 0 && (
               <button
                 type="button"
                 className="project-page__add-btn project-page__add-btn--danger"
-                onClick={() =>
-                  setPendingRemoval({
-                    kind: 'selected',
-                    ids: [...selectedDocs],
-                  })
-                }
-                disabled={bulkDeleteMutation.isPending}
+                onClick={() => setPendingRemoval(selection)}
+                disabled={removing || savingRules || storage.isPending}
               >
-                {`Remove ${selectedDocs.size}`}
+                {`Remove ${selection.length}`}
               </button>
             )}
             {projectWorkingDirectory && (
@@ -265,15 +334,15 @@ export function ProjectKnowledgeSection({
                 }}
                 disabled={scanMutation.isPending}
               >
-                {scanMutation.isPending ? '⟳ Scanning…' : '⟳ Index directory'}
+                {scanMutation.isPending ? '⟳ Scanning…' : 'Index directory'}
               </button>
             )}
           </div>
         </div>
         {knowledgeStatus && knowledgeStatus.totalChunks > 0 && (
           <div className="project-page__knowledge-stats">
-            {knowledgeStatus.documentCount} documents ·{' '}
-            {knowledgeStatus.totalChunks} chunks
+            {plural(knowledgeStatus.documentCount, 'document')} ·{' '}
+            {plural(knowledgeStatus.totalChunks, 'chunk')}
             {knowledgeStatus.lastIndexed &&
               ` · updated ${timeAgo(knowledgeStatus.lastIndexed)}`}
           </div>
@@ -281,6 +350,50 @@ export function ProjectKnowledgeSection({
       </div>
 
       <ProjectKnowledgeStores slug={slug} projectId={projectId} />
+      {!docsError && docs.length > 0 && (
+        <details className="editor-disclosure editor-field">
+          <summary>Migrate existing knowledge</summary>
+          <div className="content-stack">
+            <p>
+              Copy documents to a Project library and build its index. Originals
+              stay in place.
+            </p>
+            <ActionRow
+              className="project-page__knowledge-actions"
+              overflowLabel="Migration actions"
+              primary={
+                <Button
+                  variant="primary"
+                  pending={migrate.isPending}
+                  onClick={() => migrate.mutate({ projectSlug: slug })}
+                >
+                  Copy and index
+                </Button>
+              }
+            />
+            {migrate.isError && (
+              <ErrorState
+                variant="compact"
+                title="Couldn't migrate knowledge"
+                description={
+                  migrate.error instanceof StationHttpError &&
+                  migrate.error.code === 'no_embedding_provider'
+                    ? 'Enable an embedding model in Customize → Providers, then try again.'
+                    : 'Check the destination library before trying again.'
+                }
+              />
+            )}
+            {migrate.data && (
+              <p role="status">
+                Migrated {plural(migrate.data.documentsMigrated, 'document')}.
+                {migrate.data.namespaceResults.some(
+                  ({ status }) => status === 'error',
+                ) && ' Some document categories could not be migrated.'}
+              </p>
+            )}
+          </div>
+        </details>
+      )}
 
       {docsError && (
         <ErrorState
@@ -302,7 +415,9 @@ export function ProjectKnowledgeSection({
           <button
             type="button"
             className={`project-page__ns-tab${selectedNs === null ? ' project-page__ns-tab--active' : ''}`}
-            onClick={() => setSelectedNs(null)}
+            aria-pressed={selectedNs === null}
+            disabled={savingRules || storage.isPending || uploading}
+            onClick={() => selectNamespace(null)}
           >
             All
           </button>
@@ -311,7 +426,9 @@ export function ProjectKnowledgeSection({
               type="button"
               key={namespace.id}
               className={`project-page__ns-tab${selectedNs === namespace.id ? ' project-page__ns-tab--active' : ''}`}
-              onClick={() => setSelectedNs(namespace.id)}
+              aria-pressed={selectedNs === namespace.id}
+              disabled={savingRules || storage.isPending || uploading}
+              onClick={() => selectNamespace(namespace.id)}
             >
               {namespace.label}
             </button>
@@ -319,66 +436,58 @@ export function ProjectKnowledgeSection({
         </div>
       )}
 
-      {selectedNs === 'rules' && (
+      <DiscardModal />
+      {selectedNs === 'rules' && !docsError && (
         <ProjectKnowledgeRulesEditor
-          rulesLoaded={rulesLoaded}
-          rulesLoading={rulesLoading}
-          rulesError={rulesError}
-          rulesFailure={rulesFailure}
-          onRetryRules={() => void refetchRules()}
-          rulesContent={rulesContent}
+          rulesLoaded={
+            (!rulesId || rules.isFetchedAfterMount) &&
+            original !== undefined &&
+            !rules.isError
+          }
+          rulesLoading={rules.isLoading}
+          rulesError={rules.isError}
+          rulesFailure={rules.error}
+          onRetryRules={() => void rules.refetch()}
+          rulesContent={draft?.content ?? original ?? ''}
           savingRules={savingRules}
-          rulesSaveFailure={rulesSaveFailure}
-          onRulesChange={setRulesContent}
+          dirty={draft !== null}
+          changed={rulesChanged}
+          onDiscard={() =>
+            guard(() => {
+              createRules.reset();
+              updateRules.reset();
+            })
+          }
+          rulesSaveFailure={createRules.error ?? updateRules.error}
+          onRulesChange={(content) => {
+            const base = draft ?? { id: rulesId, original: original ?? '' };
+            setDraft(content === base.original ? null : { ...base, content });
+          }}
           onSaveRules={handleSaveRules}
         />
       )}
 
-      {selectedNs && selectedNamespace && (
+      {selectedNamespace && !selectedNamespace.builtIn && (
         <ProjectKnowledgeNamespaceConfig
-          namespace={
-            selectedNamespace as KnowledgeNamespace & {
-              storageDir?: string;
-              writeFiles?: boolean;
-              enhance?: { auto?: boolean };
-            }
+          key={selectedNamespace.id}
+          settings={storageDraft ?? stored}
+          dirty={storageDraft !== null}
+          pending={storage.isPending}
+          error={storage.error}
+          onChange={(next) =>
+            setStorageDraft(
+              next.storageDir === stored.storageDir &&
+                next.writeFiles === stored.writeFiles
+                ? null
+                : next,
+            )
           }
-          storageDirDraft={storageDirDraft}
-          onStorageDirChange={setStorageDirDraft}
-          onStorageDirBlur={() => {
-            const value = storageDirDraft.trim();
-            const currentValue = (
-              selectedNamespace as KnowledgeNamespace & { storageDir?: string }
-            ).storageDir;
-            if (value !== (currentValue ?? '')) {
-              updateKnowledgeNamespace(slug, selectedNs, {
-                storageDir: value || undefined,
-              }).then(() =>
-                qc.invalidateQueries({
-                  queryKey: ['knowledge', 'namespaces', slug],
-                }),
-              );
-            }
-          }}
-          onWriteFilesChange={(checked) => {
-            updateKnowledgeNamespace(slug, selectedNs, {
-              writeFiles: checked,
-            }).then(() =>
-              qc.invalidateQueries({
-                queryKey: ['knowledge', 'namespaces', slug],
-              }),
-            );
-          }}
-          onAutoEnhanceChange={(checked) => {
-            updateKnowledgeNamespace(slug, selectedNs, {
-              enhance: checked
-                ? { agent: 'sales-sa:sales-sa', auto: true }
-                : undefined,
-            }).then(() =>
-              qc.invalidateQueries({
-                queryKey: ['knowledge', 'namespaces', slug],
-              }),
-            );
+          onSave={() => {
+            if (storageDraft)
+              storage.mutate({
+                id: selectedNamespace.id,
+                settings: storageDraft,
+              });
           }}
         />
       )}
@@ -404,14 +513,14 @@ export function ProjectKnowledgeSection({
             </div>
           }
           onToggleDoc={toggleDoc}
-          onDeleteDoc={(id) => setPendingRemoval({ kind: 'document', id })}
+          onDeleteDoc={(doc) => setPendingRemoval([doc])}
           onViewDoc={setViewingDoc}
           selectedDocs={selectedDocs}
         />
       )}
 
       <ProjectKnowledgeDocGroup
-        title="Uploaded Documents"
+        title="Documents"
         icon={<AttachmentGlyph />}
         docs={uploadDocs}
         open={uploadOpen}
@@ -422,7 +531,7 @@ export function ProjectKnowledgeSection({
         onToggleOpen={() => setUploadOpen((open) => !open)}
         onToggleAll={() => toggleAllInGroup(uploadDocs)}
         onToggleDoc={toggleDoc}
-        onDeleteDoc={(id) => setPendingRemoval({ kind: 'document', id })}
+        onDeleteDoc={(doc) => setPendingRemoval([doc])}
         onViewDoc={setViewingDoc}
         selectedDocs={selectedDocs}
       >
@@ -447,6 +556,7 @@ export function ProjectKnowledgeSection({
             }}
             onDragLeave={() => setDragOver(false)}
             onDrop={handleDrop}
+            disabled={uploading || storage.isPending}
             onClick={() => fileInputRef.current?.click()}
           >
             <span className="project-page__dropzone-icon">
@@ -457,10 +567,12 @@ export function ProjectKnowledgeSection({
                 ? 'Uploading…'
                 : dragOver
                   ? 'Drop files here'
-                  : 'Drop files here or click to browse'}
+                  : selectedNamespace
+                    ? `Add documents to ${selectedNamespace.label}`
+                    : 'Add documents'}
             </span>
             <span className="project-page__dropzone-hint">
-              .md .txt .json .ts .py .yaml and more
+              {' · .md .txt .json .ts .py .yaml and more'}
             </span>
           </button>
           {uploadFailures.length > 0 && (
@@ -481,26 +593,33 @@ export function ProjectKnowledgeSection({
       {viewingDoc && (
         <ProjectKnowledgeViewerModal
           doc={viewingDoc}
-          content={viewingContent}
-          loading={contentLoading}
+          content={viewing.data}
+          loading={!viewing.isFetchedAfterMount || viewing.isFetching}
+          failure={viewing.error}
+          onRetry={() => void viewing.refetch()}
           onClose={() => setViewingDoc(null)}
         />
       )}
 
-      {/* Removing an indexed document is destructive and was a bare click. */}
       <ConfirmModal
-        isOpen={pendingRemoval !== null}
+        isOpen={pendingRemoval.length > 0}
         variant="danger"
         title={
-          pendingRemoval?.kind === 'selected' && pendingRemoval.ids.length !== 1
-            ? 'Remove documents'
-            : 'Remove document'
+          pendingRemoval.length > 1 ? 'Remove documents' : 'Remove document'
         }
         message={`Remove ${removalSubject} from this project's knowledge? Indexed chunks are deleted too.`}
         confirmLabel="Remove"
-        pending={deleteMutation.isPending || bulkDeleteMutation.isPending}
+        pending={removing}
+        confirmDisabled={removalChanged || savingRules || storage.isPending}
+        error={
+          removalChanged
+            ? 'The document list changed. Cancel and review your selection.'
+            : removalError
+              ? describeWriteFailure(removalError, 'remove these documents')
+              : null
+        }
         onConfirm={confirmRemoval}
-        onCancel={() => setPendingRemoval(null)}
+        onCancel={closeRemoval}
       />
 
       {showScanDialog && (

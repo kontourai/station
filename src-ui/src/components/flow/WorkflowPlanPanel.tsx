@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { ReactNode } from 'react';
 import { Fragment, useEffect, useId, useMemo, useState } from 'react';
 import { copyToClipboard } from '../../lib/clipboard';
@@ -489,7 +490,7 @@ function WorkflowPlanPanelView({
               }
               title={
                 copyState === 'failed'
-                  ? 'This browser refused clipboard access — use Save to write the plan to a file instead.'
+                  ? `${currentDeviceNoun().sentenceStart} refused clipboard access — use Save to write the plan to a file instead.`
                   : undefined
               }
               onClick={() => {

@@ -13,7 +13,6 @@ import { Button } from '../Button';
 import { Empty } from '../state';
 import './PullRequestGuide.css';
 
-/** Read-only first slice; review actions remain in the Review tab. */
 export function PullRequestGuide({
   target,
   headSha,
@@ -236,9 +235,6 @@ function GuideStops({ result }: { result: PullRequestReviewGuideResult }) {
               ))}
             </ul>
           </>
-        )}
-        {index === guide.stops.length - 1 && (
-          <p>Continue in the Review tab to comment or approve this revision.</p>
         )}
       </article>
     </>

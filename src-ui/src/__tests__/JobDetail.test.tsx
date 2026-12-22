@@ -104,10 +104,14 @@ describe('JobDetail run-history status column', () => {
       makeRun('cancelled', 'r6'),
       makeRun('completed', 'r7'),
       makeRun('request_unavailable', 'r8'),
+      makeRun('outcome_unknown', 'r9'),
     ];
     renderWithRuns(runs);
 
     expect(statusCell('Request unavailable').className).toContain(
+      'schedule__log-status--attention',
+    );
+    expect(statusCell('Outcome unknown').className).toContain(
       'schedule__log-status--attention',
     );
     const failCells = document.querySelectorAll('.schedule__log-status--fail');

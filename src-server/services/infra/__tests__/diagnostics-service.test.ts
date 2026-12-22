@@ -176,6 +176,7 @@ describe('DiagnosticsService', () => {
         attention: {
           reads: 1,
           threadScopedReads: 0,
+          joinedReads: 0,
           totalMs: 12.3,
           maxTotalMs: 12.3,
           buildMs: 10,
@@ -354,6 +355,32 @@ describe('DiagnosticsService', () => {
 });
 
 describe('bundled server log', () => {
+  test.each([0, 512 * 1024])(
+    'does not share a password whose key falls outside the log tail (%i prefix bytes)',
+    async (prefixBytes) => {
+      const dir = makeTempDir('station-diagnostics-');
+      const logPath = join(dir, 'server.log');
+      const secret = 'private-fixture-value';
+      const recent = '\nservice restarted\n';
+      const padding = 'x'.repeat(256 * 1024 - secret.length - recent.length);
+      writeFileSync(
+        logPath,
+        `password=${'a'.repeat(prefixBytes)}${secret}${recent}${padding}`,
+      );
+      const service = new DiagnosticsService(dir, {
+        collectDoctor: async () => doctorReport('ok'),
+        logPath,
+      });
+
+      const bundle = await service.generateBundle();
+      expect(JSON.stringify(bundle).includes(secret)).toBe(false);
+      expect(bundle.logs).toContain('service restarted');
+      expect(Buffer.byteLength(bundle.logs ?? '')).toBeLessThanOrEqual(
+        256 * 1024,
+      );
+    },
+  );
+
   test('carries at most the last 256 KiB of the configured log', async () => {
     const dir = makeTempDir('station-diagnostics-');
     const logPath = join(dir, 'server.log');

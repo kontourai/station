@@ -1,0 +1,15 @@
+{
+  "revision": "437de39771949e64df0722205ea7a50ff7472b9e",
+
+  "notes": [
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Compared the Knowledge guide with the decision and its active references. Retrying one private review decision reuses the existing Survey key while that panel is open. This neither redefines the canonical store nor changes the derived index.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","docs/guides/knowledge.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Compared capture request identity, revision checks and rejected saves. An HTTP 404 or 409 still refreshes available destinations, preserves typed text and leaves the original write pinned. No change to the stated external-edit limitation.","inputs":["docs/architecture/abstraction-review.md","examples/meeting-notes/src/CaptureModal.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Traced owner selection, review submission, Survey decision identity and the response guard. The mounted owner keeps the key only for the same unconfirmed action and value on one item. A change of owner remounts the panel. Meeting Notes still checks the response status and retains the draft when registration changes.","inputs":["docs/guides/knowledge.md","examples/meeting-notes/src/CaptureModal.tsx","src-ui/src/views/settings/MemoryReview.tsx","src-ui/src/views/settings/__tests__/MemoryReview.test.tsx"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"Compared preview and evidence sections with current proposal, review and recall behavior. An unchanged retry uses the same decision identity. This does not grant access to another owner or change which claims can enter a brief.","inputs":["docs/plans/memory-and-sources.md","docs/guides/knowledge.md"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Checked the example and standalone preview imports. Capture uses the available client fetcher and does not need the error constructor. Mounted 404 and 409 refusals verify refresh and draft preservation. The raw and compiled record steps, provenance and installed example prerequisites are unchanged.","inputs":["examples/meeting-notes/README.md","examples/meeting-notes/src/CaptureModal.tsx","examples/meeting-notes/src/__tests__/CaptureModal.test.tsx"]}
+  ]
+}

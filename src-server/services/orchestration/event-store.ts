@@ -27,6 +27,7 @@ import {
   releaseRecoveryLedgerOwner,
 } from '@kontourai/monument/recovery';
 import {
+  isProviderTurnBoundary,
   ORCHESTRATION_SHUTDOWN_EXIT_REASON,
   releaseSessionTurnBoundaryOwner,
   type SessionTurnBoundaryRecord,
@@ -101,6 +102,7 @@ import {
   PROVIDER_TURN_TRIGGER,
   TURN_DISPATCH_ORIGINS,
   type TurnDispatchOrigin,
+  type TurnObservationLoss,
   turnDispatchOrigin,
 } from '@kontourai/station-contracts/runtime-events';
 import { isSessionLifecycleStateAtRest } from '@kontourai/station-contracts/session-lifecycle';
@@ -11454,20 +11456,25 @@ export class EventStore extends SessionListingReader {
   }
 
   private projectionHighWaters(threadIds: readonly string[]) {
-    // One min/max-optimised index seek per thread; a `GROUP BY` over the
-    // same index walks every row of each thread.
+    // One min/max-optimised index seek per thread, as a correlated subquery
+    // in one statement (#4992). A `GROUP BY` over the same index walks every
+    // row of each thread; a `get` per thread paid a statement round trip each.
     const statement = this.cachedStatement(
-      `SELECT MAX(global_sequence) AS highWater
-         FROM orchestration_events WHERE thread_id = ?`,
+      `SELECT value AS threadId,
+              (SELECT MAX(global_sequence) FROM orchestration_events
+                WHERE thread_id = value) AS highWater
+         FROM json_each(?)`,
     );
     const marks = new Map<string, number>();
-    for (const threadId of threadIds) {
-      const row = statement.get(threadId) as
-        | { highWater: number | null }
-        | undefined;
-      if (typeof row?.highWater === 'number')
-        marks.set(threadId, row.highWater);
-      else this.sessionProjectionCache.delete(threadId);
+    const rows = statement.all(JSON.stringify(threadIds)) as Array<{
+      threadId: unknown;
+      highWater: number | null;
+    }>;
+    for (const row of rows) {
+      if (typeof row.threadId !== 'string') continue;
+      if (typeof row.highWater === 'number')
+        marks.set(row.threadId, row.highWater);
+      else this.sessionProjectionCache.delete(row.threadId);
     }
     return marks;
   }
@@ -16598,6 +16605,88 @@ export class EventStore extends SessionListingReader {
     return readCascadeInterruptResult(this.db, childId, terminalId);
   }
 
+  /** Only a unique acceptance and its own durable start can identify a lost
+   * terminal. Read again inside the marker append to fence a concurrent commit. */
+  observationLossTarget(
+    event: CanonicalRuntimeEvent,
+  ): TurnObservationLoss | undefined {
+    const { threadId, turnId, invocationId } = event;
+    if (
+      !turnId ||
+      !canonicalTerminalOutcome(event) ||
+      this.hasEventId(event.eventId)
+    )
+      return undefined;
+    const start = this.latestPositiveTurnStarted(threadId, true, false);
+    if (
+      !start ||
+      start.provider !== event.provider ||
+      start.turnId !== turnId ||
+      start.payload.invocationId !== invocationId
+    )
+      return undefined;
+    const rows = this.cachedStatement(
+      `SELECT boundary_id, invocation_id FROM orchestration_turn_boundaries
+       WHERE thread_id = ? AND purpose = 'turn' AND state = 'accepted'
+         AND provider_turn_id = ? LIMIT 2`,
+    ).all(threadId, turnId) as {
+      boundary_id: string;
+      invocation_id: string | null;
+    }[];
+    const row = rows[0];
+    if (
+      !row ||
+      rows.length !== 1 ||
+      (row.invocation_id ?? undefined) !== invocationId
+    )
+      return undefined;
+    const boundaryId = row.boundary_id;
+    if (
+      invocationId === undefined &&
+      (!isProviderTurnBoundary({ boundaryId }) ||
+        !isProviderTriggeredTurn(start.payload))
+    )
+      return undefined;
+    // A different event id can report the same outcome. Compare host
+    // sequence, since provider timestamps can travel backwards.
+    if (
+      this.cachedStatement(
+        `SELECT 1 FROM orchestration_events e
+       WHERE e.thread_id = ? AND e.turn_id = ? AND e.sequence > ?
+         AND json_extract(e.payload,'$.invocationId') IS ? AND ${CANONICAL_TERMINAL_EVENT_SQL}
+       LIMIT 1`,
+      ).get(threadId, turnId, start.sequence, invocationId ?? null)
+    )
+      return undefined;
+    if (this.hasEventId(`turn-observation-lost:${boundaryId}`))
+      return undefined;
+    return {
+      boundaryId,
+      providerTurnId: turnId,
+      ...(invocationId ? { invocationId } : {}),
+    };
+  }
+
+  // Do not manufacture a restart abort or a second send. Leave the accepted
+  // boundary intact so that only independent terminal evidence can retire it.
+  private hasTurnObservationLoss(record: SessionTurnBoundaryRecord): boolean {
+    if (record.state !== 'accepted' || !record.providerTurnId) return false;
+    return !!this.cachedStatement(
+      `SELECT 1 FROM orchestration_events WHERE id = ? AND thread_id = ?
+        AND method = 'session.state-changed' AND turn_id = ?
+        AND json_extract(payload, '$.turnObservationLost.boundaryId') = ?
+        AND json_extract(payload, '$.turnObservationLost.providerTurnId') = ?
+        AND json_extract(payload, '$.turnObservationLost.invocationId') IS ?`,
+    ).get(
+      `turn-observation-lost:${record.boundaryId}`,
+      record.threadId,
+      record.providerTurnId,
+      record.boundaryId,
+      record.providerTurnId,
+      record.intent?.invocationId ?? null,
+    );
+  }
+
   readInputlessTurnDisposition(threadId: string) {
     return this.sessionTurnBoundaries.readInputlessTurnDisposition(threadId);
   }
@@ -16790,7 +16879,8 @@ export class EventStore extends SessionListingReader {
     return drained.filter(
       (record) =>
         record.purpose !== 'task-dispatch' &&
-        !record.boundaryId.startsWith('session-start-boundary:'),
+        !record.boundaryId.startsWith('session-start-boundary:') &&
+        !this.hasTurnObservationLoss(record),
     );
   }
 

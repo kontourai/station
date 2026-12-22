@@ -1,0 +1,7 @@
+{
+  "revision": "929ea3cf02b481ac4e114e2ad5e1e69d37468cef",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Checked the integrated Computer access section in the Advanced list. System remains its first section. The Updates panel still links to System and selects the desktop or server control. No change to either update path.","inputs":["docs/guides/desktop-build.md","src-ui/src/views/settings/settings-pages.ts"]}
+  ]
+}

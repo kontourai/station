@@ -1,0 +1,15 @@
+{
+  "revision": "9f7d3bb99cc3106dadfa61545fee85d33ecd6b42",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked useGitStatusQuery at the public SDK barrel and its Chat and Coding callers. Extracting the status read leaves the Project and folder guard, request, query key and result unchanged. Checkout, commit and push still refresh the same folder. The shared write response reader remains internal.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/git-repos-domain.public.test.tsx","packages/sdk/src/__tests__/publicBarrel.test.ts","packages/sdk/src/query-domains/projectData.ts","packages/sdk/src/query-domains/gitStatus.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the Git status SDK route and published import against the guide. The SDK module split leaves integration entry points and prerequisites unchanged.","inputs":["docs/guides/integrating-station.md"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Reviewed the public barrel binding against the package boundary. No new subpath or dependency is published by the status extraction.","inputs":["docs/strategy/kontour-integration-surface.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Reviewed SDK scope against the unchanged export map. Focused consumer checks cover the public query and cache key.","inputs":["packages/sdk/AGENTS.md"]},
+
+    {"path":"packages/sdk/CLAUDE.md","note":"The paired AGENTS.md still supplies SDK scope and verification guidance after the status module split.","inputs":["packages/sdk/CLAUDE.md"]}
+  ]
+}
