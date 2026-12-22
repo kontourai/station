@@ -1,5 +1,23 @@
+import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { scrollBrowserFixture } from '../../../__tests__/scroll-browser-fixture';
+
+// In the app the compaction control is its own chunk with its own styles;
+// bundled here it would carry them in, so it stays out, as when it has not
+// loaded yet.
+const withoutCompaction: Plugin = {
+  name: 'without-compaction',
+  setup(builder) {
+    builder.onResolve({ filter: /\/ChatUsageCompaction$/ }, () => ({
+      path: 'compaction',
+      namespace: 'without-compaction',
+    }));
+    builder.onLoad({ filter: /.*/, namespace: 'without-compaction' }, () => ({
+      contents: 'export default function Compaction() { return null; }',
+      loader: 'js',
+    }));
+  },
+};
 
 // The fixture bundles only what this entry imports, so the page carries the
 // meter's own stylesheets and none of the lazily loaded totals
@@ -28,7 +46,7 @@ test('the context breakdown is laid out by the meter’s own styles, before any 
       </div>
     );
   `,
-    [],
+    [withoutCompaction],
     { viewport: { width: 390, height: 844 } },
   );
   try {
