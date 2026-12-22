@@ -357,7 +357,9 @@ HTTP cannot relay consent routes or supply the requester-secret header, and the
 requester flow cannot fall back to operator consent. The server rechecks the
 exact transaction's requester session and unchanged target. Profile switching,
 expiry or revoked authority must refuse the decision rather than substitute a
-new identity.
+new identity. The host reports `consent_decision_uncertain` only when a sent
+decision has no clear answer. Every other coded failure means nothing was
+decided, so Settings shows it instead of reconciling.
 
 Route and adapter controls do not qualify Rust compilation, OS dialogs, physical
 mobile behavior or installed releases. See [source approval](../guides/monitoring.md#source-approval-review)
