@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
-import { build, type Rollup } from 'vite';
+import { build, type Rollup, resolveConfig } from 'vite';
 import { expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs';
 
@@ -93,5 +93,21 @@ it.each([true, false])(
       expect(
         result.output.some((output) => /\.(br|gz)$/.test(output.fileName)),
       ).toBe(false);
+  },
+);
+
+it.each([false, 'hidden', true] as const)(
+  'native build keeps esbuild maps only when requested with sourcemap=%s',
+  async (sourcemap) => {
+    const config = await resolveConfig(
+      {
+        configFile: path.resolve('vite.config.ts'),
+        mode: 'native',
+        build: { sourcemap },
+      },
+      'build',
+    );
+    if (!config.esbuild) throw new Error('Expected the native TSX transform');
+    expect(config.esbuild.sourcemap !== false).toBe(Boolean(sourcemap));
   },
 );

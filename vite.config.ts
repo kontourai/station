@@ -343,6 +343,16 @@ export default defineConfig(({ command, mode }) => {
   return {
     plugins: [
       uiMessages(__dirname),
+      {
+        name: 'station-build-source-maps',
+        apply: 'build',
+        config(config) {
+          // Vite otherwise keeps decoded esbuild maps for every TS/TSX
+          // module through chunk rendering, even on memory-limited iOS CI.
+          if (!config.build?.sourcemap && config.esbuild !== false)
+            return { esbuild: { sourcemap: false } };
+        },
+      },
       // #4519: refuses a non-loopback dev/preview host under the managed
       // policy, whatever layer (CLI `--host` included) set it.
       managedPolicyHost(),
