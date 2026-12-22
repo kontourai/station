@@ -305,6 +305,7 @@
   width: 100%;
   margin-top: 4px;
   color: var(--accent-primary);
+  font-size: var(--st-body);
 }
 .home-view__snoozed-shelf,
 .home-view__settled-tail {

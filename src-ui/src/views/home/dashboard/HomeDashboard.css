@@ -481,6 +481,10 @@ a.home-dash__row:hover .home-dash__bar-name {
   .home-dash__figures {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+}
+
+/* Wide enough for a period and its note to share a line. */
+@container home-dash (inline-size >= 60rem) {
   .home-dash__figure-note {
     display: inline-block;
   }
