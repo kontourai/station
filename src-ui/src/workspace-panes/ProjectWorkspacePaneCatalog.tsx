@@ -137,11 +137,8 @@ function CatalogContents({
     return (
       <ErrorState
         title="Couldn't load panes"
-        action={
-          <button type="button" onClick={onRetry}>
-            Retry
-          </button>
-        }
+        onRetry={onRetry}
+        retrying={retrying}
       />
     );
   }
