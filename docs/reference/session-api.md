@@ -2075,9 +2075,9 @@ refused with `conversation_predecessor_engine_live` and nothing is sent. A
 send that names an earlier Session of a conversation whose engine cannot be
 resumed is refused with the conversation id to continue by instead.
 A transport failure after dispatch can also leave the outcome uncertain.
-In the [chat UI](../../src-ui/src/hooks/orchestration/queueDrain.ts), an intermediary's
-error page during a queued send leaves the message in the queue; the page does
-not establish a Station refusal. An uncertain
+An intermediary's error page during a
+[queued send](../../src-ui/src/hooks/orchestration/dispatchQueuedMessage.ts)
+leaves the message in the queue because it cannot establish a Station refusal. An uncertain
 [Agent change](../../src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx)
 also retains its request. The dialog automatically checks status on a bounded
 background schedule (and on visibility or online recovery), falling back to

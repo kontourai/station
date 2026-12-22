@@ -91,6 +91,7 @@ describe('drainQueuedMessageOnTurnCompleted (#613)', () => {
     vi.doUnmock('@kontourai/station-sdk/client');
     vi.doUnmock('@kontourai/station-sdk');
     vi.doUnmock('../../../lib/foregroundMessageDispatch');
+    vi.doUnmock('../dispatchQueuedMessage');
     vi.resetModules();
     vi.useRealTimers();
   });
@@ -244,6 +245,49 @@ describe('drainQueuedMessageOnTurnCompleted (#613)', () => {
     expect(
       activeChatsStore.getSnapshot()[threadId]?.queueDrainSettling,
     ).toBeUndefined();
+  });
+
+  test('loads delivery only for a queued head and restores it if the Station retires during load', async () => {
+    let current = true;
+    const scope = { ...receiver, isCurrent: () => current };
+    const dispatch = vi.fn();
+    vi.doMock('../dispatchQueuedMessage', () => {
+      current = false;
+      return { dispatchQueuedMessage: dispatch };
+    });
+    activeChatsStore.updateChat(threadId, { stationBinding: receiver.binding });
+    const drain = () =>
+      drainQueuedMessageOnTurnCompleted(
+        receiver.targetApiBase,
+        threadId,
+        false,
+        false,
+        scope,
+      );
+    drain();
+    await vi.advanceTimersByTimeAsync(100);
+    await vi.dynamicImportSettled();
+    expect(current).toBe(true);
+
+    const head = { id: 'held-head', mode: 'queue' } as const;
+    activeChatsStore.updateChat(threadId, {
+      queuedMessages: ['one'],
+      queuedMessageMetadata: [head],
+    });
+    drain();
+    expect(
+      activeChatsStore.getSnapshot()[threadId]?.pendingQueueDispatch?.metadata,
+    ).toEqual(head);
+    await vi.advanceTimersByTimeAsync(100);
+    await vi.dynamicImportSettled();
+    expect(current).toBe(false);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(activeChatsStore.getSnapshot()[threadId]).toMatchObject({
+      queuedMessages: ['one'],
+      queuedMessageMetadata: [head],
+      pendingQueueDispatch: undefined,
+      queueDrainSettling: undefined,
+    });
   });
 
   test('a queued message the outbox already holds as possibly started is not sent again by the drain', async () => {
