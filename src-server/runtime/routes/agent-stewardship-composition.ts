@@ -18,6 +18,7 @@ import type { NotificationService } from '../../services/notifications/notificat
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import type { ProjectMembershipService } from '../../services/projects/project-membership-service.js';
 import type { Logger } from '../../utils/logger.js';
+import type { VoiceSessionService } from '../../voice/voice-session.js';
 
 type Offer = Parameters<NonNullable<AgentStewardshipServiceDeps['offered']>>[0];
 
@@ -37,6 +38,7 @@ export function composeAgentStewardship(context: {
     | 'interruptTurn'
     | 'registerTurnAdmission'
   >;
+  voice?: Pick<VoiceSessionService, 'endAgentSessions'>;
   /** Composed later than these routes; read when an offer is made. */
   notifications(): Pick<NotificationService, 'scheduleEnveloped'> | undefined;
   describe(offer: Offer): Promise<{ agent: string; projectSlug: string }>;
@@ -46,7 +48,7 @@ export function composeAgentStewardship(context: {
   routes: AgentStewardshipRouteDeps;
   stop(): void;
 } {
-  const { membership, orchestration } = context;
+  const { membership, orchestration, voice } = context;
   const store = new AgentStewardshipStore(context.home);
   const admissions = (principalId: string) =>
     membership?.admissionsForResolvedPrincipal(principalId) ?? [];
@@ -67,6 +69,7 @@ export function composeAgentStewardship(context: {
     resolveSessionAgentIds: (threadId) =>
       orchestration.sessionAgentIds(threadId),
     interruptTurn: (threadId) => orchestration.interruptTurn(threadId),
+    ...(voice ? { endVoice: (slug) => voice.endAgentSessions(slug) } : {}),
     offered: (offer) => {
       const notifications = context.notifications();
       if (!notifications) return;

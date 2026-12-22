@@ -605,7 +605,11 @@ streamed chunk. The audited administration endpoints below and the scoped
 [Project agent and tool-library routes](../reference/api.md#project-tool-library)
 are additional Project mutations admitted here. Admins and Owners may author
 constrained agents and request permitted tool sources; only Owners change
-Project tool policy. Exact Project Room leaves separately admit discussion,
+Project tool policy. The same routes let a member read the
+[maintainers](agent-configuration.md#name-a-maintainer) and saved teams of Agents
+they can see, and accept or decline an Agent offered to them. A maintainer can
+also suspend, resume and hand over that Agent without being an Admin. Only
+Admins and Owners change saved teams. Exact Project Room leaves separately admit discussion,
 presence, typing (`discuss`), the member directory and the one live stream for
 a Project's channels (`view`, #4798), note edits, channel create/rename/topic/archive (`edit`) and explicit
 Agent requests under their current membership actions and transport permission;

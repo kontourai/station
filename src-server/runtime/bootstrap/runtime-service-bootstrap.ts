@@ -33,6 +33,7 @@ import {
   registerEngineCredentials,
 } from '../../services/acp/engine-credentials.js';
 import { AgentService } from '../../services/agents/agent-service.js';
+import { AgentStewardshipStore } from '../../services/agents/agent-stewardship-store.js';
 import { SkillService } from '../../services/agents/skill-service.js';
 import type { ApprovalRegistry } from '../../services/approvals/approval-registry.js';
 import { ConnectionService } from '../../services/connections/connection-service.js';
@@ -356,6 +357,11 @@ export function createRuntimeServiceBundle(
   const fileTreeService =
     factories.createFileTreeService?.() ?? new FileTreeService();
   const ptyAdapter = factories.createPtyAdapter?.() ?? new NodePtyAdapter();
+  // #6397: voice runs an Agent without crossing the turn admission.
+  const assertMayWork = (slug: string) =>
+    new AgentStewardshipStore(
+      context.configLoader.getProjectHomeDir(),
+    ).assertMayWork(slug);
   const voiceService =
     factories.createVoiceService?.({
       providerFactory: () => new NovaSonicProvider({ region: 'us-east-1' }),
@@ -365,6 +371,7 @@ export function createRuntimeServiceBundle(
       voiceAgentSlug: 'station-voice',
       onFirstSession: () => context.bootstrapVoiceAgent(),
       voiceTurnRuns: context.orchestrationEventStore.voiceTurnRunAuthority(),
+      assertMayWork,
     }) ??
     new VoiceSessionService({
       providerFactory: () => new NovaSonicProvider({ region: 'us-east-1' }),
@@ -374,6 +381,7 @@ export function createRuntimeServiceBundle(
       voiceAgentSlug: 'station-voice',
       onFirstSession: () => context.bootstrapVoiceAgent(),
       voiceTurnRuns: context.orchestrationEventStore.voiceTurnRunAuthority(),
+      assertMayWork,
     });
 
   const monitoringEmitter =

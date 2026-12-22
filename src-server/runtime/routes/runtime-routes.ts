@@ -3183,6 +3183,7 @@ export function configureRuntimeRoutes(
       preview: context.featurePreviews.taskCollaboration,
       membership: context.projectMembership,
       orchestration: context.orchestrationService,
+      voice: context.voiceService,
       notifications: () => agentOfferNotifications,
       describe: async ({ slug, projectId }) => ({
         agent: (await context.agentService.getAgent(slug)).name,

@@ -332,6 +332,14 @@ Personal OAuth remains owned by the requesting principal and Project. **Give to
 agents** checks current Project authority and tool-source policy. The attachment
 references the installed instance and starts with Ask for that source.
 
+A Project Agent can also have a named
+[maintainer](../guides/agent-configuration.md#name-a-maintainer) (#6397). The
+[stewardship service](../../src-server/services/agents/agent-stewardship-service.ts)
+requires current Project `execute` to hold or accept that role, and the role
+adds no membership action. It can only stop work: a suspension, or a
+maintainer who loses `execute`, refuses the Agent's turns until someone with
+current authority resumes or accepts it. A restored membership does not.
+
 **My access** projects Station authority and current Project roles without
 promoting an account merely because its browser also presents an operator
 credential. These authoring leaves are separately admitted for account-bound

@@ -10,6 +10,7 @@ import {
 } from '../runtime/mcp/station-control-native-tools.js';
 import { isTrustedNativeStationControlTool } from '../runtime/tools/tool-provenance.js';
 import type { IAgentHooks, ToolCallDenial } from '../runtime/types.js';
+import { AgentStewardshipRefusal } from '../services/agents/agent-stewardship-store.js';
 import type {
   VoiceTurnHandle,
   VoiceTurnRuns,
@@ -190,6 +191,8 @@ interface VoiceSessionOptions {
   onFirstSession?: () => Promise<void>;
   /** Private EventStore-owned run authority; absent custom providers remain compatible but unattributed. */
   voiceTurnRuns?: VoiceTurnRuns;
+  /** #6397: throws while the Agent is held. Voice skips turn admission. */
+  assertMayWork?: (agentSlug: string) => void;
 }
 
 class VoiceSession {
@@ -213,7 +216,7 @@ class VoiceSession {
     providerFactory: S2SProviderFactory,
     tools: any[],
     private readonly hooks: IAgentHooks | undefined,
-    private readonly agentSlug: string,
+    readonly agentSlug: string,
     private readonly hasResolvedAgentSpec: boolean,
     config: S2SSessionConfig,
     private readonly voiceTurnRuns: VoiceTurnRuns | undefined,
@@ -788,6 +791,25 @@ export class VoiceSessionService {
       // still loading tools. Never allocate provider resources for a dead
       // control connection.
       if (ws.readyState !== ws.OPEN) return;
+      try {
+        this.opts.assertMayWork?.(agentSlug);
+      } catch (error) {
+        const held = error instanceof AgentStewardshipRefusal;
+        if (!held)
+          logger.error('Voice agent hold could not be read', {
+            sessionId: id,
+            error: sanitizedTransportError(error),
+          });
+        ws.send(
+          JSON.stringify({
+            type: 'error',
+            ...outwardTransportFailure('voiceWebSocket'),
+            ...(held ? { message: error.message } : {}),
+          }),
+        );
+        ws.close(1008, 'agent_held');
+        return;
+      }
       const agentTools = this.opts.agentTools.get(agentSlug) ?? [];
       // #2377 slice D: without a person, Station's own tools are left out.
       const tools = principalId
@@ -906,6 +928,17 @@ export class VoiceSessionService {
       (result): result is PromiseRejectedResult => result.status === 'rejected',
     );
     if (rejected) throw rejected.reason;
+  }
+
+  /** #6397: end every conversation with one Agent, once it is held. */
+  async endAgentSessions(agentSlug: string): Promise<number> {
+    const open = [...this.sessions.values()].filter(
+      (session) => session.agentSlug === agentSlug,
+    );
+    await Promise.allSettled(
+      open.map((session) => this.destroySession(session.id)),
+    );
+    return open.length;
   }
 
   getActiveCount(): number {

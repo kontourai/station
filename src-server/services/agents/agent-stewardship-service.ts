@@ -39,6 +39,8 @@ export interface AgentStewardshipServiceDeps extends StopTurnsOptions {
   /** The Agent a session represents and, when different, the one it runs. */
   resolveSessionAgentIds(threadId: string): readonly string[];
   interruptTurn(threadId: string): Promise<void>;
+  /** Ends live voice with the Agent, which runs outside orchestration. */
+  endVoice?(slug: string): Promise<number>;
   /** Tell the person an Agent was offered to. A failure loses no offer. */
   offered?(offer: {
     slug: string;
@@ -226,12 +228,16 @@ export class AgentStewardshipService {
   }
 
   /** Interrupts the Agent's running turns. Call only once it is held. */
-  stop(slug: string): Promise<TurnStop> {
-    return stopTurns(
-      () => this.running(slug),
-      (threadId) => this.deps.interruptTurn(threadId),
-      this.deps,
-    );
+  async stop(slug: string): Promise<TurnStop> {
+    const [turns, voice] = await Promise.all([
+      stopTurns(
+        () => this.running(slug),
+        (threadId) => this.deps.interruptTurn(threadId),
+        this.deps,
+      ),
+      this.deps.endVoice?.(slug) ?? 0,
+    ]);
+    return { ...turns, interrupted: turns.interrupted + voice };
   }
 }
 

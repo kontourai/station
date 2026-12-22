@@ -472,6 +472,11 @@ no turn), interrupts a Project's running turns through
 `OrchestrationService.interruptTurn`, and tells the scheduler which Projects
 hold their jobs: `SchedulerLedger.claimDue`'s `held` predicate leaves those
 occurrences unclaimed. A failed Project read preserves a known hold.
+[AgentStewardshipService](../../../src-server/services/agents/agent-stewardship-service.ts)
+is a second turn admission, for one held Agent rather than a Project. It
+shares the [stop sweep](../../../src-server/services/orchestration/stop-turns.ts).
+The scheduler still claims a held Agent's jobs. Its direct turn adapter
+refuses before calling the model, because that turn skips the admission.
 The stop sweep has a 10-second deadline even if an engine never acknowledges
 its interrupt. [Project deletion](../../../src-server/routes/projects/projects.ts)
 stops if a turn is still running or the held revision changed. Station lists

@@ -285,10 +285,11 @@ If the maintainer leaves the Project or can no longer run work there, Station
 stops the Agent and refuses new work until someone accepts it. Restoring that
 person's access does not resume it. An Admin can take it over at once.
 
-A suspension covers chats, Tasks, schedules, automations, delegation and
-direct API calls. Station asks a running engine to stop. An engine may already
-have finished an action, and a tool call Station checks is refused from then
-on. Changing the engine keeps the maintainer, history and any suspension.
+A suspension covers chats, Tasks, schedules, automations, delegation, voice and
+direct API calls. A schedule that comes due meanwhile records why its run did not start. Station asks a running engine to stop and ends open voice. An engine may
+already have finished an action. A direct API call or schedule already waiting
+for its model finishes that reply. Tool calls Station checks are refused from
+then on. Changing the engine keeps the maintainer, history and any suspension.
 Moving the Agent to another Project keeps only a suspension. Turning the
 preview off keeps every hold in force, with **Resume** still available.
 
