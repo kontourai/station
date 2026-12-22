@@ -1,0 +1,7 @@
+{
+  "revision": "959859954a269cca06f0ab9c687872157151b978",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Compared all four starter-work entries with the base. Project with Task, shared document, and both request inspection captures keep their assets, references and scenarios. Only the four Project invitation images changed digest and revision.","inputs":["docs/learn/media.json"]}
+  ]
+}

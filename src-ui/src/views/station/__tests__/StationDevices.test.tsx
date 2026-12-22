@@ -976,6 +976,8 @@ describe('Devices with access', () => {
           name: /^Read-only.*without replying/,
         });
         expect(document.activeElement).toBe(read);
+        expect(screen.getAllByRole('radio')).toHaveLength(2);
+        expect(screen.queryByRole('radio', { name: /^Standard/ })).toBeNull();
         fireEvent.click(
           screen.getByRole('radio', {
             name: /Participate in shared Projects.*every shared Project/,
@@ -1026,11 +1028,7 @@ describe('Devices with access', () => {
           }),
         ).toHaveProperty('checked', true);
         expect(screen.queryByRole('radio', { name: /^Delegation/ })).toBeNull();
-        expect(
-          screen.getByRole('radio', {
-            name: /^Standard.*Guest accounts still can’t open a terminal/,
-          }),
-        ).toHaveProperty('checked', false);
+        expect(screen.queryByRole('radio', { name: /^Standard/ })).toBeNull();
         expect(
           screen.getByRole('button', { name: 'Save access' }),
         ).toHaveProperty('disabled', true);

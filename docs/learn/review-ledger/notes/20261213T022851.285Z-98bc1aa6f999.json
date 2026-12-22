@@ -1,0 +1,13 @@
+{
+  "revision": "bad3aaf12121f4cd92f36dc614e9f513c3857076",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the sign-in action row and disclosure against the responsive guide. The inventory records their verified wrapping controls, keyboard and touch checks at both widths. This entry uses existing Station buttons and theme tokens and changes no plugin, backend or frontend pattern contract.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the sign-in action row and disclosure against the responsive guide. The inventory records their verified wrapping controls, keyboard and touch checks at both widths. This entry uses existing Station buttons and theme tokens and changes no plugin, backend or frontend pattern contract.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the sign-in action row and disclosure against the responsive guide. The inventory records their verified wrapping controls, keyboard and touch checks at both widths. This entry uses existing Station buttons and theme tokens and changes no plugin, backend or frontend pattern contract.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the sign-in action row and disclosure against the responsive guide. The inventory records their verified wrapping controls, keyboard and touch checks at both widths. This entry uses existing Station buttons and theme tokens and changes no plugin, backend or frontend pattern contract.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

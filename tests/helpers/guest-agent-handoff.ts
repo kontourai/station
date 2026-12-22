@@ -534,9 +534,7 @@ export async function exerciseGuestAgentHandoff(input: {
   await guest.getByRole('button', { name: 'Answer 1 · You' }).click();
   await guest.getByRole('button', { name: /^Comments/ }).click();
   await guest.getByRole('button', { name: 'Copy link to thread 1' }).click();
-  await expect(
-    guest.getByText(/^(Copied · This computer only|Link copied)$/),
-  ).toBeVisible();
+  await expect(guest.getByText('Link copied', { exact: true })).toBeVisible();
   const copied = new URL(
     await guest.evaluate(() => navigator.clipboard.readText()),
   );

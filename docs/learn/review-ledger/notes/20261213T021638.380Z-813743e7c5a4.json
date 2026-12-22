@@ -1,0 +1,13 @@
+{
+  "revision": "4a46a1bbf5f7efd81ce5093f267f2d102c12fccf",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the setup and Project invitation links. Local passwords still work without a mail service for ordinary links. No hosted identity service is required.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed both invitation walkthroughs against the membership store and browser account page. With a different username signed in, acceptance was unavailable. Signing out, reloading, declining Keycloak consent and retrying the invitation succeeded without a grant until the invited account explicitly accepted. Verified on local build 3b601ccfb4.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The adapter and login operations are unchanged. The browser uses recipientEmail, externalLogins availability and current session contacts already supplied by those contracts.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified the personal setup and browser-approval guidance. The verified-address case only changes a restricted Project invitation and adds no account requirement to solo use.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]}
+  ]
+}

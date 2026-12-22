@@ -19,6 +19,10 @@
   border-radius: var(--st-radius-card);
   background: var(--st-surface);
 }
+.account-entry__card:not(.account-entry__card--wide) {
+  font-size: var(--st-body);
+  line-height: var(--st-leading);
+}
 /* Joined shared-Project state (project detail plus People and access)
    needs desktop room the compact sign-in form does not: widen the card
    only there. Narrow viewports are unaffected (min with 100%), and the
@@ -36,7 +40,7 @@
   margin-block-end: var(--k-space-4);
 }
 .account-entry__credentials,
-.account-entry label:not(.cb) {
+.account-entry label:not(.cb, :where(.project-access *)) {
   display: grid;
   gap: 0.5rem;
 }
@@ -62,12 +66,14 @@
 }
 /* The shared Checkbox owns its own internals: the visually hidden input
    must stay 1px, and its label stays inline-flex, even inside account
-   forms. Without the guards the rules below restyle both. */
-.account-entry input:not(.cb__input) {
+   forms. Keep the inherited font below the phone field floor in specificity. */
+:where(.account-entry) input:not(.cb__input, :where(.project-access *)) {
+  font: inherit;
+}
+.account-entry input:not(.cb__input, :where(.project-access *)) {
   width: 100%;
   min-height: 44px;
   padding: 0.65rem 0.75rem;
-  font: inherit;
   border: 1px solid var(--border-primary);
   border-radius: var(--st-radius-control);
   color: var(--k-text);
@@ -124,6 +130,9 @@
 }
 .account-entry__help {
   margin-inline-end: auto;
+}
+.account-entry__help + .account-entry__credentials {
+  margin-block-start: var(--k-space-3);
 }
 .account-entry__help[open] {
   flex-basis: 100%;
@@ -333,9 +342,9 @@
 .account-entry__access-admin,
 .account-entry__access-view-only {
   display: grid;
-  gap: 1rem;
-  padding-block-start: 1rem;
-  border-block-start: 1px solid var(--border-primary);
+  gap: var(--k-space-4);
+  padding-block-start: var(--k-space-4);
+  border-block-start: var(--k-border-thin) solid var(--k-line);
 }
 .account-entry__access-admin > *,
 .account-entry__access-view-only > * {
@@ -364,92 +373,11 @@
   align-items: center;
   gap: var(--k-space-2);
 }
-.account-entry .page-section {
-  display: grid;
-  gap: 1rem;
-  padding: 0.85rem;
-  border: 1px solid var(--border-primary);
-  border-radius: 8px;
-  background: var(--bg-primary);
-}
-.account-entry .page-section__title {
-  margin-block: 0 0.35rem;
-}
-.account-entry .page-section__description {
-  margin-block: 0;
-}
-.account-entry .invite-flow {
-  display: grid;
-  gap: 1rem;
-}
-/* The shared person list (components/people) in the guest card's palette:
-   the same divided list as the app, with this page's surface, border and
-   radius instead of the app tokens. Invitation rows keep the
-   project-access__member style below. */
-.account-entry .person-list {
-  border-color: var(--border-primary);
-  border-radius: 8px;
-  background: var(--bg-secondary);
-}
-.account-entry .person-row + .person-row {
-  border-top-color: var(--border-primary);
-}
-.account-entry .person-row:first-child {
-  border-top-left-radius: 8px;
-  border-top-right-radius: 8px;
-}
-.account-entry .person-row:last-child {
-  border-bottom-left-radius: 8px;
-  border-bottom-right-radius: 8px;
-}
-.account-entry .person-row__name {
-  color: var(--text-primary);
-}
-.account-entry .project-access__member {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  padding-block: 0.75rem;
-  border-bottom: 1px solid var(--border-primary);
-}
-.account-entry .project-access__member p {
-  margin: 0.35rem 0;
-}
-.account-entry .project-access__actions {
-  display: flex;
-  margin-inline-start: auto;
-  justify-content: flex-end;
-  align-items: end;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.account-entry .invite-flow label:not(.cb),
-.account-entry .project-access__actions label:not(.cb) {
-  display: grid;
-  gap: 0.35rem;
-}
-.account-entry .invite-flow input:not([type="checkbox"]),
-.account-entry .invite-flow select,
-.account-entry .project-access__actions select {
-  min-height: 44px;
-  max-width: 100%;
-  font: inherit;
-  color: var(--text-primary);
-  background: var(--bg-primary);
-  border: 1px solid var(--border-primary);
-  border-radius: 6px;
-}
 .account-entry .project-access__read-only {
   padding: 0.75rem;
   border: 1px solid var(--border-primary);
   border-radius: 8px;
   background: var(--bg-secondary);
-}
-.account-entry .invite-flow h3,
-.account-entry .page-section h3 {
-  margin-block: 0;
 }
 .account-entry__passkeys {
   display: grid;
@@ -496,6 +424,7 @@
   margin-inline-start: auto;
 }
 
+.account-entry__actions + .account-entry__account,
 .account-entry__guest-home + .account-entry__account {
   margin-block-start: var(--k-space-4);
 }

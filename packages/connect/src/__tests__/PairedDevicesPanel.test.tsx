@@ -897,6 +897,14 @@ describe('PairedDevicesPanel', () => {
       .getByText('Guest browser')
       .closest('.station-connect-row');
     expect(row?.textContent).toContain('Account: Guest Person');
+    expect(row?.textContent).toContain('Participate in shared Projects');
+    expect(row?.textContent).not.toContain('Delegation');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Change access for Guest browser' }),
+    );
+    expect(
+      screen.getByRole('radio', { name: /Participate in shared Projects/ }),
+    ).toHaveProperty('checked', true);
     const ordinary = screen
       .getByText('Pixel 9')
       .closest('.station-connect-row');

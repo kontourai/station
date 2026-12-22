@@ -1,0 +1,7 @@
+{
+  "revision": "c885f276183efc15640e187bd83c77b8df66b830",
+
+  "notes": [
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked after project-settings.browser.test.tsx dropped an unused captureSettledScreenshot import that main had removed. The test's captures, sign-in address and access-section assertions are unchanged, so the page's claims about that browser journey still hold.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/__tests__/project-settings.browser.test.tsx"]}
+  ]
+}

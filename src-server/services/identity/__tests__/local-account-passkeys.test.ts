@@ -1126,6 +1126,28 @@ describe('member passkeys over the production account routes', () => {
   test('an approved application origin that is not the authentication origin starts no passkey ceremony', async () => {
     const app = 'https://app.example.test';
     const target = await station({ allowedBrowserOrigins: [app] });
+    for (const [url, origin, offersPasskeys] of [
+      [ORIGIN, undefined, true],
+      [app, undefined, false],
+      [ORIGIN, app, false],
+    ] as const) {
+      const response = await target.app.request(`${url}/api/account-auth`, {
+        headers: origin ? { Origin: origin } : {},
+      });
+      expect(response.status).toBe(200);
+      const { data } = (await response.json()) as {
+        data: {
+          login: { kind: string };
+          endpoints: { operation: string }[];
+          externalLogins?: unknown[];
+        };
+      };
+      expect(data.login.kind).toBe('username-password');
+      expect(
+        data.endpoints.some((item) => item.operation.startsWith('passkey-')),
+      ).toBe(offersPasskeys);
+      if (!offersPasskeys) expect(data.externalLogins).toEqual([]);
+    }
     const device = new Device();
     await signUp(target, new Browser(ORIGIN), device, 'other-origin');
     const browser = new Browser(app);

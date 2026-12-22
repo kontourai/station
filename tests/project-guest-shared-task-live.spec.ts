@@ -15,6 +15,7 @@ import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
 import { exerciseGuestAgentHandoff } from './helpers/guest-agent-handoff';
 import { openGuestPages } from './helpers/guest-browser';
+import { guestHttps } from './helpers/guest-https';
 import { checkGuestPresence } from './helpers/guest-task-presence';
 import { checkGuestReading } from './helpers/guest-task-reading';
 import {
@@ -171,14 +172,8 @@ async function reviewInvitation(
         ),
       ).toBeLessThanOrEqual(1);
       await expect(
-        inviteDialog.getByText('This computer only', { exact: true }),
-      ).toBeVisible();
-      await expectEndAction(
-        inviteDialog.getByRole('button', {
-          name: 'Feature previews',
-          exact: true,
-        }),
-      );
+        inviteDialog.getByText(/localhost|127\.0\.0\.1/),
+      ).toHaveCount(0);
       await expectEndAction(
         inviteDialog.getByRole('button', { name: 'Create link', exact: true }),
       );
@@ -242,6 +237,7 @@ test.describe
     // Include a real 30-second presence lease and the next 10-second sweep.
     test.setTimeout((pilotModel === undefined ? 240_000 : 900_000) + 45_000);
     let live: Awaited<ReturnType<typeof allocateLiveStation>>;
+    let https: Awaited<ReturnType<typeof guestHttps>>;
     let operatorCredential = '';
 
     // biome-ignore lint/correctness/noEmptyPattern: Playwright requires fixture destructuring before testInfo
@@ -252,14 +248,15 @@ test.describe
         'guest-proof',
       );
       await prepareLiveStationBuild(live, localLabEnvironment());
+      https = await guestHttps(live);
       await startStation(live, false, {
         logFile: testInfo.outputPath(`${live.instance}.log`),
         environment: {
           ...localLabEnvironment(),
           STATION_LOCAL_ACCOUNTS: '1',
           STATION_PROJECT_SHARING: '1',
-          STATION_AUTHENTICATION_ORIGIN: live.ui,
-          ALLOWED_ORIGINS: live.ui,
+          STATION_AUTHENTICATION_ORIGIN: https.origin,
+          ALLOWED_ORIGINS: [live.ui, https.origin].join(','),
           STATION_LOG_LEVEL: 'error',
           OTEL_SDK_DISABLED: 'true',
           AWS_EC2_METADATA_DISABLED: 'true',
@@ -276,6 +273,8 @@ test.describe
         if (live) await stopStation(live);
       } catch (error) {
         stopError = error;
+      } finally {
+        await https?.close();
       }
       if (
         live?.home &&
@@ -650,7 +649,7 @@ test.describe
         navigator.clipboard.readText(),
       );
       const memberUrl = new URL(memberLink);
-      expect(memberUrl.origin).toBe(live.ui);
+      expect(memberUrl.origin).toBe(https.origin);
       expect(memberUrl.pathname).toBe('/account');
       expect(memberUrl.search).toBe('');
       const sharing = operator.getByRole('dialog', { name: 'Task sharing' });
@@ -666,9 +665,7 @@ test.describe
           expect(box?.x).toBeGreaterThanOrEqual(0);
           expect(box!.x + box!.width).toBeLessThanOrEqual(width);
         }
-        await expect(
-          sharing.getByText('This computer only', { exact: true }),
-        ).toBeVisible();
+        await expect(sharing.getByText('This computer only')).toHaveCount(0);
         const copy = sharing.getByRole('button', {
           name: 'Copy link',
           exact: true,
@@ -680,12 +677,6 @@ test.describe
         await expectEndAction(invite);
         await expectEndAction(
           sharing.getByRole('button', { name: 'Revoke sharing', exact: true }),
-        );
-        await expectEndAction(
-          sharing.getByRole('button', {
-            name: 'Feature previews',
-            exact: true,
-          }),
         );
         const left = (await copy.boundingBox())!;
         const right = (await invite.boundingBox())!;
@@ -711,6 +702,7 @@ test.describe
       const inviteUrl = await inviteDialog
         .getByRole('textbox', { name: 'Invitation link' })
         .inputValue();
+      expect(new URL(inviteUrl).origin).toBe(https.origin);
       const shareId = new URLSearchParams(new URL(inviteUrl).hash.slice(1)).get(
         'share',
       );
@@ -719,10 +711,7 @@ test.describe
         ['project', shared.id],
         ['share', shareId],
       ]);
-      const { guest, viewer, close } = await openGuestPages(
-        browser,
-        live.uiPort,
-      );
+      const { guest, viewer, close } = await openGuestPages(browser, https);
       const setGuestTheme = (theme: 'light' | 'dark', page: Page = guest) =>
         page.evaluate((value) => {
           localStorage.setItem(
@@ -741,7 +730,7 @@ test.describe
             guestAuthorization.push(new URL(request.url()).pathname);
         });
       try {
-        await viewer.goto(`${live.ui}/account/join#invitation=incomplete`);
+        await viewer.goto(`${https.origin}/account/join#invitation=incomplete`);
         const recovery = viewer.getByRole('button', {
           name: 'Open shared Projects',
         });
@@ -762,7 +751,7 @@ test.describe
         ).toHaveCount(0);
         await capture('guest-incomplete-link.png', viewer);
         await recovery.tap();
-        await expect(viewer).toHaveURL(`${live.ui}/account`);
+        await expect(viewer).toHaveURL(`${https.origin}/account`);
         await expect(
           viewer.getByRole('button', { name: 'Sign in', exact: true }),
         ).toBeVisible();
@@ -1133,7 +1122,7 @@ test.describe
           exact: true,
         });
         await expect(currentProject).toBeVisible();
-        await expect(viewer).toHaveURL(new URL('/account', live.ui).href);
+        await expect(viewer).toHaveURL(new URL('/account', https.origin).href);
         await viewer.reload();
         await expect(currentProject).toBeVisible();
         await expect(viewer.getByText(documentMarker)).toHaveCount(0);
@@ -1557,7 +1546,9 @@ test.describe
               name: 'Browse shared Tasks · Release planning',
             }),
           );
-          await expect(page.getByText(live.ui, { exact: true })).toBeVisible();
+          await expect(
+            page.getByText(https.origin, { exact: true }),
+          ).toBeVisible();
           const signOut = page.getByRole('button', {
             name: 'Sign out',
             exact: true,

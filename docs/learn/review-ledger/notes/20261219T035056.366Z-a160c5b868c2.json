@@ -1,0 +1,7 @@
+{
+  "revision": "c46a59d9ea21c3c63aff660e5e52414bd374be95",
+
+  "notes": [
+    {"path":"docs/design/task-room-agent-requests.md","note":"GuestTaskAgent.test.tsx now runs on an HTTPS jsdom URL and expects the manual copy control named Copy link manually without the This computer only suffix. Shared agent request, recovery and withdrawal claims are unchanged.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]}
+  ]
+}

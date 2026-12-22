@@ -3159,9 +3159,12 @@ screen says the same level, and a grant approved as asked is listed as
 
 A Device may already hold `access:manage` from the historical default grant.
 In **Change access**, **Read-only**, **Delegation** and **Standard** preserve
-extra permissions, including that grant. **Participate in shared Projects**
-replaces the grant with read and operate only. Station warns before saving
-if this removes other permissions. The CLI drops `access:manage` on a scope
+extra permissions, including that grant. For an account-bound Device,
+**Participate in shared Projects** replaces the grant with read and operate
+only. Station warns before saving if this removes other permissions.
+The Connect editor shows **Standard** and **Watch terminals** for these
+Devices only when already granted. Guest accounts cannot use either terminal
+permission. The CLI drops `access:manage` on a scope
 change and shows the before and after values. Once removed, it cannot be
 added back through either editor.
 

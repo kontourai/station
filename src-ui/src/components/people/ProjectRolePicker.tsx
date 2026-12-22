@@ -1,4 +1,5 @@
 import type { ProjectMemberRole } from '@kontourai/station-contracts/project-membership';
+import { Select } from '@kontourai/ui/react';
 import { type ReactNode, useId } from 'react';
 import {
   ChecklistGlyph,
@@ -34,10 +35,12 @@ export function ProjectRolePicker({
   title?: string;
   'aria-label'?: string;
 }) {
+  const id = useId();
   return (
-    <label>
+    <label htmlFor={id}>
       {label}
-      <select
+      <Select
+        id={id}
         aria-label={ariaLabel}
         disabled={disabled}
         title={title}
@@ -55,7 +58,7 @@ export function ProjectRolePicker({
             {ROLE_NAMES[candidate]}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
 }

@@ -374,6 +374,8 @@
 
     "src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx",
 
+    "src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx",
+
     "src-ui/src/views/standing-agents/OrbitDashboard.tsx",
 
     "src-ui/src/views/standing-agents/OrbitDashboardEditor.tsx",

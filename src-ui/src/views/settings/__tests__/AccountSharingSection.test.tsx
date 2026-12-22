@@ -77,7 +77,7 @@ const off: AccountSharingSettingView = {
   restart: 'supervised',
 };
 
-test('prefers a reachable HTTPS address and labels loopback as local only', async () => {
+test('only offers HTTPS addresses for other computers', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async () =>
@@ -97,12 +97,10 @@ test('prefers a reachable HTTPS address and labels loopback as local only', asyn
       }) as HTMLInputElement
     ).checked,
   ).toBe(true);
-  expect(
-    screen.getByText('Only people on this computer can use this address.'),
-  ).toBeTruthy();
+  expect(screen.queryByText(/localhost/)).toBeNull();
 });
 
-test('retains a remembered loopback address with its reachability warning', async () => {
+test('never restores a remembered loopback address when enabling sharing', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async () =>
@@ -119,12 +117,43 @@ test('retains a remembered loopback address with its reachability warning', asyn
     }),
   );
   expect(
-    (screen.getByRole('radio', { name: /localhost:3000/ }) as HTMLInputElement)
-      .checked,
+    (
+      screen.getByRole('radio', {
+        name: new RegExp(OFFERED),
+      }) as HTMLInputElement
+    ).checked,
   ).toBe(true);
+  expect(screen.queryByText(/localhost/)).toBeNull();
+});
+
+test('an existing local-only Station stays recoverable without offering its address for sharing', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      reply({
+        ...off,
+        origins: [off.origins[2]],
+        active: {
+          ...off.active,
+          localAccounts: true,
+          projectSharing: true,
+          publicOrigin: 'http://localhost:3000',
+        },
+      }),
+    ),
+  );
+  mount();
+  await screen.findByText(/This computer only/);
+  expect(screen.queryByText(/localhost/)).toBeNull();
+  expect(screen.queryByRole('radio')).toBeNull();
   expect(
-    screen.getByText('Only people on this computer can use this address.'),
+    screen.getByText(/Open this page through an allowed HTTPS/),
   ).toBeTruthy();
+  fireEvent.click(screen.getByRole('switch'));
+  expect(screen.getByRole('button', { name: 'Review change' })).toHaveProperty(
+    'disabled',
+    false,
+  );
 });
 
 test('shows an unresolved pending change from the server', async () => {
@@ -299,10 +328,10 @@ test('the operator picks an offered address, confirms, and Station restarts into
   const lan = screen.getByRole('radio', { name: /192\.168\.1\.20/ });
   expect((lan as HTMLInputElement).disabled).toBe(true);
   expect(screen.getByText(/Needs HTTPS/)).toBeTruthy();
-  // The first selectable address is preselected; pick another, then back.
+  // Only the HTTPS address can be applied.
   const tailnet = screen.getByRole('radio', { name: new RegExp(OFFERED) });
   expect((tailnet as HTMLInputElement).checked).toBe(true);
-  fireEvent.click(screen.getByRole('radio', { name: /localhost:3000/ }));
+  expect(screen.queryByRole('radio', { name: /localhost/ })).toBeNull();
   fireEvent.click(tailnet);
   fireEvent.click(screen.getByRole('button', { name: 'Review change' }));
   await waitFor(() =>

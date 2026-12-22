@@ -62,6 +62,8 @@ first-time user evidence.**
 | Work alone | Desktop and phone-width [first run](../../tests/first-run-live.spec.ts) with an isolated home and a local model fixture for the phone reply | Repeat on an installed build. Compare setup and private work before sharing, during sharing and after turning it off. No new team steps. |
 | Send one answer | At `0b650f7379`, an [unpaired Chromium reader](../../tests/answer-share-live.spec.ts) on the same Mac saw only the answer and limited provenance. Reopening in the same tab after revocation or expiry cleared the answer. | Have a first-time reader open the [link](../user/sharing-answers.md) on another device. Check whether both people understand that it grants no replies and revocation cannot recall a delivered copy. |
 | Invite a Commenter | [Guest browser journey](../../tests/project-guest-shared-task-live.spec.ts) on macOS, Linux and Windows with Project activation from a private Task and host approval | Have two people set up access, accept, approve the browser with an owner passkey, allow replies and exchange feedback using only visible controls. |
+| Choose an invitation route | [Invitation controls](../../src-ui/src/__tests__/project-settings.browser.test.tsx) use a simulated route report and handshake. The [guest admin fixture](../../tests/project-guest-admin-live.spec.ts) saves a route on first use, selects it after reload and opens the generated invitation in another browser with isolated DNS and TLS. | From a different network, choose a real reachable VPN route, accept the Task link and confirm its role. Withdraw the route before creating a second link. Verify no invitation is issued and the default remains usable. |
+| Return through a sign-in provider | [Keycloak with an approved browser](#external-sign-in-on-december-12-2026) reopened the exact published Task and refused it after membership removal. | Repeat on a reachable HTTPS Station with a separately administered identity provider. |
 | See who is here | [Separate Linux and Windows browsers](#three-computer-recheck-on-december-14-2026) checked per-tab consent, hiding, expiry after simulated network loss, fresh consent on return and disabling the preview. | Ask first-time guests who can see them. Repeat on a suspended phone and with two tabs for the same person. |
 | Work concurrently | [Personal room fixture](../reference/project-task-room-collaboration-acceptance.md) with two paired devices. The [typing pilot](#selected-feedback-and-typing-on-december-12-2026) checked focus and privacy while a draft was open. | Two accounts send while one is reading. Preserve draft, focus, position and attribution. Observe simultaneous edits and stale revisions separately. |
 | Withdraw access | Open Chat and Brief cleared on two computers. Saved links and history were refused. Membership was removed separately. [Account lab](../guides/local-collaboration-lab.md) covers session changes. | Repeat on a suspended phone and while typing, queued and running. Check the affected stream, delayed result and reopened link. Another authorized person's work continues. |
@@ -347,6 +349,28 @@ link with a Task bookmark. The passing run checks both destinations separately.
 The local HTTP suite also refused a new request after removal without starting
 model work. Browser visibility alone cannot prove that refusal.
 
+## External sign-in on December 12, 2026
+
+Tested a local Keycloak 26.8.2 realm and a fresh Chromium profile against
+an isolated Station. The confidential client required S256 PKCE and the
+exact [Station callback](../guides/deployment-authentication.md#optional-oidc-choices-with-local-accounts).
+The Station held two Projects, one private and one with a published Task.
+
+| Step | Observed |
+| --- | --- |
+| Open a verified-email invitation while signed in under a different local username | The browser offered **Sign out** and withheld **Accept invitation**. Signing out and reloading kept the invitation. |
+| Check the sign-in choices at 390 and 1440 px, in both themes | Keycloak appeared first. Keyboard and touch opened and closed **Other sign-in methods**. The form offered no new username registration. |
+| Decline Keycloak consent, then retry | The browser returned to the same invitation. No membership appeared. The same link still worked. |
+| Sign in from an invitation at 390 px | A verified email matched the invitation. The membership list stayed empty until **Accept invitation**. |
+| Accept as Viewer | No Task title appeared before the browser request and matching six-digit approval on the host. The published Task then appeared. The private Project stayed hidden. |
+| Sign out and open the saved Task at 1440 px | With the browser callback and discovery fixes alone, Keycloak returned to the Project list. With the saved-link fix, keyboard sign-in restored the identical URL and the selected Task content loaded. |
+| Remove the Viewer and reload | The account remained signed in. The Task disappeared and the account had no shared Projects. |
+
+One operator controlled this run on loopback. It covers no hosted Kontour
+account, public social provider, physical phone or independent participant.
+Repeat the last two steps with the real member link. A generic “Shared Task”
+heading can appear before the content check finishes.
+
 ## Three-computer recheck on December 14, 2026
 
 On `425533c427` the first model request never left the guest browser.
@@ -579,8 +603,15 @@ private. Close both servers and tunnels after the run.
 Set `STATION_COMMENTER_BROWSER_WS` and `STATION_VIEWER_BROWSER_WS` to the
 forwarded `ws://127.0.0.1:<port>/<path>` endpoints for the guest suite.
 [Guest setup](../../tests/helpers/guest-browser.ts) requires both when either
-is supplied. Playwright forwards only the isolated Station UI port. Verify
-the operating system and host at each end before claiming distinct machines.
+is supplied. Choose one unused high port (32768–65535) on all three machines
+and set `STATION_GUEST_HTTPS_PROXY_PORT` to that number on the operator host.
+For each SSH connection add `-o ExitOnForwardFailure=yes` and
+`-R 127.0.0.1:<port>:127.0.0.1:<port>` using that same number on both ends.
+This forwards only the [test HTTPS proxy](../../tests/helpers/guest-https.ts).
+It accepts `station.test:443` and connects to the isolated Station UI. The
+guest contexts accept its temporary self-signed certificate. Local runs
+allocate a free port automatically. Both modes need OpenSSL on the operator host.
+Verify the operating system and host at each end before claiming distinct machines.
 A tunnel supplies reachability for this test. It leaves public link setup,
 independent human use and execution on a second runner unverified.
 

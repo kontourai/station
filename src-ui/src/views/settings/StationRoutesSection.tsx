@@ -11,6 +11,10 @@ import {
   useConnections,
 } from '@kontourai/station-connect';
 import {
+  PUBLIC_STATION_HANDSHAKE_PATH,
+  parsePublicStationHandshake,
+} from '@kontourai/station-contracts/environment-security';
+import {
   isTrustedConsentOrigin,
   type StationRoutePublication,
 } from '@kontourai/station-contracts/station-routes';
@@ -19,6 +23,7 @@ import {
   useUpdateConfigMutation,
 } from '@kontourai/station-sdk';
 import { Field } from '@kontourai/ui/react';
+import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
@@ -26,6 +31,8 @@ import {
   useStationRoutesPreview,
   useStationRoutesQuery,
 } from '../../components/connections/useStationRoutes';
+import { InlineLink } from '../../components/InlineLink';
+import { GlobeGlyph, PlusGlyph } from '../../components/icons/Glyph';
 import { RememberDevice } from '../../components/RememberDevice';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
@@ -75,7 +82,14 @@ export function StationRoutesSection() {
 }
 
 function StationRoutes({ connection }: { connection: SavedConnection }) {
-  const { apiBase, addRoute, removeRoute } = useConnections();
+  const {
+    addRoute,
+    removeRoute,
+    apiBase,
+    nativeShell,
+    connections,
+    reconcileHandshake,
+  } = useConnections();
   const health = useConnectionStatus({
     checkHealth: checkServerHealth,
     probeEndpoint: probeServerConnection,
@@ -88,6 +102,57 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
   const [address, setAddress] = useState('');
   const [error, setError] = useState<string | null>(null);
 
+  // A fresh browser's default profile starts without a Station ID. Only
+  // identify the page we're on, never the address someone is typing.
+  const identify =
+    adding &&
+    editable &&
+    !nativeShell &&
+    !connection.environmentId &&
+    !connection.endpointCandidate &&
+    connection.credentialState !== 'saved' &&
+    connection.url === window.location.origin &&
+    apiBase === connection.url;
+  const stationId = identify ? reported.data?.environmentId : undefined;
+  const duplicate =
+    !!stationId && connections.some((item) => item.environmentId === stationId);
+  const identity = useQuery({
+    queryKey: ['route-editor-identity', connection.id, apiBase, stationId],
+    enabled: !!stationId && !duplicate,
+    // A local Station can answer even when the browser reports no internet.
+    networkMode: 'always',
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal }) => {
+      const response = await fetch(PUBLIC_STATION_HANDSHAKE_PATH, {
+        credentials: 'omit',
+        cache: 'no-store',
+        redirect: 'error',
+        signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+      });
+      const handshake =
+        response.ok && parsePublicStationHandshake(await response.json());
+      if (!handshake || handshake.environmentId !== stationId)
+        throw new Error('Station identity mismatch');
+      return handshake;
+    },
+  });
+  const checking =
+    identify &&
+    (reported.isPending ||
+      reported.isFetching ||
+      reported.isPaused ||
+      (!!stationId &&
+        !duplicate &&
+        (identity.isPending || identity.isFetching || identity.isPaused)));
+  const identityError = duplicate
+    ? 'This Station is already saved.'
+    : stationId && identity.isError
+      ? 'Couldn’t verify this Station.'
+      : null;
+
+  const routeError = identityError ?? error;
   const host = connection.name || connection.url;
   const results = new Map(
     health.routes.map((result) => [result.endpointId, result]),
@@ -114,8 +179,17 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (checking || identityError) return;
     setError(null);
     try {
+      if (stationId) {
+        if (!identity.data) return;
+        const bound = reconcileHandshake(connection.id, identity.data);
+        if (bound?.id !== connection.id || bound.environmentId !== stationId) {
+          setError('This Station changed. Reopen the route editor.');
+          return;
+        }
+      }
       if (!addRoute?.(connection.id, address)) {
         setError('No route was added. Check the saved addresses above.');
         return;
@@ -136,13 +210,14 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
 
   return (
     <SettingsSection
-      icon="◉"
+      icon={<GlobeGlyph />}
       title="Routes"
       id="section-station-routes"
       action={
         removable.length > 0 ? (
           <Button
-            variant="link"
+            variant="ghost"
+            tone="link"
             size="sm"
             onClick={() => setEditing((value) => !value)}
           >
@@ -208,7 +283,8 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
                 </div>
                 {editing && removable.includes(endpoint) && (
                   <Button
-                    variant="link"
+                    variant="ghost"
+                    tone="link"
                     size="sm"
                     className="station-routes__remove"
                     aria-label={`Remove ${label} route ${endpoint.url}`}
@@ -255,45 +331,74 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
                 inputMode="url"
                 aria-label="Route address"
                 className="station-routes__input"
-                placeholder="http://100.64.0.1:3141"
+                placeholder="https://station.example.com"
                 value={address}
                 // biome-ignore lint/a11y/noAutofocus: opened by an explicit Add route press
                 autoFocus
                 onChange={(event) => setAddress(event.target.value)}
               />
-              <Button
-                type="submit"
-                variant="link"
-                size="sm"
-                disabled={!address.trim()}
-              >
-                Add
-              </Button>
-              <Button
-                variant="link"
-                size="sm"
-                onClick={() => {
-                  setAdding(false);
-                  setAddress('');
-                  setError(null);
-                }}
-              >
-                Cancel
-              </Button>
-              {error && (
-                <p className="station-routes__error" role="alert">
-                  {error}
-                </p>
+              <ActionRow
+                overflowLabel="More route actions"
+                secondary={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setAdding(false);
+                      setAddress('');
+                      setError(null);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                }
+                primary={
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    pending={checking}
+                    pendingLabel={
+                      reported.isPaused || identity.isPaused
+                        ? 'Waiting for connection…'
+                        : 'Checking…'
+                    }
+                    disabled={!address.trim() || !!identityError || checking}
+                  >
+                    Add
+                  </Button>
+                }
+              />
+              {routeError && (
+                <ErrorState
+                  className="station-routes__error"
+                  variant="compact"
+                  title={routeError}
+                  action={
+                    duplicate ? (
+                      <InlineLink to="/station/saved">
+                        Open saved Stations
+                      </InlineLink>
+                    ) : undefined
+                  }
+                  onRetry={
+                    stationId && identity.isError && !duplicate
+                      ? () => void identity.refetch()
+                      : undefined
+                  }
+                  retrying={identity.isFetching}
+                />
               )}
             </form>
           ) : (
             <Button
-              variant="link"
+              variant="ghost"
+              tone="link"
               size="sm"
               className="station-routes__add-route"
               onClick={() => setAdding(true)}
             >
-              + Add route
+              <PlusGlyph /> Add route
             </Button>
           ))}
       </div>

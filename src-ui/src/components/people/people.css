@@ -165,6 +165,11 @@
 }
 
 /* The Project invitation form (`InviteFlow`). */
+.invite-flow,
+.invitation-link {
+  font-size: var(--st-body);
+}
+
 .invite-flow {
   display: grid;
   min-inline-size: 0;
@@ -184,8 +189,13 @@
   border-radius: var(--k-radius-control);
   background: var(--k-panel);
   color: var(--k-text);
-  padding: var(--k-space-2);
+  padding-block: var(--k-space-2);
   font: inherit;
+  font-size: var(--st-field-size, var(--st-body));
+}
+
+.invite-flow input:not([type="checkbox"], [type="radio"]) {
+  padding-inline: var(--k-space-2);
 }
 
 .invite-flow__heading {
@@ -194,9 +204,6 @@
   gap: var(--k-space-2);
 }
 
-.invite-flow__heading h3 {
-  margin: 0;
-}
 .invite-flow__help {
   min-width: 44px;
   min-height: 44px;
@@ -217,22 +224,93 @@
   min-height: 44px;
 }
 
-.invite-flow__address {
-  display: grid;
+.invite-flow__route,
+.invite-flow__route select {
   min-inline-size: 0;
+  inline-size: 100%;
+}
+
+.invite-flow__settings bdi,
+.invite-flow__destination bdi {
+  overflow-wrap: anywhere;
+}
+
+.invite-flow__destination svg {
+  vertical-align: middle;
+}
+
+.invite-flow__caption,
+.invite-flow__destination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--k-space-1) var(--k-space-2);
+  justify-content: space-between;
+}
+
+.invite-flow__issue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  color: var(--k-negative);
+}
+
+.invite-flow__issue > .button {
+  margin-inline-start: auto;
+  min-block-size: 44px;
+}
+
+.invite-flow__issue > span,
+.invite-flow__method {
+  display: inline-flex;
+  align-items: center;
   gap: var(--k-space-1);
+}
+
+.invite-flow__issue > span {
+  flex: 1 1 9rem;
+}
+
+.invite-flow__issue svg {
+  flex: none;
+}
+
+.invite-flow__method {
+  white-space: nowrap;
+  color: var(--k-text-muted);
+}
+
+.invite-flow__address {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  gap: var(--k-space-3);
   padding: var(--k-space-3);
   border: var(--k-border-thin) solid var(--k-line);
   border-radius: var(--k-radius-control);
 }
 
+.invite-flow__address > svg {
+  flex: none;
+  color: var(--k-text-muted);
+}
+.invite-flow__address > div {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--k-space-1);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
 .invite-flow__address code {
   overflow-wrap: anywhere;
   color: var(--k-text);
+  font: inherit;
+  font-weight: var(--st-w-medium);
 }
 
-.invite-flow__address p,
 .invitation-link p {
+  text-wrap: balance;
   margin: 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
@@ -246,16 +324,6 @@
   border: var(--k-border-thin) solid var(--k-line-strong);
   border-radius: var(--k-radius-md);
   background: var(--k-panel);
-}
-
-.invitation-link h3 {
-  margin: 0;
-}
-
-.invitation-link summary {
-  min-height: 44px;
-  line-height: 44px;
-  cursor: pointer;
 }
 
 .invitation-link strong {
@@ -272,6 +340,7 @@
   background: var(--k-bg);
   color: var(--k-text);
   font: inherit;
+  font-size: var(--st-field-size, var(--st-body));
 }
 
 .invitation-roles {
@@ -332,6 +401,7 @@
 }
 
 .invitation-scope summary,
+.invitation-link summary,
 .invite-flow__settings summary {
   min-height: 44px;
   display: flex;
@@ -342,11 +412,13 @@
 }
 
 .invitation-scope summary svg:last-child,
+.invitation-link summary svg:last-child,
 .invite-flow__settings summary svg:last-child {
   margin-inline-start: auto;
 }
 
 .invitation-scope details[open] summary svg:last-child,
+.invitation-link details[open] summary svg:last-child,
 .invite-flow__settings[open] summary svg:last-child {
   transform: rotate(180deg);
 }

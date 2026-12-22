@@ -1,0 +1,25 @@
+{
+  "revision": "1b54cb32c4c81d38e23e6f4adb66d396a080d7f3",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the sharing setup link against the updated device instructions. A first browser starts read-only, replies require participation and a Commenter role or higher, and operator pairing remains separate.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Checked both guest device editors against scope administration and expected-grant checks. Filtering new choices leaves server authority and concurrent update protection unchanged.","inputs":["docs/architecture/modules/identity-and-access.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Compared both editors with the personal Standard terminal preset, exact read and operate participation preset, and preservation of existing grants. Guest browsers only see Standard when they already hold it.","inputs":["docs/guides/connections.md","packages/connect/src/__tests__/DeviceScopeEditor.test.tsx","packages/connect/src/react/connection-manager-modal/DeviceScopeEditor.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked revised guest choices against Station Devices and Connect, the desktop and mobile fixtures, and the existing scope narrowing rules for grants with extra permissions.","inputs":["docs/guides/deployment-authentication.md","packages/connect/src/core/deviceAccessLevels.ts","src-ui/src/views/station/StationDevices.tsx","src-ui/src/views/station/__tests__/StationDevices.test.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Verified the guest choice filter is confined to device editors. CLI integration, hosted transport and invitation protocol remain unchanged.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the phone connection steps against personal Standard and full device pairing. Guest browser choices are separate from the personal Connect flow.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Inspected the signed-out capture. The operator inventory is gated and Connect is available. No guest device editor is open.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","packages/connect/src/react/connection-manager-modal/DeviceScopeEditor.tsx"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Inspected both collapsed personal device rows, Change access and Remove actions and passkey reminder. The guest-only filter leaves this view unchanged.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","packages/connect/src/react/connection-manager-modal/DeviceScopeEditor.tsx"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked the personal second browser review from Read to Read with Skip approval prompts. The passkey and Cancel actions still match the unchanged personal flow.","inputs":["docs/learn/media/operator-s4-step-up-review.png","packages/connect/src/react/connection-manager-modal/DeviceScopeEditor.tsx"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Verified the collapsed second browser shows Custom access after approval. The guest choice change has no effect on these personal rows.","inputs":["docs/learn/media/operator-s4-after-step-up.png","packages/connect/src/react/connection-manager-modal/DeviceScopeEditor.tsx"]}
+  ]
+}

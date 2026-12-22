@@ -1,0 +1,7 @@
+{
+  "revision": "a280dc7331145f1c022495c247e2dc559a206e26",
+
+  "notes": [
+    {"path":"docs/plans/first-release-ui.md","note":"Checked after the station-17b access editor wording changed in first-release-station.md. Slice 2.2 still lists station-17b items 1 and 2 for the inline access editor; scope and dependencies are unchanged.","inputs":["docs/plans/first-release-ui.md","docs/design/first-release-station.md"]}
+  ]
+}

@@ -253,7 +253,10 @@ import { setConfiguredAndroidSdkReader } from '../../services/devices/toolchain/
 import { DeviceToolchainService } from '../../services/devices/toolchain/device-toolchain-service.js';
 import { HtmlReplyPreview } from '../../services/html-reply-preview.js';
 import { AccountPreferencesStore } from '../../services/identity/account-preferences.js';
-import { accountSharingOriginOptions } from '../../services/identity/account-sharing-origins.js';
+import {
+  accountSharingOriginOptions,
+  invitationRoutes,
+} from '../../services/identity/account-sharing-origins.js';
 import type { ApplicationSessionService } from '../../services/identity/application-session-service.js';
 import type { AuthorityObservationRequestContext } from '../../services/identity/authority-observation.js';
 import { CustomAppearanceStore } from '../../services/identity/custom-appearance.js';
@@ -3637,14 +3640,19 @@ export function configureRuntimeRoutes(
     createDeploymentAuthenticationRoutes(
       context.deploymentAuthentication,
       context.projectMembership && context.deploymentAuthentication
-        ? (request, token, environment) =>
+        ? (request, token, environment, expectedActor) =>
             context.projectMembership!.accept(token, {
               async current() {
                 const account =
                   await context.deploymentAuthentication!.service.authenticate(
                     request,
                   );
-                if (account.kind !== 'authenticated')
+                // An invitation page can outlive an account switch in another tab.
+                if (
+                  account.kind !== 'authenticated' ||
+                  (expectedActor !== undefined &&
+                    account.principal.id !== expectedActor)
+                )
                   throw new ProjectMembershipRefusal('forbidden');
                 let accountOwnsPerson: boolean;
                 try {
@@ -4292,6 +4300,23 @@ export function configureRuntimeRoutes(
     );
   }
 
+  const getInvitationRoutes = async (request: Request) => {
+    if (
+      localClientsOnly ||
+      !context.localAccounts ||
+      context.localAccounts.service !==
+        context.deploymentAuthentication?.service ||
+      !isOperatorInPersonNotAgent(request)
+    )
+      return undefined;
+    const options = await invitationRoutes(
+      context.localAccounts,
+      originPolicy,
+      context.port,
+      context.consentChannel?.publication?.consentOrigin,
+    );
+    return isRequestPrincipalCurrent(request) ? options : undefined;
+  };
   configureDevicePairingHostRoutes(
     context.app,
     context.environmentSecurityService.devicePairing,
@@ -4301,6 +4326,10 @@ export function configureRuntimeRoutes(
       resolveOwnedIngressOrigins: publicIngressOriginResolver(context.port)
         .resolveOwned,
       endpointCheck: {
+        mayCheckInvitation: async (request, origin) =>
+          (await getInvitationRoutes(request))?.passwordOrigins.includes(
+            origin,
+          ) === true,
         environmentId: async () =>
           (await context.environmentSecurityService.getPublicHandshake())
             .environmentId,
@@ -4436,6 +4465,7 @@ export function configureRuntimeRoutes(
     createSystemRoutes(
       {
         ...createRuntimeSystemRouteDeps(context),
+        invitationRoutes: getInvitationRoutes,
         stationStorage: hostSettings
           ? createStationStorageProbe(
               context.configLoader.getProjectHomeDir(),

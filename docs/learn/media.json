@@ -653,12 +653,12 @@
     {
       "path": "docs/learn/media/project-invitation-before-390-light.png",
       "kind": "image",
-      "digest": "eafa59e1b003080eb2f32bd9339d6103c0c5e6e11f222e61c36a79b6d22b7265",
+      "digest": "aa230e5aa891fd4ecff5ae1013f1e0b43b0930c3c68e0deea009f8acecf01cad",
       "alt": "Choose the Viewer role and create a private invitation in People and access.",
       "caption": "Choose a role and check where guests sign in. Phone layout in light mode.",
       "scenario": "Project invitation management",
-      "evidence": "Synthetic Project and local sign-in address in Chromium at 390px, light theme, before creating a Viewer invitation. The mounted AccessSection and SDK use fixture responses at 896ff553db8f885762f7d2fad9121c0aaa9e1f72. The test checks action targets, keyboard focus, layout and reset. It does not establish network reachability or human onboarding.",
-      "capturedRevision": "896ff553db8f885762f7d2fad9121c0aaa9e1f72",
+      "evidence": "Synthetic Project in Chromium at 390px, light theme, before creating a Viewer invitation over an HTTPS LAN address. The mounted AccessSection and SDK use fixture responses at db33c965e942ec995abed75f162486da3adfac06. The test loads Station fonts and checks alignment, keyboard focus, target sizes, loopback suppression and reset. It does not establish reachability or human onboarding.",
+      "capturedRevision": "db33c965e942ec995abed75f162486da3adfac06",
       "documents": [
         "docs/guides/deployment-authentication.md"
       ]
@@ -666,12 +666,12 @@
     {
       "path": "docs/learn/media/project-invitation-before-1440-dark.png",
       "kind": "image",
-      "digest": "07552f5c76738fdc7cddf2c9d143254d0da36b8decdc49a8e08e76bf56879e8b",
+      "digest": "9a0d3d18ddc85f23670bef2a811eab091a200ba98d9fc5df2e365b5170cc4b8e",
       "alt": "Choose the Viewer role and create a private invitation in People and access.",
       "caption": "Choose a role and check where guests sign in. Desktop layout in dark mode.",
       "scenario": "Project invitation management",
-      "evidence": "Synthetic Project and local sign-in address in Chromium at 1440px, dark theme, before creating a Viewer invitation. The mounted AccessSection and SDK use fixture responses at 896ff553db8f885762f7d2fad9121c0aaa9e1f72. The test checks action targets, keyboard focus, layout and reset. It does not establish network reachability or human onboarding.",
-      "capturedRevision": "896ff553db8f885762f7d2fad9121c0aaa9e1f72",
+      "evidence": "Synthetic Project in Chromium at 1440px, dark theme, before creating a Viewer invitation over an HTTPS LAN address. The mounted AccessSection and SDK use fixture responses at db33c965e942ec995abed75f162486da3adfac06. The test loads Station fonts and checks alignment, keyboard focus, target sizes, loopback suppression and reset. It does not establish reachability or human onboarding.",
+      "capturedRevision": "db33c965e942ec995abed75f162486da3adfac06",
       "documents": [
         "docs/guides/deployment-authentication.md"
       ]
@@ -679,12 +679,12 @@
     {
       "path": "docs/learn/media/project-invitation-after-390-light.png",
       "kind": "image",
-      "digest": "695905817065b16a3ed30a34a2c04d12426adc23f96e1c259e241516ae0de8fd",
+      "digest": "bb8360c5b50e0ea51ceefc382bfea9b2000bcc44dd04bc0332197163a848360d",
       "alt": "Copy link has keyboard focus beside Invite another. The new invitation appears as pending.",
       "caption": "Copy the private link before inviting another person. Phone layout in light mode.",
       "scenario": "Project invitation management",
-      "evidence": "Synthetic Project and local sign-in address in Chromium at 390px, light theme, after creating a Viewer invitation. The mounted AccessSection and SDK use fixture responses at 896ff553db8f885762f7d2fad9121c0aaa9e1f72. The test checks action targets, keyboard focus, layout and reset. It does not establish network reachability or human onboarding.",
-      "capturedRevision": "896ff553db8f885762f7d2fad9121c0aaa9e1f72",
+      "evidence": "Synthetic Project in Chromium at 390px, light theme, after creating a Viewer invitation over an HTTPS LAN address. The mounted AccessSection and SDK use fixture responses at db33c965e942ec995abed75f162486da3adfac06. The test loads Station fonts and checks alignment, keyboard focus, target sizes, loopback suppression and reset. It does not establish reachability or human onboarding.",
+      "capturedRevision": "db33c965e942ec995abed75f162486da3adfac06",
       "documents": [
         "docs/guides/deployment-authentication.md"
       ]
@@ -692,12 +692,12 @@
     {
       "path": "docs/learn/media/project-invitation-after-1440-dark.png",
       "kind": "image",
-      "digest": "083f9ac0f402716a47f3e962bebd7e9307eb0ac6aab519443a67f8f40110a92b",
+      "digest": "c7fd6494397af7c3fb2941fb66653cf33477f89b0cebdd25b7bcc0d1ccb55f6c",
       "alt": "Copy link has keyboard focus beside Invite another. The new invitation appears as pending.",
       "caption": "Copy the private link before inviting another person. Desktop layout in dark mode.",
       "scenario": "Project invitation management",
-      "evidence": "Synthetic Project and local sign-in address in Chromium at 1440px, dark theme, after creating a Viewer invitation. The mounted AccessSection and SDK use fixture responses at 896ff553db8f885762f7d2fad9121c0aaa9e1f72. The test checks action targets, keyboard focus, layout and reset. It does not establish network reachability or human onboarding.",
-      "capturedRevision": "896ff553db8f885762f7d2fad9121c0aaa9e1f72",
+      "evidence": "Synthetic Project in Chromium at 1440px, dark theme, after creating a Viewer invitation over an HTTPS LAN address. The mounted AccessSection and SDK use fixture responses at db33c965e942ec995abed75f162486da3adfac06. The test loads Station fonts and checks alignment, keyboard focus, target sizes, loopback suppression and reset. It does not establish reachability or human onboarding.",
+      "capturedRevision": "db33c965e942ec995abed75f162486da3adfac06",
       "documents": [
         "docs/guides/deployment-authentication.md"
       ]

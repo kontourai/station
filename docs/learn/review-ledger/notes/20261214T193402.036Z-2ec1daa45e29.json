@@ -1,0 +1,33 @@
+{
+  "revision": "2fc1fba96c432674a7db5db37cbc8909b8d1e750",
+
+  "notes": [
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"Inspected the refreshed before-390-light capture for heading alignment, type, control spacing and the Viewer invitation state. The fixture uses an HTTPS LAN site and synthetic people. It makes no reachability claim.","inputs":["docs/learn/media/project-invitation-before-390-light.png","src-ui/src/__tests__/project-settings.browser.test.tsx","src-ui/src/components/people/InviteFlow.tsx","src-ui/src/components/people/people.css","src-ui/src/views/project-settings/AccessPanelView.tsx","src-ui/src/views/project-settings/AccessSection.tsx","src-ui/src/views/project-settings/project-access.css"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"Inspected the refreshed after-390-light capture for heading alignment, type, control spacing and the Viewer invitation state. The fixture uses an HTTPS LAN site and synthetic people. It makes no reachability claim.","inputs":["docs/learn/media/project-invitation-after-390-light.png","src-ui/src/__tests__/project-settings.browser.test.tsx","src-ui/src/components/people/InviteFlow.tsx","src-ui/src/components/people/people.css","src-ui/src/views/project-settings/AccessPanelView.tsx","src-ui/src/views/project-settings/AccessSection.tsx","src-ui/src/views/project-settings/project-access.css"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"Inspected the refreshed before-1440-dark capture for heading alignment, type, control spacing and the Viewer invitation state. The fixture uses an HTTPS LAN site and synthetic people. It makes no reachability claim.","inputs":["docs/learn/media/project-invitation-before-1440-dark.png","src-ui/src/__tests__/project-settings.browser.test.tsx","src-ui/src/components/people/InviteFlow.tsx","src-ui/src/components/people/people.css","src-ui/src/views/project-settings/AccessPanelView.tsx","src-ui/src/views/project-settings/AccessSection.tsx","src-ui/src/views/project-settings/project-access.css"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"Inspected the refreshed after-1440-dark capture for heading alignment, type, control spacing and the Viewer invitation state. The fixture uses an HTTPS LAN site and synthetic people. It makes no reachability claim.","inputs":["docs/learn/media/project-invitation-after-1440-dark.png","src-ui/src/__tests__/project-settings.browser.test.tsx","src-ui/src/components/people/InviteFlow.tsx","src-ui/src/components/people/people.css","src-ui/src/views/project-settings/AccessPanelView.tsx","src-ui/src/views/project-settings/AccessSection.tsx","src-ui/src/views/project-settings/project-access.css"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the discussion and account help plus the acceptance matrix against the updated test. The shared-work URL uses the configured HTTPS site and never grants a turn or membership.","inputs":["src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the discussion and account help plus the acceptance matrix against the updated test. The shared-work URL uses the configured HTTPS site and never grants a turn or membership.","inputs":["src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the discussion and account help plus the acceptance matrix against the updated test. The shared-work URL uses the configured HTTPS site and never grants a turn or membership.","inputs":["src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed route origin terminology and the integration and package guidance. The sharing helper narrows invitation destinations without changing general route parsing or adding an entry point.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed route origin terminology and the integration and package guidance. The sharing helper narrows invitation destinations without changing general route parsing or adding an entry point.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Reviewed route origin terminology and the integration and package guidance. The sharing helper narrows invitation destinations without changing general route parsing or adding an entry point.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked Settings cross-links in the preview and efficiency guides. Setting an HTTPS sign-in address stays opt-in, with no effect on model preferences or tool supervision.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked Settings cross-links in the preview and efficiency guides. Setting an HTTPS sign-in address stays opt-in, with no effect on model preferences or tool supervision.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the multi-browser journey against the acceptance matrix. HTTPS via an isolated test proxy exercises the browser flow without proving a deployed TLS setup or a human pilot.","inputs":["tests/project-guest-shared-task-live.spec.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Traced the handoff from the HTTPS guest page through the existing approval and discussion path. The matrix still requires an independent operator approval.","inputs":["tests/helpers/guest-agent-handoff.ts"]}
+  ]
+}

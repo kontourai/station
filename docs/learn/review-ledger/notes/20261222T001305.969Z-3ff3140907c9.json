@@ -1,0 +1,17 @@
+{
+  "revision": "b7136c3674aeaf5848f98dfcbb8864d4b564f731",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked every citing page and capture after the test dropped an unused captureSettledScreenshot import that main had removed. No capture step, viewport, theme or assertion changed, so the recorded invitation screenshots and the claims citing this test still hold.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"Checked every citing page and capture after the test dropped an unused captureSettledScreenshot import that main had removed. No capture step, viewport, theme or assertion changed, so the recorded invitation screenshots and the claims citing this test still hold.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"Checked every citing page and capture after the test dropped an unused captureSettledScreenshot import that main had removed. No capture step, viewport, theme or assertion changed, so the recorded invitation screenshots and the claims citing this test still hold.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"Checked every citing page and capture after the test dropped an unused captureSettledScreenshot import that main had removed. No capture step, viewport, theme or assertion changed, so the recorded invitation screenshots and the claims citing this test still hold.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"Checked every citing page and capture after the test dropped an unused captureSettledScreenshot import that main had removed. No capture step, viewport, theme or assertion changed, so the recorded invitation screenshots and the claims citing this test still hold.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked every citing page and capture after the test dropped an unused captureSettledScreenshot import that main had removed. No capture step, viewport, theme or assertion changed, so the recorded invitation screenshots and the claims citing this test still hold.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]}
+  ]
+}

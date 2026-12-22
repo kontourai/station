@@ -156,6 +156,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   cleanup();
+  vi.unstubAllGlobals();
   await vi.dynamicImportSettled();
   addRoute.mockClear();
   removeRoute.mockClear();
@@ -222,14 +223,14 @@ describe('StationRoutesSection', () => {
 
   it('adds a typed route and reports an unusable address', () => {
     renderPanel(station());
-    fireEvent.click(screen.getByRole('button', { name: '+ Add route' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add route' }));
     const input = screen.getByLabelText('Route address');
     fireEvent.change(input, { target: { value: 'http://10.0.0.4:3774' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(addRoute).toHaveBeenCalledWith('home', 'http://10.0.0.4:3774');
     expect(screen.queryByLabelText('Route address')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: '+ Add route' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add route' }));
     addRoute.mockImplementationOnce(() => {
       throw new Error('Enter an address that starts with http:// or https://.');
     });
@@ -240,9 +241,74 @@ describe('StationRoutesSection', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/http:\/\//);
   });
 
+  it.each(['different Station', 'duplicate profile'] as const)(
+    'refuses to bind the fresh browser profile to a %s when adding a route',
+    async (scenario) => {
+      const current = station({
+        url: window.location.origin,
+        environmentId: null,
+        credentialState: 'device-session',
+      });
+      const reconcileHandshake = vi.fn();
+      state.connections = {
+        ...state.connections,
+        apiBase: current.url,
+        connections:
+          scenario === 'duplicate profile'
+            ? [current, station({ id: 'already-saved' })]
+            : [current],
+        reconcileHandshake,
+      };
+      const handshake = vi.fn(async () =>
+        Response.json({
+          schemaVersion: 1,
+          environmentId: 'env-other',
+          authentication: { scheme: 'bearer', protocolVersion: 1 },
+          transports: { http: 1, sse: 1, websocket: 1 },
+          compatibility: {
+            serverVersion: '1.0.0',
+            protocolVersion: 1,
+            minClientProtocol: 1,
+          },
+        }),
+      );
+      vi.stubGlobal('fetch', handshake);
+      renderPanel(current);
+      await waitFor(() =>
+        expect(screen.queryByLabelText('Reading published routes')).toBeNull(),
+      );
+      expect(handshake).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Add route' }));
+      fireEvent.change(screen.getByLabelText('Route address'), {
+        target: { value: 'https://office.example.com' },
+      });
+      const alert = await screen.findByRole('alert');
+      if (scenario === 'duplicate profile') {
+        expect(alert.textContent).toContain('already saved');
+        expect(
+          within(alert)
+            .getByRole('link', { name: 'Open saved Stations' })
+            .getAttribute('href'),
+        ).toBe('/station/saved');
+        expect(handshake).not.toHaveBeenCalled();
+      } else {
+        expect(alert.textContent).toContain('Couldn’t verify this Station');
+        expect(handshake).toHaveBeenCalledWith(
+          '/.well-known/station/v1',
+          expect.objectContaining({ credentials: 'omit', redirect: 'error' }),
+        );
+      }
+      const add = screen.getByRole('button', { name: 'Add' });
+      expect(add.hasAttribute('disabled')).toBe(true);
+      fireEvent.click(add);
+      expect(reconcileHandshake).not.toHaveBeenCalled();
+      expect(addRoute).not.toHaveBeenCalled();
+    },
+  );
+
   it('retains a manual address when adding it makes no change', () => {
     renderPanel(station());
-    fireEvent.click(screen.getByRole('button', { name: '+ Add route' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add route' }));
     const input = screen.getByLabelText('Route address');
     fireEvent.change(input, { target: { value: lan.url } });
     addRoute.mockReturnValueOnce(false);
@@ -656,7 +722,7 @@ describe('StationRoutesSection', () => {
         'http://100.77.142.114:3774 · found automatically · not used by this app yet',
       ),
     ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: '+ Add route' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add route' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(state.fetch).toHaveBeenCalledWith(
       'http://192.168.50.16:3774/api/system/routes',

@@ -1,0 +1,29 @@
+{
+  "revision": "da505bd58088e8c026f092c1c67068cebd23cc53",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the setup and Project invitation links. Local passwords still work without a mail service for ordinary links. No hosted identity service is required.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Traced username registration through mayRegister and verified contacts through Project membership acceptance. Checked the invitation form and browser entry. Chromium with Keycloak at 390 and 1440 in both themes showed the external choice, allowed keyboard and touch access to other methods, kept membership empty after refusal and sign-in, and required acceptance and host approval. This was an isolated loopback issuer.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/__tests__/project-settings.browser.test.tsx","src-ui/src/components/people/InviteFlow.tsx","src-ui/src/components/people/__tests__/InviteFlow.test.tsx","src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The adapter and login operations are unchanged. The browser uses recipientEmail, externalLogins availability and current session contacts already supplied by those contracts.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The lab uses invitation-only enrollment and separate account and Device checks. Its unrestricted invitations can still create a local account. The new picker only prioritizes providers for a verified address.","inputs":["docs/guides/local-collaboration-lab.md","src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"A Project invitation and device pairing remain separate. The matching account had to accept and obtain browser approval in the live Keycloak journey.","inputs":["docs/guides/machine-relationships.md","src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the ordinary Task guest registration and invitation screenshots. The new browser assertions check the optional email input, then turn that choice off before creating the same unrestricted Viewer link. All five Project settings Chromium cases passed on Linux.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Compared the contact check and the membership owner. Browser guidance confers no grant. The server still checks current verified contacts and the invitation at acceptance. Browser approval and execution are unchanged.","inputs":["docs/security/remote-access-threat-model.md","src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified the personal setup and browser-approval guidance. The verified-address case only changes a restricted Project invitation and adds no account requirement to solo use.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"Reviewed the unrestricted Viewer capture and the Project settings browser fixture. The sender hint appears only when the email checkbox is selected. The fixture clears the address and deselects the checkbox before creating the link. The existing unrestricted capture remains representative.","inputs":["docs/learn/media/project-invitation-before-390-light.png","src-ui/src/__tests__/project-settings.browser.test.tsx","src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"Reviewed the unrestricted Viewer capture and the Project settings browser fixture. The sender hint appears only when the email checkbox is selected. The fixture clears the address and deselects the checkbox before creating the link. The existing unrestricted capture remains representative.","inputs":["docs/learn/media/project-invitation-before-1440-dark.png","src-ui/src/__tests__/project-settings.browser.test.tsx","src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"Reviewed the unrestricted Viewer capture and the Project settings browser fixture. The sender hint appears only when the email checkbox is selected. The fixture clears the address and deselects the checkbox before creating the link. The existing unrestricted capture remains representative.","inputs":["docs/learn/media/project-invitation-after-390-light.png","src-ui/src/__tests__/project-settings.browser.test.tsx","src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"Reviewed the unrestricted Viewer capture and the Project settings browser fixture. The sender hint appears only when the email checkbox is selected. The fixture clears the address and deselects the checkbox before creating the link. The existing unrestricted capture remains representative.","inputs":["docs/learn/media/project-invitation-after-1440-dark.png","src-ui/src/__tests__/project-settings.browser.test.tsx","src-ui/src/components/people/InviteFlow.tsx"]}
+  ]
+}

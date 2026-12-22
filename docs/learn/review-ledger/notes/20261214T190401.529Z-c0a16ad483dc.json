@@ -1,0 +1,11 @@
+{
+  "revision": "600c1ebf93070642fcb5768bc15aae28255b97d3",
+
+  "notes": [
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Checked the combined HTTP issuer tests against the discovery patch and the local provider. They still exercise timeout, fallback and verified callbacks. A new per-attempt return reference is independent of issuer availability and does not establish production issuer qualification.","inputs":["docs/architecture/modules/identity-and-access.md","src-server/services/identity/__tests__/local-account-oidc.test.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the merged issuer tests, provider login response, account entry and one-use tab parser. Station selects the /account URL and returns a fresh reference on success or cancellation for member sign-in. The saved selection stays in the tab, expires in ten minutes and grants no membership.","inputs":["docs/guides/deployment-authentication.md","src-server/services/identity/__tests__/local-account-oidc.test.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Traced the configured provider callback path and Station redirect. Invitation callbacks still return to /account for acceptance. Member callbacks use the same path with a Station-generated query reference. Forwarding the original query and cookies remains necessary, and no additional ingress route is needed.","inputs":["docs/guides/deployment.md","src-server/services/identity/local-account-provider.ts"]}
+  ]
+}

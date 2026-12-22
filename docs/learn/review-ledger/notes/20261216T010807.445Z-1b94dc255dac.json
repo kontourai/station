@@ -1,0 +1,7 @@
+{
+  "revision": "b70265e904104de79b5088590fca64296425f8d5",
+
+  "notes": [
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the combined admin journey against the saved HTTPS route, stale-tab 403, unchanged members and pending invitation, renewed consent, exact browser request, link cancellation and role demotion. Public reachability remains a separate deployment check.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","tests/project-guest-admin-live.spec.ts"]}
+  ]
+}

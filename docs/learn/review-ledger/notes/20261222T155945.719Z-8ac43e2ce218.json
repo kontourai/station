@@ -1,0 +1,15 @@
+{
+  "revision": "be5bd254e15ce562ee5e20529da2b8ce216ef746",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"People and access uses its body inset for the section header so the title aligns with the invitation steps; the invitation captures were regenerated at db33c965e9.","inputs":["src-ui/src/views/project-settings/project-access.css"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"People and access uses its body inset for the section header so the title aligns with the invitation steps; the invitation captures were regenerated at db33c965e9.","inputs":["src-ui/src/views/project-settings/project-access.css"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"People and access uses its body inset for the section header so the title aligns with the invitation steps; the invitation captures were regenerated at db33c965e9.","inputs":["src-ui/src/views/project-settings/project-access.css"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"People and access uses its body inset for the section header so the title aligns with the invitation steps; the invitation captures were regenerated at db33c965e9.","inputs":["src-ui/src/views/project-settings/project-access.css"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"People and access uses its body inset for the section header so the title aligns with the invitation steps; the invitation captures were regenerated at db33c965e9.","inputs":["src-ui/src/views/project-settings/project-access.css"]}
+  ]
+}

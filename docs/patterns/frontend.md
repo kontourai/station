@@ -214,6 +214,14 @@ with its feature. A new rule should have real consumers and one style owner.
 - Use `PageSectionGroup` for a named group inside a settings section. It owns
   the space above the group, heading size, and gap before its controls.
   Avoid browser-default heading margins and nested cards inside a settings card.
+  Use `.page-section__title` when a form or disclosure needs its own heading.
+  Section titles and body copy follow the interface font, text size and density.
+  Keep phone fields at the `--st-field-floor` minimum.
+- For rendered typography checks, pass `serveInterfaceFonts` as the
+  `beforeNavigate` callback to [scrollBrowserFixture](../../src-ui/src/__tests__/scroll-browser-fixture.ts).
+  Await the font load before measuring. Check the heading and action together
+  at default settings and with a different interface font in Compact at 125%.
+  The computed family name alone cannot tell you whether the font loaded.
 - `StatusSummary` (`src-ui/src/components/StatusSummary.tsx`) groups a resource
   name, version, status badge, and subdued check time. Desktop and server
   updates use it in both Updates and System settings; `compact` makes it one

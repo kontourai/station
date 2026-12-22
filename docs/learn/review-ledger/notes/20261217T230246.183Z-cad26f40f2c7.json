@@ -1,0 +1,7 @@
+{
+  "revision": "a280dc7331145f1c022495c247e2dc559a206e26",
+
+  "notes": [
+    {"path":"docs/design/first-release-station.md","note":"Checked after merging main's first-release design coverage (#6542). The station-17b access editor text now describes the shipped guest choices: Read-only and Participate by default, Standard only for existing Standard grants, Delegation only when it preserves extra grants, with participation bound to an account and capped by Project roles; slice 2.2 layout items are unchanged.","inputs":["docs/design/first-release-station.md"]}
+  ]
+}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isLoopbackOrUnspecifiedHost,
   isLoopbackOrUnspecifiedUrl,
+  isSharingOrigin,
   MAX_STATION_ROUTES,
   parseStationEndpointCheck,
   parseStationReachability,
@@ -350,6 +351,7 @@ describe('isLoopbackOrUnspecifiedUrl', () => {
     'http://127.0.0.2:3141',
   ])('%s points a device at itself', (address) => {
     expect(isLoopbackOrUnspecifiedUrl(address)).toBe(true);
+    expect(isSharingOrigin(address)).toBe(false);
   });
 
   it.each([
@@ -374,4 +376,25 @@ describe('isLoopbackOrUnspecifiedUrl', () => {
     expect(isLoopbackOrUnspecifiedHost('::ffff:127.0.0.1')).toBe(true);
     expect(isLoopbackOrUnspecifiedHost('fe80::1')).toBe(false);
   });
+});
+
+describe('isSharingOrigin', () => {
+  it.each([
+    'https://station.test',
+    'https://192.168.1.3:8443',
+    'https://[fd00::1]',
+    'https://127.example.com',
+  ])('allows %s', (origin) => expect(isSharingOrigin(origin)).toBe(true));
+  it.each([
+    undefined,
+    '',
+    'localhost',
+    'https://station.test:0',
+    'http://station.test',
+    'https://user@station.test',
+    'https://station.test/account',
+    'https://station.test?key',
+    'https://station.test#private',
+    'wss://station.test',
+  ])('refuses %s', (origin) => expect(isSharingOrigin(origin)).toBe(false));
 });

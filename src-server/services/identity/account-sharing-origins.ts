@@ -12,6 +12,7 @@ import type {
   AccountSharingOriginOption,
   AccountSharingOriginSource,
 } from '@kontourai/station-contracts/local-accounts';
+import { isSharingOrigin } from '@kontourai/station-contracts/station-routes';
 import type { StationOriginPolicy } from '../../security/station-browser-origins.js';
 import { authenticationOrigin } from './deployment-authentication-loader.js';
 
@@ -122,4 +123,30 @@ export function offeredAccountSharingOrigin(
     (option) => option.origin === requested && !option.unavailable,
   );
   return match?.origin;
+}
+
+/** Password sign-in requires both account admission and browser admission.
+ * A pairing-only address, an API listener or a consent page is never a guest UI. */
+export async function invitationRoutes(
+  accounts: { publicOrigin: string; allowedBrowserOrigins?: readonly string[] },
+  originPolicy: Pick<StationOriginPolicy, 'admits'>,
+  apiPort: number,
+  consentOrigin?: string | null,
+) {
+  const defaultOrigin = accounts.publicOrigin;
+  if (!isSharingOrigin(defaultOrigin)) return undefined;
+  const passwordOrigins: string[] = [];
+  for (const origin of new Set(accounts.allowedBrowserOrigins)) {
+    if (
+      origin === defaultOrigin ||
+      origin === consentOrigin ||
+      !isSharingOrigin(origin)
+    )
+      continue;
+    if (Number(new URL(origin).port || 443) === apiPort) continue;
+    if (await originPolicy.admits(origin)) passwordOrigins.push(origin);
+  }
+  return passwordOrigins.length
+    ? { defaultOrigin, passwordOrigins }
+    : undefined;
 }

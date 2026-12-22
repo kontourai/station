@@ -4,6 +4,7 @@ import type {
   AccountSharingOriginOption,
   AccountSharingSettingView,
 } from '@kontourai/station-contracts/local-accounts';
+import { isSharingOrigin } from '@kontourai/station-contracts/station-routes';
 import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
@@ -21,7 +22,10 @@ import { ErrorState, SkeletonBlock } from '../../components/state';
 import { Tag } from '../../components/Tag';
 import { Toggle } from '../../components/Toggle';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
-import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
+import {
+  isLoopbackOrigin,
+  sharingAddressIssue,
+} from '../../lib/accountSharingOrigin';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { settingsRow } from './settings-catalog';
@@ -260,18 +264,18 @@ function SharingControls({
   const choice = confirmation?.choice ?? restarting?.choice ?? draft ?? active;
   const busy =
     !!confirmation || !!restarting || committing || mutation.isPending;
-  const selectable = view.origins.filter((option) => !option.unavailable);
+  const options = view.origins.filter(
+    ({ origin }) => !isLoopbackOrigin(origin),
+  );
+  const selectable = options.filter(
+    (option) => !option.unavailable && isSharingOrigin(option.origin),
+  );
   // Turning it on again preselects the last stored address, if still offered.
   const storedOrigin = view.stored?.enabled
     ? view.stored.publicOrigin
     : undefined;
   const defaultOrigin =
     selectable.find((option) => option.origin === storedOrigin)?.origin ??
-    selectable.find(
-      (option) =>
-        !isLoopbackOrigin(option.origin) &&
-        new URL(option.origin).protocol === 'https:',
-    )?.origin ??
     selectable[0]?.origin ??
     '';
   const changed = !sameChoice(choice, active);
@@ -309,7 +313,9 @@ function SharingControls({
           <Tag>Set by the deployment</Tag>
           {view.active.publicOrigin && (
             <span className="account-sharing__origin-value">
-              {view.active.publicOrigin}
+              {isSharingOrigin(view.active.publicOrigin)
+                ? view.active.publicOrigin
+                : sharingAddressIssue(view.active.publicOrigin)}
             </span>
           )}
           <details>
@@ -343,7 +349,13 @@ function SharingControls({
           {choice.enabled && (
             <fieldset className="account-sharing__origins" disabled={busy}>
               <legend>Sign-in address</legend>
-              {view.origins.map((option) => (
+              {active.enabled && !isSharingOrigin(active.publicOrigin) && (
+                <p className="settings__field-hint">
+                  {sharingAddressIssue(active.publicOrigin)}. Choose a new
+                  sign-in address.
+                </p>
+              )}
+              {options.map((option) => (
                 <label
                   key={option.origin}
                   className={`account-sharing__origin${option.unavailable ? ' account-sharing__origin--unavailable' : ''}`}
@@ -351,7 +363,7 @@ function SharingControls({
                   <input
                     type="radio"
                     name={`${nameId}-origin`}
-                    disabled={option.unavailable !== undefined}
+                    disabled={!selectable.includes(option)}
                     checked={choice.publicOrigin === option.origin}
                     onChange={() =>
                       setDraft({ enabled: true, publicOrigin: option.origin })
@@ -362,11 +374,9 @@ function SharingControls({
                       {option.origin}
                     </span>
                     <span className="settings__field-hint">
-                      {isLoopbackOrigin(option.origin)
-                        ? `Only people ${currentDeviceNoun().onStationComputer} can use this address.`
-                        : option.sources
-                            .map((source) => SOURCE_LABEL[source])
-                            .join(' · ')}
+                      {option.sources
+                        .map((source) => SOURCE_LABEL[source])
+                        .join(' · ')}
                       {option.unavailable &&
                         ` · ${UNAVAILABLE_LABEL[option.unavailable]}`}
                     </span>
@@ -375,7 +385,7 @@ function SharingControls({
               ))}
               {selectable.length === 0 && (
                 <p className="settings__field-hint" role="status">
-                  No usable address. Add an HTTPS origin to ALLOWED_ORIGINS.
+                  Open this page through an allowed HTTPS address.
                 </p>
               )}
             </fieldset>

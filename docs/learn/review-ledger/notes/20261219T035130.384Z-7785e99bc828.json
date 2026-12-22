@@ -1,0 +1,7 @@
+{
+  "revision": "c46a59d9ea21c3c63aff660e5e52414bd374be95",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Choose an address for one invitation still holds: AccessSection shows Guest sign-in address when the Station routes developer preview or the dynamic-route-publications flag is on, InvitationRoutes intersects routes with passwordOrigins and checks the alternate on Create link. Sharing setup, Sign-in address, This computer only, Invite another, Share this invitation and Browser requests labels all exist.","inputs":["docs/guides/deployment-authentication.md","packages/contracts/src/station-routes.ts","src-ui/src/components/people/InvitationRoutes.tsx","src-ui/src/views/project-settings/AccessSection.tsx","src-ui/src/views/project-settings/__tests__/AccessSection.test.tsx"]}
+  ]
+}

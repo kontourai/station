@@ -278,18 +278,16 @@ export function GuestProjectAccessView({
     return <SkeletonList count={1} label="Checking Project administration" />;
   const refreshing = access.isFetching || observation.isFetching;
   const refreshAction = (
-    <div className="account-entry__actions">
-      <Button
-        aria-label="Refresh people and access"
-        pending={refreshing}
-        onClick={() => {
-          setBanner(undefined);
-          void refreshReads();
-        }}
-      >
-        Refresh
-      </Button>
-    </div>
+    <Button
+      aria-label="Refresh people and access"
+      pending={refreshing}
+      onClick={() => {
+        setBanner(undefined);
+        void refreshReads();
+      }}
+    >
+      Refresh
+    </Button>
   );
   if (access.error) {
     if (access.error instanceof StationHttpError) {
@@ -310,7 +308,7 @@ export function GuestProjectAccessView({
                 ? ' Admins also need “Participate in shared Projects” on this browser.'
                 : ''}
             </p>
-            {refreshAction}
+            <div className="account-entry__actions">{refreshAction}</div>
           </section>
         );
       if (access.error.status === 404) return null;
@@ -394,10 +392,7 @@ export function GuestProjectAccessView({
           </strong>
           {actor && <> · {ROLE_NAMES[actor.role]}</>}
         </span>
-        <span>
-          People and access ·{' '}
-          <strong>{writeDisabledReason ? 'View only' : 'Can manage'}</strong>
-        </span>
+        <strong>{writeDisabledReason ? 'View only' : 'Can manage'}</strong>
       </p>
       {observationMismatch && (
         <p role="alert">
@@ -407,13 +402,14 @@ export function GuestProjectAccessView({
       )}
       <AccessPanelView
         key={panelKey}
+        embedded
+        actions={refreshAction}
         view={view}
         busy={refreshing}
         apply={apply}
         writeDisabledReason={writeDisabledReason}
         expectedActor={view.actingPrincipal.id}
       />
-      {refreshAction}
     </section>
   );
 }

@@ -1,0 +1,7 @@
+{
+  "revision": "9d7684b6a0b838b4d512978a704504c3c85797cb",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed the local-only setup test after formatting. Only the assertion wraps. The existing save, HTTPS address guidance and hidden localhost checks pass in the 14-test settings suite.","inputs":["src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "c46a59d9ea21c3c63aff660e5e52414bd374be95",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"The station-routes row now also names isSharingOrigin: a canonical HTTPS origin with a usable port that is not loopback or unspecified, syntax only. station-routes.ts exports it with routeOrigin and parseStationRoutesResponse; discovery lives in station-routes.ts again.","inputs":["docs/reference/contracts.md","packages/contracts/src/station-routes.ts"]}
+  ]
+}

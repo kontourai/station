@@ -4,6 +4,18 @@ import { build, type Plugin } from 'esbuild';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 
+/** Pass as beforeNavigate for captures or measurements that depend on font metrics. */
+export async function serveInterfaceFonts(page: Page) {
+  for (const path of [
+    'src-ui/public/fonts/dm-sans-latin.woff2',
+    'node_modules/@kontourai/ui/tokens/fonts/hanken-grotesk-latin.woff2',
+  ]) {
+    await page.route(`**/fonts/${path.split('/').pop()}`, (route) =>
+      route.fulfill({ path: resolve(ROOT, path), contentType: 'font/woff2' }),
+    );
+  }
+}
+
 /** Let Playwright finish finite animations and suspend infinite ones during capture. */
 export function captureSettledScreenshot(page: Page, path: string) {
   return page.screenshot({ path, animations: 'disabled' });

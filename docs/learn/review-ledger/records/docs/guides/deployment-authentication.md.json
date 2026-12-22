@@ -164,7 +164,23 @@
 
     "src-ui/src/views/account/guest-review-link.ts",
 
-    "src-ui/src/views/account/GuestNavigationActions.tsx"
+    "src-ui/src/views/account/GuestNavigationActions.tsx",
+
+    "packages/contracts/src/station-routes.ts",
+
+    "src-ui/src/views/account/__tests__/GuestProjectAccessView.test.tsx",
+
+    "src-ui/src/lib/accountSharingOrigin.ts",
+
+    "src-ui/src/views/project-settings/project-access.css",
+
+    "src-ui/src/components/people/people.css",
+
+    "src-ui/src/components/people/InvitationRoutes.tsx",
+
+    "src-server/services/identity/account-sharing-origins.ts",
+
+    "src-ui/src/components/people/InvitationAccess.css"
   ],
 
   "checks": [

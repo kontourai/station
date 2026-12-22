@@ -1,0 +1,39 @@
+{
+  "revision": "be5bd254e15ce562ee5e20529da2b8ce216ef746",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Page sections inherit Station's interface face and keep main's 1.25rem body inset; the section header inset is unchanged. The new rules only align body h3s with section titles and lay out the three invitation steps, so the cited pages and their captures still describe the same layout.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Page sections inherit Station's interface face and keep main's 1.25rem body inset; the section header inset is unchanged. The new rules only align body h3s with section titles and lay out the three invitation steps, so the cited pages and their captures still describe the same layout.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Page sections inherit Station's interface face and keep main's 1.25rem body inset; the section header inset is unchanged. The new rules only align body h3s with section titles and lay out the three invitation steps, so the cited pages and their captures still describe the same layout.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Page sections inherit Station's interface face and keep main's 1.25rem body inset; the section header inset is unchanged. The new rules only align body h3s with section titles and lay out the three invitation steps, so the cited pages and their captures still describe the same layout.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Page sections inherit Station's interface face and keep main's 1.25rem body inset; the section header inset is unchanged. The new rules only align body h3s with section titles and lay out the three invitation steps, so the cited pages and their captures still describe the same layout.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Page sections inherit Station's interface face and keep main's 1.25rem body inset; the section header inset is unchanged. The new rules only align body h3s with section titles and lay out the three invitation steps, so the cited pages and their captures still describe the same layout.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Page sections inherit Station's interface face and keep main's 1.25rem body inset; the section header inset is unchanged. The new rules only align body h3s with section titles and lay out the three invitation steps, so the cited pages and their captures still describe the same layout.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Page sections inherit Station's interface face and keep main's 1.25rem body inset; the section header inset is unchanged. The new rules only align body h3s with section titles and lay out the three invitation steps, so the cited pages and their captures still describe the same layout.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Page sections inherit Station's interface face and keep main's 1.25rem body inset; the section header inset is unchanged. The new rules only align body h3s with section titles and lay out the three invitation steps, so the cited pages and their captures still describe the same layout.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Page sections inherit Station's interface face and keep main's 1.25rem body inset; the section header inset is unchanged. The new rules only align body h3s with section titles and lay out the three invitation steps, so the cited pages and their captures still describe the same layout.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Page sections inherit Station's interface face and keep main's 1.25rem body inset; the section header inset is unchanged. The new rules only align body h3s with section titles and lay out the three invitation steps, so the cited pages and their captures still describe the same layout.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Page sections inherit Station's interface face and keep main's 1.25rem body inset; the section header inset is unchanged. The new rules only align body h3s with section titles and lay out the three invitation steps, so the cited pages and their captures still describe the same layout.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Page sections inherit Station's interface face and keep main's 1.25rem body inset; the section header inset is unchanged. The new rules only align body h3s with section titles and lay out the three invitation steps, so the cited pages and their captures still describe the same layout.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Page sections inherit Station's interface face and keep main's 1.25rem body inset; the section header inset is unchanged. The new rules only align body h3s with section titles and lay out the three invitation steps, so the cited pages and their captures still describe the same layout.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Page sections inherit Station's interface face and keep main's 1.25rem body inset; the section header inset is unchanged. The new rules only align body h3s with section titles and lay out the three invitation steps, so the cited pages and their captures still describe the same layout.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Page sections inherit Station's interface face and keep main's 1.25rem body inset; the section header inset is unchanged. The new rules only align body h3s with section titles and lay out the three invitation steps, so the cited pages and their captures still describe the same layout.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Page sections inherit Station's interface face and keep main's 1.25rem body inset; the section header inset is unchanged. The new rules only align body h3s with section titles and lay out the three invitation steps, so the cited pages and their captures still describe the same layout.","inputs":["src-ui/src/views/page-layout.css"]}
+  ]
+}

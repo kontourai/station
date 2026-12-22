@@ -1,0 +1,7 @@
+{
+  "revision": "be5bd254e15ce562ee5e20529da2b8ce216ef746",
+
+  "notes": [
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"Regenerated from project-settings.browser.test.tsx (invitation-journey-audit) at db33c965e9: same scene, now in Station's interface face with the People and access title aligned to the invitation steps.","inputs":["docs/learn/media/project-invitation-before-390-light.png","src-ui/src/components/people/people.css","src-ui/src/views/project-settings/project-access.css"]}
+  ]
+}

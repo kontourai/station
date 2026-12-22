@@ -1,0 +1,7 @@
+{
+  "revision": "c46a59d9ea21c3c63aff660e5e52414bd374be95",
+
+  "notes": [
+    {"path":"docs/guides/feature-previews.md","note":"settings.md adds invitation route guidance. The preview catalog, gating rules and disabled-response contract in this guide are unchanged.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]}
+  ]
+}

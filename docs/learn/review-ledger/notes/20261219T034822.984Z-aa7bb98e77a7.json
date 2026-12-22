@@ -1,0 +1,7 @@
+{
+  "revision": "c46a59d9ea21c3c63aff660e5e52414bd374be95",
+
+  "notes": [
+    {"path":"docs/architecture/modules/knowledge.md","note":"#6469 only adds invitation-route wiring to runtime-routes.ts: an invitation-routes resolver for operators in person on built-in accounts, the endpoint check's mayCheckInvitation gate, and an expected-actor check in device-session account resolution. The knowledge MCP admission, walkthrough import composition and Walkthroughs pairing scopes this page cites are unchanged.","inputs":["docs/architecture/modules/knowledge.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

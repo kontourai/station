@@ -190,13 +190,16 @@ considered.
 ## Let people sign in to your Station
 
 Working alone? Leave accounts off. To invite people without a mail service,
-search Settings for **password** and open **Accounts and sign-in**.
+open **Project settings → People and access**. Choose **Sharing setup**
+or, if Station says **This computer only**, choose **Sign-in address**.
+You can also search Settings for **password** and open **Accounts and sign-in**.
 
 1. Select **Show setup** to enable the **Project sharing setting** preview.
    This reveals the controls. Your Station stays private.
 2. Turn on **Project sharing with local accounts** and choose an HTTPS address
-   your guests can reach. Skip addresses marked **Only people on this computer**
-   when inviting someone on another device.
+   your guests can reach. A private network or VPN works if everyone can
+   connect. If no address is available, [set up HTTPS access](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#turn-it-on-from-settings)
+   and open Settings through that address.
 3. Select **Review change**, then **Open review**. Confirm the restart on
    the separate page. Wait for **On**. If saving stays unconfirmed, select
    **Check again** to check whether Station saved the change.
@@ -1280,6 +1283,12 @@ asks the host to read the public Station ID. A match cannot prove domain
 ownership or that your phone can connect. **Save route** adds the address
 only to an editable browser connection. Try it with Wi-Fi off and pair the
 device separately. Relay invitations open a separate setup in **Computers**.
+
+When a saved or advertised route also supports guest sign-in, pick it under
+**Guest sign-in address** on a Project invitation. For a Task, open **Link
+settings** first. **Password only** means the guest needs a username and
+password. Choose **Use default** for verified email. See
+[invitation routes](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#choose-an-address-for-one-invitation).
 
 ## GitHub automations
 

@@ -474,6 +474,10 @@
 
     "src-server/services/projects/task-review-module.ts",
 
+    "packages/contracts/src/station-routes.ts",
+
+    "packages/contracts/src/__tests__/station-routes.test.ts",
+
     "packages/contracts/src/task-write-back.ts",
 
     "packages/contracts/src/__tests__/task-benchmark.test.ts",

@@ -14,6 +14,7 @@ const fixture = `
   import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
   import {_setApiBase} from '@kontourai/station-sdk';
   import {setClientCredentialResolver} from '@kontourai/station-sdk/client';
+  import {ConnectionsProvider} from '@kontourai/station-connect';
   import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
   import {TaskConnectionsSection} from './src-ui/src/views/project-settings/TaskConnectionsSection';
   import {AttachTaskProject} from './src-ui/src/views/project-settings/AttachTaskProject';
@@ -28,12 +29,12 @@ const fixture = `
   window.mountSetup = (mode) => {
     const scope={apiBase:window.location.origin,authorityKey:mode,isCurrent:()=>window.scope===scope};
     window.scope=scope;
-    root.render(<QueryClientProvider client={client}><NavigationProvider>
+    root.render(<ConnectionsProvider seedDefault={false}><QueryClientProvider client={client}><NavigationProvider>
       <div className="page page--narrow">
         {mode==='attach'?<AttachTaskProject stationName="Studio" />:
-          <TaskConnectionsSection key={mode} scope={scope} slug="local" stationName="Studio" projectId="local-id" sources={()=>{}} />}
+          <TaskConnectionsSection key={mode} scope={scope} slug="local" projectId="local-id" sources={()=>{}} />}
       </div>
-    </NavigationProvider></QueryClientProvider>);
+    </NavigationProvider></QueryClientProvider></ConnectionsProvider>);
   };
   window.mountSetup('send');
 `;

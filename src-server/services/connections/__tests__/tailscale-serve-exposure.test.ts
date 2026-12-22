@@ -5,6 +5,7 @@ import { TAILSCALE_MACOS_APP_CLI } from '@kontourai/station-shared/tailscale';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import {
   createStationEndpointProbe,
+  createStationInvitationProbe,
   createTailscaleRunner,
   diagnoseStationReachability,
   parseTailscaleNodeState,
@@ -566,12 +567,40 @@ describe('createStationEndpointProbe', () => {
   // When set, the answer never finishes: one byte at this interval, always
   // inside any idle timeout.
   let dribbleEveryMs: number | undefined;
+  let joinStatus = 404;
+  let accountIssuer = '';
+  const received: { url?: string; credential?: string }[] = [];
 
   beforeAll(async () => {
     server = createServer(
       { cert, key: fixture('logical.test-key.pem') },
       (request, response) => {
         hosts.push(request.headers.host);
+        received.push({
+          url: request.url,
+          credential: request.headers.authorization ?? request.headers.cookie,
+        });
+        if (request.url === '/account/join') {
+          response
+            .writeHead(joinStatus, {
+              'content-type': 'text/html; charset=utf-8',
+            })
+            .end(
+              '<meta name="station-eager-entry" content="main" /><div id="root"></div>',
+            );
+          return;
+        }
+        if (request.url === '/api/account-auth') {
+          response.writeHead(200, { 'content-type': 'application/json' }).end(
+            JSON.stringify({
+              data: {
+                issuer: accountIssuer,
+                login: { kind: 'username-password' },
+              },
+            }),
+          );
+          return;
+        }
         if (request.url !== '/.well-known/station/v1') {
           response.writeHead(404).end();
           return;
@@ -596,6 +625,31 @@ describe('createStationEndpointProbe', () => {
   });
 
   const probe = createStationEndpointProbe({ ca: cert, timeoutMs: 3_000 });
+
+  test('an API-only origin works for pairing but an invitation requires the UI and matching password issuer', async () => {
+    const invite = createStationInvitationProbe({ ca: cert, timeoutMs: 3000 });
+    const check = () => invite(origin, 'env-this', ['127.0.0.1']);
+    body = JSON.stringify({ environmentId: 'env-this' });
+    accountIssuer = 'urn:station:local-accounts:env-this';
+    expect(await probe(origin, 'env-this', ['127.0.0.1'])).toBe('same-station');
+    expect(await check()).toBe('unreachable');
+    joinStatus = 302;
+    expect(await check()).toBe('unreachable');
+    joinStatus = 200;
+    accountIssuer = 'urn:station:local-accounts:unrelated';
+    expect(await check()).toBe('unreachable');
+    accountIssuer = 'urn:station:local-accounts:env-this';
+    received.length = 0;
+    expect(await check()).toBe('same-station');
+    expect(received.map((request) => request.url).sort()).toEqual([
+      '/.well-known/station/v1',
+      '/account/join',
+      '/api/account-auth',
+    ]);
+    expect(received.every((request) => request.credential === undefined)).toBe(
+      true,
+    );
+  });
 
   test('dials the given Tailscale address and verifies the name', async () => {
     body = JSON.stringify({ schemaVersion: 1, environmentId: 'env-this' });

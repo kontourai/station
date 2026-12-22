@@ -1,0 +1,7 @@
+{
+  "revision": "c46a59d9ea21c3c63aff660e5e52414bd374be95",
+
+  "notes": [
+    {"path":"docs/design/station-routes.md","note":"Choosing an invitation route still matches: InvitationRoutes.tsx intersects saved and advertised routes with the host's passwordOrigins, keeps the default, refreshes and runs the purpose=invitation endpoint check on Create link. It now loads the routes contract on demand; station-routes.ts again holds discovery (no separate module) and adds isSharingOrigin.","inputs":["docs/design/station-routes.md","packages/contracts/src/station-routes.ts","src-server/runtime/routes/pairing-endpoint-check-route.ts","src-ui/src/components/people/InvitationRoutes.tsx"]}
+  ]
+}

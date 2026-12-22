@@ -1,0 +1,7 @@
+{
+  "revision": "c08b08d489c58d0e7c26951832e5940fe32a47fe",
+
+  "notes": [
+    {"path":"docs/guides/computer-access.md","note":"Checked after merging main into invitation routes. #6469's runtime-routes.ts change only adds operator-only invitation route resolution (getInvitationRoutes, mayCheckInvitation) and an expected-account check on device-session resolution. The computer_* tools, their Look/Act approvals, session eligibility and Station Control reach described here are wired elsewhere and unchanged.","inputs":["docs/guides/computer-access.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

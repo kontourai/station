@@ -4,6 +4,7 @@ import {
   isLeafScopeDeclared,
   requiredPairingScope,
 } from '../../../security/pairing-route-scopes.js';
+import { invitationRoutes } from '../../../services/identity/account-sharing-origins.js';
 import { createSystemStatusRoutes } from '../system-status-routes.js';
 
 describe('GET /api/system/routes', () => {
@@ -33,5 +34,45 @@ describe('GET /api/system/routes', () => {
     expect(requiredPairingScope('GET', '/api/system/routes')).toBe(
       requiredPairingScope('GET', '/api/system/identity'),
     );
+  });
+});
+
+test('only the invitation projection includes password routes accepted by both origin policies', async () => {
+  const publicOrigin = 'https://station.example';
+  const alternate = 'https://lan.example';
+  const allowedBrowserOrigins = [
+    publicOrigin,
+    alternate,
+    alternate,
+    'https://localhost',
+    'https://127.0.0.2',
+    'https://[::]',
+    'https://admin.example',
+    'http://192.168.0.5',
+    'https://api.example:5443',
+    'https://not-admitted.example',
+  ];
+  const app = createSystemStatusRoutes({
+    resolveStationRoutes: async () => ({
+      environmentId: 'station-one',
+      routes: [],
+    }),
+    invitationRoutes: () =>
+      invitationRoutes(
+        { publicOrigin, allowedBrowserOrigins },
+        { admits: async (origin) => origin !== 'https://not-admitted.example' },
+        5443,
+        'https://admin.example',
+      ),
+  } as never);
+  expect(await (await app.request('/routes')).json()).not.toHaveProperty(
+    'invitation',
+  );
+  const response = await app.request('/routes?purpose=invitation');
+  expect(response.headers.get('Cache-Control')).toBe('no-store');
+  expect(await response.json()).toEqual({
+    environmentId: 'station-one',
+    routes: [],
+    invitation: { defaultOrigin: publicOrigin, passwordOrigins: [alternate] },
   });
 });

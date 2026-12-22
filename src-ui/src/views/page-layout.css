@@ -39,6 +39,10 @@
 /* ── Mobile responsive ── */
 @media (max-width: 768px), (pointer: coarse),
   (max-height: 540px) and (pointer: coarse) {
+  :root {
+    --st-field-size: max(var(--st-field-floor), var(--st-body));
+  }
+
   .page-frame__body {
     --touch-target-min: var(--st-touch);
   }
@@ -91,6 +95,7 @@
 /* ── PageSection ── */
 .page-section {
   --page-section-inset: 1.25rem;
+  font-size: var(--st-body);
   scroll-margin-top: 88px;
   overflow: hidden;
   border: 1px solid var(--border-primary);
@@ -156,7 +161,8 @@
 
 /* The section title's type is set here only: a page that frames a section
    (Settings, a Project's settings, the account pages) does not restate it. */
-.page-section__title {
+.page-section__title,
+:where(.page-section__body) > h3 {
   margin: 0;
   color: var(--text-primary);
   font-size: var(--st-heading);
@@ -213,6 +219,33 @@
 }
 .page-section--embedded .page-row__content > .editor-textarea {
   margin-block-start: var(--k-space-2);
+}
+
+/* Keep a three-step sequence together. Stack each icon over its caption
+   in a narrow section, then fall back to a list in very small panes. */
+.page-section__steps {
+  display: grid;
+  gap: var(--k-space-3);
+}
+
+@container (min-width: 18rem) and (max-width: 41.99rem) {
+  .page-section__steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--k-space-2);
+  }
+  .page-section__steps > li {
+    flex-direction: column;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+}
+
+@container (min-width: 42rem) {
+  .page-section__steps {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
 }
 
 .page-section-group {

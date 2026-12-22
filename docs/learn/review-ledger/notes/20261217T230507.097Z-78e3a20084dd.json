@@ -1,0 +1,7 @@
+{
+  "revision": "a280dc7331145f1c022495c247e2dc559a206e26",
+
+  "notes": [
+    {"path":"docs/design/station-routes.md","note":"Checked after merging main's remote access guide with invitation routes. StationRoutesSection.css only raises the route input and Add controls to 44 px touch targets, uses the shared field size and control radius, and right-aligns the Add row; no route model, admission, guided setup or invitation route claim changes.","inputs":["docs/design/station-routes.md","src-ui/src/views/settings/__tests__/StationRoutesSection.test.tsx","src-ui/src/views/settings/StationRoutesSection.css"]}
+  ]
+}

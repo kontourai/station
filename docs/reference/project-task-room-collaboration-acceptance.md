@@ -35,9 +35,36 @@ The operator uses a paired browser here. It can change the guest’s device
 access, but **Allowed addresses** remains read-only. Check that the list
 shows who can edit it and offers no address field, **Add** or **Remove**.
 At both widths, keep **Copy link** and **Invite** together on the right.
-For a loopback address, show **This computer only** and the settings action
-before copying or creating a link. Check that the final action in each
-row aligns with the right inset and keeps a 44-pixel touch target on phones.
+By default, both links use the configured guest HTTPS origin even when the
+operator uses loopback. Choosing an alternate for an invitation leaves member
+links on the configured origin. The [test ingress](../../tests/helpers/guest-https.ts) supplies
+a private test certificate and forwards only to the isolated UI. This tests
+the browser flow without establishing public DNS or certificate trust.
+
+With a loopback or wildcard sign-in address, verify **This computer only**
+and **Sign-in address** replace link creation and copying. The raw address
+must stay hidden. In the [browser fixture](../../src-ui/src/__tests__/project-settings.browser.test.tsx),
+switch to an HTTPS LAN address and verify the invitation uses it. Check the
+right inset and 44-pixel touch target in both states. Enable Routes, choose an
+alternate and verify the URL uses that hostname. With a verified-email
+restriction, **Use default** must retain the email and create nothing.
+
+In the [admin journey](../../tests/project-guest-admin-live.spec.ts), add
+the second test address in **Settings → Devices** from a fresh browser.
+Reopen **People and access**. Choose the saved address and **Project admin**.
+Check the same-Station response and follow the generated link in a separate
+browser. Sign in, then switch accounts in a second tab. Choose **Accept
+invitation** in the original tab. Expect a 403, unchanged membership and
+a pending invitation. Check the updated account name before accepting again.
+
+The guest must stay on the chosen address. **Review** must open the request
+for the second account. Confirm the number on the host. The admitted admin
+can cancel a pending link and inspect
+**Invitation history**, but cannot read the operator’s route list. The
+[DNS fixture](../../tests/helpers/guest-dns.cjs) and temporary certificate
+apply to the isolated Station process tree. Verify public DNS, certificate
+trust and access from a separate network on a deployed Station.
+
 The waiting Commenter must see **Can reply** and an editable composer
 without a reload or another click.
 

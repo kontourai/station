@@ -1,0 +1,7 @@
+{
+  "revision": "c46a59d9ea21c3c63aff660e5e52414bd374be95",
+
+  "notes": [
+    {"path":"docs/plans/multiplayer-validation.md","note":"The plan's guest admin and shared Task runs match the updated live specs and guest-browser helper: invitation sign-in, account switching and revocation checks. Dated observations still describe those runs and their stated limits.","inputs":["docs/plans/multiplayer-validation.md","tests/helpers/guest-browser.ts","tests/project-guest-shared-task-live.spec.ts","tests/project-guest-admin-live.spec.ts"]}
+  ]
+}

@@ -61,6 +61,29 @@ also open **Advanced: broker setup** on the [welcome screen](../../src-ui/src/co
 The Station-wide switch alone cannot enable this before sign-in. Automatic
 switching to a relay remains phase 3.
 
+## Choosing an invitation route
+
+**Guest sign-in address** uses the same two preview switches as the Routes
+panel. The [operator invitation form](../../src-ui/src/components/people/InvitationRoutes.tsx)
+intersects saved endpoints for this Station and its current advertisements
+with the [host’s approved password origins](../../src-server/services/identity/account-sharing-origins.ts).
+The configured address remains the default. The host omits alternate
+sign-in origins from ordinary route discovery. A paired Device, a working
+connection or a successful handshake alone grants no account access.
+
+If the route list fails to load, **Retry** refreshes the choices and keeps
+the selected role. A selected alternate stays blocked until it reappears
+in the approved list. You can still choose the default. Only **Create link**
+can issue an invitation.
+
+On **Create link**, the client refreshes the list and asks the host to check
+the selected alternate using the credential-free handshake, the guest entry
+page and the account descriptor. The password issuer must match this Station. A missing check,
+changed Station or withdrawn route stops creation. The Project command carries
+the same recipient, role, scope and expiry on every route. Only the origin
+of the resulting URL changes. The invitation and optional Task destination
+remain in the fragment. See [setup and limits](../guides/deployment-authentication.md#choose-an-address-for-one-invitation).
+
 ## Model
 
 A **route** is one address a saved Station is reached on. It is an
@@ -214,8 +237,13 @@ the connection manager, which keeps one compact card per saved Station:
   automatically" for advertised routes, and only the notes that differ from the
   obvious ("unreachable", "different Station", "can't use here"). A route not
   checked carries no note;
-- **+ Add route**: opens an address field inline; the route is saved, then
-  checked on the next probe;
+- **Add route** opens an address field inline. For a fresh browser profile
+  on the Station’s own page, the [editor](../../src-ui/src/views/settings/StationRoutesSection.tsx)
+  checks the current Station’s public handshake against its authenticated route
+  report. **Add** saves the matching identity and address together so the
+  [invitation picker](#choosing-an-invitation-route) recognizes the route after
+  reload. A mismatch or duplicate profile stops that first save. The address
+  you type is checked on the next probe.
 - **Edit**, on the section header, shown only when a route can be removed;
   reveals **Remove** on routes the user added. Advertised routes have no
   remove: the Station would report them again. The last remaining route cannot

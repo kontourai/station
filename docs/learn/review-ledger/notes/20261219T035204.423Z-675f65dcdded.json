@@ -1,0 +1,7 @@
+{
+  "revision": "c46a59d9ea21c3c63aff660e5e52414bd374be95",
+
+  "notes": [
+    {"path":"docs/guides/operator-passkeys.md","note":"AccessSection still offers Sign in as operator, then Enable sharing and Confirm with passkey; its new routes preview read and invitation picker do not change the passkey or consent flow described here.","inputs":["docs/guides/operator-passkeys.md","src-ui/src/views/project-settings/AccessSection.tsx","src-ui/src/views/project-settings/__tests__/AccessSection.test.tsx"]}
+  ]
+}

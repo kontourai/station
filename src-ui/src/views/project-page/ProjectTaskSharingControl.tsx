@@ -37,7 +37,7 @@ import { WriteOutcome } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
-import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
+import { guestOrigin } from '../../lib/accountSharingOrigin';
 import { copyToClipboard } from '../../lib/clipboard';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import {
@@ -474,22 +474,17 @@ function MemberLink({
     scope.portableProjectId !== project.portableProjectId
   )
     return invite;
+  if (!guestOrigin(invitationOrigin))
+    return <SharingAddressAction origin={invitationOrigin} />;
   const url = new URL('/account', invitationOrigin);
-  if (
-    url.origin !== invitationOrigin ||
-    !['http:', 'https:'].includes(url.protocol)
-  )
-    return invite;
   url.hash = new URLSearchParams({
     project: project.localProjectId,
     share: shareId,
   }).toString();
   const href = url.href;
-  const local = isLoopbackOrigin(url.origin);
   return (
     <div className="task-sharing__member-link">
       <p>Copy a link for existing members or invite someone to the Project.</p>
-      {local && <SharingAddressAction />}
       <ResponsiveSurfaceActions className="task-sharing__actions">
         <Button
           onClick={async () => {

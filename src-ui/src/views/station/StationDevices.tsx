@@ -50,7 +50,7 @@ import { PendingAccessRequests } from './PendingAccessRequests';
 import { useDevicesWithAccess } from './useStationData';
 import { useThisDeviceId } from './useThisDevice';
 
-/** The four choices the editor offers; the labels and meanings are the Station's. */
+/** The base choices the editor can offer; the labels and meanings are the Station's. */
 const ACCESS_OPTIONS: ReadonlyArray<{
   choice: ScopeBaseChoice;
   label: string;
@@ -159,8 +159,7 @@ const GUEST_ACCESS_DETAILS: Partial<Record<ScopeBaseChoice, string>> = {
     'The member’s role limits actions in every shared Project.',
   delegation:
     'Keep extra permissions and allow Project actions without a terminal.',
-  standard:
-    'Adds terminal permission. Guest accounts still can’t open a terminal.',
+  standard: DEVICE_ACCESS_LEVELS.standard.accountDetail,
 };
 
 function mayChangeAccess(device: PairedDevice) {
@@ -221,11 +220,15 @@ function AccessEditor({
   const replacesOthers =
     choice === COLLABORATOR_MANAGEMENT_CHOICE &&
     held.some((permission) => !tokens.includes(permission));
-  // Delegation only differs from participation when it preserves extra grants.
-  const options =
-    accountBound && !hasExtras
-      ? ACCESS_OPTIONS.filter((option) => option.choice !== 'delegation')
-      : ACCESS_OPTIONS;
+  // Keep existing grants visible, but never offer a terminal upgrade to
+  // a guest. Delegation only differs from participation with extra grants.
+  const options = accountBound
+    ? ACCESS_OPTIONS.filter(({ choice }) => {
+        if (choice === 'standard')
+          return closestBasePreset(openedScope) === 'standard';
+        return choice !== 'delegation' || hasExtras;
+      })
+    : ACCESS_OPTIONS;
   return (
     <div className="station-access-editor">
       {capNote ? <p className="station-devices__note">{capNote}</p> : null}
