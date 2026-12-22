@@ -1,0 +1,7 @@
+{
+  "revision": "48a133657cb5b771fa684d5ae638ee60a3dd4f45",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Checked the steer placement and persistence claims against the inbox-model-step change. The helper now accepts any addMessages store; the VoltAgent loop behavior the page describes is unchanged and the AI SDK engine (not yet selectable) now stores the steer the same way, which is what the page requires. No prose change.","inputs":["docs/reference/session-api.md","src-server/runtime/conversation/inbox-model-step.ts"]}
+  ]
+}

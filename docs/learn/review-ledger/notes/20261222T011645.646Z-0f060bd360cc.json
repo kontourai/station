@@ -1,0 +1,7 @@
+{
+  "revision": "48a133657cb5b771fa684d5ae638ee60a3dd4f45",
+
+  "notes": [
+    {"path":"docs/conformance/station-runtime-conformance.md","note":"Regenerated with npm run conduit:conformance:generate on Conduit 0.9.0; conduit:conformance:check passes. Only the adapter-version cell changed (0.8.0 to 0.9.0) on the station-strands and station-voltagent rows; every lifecycle, decision and context cell, the probe result and the limitations are identical. conduit-framework-adapter.ts gained an ai-sdk StationFrameworkKind, which the generator does not yet emit (its row is step 4e).","inputs":["docs/conformance/station-runtime-conformance.md","docs/conformance/station-runtime-conformance.json","src-server/runtime/frameworks/conduit-framework-adapter.ts"]}
+  ]
+}

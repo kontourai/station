@@ -1,0 +1,7 @@
+{
+  "revision": "48a133657cb5b771fa684d5ae638ee60a3dd4f45",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Dated decision record; its evidence snapshot scopes its claims. Checked against types.ts (ai-sdk-step source), conduit-framework-adapter.ts (ai-sdk kind) and the Conduit 0.9.0 bump: section 5.2's registry and seam-level matrix recommendations are now implemented by durable-engine-registry.ts and engine-behavior-matrix.test.ts. Superseded current-state statements (Station pinning Conduit 0.8.0) are reported to the design owner for the record's update in #6820; not edited here.","inputs":["docs/design/ai-sdk-engine-consolidation.md","package.json","src-server/runtime/frameworks/conduit-framework-adapter.ts","src-server/runtime/types.ts"]}
+  ]
+}

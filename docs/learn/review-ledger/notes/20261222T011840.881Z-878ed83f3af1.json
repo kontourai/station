@@ -1,0 +1,7 @@
+{
+  "revision": "48a133657cb5b771fa684d5ae638ee60a3dd4f45",
+
+  "notes": [
+    {"path":"docs/privacy-policy.md","note":"The lockfile change is only @kontourai/conduit 0.8.0 to 0.9.0, an in-process library with no network or data collection of its own; nothing this policy states about data handling changes. No prose change.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]}
+  ]
+}

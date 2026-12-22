@@ -1,0 +1,7 @@
+{
+  "revision": "48a133657cb5b771fa684d5ae638ee60a3dd4f45",
+
+  "notes": [
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Checked the steer replay and durable writer claims against the new durable conformance steer case and the inbox-model-step memory type narrowing. Steer placement, staging and replay contracts are unchanged; the case shows a post-tool steer staged during a durable turn and written once at its flush on VoltAgent and the AI SDK engine. No prose change.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/runtime/agents/__tests__/durable-agent-conformance.test.ts","src-server/runtime/conversation/inbox-model-step.ts"]}
+  ]
+}

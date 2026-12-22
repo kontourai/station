@@ -1,0 +1,7 @@
+{
+  "revision": "48a133657cb5b771fa684d5ae638ee60a3dd4f45",
+
+  "notes": [
+    {"path":"docs/reference/play-data-safety.md","note":"The lockfile change is only @kontourai/conduit 0.8.0 to 0.9.0, an in-process host-conformance library that collects and transmits nothing; no data-safety declaration changes. No prose change.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]}
+  ]
+}

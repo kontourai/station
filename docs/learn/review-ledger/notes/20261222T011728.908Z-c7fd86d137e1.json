@@ -1,0 +1,7 @@
+{
+  "revision": "48a133657cb5b771fa684d5ae638ee60a3dd4f45",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine.md","note":"Proposed design record for #6820; implementation started on feat/ai-sdk-engine (steps 4a-4c). Checked against the bump, types.ts, conduit-framework-adapter.ts, durable-agent-memory.ts, inbox-model-step.ts and the registry. Corrections found in code (15-event seam with usage on the stream, Conduit 0.9.0 now pinned, per-step response records and json-wrapped tool outputs matching VoltAgent, a 10-message history window, denied turns recording usage) are reported to the design owner, who updates this record; not edited here.","inputs":["docs/design/ai-sdk-engine.md","package.json","src-server/__test-utils__/durable-engine-registry.ts","src-server/runtime/agents/__tests__/durable-agent-conformance.test.ts","src-server/runtime/agents/durable-agent-memory.ts","src-server/runtime/conversation/inbox-model-step.ts","src-server/runtime/frameworks/conduit-framework-adapter.ts","src-server/runtime/types.ts"]}
+  ]
+}
