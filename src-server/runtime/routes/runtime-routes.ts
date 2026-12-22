@@ -2212,7 +2212,8 @@ export function configureRuntimeRoutes(
   let reviewEnabled = () => false;
   let sharedReviewModule: TaskReviewModule | undefined;
   let sharedAgentHost: ReturnType<typeof createSharedTaskHost> | undefined;
-  let keepAnswersInBrief: (() => boolean) | undefined;
+  // Task rooms serve answer handoff wherever they are composed.
+  let keepAnswersInBrief = false;
   let taskCaptureService: TaskBrowserCapture | undefined;
   const taskCaptureBlobs = createTaskCaptureBlobStoreFactory({
     logger: context.logger,
@@ -8360,18 +8361,19 @@ export function configureRuntimeRoutes(
         generation: () => context.featurePreviews.generation('task-review'),
       }),
     );
-    const taskAnswerHandoff = context.featurePreviews.bind({
+    keepAnswersInBrief = true;
+    // Graduated 2026-12-21: older clients offer "Include this answer" only
+    // while this entry reads as on.
+    context.featurePreviews.keepGraduated({
       id: 'task-answer-handoff',
       label: 'Task answer handoff',
       description:
-        'Choose which answers future agents receive in a Task brief.',
+        'Now part of Task questions. This switch can no longer be changed.',
+      enabled: () => true,
     });
-    keepAnswersInBrief = () =>
-      taskAnswerHandoff.select({ enabled: () => true, disabled: () => false });
     context.app.route(
       '/api/tasks',
       createProjectTaskRoomRoutes(roomRuntime, {
-        keepAnswersInBrief,
         listAgentRequests: async (taskId, request) => {
           const principal = roomRequestPrincipals.get(request);
           const initial =

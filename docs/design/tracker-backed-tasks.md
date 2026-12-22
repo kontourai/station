@@ -270,11 +270,10 @@ order:
 7. what was left out, each line naming the call that fetches it;
 
 followed by the rules and, for a Task with a tracker item, the tracker
-guidance. With the **Task answer handoff** preview enabled, a person can
-select **Include this answer in new Task sessions** when answering a question.
-The question and answer then compete for space alongside standing decisions.
-With the preview on, a Task conversation switching engines reads the current
-brief for its new session’s first turn. An explicit Task-context refresh uses
+guidance. A person can select **Include this answer in new Task sessions**
+when answering a question. The question and answer then compete for space
+alongside standing decisions. A Task conversation switching engines reads the
+current brief for its new session’s first turn. An explicit Task-context refresh uses
 its own retained snapshot. The optional Task room message attachment contains
 the Task document.
 Other answered questions, retired records and ordinary `on_topic` records

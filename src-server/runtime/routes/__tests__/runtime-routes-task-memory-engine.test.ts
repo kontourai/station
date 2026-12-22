@@ -775,17 +775,6 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
       text: 'No.',
       keepInBrief: true,
     };
-    const refused = await e.asOperator(
-      'POST',
-      `/api/tasks/${taskId}/room/memory/records`,
-      keptAnswer,
-    );
-    expect(refused.json).toMatchObject({
-      code: 'feature_preview_disabled',
-      previewId: 'task-answer-handoff',
-    });
-    expect((await listed())?.openQuestionCount).toBe(1);
-    e.enabledPreviews.add('task-answer-handoff');
     await call('task_record', {
       kind: 'question',
       key: 'scope',

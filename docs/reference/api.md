@@ -1941,9 +1941,8 @@ personal-runtime routes; hosted tenancy composes no Task room.
   Clients omit the version when the memory read does not advertise support.
   Older callers may omit the version. On this personal route, an
   `answer` with `keepInBrief: true` retains that version for new Task sessions
-  and engine handoffs. With the Task answer handoff preview off, the request
-  returns `404 feature_preview_disabled` with `previewId: "task-answer-handoff"`
-  and the Feature previews `settingsPath`. An invalid key is `400`
+  and engine handoffs. A Station from before December 21, 2026 with its Task
+  answer handoff preview off returns `404 feature_preview_disabled`. An invalid key is `400`
   (`task_record_key_invalid`); a live-record cap, a missing record or a state
   that does not allow the action is `409`.
   A recorded answer also queues one message for the Task's lead Session
