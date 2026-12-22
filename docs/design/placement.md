@@ -2291,9 +2291,9 @@ grouped Chats list. Ctrl+O (Command+O on Mac) opens the chat palette.
 
 The header names the conversation and shows the visible conversation’s
 changed-file count. Changes opens the file list. **More → Details** shows
-the workspace, branch, model, approvals, work and Usage. In Chats, **More →
-Work** opens the inspector’s Work tab for editable local chats. On phones,
-choosing a message takes the reader back to the transcript. While a subagent is
+the workspace, branch, model, approvals, work and Usage. In Chats, Details opens
+in the inspector beside the conversation. On phones, choosing a message takes
+the reader back to the transcript. While a subagent is
 open on desktop, a breadcrumb takes the title’s place and leads back to the
 parent. Phones use the dock’s phone header for the child.
 

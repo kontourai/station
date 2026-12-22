@@ -1015,13 +1015,12 @@ Settled and **Reopen** brings it back. **Mark done** is not offered while the
 chat is working or waiting on you.
 
 In **Work**, choose **Whole chat** or **Latest answer**. Select a produced
-file or pull request to inspect it or keep it in a Task. Choose **Before
-handoff** for earlier outputs. Open a file under **Changed files** to see
-its turns. Select a tool outcome or a message count to find the related
+file or pull request to inspect it or keep it in a Task. Open a file under
+**Changed files** to see its turns. Select a tool outcome or a message count to find the related
 turn. With only part of the history open, **4+** means at least four
 and a dash means none are visible yet.
 
-In **Work** or **Jump to a turn…**, choose **First new message** to return to the
+In **Jump to a turn…**, choose **First new message** to return to the
 first new prompt or reply since you last had this chat in focus. Station
 remembers up to 12 recent chats in this window. Reloading clears those
 positions. If the last visit falls outside the loaded history, choose
