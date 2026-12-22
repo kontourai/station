@@ -40,6 +40,7 @@ import {
 import {
   deriveConfigHomeAffinity,
   readCompressedWindow,
+  readLeadingLine,
   readStoredLeadingLine,
   readWindow,
   resolveConfigHomeAffinity,
@@ -478,26 +479,6 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
         cursor: previousCursor,
       };
     }
-    const refreshed = await this.discoverFile(
-      root!,
-      filesystemIdentity(root!),
-      canonical,
-      affinity,
-    );
-    if (
-      !refreshed.registration ||
-      !sameDescriptor(
-        registration.descriptor,
-        refreshed.registration.descriptor,
-      )
-    ) {
-      return {
-        outcome: 'rejected_candidate',
-        events: [],
-        cursor: previousCursor,
-      };
-    }
-
     const cursor = decodeCursor(previousCursor);
     if (!cursor) {
       return {
@@ -509,9 +490,35 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
     let fileSize: number;
     let content: Buffer;
     try {
-      const decoded = isCompressedCodexRollout(canonical)
+      // The header that proves whose file this is and the window read from it
+      // must be one revision: a rewrite in place keeps the inode. A plain file
+      // is read with no await in between; a compressed one is checked to be
+      // unchanged once both are read.
+      const compressed = isCompressedCodexRollout(canonical);
+      const revision = compressed ? fileRevision(canonical) : undefined;
+      const decoded = compressed
         ? await readCompressedWindow(canonical, cursor.offset, this.maxBytes)
         : undefined;
+      const { registration: current } = this.registerFile(
+        root!,
+        filesystemIdentity(root!),
+        canonical,
+        affinity,
+        compressed
+          ? await readStoredLeadingLine(canonical, this.maxLineBytes)
+          : readLeadingLine(canonical, this.maxLineBytes),
+      );
+      if (
+        !current ||
+        !sameDescriptor(registration.descriptor, current.descriptor) ||
+        (compressed && fileRevision(canonical) !== revision)
+      ) {
+        return {
+          outcome: 'rejected_candidate',
+          events: [],
+          cursor: previousCursor,
+        };
+      }
       fileSize = decoded?.size ?? lstatSync(canonical).size;
       if (cursor.offset > fileSize) {
         return {
@@ -725,7 +732,30 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
     registration?: SourceRegistration;
   }> {
     try {
-      const first = await readStoredLeadingLine(file, this.maxLineBytes);
+      return this.registerFile(
+        root,
+        sourceIdentity,
+        file,
+        affinity,
+        await readStoredLeadingLine(file, this.maxLineBytes),
+      );
+    } catch {
+      return { outcome: 'malformed_record' };
+    }
+  }
+
+  /** What `file` is registered as, from its leading line `first`. */
+  private registerFile(
+    root: string,
+    sourceIdentity: string,
+    file: string,
+    affinity: ProviderSessionSourceAffinity,
+    first: string | null | undefined,
+  ): {
+    outcome: AttachedSessionSourceOutcome;
+    registration?: SourceRegistration;
+  } {
+    try {
       if (first === null) return { outcome: 'line_limit' };
       if (!first) return { outcome: 'malformed_record' };
       const record = JSON.parse(first);
@@ -1545,6 +1575,18 @@ function canonicalRegularFile(root: string, candidate: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** Changes when a file is replaced or rewritten in place. */
+function fileRevision(path: string): string {
+  const stat = lstatSync(path);
+  return JSON.stringify([
+    stat.dev,
+    stat.ino,
+    stat.size,
+    stat.mtimeMs,
+    stat.ctimeMs,
+  ]);
 }
 
 function filesystemIdentity(path: string): string {

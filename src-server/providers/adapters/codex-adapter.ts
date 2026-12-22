@@ -174,6 +174,7 @@ import {
   resolveApprovalOutcome,
   resolveSessionGrantAutoApproval,
 } from './codex-adapter-events.js';
+import { retireCodexTurnOutput } from './codex-adapter-notifications.js';
 import {
   CodexAdapterTransport,
   createCodexProcess,
@@ -4105,9 +4106,7 @@ export class CodexAdapter implements ProviderAdapterShape {
     // stands: a second, contradictory `turn.aborted` must not follow it.
     if (!codexTurnAlreadyTerminal(record, targetTurnId)) {
       markCodexTurnTerminal(record, targetTurnId);
-      record.turnOutput.delete(targetTurnId);
-      record.turnOutputItemId?.delete(targetTurnId);
-      record.turnFinalMessageStart?.delete(targetTurnId);
+      retireCodexTurnOutput(record, targetTurnId);
       this.transport.publish({
         eventId: crypto.randomUUID(),
         provider: this.provider,

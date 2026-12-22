@@ -295,6 +295,44 @@ describe('#6854 compressed Codex rollouts', () => {
     );
   });
 
+  test.each([false, true])(
+    'a file rewritten in place during a read never answers for the session it was (compressed: %s)',
+    async (compressed) => {
+      const homeDir = fixtureRoot();
+      const file = rolloutPath(homeDir);
+      const store = (id: string, words: string) => {
+        const text =
+          line(meta(id)) +
+          line(
+            envelope('event_msg', { type: 'task_started', turn_id: 'turn' }),
+          ) +
+          line(
+            envelope('response_item', {
+              type: 'message',
+              role: 'assistant',
+              id: 'message',
+              content: [{ type: 'output_text', text: words }],
+            }),
+          );
+        writeFileSync(
+          compressed ? `${file}.zst` : file,
+          compressed ? zstdCompressSync(text) : text,
+        );
+      };
+      store('old', 'hello from old');
+      const source = new CodexRolloutSessionSource({ homeDir });
+      const session = await discoverOne(source);
+      const reading = source.read(session);
+      store('new', 'hello from new');
+      const result = await reading;
+      expect(JSON.stringify(result.events)).not.toContain('hello from new');
+      await expect(source.read(session)).resolves.toMatchObject({
+        outcome: 'rejected_candidate',
+        events: [],
+      });
+    },
+  );
+
   test('decoding stops at its ceiling', async () => {
     const path = join(fixtureRoot(), 'bomb.jsonl.zst');
     writeFileSync(path, zstdCompressSync(Buffer.alloc(4e6)));

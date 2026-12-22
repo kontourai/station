@@ -187,6 +187,16 @@ function codexInterruptedTurnIsTerminal(
  * notification for the same session behind it, so the tool's terminal is
  * never published after the turn that contains it.
  */
+/** A turn that ended writes no more: drops what was kept to assemble it. */
+export function retireCodexTurnOutput(
+  record: CodexSessionRecord,
+  turnId: string,
+): void {
+  record.turnOutput.delete(turnId);
+  record.turnOutputItemId?.delete(turnId);
+  record.turnFinalMessageStart?.delete(turnId);
+}
+
 export function handleCodexNotification(
   options: HandleCodexNotificationOptions,
 ): Promise<void> | undefined {
@@ -477,9 +487,7 @@ export function handleCodexNotification(
       if (alreadyTerminal && !ownsSettlement) return;
       const outputText = record.turnOutput.get(turnId);
       const finalMessageStart = record.turnFinalMessageStart?.get(turnId);
-      record.turnOutput.delete(turnId);
-      record.turnOutputItemId?.delete(turnId);
-      record.turnFinalMessageStart?.delete(turnId);
+      retireCodexTurnOutput(record, turnId);
       if (active) {
         if (record.activeTurnStartedAt) {
           adapterTurnDuration.record(Date.now() - record.activeTurnStartedAt, {
@@ -626,6 +634,7 @@ export function handleCodexNotification(
       if (errorTurnId && !willRetry) {
         options.onBoundCallEnd?.(errorTurnId);
         markCodexTurnTerminal(record, errorTurnId);
+        retireCodexTurnOutput(record, errorTurnId);
       }
       // #3157: the same usage-limit facts the turn's failed `turn/completed`
       // carries, so both terminals arm one recovery and hold the queue.
