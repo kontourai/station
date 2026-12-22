@@ -192,7 +192,7 @@ legacy return remains readable rather than losing its relation on the next read.
 
 Use the header controls for Tools and Related. Left remains available
 through the advanced layout controls. The [sidebar](../../src-ui/src/components/project-sidebar/QuietSidebar.tsx)
-places Automations above Projects. Customize and Settings occupy the footer,
+places Chats and Automations above Projects. Customize and Settings occupy the footer,
 with Updates immediately before the account control. The collapsed rail and
 phone drawer keep those destinations. The original Schedule and sidebar
 utilities arrangement in the plan has been retired.

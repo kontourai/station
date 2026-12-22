@@ -129,7 +129,8 @@ height below the app toolbar. Resize controls keep their saved sizes within
 the space available. A vertical separator uses 16px arrow steps, and
 double-click restores its default. The app toolbar stays above the workspace.
 
-The preview adds **Chats** to the sidebar, between Home and Automations. The `/chats` route gives the shared
+**Chats** sits in the sidebar between Home and Automations. With the preview off
+it opens the dock at its chat list. The `/chats` route gives the shared
 conversation pane the full height below the app toolbar. Opening a conversation
 from the list selects `/chats/<id>` and creates a browser history entry. Starting
 the first chat from the empty route, closing the selected chat, and resolving its
