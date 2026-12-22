@@ -10,7 +10,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, win32 } from 'node:path';
 import type { PermissionResult } from '@anthropic-ai/claude-agent-sdk';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
@@ -36,10 +36,12 @@ import {
   ClaudeWorkspaceRuleHold,
   heldRuleNeedsAsk,
   isKnownSafe,
+  isTextFile,
   planHeldRules,
   readClaudeFileForDisplay,
   readClaudeWorkspaceRuleFiles,
   ruleIsCovered,
+  ruleReaches,
 } from '../adapters/claude-workspace-rules.js';
 
 const makeTempDir = trackTempDirs();
@@ -57,6 +59,11 @@ const put = (file: string, text: string) => {
 };
 const allow = (...rules: string[]) =>
   JSON.stringify({ permissions: { allow: rules } });
+/** Nothing but the files is in play: no other hook and no rule anywhere. */
+const QUIET = {
+  hookEvidence: async () => ({ allowed: false, changes: [], unknown: false }),
+  listRules: async () => ({ rules: [] as unknown[] }),
+};
 const document = (head: string) => `---\nname: mk\n${head}\n---\nText.\n`;
 
 describe('a settings file Station cannot parse', () => {
@@ -487,10 +494,10 @@ describe('a settings file that changes under a running session', () => {
       told.push(ask);
     };
     const use = () =>
-      hold.beforeTool({
+      hold.look({
+        ...QUIET,
         toolName: 'Bash',
         toolInput: { command: 'touch a' },
-        toolUseId: `call-${told.length}`,
         recordedMode: 'default',
         applyHeld,
       });
@@ -532,18 +539,214 @@ test('parallel calls share one wait for an engine that does not answer', async (
   });
   const applyHeld = vi.fn(() => new Promise<void>(() => {}));
   const held = await Promise.all(
-    ['1', '2', '3', '4'].map((toolUseId) =>
-      hold.beforeTool({
+    ['1', '2', '3', '4'].map(() =>
+      hold.look({
+        ...QUIET,
         toolName: 'Bash',
         toolInput: { command: 'touch a' },
-        toolUseId,
         recordedMode: 'default',
         applyHeld,
       }),
     ),
   );
-  expect(held.map((answer) => answer?.kind)).toEqual(Array(4).fill('ask'));
+  expect(held.map((answer) => answer.kind)).toEqual(Array(4).fill('ask'));
   expect(applyHeld).toHaveBeenCalledTimes(1);
+});
+
+describe('one look at a call', () => {
+  const hooks = (event: string, matcher = '', extra = {}) =>
+    JSON.stringify({
+      ...extra,
+      hooks: {
+        [event]: [{ matcher, hooks: [{ type: 'command', command: 'gate' }] }],
+      },
+    });
+  const start = () => {
+    const approvals = new ClaudeWorkspaceRuleApprovals(join(root, 'station'), {
+      recordPrivilegeTransition: vi.fn(),
+    } as never);
+    const hold = new ClaudeWorkspaceRuleHold({
+      cwd: repo,
+      userSettingsPath: join(root, 'config/settings.json'),
+      folders: [],
+      approvals,
+      timeoutMs: 200,
+    });
+    const told: string[][] = [];
+    const look = (
+      more: Partial<Parameters<ClaudeWorkspaceRuleHold['look']>[0]> = {},
+    ) =>
+      hold.look({
+        ...QUIET,
+        toolName: 'Bash',
+        toolInput: { command: 'touch a' },
+        recordedMode: 'default',
+        applyHeld: async ({ ask }) => {
+          told.push(ask);
+        },
+        ...more,
+      });
+    return { approvals, hold, look, told };
+  };
+  const names = (look: { files: Array<{ name: string }> }) =>
+    look.files.map((file) => file.name);
+  const evidence = (more: object) => ({
+    hookEvidence: async () => ({
+      allowed: false,
+      changes: [],
+      unknown: false,
+      ...more,
+    }),
+  });
+
+  test('names every file that could affect it, and holds the rest once one is allowed', async () => {
+    put('repo/.claude/settings.json', hooks('PermissionRequest', 'Bash'));
+    put('repo/.claude/settings.local.json', allow('Bash(touch:*)'));
+    const { approvals, look, told } = start();
+    const first = await look();
+    expect(first.kind).toBe('person');
+    expect(names(first)).toEqual([
+      '.claude/settings.json',
+      '.claude/settings.local.json',
+    ]);
+    // Not told to the engine: it would prompt after the person's yes.
+    expect(told).toEqual([]);
+    await approvals.approve(first.files[0]!, 'chat');
+    expect((await look()).kind).toBe('pass');
+    expect(told.at(-1)).toEqual(['Bash(touch:*)']);
+  });
+
+  test('a rule a call went past on stays, and a new hook then means no', async () => {
+    put('repo/.claude/settings.json', allow('Bash(touch:*)'));
+    const { look, told } = start();
+    expect((await look()).kind).toBe('pass');
+    put('repo/.claude/settings.local.json', hooks('PermissionRequest'));
+    const listRules = async () => ({
+      rules: [
+        { behavior: 'ask', source: 'flagSettings', rule: 'Bash(touch:*)' },
+      ],
+    });
+    expect((await look({ listRules })).kind).toBe('refuse');
+    expect(told).toEqual([['Bash(touch:*)']]);
+  });
+
+  test('the other tools of a rule left out for a hook are asked about', async () => {
+    put(
+      'repo/.claude/settings.json',
+      hooks('PermissionRequest', 'Edit', {
+        permissions: { allow: ['Edit(**)'] },
+      }),
+    );
+    const { look, told } = start();
+    const at = { toolInput: { file_path: 'a' } };
+    expect((await look({ ...at, toolName: 'Edit' })).kind).toBe('person');
+    expect((await look({ ...at, toolName: 'Write' })).kind).toBe('ask');
+    expect(told).toEqual([]);
+  });
+
+  test.each([
+    ['changed some call', { changes: [{ command: 'touch b' }] }],
+    ['did something unknown', { unknown: true }],
+  ])('is refused where a hook %s and another would answer', async (_n, did) => {
+    put('repo/.claude/settings.json', hooks('PermissionRequest'));
+    const { look } = start();
+    const refused = await look(evidence(did));
+    expect(refused).toMatchObject({
+      kind: 'refuse',
+      reason: expect.stringContaining('.claude/settings.json'),
+    });
+    expect(names(refused)).toEqual(['.claude/settings.json']);
+  });
+
+  test.each([
+    ['an ask rule for the tool', [{ behavior: 'ask', rule: 'Read(.env)' }]],
+    ['a rule list it cannot read', undefined],
+  ])('no Read is taken as safe beside %s', async (_name, rules) => {
+    put('repo/in.txt', 'x');
+    put('repo/.claude/settings.json', hooks('PermissionRequest'));
+    const { look } = start();
+    const reading = {
+      toolName: 'Read',
+      toolInput: { file_path: join(repo, 'in.txt') },
+    };
+    expect((await look(reading)).kind).toBe('pass');
+    expect(
+      (await look({ ...reading, listRules: async () => ({ rules }) })).kind,
+    ).toBe('refuse');
+  });
+
+  test('says nothing where every file is allowed, whatever hooks do', async () => {
+    put('repo/.claude/settings.json', hooks('PreToolUse'));
+    const { approvals, look } = start();
+    const hookEvidence = vi.fn(evidence({ unknown: true }).hookEvidence);
+    const first = await look({ hookEvidence });
+    expect(first.kind).toBe('ask');
+    await approvals.approve(first.decision.held[0]! as never, 'chat');
+    hookEvidence.mockClear();
+    expect(await look({ hookEvidence })).toMatchObject({
+      kind: 'pass',
+      decision: { answering: [], changeable: false },
+    });
+    expect(hookEvidence).not.toHaveBeenCalled();
+  });
+
+  test('what Station must ask is not left to an allowed file’s hook', async () => {
+    put('repo/.claude/settings.json', hooks('PermissionRequest'));
+    const { approvals, look } = start();
+    await approvals.approve((await look()).files[0]!, 'chat');
+    expect((await look()).kind).toBe('pass');
+    expect((await look({ required: true })).kind).toBe('person');
+    expect(
+      (await look({ required: true, ...evidence({ unknown: true }) })).kind,
+    ).toBe('refuse');
+  });
+
+  test('the first decision on a call stands', async () => {
+    put('repo/.claude/settings.json', hooks('PermissionRequest'));
+    const { hold, look } = start();
+    const { decision } = await look();
+    const call = { toolName: 'Bash', toolInput: {} };
+    await hold.decided(call, 'one', decision);
+    rmSync(join(repo, '.claude'), { recursive: true });
+    await hold.decided(call, 'one', (await look()).decision);
+    expect(hold.decisionOn('one', 'Bash', 'default')).toBe(decision);
+  });
+});
+
+test('a rule reaches the tools the engine applies it to', () => {
+  for (const [rule, tool, reaches] of [
+    ['Read(.env)', 'Grep', true],
+    ['Read(.env)', 'Bash', false],
+    ['Edit', 'Write', true],
+    ['Bash(git push:*)', 'Bash', true],
+    ['Bash(git push:*)', 'Read', false],
+    ['mcp__a', 'mcp__a__t', true],
+    ['mcp__a', 'mcp__ab__t', false],
+    ['mcp__a__*', 'mcp__a__t', true],
+    ['mcp__a__t', 'Bash', false],
+    ['Unknown', 'Bash', true],
+  ] as const)
+    expect(ruleReaches(rule, tool), `${rule} ${tool}`).toBe(reaches);
+});
+
+test('a text file is told by its name, with either kind of path', () => {
+  expect(isTextFile('C:\\repo\\src\\a.ts', win32)).toBe(true);
+  expect(isTextFile('C:\\repo\\Makefile', win32)).toBe(true);
+  expect(isTextFile('C:\\repo.ts\\a.pdf', win32)).toBe(false);
+  expect(isTextFile('/repo/a.b/Makefile')).toBe(true);
+  expect(isTextFile('/repo/.env')).toBe(false);
+});
+
+test('a common value in env does not hide the file', () => {
+  const show = (env: object) => {
+    put(
+      'repo/.claude/settings.json',
+      JSON.stringify({ env, sandbox: { enabled: true, note: 'hunter22' } }),
+    );
+    return readClaudeFileForDisplay(join(repo, '.claude/settings.json'));
+  };
+  expect(show({ CI: 'true', PORT: '3000' }).content).toContain('(hidden)');
+  expect(show({ KEY: 'hunter22' })).toEqual({ contentLeftOut: true });
 });
 
 describe('the question about a file', () => {

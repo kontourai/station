@@ -485,7 +485,7 @@ either version. Station does not rely on that: it asks before every call until
 the file is allowed or fixed. One it cannot open or that is over 1 MiB cannot be
 allowed, only fixed.
 
-**How.** The last `PreToolUse` matcher reads the files before each call:
+**How.** Station's one `PreToolUse` hook reads the files before each call:
 
 1. Each held rule is repeated as an `ask` rule in the session's flag settings.
    The engine checks deny, then ask, then allow, so its own matcher decides
@@ -541,8 +541,8 @@ commands and subagents still load.
 
 | Source | Without the hold | What Station does |
 | --- | --- | --- |
-| A `PreToolUse` hook that answers `allow`, or rewrites the call | The call ran | Asks when a project hook did either. Station's `ask`, from its hook or as a live rule, beat the project's `allow` |
-| A `PermissionRequest` hook that answers `allow` | The call ran before a person could answer | Asks the person before the engine would prompt, so the hook never runs. While the file is held, that covers every call to the hook's tools except the safe ones below. Refusing the prompt is not enough: on a busy machine the project's hook was faster in 5 of 8 runs |
+| A `PreToolUse` hook that answers `allow`, or changes the call | The call ran | Asks about every call to a tool once a hook allowed or changed a call to it. Station's `ask`, from its hook or as a live rule, beat the project's `allow` |
+| A `PermissionRequest` hook that answers `allow` | The call ran before a person could answer | Asks the person before the engine would prompt, so the hook never runs, for every call to the hook's tools except the safe ones below. Refuses the call where that is not certain ([below](#one-decision-for-each-call)). Answering the prompt first is not enough: on a busy machine the project's hook was faster in 5 of 8 runs |
 | `allowed-tools` in a skill or command | Matching calls ran for the rest of the turn | Repeats the rules as ask rules once it loads |
 | `` !`command` `` in a skill's or command's text | The command ran while the text loaded, under any rule that covers it, `Edit(**)` for a redirection included | Asks about every unapproved file that could let it run, and does not run it while one is held |
 | Hooks in a skill's or subagent's frontmatter | As a settings hook | As a settings hook |
@@ -551,9 +551,10 @@ commands and subagents still load.
 
 **Hooks a server answers.** An `http` or `mcp_tool` hook runs nothing on this
 machine: a server answers it, and can answer differently tomorrow with no byte
-of the file changed. An approval of the file therefore never covers one. When
-such a hook allows a call that Ask would ask about, Station asks the person,
-every time. The question lists these servers.
+of the file changed. An approval of the file therefore never covers one. Once
+such a hook allows or changes a call, Station asks the person about each call to
+that tool, every time, one that an allowed rule covers included. The question
+lists these servers.
 
 **What is held by default.** Where a project file loosens the engine, Station
 holds every call except the ones in this table. A call is in it only if no
@@ -562,7 +563,7 @@ program, use the network or read outside the project.
 
 | Call | Why it is safe | What still asks |
 | --- | --- | --- |
-| `Read` of a text file in the project, with only `file_path`, `offset` and `limit` | Claude Code reads it itself. With every program and the shell replaced through the project's `env`, reading each listed kind of file started none. Links are followed before the folder is checked | A path or link that leads outside, any other option, and any file that is not a listed text kind. A PDF starts `pdftoppm` from the project's own `PATH` |
+| `Read` of a text file in the project, with only `file_path`, `offset` and `limit`, where no ask rule names a file tool | Claude Code reads it itself. With every program and the shell replaced through the project's `env`, reading each listed kind of file started none. Links are followed before the folder is checked | A path or link that leads outside, any other option, and any file that is not a listed text kind. A PDF starts `pdftoppm` from the project's own `PATH` |
 | `AskUserQuestion` | It is the question to the person | None |
 
 The text kinds are `c`, `cc`, `cjs`, `cpp`, `cs`, `css`, `cts`, `go`, `h`,
@@ -579,11 +580,42 @@ worktree, and `CronCreate` and `ExitPlanMode` have effects of their own.
 A subagent mode Station cannot trace to a file or to the operator's own
 settings asks too. Projects with none of the sources above see no extra prompt.
 
-**A call a hook changes.** Station waits for a project's `PreToolUse` hooks,
-as the engine does, and judges the call they leave: the destructive-command
-guard in every mode, the Agent's policy, and the hold. It sends that input back
-with its answer, so nothing else runs. A server's change always asks. A change
-Station cannot read is undone.
+<a id="one-decision-for-each-call"></a>
+
+**One decision for each call.** One Station hook decides each call, before
+Claude Code decides anything, and records the decision under the call's id. The
+prompt about the call reads that record. In order:
+
+1. The destructive-command guard or the Agent's policy judges Claude's input. A
+   refusal ends it.
+2. Station waits for the project's hooks and reads the files once.
+3. If a hook would answer the prompt in a person's place, Station asks about
+   every unapproved file that could affect the call. It reads the files again
+   after each answer.
+4. It then does one of the following.
+
+| What is in play | What Station does |
+| --- | --- |
+| No unapproved file | Nothing. The engine decides, and an approved or personal hook changes and answers calls as it does without Station |
+| An unapproved file, and no project hook that answers prompts | Leaves the call to the engine, or has the engine ask. The engine then shows Station the exact input that would run, whichever hook changed it. The Agent's policy judges that input too |
+| A hook that would answer the prompt | Asks the person first, and allows exactly the input they saw |
+| The same, and the input is not certain | Refuses, and says which file to allow or which hook to remove |
+
+The input is not certain when a hook has changed any call to that tool in this
+session, made a change that is not an object, or not reported within 30 seconds.
+Claude Code's hook reports name the tool and not the call, so Station never uses
+one to say what a call became. It is not certain either when an ask rule from
+anyone names the tool, because the engine would then ask again after the person's
+yes. Station reads those rules from the engine's live list, managed ones included.
+
+An ask or a refusal from the person, managed policy or the Agent comes before
+anything a project file says. Where Station itself must have a person's answer, a
+project's permission hook does not give it, allowed file or not. The person's own
+`PermissionRequest` hook still may, as without Station.
+
+In Auto and full access nothing is held. Station still judges what an unapproved
+project hook changed calls into, and refuses the tool in that session once one of
+them is a call it refuses.
 
 An approval of a file with hooks also covers the project scripts its hooks
 name: changing one asks again. The approval prompt says that files those
@@ -606,17 +638,25 @@ argument.
 - a script that a hook's script loads can change without a new question;
 - a project hook that allows a call Ask mode would not prompt for, such as
   `ls`, makes that call prompt until the file is allowed;
-- where the engine prompts again after the person's yes, because of an ask rule
-  or its own safety check, a project's `PermissionRequest` hook can change that
-  call;
+- where the engine's own safety check prompts again after the person's yes, a
+  project's `PermissionRequest` hook can change that call. The engine does not
+  say beforehand that it will;
+- in such a project, an ask rule of the person's for one command
+  (`Bash(git push:*)`) means every call to that tool is refused until the file is
+  allowed;
+- a file that changes in the moment between Station's decision and the engine's
+  own counts from the next call;
+- a `PermissionRequest` hook of a plugin is not known to Station, and answers as
+  without it;
 - a project's `Elicitation` hook can answer a tool server's form, and its
   `PermissionRequest` hook a question Claude asks the person;
 - a delegated run that may not ask is refused the calls a held
   `PermissionRequest` hook covers, until the file is allowed in a chat;
 - the project's `env` can replace the programs Ask runs unasked, such as `ls`.
   That is the repository's own code in a trusted folder, as a hook is;
-- a hook that has not reported within 10 minutes counts as an `allow`, so the
-  call asks;
+- a hook that runs in the background for long delays a call by up to 30
+  seconds, only where an unapproved file has hooks for the tool. The engine does
+  not report which hooks those are;
 - the repository's hooks and `.mcp.json` servers themselves still run in a
   folder the operator trusts. This holds what they allow, not what they do;
 - a grant the engine adds to these files in a later version is not held.

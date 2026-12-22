@@ -201,14 +201,14 @@ function permissionAskFromRequest(
 }
 
 const HOOK_FRAME_MARKER = '"subtype":"hook_';
-/** Hook runs kept per engine process. */
+/** Runs and changes kept for one tool; past it nothing is known for sure. */
 const MAX_RECORDED_HOOKS = 512;
 
-/** Whether a hook's output allows the call, in any form the engine reads. */
+/** What one hook run said. */
 function hookAnswer(output: unknown): {
   allows: boolean;
-  /** The input it puts in the call's place; `{}` when it cannot be read. */
-  rewrite?: { input?: unknown };
+  /** The input it put in the call's place; null when it cannot be read. */
+  change?: Record<string, unknown> | null;
 } {
   if (typeof output !== 'string' || !output.trim()) return { allows: false };
   try {
@@ -217,13 +217,14 @@ function hookAnswer(output: unknown): {
     const specific = isRecord(parsed.hookSpecificOutput)
       ? parsed.hookSpecificOutput
       : {};
+    const { updatedInput: change } = specific;
     return {
       allows:
         parsed.decision === 'approve' ||
         specific.permissionDecision === 'allow',
-      ...(specific.updatedInput === undefined
+      ...(change === undefined
         ? {}
-        : { rewrite: { input: specific.updatedInput } }),
+        : { change: isRecord(change) ? change : null }),
     };
   } catch {
     // Output around the JSON: the engine may still find an answer in it.
@@ -232,118 +233,118 @@ function hookAnswer(output: unknown): {
         /"(?:permissionDecision|decision)"\s*:\s*"(?:allow|approve)"/.test(
           output,
         ),
-      ...(output.includes('"updatedInput"') ? { rewrite: {} } : {}),
+      ...(output.includes('"updatedInput"') ? { change: null } : {}),
     };
   }
 }
 
-/** What the other hooks of a call made of it. */
-export interface ClaudeHookOutcome {
-  /** One said yes, or did not answer in time. */
-  allows: boolean;
-  /**
-   * The input the last one to finish put in the call's place, which is what
-   * the engine goes on with; `{}` when Station cannot read it.
-   */
-  rewrite?: { input?: unknown };
+/** What the hooks of a tool did to any of its calls so far. */
+export interface ClaudeHookEvidence {
+  /** One said yes to a call. */
+  allowed: boolean;
+  /** What calls were changed into. */
+  changes: ReadonlyArray<Record<string, unknown>>;
+  /** One made a change that cannot be read, or has not answered. */
+  unknown: boolean;
 }
 
 /**
  * #6861: what the PreToolUse hooks Station did not install answered, from the
  * engine's own hook reports (`includeHookEvents`; Station's hooks are SDK
- * callbacks and report none). A hook is reported as started before Station's
- * own hook is called for the same call, so Station can wait for its answer.
+ * callbacks and report none).
+ *
+ * A report names the tool and not the call, so nothing here is ever said of
+ * one call. It is said of the tool, over the whole session: where no run
+ * changed anything, this call was not changed either. Where one did, Station
+ * does not know what this call became.
  */
 export class ClaudeHookReports {
-  private readonly runs: Array<{
-    id: string;
-    name: string;
-    at: number;
-    done: boolean;
-    allows: boolean;
-    rewrite?: { input?: unknown };
-    /** The order in which they finished. */
-    finished?: number;
-  }> = [];
-  private finished = 0;
+  private readonly tools = new Map<
+    string,
+    {
+      running: Set<string>;
+      /** Those of `running` that were waited for in vain. */
+      late: Set<string>;
+      allowed: boolean;
+      changes: Map<string, Record<string, unknown>>;
+      unknown: boolean;
+    }
+  >();
   private readonly waiting = new Set<() => void>();
 
-  /** When the engine asked Station's own hook about each call. */
-  private readonly calls = new Map<string, number>();
-
-  /** The engine's request for Station's hook, read off the same stream. */
-  noteCall(toolUseId: string): void {
-    if (this.calls.has(toolUseId)) return;
-    this.calls.set(toolUseId, Date.now());
-    if (this.calls.size > MAX_RECORDED_HOOKS)
-      this.calls.delete(this.calls.keys().next().value!);
+  private of(name: string) {
+    let tool = this.tools.get(name);
+    if (!tool) {
+      tool = {
+        running: new Set(),
+        late: new Set(),
+        allowed: false,
+        changes: new Map(),
+        unknown: false,
+      };
+      this.tools.set(name, tool);
+    }
+    return tool;
   }
 
   note(frame: Record<string, unknown>): void {
     if (frame.type !== 'system' || frame.hook_event !== 'PreToolUse') return;
     const { hook_id: id, hook_name: name } = frame;
     if (typeof id !== 'string' || typeof name !== 'string') return;
+    const tool = this.of(name);
     if (frame.subtype === 'hook_started') {
-      this.runs.push({ id, name, at: Date.now(), done: false, allows: false });
-      if (this.runs.length > MAX_RECORDED_HOOKS) this.runs.shift();
+      if (tool.running.size < MAX_RECORDED_HOOKS) tool.running.add(id);
+      else tool.unknown = true;
     } else if (frame.subtype === 'hook_response') {
-      const run = this.runs.find((entry) => entry.id === id);
-      if (!run) return;
-      const answers = [hookAnswer(frame.output), hookAnswer(frame.stdout)];
-      run.done = true;
-      run.finished = this.finished += 1;
-      run.allows = answers.some((answer) => answer.allows);
-      run.rewrite = answers.find((answer) => answer.rewrite)?.rewrite;
+      tool.running.delete(id);
+      tool.late.delete(id);
+      for (const output of [frame.output, frame.stdout]) {
+        const { allows, change } = hookAnswer(output);
+        tool.allowed ||= allows;
+        if (change === undefined) continue;
+        if (change === null || tool.changes.size >= MAX_RECORDED_HOOKS)
+          tool.unknown = true;
+        else tool.changes.set(JSON.stringify(change), change);
+      }
       for (const wake of [...this.waiting]) wake();
     }
   }
 
   /**
-   * What other hooks answered for a call to this tool. Reports name the tool and
-   * not the call. So every run counts that is unfinished, or that started
-   * shortly before the engine asked Station about this call or at any time
-   * since: however long Station took to get here, none is missed. One that
-   * does not answer in time counts as an allow. Both cost a prompt at most.
+   * The evidence for a call the engine is asking Station about now. The engine
+   * reports each hook of a call as started before it asks Station (measured),
+   * so once every run started by now has answered, this call's have.
    */
-  async outcome(
+  async evidence(
     toolName: string,
     timeoutMs: number,
-    call: { toolUseId?: string; since?: number } = {},
-  ): Promise<ClaudeHookOutcome> {
-    const asked = Math.min(
-      this.calls.get(call.toolUseId ?? '') ?? Number.POSITIVE_INFINITY,
-      call.since ?? Date.now(),
-    );
-    const since = asked - 2_000;
-    const deadline = Date.now() + timeoutMs;
-    for (;;) {
-      const runs = this.runs.filter(
-        (run) =>
-          run.name === `PreToolUse:${toolName}` &&
-          (!run.done || run.at >= since),
-      );
-      const left = deadline - Date.now();
-      const waiting = runs.some((run) => !run.done);
-      if (!waiting || left <= 0) {
-        const last = runs
-          .filter((run) => run.rewrite)
-          .sort((a, b) => (a.finished ?? 0) - (b.finished ?? 0))
-          .at(-1);
-        return {
-          allows: waiting || runs.some((run) => run.allows),
-          ...(last?.rewrite ? { rewrite: last.rewrite } : {}),
-        };
-      }
+    signal?: AbortSignal,
+  ): Promise<ClaudeHookEvidence> {
+    const tool = this.of(`PreToolUse:${toolName}`);
+    const mine = [...tool.running].filter((id) => !tool.late.has(id));
+    const open = () => mine.filter((id) => tool.running.has(id));
+    if (open().length > 0)
       await new Promise<void>((resolve) => {
-        const wake = () => {
+        const finish = () => {
           clearTimeout(timer);
           this.waiting.delete(wake);
+          signal?.removeEventListener('abort', finish);
           resolve();
         };
-        const timer = setTimeout(wake, left);
+        const wake = () => {
+          if (open().length === 0) finish();
+        };
+        const timer = setTimeout(finish, timeoutMs);
         this.waiting.add(wake);
+        signal?.addEventListener('abort', finish, { once: true });
+        if (signal?.aborted) finish();
       });
-    }
+    for (const id of open()) tool.late.add(id);
+    return {
+      allowed: tool.allowed,
+      changes: [...tool.changes.values()],
+      unknown: tool.unknown || tool.late.size > 0,
+    };
   }
 }
 
@@ -386,15 +387,6 @@ function recordClaudePermissionFrame(
     return;
   }
   if (frame.type === 'control_request') {
-    const { request } = frame;
-    if (
-      isRecord(request) &&
-      request.subtype === 'hook_callback' &&
-      isRecord(request.input) &&
-      request.input.hook_event_name === 'PreToolUse' &&
-      typeof request.input.tool_use_id === 'string'
-    )
-      hooks?.noteCall(request.input.tool_use_id);
     recordControlRequest(asks, frame);
     return;
   }

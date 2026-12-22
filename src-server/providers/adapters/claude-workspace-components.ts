@@ -329,7 +329,9 @@ function claudeFolders(project: ClaudeProjectFolders): string[] {
       ...upwards(cwd, top),
       ...(main ? [main] : []),
       ...[...touched]
-        .filter((folder) => `${folder}/`.startsWith(`${base}/`))
+        .filter((folder) =>
+          `${folder}${nodePath.sep}`.startsWith(`${base}${nodePath.sep}`),
+        )
         .flatMap((folder) => upwards(folder, base)),
     ].map((folder) => nodePath.join(folder, '.claude')),
   );
