@@ -12,6 +12,15 @@ vi.mock('../../agents/runtime-agent-lifecycle.js', async () => {
   return { ...actual, reloadRuntimeAgents };
 });
 
+const bootstrapRuntimeDefaultAgent = vi.hoisted(() => vi.fn());
+
+vi.mock('../../agents/runtime-default-agent.js', async () => {
+  const actual = await vi.importActual<
+    typeof import('../../agents/runtime-default-agent.js')
+  >('../../agents/runtime-default-agent.js');
+  return { ...actual, bootstrapRuntimeDefaultAgent };
+});
+
 import { createMCPToolProvenanceGeneration } from '../../../services/orchestration/mcp-tool-provenance.js';
 import {
   mintWorkItemResultProjectorProvenanceForReviewedLoader,
@@ -62,6 +71,7 @@ function createRuntime(): any {
 
 afterEach(() => {
   reloadRuntimeAgents.mockReset();
+  bootstrapRuntimeDefaultAgent.mockReset();
 });
 
 describe('StationRuntime configuration generation reload', () => {
@@ -206,4 +216,50 @@ describe('StationRuntime configuration generation reload', () => {
     expect(runtime.loadedProviderLaunchabilityRevision).toBeNull();
     expect(runtime.loadedAppConfigLaunchabilityRevision).toBeNull();
   });
+
+  // An engine that becomes ready after startup is recorded by the first reload
+  // that resolves it. That write is the reload's own, not a competing change.
+  test.each(['reloadAgentsFromDisk', 'reloadDefaultAgent'] as const)(
+    '%s records an adopted engine without refusing its own reload',
+    async (reload) => {
+      const runtime = createRuntime();
+      let revision = 6;
+      let stored: Record<string, unknown> = {};
+      runtime.configLoader = {
+        getLaunchabilityRevision: () => revision,
+        getProjectHomeDir: () => '/unused',
+        loadAppConfig: vi.fn(async () => ({ ...stored })),
+        updateAppConfig: vi.fn(async (updates: Record<string, unknown>) => {
+          stored = { ...stored, ...updates };
+          revision += 1;
+          return stored;
+        }),
+      };
+      runtime.applyPersistedNetworkConfiguration = vi.fn();
+      runtime.mutateAgentConfiguration = (operation: () => Promise<void>) =>
+        operation();
+      runtime.listEngineConnections = vi.fn(async () => []);
+      runtime.computeBuiltinEngineBinding = vi.fn(async () => ({
+        connectionId: 'codex',
+      }));
+      // The real default-agent rebuild; only the agent it builds is stood in.
+      delete runtime.reloadDefaultAgentFromConfig;
+      reloadRuntimeAgents.mockImplementation((options) =>
+        options.loadAppConfig(),
+      );
+
+      await runtime[reload]();
+      await runtime[reload]();
+
+      expect(stored).toEqual({ builtinAgentEngineConnectionId: 'codex' });
+      expect(runtime.configLoader.updateAppConfig).toHaveBeenCalledOnce();
+      expect(bootstrapRuntimeDefaultAgent).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          appConfig: stored,
+          builtinEngineBinding: { connectionId: 'codex' },
+        }),
+      );
+      expect(runtime.loadedAppConfigLaunchabilityRevision).toBe(revision);
+    },
+  );
 });
