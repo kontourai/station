@@ -1,0 +1,9 @@
+{
+  "revision": "126d743901df1fea7132ff26410ae54e4fd45dcb",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"The only change adds useNavigationActions to the test's navigation mock, because notification settings now always render Show alerts. The account page, allowance warnings and sign-in behavior that connections.md describes are unchanged, and the suite passes all 29 tests.","inputs":["src-ui/src/__tests__/EngineAccountOverview.test.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The suite now restores window.matchMedia after each test and stubs a complete MediaQueryList. The desktop update rows, highlights and deep links that desktop-build.md describes are asserted as before, and all 171 tests pass.","inputs":["src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]}
+  ]
+}
