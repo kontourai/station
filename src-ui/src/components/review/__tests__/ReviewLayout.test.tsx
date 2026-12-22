@@ -507,6 +507,11 @@ describe('the review layout kind', () => {
     },
     {
       action: 'reject' as const,
+      name: 'a same-count replacement of every change',
+      next: ['change-3', 'change-4'],
+    },
+    {
+      action: 'reject' as const,
       name: 'a new arrival',
       next: ['change-1', 'change-2', 'change-3'],
     },
