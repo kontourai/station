@@ -616,7 +616,7 @@ test.each([
   {
     name: 'no local models are listed',
     provider: { ...local, config: {} },
-    text: /^Can't find these models\. Check Ollama in Connections\.$/,
+    text: /^Can't find these models\. Check Ollama in Providers\.$/,
   },
   {
     name: 'a default is set',
@@ -624,7 +624,7 @@ test.each([
       ...local,
       config: { ...local.config, defaultModel: 'tiny:1b' },
     },
-    text: /^Only the default model can be used\. Change it in Connections\.$/,
+    text: /^Only the default model can be used\. Change it in Providers\.$/,
   },
 ])(
   'with no reason from the server, Manage models only says what it sees when $name',
@@ -648,7 +648,7 @@ test('a healthy list gives no advice', async () => {
   await manage();
   const dialog = await screen.findByRole('dialog');
   await within(dialog).findByRole('checkbox', { name: 'other' });
-  expect(dialog.textContent).not.toMatch(/Connections|default/);
+  expect(dialog.textContent).not.toMatch(/Providers|default/);
 });
 
 test('Manage models follows a connection that was just fixed', async () => {
@@ -659,7 +659,7 @@ test('Manage models follows a connection that was just fixed', async () => {
   await manage();
   const dialog = within(screen.getByRole('dialog'));
   expect(
-    dialog.getByText(/This agent's connection is turned off\./),
+    dialog.getByText(/This agent's provider is turned off\./),
   ).toBeTruthy();
   state.agents = [saved];
   await waitFor(() =>
@@ -670,7 +670,7 @@ test('Manage models follows a connection that was just fixed', async () => {
   );
   fireEvent.click(dialog.getByRole('button', { name: 'Refresh' }));
   await waitFor(() =>
-    expect(dialog.queryByText(/connection is turned off/)).toBeNull(),
+    expect(dialog.queryByText(/provider is turned off/)).toBeNull(),
   );
   expect(screen.queryByText('Check setup')).toBeNull();
 });

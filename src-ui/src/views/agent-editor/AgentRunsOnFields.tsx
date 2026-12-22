@@ -122,7 +122,8 @@ function SharedRequestsState({
   const scope = useHostRequestAuthorityScope();
   const features = useFeaturePreviewsQuery(
     scope?.apiBase,
-    { enabled: !!scope },
+    // Someone may have changed this since the page was last open.
+    { enabled: !!scope, refetchOnMount: 'always' },
     scope ?? undefined,
   );
   // The list follows connection changes. This Agent's own read may not.

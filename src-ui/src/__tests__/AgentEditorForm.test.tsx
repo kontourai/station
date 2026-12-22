@@ -239,13 +239,13 @@ describe('AgentEditorForm', () => {
         "Shared requests can't run on this engine.",
         'Project settings',
       ],
-      ['provider-off', "This agent's connection is turned off.", 'Connections'],
+      ['provider-off', "This agent's provider is turned off.", 'Providers'],
       [
         'provider-address',
         'Shared requests need the address http://localhost:11434.',
-        'Connections',
+        'Providers',
       ],
-      ['default-model', 'Only the default model can be used.', 'Connections'],
+      ['default-model', 'Only the default model can be used.', 'Providers'],
       ['a-later-code', "Shared requests can't run.", undefined],
     ])('%s names the problem and where to fix it', (issue, problem, link) => {
       Object.assign(sharing, { previews: on, issue });

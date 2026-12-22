@@ -90,7 +90,7 @@ list when you change approval settings. It locks the engine and model
 selection while the list is present. A copy starts without the list.
 
 The row also says when shared requests can't run, for example because the
-Agent uses an external engine or its connection is off, and what to do. The
+Agent uses an external engine or its provider is off, and what to do. The
 Project's Agents settings mark the same Agent **Check setup**, and **Manage
 models** repeats the reason. A list that works for at least one model isn't
 marked. No message doesn't mean ready: Station checks the installed model and
@@ -124,7 +124,7 @@ asking again.
 To change the list, open **Project settings → Agents → Manage models** as
 the operator. Select the local tags to share on the saved connection, then
 choose **Save**. Unavailable tags stay visible until you remove them.
-If the connection has a default, change it in **Connections** before choosing
+If the provider has a default, change it in **Providers** before choosing
 a different tag. Station checks the installed tags when you save.
 
 To stop shared requests, choose **Turn off…** and confirm **Turn off**.

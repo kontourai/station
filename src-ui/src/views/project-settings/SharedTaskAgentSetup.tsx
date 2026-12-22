@@ -544,14 +544,12 @@ function ManageModelsDialog({
               ) : !models.isSuccess ? undefined : !tags.length ? (
                 <>
                   Can't find these models. Check Ollama in{' '}
-                  <InlineLink to="/customize/providers">Connections</InlineLink>
-                  .
+                  <InlineLink to="/customize/providers">Providers</InlineLink>.
                 </>
               ) : provider?.config.defaultModel !== undefined ? (
                 <>
                   Only the default model can be used. Change it in{' '}
-                  <InlineLink to="/customize/providers">Connections</InlineLink>
-                  .
+                  <InlineLink to="/customize/providers">Providers</InlineLink>.
                 </>
               ) : undefined
             }
@@ -827,7 +825,7 @@ function SetupDialog({
     }
   }
   const connections = (
-    <InlineLink to="/customize/providers">Connections</InlineLink>
+    <InlineLink to="/customize/providers">Providers</InlineLink>
   );
   const refresh = (
     <Button

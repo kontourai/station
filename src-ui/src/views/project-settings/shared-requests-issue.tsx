@@ -1,7 +1,7 @@
 import type { AgentSharedRequestsIssue } from '@kontourai/station-contracts/enriched-agent';
 import { InlineLink } from '../../components/InlineLink';
 
-type Fix = 'connection' | 'default' | 'instructions' | 'models' | 'replace';
+type Fix = 'provider' | 'default' | 'instructions' | 'models' | 'replace';
 
 /**
  * The server decides whether shared requests can run. This only words its
@@ -17,30 +17,28 @@ const ISSUES: Record<AgentSharedRequestsIssue, [problem: string, fix: Fix]> = {
     'Shared requests need instructions of 32 KB or less.',
     'instructions',
   ],
-  'provider-missing': ["This agent's connection is gone.", 'replace'],
-  'provider-duplicate': ['Two connections share one ID.', 'connection'],
-  'provider-type': ['Shared requests need an Ollama connection.', 'replace'],
-  'provider-off': ["This agent's connection is turned off.", 'connection'],
+  'provider-missing': ["This agent's provider is gone.", 'replace'],
+  'provider-duplicate': ['Two providers share one ID.', 'provider'],
+  'provider-type': ['Shared requests need an Ollama provider.', 'replace'],
+  'provider-off': ["This agent's provider is turned off.", 'provider'],
   'provider-capability': [
-    "This agent's connection has no chat models.",
-    'connection',
+    "This agent's provider has no chat models.",
+    'provider',
   ],
   'provider-address': [
     'Shared requests need the address http://localhost:11434.',
-    'connection',
+    'provider',
   ],
   'provider-settings': [
-    "Shared requests can't use this connection's extra settings.",
-    'connection',
+    "Shared requests can't use this provider's extra settings.",
+    'provider',
   ],
   'model-name': ["Shared requests can't use the listed models.", 'models'],
   'default-model': ['Only the default model can be used.', 'default'],
-  'provider-unreadable': ["Couldn't read the saved connections.", 'connection'],
+  'provider-unreadable': ["Couldn't read the saved providers.", 'provider'],
 };
 
-const connections = (
-  <InlineLink to="/customize/providers">Connections</InlineLink>
-);
+const providers = <InlineLink to="/customize/providers">Providers</InlineLink>;
 
 export function sharedRequestsProblem(issue: AgentSharedRequestsIssue) {
   // A newer Station may send a code this page doesn't know.
@@ -59,8 +57,8 @@ export function SharedRequestsFix({
   managing?: boolean;
 }) {
   const fix = ISSUES[issue]?.[1];
-  if (fix === 'connection') return <>Fix it in {connections}.</>;
-  if (fix === 'default') return <>Change it in {connections}.</>;
+  if (fix === 'provider') return <>Fix it in {providers}.</>;
+  if (fix === 'default') return <>Change it in {providers}.</>;
   if (fix === 'instructions') return <>Edit this agent's instructions.</>;
   if (!fix) return null;
   if (managing)
