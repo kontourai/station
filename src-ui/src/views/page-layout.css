@@ -344,11 +344,27 @@
 }
 
 /* A row with an icon, a tag or a link keeps them on the title's line. */
-.page-row__label--rich {
+.page-row__label--rich,
+.page-row__title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--k-space-2);
+}
+/* A long title wraps beside its icon, never under it, and the icon stays on
+   the title's first line. An icon taller than the title centres the title. */
+.page-row__label--rich:has(> .page-row__icon) {
+  flex-wrap: nowrap;
+}
+.page-row__icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 1lh;
+}
+.page-row__title {
+  min-width: 0;
 }
 
 /* A linked row: the title's link is stretched over the whole row, the aside
