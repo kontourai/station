@@ -871,6 +871,12 @@
 
 /* ── Document list items ────────────────────────────────────────── */
 
+.project-page__doc-check > .cb {
+  place-self: stretch;
+  justify-content: center;
+  gap: 0;
+}
+
 .project-page__doc-check,
 .project-page__doc-remove {
   display: grid;
