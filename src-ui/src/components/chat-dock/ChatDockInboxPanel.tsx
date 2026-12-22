@@ -39,7 +39,10 @@ import {
   inboxRefreshFingerprint,
 } from './inboxRetry';
 import {
+  INBOX_STATUS_LABELS,
+  INBOX_STATUSES,
   type InboxPanelControllerOptions,
+  type InboxStatusFilter,
   useInboxPanelController,
 } from './useInboxPanelController';
 
@@ -51,6 +54,8 @@ export interface ChatDockInboxPanelProps {
   /** station#1297: rehydrates a session with no live tab into the chat
    *  overlay — mirrors `useChatDockActions`' `openConversation`. */
   authority?: InboxPanelControllerOptions['authority'];
+  /** The saved status filter, offered on the Chats page. The dock's list omits it. */
+  status?: InboxPanelControllerOptions['status'];
   onOpenConversation: InboxPanelControllerOptions['onOpenConversation'];
   onOpenSession: (threadId: string) => void;
   /** See WorkItemOpenHandlers.agentsLoaded (station#3687). */
@@ -124,6 +129,7 @@ function ChatDockInboxPanelImpl({
   onOpenSession,
   agentsLoaded,
   authority,
+  status,
   onOpenFailed,
   onCloseChat,
   onAcknowledgeConversation,
@@ -187,6 +193,7 @@ function ChatDockInboxPanelImpl({
     items,
     open: !exiting,
     authority,
+    status,
     panelRef,
     openChatSessionIds,
     workFacts,
@@ -258,6 +265,24 @@ function ChatDockInboxPanelImpl({
             />
           )}
         </div>
+        {status && (
+          <select
+            className="choice-trigger chat-dock-inbox__pr-filter"
+            aria-label="Status"
+            value={controller.statusFilter}
+            onChange={(event) =>
+              controller.setStatusFilter(
+                event.target.value as InboxStatusFilter,
+              )
+            }
+          >
+            {INBOX_STATUSES.map((value) => (
+              <option key={value} value={value}>
+                {INBOX_STATUS_LABELS[value]}
+              </option>
+            ))}
+          </select>
+        )}
         {scope.showPullRequestFilter && (
           <InboxPullRequestFilter
             className="chat-dock-inbox__pr-filter"
@@ -289,8 +314,14 @@ function ChatDockInboxPanelImpl({
         ) : (
           !hasAnyItems && (
             <InboxEmpty
-              filtered={scope.effectiveValue !== 'all'}
-              onShowAll={() => scope.onChange('all')}
+              filtered={
+                scope.effectiveValue !== 'all' ||
+                controller.statusFilter !== 'All statuses'
+              }
+              onShowAll={() => {
+                scope.onChange('all');
+                controller.setStatusFilter('All statuses');
+              }}
             />
           )
         )}

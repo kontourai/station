@@ -492,15 +492,6 @@
     height: 44px;
   }
 
-  .chat-sidebar-toolbar,
-  .chat-sidebar-group__new {
-    --touch-target-min: 44px;
-  }
-
-  .chat-sidebar-toolbar__search kbd {
-    display: none;
-  }
-
   /* Separate flex items keep navigation and reorder targets disjoint. */
   .sidebar:not(.sidebar--collapsed) .sidebar__project-btn,
   .sidebar:not(.sidebar--collapsed) .sidebar__row-placeholder,

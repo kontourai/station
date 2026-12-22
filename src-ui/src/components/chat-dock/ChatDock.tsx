@@ -6669,7 +6669,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           pending={null}
           componentProps={{
             ...desktopInboxPanelProps,
-            status: workspaceStatus,
             sideChatInventory: sideChatsEnabled ? inventoryById : undefined,
             paletteId,
             paletteOpen,
@@ -6686,9 +6685,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               paletteProjectSlug && projectName
                 ? { slug: paletteProjectSlug, name: projectName }
                 : undefined,
-            onShowPalette: openChatPalette,
             onClosePalette: closeChatPalette,
-            onActivated: revealCenterChat,
             onSelectChat: (item: (typeof taskItems)[number]) => {
               revealCenterChat();
               return focusPaletteChatComposer(item);
@@ -7492,6 +7489,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             shareAcrossMounts
                             componentProps={{
                               ...desktopInboxPanelProps,
+                              status: workspaceStatus,
                               onNewChat: openNewChatFromDesktopInbox,
                             }}
                             pending={<SkeletonBlock label="Loading chats" />}
