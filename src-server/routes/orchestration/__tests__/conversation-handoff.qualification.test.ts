@@ -496,7 +496,6 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
           },
           executionDeps,
         );
-      let stagedPreviewEnabled = false;
       const createApp = () => {
         const routes = createOrchestrationRoutes(service, {
           delegationAttemptClaimStore: new FileDelegationAttemptClaimStore(
@@ -510,7 +509,6 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
               { ...input, userId: OWNER },
               executionDeps,
             ),
-          stagedHandoffEnabled: () => stagedPreviewEnabled,
           handoffConversation: (input) =>
             executeForegroundMessage(
               {
@@ -625,14 +623,6 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
         },
       };
       if (staged) {
-        const disabled = await post(handoffPath, handoffBody);
-        expect(disabled.status).toBe(404);
-        expect(await disabled.json()).toMatchObject({
-          code: 'feature_preview_disabled',
-        });
-        expect(store.conversationSessions(conversationId)).toHaveLength(1);
-        stagedPreviewEnabled = true;
-
         const withdrawnKey = 'withdraw-before-reservation';
         const withdrawalPath = `/api/orchestration/conversations/${encodeURIComponent(conversationId)}/handoffs/${withdrawnKey}`;
         const withdrawn = await app.request(withdrawalPath, {

@@ -1036,9 +1036,9 @@ with a recorded patch, choose **Open turn patch** to review it under Changes.
 
 To change engines, open **Run settings**, choose **Agent**, and select an Agent
 that uses the engine you want. **Switch agent** explains what carries over and
-what starts fresh. With **Stage chat Agent changes** enabled,
-confirm the change and send your next message when you are ready. With that
-preview off, you can change the destination model in **Switch agent**, and
+what starts fresh. Confirm the change and send your next message when you are
+ready. On a Station from before December 21, 2026 with **Stage chat Agent
+changes** off, you change the destination model in **Switch agent**, and
 confirming starts the switch right away. Use **/model** to pick a model on the
 current engine.
 

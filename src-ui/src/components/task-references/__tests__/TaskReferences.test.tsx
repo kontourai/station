@@ -17,9 +17,7 @@ import {
 } from '../../../lib/newChatIntent';
 import TaskReferenceMenu from '../TaskReferenceMenu';
 
-const flags = vi.hoisted(
-  () => new Set(['draft-references', 'start-workspace-choice']),
-);
+const flags = vi.hoisted(() => new Set(['draft-references']));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => flags,
 }));
@@ -76,7 +74,6 @@ beforeEach(() => {
   }));
   writes.length = 0;
   memoryTaskId = 'task';
-  flags.add('start-workspace-choice');
   vi.stubGlobal(
     'fetch',
     async (input: Request | string, init?: RequestInit) => {
@@ -229,15 +226,10 @@ test('link the selected requirement to a specific output without claiming a chec
   expect(request).not.toContain('Calendar');
 });
 test('a fresh attempt offers only selected context to an empty draft, with a worktree requested and no automatic start', async () => {
-  flags.delete('start-workspace-choice');
   mount();
   await open('Task context');
   fireEvent.click(await screen.findByLabelText(/Do not cache/));
-  expect(screen.queryByText('New worktree draft')).toBeNull();
   expect(screen.getByText('Add to draft').matches(':disabled')).toBe(false);
-  flags.add('start-workspace-choice');
-  fireEvent.click(screen.getByLabelText(/Do not cache/));
-  fireEvent.click(screen.getByLabelText(/Do not cache/));
   const intents: NewChatIntent[] = [];
   const receive = (event: Event) => {
     event.preventDefault();

@@ -14,7 +14,6 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { navigationStore } from '../../contexts/navigation-store';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { openNewChatDraft } from '../../lib/newChatIntent';
 import { errorText } from '../../utils/errorText';
 import { formatDateTime, relativeTimeFromIso } from '../../utils/relativeTime';
@@ -63,7 +62,6 @@ export default function TaskReferences({
   onAdd(request: string): void;
 }) {
   const scope = useHostRequestAuthorityScope();
-  const flags = useSurfaceVisibilityFlags();
   const pickingContext = kind === 'context';
   const memory = useTaskMemoryQuery(taskId, {
     enabled: pickingContext,
@@ -233,7 +231,7 @@ export default function TaskReferences({
   }
 
   const secondary = pickingContext
-    ? flags.has('start-workspace-choice') && (
+    ? (
         <Button
           size="sm"
           variant="ghost"

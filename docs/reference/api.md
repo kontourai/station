@@ -622,8 +622,7 @@ that reaches its deadline. Shared workspace mode and shared member reads
 omit the field. The composer blocks Start on `no-commits` when the draft runs
 on this Station and rechecks while the blocked composer is visible.
 
-When **Chat workspace choice** is enabled, an eligible local Project read
-also returns `workspaceChoice` with the effective `defaultMode`, the managed
+An eligible local Project read also returns `workspaceChoice` with the effective `defaultMode`, the managed
 `locked` flag and a `worktreeBase` for either default mode. In this view
 `not-git` identifies a folder without a repository and `unchecked` means
 Station could not verify the repository. Shared member reads omit this view.

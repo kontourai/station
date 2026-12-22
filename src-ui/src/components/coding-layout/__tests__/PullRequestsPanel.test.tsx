@@ -331,11 +331,11 @@ test('labels restored checkout rows with their age until the first current answe
   };
 
   const { rerender } = render(view());
-  expect(screen.getByRole('button', { name: 'Saved title' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^Saved title/ })).toBeTruthy();
   expect(screen.getByText(/Last known for/).textContent).toContain(
     'Last known for kontourai/station as of 2m',
   );
-  expect(screen.queryByText('current branch')).toBeNull();
+  expect(screen.queryByText('This branch')).toBeNull();
 
   contextQuery = {
     ...contextQuery,
@@ -347,14 +347,14 @@ test('labels restored checkout rows with their age until the first current answe
     isLastKnown: false,
   };
   rerender(view());
-  expect(screen.getByRole('button', { name: 'Current title' })).toBeTruthy();
-  expect(screen.getByText('current branch')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^Current title/ })).toBeTruthy();
+  expect(screen.getByText('This branch')).toBeTruthy();
   expect(screen.queryByText(/Last known for/)).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Saved title' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Saved title/ })).toBeNull();
 
   contextQuery = { ...contextQuery, isFetching: true };
   rerender(view());
-  expect(screen.getByText('current branch')).toBeTruthy();
+  expect(screen.getByText('This branch')).toBeTruthy();
   expect(screen.queryByText(/Last known for/)).toBeNull();
 });
 
@@ -435,23 +435,21 @@ describe('PullRequestsPanel', () => {
     const buttons = within(first).getAllByRole('button');
     expect(
       buttons.map((b) => b.getAttribute('aria-label') ?? b.textContent),
-    ).toEqual(['Ship repository PR actions', 'More actions for #17']);
+    ).toEqual(['Ship repository PR actions, Open', 'More actions for #17']);
     expect(buttons[1].textContent).toBe('⋯');
-    // Merge left the list for the review: no bordered actions, no select.
+    // Merge left the list for the review: no bordered actions.
     expect(screen.queryByRole('button', { name: 'Merge' })).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'Enable auto-merge' }),
     ).toBeNull();
-    expect(screen.queryByRole('combobox')).toBeNull();
-    // State as words in chips; conflicts as a chip, not a sentence.
-    expect(within(first).getByText('Open')).toBeTruthy();
+    // State as a named mark; review and conflicts as chips, not sentences.
+    expect(within(first).getByRole('img', { name: 'Open' })).toBeTruthy();
     expect(within(first).getByText('Approved')).toBeTruthy();
     expect(within(second).getByText('Has conflicts')).toBeTruthy();
     expect(within(second).getByText('Changes requested')).toBeTruthy();
     expect(screen.queryByText(/unavailable because/)).toBeNull();
-    // The checked-out branch's pull request is marked.
-    expect(within(first).getByText('current branch')).toBeTruthy();
-    expect(within(second).queryByText('current branch')).toBeNull();
+    // The checked-out branch's pull request is grouped apart.
+    expect(screen.getByText('This branch')).toBeTruthy();
     // The row menu opens the pull request on its site.
     fireEvent.click(
       within(first).getByRole('button', { name: 'More actions for #17' }),
@@ -464,14 +462,14 @@ describe('PullRequestsPanel', () => {
     );
   });
 
-  test('opening a row shows the review in the whole pane, and Back returns to the list with focus on that row', async () => {
+  test('opening a row shows the review beside the list, and Back returns focus to that row', async () => {
     listQuery.data = result([
       pullRequest({ ref: '16', title: 'Other one', sourceBranch: 'other' }),
       pullRequest(),
     ]);
     mount();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Ship repository PR actions' }),
+      screen.getByRole('button', { name: /^Ship repository PR actions/ }),
     );
     const review = await screen.findByRole('region', {
       name: 'Pull request review',
@@ -479,15 +477,15 @@ describe('PullRequestsPanel', () => {
     expect(review.textContent).toContain(
       'Reviewing github.com #17 in /repos/station',
     );
-    // Opened from a row: the review keeps focus where the click left it.
-    expect(review.dataset.focusTitle).toBe('false');
-    // The list is gone: nothing shares the pane with the review.
-    expect(screen.queryByRole('region', { name: 'Pull requests' })).toBeNull();
+    // The list stays beside the review.
+    expect(
+      screen.getByRole('navigation', { name: 'Pull request navigation' }),
+    ).toBeTruthy();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Back to pull requests' }),
+      within(review).getByRole('button', { name: 'Back to pull requests' }),
     );
     const row = await screen.findByRole('button', {
-      name: 'Ship repository PR actions',
+      name: /^Ship repository PR actions/,
     });
     expect(
       screen.queryByRole('region', { name: 'Pull request review' }),
@@ -512,37 +510,37 @@ describe('PullRequestsPanel', () => {
     // Nothing on this pane had focus to keep: the review takes it.
     expect(review.dataset.focusTitle).toBe('true');
     fireEvent.click(
-      screen.getByRole('button', { name: 'Back to pull requests' }),
+      within(review).getByRole('button', { name: 'Back to pull requests' }),
     );
     const row = await screen.findByRole('button', {
-      name: 'Ship repository PR actions',
+      name: /^Ship repository PR actions/,
     });
     expect(document.activeElement).toBe(row);
   });
 
-  test('the state filter is a choice, pressed and sent to the list read; a word, not a select', () => {
+  test('the state filter is a choice sent to the list read', () => {
     listQuery.data = result([
       pullRequest(),
       pullRequest({ ref: '18', title: 'Closed PR', state: 'closed' }),
       pullRequest({ ref: '19', title: 'Locked PR', state: 'locked' }),
     ]);
     mount();
-    const group = screen.getByRole('group', { name: 'Pull request state' });
-    const options = within(group).getAllByRole('button');
-    expect(options.map((o) => o.textContent)).toEqual([
+    const select = screen.getByRole('combobox', {
+      name: 'Pull request state',
+    }) as HTMLSelectElement;
+    expect([...select.options].map((o) => o.textContent)).toEqual([
       'Open',
       'Merged',
       'Closed',
       'All',
     ]);
-    expect(options[0].getAttribute('aria-pressed')).toBe('true');
+    expect(select.value).toBe('OPEN');
     expect(listQueries.at(-1)).toEqual({ state: 'OPEN' });
-    fireEvent.click(options[3]);
-    expect(options[3].getAttribute('aria-pressed')).toBe('true');
-    expect(options[0].getAttribute('aria-pressed')).toBe('false');
+    fireEvent.change(select, { target: { value: 'ALL' } });
+    expect(select.value).toBe('ALL');
     expect(listQueries.at(-1)).toEqual({ state: 'ALL' });
     // An enum the pane does not know is still a word, never raw.
-    expect(screen.getByText('Locked')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Locked' })).toBeTruthy();
     expect(screen.queryByText('LOCKED')).toBeNull();
   });
 
@@ -582,7 +580,7 @@ describe('PullRequestsPanel', () => {
       },
     ];
     mount();
-    await screen.findByText('Linked to this chat');
+    await screen.findByText('This chat');
     const all = rows();
     expect(all).toHaveLength(2);
     expect(all[0].textContent).toContain('Document the thing');
@@ -623,7 +621,7 @@ describe('PullRequestsPanel', () => {
       },
     ];
     mount();
-    await screen.findByText('Linked to this chat');
+    await screen.findByText('This chat');
     const [linked, listed] = rows();
     expect(linked.textContent).toContain('gitlab.com/kontourai/docs !7');
     expect(
@@ -669,7 +667,7 @@ describe('PullRequestsPanel', () => {
       }),
     ]);
     mount();
-    fireEvent.click(screen.getByRole('button', { name: 'Child layer' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Child layer/ }));
     const review = await screen.findByRole('region', {
       name: 'Pull request review',
     });
@@ -745,7 +743,7 @@ describe('PullRequestsPanel', () => {
     expect(alert.textContent).toContain('gh authentication expired');
     fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalled();
-    expect(screen.queryByText('No open pull requests')).toBeNull();
+    expect(screen.queryByText('Pull requests will appear here')).toBeNull();
 
     listQuery.data = result([]);
     rendered.rerender(
@@ -754,7 +752,7 @@ describe('PullRequestsPanel', () => {
       </QueryClientProvider>,
     );
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByText('No open pull requests')).toBeTruthy();
+    expect(screen.getByText('Pull requests will appear here')).toBeTruthy();
   });
 
   test('a context-level unavailability renders its own reason even with stale list data', () => {

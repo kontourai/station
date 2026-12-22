@@ -189,7 +189,7 @@ On a phone: As the previous screen.
 | Device developer loop | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Session goals | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Context compaction | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
-| Stage chat Agent changes | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
+| Stage chat Agent changes | Graduated | Graduated 2026-12-21 by owner decision (@briananderson1222). Switch agent stages the change for the next message. |
 | Session reads from the station CLI | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Stale checkout warning | Graduated | Graduated 2026-12-21 by owner decision (@briananderson1222). Workspace settings and `get_project` always report a stale checkout. |
 | Task tracker follow-ups | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |

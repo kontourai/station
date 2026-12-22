@@ -470,7 +470,6 @@ import {
 } from '@kontourai/station-contracts/managed-policy';
 import type { LaunchableModelInventory } from '@kontourai/station-contracts/model-inventory';
 import type { TerminalProcessSummary } from '@kontourai/station-contracts/orchestration';
-import { STAGED_CONVERSATION_HANDOFF_PREVIEW } from '@kontourai/station-contracts/orchestration';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
@@ -9891,17 +9890,6 @@ export function configureRuntimeRoutes(
     conversationIdOf: conversationIdForResolution,
     logger: context.logger,
   });
-  const startWorkspaceChoice = context.featurePreviews.bind({
-    id: 'start-workspace-choice',
-    label: 'Chat workspace choice',
-    description:
-      'Choose a new worktree or the current checkout for a Project chat on this Station.',
-  });
-  const stagedHandoffPreview = context.featurePreviews.bind({
-    id: 'staged-agent-changes',
-    label: STAGED_CONVERSATION_HANDOFF_PREVIEW.label,
-    description: STAGED_CONVERSATION_HANDOFF_PREVIEW.description,
-  });
   context.app.route(
     '/api/orchestration',
     createOrchestrationRoutes(context.orchestrationService, {
@@ -10282,12 +10270,6 @@ export function configureRuntimeRoutes(
           references,
           binding,
         ),
-      startWorkspaceChoice,
-      stagedHandoffEnabled: () =>
-        stagedHandoffPreview.select({
-          enabled: () => true,
-          disabled: () => false,
-        }),
       handoffConversation: stationServerEntry((input) =>
         handoffExecutionTargetMessage(
           { ...input, readAuthority: readAuthorityForExecution(input.userId) },
@@ -13540,11 +13522,6 @@ export function configureRuntimeRoutes(
             locked ? undefined : project.defaultWorkspaceIsolation,
             await context.orchestrationService.resolveStationDefaultWorkspaceIsolation?.(),
           );
-          const showChoice = startWorkspaceChoice.select({
-            enabled: () => true,
-            disabled: () => false,
-          });
-          if (!showChoice && defaultMode !== 'worktree') return view;
           const worktreeBase = await readProjectChatWorktreeBase(project);
           return {
             ...view,
@@ -13554,9 +13531,7 @@ export function configureRuntimeRoutes(
                     worktreeBase === 'not-git' ? 'unchecked' : worktreeBase,
                 }
               : {}),
-            ...(showChoice
-              ? { workspaceChoice: { defaultMode, locked, worktreeBase } }
-              : {}),
+            workspaceChoice: { defaultMode, locked, worktreeBase },
           };
         },
         identityMutationCurrent: (request, choosingDirectory) => {

@@ -303,7 +303,7 @@ Only what cannot give width up moves the start actions, together, to a second
 row: a removable chip (private memory, a visual skill, an added model), a
 second start action, or **Sign in and start**. At 320px a second engine's mark
 with the changed dot can also need it.
-The **Chat workspace choice** preview adds a draft-only workspace chip to the
+A draft-only workspace chip sits on the
 location line for Project chats on this Station, between the Station and the
 folder. It opens on the Project's effective default.
 The location line is one row of compact pickers: the Station and the workspace
@@ -532,8 +532,7 @@ known brands. Selecting a model closes the picker; runtime changes keep it open.
 Home and New Chat share its menu
 controller; `/model` shares filtering, availability and choice memory with the popup.
 
-With **Stage chat Agent changes** enabled, choose an Agent and review what
-will carry over. The composer shows the destination engine and requested model
+Choose an Agent and review what will carry over. The composer shows the destination engine and requested model
 for the next message. The Model picker uses the staged Agent's bound engine connection. A Station
 Agent uses its configured model defaults for this Send.
 Choose the original Agent or **Undo** to restore the current composer settings.

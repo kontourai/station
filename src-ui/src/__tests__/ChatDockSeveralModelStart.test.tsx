@@ -83,7 +83,6 @@ import {
 } from '../lib/outboundQueue';
 
 const fixture = vi.hoisted(() => ({
-  workspacePreview: false,
   sendAnother: false,
   mobile: false,
   effort: false,
@@ -295,7 +294,6 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   useConversationInventoryQuery: () => ({ data: [] }),
   useFeaturePreviewsQuery: () => ({
     data: [
-      { id: 'start-workspace-choice', enabled: fixture.workspacePreview },
       { id: 'send-and-start-another', enabled: fixture.sendAnother },
       { id: 'autopilot-mode', enabled: fixture.autopilot },
       { id: 'paired-station-chats', enabled: fixture.paired },
@@ -456,7 +454,6 @@ beforeEach(() => {
     addListener: () => {},
     removeListener: () => {},
   }));
-  fixture.workspacePreview = false;
   fixture.sendAnother = false;
   fixture.mobile = false;
   fixture.effort = false;
@@ -2285,9 +2282,8 @@ test('the compact draft shows a full model name and opens Add model from Run set
 });
 
 test.each([false, true])(
-  'sends the chosen workspace from New chat only with the workspace preview %s',
+  'sends the chosen workspace from New chat only where the host offers a choice (%s)',
   async (enabled) => {
-    fixture.workspacePreview = enabled;
     if (enabled)
       fixture.workspaceChoice = {
         defaultMode: 'worktree',
@@ -2326,7 +2322,6 @@ test.each([false, true])(
 );
 
 test('starts a new worktree from a shared-default Project and offers Add model after choosing it', async () => {
-  fixture.workspacePreview = true;
   fixture.worktreeBase = undefined;
   fixture.workspaceChoice = {
     defaultMode: 'shared',
@@ -2357,7 +2352,6 @@ test.each([
 ] as const)(
   'keeps the shared checkout when the worktree choice is %s (managed %s)',
   async (worktreeBase, locked, reason) => {
-    fixture.workspacePreview = true;
     fixture.worktreeBase = undefined;
     fixture.workspaceChoice = { defaultMode: 'shared', locked, worktreeBase };
     await openDraft({ runSetup: false });
@@ -2381,7 +2375,6 @@ test.each([
 );
 
 test('allows a single start and hides Add model when the worktree base is unchecked', async () => {
-  fixture.workspacePreview = true;
   fixture.worktreeBase = 'unchecked';
   fixture.workspaceChoice = {
     defaultMode: 'worktree',
@@ -2400,7 +2393,6 @@ test('allows a single start and hides Add model when the worktree base is unchec
 });
 
 test('blocks Start for a worktree-default Project in a non-Git folder', async () => {
-  fixture.workspacePreview = true;
   fixture.worktreeBase = 'unchecked';
   fixture.workspaceChoice = {
     defaultMode: 'worktree',
@@ -2422,7 +2414,6 @@ test('blocks Start for a worktree-default Project in a non-Git folder', async ()
 
 test('describes why the workspace choice is disabled during a pending start', async () => {
   fixture.sendAnother = true;
-  fixture.workspacePreview = true;
   fixture.workspaceChoice = {
     defaultMode: 'worktree',
     locked: false,

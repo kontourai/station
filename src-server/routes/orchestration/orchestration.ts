@@ -79,7 +79,6 @@ import {
   FOREGROUND_MESSAGE_INDETERMINATE_CODE,
   type OrchestrationQuoteSource,
   QUOTE_SOURCE_MAX_BYTES,
-  STAGED_CONVERSATION_HANDOFF_PREVIEW,
 } from '@kontourai/station-contracts/orchestration';
 import {
   humanPrincipal,
@@ -2586,8 +2585,6 @@ export function createOrchestrationRoutes(
       references: readonly StagedAttachmentReference[],
       binding: AttachmentTurnBinding,
     ) => void;
-    stagedHandoffEnabled?: () => boolean;
-    startWorkspaceChoice?: FeaturePreviewSelector;
     handoffConversation?: (
       input: ConversationHandoffRequest,
     ) => Promise<unknown>;
@@ -3534,20 +3531,6 @@ export function createOrchestrationRoutes(
         );
       const workspace = body.target.workspace;
       if (startWorkspaceMode) {
-        if (
-          !deps.startWorkspaceChoice?.select({
-            enabled: () => true,
-            disabled: () => false,
-          })
-        ) {
-          return c.json(
-            new FeaturePreviewDisabledError(
-              'start-workspace-choice',
-              'Chat workspace choice',
-            ).refusal,
-            404,
-          );
-        }
         if (
           !route.composer ||
           claimedDelegation ||
@@ -4515,10 +4498,6 @@ export function createOrchestrationRoutes(
   });
 
   const handleConversationHandoff = async (c: Context, staged: boolean) => {
-    if (staged && !deps.stagedHandoffEnabled?.()) {
-      const { id, label } = STAGED_CONVERSATION_HANDOFF_PREVIEW;
-      return c.json(new FeaturePreviewDisabledError(id, label).refusal, 404);
-    }
     if (!deps.handoffConversation) {
       return c.json(
         { success: false, error: 'Agent/engine handoff is unavailable' },

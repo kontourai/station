@@ -1,4 +1,7 @@
-import { EXTERNAL_SESSION_HISTORY_PREVIEW } from '@kontourai/station-contracts/orchestration';
+import {
+  EXTERNAL_SESSION_HISTORY_PREVIEW,
+  STAGED_CONVERSATION_HANDOFF_PREVIEW,
+} from '@kontourai/station-contracts/orchestration';
 import { PROJECT_CHECKOUT_FRESHNESS_PREVIEW_ID } from '@kontourai/station-contracts/project-checkout-freshness';
 import { Hono } from 'hono';
 import {
@@ -109,6 +112,22 @@ const GRADUATED_PREVIEWS = [
     label: 'Start on several models',
     description:
       'Now part of Station, so it stays on. Choose Add model in Run settings. This switch can no longer be changed.',
+    enabled: true,
+    graduated: true,
+  },
+  {
+    id: 'start-workspace-choice',
+    label: 'Chat workspace choice',
+    description:
+      'Now part of Station, so it stays on. Choose the workspace when you start a Project chat. This switch can no longer be changed.',
+    enabled: true,
+    graduated: true,
+  },
+  {
+    id: STAGED_CONVERSATION_HANDOFF_PREVIEW.id,
+    label: STAGED_CONVERSATION_HANDOFF_PREVIEW.label,
+    description:
+      'Now part of Station, so it stays on. Switch agent stages the change for your next message. This switch can no longer be changed.',
     enabled: true,
     graduated: true,
   },

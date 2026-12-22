@@ -386,9 +386,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     };
   },
   useConnectAndMaterializeEngineMutation: () => ({ mutate: vi.fn() }),
-  useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'start-workspace-choice', enabled: project.workspacePreview }],
-  }),
+  useFeaturePreviewsQuery: () => ({ data: [] }),
   useSshEnvironmentsQuery: () => ({
     data: [],
     isSuccess: true,
@@ -519,9 +517,8 @@ const { FirstRunStartProvider } = await import('../first-run-start');
 const nothingInstalled = { on: false };
 const project: {
   worktreeBase?: 'commit' | 'no-commits';
-  workspacePreview: boolean;
   workspaceAvailable?: boolean;
-} = { workspacePreview: false };
+} = {};
 
 function FirstRunHome() {
   const found = useFoundEngines();
@@ -654,7 +651,6 @@ beforeEach(() => {
   resetEngineState();
   nothingInstalled.on = false;
   project.worktreeBase = undefined;
-  project.workspacePreview = false;
   project.workspaceAvailable = false;
   intents.length = 0;
   dockDecides.result = 'verified';
@@ -1549,11 +1545,10 @@ describe('Every step is bound to the attempt and what was asked for', () => {
   });
 
   test.each([false, true])(
-    'carries the workspace choice from Home through sign-in with the preview %s',
+    'carries the workspace choice from Home through sign-in where the host offers one (%s)',
     async (enabled) => {
       project.worktreeBase = 'commit';
-      project.workspaceAvailable = true;
-      project.workspacePreview = enabled;
+      project.workspaceAvailable = enabled;
       renderHome();
       fireEvent.change(message(), { target: { value: DRAFT } });
       if (enabled) {
