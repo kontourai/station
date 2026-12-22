@@ -1365,6 +1365,42 @@ authorization and lifecycle. They do not establish a physical-device journey,
 SSH host readiness, decoder compatibility or application effects. The
 [operator guide](../../guides/mobile-device-workspace.md) owns setup and controls.
 
+## ComputerAccessService
+
+**Purpose and boundary.** [ComputerAccessService](../../../src-server/services/computer/computer-access-service.ts)
+(`src-server/services/computer`) lets one bound, operator-started Agent
+Session observe and optionally act on one native window the operator chose.
+It drives a user-installed Cua Driver only through
+[bounded runtimes](../../../src-server/services/computer/cua-driver-runtime.ts)
+whose capability manifest names that `{pid, window_id}` with display capture
+off; the operator-only discovery runtime lists windows and reads permissions
+with no capture or input tool. Station builds every driver call in the
+[window driver](../../../src-server/services/computer/computer-window-driver.ts);
+there is no generic tool or command pass-through.
+
+**Composition and authority.** Personal hosts compose it beside the device
+routes. [Operator routes](../../../src-server/routes/computer-access.ts)
+require the operator in person; [agent routes](../../../src-server/routes/computer-agent.ts)
+re-derive a bound operator caller on every call and refuse restricted-network
+Sessions. The [host probe](../../../src-server/services/computer/computer-host.ts)
+blocks hosted runtimes, non-interactive sessions, Wayland, missing or unsafe
+drivers and old versions, and never executes the driver while the opt-in is
+off. One window has one owner; approval re-lists the window and refuses a
+process with several windows, and every Agent action re-checks that.
+
+**Lifecycle and failure.** A binding registers a
+[live-surface producer](../../../src-server/services/computer/computer-live-surface-producer.ts)
+on the shared registry; viewers and the Agent use separate driver session
+labels. Agent input claims the shared lease and checks it, the binding and
+its expiry after the last await before each send. Window loss, driver exit,
+expiry, revocation, disabling and registry disposal end the binding;
+nothing is persisted except the opt-in.
+
+**Evidence.** `computer-access-service.test.ts`, `computer-driver.test.ts`,
+`computer-access.routes.test.ts` and `ComputerAccessSection.test.tsx` use a
+scripted driver. They do not establish behavior against a real desktop; see
+the [operator guide](../../guides/computer-access.md).
+
 ## Personal Board authoring
 
 The same personal Layout route family also serves subject-bound Project layouts

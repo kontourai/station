@@ -1,0 +1,7 @@
+{
+  "revision": "3b591975a2d7b1c3b808a86a332026308c2c6634",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Updated the Computer access toggle label to match ComputerAccessSection.tsx; other sections unchanged.","inputs":["docs/user/settings.md"]}
+  ]
+}

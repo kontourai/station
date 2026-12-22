@@ -1,0 +1,19 @@
+{
+  "revision": "4da0cf28f8ca8fc849b5974aa6ed70f1565ab996",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Settings caller, Project override projection and scoped read. The same Project mutation and override fields own storage. Only the displayed baseline between the write and the next read changes.","inputs":["docs/architecture/module-map.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the Project PUT response, model pair and workspace normalization, update invalidation, draft delta and Discard. Documented how a confirmed record bridges a slow refresh and how later edits survive. The Station and log level writes remain independent.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the Browser and devices control, preview links and consent boundaries. Project defaults here affect model and new chat workspace. No browser target, JavaScript consent or viewer path changed.","inputs":["docs/guides/browser-workspace.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the changed Settings catalog cases for the new chat workspace. They exercise saving a Project override and a second edit. They provide no new evidence for desktop installation, update or supervisor behavior. The separate Advanced navigation wording was referred to the platform review.","inputs":["docs/guides/desktop-build.md","src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked the General page, Defaults for selector, view and highlight parsing and local navigation guard. The same row identifiers and destination links remain in place.","inputs":["docs/reference/settings-deep-links.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked that Project overrides still issue a separate write. Publisher choices, consent revisions, Station preferences and partial telemetry failures keep their own saved baselines.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Checked the Settings diagnostics entry and bundle download. The change affects Project overrides after a successful write and leaves diagnostic collection and disclosure guidance intact.","inputs":["packages/shared/src/troubleshoot-playbook.md","src-ui/src/views/SettingsView.tsx"]}
+  ]
+}

@@ -249,6 +249,11 @@ const ARGS: Record<string, Record<string, unknown>> = {
     events: [{ kind: 'text', text: 'hello' }],
   },
   device_close: { deviceSessionId: 'device-session' },
+  computer_screenshot: { bindingId: '11111111-1111-4111-8111-111111111111' },
+  computer_act: {
+    bindingId: '11111111-1111-4111-8111-111111111111',
+    actions: [{ kind: 'click', x: 1, y: 1 }],
+  },
 
   propose_appearance: { revision: 'r', name: 'Quiet', css: '' },
   get_personal_board: { slug: 'daily' },

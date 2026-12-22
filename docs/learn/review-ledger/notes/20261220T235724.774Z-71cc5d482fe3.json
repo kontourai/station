@@ -1,0 +1,17 @@
+{
+  "revision": "4deaf1aa32c76c915204d21da8bb6b161e5957d1",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only addition: renders the operator-only Computer access section after Browser & devices. Other sections, navigation and storage unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Only addition: renders the operator-only Computer access section after Browser & devices. Other sections, navigation and storage unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Only addition: renders the operator-only Computer access section after Browser & devices. Other sections, navigation and storage unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Only addition: renders the operator-only Computer access section after Browser & devices. Other sections, navigation and storage unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Only addition: renders the operator-only Computer access section after Browser & devices. Other sections, navigation and storage unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Only addition: renders the operator-only Computer access section after Browser & devices. Other sections, navigation and storage unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]}
+  ]
+}

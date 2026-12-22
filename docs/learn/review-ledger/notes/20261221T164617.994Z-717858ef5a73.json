@@ -1,0 +1,19 @@
+{
+  "revision": "aef31a3f6cdb79720a20c990149f78e825615353",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"The aligned controls belong to Project Knowledge actions. Checked that the Project setup and starter Task controls do not use this selector.","inputs":["docs/guides/starter-work.md","src-ui/src/views/ProjectPage.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The Project Tasks walkthrough and the separate Knowledge Library example show neither the Files migration disclosure nor the Project document header. Their steps and captions still apply.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/ProjectPage.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified the Files navigation and the section for searchable Knowledge against the Project page. Wrapping actions and aligning the migration button do not change either route.","inputs":["docs/user/getting-started.md","src-ui/src/views/ProjectPage.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Rechecked the retained Project Tasks capture against the Project Knowledge action selector. The Backlog scene has no migration, indexing or document removal controls.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/views/ProjectPage.css"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Checked the migration action after its alignment change. Project selection, the request and the index contract are unchanged.","inputs":["docs/design/knowledge-foundation.md","src-ui/src/views/project-page/ProjectKnowledgeSection.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The disclosure still names the migration and distinguishes a missing model from a failed copy. Moving the button leaves the documented recovery flow intact.","inputs":["docs/user/concepts.md","src-ui/src/views/project-page/ProjectKnowledgeSection.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The one primary action in Migrate existing knowledge is still Copy and index. Confirmed the shared action row has no additional migration commands.","inputs":["docs/guides/knowledge.md","src-ui/src/views/project-page/ProjectKnowledgeSection.tsx"]}
+  ]
+}

@@ -88,6 +88,7 @@ clearly mark the stale document.
 - **[Local speech and media tools](guides/local-speech.md)** — consented tool downloads, local transcription, limits and platform evidence.
 - **[Ask about a screen](guides/visual-assistance.md)** — review a picture, get a pointer or prepare a chat draft.
 - **[Browser workspace](guides/browser-workspace.md)** — server-owned browser sessions, profile and target boundaries, Agent permissions, live viewing and artifact previews.
+- **[Computer access](guides/computer-access.md)** — let one Agent session see and use one window you approve on your computer, through a user-installed Cua Driver.
 - **[Mobile device workspace](guides/mobile-device-workspace.md)** — managed or SSH device hosts, shared live viewing/control, and the separate single-frame API.
 - **[Browser, device and Walkthrough reference](reference/browser-and-devices.md)** — authority rules, limits, timeouts, refusal codes, storage and evidence behind the three guides above.
 - **[Outside-agent OAuth](reference/outside-agent-oauth.md)** — inert R3 protocol contract and exposure limits; R6 owns enablement.

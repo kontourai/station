@@ -1,0 +1,13 @@
+{
+  "revision": "ea3e777eb567ff5ba50cc30c78d87a16fd21991d",
+
+  "notes": [
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Checked the guide’s cross-tab import steps. A local preview and browser recovery pointer contain no canonical record. Explicit publication still writes to the selected store and leaves index rebuilding separate.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","docs/guides/knowledge.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the Project settings form through the recovery helper and navigation guard. It keeps file selection local while the shared browser storage listener updates the saved import list. No server or SDK boundary changed.","inputs":["docs/architecture/module-map.md","src-ui/src/views/project-settings/ProjectDocumentImport.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reproduced the lost preview in two tabs. Checked both mounted storage-event paths, from reading a file through Discard and return, and from preview through Cancel and explicit upload. The other receipt survives each path without an automatic send.","inputs":["docs/guides/knowledge.md","src-ui/src/views/project-settings/ProjectDocumentImport.tsx","src-ui/src/views/project-settings/__tests__/ProjectDocumentImport.test.tsx"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"Compared the updated import guide with the plan’s source lifecycle. A second tab shares receipt identity. File selection, navigation confirmation and the decision to publish stay in the originating tab.","inputs":["docs/plans/memory-and-sources.md","docs/guides/knowledge.md"]}
+  ]
+}

@@ -103,6 +103,26 @@ const read = (object: PhraseEntry['object']) => entry(...READ, object);
 const listed = (object: string) => entry(...LISTED, fixed(object));
 
 const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
+  // Computer access
+  computer_request_access: entry(
+    'Requested',
+    'Requesting',
+    'Request',
+    fixed('computer access'),
+  ),
+  computer_status: read(fixed('computer access status')),
+  computer_screenshot: entry(
+    'Took',
+    'Taking',
+    'Take',
+    fixed('a window screenshot'),
+  ),
+  computer_act: entry(
+    'Acted',
+    'Acting',
+    'Act',
+    fixed('in the approved window'),
+  ),
   // Devices
   request_device_agent_access: entry(
     'Requested',

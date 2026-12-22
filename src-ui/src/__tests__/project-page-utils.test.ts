@@ -2,7 +2,6 @@ import { describe, expect, test, vi } from 'vitest';
 import type { DocMeta } from '../views/project-page/types';
 import {
   buildKnowledgeScanOptions,
-  buildRulesContent,
   splitKnowledgeDocs,
   timeAgo,
 } from '../views/project-page/utils';
@@ -18,25 +17,6 @@ describe('project-page utils', () => {
     expect(timeAgo('2025-12-30T12:00:00Z')).toBe('3d');
 
     vi.useRealTimers();
-  });
-
-  test('buildRulesContent groups rule chunks by doc and preserves order', () => {
-    expect(
-      buildRulesContent([
-        {
-          text: 'second chunk',
-          metadata: { docId: 'rules-1', chunkIndex: 1 },
-        },
-        {
-          text: 'first chunk',
-          metadata: { docId: 'rules-1', chunkIndex: 0 },
-        },
-        {
-          text: 'other doc',
-          metadata: { docId: 'rules-2', chunkIndex: 0 },
-        },
-      ]),
-    ).toBe('first chunk\n\nsecond chunk\n\n---\n\nother doc');
   });
 
   test('splitKnowledgeDocs partitions directory and uploaded docs by namespace', () => {

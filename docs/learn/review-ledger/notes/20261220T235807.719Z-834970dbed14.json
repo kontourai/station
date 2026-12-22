@@ -1,0 +1,13 @@
+{
+  "revision": "4deaf1aa32c76c915204d21da8bb6b161e5957d1",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Only addition: computer-access in the Advanced page section list; other pages unchanged.","inputs":["src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Only addition: computer-access in the Advanced page section list; other pages unchanged.","inputs":["src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Only addition: computer-access in the Advanced page section list; other pages unchanged.","inputs":["src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Only addition: computer-access in the Advanced page section list; other pages unchanged.","inputs":["src-ui/src/views/settings/settings-pages.ts"]}
+  ]
+}
