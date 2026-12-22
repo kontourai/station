@@ -72,6 +72,16 @@
 
     "src-ui/src/views/project-page/ProjectKnowledgeSection.tsx",
 
+    "src-ui/src/views/project-page/ProjectKnowledgeRulesEditor.tsx",
+
+    "src-ui/src/views/project-page/ProjectKnowledgeStores.tsx",
+
+    "src-ui/src/views/project-page/ProjectKnowledgeViewerModal.tsx",
+
+    "src-ui/src/views/project-page/ProjectKnowledgeNamespaceConfig.tsx",
+
+    "src-ui/src/views/project-page/ProjectKnowledgeScanModal.tsx",
+
     "src-ui/src/views/project-page/ProjectLibrarySection.tsx",
 
     "src-ui/src/views/project-page/__tests__/ProjectLibrarySection.test.tsx",

@@ -1,0 +1,9 @@
+{
+  "revision": "f576885b9dc6f924aaf4278f41caabaa7403e4b7",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked the unbound Codex workspace and connection configuration guidance against startSession, stationChatWorkspaceRoot and the refusal before spawn. The test now obstructs runtime below the disposable Windows profile workspace described in development.md. It still obstructs the Station home on Unix. Profile selection, folder placement and the refusal contract are unchanged. The focused Windows refusal passed.","inputs":["src-server/providers/__tests__/codex-adapter.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the unbound Codex workspace and connection configuration guidance against startSession, stationChatWorkspaceRoot and the refusal before spawn. The test now obstructs runtime below the disposable Windows profile workspace described in development.md. It still obstructs the Station home on Unix. Profile selection, folder placement and the refusal contract are unchanged. The focused Windows refusal passed.","inputs":["src-server/providers/__tests__/codex-adapter.test.ts"]}
+  ]
+}

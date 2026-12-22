@@ -64,6 +64,9 @@ export const STATION_HOME_ROOTS: Readonly<
   browser: 'state',
   'checkpoint-restores.json': 'state',
   'checkpoint-retention.json': 'state',
+  // Computer access (computer-access-service.ts): the operator's opt-in
+  // and the per-runtime Cua Driver manifests, removed when a runtime exits.
+  'computer-access': 'state',
   config: 'state',
   // #2494: Seatbelt-confined engine config homes and any credential enrolled
   // for confined use; like app-homes, product state.

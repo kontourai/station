@@ -113,15 +113,17 @@ in the panel that reported the error.
 | --- | --- |
 | **Search unavailable**, **Channels unavailable**, **Room unavailable. Check your connection and Project access.**, **Couldn't load this thread**, **Couldn't load history** | Select **Retry** in the search, channel, room or history panel. |
 | **Couldn't load layouts**, **Couldn't load the Library**, **Couldn't open this file** | Select **Retry** in the affected panel. |
-| **Couldn't load project knowledge**, **Couldn't load project rules**, **Could not load stores**, **Could not load records** | Select **Retry** in the affected knowledge panel. |
+| **Couldn't load project knowledge**, **Couldn't load project rules**, **Couldn't load libraries**, **Could not load records** | Select **Retry** in the affected knowledge panel. |
 | **Couldn't load document categories** | Select **Retry categories**. |
 | **Couldn't load indexing status** | Select **Retry indexing status**. |
-| **Could not load documents** | Select **Retry** in Project knowledge. |
-| **Migration failed** | Check the reported error and the current knowledge store before retrying migration. |
-| **Knowledge action failed** | Check the reported directory or named files, then retry the index or upload action that failed. |
-| **Could not remove document** or **Could not remove documents** | Reopen Project knowledge and check which documents are still listed before confirming another removal. |
+| **Couldn't load this document** | Choose **Retry** in the open document. |
+| **Couldn't save project rules** | Your draft stays in the editor. Correct the problem and choose **Save Rules** again. |
+| **The rules document changed.** | Copy your draft before choosing **Discard draft**. Compare it with the current rules before editing again. |
+| **Couldn't save storage settings** | Check the folder and choose **Save storage** again. |
+| **Couldn't migrate knowledge** | Check the target library before retrying under **Migrate existing knowledge**. |
+| **Couldn't upload** | Check the named files and upload only the ones that failed. |
+| **The document list changed.** | Choose **Cancel** and check the current selection before removing documents. |
 | **Couldn't index the working directory** | Read the reason shown, correct it, then choose **Index Files** again. |
-| **Unable to load document content** | Close the knowledge document and reopen it from the Project. |
 | **Unable to check Task sharing** | Select **Retry** in Task sharing. |
 | **Tool access unavailable** | Select **Retry tool access**. |
 | **Project tools unavailable** | Select **Retry Project tools**. |
