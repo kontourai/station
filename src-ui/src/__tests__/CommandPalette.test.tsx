@@ -10,6 +10,7 @@ import {
   WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR,
   WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR,
 } from '@kontourai/station-contracts/workspace-coding-panels';
+import { WORKSPACE_FILE_PREVIEW_PANE_DESCRIPTOR } from '@kontourai/station-contracts/workspace-file-preview';
 import { paneAdaptationFromLayoutTab } from '@kontourai/station-contracts/workspace-pane-layout-adapter';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -1544,6 +1545,33 @@ describe('CommandPalette', () => {
     expect(option.textContent).toContain('Available in the desktop app.');
     fireEvent.click(option);
     expect(statusText()).toContain('Available in the desktop app.');
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  test('explains how to start File Preview when the Project has no preview instance', async () => {
+    paneCatalogMock = {
+      projectId: 'project-uuid',
+      descriptors: [WORKSPACE_FILE_PREVIEW_PANE_DESCRIPTOR],
+      instances: [],
+      availability: [
+        {
+          descriptorId: WORKSPACE_FILE_PREVIEW_PANE_DESCRIPTOR.id,
+          input: {
+            rollout: 'available',
+            distribution: 'enabled',
+            context: { project: 'present' },
+          },
+        },
+      ],
+    };
+    await renderCommandPalette();
+    await open();
+    await typeQuery('File Preview');
+    const option = screen.getByRole('option', { name: /^File Preview/ });
+    expect(option.textContent).toContain('How to open');
+    fireEvent.click(option);
+    expect(statusText()).toContain('Select a file in Files to preview it.');
+    expect(commandFrecencyStorage.read()).toEqual([]);
     expect(navigateMock).not.toHaveBeenCalled();
   });
 
