@@ -35,12 +35,17 @@ export interface ContextMenuGestureHandlers {
   onDragStartCapture: (event: React.DragEvent<HTMLElement>) => void;
 }
 
-/** Refuses the text selection a platform long-press starts in the item. */
-function refuseSelection(event: Event) {
-  const { target } = event;
-  if (!(target instanceof Node)) return;
-  const element = target instanceof Element ? target : target.parentElement;
-  if (element && !isTextEntry(element)) event.preventDefault();
+/**
+ * Makes the item's text unselectable until the returned call. iOS and Android
+ * otherwise select the text under a hold and show their Copy menu over the
+ * item's own; iOS does so without a `selectstart` that could be refused.
+ */
+function holdSelection(item: HTMLElement): () => void {
+  const names = ['user-select', '-webkit-user-select'];
+  for (const name of names) item.style.setProperty(name, 'none');
+  return () => {
+    for (const name of names) item.style.removeProperty(name);
+  };
 }
 
 /**
@@ -187,13 +192,8 @@ export function useContextMenuGesture({
       if (event.button !== 0) return;
       cancel();
       const item = event.currentTarget;
-      if (touchDown.current) {
-        // The hold opens the menu, and a platform long-press that comes after
-        // it would select the text under the finger as well.
-        item.addEventListener('selectstart', refuseSelection);
-        allowSelection.current = () =>
-          item.removeEventListener('selectstart', refuseSelection);
-      }
+      if (touchDown.current && !isTextEntry(event.target as Element))
+        allowSelection.current = holdSelection(item);
       const point = { x: event.clientX, y: event.clientY };
       origin.current = point;
       timer.current = setTimeout(() => {

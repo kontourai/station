@@ -98,11 +98,9 @@ const drag = (row: HTMLElement) =>
   fireEvent.dragStart(row, {
     dataTransfer: { setData: () => {}, effectAllowed: 'all' },
   });
-/** Whether the platform may start selecting text. */
-const select = (row: HTMLElement) =>
-  row.dispatchEvent(
-    new Event('selectstart', { bubbles: true, cancelable: true }),
-  );
+/** Whether the platform may select the row's text. */
+const selectable = (row: HTMLElement) =>
+  getComputedStyle(row.closest('.inbox-row')!).userSelect !== 'none';
 
 it("refuses the drag Android starts from a finger's hold, so the hold completes", () => {
   const row = chatRow();
@@ -146,7 +144,7 @@ it('leaves a finger that scrolls to the platform', () => {
   fireEvent.pointerCancel(row, { pointerType: 'touch' });
   vi.advanceTimersByTime(600);
   expect(onHoldRow).not.toHaveBeenCalled();
-  expect(select(row)).toBe(true);
+  expect(selectable(row)).toBe(true);
 });
 
 it.each([
@@ -173,11 +171,11 @@ it.each([
   ],
 ])('stops text selection on a %s row only while a finger is down', (_, row) => {
   const button = row();
-  expect(select(button)).toBe(true);
+  expect(selectable(button)).toBe(true);
   press(button, 'touch');
-  expect(select(button)).toBe(false);
+  expect(selectable(button)).toBe(false);
   fireEvent.pointerUp(button, { pointerType: 'touch' });
-  expect(select(button)).toBe(true);
+  expect(selectable(button)).toBe(true);
   press(button, 'mouse');
-  expect(select(button)).toBe(true);
+  expect(selectable(button)).toBe(true);
 });
