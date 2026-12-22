@@ -116,8 +116,6 @@
 
     "src-ui/src/hooks/useTurnNotificationReads.ts",
 
-    "src-ui/src/platform/native/NativeShellPreviews.tsx",
-
     "src-desktop/src/native_previews.rs",
 
     "src-ui/src/components/notifications/toast-plan.ts",
@@ -136,7 +134,9 @@
 
     "src-ui/src/__tests__/useServerEvents-envelope-toast-fallback.test.ts",
 
-    "src-ui/src/components/notifications/NotificationOpenFailure.tsx"
+    "src-ui/src/components/notifications/NotificationOpenFailure.tsx",
+
+    "src-ui/src/platform/native/NativeShellStatus.tsx"
   ],
 
   "checks": [
