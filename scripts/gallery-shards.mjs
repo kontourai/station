@@ -70,6 +70,7 @@ export function partitionScreens(names) {
     throw new Error(`invalid screen names: ${invalid.join(', ')}`);
   if (new Set(sorted).size !== sorted.length)
     throw new Error('a screen is listed twice');
+  /** @type {string[][]} */
   const shards = Array.from(
     { length: Math.ceil(sorted.length / SCREENS_PER_SHARD) },
     () => [],
