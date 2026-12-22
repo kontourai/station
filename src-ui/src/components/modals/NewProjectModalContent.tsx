@@ -434,7 +434,7 @@ function NewProjectFrame({
   const isSheet = useIsMobile();
   const profile = usePlatformProfile();
   const offerFolder = hasLocalStationForProfile(profile);
-  const { draft, submission } = state;
+  const { draft, opensProject, submission } = state;
   const creationRecovery =
     submission.hasRecoveryIntent || submission.hasCreatedProject;
   const cloneRecovery = clone?.recovering && !creationRecovery;
@@ -561,6 +561,7 @@ function NewProjectFrame({
       onClose={onClose}
       dismissible={!running}
       historyMode={historyMode}
+      restoreFocusOnClose={!opensProject}
       returnFocusTarget={returnFocusTarget}
       initialFocusRef={nameRef}
       initialFocusPolicy="desktop"
