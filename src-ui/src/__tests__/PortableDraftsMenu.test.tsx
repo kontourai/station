@@ -58,7 +58,7 @@ describe('PortableDraftsMenu', () => {
       url: 'https://gitlab.com/group/station/-/merge_requests/12',
       title: 'Name merge requests by their forge',
     });
-    await chatDraftsStore.stash('Review', `look at ${token}`, []);
+    await portableDraftsStore.stash('Review', `look at ${token}`, []);
     render(
       <PortableDraftsMenu
         input=""
