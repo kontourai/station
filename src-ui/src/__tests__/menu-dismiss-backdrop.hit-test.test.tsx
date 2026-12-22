@@ -253,6 +253,7 @@ vi.mock('../contexts/AuthContext', () => ({
  * driving them directly is what lets a shape mount exactly one menu open.
  */
 const viewModel = vi.hoisted(() => ({
+  closeHelp: vi.fn(),
   showHelp: false,
   showNotifications: false,
   showOverflow: false,
@@ -261,7 +262,7 @@ const viewModel = vi.hoisted(() => ({
 vi.mock('../components/header/useHeaderViewModel', () => ({
   useHeaderViewModel: () => ({
     breadcrumb: null,
-    closeHelp: () => {},
+    closeHelp: viewModel.closeHelp,
     closeNotifications: () => {},
     closeOverflow: () => {},
     goHome: () => {},
@@ -875,6 +876,18 @@ describe.skipIf(!chromiumAvailable)(
         await page.close();
       }
     }
+
+    test.each(SHAPES.filter(({ menu }) => menu === 'help'))(
+      'a press on its backdrop closes $name',
+      async (shape) => {
+        await renderShellMarkup(shape, await measureTrigger(shape));
+        viewModel.closeHelp.mockClear();
+        const backdrop = screen.getByLabelText(shape.backdropLabel);
+        fireEvent.pointerDown(backdrop);
+        fireEvent.click(backdrop);
+        expect(viewModel.closeHelp).toHaveBeenCalledOnce();
+      },
+    );
 
     test.each(SHAPES.filter(({ menu }) => menu === 'overflow'))(
       'keeps the header navigation menu above the fixed mobile chrome',
