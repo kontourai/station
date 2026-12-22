@@ -131,7 +131,7 @@ export type StationSettingsSectionId =
  * as `graduated`; a hosted Station, which ignores the setting, and an older
  * host, which still offers the preview, do not.
  */
-export const RETIRED_PREVIEW_SETTINGS = {
+const RETIRED_PREVIEW_SETTINGS = {
   pluginToolGateway: 'plugin-tool-gateway',
   storageSizeSamples: 'storage-report',
 } as const satisfies Partial<Record<keyof AppConfig, string>>;

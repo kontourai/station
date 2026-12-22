@@ -62,7 +62,7 @@ export async function liftChatServerLogApprovalChoice(
  * runs before the marker: a failure between the two repeats it at the next
  * start, so it must be safe to repeat.
  */
-export async function settleRetiredPreviewChoice(
+async function settleRetiredPreviewChoice(
   homeDir: string,
   previewId: string,
   marker: string,
