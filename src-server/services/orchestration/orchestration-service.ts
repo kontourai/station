@@ -611,6 +611,7 @@ import {
 import {
   DEFAULT_NO_PROJECT_CHAT_FOLDER,
   prepareNoProjectChatScratch,
+  stationChatFolderClassifier,
 } from './no-project-chat-folder.js';
 import {
   projectRequestAnswerability,
@@ -6623,12 +6624,16 @@ export class OrchestrationService {
       listing?.lineage ??
       eventStore?.conversationLineageForThreads(readableThreadIds);
     const nextWakeUps = listing?.wakeUps ?? eventStore?.nextArmedWakeUps();
-    // #5050: admit the runtime home once per build, and only if some row
-    // asks. Admission walks every path component (`lstat`/`realpath`); per
-    // row it was the read model's largest CPU cost. Never kept across builds,
-    // so each read still admits the home as it is now.
-    let stationHome: string | undefined;
-    const readStationHome = () => (stationHome ??= resolveHomeDir());
+    // #5050: admit the runtime home and canonicalize its scratch roots once
+    // per build, only if some row asks, and each distinct cwd once. These
+    // walk path components (`lstat`/`realpath`); per row they were the read
+    // model's largest CPU cost. Never kept across builds, so each read still
+    // sees the filesystem as it is now.
+    let classifyChatFolder: ((cwd: string) => boolean) | undefined;
+    const isStationChatFolder = (cwd: string) =>
+      (classifyChatFolder ??= stationChatFolderClassifier(resolveHomeDir()))(
+        cwd,
+      );
     return readableThreadIds
       .map((threadId) => {
         // archive#1867: summary facts are queried by their load-bearing
@@ -6676,7 +6681,7 @@ export class OrchestrationService {
           ...(conversationFirstPromptedTurn
             ? { conversationFirstPromptedTurn }
             : {}),
-          readStationHome,
+          isStationChatFolder,
           answerability: this.observeAnswerability(
             threadId,
             (loaded ?? persisted)?.provider,

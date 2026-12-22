@@ -1419,6 +1419,22 @@
       "missing": 3427,
       "want": "Claims claim"
     },
+    "computer_act": {
+      "exempt": "agent-self",
+      "reason": "Computer use inside the calling agent's own turn on the one window the operator approved; the route refuses every non-internal request, and a person controls the window in Settings."
+    },
+    "computer_request_access": {
+      "exempt": "agent-self",
+      "reason": "Asks the operator for the calling agent's own session; the operator approves in Settings, never through a tool."
+    },
+    "computer_screenshot": {
+      "exempt": "agent-self",
+      "reason": "Observes the one approved window for the calling agent's own turn; a person watches it in Settings."
+    },
+    "computer_status": {
+      "exempt": "agent-self",
+      "reason": "Reports the calling agent's own binding; the operator sees every binding in Settings."
+    },
     "connect_ssh_environment": {
       "cli": ["environment connect"]
     },

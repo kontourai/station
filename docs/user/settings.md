@@ -13,6 +13,7 @@ Settings row from the [command palette](../guides/keyboard-shortcuts.md#command-
 | Developer tools | **Advanced** | To your account when you are signed in, otherwise on this device |
 | Shared answers | **Privacy & sharing** | On this Station |
 | Browser & devices | **Advanced** | On this Station, per Project for the Browser rows |
+| Computer access | **Advanced** | On this Station (operator only) |
 | Device hosts | **Advanced** | On this Station |
 
 When Station can't load its settings, for example when you open the app
@@ -1179,6 +1180,9 @@ On a phone, open the sidebar and select
 
 In **Usage & insights**, choose a UTC period, then open **Customize and save views**
 to reorder or hide widgets, compare the previous period, or save a named view.
+Choose a different name for each view. If another tab has saved that name or
+replaced a view you tried to delete, Station shows the current list and keeps
+your draft. Check the list before saving or deleting again.
 **Export JSON** downloads the selected daily metric for recorded dates only.
 The operator breakdown has its own all-time scope. Its row filter leaves the
 Station totals unchanged.
@@ -1352,6 +1356,20 @@ card shows the install in progress and then the installed version. If the
 install fails, the card says why and offers **Retry**. Agent access stays on,
 because agents control devices through the device helper.
 
+## Computer access
+
+Only the Station operator sees this section, on a personal Station. Turn on
+**Let agents ask to use a window** to let your own Agent
+sessions ask for one window at a time. It is off by default, and turning it
+off ends every approval. The section lists anything this computer still
+needs (for example Cua Driver, or an X11 session instead of Wayland) with
+**Check again**. Under **Requests**, choose **Choose window**, pick the exact
+window, optionally allow clicking, scrolling and typing, then **Approve** or
+**Decline**. Under **Approved windows**, **Watch** shows the window live with
+**Take control**, and **Stop and revoke** ends the approval.
+`/settings?view=advanced&highlight=computer-access` opens this row. See the
+[Computer access guide](https://github.com/kontourai/station/blob/main/docs/guides/computer-access.md).
+
 ## Device hosts
 
 Device hosts are hidden for the first release: the section shows only with
@@ -1415,7 +1433,8 @@ card. **Release notes** is the one place for changelogs: it opens the offered
 and installed versions and earlier releases, with **App** and **Server** tabs
 when both update separately. **Copy diagnostics** copies the exact versions,
 server address and install facts for a support request, and **Update
-settings** opens Settings → System.
+settings** takes you directly to the app or server update controls in **System**.
+To find them yourself, go to **Settings → Advanced → System**.
 The circle around the sidebar update icon fills as a download progresses.
 The source update check belongs to the selected Station. When you switch
 Stations or reconnect with different credentials, the earlier check cannot
@@ -1449,19 +1468,21 @@ The app-only preview currently has no app update channel. If you see
 compatible app before checking again. **Rolled back** means Station restored your previous server
 and data. It won't automatically retry that release.
 
-**Settings → System → Background Station preview on this device** is off by
-default. With it off, the local Station runs only while the app is open, as
-before. Turn it on to choose under **Local Station**: **Keep Station running
-when you close the app** (recommended where your computer supports it) or
-**Only while the app is open**. The same choice appears in **Updates** under
-the local Station. First-run local setup still sets up Station to run only
-while the app is open.
-Switching keeps the same Station, data and settings. If agent turns are
-running, the app asks before switching, then restarts to hand over. Without
-macOS 13 or later, or before this app has a verified local connection, only
-**Only while the app is open** is available and the app says why. On macOS,
-**Open Login Items** appears when you need to allow Station there. Switching
-to background never connects the app to that Station by itself.
+**Background Station preview on this device**, in **Settings → Advanced →
+System**, is off by default. In this build, turning it on shows **Station
+runs only while the app is open** and explains why background mode is
+unavailable. **Updates** shows the same status for the active local Station
+managed by the app. First-run setup still starts Station only while the app
+is open. Background mode requires a separate review of
+[how the app trusts a local Station](../decisions/desktop-host-lifecycle.md#l9-the-app-trusts-a-local-service-only-through-a-credential-it-was-given).
+
+Once a later build offers it, **Local Station** in Settings and **Updates**
+will let you choose **Keep Station running when you close the app**
+(recommended) or **Only while the app is open**. Switching will keep the
+same Station, data and settings. If agent turns are running, the app will
+ask before switching, then restart to hand over. On macOS, **Open login
+items** will appear when you need to allow Station there. Switching to
+background will never connect the app to that Station by itself.
 
 Enable **Station updates preview** under **Settings → Advanced → Developer
 tools** to see the selected Station and other saved Stations together in
@@ -1480,8 +1501,9 @@ In-app changelogs omit installation instructions; those remain on GitHub.
 Long lists show the first 50 changes. **See all changes** opens the full release.
 Server versions are remembered separately for each server. To turn that
 off, clear **Show changelog after updates** in the dialog, Updates, or
-**Settings → System**. Release history stays available. The first launch on a
-new device establishes the starting version without showing an upgrade dialog.
+**Settings → Advanced → System**. Release history stays available. The first
+launch on a new device establishes the starting version without showing an
+upgrade dialog.
 
 ## About
 

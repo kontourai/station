@@ -42,12 +42,12 @@ Background connections require a separate security review under #6019.
 
 **Local server updates (preview)** is a separate desktop preference in the
 app-only build. The desktop maintainers own [#6023](https://github.com/kontourai/station/issues/6023)
-and will review it by 2027-03-14. Open Updates or Settings → System on a
-verified app-managed Station. The switch is off by default, which stops new
-checks, downloads and restart requests. Turning it on enables signed
-downloads and restarts when running turns finish (**Restart when idle**).
-**Ask me** is the alternative and can be chosen before turning it on.
-Setup and normal offline startup still work.
+and will review it by 2027-03-14. On a verified app-managed Station, open
+**Updates** or go to **Settings → Advanced → System**. The switch is off by
+default, which stops new checks, downloads and restart requests. Turning it
+on enables signed downloads and restarts when running turns finish
+(**Restart when idle**). **Ask me** is the alternative and can be chosen
+before turning it on. Setup and normal offline startup still work.
 Downloads use bandwidth and storage. A trial needs room for a home backup
 and temporarily disconnects clients. **Restart Station now** pauses new
 turns during review and interrupts running turns only after confirmation.
@@ -64,12 +64,13 @@ signed builds across supported desktop platforms. See the
 **Background Station preview on this device** is a desktop-shell preference
 stored per channel beside the managed host, owned with
 [#6022](https://github.com/kontourai/station/issues/6022). It is off on every
-channel. With it off, today's app-only behavior is unchanged. With it on,
-Settings → System and Updates show the lifetime choice for an installed local
-Station. **Keep Station running when you close the app** stays unavailable
-until the platform and the qualified pinned local connection (#6019) allow
-it; first-run local setup stays app-only. Turning it off
-is refused while the Station runs in the background. Before promotion, verify
+channel by default. Turning it on in **Settings → Advanced → System** shows
+why Station runs only while the app is open. **Updates** shows the same
+status for the active managed host. This build keeps `TRUST_QUALIFIED`
+false pending the trust review (#6019), so the app cannot offer background
+mode even on supported platforms. First-run local setup stays app-only.
+On builds that offer background mode, switch back to app-only mode before
+turning the preview off. Before promotion, verify
 both switch directions, interrupted hand-overs and the tray on signed builds.
 
 **Desktop input activity (preview)** is owned by the desktop maintainers.

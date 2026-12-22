@@ -1,0 +1,29 @@
+{
+  "revision": "4deaf1aa32c76c915204d21da8bb6b161e5957d1",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only addition: four computer_* tools with the bound, route-enforced device-agent policy shape on /api/computer-agent/:operation. Existing tool policies unchanged; restricted-network sessions withhold the new tools like device tools.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Only addition: four computer_* tools with the bound, route-enforced device-agent policy shape on /api/computer-agent/:operation. Existing tool policies unchanged; restricted-network sessions withhold the new tools like device tools.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Only addition: four computer_* tools with the bound, route-enforced device-agent policy shape on /api/computer-agent/:operation. Existing tool policies unchanged; restricted-network sessions withhold the new tools like device tools.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Only addition: four computer_* tools with the bound, route-enforced device-agent policy shape on /api/computer-agent/:operation. Existing tool policies unchanged; restricted-network sessions withhold the new tools like device tools.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Only addition: four computer_* tools with the bound, route-enforced device-agent policy shape on /api/computer-agent/:operation. Existing tool policies unchanged; restricted-network sessions withhold the new tools like device tools.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Only addition: four computer_* tools with the bound, route-enforced device-agent policy shape on /api/computer-agent/:operation. Existing tool policies unchanged; restricted-network sessions withhold the new tools like device tools.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Only addition: four computer_* tools with the bound, route-enforced device-agent policy shape on /api/computer-agent/:operation. Existing tool policies unchanged; restricted-network sessions withhold the new tools like device tools.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only addition: four computer_* tools with the bound, route-enforced device-agent policy shape on /api/computer-agent/:operation. Existing tool policies unchanged; restricted-network sessions withhold the new tools like device tools.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Only addition: four computer_* tools with the bound, route-enforced device-agent policy shape on /api/computer-agent/:operation. Existing tool policies unchanged; restricted-network sessions withhold the new tools like device tools.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Only addition: four computer_* tools with the bound, route-enforced device-agent policy shape on /api/computer-agent/:operation. Existing tool policies unchanged; restricted-network sessions withhold the new tools like device tools.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Only addition: four computer_* tools with the bound, route-enforced device-agent policy shape on /api/computer-agent/:operation. Existing tool policies unchanged; restricted-network sessions withhold the new tools like device tools.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"scripts/evals/station-control-tool-use/README.md","note":"Only addition: four computer_* tools with the bound, route-enforced device-agent policy shape on /api/computer-agent/:operation. Existing tool policies unchanged; restricted-network sessions withhold the new tools like device tools.","inputs":["src-server/tools/station-control-policy.ts"]}
+  ]
+}

@@ -328,7 +328,9 @@ the browser runs outside that session's sandbox, so it is not offered there. Cod
 the default-off **Codex browser and device tools** Feature Preview, which also
 moves a new Codex Session's Station Control onto that bound channel; ACP remains
 unavailable. The editor's engine status may not reflect that preview. Browser
-access is independent of attaching MCP sources. See the [bound-channel decision](../decisions/browser-agent-actions-and-bound-channel.md)
+access is independent of attaching MCP sources. [Computer access](computer-access.md)
+is not an editor setting: the operator approves one window per Session in
+Settings, and the same bound channel carries its tools. See the [bound-channel decision](../decisions/browser-agent-actions-and-bound-channel.md)
 and the [broader capability proposal](../design/agent-interaction-capabilities.md).
 
 On Claude Code, an authentic built-in Station browser request can offer **Allow the Station browser for this session** beside the per-tool choice. It covers later plain calls from that same in-process server while the session record lives. An explicit Ask rule, an escalation, a question or a plan exit still requires its own decision. Station offers and honors this grant only after the engine reports exactly one `station-browser` server with SDK provenance; a matching name alone is insufficient. Stopping or restarting the session drops the grant.

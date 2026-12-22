@@ -1,0 +1,55 @@
+{
+  "revision": "4deaf1aa32c76c915204d21da8bb6b161e5957d1",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Only addition: two explicit terminal:operate rules for /api/computer-access and /api/computer-agent. Existing rules and defaults unchanged; citing pages that describe other families stay accurate; api.md states the new scope.","inputs":["src-server/security/pairing-route-scopes.ts"]}
+  ]
+}

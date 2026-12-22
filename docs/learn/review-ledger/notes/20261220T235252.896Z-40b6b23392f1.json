@@ -1,0 +1,7 @@
+{
+  "revision": "3b2909b71b6e741a40d465a7f53f284393e1df3f",
+
+  "notes": [
+    {"path":"docs/reference/env-vars.md","note":"Added STATION_CUA_DRIVER_PATH; checked default (PATH lookup), env-only source, unsafe/UNC refusal and run-only-when-enabled against computer-host.ts and the service probe. Other rows unchanged.","inputs":["docs/reference/env-vars.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

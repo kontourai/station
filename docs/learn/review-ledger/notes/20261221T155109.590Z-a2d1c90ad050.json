@@ -1,0 +1,15 @@
+{
+  "revision": "08224c76fe35a4df78c0e7c217fcd10d39081cce",
+
+  "notes": [
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Checked the decision’s store and derived index distinction against the Project migration entry. Copy and index still invokes the existing migration with one Project slug. The source and index contracts remain unchanged.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","docs/guides/knowledge.md"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Traced the Project action through the SDK mutation and POST /api/knowledge/migrate. Opening the disclosure performs no migration. The server still controls provider availability, namespace discovery and partial results. No change to the dated migration plan or the source retention guarantee.","inputs":["docs/design/knowledge-foundation.md","src-ui/src/views/project-page/ProjectKnowledgeSection.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Updated the disclosure and action labels. Compared the Project request, model setup guidance and retry with the route’s no_embedding_provider code, scoped migration and retained originals. The mounted tests exercise failed requests and operator retry using controlled HTTP responses.","inputs":["docs/guides/knowledge.md","src-ui/src/views/project-page/ProjectKnowledgeSection.tsx","src-ui/src/views/project-page/__tests__/ProjectKnowledgeSection.test.tsx"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"Reviewed the Knowledge guide references for preview scope and private memory evaluation. Copy and index applies to existing Project documents. It does not change personal memory, source selection or preview eligibility.","inputs":["docs/plans/memory-and-sources.md","docs/guides/knowledge.md"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the failure guidance against the Project Files disclosure. Migrate existing knowledge still opens the action and a failed migration still advises checking the destination. A missing model now points to Providers before retry.","inputs":["docs/user/concepts.md","src-ui/src/views/project-page/ProjectKnowledgeSection.tsx"]}
+  ]
+}

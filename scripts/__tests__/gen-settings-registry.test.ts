@@ -286,6 +286,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'browser-project-settings': 'station',
   'device-setup': 'station',
   'device-hosts': 'station',
+  'computer-access': 'station',
   'default-approval-mode': 'station',
   'registry-url': 'station',
   'distribution-profile': 'station',

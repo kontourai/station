@@ -12,7 +12,7 @@ interface FirstRunTourStep {
   /** One sentence. Why the evidence is here, not what the button does. */
   body: string;
   /** The sample surface this step is about (`unpaired-sample.ts`). */
-  anchor: string;
+  anchor: 'notifications' | 'schedule' | 'customize';
 }
 
 export const FIRST_RUN_ANCHOR_ATTRIBUTE = 'data-first-run-anchor';
