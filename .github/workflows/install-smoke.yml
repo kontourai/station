@@ -105,6 +105,10 @@ jobs:
         include:
           - runner: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
             target: linux-x64
+          # From 24.04 on, systemd answers differently for a service that is
+          # not there, so a first `service install` needs a newer host too.
+          - runner: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-latest' || 'blacksmith-4vcpu-ubuntu-2604' }}
+            target: linux-x64
           - runner: ${{ vars.STATION_CI_RUNNERS == 'github' && 'macos-15' || 'blacksmith-6vcpu-macos-15' }}
             target: darwin-arm64
     runs-on: ${{ matrix.runner }}
