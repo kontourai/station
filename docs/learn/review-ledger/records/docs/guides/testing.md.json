@@ -384,7 +384,9 @@
 
     "scripts/gallery-shards.mjs",
 
-    "scripts/__tests__/gallery-shards.test.ts"
+    "scripts/__tests__/gallery-shards.test.ts",
+
+    "scripts/gallery-ui-findings.mjs"
   ],
 
   "checks": [
