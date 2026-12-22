@@ -167,7 +167,6 @@
 /* The Project invitation form (`InviteFlow`). */
 .invite-flow,
 .invitation-link {
-  font-family: var(--k-font-ui);
   font-size: var(--st-body);
 }
 

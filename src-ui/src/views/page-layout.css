@@ -94,8 +94,7 @@
 
 /* ── PageSection ── */
 .page-section {
-  --page-section-inset: var(--k-space-5);
-  font-family: var(--k-font-ui);
+  --page-section-inset: 1.25rem;
   font-size: var(--st-body);
   scroll-margin-top: 88px;
   overflow: hidden;
@@ -119,8 +118,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--k-space-1) var(--k-space-3);
-  padding: var(--k-space-4)
-    var(--page-section-header-inset, var(--page-section-inset));
+  padding: var(--k-space-4) var(--page-section-header-inset, var(--k-space-5));
   border-bottom: 1px solid var(--border-primary);
 }
 
