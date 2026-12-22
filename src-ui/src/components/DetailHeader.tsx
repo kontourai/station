@@ -9,7 +9,7 @@
  * down; everywhere else it is the page's own subject and renders at page level.
  * A view cannot override this — that is the point.
  */
-import type { ReactNode } from 'react';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useDetailFooterSlot } from './DetailFooterSlot';
 import { useSubjectHeadingLevel } from './detail-pane-context';
@@ -97,6 +97,8 @@ export function DetailHeader({
   );
 }
 
+const FOOTER_HEIGHT = '--detail-header-mobile-footer-height';
+
 export function DetailFooterActions({
   children,
   className,
@@ -105,9 +107,27 @@ export function DetailFooterActions({
   className?: string;
 }) {
   const slot = useDetailFooterSlot();
+  const bar = useRef<HTMLDivElement>(null);
+  const shown = Boolean(slot && children);
+  // A bar that wraps is taller than one row of buttons. Publish its height, so
+  // the page above still ends where the bar begins.
+  useLayoutEffect(() => {
+    const element = bar.current;
+    if (!shown || !element || typeof ResizeObserver === 'undefined') return;
+    const { style } = document.documentElement;
+    const observer = new ResizeObserver(() =>
+      style.setProperty(FOOTER_HEIGHT, `${element.offsetHeight}px`),
+    );
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      style.removeProperty(FOOTER_HEIGHT);
+    };
+  }, [shown]);
   return slot && children
     ? createPortal(
         <div
+          ref={bar}
           className={['detail-header__mobile-footer', className]
             .filter(Boolean)
             .join(' ')}

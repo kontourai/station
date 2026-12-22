@@ -239,8 +239,17 @@
 .project-settings__workspace-option {
   display: flex;
   align-items: center;
+  position: relative;
   min-block-size: 44px;
+  padding-block: var(--k-space-2);
   gap: var(--k-space-3);
+}
+
+/* The control's own target is its whole row, not the 13px circle. */
+.project-settings__workspace-option input::before {
+  position: absolute;
+  inset: 0;
+  content: "";
 }
 
 .project-settings__workspace-option .editor-hint {
@@ -270,7 +279,7 @@
   text-align: start;
 }
 
-/* The route scroller keeps the phone save bar at its visible edge. */
+/* The phone page scrolls in the route outlet, which ends at the save bar. */
 .project-frame__body:has(> .project-settings__editor--phone) {
   overflow: visible;
 }

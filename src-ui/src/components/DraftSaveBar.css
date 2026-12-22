@@ -5,17 +5,7 @@
   gap: var(--k-space-2);
 }
 
-.draft-save-bar--sticky {
-  position: sticky;
-  inset-block-end: var(--dock-bottom-clearance, 0px);
-  z-index: 1;
-  padding: var(--k-space-3) 0;
-  background: var(--k-bg);
-  border-top: 1px solid var(--k-line);
-}
-
-/* The shell scrollport already ends above the collapsed dock. */
-.app__main:has(> .chat-dock.is-collapsed:not([data-keyboard-hidden]))
-  .draft-save-bar--sticky {
-  inset-block-end: 0;
+/* In the phone footer the state leads and the actions stay under the thumb. */
+.draft-save-bar.detail-header__mobile-footer > :first-child {
+  margin-inline-end: auto;
 }

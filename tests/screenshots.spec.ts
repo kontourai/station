@@ -8754,6 +8754,11 @@ function projectCoordinationScreens(): Screen[] {
               theme,
             );
             const body = page.locator('.project-settings__content');
+            // On a phone the Save bar mounts below the page, not over it.
+            const saveBar =
+              size === 'mobile'
+                ? page.locator('[data-detail-footer-slot]')
+                : body;
             if (section === 'draft' || section === 'refused') {
               const goal = body.getByRole('textbox', {
                 name: 'Goal',
@@ -8761,13 +8766,13 @@ function projectCoordinationScreens(): Screen[] {
               });
               await goal.fill('Verify every export before the release');
               await expect(
-                body.getByText('Unsaved changes', { exact: true }),
+                saveBar.getByText('Unsaved changes', { exact: true }),
               ).toBeVisible();
-              const discard = body.getByRole('button', {
+              const discard = saveBar.getByRole('button', {
                 name: 'Discard',
                 exact: true,
               });
-              const save = body.getByRole('button', {
+              const save = saveBar.getByRole('button', {
                 name: 'Save',
                 exact: true,
               });
@@ -8796,13 +8801,13 @@ function projectCoordinationScreens(): Screen[] {
               if (section === 'refused') {
                 await save.click();
                 await expect(
-                  body.getByText('Not saved', { exact: true }),
+                  saveBar.getByText('Not saved', { exact: true }),
                 ).toBeVisible();
                 await expect(goal).toHaveValue(
                   'Verify every export before the release',
                 );
                 await expect(
-                  body.getByRole('status').filter({ hasText: 'Not saved' }),
+                  saveBar.getByRole('status').filter({ hasText: 'Not saved' }),
                 ).toContainText('It said: Choose a unique project name.');
               }
             } else if (section === 'rules-offer') {
@@ -8841,7 +8846,7 @@ function projectCoordinationScreens(): Screen[] {
                 name: 'Fix failing checks automatically',
               });
               await feedback.click();
-              await body
+              await saveBar
                 .getByRole('button', { name: 'Save', exact: true })
                 .click();
               await expect(

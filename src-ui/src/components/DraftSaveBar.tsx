@@ -1,5 +1,6 @@
 import type { WriteState } from '../hooks/useConfirmedWrite';
 import { Button } from './Button';
+import { DetailFooterActions } from './DetailHeader';
 import { StatusChip } from './StatusChip';
 import { WriteOutcome } from './WriteOutcome';
 import './DraftSaveBar.css';
@@ -23,12 +24,13 @@ export function DraftSaveBar({
   onRetry?(): void;
   onFix?(): void;
   saveBlockedReason?: string;
-  placement: 'header' | 'sticky';
+  /** `footer` mounts the bar in the shell's slot, below the scrolling page. */
+  placement: 'header' | 'footer';
 }) {
   if (!dirty && state.kind === 'idle') return null;
   const pending = state.kind === 'saving' || state.kind === 'checking';
-  return (
-    <div className={`draft-save-bar draft-save-bar--${placement}`}>
+  const content = (
+    <>
       {dirty && <StatusChip tone="caution">Unsaved changes</StatusChip>}
       <WriteOutcome state={state} onCheck={onCheck} onRetry={onRetry} />
       {dirty && (
@@ -62,6 +64,13 @@ export function DraftSaveBar({
           )}
         </span>
       )}
-    </div>
+    </>
+  );
+  return placement === 'footer' ? (
+    <DetailFooterActions className="draft-save-bar">
+      {content}
+    </DetailFooterActions>
+  ) : (
+    <div className="draft-save-bar">{content}</div>
   );
 }

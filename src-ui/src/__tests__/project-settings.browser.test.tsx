@@ -13,6 +13,7 @@ import {createRoot} from 'react-dom/client';
 import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
 import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
 import {navigationStore} from './src-ui/src/contexts/navigation-store';
+import {DetailFooterSlot} from './src-ui/src/components/DetailFooterSlot';
 import {DialogHistoryHostBoundary} from './src-ui/src/components/DialogHistoryHost';
 import {ProjectSettingsView} from './src-ui/src/views/ProjectSettingsView';
 navigationStore.navigate('/projects/demo/settings');
@@ -25,6 +26,7 @@ createRoot(document.getElementById('root')).render(
             <button type="button" onClick={()=>navigationStore.navigate('/projects/demo')}>Overview</button>
             <ProjectSettingsView slug="demo"/>
           </div>
+          <DetailFooterSlot/>
           <div data-testid="fixture-dock" style={{position:'fixed',inset:'auto 0 0',height:72,zIndex:9200}}>Inbox</div>
         </main>
       </DialogHistoryHostBoundary>

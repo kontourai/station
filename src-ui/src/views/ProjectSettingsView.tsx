@@ -607,7 +607,7 @@ function ProjectSettingsEditor({
           : () => navigateToSection('general')
       }
       saveBlockedReason={blocked}
-      placement={mobile ? 'sticky' : 'header'}
+      placement={mobile ? 'footer' : 'header'}
     />
   );
   const fields = { slug, form, setField };
